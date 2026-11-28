@@ -13,6 +13,8 @@ import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 import java.net.UnknownHostException
 
+class ChatGatewayException(val statusCode: Int, message: String) : IllegalStateException(message)
+
 class ChatClient {
     private val http = OkHttpClient.Builder()
         .connectTimeout(60, TimeUnit.SECONDS)
@@ -121,7 +123,7 @@ class ChatClient {
                     503 -> "سرویس چت موقتاً در دسترس نیست."
                     else -> ""
                 }
-                throw IllegalStateException("خطای چت (HTTP ${response.code}): $detail ${hint}".trim())
+                throw ChatGatewayException(response.code, "خطای چت (HTTP ${response.code}): $detail ${hint}".trim())
             }
             val content = JSONObject(raw).getJSONArray("choices").getJSONObject(0)
                 .getJSONObject("message").opt("content")
@@ -179,7 +181,7 @@ class ChatClient {
                     503 -> "سرویس پولی NetArz یا تنظیمات قیمت‌گذاری آن هنوز آماده نیست."
                     else -> ""
                 }
-                throw IllegalStateException("خطای هوش مصنوعی پولی (HTTP ${response.code}): $detail $hint".trim())
+                throw ChatGatewayException(response.code, "خطای هوش مصنوعی پولی (HTTP ${response.code}): $detail $hint".trim())
             }
             val content = JSONObject(raw).getJSONArray("choices").getJSONObject(0)
                 .getJSONObject("message").opt("content")
