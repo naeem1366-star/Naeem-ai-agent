@@ -216,21 +216,6 @@ class VoiceWakeService : Service() {
             }
             override fun onEvent(eventType: Int, params: Bundle?) = Unit
         })
-        tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-            override fun onStart(utteranceId: String?) = Unit
-            override fun onDone(utteranceId: String?) {
-                if (restartAfterSpeech && !destroyed) {
-                    restartAfterSpeech = false
-                    main.postDelayed({ startListening() }, 220)
-                }
-            }
-            @Deprecated("Deprecated in Java")
-            override fun onError(utteranceId: String?) {
-                restartAfterSpeech = false
-                if (!destroyed) main.postDelayed({ startListening() }, 350)
-            }
-            override fun onError(utteranceId: String?, errorCode: Int) = onError(utteranceId)
-        })
     }
 
     private fun startListening() {
@@ -394,6 +379,21 @@ class VoiceWakeService : Service() {
                     return@TextToSpeech
                 }
                 val engine = tts ?: return@TextToSpeech
+                engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                    override fun onStart(utteranceId: String?) = Unit
+                    override fun onDone(utteranceId: String?) {
+                        if (restartAfterSpeech && !destroyed) {
+                            restartAfterSpeech = false
+                            main.postDelayed({ startListening() }, 220)
+                        }
+                    }
+                    @Deprecated("Deprecated in Java")
+                    override fun onError(utteranceId: String?) {
+                        restartAfterSpeech = false
+                        if (!destroyed) main.postDelayed({ startListening() }, 350)
+                    }
+                    override fun onError(utteranceId: String?, errorCode: Int) = onError(utteranceId)
+                })
                 val languageResult = engine.setLanguage(Locale("fa", "IR"))
                 ttsLanguageSupported = languageResult != TextToSpeech.LANG_MISSING_DATA &&
                     languageResult != TextToSpeech.LANG_NOT_SUPPORTED
