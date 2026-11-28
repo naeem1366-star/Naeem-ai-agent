@@ -100,13 +100,6 @@ Deno.serve(async (request: Request) => {
         imageModel: Deno.env.get("NETARZ_IMAGE_MODEL") || "gemini-3.1-flash-lite-image",
         speechModel: Deno.env.get("NETARZ_TTS_MODEL") || Deno.env.get("CHAT_PRIMARY_TTS_MODEL") || "gpt-4o-mini-tts",
       },
-      {
-        name: "GapGPT", key: gapKey, base: gapBase,
-        model: Deno.env.get("CHAT_SECONDARY_MODEL") || Deno.env.get("CHAT_FREE_MODEL") || "gpt-4o-mini",
-        visionModel: Deno.env.get("CHAT_SECONDARY_VISION_MODEL") || Deno.env.get("CHAT_FREE_MODEL") || "gpt-4o-mini",
-        imageModel: Deno.env.get("CHAT_SECONDARY_IMAGE_MODEL") || "gpt-image-2",
-        speechModel: Deno.env.get("CHAT_SECONDARY_TTS_MODEL") || "gpt-4o-mini-tts",
-      },
     ].filter((provider) => provider.key && provider.base.startsWith("https://"));
   };
 
@@ -366,10 +359,10 @@ Deno.serve(async (request: Request) => {
       const available = providers.filter((provider) => provider.speechModel);
       if (!available.length) return reply({ error: { code: "FREE_SPEECH_NOT_CONFIGURED", message: "اتصال NetArz و مسیر پشتیبان گفتار تنظیم نشده است." } }, 503);
       const result = await requestAiWithFallback("/audio/speech", available, (provider) => ({
-        model: provider.name === "NetArz"
-          ? (Deno.env.get("NETARZ_TTS_MODEL") || Deno.env.get("CHAT_PRIMARY_TTS_MODEL") || String(body?.model || provider.speechModel))
-          : (Deno.env.get("CHAT_SECONDARY_TTS_MODEL") || String(body?.model || provider.speechModel)),
-        voice: String(body?.voice || Deno.env.get("NETARZ_TTS_VOICE") || Deno.env.get("CHAT_SECONDARY_TTS_VOICE") || "nova"),
+        model: provider.name === "GapGPT"
+          ? (Deno.env.get("CHAT_SECONDARY_TTS_MODEL") || String(body?.model || provider.speechModel))
+          : (Deno.env.get("NETARZ_TTS_MODEL") || Deno.env.get("CHAT_PRIMARY_TTS_MODEL") || String(body?.model || provider.speechModel)),
+        voice: String(body?.voice || Deno.env.get("CHAT_SECONDARY_TTS_VOICE") || Deno.env.get("NETARZ_TTS_VOICE") || "nova"),
         input,
         instructions: String(body?.instructions || "Speak Persian (Farsi) naturally and clearly."),
         response_format: "mp3",
