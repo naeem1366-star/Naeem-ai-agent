@@ -37,6 +37,8 @@ import java.util.UUID
 class VoiceWakeService : Service() {
     companion object {
         const val ACTION_STOP = "com.naeem.ai.action.STOP_VOICE_WAKE"
+        const val ACTION_PAUSE = "com.naeem.ai.action.PAUSE_VOICE_WAKE"
+        const val ACTION_RESUME = "com.naeem.ai.action.RESUME_VOICE_WAKE"
         private const val CHANNEL_ID = "ema_voice_wake_silent_v2"
         private const val NOTIFICATION_ID = 7312
         private const val PREFS = "ima_voice_wake"
@@ -52,6 +54,7 @@ class VoiceWakeService : Service() {
     private var pendingSpeech: Pair<String, Boolean>? = null
     private var listening = false
     private var listeningStartPending = false
+    private var manuallyPaused = false
     private var consecutiveErrors = 0
     private var commandArmed = false
     private var smartListening = false
@@ -80,6 +83,22 @@ class VoiceWakeService : Service() {
         if (intent?.action == ACTION_STOP) {
             stopSelf()
             return START_NOT_STICKY
+        }
+        if (intent?.action == ACTION_PAUSE) {
+            manuallyPaused = true
+            listening = false
+            listeningStartPending = false
+            runCatching { recognizer?.cancel() }
+            setVoiceState("paused")
+            getSystemService(NotificationManager::class.java).notify(
+                NOTIFICATION_ID, buildNotification("برای مکالمه مستقیم ایما، شنود پس‌زمینه موقتاً مکث کرده است.")
+            )
+            return START_STICKY
+        }
+        if (intent?.action == ACTION_RESUME) {
+            manuallyPaused = false
+            startListening()
+            return START_STICKY
         }
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             stopSelf()
@@ -219,7 +238,7 @@ class VoiceWakeService : Service() {
     }
 
     private fun startListening() {
-        if (destroyed || listening || listeningStartPending) return
+        if (destroyed || manuallyPaused || listening || listeningStartPending) return
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             setVoiceState("error")
             stopSelf()
@@ -466,6 +485,7 @@ class VoiceWakeService : Service() {
 
     override fun onDestroy() {
         destroyed = true
+        manuallyPaused = false
         listening = false
         listeningStartPending = false
         restartAfterSpeech = false
