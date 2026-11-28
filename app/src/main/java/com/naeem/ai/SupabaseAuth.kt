@@ -85,9 +85,9 @@ class SupabaseAuthClient(context: Context) {
         clear()
     }
 
-    suspend fun restoreSession(): SupabaseSession? = withContext(Dispatchers.IO) {
+    suspend fun restoreSession(forceRefresh: Boolean = false): SupabaseSession? = withContext(Dispatchers.IO) {
         val saved = readSavedSession() ?: return@withContext null
-        if (saved.expiresAt > System.currentTimeMillis() / 1000 + 90) return@withContext saved
+        if (!forceRefresh && saved.expiresAt > System.currentTimeMillis() / 1000 + 90) return@withContext saved
         if (saved.refreshToken.isBlank()) { clear(); return@withContext null }
         try {
             val data = post("/auth/v1/token?grant_type=refresh_token", JSONObject().put("refresh_token", saved.refreshToken))
