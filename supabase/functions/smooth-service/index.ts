@@ -79,13 +79,20 @@ Deno.serve(async (request: Request) => {
     return rows[0].role as string;
   };
 
-  // NetArz pays for all free AI traffic; GapGPT is a failover only for transient outages.
+  // GapGPT is the default conversational provider; NetArz is the backup for transient outages.
   const aiProviderConfigs = () => {
     const netarzKey = Deno.env.get("NETARZ_API_KEY") || Deno.env.get("CHAT_PRIMARY_API_KEY") || Deno.env.get("Netarz") || "";
     const netarzBase = (Deno.env.get("NETARZ_BASE_URL") || Deno.env.get("CHAT_PRIMARY_BASE_URL") || "https://netarz.ir/api/ai/v1").replace(/\/+$/, "");
     const gapKey = Deno.env.get("CHAT_SECONDARY_API_KEY") || Deno.env.get("CHAT_SECONDARY_APLIKEY") || "";
     const gapBase = (Deno.env.get("CHAT_SECONDARY_BASE_URL") || "https://api.gapgpt.app/v1").replace(/\/+$/, "");
     return [
+      {
+        name: "GapGPT", key: gapKey, base: gapBase,
+        model: Deno.env.get("CHAT_SECONDARY_MODEL") || Deno.env.get("CHAT_FREE_MODEL") || "gpt-4o-mini",
+        visionModel: Deno.env.get("CHAT_SECONDARY_VISION_MODEL") || Deno.env.get("CHAT_FREE_MODEL") || "gpt-4o-mini",
+        imageModel: Deno.env.get("CHAT_SECONDARY_IMAGE_MODEL") || "gpt-image-2",
+        speechModel: Deno.env.get("CHAT_SECONDARY_TTS_MODEL") || "gpt-4o-mini-tts",
+      },
       {
         name: "NetArz", key: netarzKey, base: netarzBase,
         model: Deno.env.get("NETARZ_CHAT_MODEL") || "gpt-6-luna",
@@ -236,12 +243,12 @@ Deno.serve(async (request: Request) => {
       const gapgpt = providers.find((provider) => provider.name === "GapGPT");
       return reply({
         chat: [
-          { id: "netarz", configured: !!netarz, role: "primary" },
-          { id: "gapgpt", configured: !!gapgpt, role: "fallback" },
+          { id: "gapgpt", configured: !!gapgpt, role: "primary" },
+          { id: "netarz", configured: !!netarz, role: "fallback" },
         ],
-        image: { primary: "NetArz", fallback: "GapGPT", configured: !!netarz || !!gapgpt },
-        vision: { primary: "NetArz", fallback: "GapGPT", configured: !!netarz || !!gapgpt },
-        speech: { primary: "NetArz", fallback: "GapGPT", configured: !!netarz || !!gapgpt },
+        image: { primary: "GapGPT", fallback: "NetArz", configured: !!netarz || !!gapgpt },
+        vision: { primary: "GapGPT", fallback: "NetArz", configured: !!netarz || !!gapgpt },
+        speech: { primary: "GapGPT", fallback: "NetArz", configured: !!netarz || !!gapgpt },
         webSearch: { configured: !!Deno.env.get("EMA_SEARCH_API_KEY"), provider: Deno.env.get("EMA_SEARCH_PROVIDER") || "brave" },
         memory: { available: true, storage: "account_scoped" },
       });
