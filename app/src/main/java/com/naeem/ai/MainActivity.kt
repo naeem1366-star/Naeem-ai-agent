@@ -368,6 +368,12 @@ class MainActivity : FragmentActivity() {
                                 if (refreshedSession == null) showAuthScreen.value = true
                                 refreshedSession?.accessToken.orEmpty()
                             },
+                            chatAccessTokenRefreshProvider = {
+                                val refreshedSession = auth.restoreSession(forceRefresh = true)
+                                authSession.value = refreshedSession
+                                if (refreshedSession == null) showAuthScreen.value = true
+                                refreshedSession?.accessToken.orEmpty()
+                            },
                             onRequestLogin = { showAuthScreen.value = true },
                             onSignOut = {
                                 authScope.launch {
@@ -782,7 +788,8 @@ fun NaeemApp(
     onRequestLogin: () -> Unit = {},
     userEmail: String = "",
     chatAccessToken: String = "",
-    chatAccessTokenProvider: suspend () -> String = { chatAccessToken }
+    chatAccessTokenProvider: suspend () -> String = { chatAccessToken },
+    chatAccessTokenRefreshProvider: suspend () -> String = chatAccessTokenProvider
 ) {
     val context = LocalContext.current
     val profilePrefs = remember { context.getSharedPreferences("naeem_user_profile", Context.MODE_PRIVATE) }
@@ -1000,18 +1007,31 @@ fun NaeemApp(
             if (isEnglish) "EMA secure chat service is not configured. Please try again later."
             else "سرویس امن گفتگوی ایما هنوز روی سرور تنظیم نشده است. لطفاً کمی بعد دوباره تلاش کن."
         }
+        suspend fun sendWithToken(token: String): String = if (paidFeature != null) {
+            client.sendViaPaidGateway(gateway, token, paidFeature, model, text)
+        } else {
+            client.sendViaGateway(
+                gateway, token, model, text, image,
+                history = messages.dropLast(1).takeLast(16).map { it.fromUser to it.text }
+            )
+        }
         val currentAccessToken = chatAccessTokenProvider()
         check(currentAccessToken.isNotBlank()) {
             if (isEnglish) "Your session has expired. Please sign in again."
             else "نشست ورود منقضی شده؛ لطفاً دوباره وارد حساب شو."
         }
-        return if (paidFeature != null) {
-            client.sendViaPaidGateway(gateway, currentAccessToken, paidFeature, model, text)
-        } else {
-            client.sendViaGateway(
-                gateway, currentAccessToken, model, text, image,
-                history = messages.dropLast(1).takeLast(16).map { it.fromUser to it.text }
-            )
+        return try {
+            sendWithToken(currentAccessToken)
+        } catch (failure: ChatGatewayException) {
+            if (failure.statusCode != 401) throw failure
+            // A server-side 401 can mean the locally cached access token was revoked
+            // before its recorded expiry. Force one refresh and retry only once.
+            val refreshedToken = chatAccessTokenRefreshProvider()
+            check(refreshedToken.isNotBlank()) {
+                if (isEnglish) "Your session expired. Please sign in again."
+                else "نشست ورود معتبر نیست؛ لطفاً دوباره وارد حساب شو."
+            }
+            sendWithToken(refreshedToken)
         }
     }
     val imageClient = remember { ImageGenerationClient() }
@@ -1579,7 +1599,11 @@ fun NaeemApp(
                             selectedFileText = null
                             selectedFileName = null
                             imageMode = false
+                            if (conversationMode && wakeAssistantEnabled) {
+                                context.startService(Intent(context, VoiceWakeService::class.java).setAction(VoiceWakeService.ACTION_RESUME))
+                            }
                             conversationMode = false
+                            listening = false
                             stopSpeech()
                         }) {
                             Icon(Icons.Default.AddComment, contentDescription = "گفت‌وگوی تازه", tint = Gold)
@@ -1671,8 +1695,14 @@ fun NaeemApp(
                                         conversationMode = false
                                         listening = false
                                         mediaPlayer?.runCatching { stop() }; mediaPlayer?.release(); mediaPlayer = null
+                                        if (wakeAssistantEnabled) {
+                                            context.startService(Intent(context, VoiceWakeService::class.java).setAction(VoiceWakeService.ACTION_RESUME))
+                                        }
                                     } else {
                                         conversationMode = true
+                                        if (wakeAssistantEnabled) {
+                                            context.startService(Intent(context, VoiceWakeService::class.java).setAction(VoiceWakeService.ACTION_PAUSE))
+                                        }
                                         startVoiceCapture?.invoke()
                                     }
                                 },
