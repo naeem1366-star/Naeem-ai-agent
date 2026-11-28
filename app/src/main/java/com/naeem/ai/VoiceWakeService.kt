@@ -192,8 +192,12 @@ class VoiceWakeService : Service() {
             override fun onError(error: Int) {
                 listening = false
                 listeningStartPending = false
-                setVoiceState("retrying")
                 if (destroyed) return
+                if (manuallyPaused) {
+                    setVoiceState("paused")
+                    return
+                }
+                setVoiceState("retrying")
                 consecutiveErrors++
                 // Some Android speech providers leave the recognizer busy after an error.
                 // Recreate it before retrying instead of repeatedly starting a poisoned instance.
@@ -228,6 +232,10 @@ class VoiceWakeService : Service() {
             override fun onResults(results: Bundle?) {
                 listening = false
                 listeningStartPending = false
+                if (manuallyPaused) {
+                    setVoiceState("paused")
+                    return
+                }
                 setVoiceState("processing")
                 val spoken = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                     ?.firstOrNull().orEmpty().trim()
@@ -459,9 +467,13 @@ class VoiceWakeService : Service() {
         }
         runCatching {
             engine.setSpeechRate(0.96f)
-            engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "ema-voice-" + UUID.randomUUID().toString())
-            // onDone/onError restarts recognition; no parallel mic session is started here.
             restartAfterSpeech = listenAgain
+            val result = engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "ema-voice-" + UUID.randomUUID().toString())
+            if (result == TextToSpeech.ERROR) {
+                restartAfterSpeech = false
+                if (listenAgain) main.postDelayed({ startListening() }, 350)
+            }
+            // onDone/onError restarts recognition; no parallel mic session is started here.
         }.onFailure {
             restartAfterSpeech = false
             getSystemService(NotificationManager::class.java).notify(
