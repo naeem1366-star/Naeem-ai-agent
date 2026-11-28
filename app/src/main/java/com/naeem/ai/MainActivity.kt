@@ -1828,38 +1828,13 @@ fun NaeemApp(
                     }
                 }
                 if ((conversationMode || listening || speechPlaying || busy) && messages.isNotEmpty()) {
-                    Card(
-                        modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
-                        shape = RoundedCornerShape(26.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color(0x2B9CCBFF))
+                    // Keep activity feedback compact so chat messages and the keyboard stay visible.
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 2.dp),
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(
-                            Modifier.fillMaxWidth()
-                                .background(Brush.verticalGradient(listOf(Color(0x22D7E9FF), Color(0x0C8CC4FF))))
-                                .padding(horizontal = 18.dp, vertical = 12.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(5.dp)
-                        ) {
-                            ThinkingOrb(diameter = 158.dp, active = true)
-                            Text(
-                                appText(when {
-                                    speechPlaying -> "در حال صحبت با تو"
-                                    listening -> "در حال شنیدن صدای تو"
-                                    searchMode && busy -> "در حال جست‌وجو و بررسی منابع…"
-                                    imageMode && busy -> "در حال ساخت تصویر…"
-                                    busy -> "دارم فکر می‌کنم…"
-                                    else -> "حالت مکالمه فعال است"
-                                }, isEnglish),
-                                color = Gold, fontWeight = FontWeight.SemiBold
-                            )
-                            Text(appText("گوی هوشمند ایما", isEnglish), color = Muted, style = MaterialTheme.typography.labelSmall)
-                            if (busy) {
-                                LinearProgressIndicator(
-                                    Modifier.fillMaxWidth().padding(top = 5.dp),
-                                    color = Gold, trackColor = Panel
-                                )
-                            }
-                        }
+                        ThinkingOrb(diameter = 34.dp, active = true)
                     }
                 }
                 pendingAssistantAction?.let { action ->
