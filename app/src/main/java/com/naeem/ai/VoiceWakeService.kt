@@ -37,6 +37,8 @@ import java.util.UUID
 class VoiceWakeService : Service() {
     companion object {
         const val ACTION_STOP = "com.naeem.ai.action.STOP_VOICE_WAKE"
+        const val ACTION_PAUSE = "com.naeem.ai.action.PAUSE_VOICE_WAKE"
+        const val ACTION_RESUME = "com.naeem.ai.action.RESUME_VOICE_WAKE"
         private const val CHANNEL_ID = "ema_voice_wake_silent_v2"
         private const val NOTIFICATION_ID = 7312
         private const val PREFS = "ima_voice_wake"
@@ -48,8 +50,11 @@ class VoiceWakeService : Service() {
     private var recognizer: SpeechRecognizer? = null
     private var tts: TextToSpeech? = null
     private var ttsReady = false
+    private var ttsLanguageSupported = false
+    private var pendingSpeech: Pair<String, Boolean>? = null
     private var listening = false
     private var listeningStartPending = false
+    private var manuallyPaused = false
     private var consecutiveErrors = 0
     private var commandArmed = false
     private var smartListening = false
@@ -71,13 +76,29 @@ class VoiceWakeService : Service() {
         createNotificationChannel()
         smartListening = true
         getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("smart_listening", true).apply()
-        // Silent listening mode: no TTS engine is initialized or played.
+        initializeSpeechOutput()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
             stopSelf()
             return START_NOT_STICKY
+        }
+        if (intent?.action == ACTION_PAUSE) {
+            manuallyPaused = true
+            listening = false
+            listeningStartPending = false
+            runCatching { recognizer?.cancel() }
+            setVoiceState("paused")
+            getSystemService(NotificationManager::class.java).notify(
+                NOTIFICATION_ID, buildNotification("برای مکالمه مستقیم ایما، شنود پس‌زمینه موقتاً مکث کرده است.")
+            )
+            return START_STICKY
+        }
+        if (intent?.action == ACTION_RESUME) {
+            manuallyPaused = false
+            startListening()
+            return START_STICKY
         }
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             stopSelf()
@@ -171,8 +192,12 @@ class VoiceWakeService : Service() {
             override fun onError(error: Int) {
                 listening = false
                 listeningStartPending = false
-                setVoiceState("retrying")
                 if (destroyed) return
+                if (manuallyPaused) {
+                    setVoiceState("paused")
+                    return
+                }
+                setVoiceState("retrying")
                 consecutiveErrors++
                 // Some Android speech providers leave the recognizer busy after an error.
                 // Recreate it before retrying instead of repeatedly starting a poisoned instance.
@@ -207,6 +232,10 @@ class VoiceWakeService : Service() {
             override fun onResults(results: Bundle?) {
                 listening = false
                 listeningStartPending = false
+                if (manuallyPaused) {
+                    setVoiceState("paused")
+                    return
+                }
                 setVoiceState("processing")
                 val spoken = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                     ?.firstOrNull().orEmpty().trim()
@@ -217,7 +246,7 @@ class VoiceWakeService : Service() {
     }
 
     private fun startListening() {
-        if (destroyed || listening || listeningStartPending) return
+        if (destroyed || manuallyPaused || listening || listeningStartPending) return
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             setVoiceState("error")
             stopSelf()
@@ -364,12 +393,93 @@ class VoiceWakeService : Service() {
         edit.apply()
     }
 
+    private fun initializeSpeechOutput() {
+        runCatching {
+            tts = TextToSpeech(applicationContext) { status ->
+                if (destroyed) return@TextToSpeech
+                if (status != TextToSpeech.SUCCESS) {
+                    ttsReady = false
+                    ttsLanguageSupported = false
+                    getSystemService(NotificationManager::class.java).notify(
+                        NOTIFICATION_ID, buildNotification("موتور صدای گوشی راه‌اندازی نشد؛ شنود ادامه دارد.")
+                    )
+                    return@TextToSpeech
+                }
+                val engine = tts ?: return@TextToSpeech
+                engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                    override fun onStart(utteranceId: String?) = Unit
+                    override fun onDone(utteranceId: String?) {
+                        if (restartAfterSpeech && !destroyed) {
+                            restartAfterSpeech = false
+                            main.postDelayed({ startListening() }, 220)
+                        }
+                    }
+                    @Deprecated("Deprecated in Java")
+                    override fun onError(utteranceId: String?) {
+                        restartAfterSpeech = false
+                        if (!destroyed) main.postDelayed({ startListening() }, 350)
+                    }
+                    override fun onError(utteranceId: String?, errorCode: Int) = onError(utteranceId)
+                })
+                val languageResult = engine.setLanguage(Locale("fa", "IR"))
+                ttsLanguageSupported = languageResult != TextToSpeech.LANG_MISSING_DATA &&
+                    languageResult != TextToSpeech.LANG_NOT_SUPPORTED
+                ttsReady = true
+                pendingSpeech?.let { (text, listenAgain) ->
+                    pendingSpeech = null
+                    speakNow(text, listenAgain)
+                }
+            }
+        }.onFailure {
+            ttsReady = false
+            ttsLanguageSupported = false
+            getSystemService(NotificationManager::class.java).notify(
+                NOTIFICATION_ID, buildNotification("صدای پاسخ‌گو در دسترس نیست؛ شنود ادامه دارد.")
+            )
+        }
+    }
+
     private fun speak(text: String, listenAgain: Boolean) {
-        // Voice feedback is intentionally disabled. Keep the microphone session alive.
-        restartAfterSpeech = false
         commandInFlight = false
-        if (!destroyed && !listening && !listeningStartPending) {
-            main.postDelayed({ startListening() }, 180)
+        if (destroyed) return
+        if (!ttsReady) {
+            pendingSpeech = text to listenAgain
+            // Do not leave the microphone stopped while Android initializes its TTS engine.
+            main.postDelayed({
+                if (!destroyed && pendingSpeech != null && !ttsReady) {
+                    pendingSpeech = null
+                    startListening()
+                }
+            }, 2500)
+            return
+        }
+        speakNow(text, listenAgain)
+    }
+
+    private fun speakNow(text: String, listenAgain: Boolean) {
+        val engine = tts
+        if (engine == null || !ttsLanguageSupported) {
+            getSystemService(NotificationManager::class.java).notify(
+                NOTIFICATION_ID, buildNotification("صدای فارسی روی موتور گفتار این گوشی پشتیبانی نمی‌شود؛ شنود فعال می‌ماند.")
+            )
+            if (listenAgain) main.postDelayed({ startListening() }, 250)
+            return
+        }
+        runCatching {
+            engine.setSpeechRate(0.96f)
+            restartAfterSpeech = listenAgain
+            val result = engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "ema-voice-" + UUID.randomUUID().toString())
+            if (result == TextToSpeech.ERROR) {
+                restartAfterSpeech = false
+                if (listenAgain) main.postDelayed({ startListening() }, 350)
+            }
+            // onDone/onError restarts recognition; no parallel mic session is started here.
+        }.onFailure {
+            restartAfterSpeech = false
+            getSystemService(NotificationManager::class.java).notify(
+                NOTIFICATION_ID, buildNotification("پخش پاسخ صوتی ناموفق بود؛ شنود دوباره فعال می‌شود.")
+            )
+            if (listenAgain) main.postDelayed({ startListening() }, 350)
         }
     }
 
@@ -387,6 +497,7 @@ class VoiceWakeService : Service() {
 
     override fun onDestroy() {
         destroyed = true
+        manuallyPaused = false
         listening = false
         listeningStartPending = false
         restartAfterSpeech = false
@@ -400,6 +511,8 @@ class VoiceWakeService : Service() {
         runCatching { recognizer?.cancel() }
         runCatching { recognizer?.destroy() }
         recognizer = null
+        pendingSpeech = null
+        ttsReady = false
         runCatching { tts?.stop() }
         runCatching { tts?.shutdown() }
         tts = null
