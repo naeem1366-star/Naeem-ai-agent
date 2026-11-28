@@ -1599,7 +1599,11 @@ fun NaeemApp(
                             selectedFileText = null
                             selectedFileName = null
                             imageMode = false
+                            if (conversationMode && wakeAssistantEnabled) {
+                                context.startService(Intent(context, VoiceWakeService::class.java).setAction(VoiceWakeService.ACTION_RESUME))
+                            }
                             conversationMode = false
+                            listening = false
                             stopSpeech()
                         }) {
                             Icon(Icons.Default.AddComment, contentDescription = "گفت‌وگوی تازه", tint = Gold)
@@ -1691,8 +1695,14 @@ fun NaeemApp(
                                         conversationMode = false
                                         listening = false
                                         mediaPlayer?.runCatching { stop() }; mediaPlayer?.release(); mediaPlayer = null
+                                        if (wakeAssistantEnabled) {
+                                            context.startService(Intent(context, VoiceWakeService::class.java).setAction(VoiceWakeService.ACTION_RESUME))
+                                        }
                                     } else {
                                         conversationMode = true
+                                        if (wakeAssistantEnabled) {
+                                            context.startService(Intent(context, VoiceWakeService::class.java).setAction(VoiceWakeService.ACTION_PAUSE))
+                                        }
                                         startVoiceCapture?.invoke()
                                     }
                                 },
