@@ -24,6 +24,8 @@ internal object EmaSupabaseConfig {
 data class SupabaseSession(val userId: String, val email: String, val accessToken: String, val refreshToken: String, val expiresAt: Long)
 data class SupabaseAuthResult(val session: SupabaseSession? = null, val needsEmailConfirmation: Boolean = false)
 
+private class SupabaseAuthHttpException(val statusCode: Int, message: String) : IOException(message)
+
 class SupabaseAuthClient(context: Context) {
     // EmaSupabaseConfig contains only the public client URL and publishable key.
     private val http = OkHttpClient.Builder()
@@ -83,18 +85,29 @@ class SupabaseAuthClient(context: Context) {
         clear()
     }
 
-    suspend fun restoreSession(): SupabaseSession? = withContext(Dispatchers.IO) {
+    suspend fun restoreSession(forceRefresh: Boolean = false): SupabaseSession? = withContext(Dispatchers.IO) {
         val saved = readSavedSession() ?: return@withContext null
-        if (saved.expiresAt > System.currentTimeMillis() / 1000 + 90) return@withContext saved
+        if (!forceRefresh && saved.expiresAt > System.currentTimeMillis() / 1000 + 90) return@withContext saved
         if (saved.refreshToken.isBlank()) { clear(); return@withContext null }
         try {
             val data = post("/auth/v1/token?grant_type=refresh_token", JSONObject().put("refresh_token", saved.refreshToken))
             val refreshed = parseSession(data) ?: throw IOException("نشست قابل تمدید نیست.")
             save(refreshed)
             refreshed
+        } catch (failure: SupabaseAuthHttpException) {
+            // A rejected refresh token is no longer usable. Clear it only for explicit
+            // invalid-credential responses; rate limits and server errors are temporary.
+            if (failure.statusCode == 400 || failure.statusCode == 401) {
+                clear()
+                null
+            } else {
+                // Keep the encrypted refresh token so the next chat attempt can retry
+                // session renewal instead of silently logging the user out.
+                saved
+            }
         } catch (_: Exception) {
-            clear()
-            null
+            // Network/DNS/TLS failures must not destroy a valid refresh token.
+            saved
         }
     }
 
@@ -119,7 +132,7 @@ class SupabaseAuthClient(context: Context) {
                 } else {
                     serverMessage.ifBlank { "خطای ارتباط با سرویس ورود (HTTP " + response.code + ")" }
                 }
-                throw IOException(message)
+                throw SupabaseAuthHttpException(response.code, message)
             }
             return parsed
         }
