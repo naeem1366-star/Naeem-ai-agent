@@ -90,6 +90,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -1423,54 +1425,67 @@ fun NaeemApp(
                         runCatching { cloudMemoryClient.getProfile(BuildConfig.CHAT_GATEWAY_URL, accessTokenForMemory) }.getOrNull()
                     } else null
                     val cloudSyncAllowed = dataStore.memorySyncEnabled() && cloudProfile?.memorySyncEnabled != false
-                    if (explicitMemory.isNotBlank() && accessTokenForMemory.isNotBlank() && cloudSyncAllowed) {
-                        runCatching {
-                            cloudMemoryClient.saveMemory(
-                                BuildConfig.CHAT_GATEWAY_URL, accessTokenForMemory,
-                                explicitMemory, type = "note", source = "user_explicit"
-                            )
-                        }
-                    }
                     val cloudPreferences = cloudProfile?.preferences ?: org.json.JSONObject()
                     val effectiveName = userName.ifBlank { cloudProfile?.displayName.orEmpty() }
                     val effectiveInterests = userInterests.ifBlank { cloudPreferences.optString("interests") }
                     val effectiveAbout = userAbout.ifBlank { cloudPreferences.optString("about") }
                     val effectiveStyle = responseStyle.ifBlank { cloudPreferences.optString("responseStyle").ifBlank { "صمیمی و طبیعی" } }
-                    if (accessTokenForMemory.isNotBlank() && cloudSyncAllowed &&
-                        (userName.isNotBlank() || userInterests.isNotBlank() || userAbout.isNotBlank())) {
-                        val mergedPreferences = org.json.JSONObject(cloudPreferences.toString())
-                        if (userInterests.isNotBlank()) mergedPreferences.put("interests", userInterests)
-                        if (userAbout.isNotBlank()) mergedPreferences.put("about", userAbout)
-                        if (responseStyle.isNotBlank()) mergedPreferences.put("responseStyle", responseStyle)
-                        runCatching {
-                            cloudMemoryClient.saveProfile(
-                                BuildConfig.CHAT_GATEWAY_URL, accessTokenForMemory,
-                                effectiveName, mergedPreferences,
-                                cloudProfile?.memorySyncEnabled ?: true
-                            )
-                        }
-                    }
                     val learningType = when {
                         question.contains("از این به بعد") || question.contains("ترجیح می‌دم") || question.contains("ترجیح میدهم") -> "preference_signal"
                         question.trim().startsWith("نه") || question.contains("اشتباهه") || question.contains("منظورم این بود") || question.contains("اصلاحش کن") -> "correction"
                         else -> null
                     }
-                    if (learningType != null && accessTokenForMemory.isNotBlank() && cloudSyncAllowed) {
-                        runCatching {
-                            cloudMemoryClient.recordLearningEvent(
-                                BuildConfig.CHAT_GATEWAY_URL, accessTokenForMemory,
-                                learningType, question
-                            )
+                    // Fetch cloud context and persist user signals concurrently instead of
+                    // waiting for each independent network round-trip one after another.
+                    val (cloudMemories, cloudLearning) = if (accessTokenForMemory.isNotBlank() && cloudSyncAllowed) {
+                        coroutineScope {
+                            val memoriesTask = async(Dispatchers.IO) {
+                                runCatching { cloudMemoryClient.listMemories(BuildConfig.CHAT_GATEWAY_URL, accessTokenForMemory) }
+                                    .getOrDefault(emptyList()).map { it.content }
+                            }
+                            val learningTask = async(Dispatchers.IO) {
+                                runCatching { cloudMemoryClient.listLearningEvents(BuildConfig.CHAT_GATEWAY_URL, accessTokenForMemory) }
+                                    .getOrDefault(emptyList())
+                            }
+                            val saveMemoryTask = async(Dispatchers.IO) {
+                                if (explicitMemory.isNotBlank()) runCatching {
+                                    cloudMemoryClient.saveMemory(
+                                        BuildConfig.CHAT_GATEWAY_URL, accessTokenForMemory,
+                                        explicitMemory, type = "note", source = "user_explicit"
+                                    )
+                                }
+                            }
+                            val saveProfileTask = async(Dispatchers.IO) {
+                                if (userName.isNotBlank() || userInterests.isNotBlank() || userAbout.isNotBlank()) {
+                                    val mergedPreferences = org.json.JSONObject(cloudPreferences.toString())
+                                    if (userInterests.isNotBlank()) mergedPreferences.put("interests", userInterests)
+                                    if (userAbout.isNotBlank()) mergedPreferences.put("about", userAbout)
+                                    if (responseStyle.isNotBlank()) mergedPreferences.put("responseStyle", responseStyle)
+                                    runCatching {
+                                        cloudMemoryClient.saveProfile(
+                                            BuildConfig.CHAT_GATEWAY_URL, accessTokenForMemory,
+                                            effectiveName, mergedPreferences,
+                                            cloudProfile?.memorySyncEnabled ?: true
+                                        )
+                                    }
+                                }
+                            }
+                            val learningTaskWrite = async(Dispatchers.IO) {
+                                if (learningType != null) runCatching {
+                                    cloudMemoryClient.recordLearningEvent(
+                                        BuildConfig.CHAT_GATEWAY_URL, accessTokenForMemory,
+                                        learningType, question
+                                    )
+                                }
+                            }
+                            val fetchedMemories = memoriesTask.await()
+                            val fetchedLearning = learningTask.await()
+                            saveMemoryTask.await()
+                            saveProfileTask.await()
+                            learningTaskWrite.await()
+                            fetchedMemories to fetchedLearning
                         }
-                    }
-                    val cloudMemories = if (accessTokenForMemory.isNotBlank() && cloudSyncAllowed) {
-                        runCatching { cloudMemoryClient.listMemories(BuildConfig.CHAT_GATEWAY_URL, accessTokenForMemory) }
-                            .getOrDefault(emptyList()).map { it.content }
-                    } else emptyList()
-                    val cloudLearning = if (accessTokenForMemory.isNotBlank() && cloudSyncAllowed) {
-                        runCatching { cloudMemoryClient.listLearningEvents(BuildConfig.CHAT_GATEWAY_URL, accessTokenForMemory) }
-                            .getOrDefault(emptyList())
-                    } else emptyList()
+                    } else emptyList<String>() to emptyList()
                     val allMemories = (memories + cloudMemories).distinct().takeLast(40)
                     val memoryContext = allMemories.takeIf { it.isNotEmpty() }?.joinToString("\n") { "- $it" }?.let { "\n\nاطلاعاتی که کاربر قبلاً برای یادآوری ذخیره کرده:\n$it" }.orEmpty()
                     val learningContext = cloudLearning.takeIf { it.isNotEmpty() }?.take(12)
