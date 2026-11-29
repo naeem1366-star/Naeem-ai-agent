@@ -81,6 +81,8 @@ fun RealPriceDashboard(onClose: () -> Unit) {
                 .onSuccess { image ->
                     photo = image
                     detectedLabels = emptyList()
+                    recognizedText = ""
+                    detectedCodes = emptyList()
                     results = emptyList()
                     status = if (image == null) "خواندن تصویر ممکن نشد؛ عکس دیگری انتخاب کن." else "عکس آماده است؛ تحلیل را شروع کن."
                 }
@@ -92,6 +94,8 @@ fun RealPriceDashboard(onClose: () -> Unit) {
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { image ->
         photo = image
         detectedLabels = emptyList()
+        recognizedText = ""
+        detectedCodes = emptyList()
         results = emptyList()
         status = if (image == null) "عکسی ثبت نشد." else "عکس گرفته شد؛ آماده تحلیل است."
     }
@@ -171,6 +175,7 @@ fun RealPriceDashboard(onClose: () -> Unit) {
         val inputImage = InputImage.fromBitmap(image, 0)
         var labelsDone = false
         var ocrDone = false
+        var barcodeDone = false
         var labelsForSearch: List<String> = emptyList()
         fun finishWhenReady() {
             if (labelsDone && ocrDone && barcodeDone) {
@@ -214,6 +219,7 @@ fun RealPriceDashboard(onClose: () -> Unit) {
         }.onFailure {
             labelsDone = true
             ocrDone = true
+            barcodeDone = true
             status = "تشخیص تصویر در دسترس نبود؛ جست‌وجو با توضیحات ادامه پیدا می‌کند."
             finishWhenReady()
         }
@@ -266,7 +272,7 @@ fun RealPriceDashboard(onClose: () -> Unit) {
                     label = { Text("این چیست؟ (اختیاری ولی دقیق‌تر)") },
                     placeholder = { Text("مثلاً صندلی چوبی دست‌ساز با طراحی مینیمال") }, minLines = 2, maxLines = 4
                 )
-                if (detectedCodes.isNotEmpty()) {\n                    OutlinedTextField(\n                        value = detectedCodes.joinToString("\\n"),\n                        onValueChange = { detectedCodes = it.lines().filter(String::isNotBlank).take(5) },\n                        modifier = Modifier.fillMaxWidth(),\n                        label = { Text("بارکدها و محتوای QR شناسایی‌شده") },\n                        supportingText = { Text("کد محصول یا محتوای QR برای جست‌وجوی دقیق‌تر استفاده می‌شود.") },\n                        minLines = 1, maxLines = 4\n                    )\n                }\n                if (recognizedText.isNotBlank()) {
+                if (detectedCodes.isNotEmpty()) {\n                    OutlinedTextField(\n                        value = detectedCodes.joinToString("\n"),\n                        onValueChange = { detectedCodes = it.lines().filter(String::isNotBlank).take(5) },\n                        modifier = Modifier.fillMaxWidth(),\n                        label = { Text("بارکدها و محتوای QR شناسایی‌شده") },\n                        supportingText = { Text("کد محصول یا محتوای QR برای جست‌وجوی دقیق‌تر استفاده می‌شود.") },\n                        minLines = 1, maxLines = 4\n                    )\n                }\n                if (recognizedText.isNotBlank()) {
                     OutlinedTextField(
                         value = recognizedText,
                         onValueChange = { recognizedText = it },
