@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -29,7 +30,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Mic
@@ -438,7 +438,7 @@ fun NaeemApp(store: SecureConfigStore) {
                         }
                         Row(
                             modifier = Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(30.dp))
-                                .then(Modifier),
+                                .border(1.dp, Color(0xFF41444C), RoundedCornerShape(30.dp)),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Box {
