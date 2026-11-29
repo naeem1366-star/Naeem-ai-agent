@@ -797,6 +797,19 @@ fun NaeemApp(
     var selectedImage by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
     var imageMode by remember { mutableStateOf(false) }
     var prompt by remember { mutableStateOf("") }
+    val speechInputLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == android.app.Activity.RESULT_OK) {
+            val spokenText = result.data
+                ?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)
+                ?.firstOrNull()?.trim().orEmpty()
+            if (spokenText.isNotBlank()) {
+                prompt = listOf(prompt.trim(), spokenText).filter { it.isNotBlank() }.joinToString(" ")
+                error = ""
+            }
+        }
+    }
     var selectedFileText by remember { mutableStateOf<String?>(null) }
     var selectedFileName by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
@@ -1593,6 +1606,23 @@ fun NaeemApp(
                                 enabled = !busy,
                                 modifier = Modifier.size(36.dp)
                             ) { Icon(Icons.Default.Image, contentDescription = "افزودن تصویر", tint = Gold, modifier = Modifier.size(20.dp)) }
+                            IconButton(
+                                onClick = {
+                                    val voiceIntent = Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                                        putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                        putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, if (isEnglish) "en-US" else "fa-IR")
+                                        putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, if (isEnglish) "en-US" else "fa-IR")
+                                        putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, if (isEnglish) "Speak to EMA" else "با ایما صحبت کن")
+                                        putExtra(android.speech.RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+                                    }
+                                    runCatching { speechInputLauncher.launch(voiceIntent) }
+                                        .onFailure { error = "بازکردن ورودی صوتی ممکن نشد؛ سرویس گفتار گوشی را بررسی کن." }
+                                },
+                                enabled = !busy,
+                                modifier = Modifier.size(38.dp).background(Color(0x223D8BFF), CircleShape)
+                            ) {
+                                Icon(Icons.Default.Mic, contentDescription = if (isEnglish) "Speak to EMA" else "صحبت با ایما", tint = Color(0xFFB9D8FF), modifier = Modifier.size(21.dp))
+                            }
                             OutlinedTextField(
                                 value = prompt, onValueChange = { prompt = it },
                                 modifier = Modifier.weight(1f).heightIn(min = 56.dp).onGloballyPositioned { inputTargetBounds = it.boundsInWindow() },
