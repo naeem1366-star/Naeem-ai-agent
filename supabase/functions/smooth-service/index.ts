@@ -100,6 +100,16 @@ Deno.serve(async (request: Request) => {
         imageModel: Deno.env.get("NETARZ_IMAGE_MODEL") || "gemini-3.1-flash-lite-image",
         speechModel: Deno.env.get("NETARZ_TTS_MODEL") || Deno.env.get("CHAT_PRIMARY_TTS_MODEL") || "gpt-4o-mini-tts",
       },
+      {
+        // Groq is an additional chat fallback. Its API key is read only from Supabase secrets.
+        name: "GroqCloud",
+        key: Deno.env.get("GROQ_API_KEY") || "",
+        base: "https://api.groq.com/openai/v1",
+        model: Deno.env.get("GROQ_CHAT_MODEL") || "openai/gpt-oss-120b",
+        visionModel: Deno.env.get("GROQ_VISION_MODEL") || "",
+        imageModel: "",
+        speechModel: "",
+      },
     ].filter((provider) => provider.key && provider.base.startsWith("https://"));
   };
 
@@ -234,10 +244,12 @@ Deno.serve(async (request: Request) => {
       const providers = aiProviderConfigs();
       const netarz = providers.find((provider) => provider.name === "NetArz");
       const gapgpt = providers.find((provider) => provider.name === "GapGPT");
+      const groq = providers.find((provider) => provider.name === "GroqCloud");
       return reply({
         chat: [
           { id: "gapgpt", configured: !!gapgpt, role: "primary" },
           { id: "netarz", configured: !!netarz, role: "fallback" },
+          { id: "groq", configured: !!groq, role: "fallback" },
         ],
         image: { primary: "GapGPT", fallback: "NetArz", configured: !!netarz || !!gapgpt },
         vision: { primary: "GapGPT", fallback: "NetArz", configured: !!netarz || !!gapgpt },
@@ -1103,7 +1115,10 @@ Deno.serve(async (request: Request) => {
     try { body = JSON.parse(raw); } catch { return reply({ error: { code: "INVALID_JSON", message: "ساختار گفتگو معتبر نیست." } }, 400); }
     if (!Array.isArray(body?.messages) || body.messages.length < 1 || body.messages.length > 30) return reply({ error: { code: "INVALID_REQUEST", message: "ساختار گفتگو معتبر نیست." } }, 400);
 
-    const candidates = aiProviderConfigs().filter((provider) => provider.model);
+    const containsImage = JSON.stringify(body.messages).includes("data:image/");
+    const candidates = aiProviderConfigs().filter((provider) =>
+      provider.model && (!containsImage || !!provider.visionModel)
+    );
     if (!candidates.length) return reply({ error: { code: "FREE_CHAT_NOT_CONFIGURED", message: "کلید NetArz و مسیر پشتیبان GapGPT روی سرور تنظیم نشده است." } }, 503);
 
     const quotaDate = new Date().toISOString().slice(0, 10);
@@ -1136,7 +1151,6 @@ Deno.serve(async (request: Request) => {
       if (!response?.ok) console.error("EMA failed to refund free chat quota after provider error");
     };
 
-    const containsImage = JSON.stringify(body.messages).includes("data:image/");
     const payloadFor = (provider: typeof candidates[number]) => ({
       model: containsImage
         ? provider.visionModel
