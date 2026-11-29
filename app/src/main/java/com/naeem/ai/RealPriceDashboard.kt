@@ -65,7 +65,8 @@ fun RealPriceDashboard(onClose: () -> Unit) {
     var condition by remember { mutableStateOf("نو") }
     var searchRegion by remember { mutableStateOf(prefs.getString("search_region", "iran") ?: "iran") }
     var detectedLabels by remember { mutableStateOf<List<String>>(emptyList()) }
-    var recognizedText by remember { mutableStateOf("") }\n    var detectedCodes by remember { mutableStateOf<List<String>>(emptyList()) }
+    var recognizedText by remember { mutableStateOf("") }
+    var detectedCodes by remember { mutableStateOf<List<String>>(emptyList()) }
     var status by remember { mutableStateOf("از هر کالا، اثر هنری یا فضای موردنظر عکس بگیر یا توضیحش را بنویس.") }
     var loading by remember { mutableStateOf(false) }
     var results by remember { mutableStateOf<List<RealPriceResult>>(emptyList()) }
@@ -108,7 +109,9 @@ fun RealPriceDashboard(onClose: () -> Unit) {
     }
 
     fun searchWeb(labels: List<String>) {
-        val ocrText = recognizedText.trim().replace(Regex("\\s+"), " ").take(350)\n        val codeText = detectedCodes.joinToString(" ")\n        val subject = listOf(description.trim(), ocrText, codeText, labels.take(5).joinToString(" "))
+        val ocrText = recognizedText.trim().replace(Regex("\\s+"), " ").take(350)
+        val codeText = detectedCodes.joinToString(" ")
+        val subject = listOf(description.trim(), ocrText, codeText, labels.take(5).joinToString(" "))
             .filter { it.isNotBlank() }.joinToString(" ")
         if (subject.isBlank()) {
             loading = false
@@ -126,14 +129,16 @@ fun RealPriceDashboard(onClose: () -> Unit) {
         }
         val query = buildString {
             if (international) {
-                append(if (serviceMode) "market rates service cost estimate " else "buy price similar product ")\n                if (detectedCodes.isNotEmpty()) append("exact barcode GTIN UPC EAN product code model number ")
+                append(if (serviceMode) "market rates service cost estimate " else "buy price similar product ")
+                if (detectedCodes.isNotEmpty()) append("exact barcode GTIN UPC EAN product code model number ")
                 append(categoryEnglish).append(" ").append(subject)
                 if (details.isNotBlank()) append(" ").append(details.trim())
                 if (condition.isNotBlank() && !serviceMode) append(" ").append(condition)
                 if (city.isNotBlank()) append(" ").append(city.trim())
                 append(" worldwide price USD EUR GBP")
             } else {
-                append(if (serviceMode) "قیمت هزینه تعرفه " else "قیمت خرید نمونه مشابه ")\n                if (detectedCodes.isNotEmpty()) append("بارکد شناسه کالا کد محصول شماره مدل ")
+                append(if (serviceMode) "قیمت هزینه تعرفه " else "قیمت خرید نمونه مشابه ")
+                if (detectedCodes.isNotEmpty()) append("بارکد شناسه کالا کد محصول شماره مدل ")
                 append(subject)
                 if (details.isNotBlank()) append(" ").append(details.trim())
                 if (condition.isNotBlank() && !serviceMode) append(" ").append(condition)
@@ -272,7 +277,17 @@ fun RealPriceDashboard(onClose: () -> Unit) {
                     label = { Text("این چیست؟ (اختیاری ولی دقیق‌تر)") },
                     placeholder = { Text("مثلاً صندلی چوبی دست‌ساز با طراحی مینیمال") }, minLines = 2, maxLines = 4
                 )
-                if (detectedCodes.isNotEmpty()) {\n                    OutlinedTextField(\n                        value = detectedCodes.joinToString("\n"),\n                        onValueChange = { detectedCodes = it.lines().filter(String::isNotBlank).take(5) },\n                        modifier = Modifier.fillMaxWidth(),\n                        label = { Text("بارکدها و محتوای QR شناسایی‌شده") },\n                        supportingText = { Text("کد محصول یا محتوای QR برای جست‌وجوی دقیق‌تر استفاده می‌شود.") },\n                        minLines = 1, maxLines = 4\n                    )\n                }\n                if (recognizedText.isNotBlank()) {
+                if (detectedCodes.isNotEmpty()) {
+                    OutlinedTextField(
+                        value = detectedCodes.joinToString("\n"),
+                        onValueChange = { detectedCodes = it.lines().filter(String::isNotBlank).take(5) },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("بارکدها و محتوای QR شناسایی‌شده") },
+                        supportingText = { Text("کد محصول یا محتوای QR برای جست‌وجوی دقیق‌تر استفاده می‌شود.") },
+                        minLines = 1, maxLines = 4
+                    )
+                }
+                if (recognizedText.isNotBlank()) {
                     OutlinedTextField(
                         value = recognizedText,
                         onValueChange = { recognizedText = it },
@@ -340,7 +355,9 @@ fun RealPriceDashboard(onClose: () -> Unit) {
                 }
                 if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
                 Text(status, color = muted, style = MaterialTheme.typography.bodySmall)
-                if (detectedCodes.isNotEmpty()) Text("بارکد/QR شناسایی شد و در جست‌وجو لحاظ شده است.", color = accent, style = MaterialTheme.typography.labelSmall)\n                if (recognizedText.isNotBlank()) Text("متن روی محصول با OCR خوانده شد و به عبارت جست‌وجو اضافه شده است.", color = accent, style = MaterialTheme.typography.labelSmall)\n                if (detectedLabels.isNotEmpty()) Text("تشخیص تصویری: " + detectedLabels.joinToString("، "), color = accent, style = MaterialTheme.typography.labelSmall)
+                if (detectedCodes.isNotEmpty()) Text("بارکد/QR شناسایی شد و در جست‌وجو لحاظ شده است.", color = accent, style = MaterialTheme.typography.labelSmall)
+                if (recognizedText.isNotBlank()) Text("متن روی محصول با OCR خوانده شد و به عبارت جست‌وجو اضافه شده است.", color = accent, style = MaterialTheme.typography.labelSmall)
+                if (detectedLabels.isNotEmpty()) Text("تشخیص تصویری: " + detectedLabels.joinToString("، "), color = accent, style = MaterialTheme.typography.labelSmall)
             }
         }
 
