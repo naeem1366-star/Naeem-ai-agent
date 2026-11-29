@@ -2,6 +2,8 @@ package com.naeem.ai
 
 import android.content.Context
 import android.content.Intent
+import android.content.BroadcastReceiver
+import android.content.IntentFilter
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.Base64
@@ -88,6 +90,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -1121,6 +1125,27 @@ fun NaeemApp(
     var wakeAssistantEnabled by remember { mutableStateOf(wakePrefs.getBoolean("enabled", false)) }
     var smartListeningEnabled by remember { mutableStateOf(wakePrefs.getBoolean("smart_listening", false)) }
     var wakeListeningReady by remember { mutableStateOf(wakePrefs.getBoolean("ready", false)) }
+    var voiceLevel by remember { mutableFloatStateOf(wakePrefs.getFloat("rms", 0f)) }
+    var recognizedVoiceText by remember { mutableStateOf("") }
+    val voiceReceiver = remember {
+        object : BroadcastReceiver() {
+            override fun onReceive(receiverContext: Context?, intent: Intent?) {
+                if (intent?.action == VoiceWakeService.ACTION_TRANSCRIPT) {
+                    val transcript = intent.getStringExtra(VoiceWakeService.EXTRA_TRANSCRIPT).orEmpty().trim()
+                    if (transcript.isNotBlank()) {
+                        runCatching { context.startService(Intent(context, VoiceWakeService::class.java).setAction(VoiceWakeService.ACTION_PAUSE)) }
+                        recognizedVoiceText = transcript
+                    }
+                }
+            }
+        }
+    }
+    DisposableEffect(context, voiceReceiver) {
+        val filter = IntentFilter(VoiceWakeService.ACTION_TRANSCRIPT)
+        if (android.os.Build.VERSION.SDK_INT >= 33) context.registerReceiver(voiceReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        else context.registerReceiver(voiceReceiver, filter)
+        onDispose { runCatching { context.unregisterReceiver(voiceReceiver) } }
+    }
     var showVoiceHelp by remember { mutableStateOf(false) }
     var showComposerMenu by remember { mutableStateOf(false) }
     DisposableEffect(wakePrefs) {
@@ -1128,6 +1153,7 @@ fun NaeemApp(
             if (key == "enabled") wakeAssistantEnabled = prefs?.getBoolean("enabled", false) ?: false
             if (key == "smart_listening") smartListeningEnabled = prefs?.getBoolean("smart_listening", false) ?: false
             if (key == "ready") wakeListeningReady = prefs?.getBoolean("ready", false) ?: false
+            if (key == "rms") voiceLevel = prefs?.getFloat("rms", 0f) ?: 0f
         }
         wakePrefs.registerOnSharedPreferenceChangeListener(listener)
         onDispose { wakePrefs.unregisterOnSharedPreferenceChangeListener(listener) }
@@ -1161,6 +1187,7 @@ fun NaeemApp(
 
     fun playAnswer(text: String, continueListening: Boolean = false) {
         stopSpeech()
+        if (wakeAssistantEnabled) runCatching { context.startService(Intent(context, VoiceWakeService::class.java).setAction(VoiceWakeService.ACTION_PAUSE)) }
         speechJob = scope.launch {
             speechPlaying = true
             speechPaused = false
@@ -1227,6 +1254,7 @@ fun NaeemApp(
                 speechPlaying = false
                 speechPaused = false
                 speechJob = null
+                if (wakeAssistantEnabled) runCatching { context.startService(Intent(context, VoiceWakeService::class.java).setAction(VoiceWakeService.ACTION_RESUME)) }
             }
         }
     }
@@ -1328,51 +1356,6 @@ fun NaeemApp(
         }
     }
 
-    val speechLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        listening = false
-        val spoken = result.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)
-            ?.firstOrNull().orEmpty()
-        if (spoken.isNotBlank()) {
-            prompt = spoken
-            val question = spoken.trim()
-            prompt = ""
-            messages.add(ChatMessage(question, true))
-            busy = true
-            error = ""
-            scope.launch {
-                try {
-                    val actionReply = routeAssistantIntent(question)
-                    if (actionReply != null) {
-                        messages.add(ChatMessage(actionReply, false))
-                        playAnswer(actionReply, continueListening = true)
-                        return@launch
-                    }
-                    val answer = sendChat(question)
-                    messages.add(ChatMessage(answer, false))
-                    playAnswer(answer, continueListening = true)
-                } catch (e: Exception) {
-                    error = e.message ?: "خطای نامشخص"
-                } finally { busy = false }
-            }
-        }
-    }
-
-    val beginListening = remember(speechLauncher) {
-        {
-            listening = true
-            val intent = Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, "fa-IR")
-                putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, "صحبت کن…")
-            }
-            try { speechLauncher.launch(intent) }
-            catch (_: Exception) { listening = false; error = "سرویس تشخیص گفتار روی گوشی در دسترس نیست." }
-        }
-    }
-    SideEffect { startVoiceCapture = beginListening }
-
     LaunchedEffect(Unit) {
         if (welcomeAudioEnabled && BuildConfig.CHAT_GATEWAY_URL.isNotBlank() && chatAccessToken.isNotBlank()) {
             delay(850)
@@ -1418,6 +1401,7 @@ fun NaeemApp(
                     dataStore.saveImage(bitmap, finalQuestion)
                     albumImages = dataStore.images()
                     messages.add(ChatMessage("تصویر ساخته شد و در آلبوم ذخیره شد.", false, bitmap.asImageBitmap()))
+                    if (speakAnswer) playAnswer("تصویر آماده شد و در آلبوم ایما ذخیره شد.")
                 } else {
                     val featureForThisMessage = pendingPaidFeature
                     pendingPaidFeature = null
@@ -1441,54 +1425,67 @@ fun NaeemApp(
                         runCatching { cloudMemoryClient.getProfile(BuildConfig.CHAT_GATEWAY_URL, accessTokenForMemory) }.getOrNull()
                     } else null
                     val cloudSyncAllowed = dataStore.memorySyncEnabled() && cloudProfile?.memorySyncEnabled != false
-                    if (explicitMemory.isNotBlank() && accessTokenForMemory.isNotBlank() && cloudSyncAllowed) {
-                        runCatching {
-                            cloudMemoryClient.saveMemory(
-                                BuildConfig.CHAT_GATEWAY_URL, accessTokenForMemory,
-                                explicitMemory, type = "note", source = "user_explicit"
-                            )
-                        }
-                    }
                     val cloudPreferences = cloudProfile?.preferences ?: org.json.JSONObject()
                     val effectiveName = userName.ifBlank { cloudProfile?.displayName.orEmpty() }
                     val effectiveInterests = userInterests.ifBlank { cloudPreferences.optString("interests") }
                     val effectiveAbout = userAbout.ifBlank { cloudPreferences.optString("about") }
                     val effectiveStyle = responseStyle.ifBlank { cloudPreferences.optString("responseStyle").ifBlank { "صمیمی و طبیعی" } }
-                    if (accessTokenForMemory.isNotBlank() && cloudSyncAllowed &&
-                        (userName.isNotBlank() || userInterests.isNotBlank() || userAbout.isNotBlank())) {
-                        val mergedPreferences = org.json.JSONObject(cloudPreferences.toString())
-                        if (userInterests.isNotBlank()) mergedPreferences.put("interests", userInterests)
-                        if (userAbout.isNotBlank()) mergedPreferences.put("about", userAbout)
-                        if (responseStyle.isNotBlank()) mergedPreferences.put("responseStyle", responseStyle)
-                        runCatching {
-                            cloudMemoryClient.saveProfile(
-                                BuildConfig.CHAT_GATEWAY_URL, accessTokenForMemory,
-                                effectiveName, mergedPreferences,
-                                cloudProfile?.memorySyncEnabled ?: true
-                            )
-                        }
-                    }
                     val learningType = when {
                         question.contains("از این به بعد") || question.contains("ترجیح می‌دم") || question.contains("ترجیح میدهم") -> "preference_signal"
                         question.trim().startsWith("نه") || question.contains("اشتباهه") || question.contains("منظورم این بود") || question.contains("اصلاحش کن") -> "correction"
                         else -> null
                     }
-                    if (learningType != null && accessTokenForMemory.isNotBlank() && cloudSyncAllowed) {
-                        runCatching {
-                            cloudMemoryClient.recordLearningEvent(
-                                BuildConfig.CHAT_GATEWAY_URL, accessTokenForMemory,
-                                learningType, question
-                            )
+                    // Fetch cloud context and persist user signals concurrently instead of
+                    // waiting for each independent network round-trip one after another.
+                    val (cloudMemories, cloudLearning) = if (accessTokenForMemory.isNotBlank() && cloudSyncAllowed) {
+                        coroutineScope {
+                            val memoriesTask = async(Dispatchers.IO) {
+                                runCatching { cloudMemoryClient.listMemories(BuildConfig.CHAT_GATEWAY_URL, accessTokenForMemory) }
+                                    .getOrDefault(emptyList()).map { it.content }
+                            }
+                            val learningTask = async(Dispatchers.IO) {
+                                runCatching { cloudMemoryClient.listLearningEvents(BuildConfig.CHAT_GATEWAY_URL, accessTokenForMemory) }
+                                    .getOrDefault(emptyList())
+                            }
+                            val saveMemoryTask = async(Dispatchers.IO) {
+                                if (explicitMemory.isNotBlank()) runCatching {
+                                    cloudMemoryClient.saveMemory(
+                                        BuildConfig.CHAT_GATEWAY_URL, accessTokenForMemory,
+                                        explicitMemory, type = "note", source = "user_explicit"
+                                    )
+                                }
+                            }
+                            val saveProfileTask = async(Dispatchers.IO) {
+                                if (userName.isNotBlank() || userInterests.isNotBlank() || userAbout.isNotBlank()) {
+                                    val mergedPreferences = org.json.JSONObject(cloudPreferences.toString())
+                                    if (userInterests.isNotBlank()) mergedPreferences.put("interests", userInterests)
+                                    if (userAbout.isNotBlank()) mergedPreferences.put("about", userAbout)
+                                    if (responseStyle.isNotBlank()) mergedPreferences.put("responseStyle", responseStyle)
+                                    runCatching {
+                                        cloudMemoryClient.saveProfile(
+                                            BuildConfig.CHAT_GATEWAY_URL, accessTokenForMemory,
+                                            effectiveName, mergedPreferences,
+                                            cloudProfile?.memorySyncEnabled ?: true
+                                        )
+                                    }
+                                }
+                            }
+                            val learningTaskWrite = async(Dispatchers.IO) {
+                                if (learningType != null) runCatching {
+                                    cloudMemoryClient.recordLearningEvent(
+                                        BuildConfig.CHAT_GATEWAY_URL, accessTokenForMemory,
+                                        learningType, question
+                                    )
+                                }
+                            }
+                            val fetchedMemories = memoriesTask.await()
+                            val fetchedLearning = learningTask.await()
+                            saveMemoryTask.await()
+                            saveProfileTask.await()
+                            learningTaskWrite.await()
+                            fetchedMemories to fetchedLearning
                         }
-                    }
-                    val cloudMemories = if (accessTokenForMemory.isNotBlank() && cloudSyncAllowed) {
-                        runCatching { cloudMemoryClient.listMemories(BuildConfig.CHAT_GATEWAY_URL, accessTokenForMemory) }
-                            .getOrDefault(emptyList()).map { it.content }
-                    } else emptyList()
-                    val cloudLearning = if (accessTokenForMemory.isNotBlank() && cloudSyncAllowed) {
-                        runCatching { cloudMemoryClient.listLearningEvents(BuildConfig.CHAT_GATEWAY_URL, accessTokenForMemory) }
-                            .getOrDefault(emptyList())
-                    } else emptyList()
+                    } else emptyList<String>() to emptyList()
                     val allMemories = (memories + cloudMemories).distinct().takeLast(40)
                     val memoryContext = allMemories.takeIf { it.isNotEmpty() }?.joinToString("\n") { "- $it" }?.let { "\n\nاطلاعاتی که کاربر قبلاً برای یادآوری ذخیره کرده:\n$it" }.orEmpty()
                     val learningContext = cloudLearning.takeIf { it.isNotEmpty() }?.take(12)
@@ -1516,7 +1513,19 @@ fun NaeemApp(
                 }
             } catch (e: Exception) {
                 error = e.message ?: "خطای نامشخص"
+                if (speakAnswer && wakeAssistantEnabled) {
+                    runCatching { context.startService(Intent(context, VoiceWakeService::class.java).setAction(VoiceWakeService.ACTION_RESUME)) }
+                }
             } finally { busy = false }
+        }
+    }
+
+    LaunchedEffect(recognizedVoiceText, busy) {
+        val spoken = recognizedVoiceText.trim()
+        if (spoken.isNotBlank() && !busy) {
+            recognizedVoiceText = ""
+            prompt = spoken
+            sendMessage(speakAnswer = true)
         }
     }
 
@@ -1726,30 +1735,9 @@ fun NaeemApp(
                             ) { Icon(Icons.Default.Image, contentDescription = "افزودن تصویر", tint = Gold, modifier = Modifier.size(20.dp)) }
                             IconButton(
                                 onClick = {
-                                    if (conversationMode) {
-                                        conversationMode = false
-                                        listening = false
-                                        mediaPlayer?.runCatching { stop() }; mediaPlayer?.release(); mediaPlayer = null
-                                        if (wakeAssistantEnabled) {
-                                            context.startService(Intent(context, VoiceWakeService::class.java).setAction(VoiceWakeService.ACTION_RESUME))
-                                        }
-                                    } else {
-                                        conversationMode = true
-                                        if (wakeAssistantEnabled) {
-                                            context.startService(Intent(context, VoiceWakeService::class.java).setAction(VoiceWakeService.ACTION_PAUSE))
-                                        }
-                                        startVoiceCapture?.invoke()
-                                    }
-                                },
-                                enabled = !busy || conversationMode,
-                                modifier = Modifier.size(38.dp).background(if (conversationMode || listening) Gold else Panel, CircleShape).onGloballyPositioned { micTargetBounds = it.boundsInWindow() }
-                            ) {
-                                Icon(Icons.Default.Mic, contentDescription = if (conversationMode) "پایان مکالمه صوتی" else "شروع مکالمه صوتی", tint = if (conversationMode || listening) Ink else Gold)
-                            }
-                            IconButton(
-                                onClick = {
                                     if (wakeAssistantEnabled) {
                                         context.stopService(Intent(context, VoiceWakeService::class.java))
+                                        wakePrefs.edit().putBoolean("enabled", false).putBoolean("ready", false).putFloat("rms", 0f).putString("state", "stopped").apply()
                                     } else {
                                         val needed = mutableListOf<String>()
                                         if (context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
@@ -1765,23 +1753,26 @@ fun NaeemApp(
                                         } else wakePermissionLauncher.launch(needed.toTypedArray())
                                     }
                                 },
-                                modifier = Modifier.size(38.dp).background(
-                                    when {
-                                        smartListeningEnabled && wakeListeningReady -> Color(0xFF238653)
-                                        wakeAssistantEnabled -> Color(0xFF286B50)
-                                        else -> Panel
-                                    }, CircleShape
-                                )
+                                modifier = Modifier.size(38.dp)
+                                    .graphicsLayer {
+                                        val pulse = if (wakeAssistantEnabled) voiceLevel.coerceIn(0f, 1f) else 0f
+                                        scaleX = 1f + pulse * 0.16f
+                                        scaleY = 1f + pulse * 0.16f
+                                    }
+                                    .background(
+                                        if (wakeAssistantEnabled && wakeListeningReady && voiceLevel > 0.12f) Color(0xFF238653) else Panel,
+                                        CircleShape
+                                    )
                             ) {
                                 Icon(
                                     Icons.Default.GraphicEq,
                                     contentDescription = when {
-                                        smartListeningEnabled && wakeListeningReady -> "شنود هوشمند فعال است"
-                                        wakeAssistantEnabled && !wakeListeningReady -> "در حال اتصال به شنود؛ برای توقف لمس کن"
-                                        wakeAssistantEnabled -> "شنود صوتی فعال است؛ برای توقف لمس کن"
+                                        wakeAssistantEnabled && voiceLevel > 0.12f -> "ایما در حال شنیدن صدای توست"
+                                        wakeAssistantEnabled && wakeListeningReady -> "ایما آماده شنیدن است؛ برای توقف لمس کن"
+                                        wakeAssistantEnabled -> "در حال اتصال به شنود؛ برای توقف لمس کن"
                                         else -> "فعال‌کردن شنود صوتی"
                                     },
-                                    tint = if (wakeAssistantEnabled) Color.White else Gold
+                                    tint = if (wakeAssistantEnabled && voiceLevel > 0.12f) Color.White else Gold
                                 )
                             }
                             if (showVoiceHelp) {
@@ -1808,7 +1799,7 @@ fun NaeemApp(
                             OutlinedTextField(
                                 value = prompt, onValueChange = { prompt = it },
                                 modifier = Modifier.weight(1f).heightIn(min = 56.dp).onGloballyPositioned { inputTargetBounds = it.boundsInWindow() },
-                                placeholder = { Text(appText(if (imageMode) "توضیح تصویری که می‌خواهی بسازم…" else if (conversationMode) "حالت مکالمه صوتی فعاله…" else "پیامت رو بنویس…", isEnglish), color = Muted) },
+                                placeholder = { Text(appText(if (imageMode) "توضیح تصویری که می‌خواهی بسازم…" else if (wakeAssistantEnabled) "ایما آماده شنیدن است؛ صحبت کن…" else "پیامت رو بنویس…", isEnglish), color = Muted) },
                                 minLines = 2, maxLines = 5, shape = RoundedCornerShape(22.dp),
                                 colors = OutlinedTextFieldDefaults.colors(
                                     focusedBorderColor = Gold, unfocusedBorderColor = Color(0xFF3A3D45),
