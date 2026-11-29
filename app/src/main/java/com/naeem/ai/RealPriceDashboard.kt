@@ -122,14 +122,14 @@ fun RealPriceDashboard(onClose: () -> Unit) {
         }
         val query = buildString {
             if (international) {
-                append(if (serviceMode) "market rates service cost estimate " else "buy price similar product ")
+                append(if (serviceMode) "market rates service cost estimate " else "buy price similar product ")\n                if (detectedCodes.isNotEmpty()) append("exact barcode GTIN UPC EAN product code model number ")
                 append(categoryEnglish).append(" ").append(subject)
                 if (details.isNotBlank()) append(" ").append(details.trim())
                 if (condition.isNotBlank() && !serviceMode) append(" ").append(condition)
                 if (city.isNotBlank()) append(" ").append(city.trim())
                 append(" worldwide price USD EUR GBP")
             } else {
-                append(if (serviceMode) "قیمت هزینه تعرفه " else "قیمت خرید نمونه مشابه ")
+                append(if (serviceMode) "قیمت هزینه تعرفه " else "قیمت خرید نمونه مشابه ")\n                if (detectedCodes.isNotEmpty()) append("بارکد شناسه کالا کد محصول شماره مدل ")
                 append(subject)
                 if (details.isNotBlank()) append(" ").append(details.trim())
                 if (condition.isNotBlank() && !serviceMode) append(" ").append(condition)
