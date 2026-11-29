@@ -26,6 +26,8 @@ import androidx.compose.ui.unit.dp
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.label.ImageLabeling
 import com.google.mlkit.vision.label.defaults.ImageLabelerOptions
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -43,6 +45,7 @@ fun RealPriceDashboard(onClose: () -> Unit) {
     val panel = Color(0xFF10243B)
     val muted = Color(0xFFB9C8D9)
     val labeler = remember { ImageLabeling.getClient(ImageLabelerOptions.DEFAULT_OPTIONS) }
+    val textRecognizer = remember { TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS) }
     val prefs = remember { context.getSharedPreferences("ema_real_price", android.content.Context.MODE_PRIVATE) }
 
     var photo by remember { mutableStateOf<Bitmap?>(null) }
@@ -53,6 +56,7 @@ fun RealPriceDashboard(onClose: () -> Unit) {
     var condition by remember { mutableStateOf("نو") }
     var searchRegion by remember { mutableStateOf(prefs.getString("search_region", "iran") ?: "iran") }
     var detectedLabels by remember { mutableStateOf<List<String>>(emptyList()) }
+    var recognizedText by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("از هر کالا، اثر هنری یا فضای موردنظر عکس بگیر یا توضیحش را بنویس.") }
     var loading by remember { mutableStateOf(false) }
     var results by remember { mutableStateOf<List<RealPriceResult>>(emptyList()) }
@@ -60,7 +64,7 @@ fun RealPriceDashboard(onClose: () -> Unit) {
     var history by remember { mutableStateOf(prefs.getString("history", "").orEmpty()) }
     var savedUrls by remember { mutableStateOf(prefs.getStringSet("saved_urls", emptySet())?.toSet() ?: emptySet()) }
 
-    DisposableEffect(labeler) { onDispose { labeler.close() } }
+    DisposableEffect(labeler, textRecognizer) { onDispose { labeler.close(); textRecognizer.close() } }
 
     fun loadImage(uri: Uri) {
         scope.launch {
@@ -91,7 +95,7 @@ fun RealPriceDashboard(onClose: () -> Unit) {
     }
 
     fun searchWeb(labels: List<String>) {
-        val subject = listOf(description.trim(), labels.take(5).joinToString(" "))
+        val ocrText = recognizedText.trim().replace(Regex("\\s+"), " ").take(350)\n        val subject = listOf(description.trim(), ocrText, labels.take(5).joinToString(" "))
             .filter { it.isNotBlank() }.joinToString(" ")
         if (subject.isBlank()) {
             loading = false
@@ -155,19 +159,44 @@ fun RealPriceDashboard(onClose: () -> Unit) {
         status = "در حال بررسی تصویر روی دستگاه…"
         val image = photo
         if (image == null) { searchWeb(emptyList()); return }
+        val inputImage = InputImage.fromBitmap(image, 0)
+        var labelsDone = false
+        var ocrDone = false
+        var labelsForSearch: List<String> = emptyList()
+        fun finishWhenReady() {
+            if (labelsDone && ocrDone) {
+                val textHint = if (recognizedText.isNotBlank()) " نوشته‌های روی محصول هم خوانده شد." else " نوشته‌ای از تصویر خوانده نشد."
+                status = "تحلیل تصویر تمام شد؛ در حال جست‌وجو.$textHint"
+                searchWeb(labelsForSearch)
+            }
+        }
         runCatching {
-            labeler.process(InputImage.fromBitmap(image, 0))
+            labeler.process(inputImage)
                 .addOnSuccessListener { labels ->
-                    detectedLabels = labels.sortedByDescending { it.confidence }.take(6).map { it.text }
-                    searchWeb(detectedLabels)
+                    labelsForSearch = labels.sortedByDescending { it.confidence }.take(6).map { it.text }
+                    detectedLabels = labelsForSearch
+                    labelsDone = true
+                    finishWhenReady()
                 }
                 .addOnFailureListener {
-                    status = "تشخیص خودکار تصویر در دسترس نبود؛ جست‌وجو با توضیحات ادامه پیدا می‌کند."
-                    searchWeb(emptyList())
+                    labelsDone = true
+                    finishWhenReady()
+                }
+            textRecognizer.process(inputImage)
+                .addOnSuccessListener { visionText ->
+                    recognizedText = visionText.text
+                    ocrDone = true
+                    finishWhenReady()
+                }
+                .addOnFailureListener {
+                    ocrDone = true
+                    finishWhenReady()
                 }
         }.onFailure {
+            labelsDone = true
+            ocrDone = true
             status = "تشخیص تصویر در دسترس نبود؛ جست‌وجو با توضیحات ادامه پیدا می‌کند."
-            searchWeb(emptyList())
+            finishWhenReady()
         }
     }
 
@@ -210,6 +239,17 @@ fun RealPriceDashboard(onClose: () -> Unit) {
                     label = { Text("این چیست؟ (اختیاری ولی دقیق‌تر)") },
                     placeholder = { Text("مثلاً صندلی چوبی دست‌ساز با طراحی مینیمال") }, minLines = 2, maxLines = 4
                 )
+                if (recognizedText.isNotBlank()) {
+                    OutlinedTextField(
+                        value = recognizedText,
+                        onValueChange = { recognizedText = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("نوشته‌های خوانده‌شده از روی محصول (قابل اصلاح)") },
+                        supportingText = { Text("نام برند، شماره مدل و کد محصول را بررسی کن؛ اصلاح متن دقت جست‌وجو را بهتر می‌کند.") },
+                        minLines = 2,
+                        maxLines = 5
+                    )
+                }
                 Text("محدوده جست‌وجو", color = accent, fontWeight = FontWeight.SemiBold)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(
@@ -267,7 +307,7 @@ fun RealPriceDashboard(onClose: () -> Unit) {
                 }
                 if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
                 Text(status, color = muted, style = MaterialTheme.typography.bodySmall)
-                if (detectedLabels.isNotEmpty()) Text("تشخیص روی دستگاه: " + detectedLabels.joinToString("، "), color = accent, style = MaterialTheme.typography.labelSmall)
+                if (recognizedText.isNotBlank()) Text("متن روی محصول با OCR خوانده شد و به عبارت جست‌وجو اضافه شده است.", color = accent, style = MaterialTheme.typography.labelSmall)\n                if (detectedLabels.isNotEmpty()) Text("تشخیص تصویری: " + detectedLabels.joinToString("، "), color = accent, style = MaterialTheme.typography.labelSmall)
             }
         }
 
@@ -289,14 +329,6 @@ fun RealPriceDashboard(onClose: () -> Unit) {
                                 Text("فقط اعدادی نمایش داده می‌شوند که همراه واحد پول در متن منبع پیدا شده‌اند. کالاها ممکن است دقیقاً هم‌مشخصات نباشند.", color = muted, style = MaterialTheme.typography.labelSmall)
                             }
                         }
-                    }
-                }
-            } else {
-                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF12352F)), shape = RoundedCornerShape(16.dp)) {
-                    Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("بازه قیمت‌های استخراج‌شده از منابع", color = Color(0xFF9DE2C5), fontWeight = FontWeight.SemiBold)
-                        Text(formatToman(prices.minOrNull()!!) + " تا " + formatToman(prices.maxOrNull()!!) + " تومان", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-                        Text("این بازه فقط از اعداد صریح درج‌شده در صفحات پیدا شده محاسبه شده؛ ممکن است محصولات دقیقاً هم‌مشخصات نباشند.", color = muted, style = MaterialTheme.typography.labelSmall)
                     }
                 }
             } else {
