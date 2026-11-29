@@ -1679,7 +1679,7 @@ fun NaeemApp(
                             style = MaterialTheme.typography.bodyMedium
                         )
                         Spacer(Modifier.height(34.dp))
-                        ThinkingOrb(diameter = 224.dp, active = true)
+                        ThinkingOrb(diameter = 148.dp, active = true)
                         Spacer(Modifier.height(12.dp))
                         Card(
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp),
@@ -1727,19 +1727,12 @@ fun NaeemApp(
                     }
                 }
                 if ((speechPlaying || busy) && messages.isNotEmpty()) {
-                    Card(
-                        modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
-                        shape = RoundedCornerShape(26.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color(0x2B9CCBFF))
+                    Column(
+                        Modifier.fillMaxWidth().padding(top = 8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Column(
-                            Modifier.fillMaxWidth()
-                                .background(Brush.verticalGradient(listOf(Color(0x22D7E9FF), Color(0x0C8CC4FF))))
-                                .padding(horizontal = 18.dp, vertical = 12.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(5.dp)
-                        ) {
-                            ThinkingOrb(diameter = 158.dp, active = true)
+                            ThinkingOrb(diameter = 92.dp, active = true)
                             Text(
                                 appText(when {
                                     speechPlaying -> "در حال صحبت با تو"
@@ -1757,7 +1750,6 @@ fun NaeemApp(
                                     color = Gold, trackColor = Panel
                                 )
                             }
-                        }
                     }
                 }
                 pendingAssistantAction?.let { action ->
