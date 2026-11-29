@@ -37,7 +37,7 @@ class AudioSpeechClient {
             .put("model", model.trim().ifBlank { "gpt-4o-mini-tts" })
             .put("voice", "nova")
             .put("input", text.take(4096))
-            .put("instructions", "Speak in fluent, natural Iranian Persian (fa-IR), like a friendly person having a relaxed live conversation. Connect words and phrases smoothly; do not read word by word, do not insert pauses between words, and do not sound like a text reader. Use accurate Persian pronunciation, natural sentence rhythm, expressive but subtle intonation, and short pauses only at commas and sentence boundaries. Keep a steady, comfortable conversational pace. Read numbers and common Persian expressions naturally.")
+            .put("instructions", "Speak in fluent, natural Iranian Persian (fa-IR), like a friendly person having a relaxed live conversation. Connect words and phrases smoothly; do not read word by word, do not insert pauses between words, and do not sound like a text reader. Use accurate Persian pronunciation, natural sentence rhythm, expressive but subtle intonation, and short pauses only at commas and sentence boundaries. Speak at a slightly brisker pace than a relaxed conversation (about 10% faster), while staying clear, natural, and easy to follow. Read numbers and common Persian expressions naturally.")
             .put("response_format", "mp3")
         val request = Request.Builder()
             .url("$root/v1/audio/speech")
@@ -124,7 +124,7 @@ class AudioSpeechClient {
                 .put("model", model.trim().ifBlank { "gpt-4o-mini-tts" })
                 .put("voice", "nova")
                 .put("input", text.take(4096))
-                .put("instructions", "Speak in fluent, natural Iranian Persian (fa-IR), like a friendly person having a relaxed live conversation. Connect words and phrases smoothly; do not read word by word, do not insert pauses between words, and do not sound like a text reader. Use accurate Persian pronunciation, natural sentence rhythm, expressive but subtle intonation, and short pauses only at commas and sentence boundaries. Keep a steady, comfortable conversational pace. Read numbers and common Persian expressions naturally.")
+                .put("instructions", "Speak in fluent, natural Iranian Persian (fa-IR), like a friendly person having a relaxed live conversation. Connect words and phrases smoothly; do not read word by word, do not insert pauses between words, and do not sound like a text reader. Use accurate Persian pronunciation, natural sentence rhythm, expressive but subtle intonation, and short pauses only at commas and sentence boundaries. Speak at a slightly brisker pace than a relaxed conversation (about 10% faster), while staying clear, natural, and easy to follow. Read numbers and common Persian expressions naturally.")
                 .put("response_format", "mp3")
 
             val request = Request.Builder()
