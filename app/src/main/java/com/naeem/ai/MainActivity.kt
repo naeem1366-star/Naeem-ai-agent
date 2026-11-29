@@ -88,6 +88,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -514,21 +516,6 @@ private fun UserProfileSetup(isEnglish: Boolean = false, onSave: (String, String
 @Composable
 private fun AppIntegrationIntro(isEnglish: Boolean = false, onEnter: () -> Unit) {
     val context = LocalContext.current
-    val voicePrefs = remember { context.getSharedPreferences("ima_voice_wake", Context.MODE_PRIVATE) }
-    var voiceEnabled by remember { mutableStateOf(voicePrefs.getBoolean("enabled", false)) }
-    var voiceStatus by remember { mutableStateOf("") }
-    val voicePermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { permissions ->
-        if (permissions[android.Manifest.permission.RECORD_AUDIO] == true) {
-            runCatching {
-                context.startForegroundService(Intent(context, VoiceWakeService::class.java))
-                voicePrefs.edit().putBoolean("enabled", true).apply()
-                voiceEnabled = true
-                voiceStatus = "شنود صوتی روشن شد؛ برای خاموش‌کردن دوباره همین دکمه را بزن."
-            }.onFailure { voiceStatus = "راه‌اندازی شنود ناموفق بود: ${it.message ?: "خطای نامشخص"}" }
-        } else {
-            voiceStatus = "برای شنود، اجازه میکروفون لازم است. بدون این اجازه، ایما به میکروفون دسترسی ندارد."
-        }
-    }
     var page by remember { mutableIntStateOf(-1) }
     val silver = Color(0xFFE8EDF5)
     val muted = Color(0xFFB9C5D5)
@@ -591,23 +578,10 @@ private fun AppIntegrationIntro(isEnglish: Boolean = false, onEnter: () -> Unit)
                     Spacer(Modifier.height(20.dp))
                     Text(appText("تو زندگی کن؛ ایما حواسش هست.", isEnglish), color = silver, style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                } else {
-                    Text(if (isEnglish) "EMA Voice Standby" else "شنود صوتی ایما", color = silver,
-                        style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                    Spacer(Modifier.height(12.dp))
-                    Text(
-                        if (isEnglish) "When you enable this control, EMA keeps a microphone listening service running in the background. It can recognize the wake word and supported voice commands. Android shows a persistent notification while the microphone service is active. You can turn it off here or from inside EMA. Microphone permission is requested only when you press Enable. Voice standby can use battery and network, and Persian recognition depends on the speech service installed on your phone."
-                        else "با روشن‌کردن این گزینه، سرویس شنود میکروفون ایما در پس‌زمینه فعال می‌ماند تا فرمان بیدارباش و فرمان‌های صوتی پشتیبانی‌شده را تشخیص دهد. تا وقتی سرویس فعال است، اندروید اعلان دائمی وضعیت میکروفون را نشان می‌دهد. هر زمان بخواهی می‌توانی شنود را از همین صفحه یا داخل برنامه خاموش کنی. اجازه میکروفون فقط زمانی درخواست می‌شود که خودت دکمه روشن‌کردن را بزنی. این قابلیت ممکن است از باتری و اینترنت استفاده کند و کیفیت تشخیص فارسی به موتور گفتار نصب‌شده روی گوشی بستگی دارد.",
-                        color = muted, style = MaterialTheme.typography.bodyLarge, lineHeight = 29.sp,
-                        textAlign = if (isEnglish) TextAlign.Start else TextAlign.End)
-                    Spacer(Modifier.height(12.dp))
-                    Text(if (isEnglish) "Privacy: EMA does not activate this microphone service until you explicitly enable it." else "حریم خصوصی: ایما تا زمانی که خودت شنود را روشن نکنی، این سرویس میکروفون را فعال نمی‌کند.",
-                        color = Color(0xFFB9D8FF), style = MaterialTheme.typography.bodyMedium,
-                        textAlign = if (isEnglish) TextAlign.Start else TextAlign.End)
                 }
                 Spacer(Modifier.height(24.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                    repeat(3) { index ->
+                    repeat(2) { index ->
                         Box(Modifier.padding(horizontal = 4.dp).size(if (page == index) 9.dp else 7.dp)
                             .background(if (page == index) Color(0xFFDCE8FA) else Color(0x667D97BA), CircleShape))
                     }
@@ -617,48 +591,13 @@ private fun AppIntegrationIntro(isEnglish: Boolean = false, onEnter: () -> Unit)
                     Button(onClick = { page = 1 }, modifier = Modifier.fillMaxWidth().height(54.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDCE8FA), contentColor = Color(0xFF101A2A)),
                         shape = RoundedCornerShape(17.dp)) { Text(appText("ادامه", isEnglish), fontWeight = FontWeight.Bold) }
-                } else if (page == 1) {
+                } else {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         OutlinedButton(onClick = { page = 0 }, modifier = Modifier.weight(1f).height(54.dp),
                             shape = RoundedCornerShape(17.dp)) { Text(appText("قبلی", isEnglish), color = silver) }
-                        Button(onClick = { page = 2 }, modifier = Modifier.weight(1f).height(54.dp),
+                        Button(onClick = onEnter, modifier = Modifier.weight(1f).height(54.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDCE8FA), contentColor = Color(0xFF101A2A)),
-                            shape = RoundedCornerShape(17.dp)) { Text(appText("تنظیم شنود صوتی", isEnglish), fontWeight = FontWeight.Bold) }
-                    }
-                } else {
-                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Button(
-                            onClick = {
-                                if (voiceEnabled) {
-                                    context.stopService(Intent(context, VoiceWakeService::class.java))
-                                    voicePrefs.edit().putBoolean("enabled", false).putBoolean("smart_listening", false).putString("state", "stopped").apply()
-                                    voiceEnabled = false
-                                    voiceStatus = "شنود صوتی خاموش شد."
-                                } else {
-                                    val needed = mutableListOf<String>()
-                                    if (context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) needed.add(android.Manifest.permission.RECORD_AUDIO)
-                                    if (android.os.Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) needed.add(android.Manifest.permission.POST_NOTIFICATIONS)
-                                    if (needed.isEmpty()) {
-                                        runCatching {
-                                            context.startForegroundService(Intent(context, VoiceWakeService::class.java))
-                                            voicePrefs.edit().putBoolean("enabled", true).apply()
-                                            voiceEnabled = true
-                                            voiceStatus = "شنود صوتی روشن شد؛ اعلان وضعیت در نوار اعلان‌ها دیده می‌شود."
-                                        }.onFailure { voiceStatus = "راه‌اندازی شنود ناموفق بود: ${it.message ?: "خطای نامشخص"}" }
-                                    } else voicePermissionLauncher.launch(needed.toTypedArray())
-                                }
-                            },
-                            modifier = Modifier.fillMaxWidth().height(54.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = if (voiceEnabled) Color(0xFF247B58) else Color(0xFFDCE8FA), contentColor = if (voiceEnabled) Color.White else Color(0xFF101A2A)),
-                            shape = RoundedCornerShape(17.dp)
-                        ) { Text(if (voiceEnabled) "خاموش‌کردن شنود صوتی" else "روشن‌کردن شنود صوتی", fontWeight = FontWeight.Bold) }
-                        if (voiceStatus.isNotBlank()) Text(voiceStatus, color = muted, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            OutlinedButton(onClick = { page = 1 }, modifier = Modifier.weight(1f).height(54.dp), shape = RoundedCornerShape(17.dp)) { Text(appText("قبلی", isEnglish), color = silver) }
-                            Button(onClick = onEnter, modifier = Modifier.weight(1f).height(54.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDCE8FA), contentColor = Color(0xFF101A2A)),
-                                shape = RoundedCornerShape(17.dp)) { Text(appText("ورود به ایما", isEnglish), fontWeight = FontWeight.Bold) }
-                        }
+                            shape = RoundedCornerShape(17.dp)) { Text(appText("ورود به ایما", isEnglish), fontWeight = FontWeight.Bold) }
                     }
                 }
             }
@@ -1114,40 +1053,7 @@ fun NaeemApp(
     var speechPlaying by remember { mutableStateOf(false) }
     var speechCaption by remember { mutableStateOf("") }
     var speechCaptionVisibleWords by remember { mutableIntStateOf(0) }
-    var conversationMode by remember { mutableStateOf(false) }
-    val currentConversationMode by rememberUpdatedState(conversationMode)
-    var startVoiceCapture by remember { mutableStateOf<(() -> Unit)?>(null) }
-    val wakePrefs = remember { context.getSharedPreferences("ima_voice_wake", Context.MODE_PRIVATE) }
-    var wakeAssistantEnabled by remember { mutableStateOf(wakePrefs.getBoolean("enabled", false)) }
-    var smartListeningEnabled by remember { mutableStateOf(wakePrefs.getBoolean("smart_listening", false)) }
-    var wakeListeningReady by remember { mutableStateOf(wakePrefs.getBoolean("ready", false)) }
-    var showVoiceHelp by remember { mutableStateOf(false) }
     var showComposerMenu by remember { mutableStateOf(false) }
-    DisposableEffect(wakePrefs) {
-        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
-            if (key == "enabled") wakeAssistantEnabled = prefs?.getBoolean("enabled", false) ?: false
-            if (key == "smart_listening") smartListeningEnabled = prefs?.getBoolean("smart_listening", false) ?: false
-            if (key == "ready") wakeListeningReady = prefs?.getBoolean("ready", false) ?: false
-        }
-        wakePrefs.registerOnSharedPreferenceChangeListener(listener)
-        onDispose { wakePrefs.unregisterOnSharedPreferenceChangeListener(listener) }
-    }
-    val wakePermissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions()
-    ) { permissions ->
-        if (permissions[android.Manifest.permission.RECORD_AUDIO] == true) {
-            runCatching { context.startForegroundService(Intent(context, VoiceWakeService::class.java)) }
-                .onFailure {
-                    wakeAssistantEnabled = false
-                    wakePrefs.edit().putBoolean("enabled", false).apply()
-                    error = "فعال‌سازی شنود صوتی ناموفق بود: ${it.message ?: "خطای نامشخص"}"
-                }
-        } else {
-            wakeAssistantEnabled = false
-            wakePrefs.edit().putBoolean("enabled", false).apply()
-        }
-    }
-
     fun stopSpeech() {
         speechJob?.cancel()
         speechJob = null
@@ -1218,7 +1124,6 @@ fun NaeemApp(
                         player.prepareAsync()
                     }
                 }
-                if (continueListening && currentConversationMode && !busy) startVoiceCapture?.invoke()
             } catch (e: Exception) {
                 if (isActive) error = e.message ?: "ساخت یا پخش صدای فارسی ناموفق بود."
             } finally {
@@ -1328,52 +1233,11 @@ fun NaeemApp(
         }
     }
 
-    val speechLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        listening = false
-        val spoken = result.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)
-            ?.firstOrNull().orEmpty()
-        if (spoken.isNotBlank()) {
-            prompt = spoken
-            val question = spoken.trim()
-            prompt = ""
-            messages.add(ChatMessage(question, true))
-            busy = true
-            error = ""
-            scope.launch {
-                try {
-                    val actionReply = routeAssistantIntent(question)
-                    if (actionReply != null) {
-                        messages.add(ChatMessage(actionReply, false))
-                        playAnswer(actionReply, continueListening = true)
-                        return@launch
-                    }
-                    val answer = sendChat(question)
-                    messages.add(ChatMessage(answer, false))
-                    playAnswer(answer, continueListening = true)
-                } catch (e: Exception) {
-                    error = e.message ?: "خطای نامشخص"
-                } finally { busy = false }
-            }
-        }
-    }
-
-    val beginListening = remember(speechLauncher) {
-        {
-            listening = true
-            val intent = Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, "fa-IR")
-                putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, "صحبت کن…")
-            }
-            try { speechLauncher.launch(intent) }
-            catch (_: Exception) { listening = false; error = "سرویس تشخیص گفتار روی گوشی در دسترس نیست." }
-        }
-    }
-    SideEffect { startVoiceCapture = beginListening }
-
     LaunchedEffect(Unit) {
+        context.stopService(Intent(context, VoiceWakeService::class.java))
+        context.getSharedPreferences("ima_voice_wake", Context.MODE_PRIVATE).edit()
+            .putBoolean("enabled", false).putBoolean("smart_listening", false)
+            .putBoolean("ready", false).putFloat("rms", 0f).putString("state", "stopped").apply()
         if (welcomeAudioEnabled && BuildConfig.CHAT_GATEWAY_URL.isNotBlank() && chatAccessToken.isNotBlank()) {
             delay(850)
             if (!busy && !speechPlaying) playAnswer("به ایما خوش آمدید. خوشحالم که دوباره اینجایی. هر وقت آماده‌ای، از من چیزی بپرس یا با صدای خودت صحبت کن.")
@@ -1418,6 +1282,7 @@ fun NaeemApp(
                     dataStore.saveImage(bitmap, finalQuestion)
                     albumImages = dataStore.images()
                     messages.add(ChatMessage("تصویر ساخته شد و در آلبوم ذخیره شد.", false, bitmap.asImageBitmap()))
+                    if (speakAnswer) playAnswer("تصویر آماده شد و در آلبوم ایما ذخیره شد.")
                 } else {
                     val featureForThisMessage = pendingPaidFeature
                     pendingPaidFeature = null
@@ -1441,54 +1306,67 @@ fun NaeemApp(
                         runCatching { cloudMemoryClient.getProfile(BuildConfig.CHAT_GATEWAY_URL, accessTokenForMemory) }.getOrNull()
                     } else null
                     val cloudSyncAllowed = dataStore.memorySyncEnabled() && cloudProfile?.memorySyncEnabled != false
-                    if (explicitMemory.isNotBlank() && accessTokenForMemory.isNotBlank() && cloudSyncAllowed) {
-                        runCatching {
-                            cloudMemoryClient.saveMemory(
-                                BuildConfig.CHAT_GATEWAY_URL, accessTokenForMemory,
-                                explicitMemory, type = "note", source = "user_explicit"
-                            )
-                        }
-                    }
                     val cloudPreferences = cloudProfile?.preferences ?: org.json.JSONObject()
                     val effectiveName = userName.ifBlank { cloudProfile?.displayName.orEmpty() }
                     val effectiveInterests = userInterests.ifBlank { cloudPreferences.optString("interests") }
                     val effectiveAbout = userAbout.ifBlank { cloudPreferences.optString("about") }
                     val effectiveStyle = responseStyle.ifBlank { cloudPreferences.optString("responseStyle").ifBlank { "صمیمی و طبیعی" } }
-                    if (accessTokenForMemory.isNotBlank() && cloudSyncAllowed &&
-                        (userName.isNotBlank() || userInterests.isNotBlank() || userAbout.isNotBlank())) {
-                        val mergedPreferences = org.json.JSONObject(cloudPreferences.toString())
-                        if (userInterests.isNotBlank()) mergedPreferences.put("interests", userInterests)
-                        if (userAbout.isNotBlank()) mergedPreferences.put("about", userAbout)
-                        if (responseStyle.isNotBlank()) mergedPreferences.put("responseStyle", responseStyle)
-                        runCatching {
-                            cloudMemoryClient.saveProfile(
-                                BuildConfig.CHAT_GATEWAY_URL, accessTokenForMemory,
-                                effectiveName, mergedPreferences,
-                                cloudProfile?.memorySyncEnabled ?: true
-                            )
-                        }
-                    }
                     val learningType = when {
                         question.contains("از این به بعد") || question.contains("ترجیح می‌دم") || question.contains("ترجیح میدهم") -> "preference_signal"
                         question.trim().startsWith("نه") || question.contains("اشتباهه") || question.contains("منظورم این بود") || question.contains("اصلاحش کن") -> "correction"
                         else -> null
                     }
-                    if (learningType != null && accessTokenForMemory.isNotBlank() && cloudSyncAllowed) {
-                        runCatching {
-                            cloudMemoryClient.recordLearningEvent(
-                                BuildConfig.CHAT_GATEWAY_URL, accessTokenForMemory,
-                                learningType, question
-                            )
+                    // Fetch cloud context and persist user signals concurrently instead of
+                    // waiting for each independent network round-trip one after another.
+                    val (cloudMemories, cloudLearning) = if (accessTokenForMemory.isNotBlank() && cloudSyncAllowed) {
+                        coroutineScope {
+                            val memoriesTask = async(Dispatchers.IO) {
+                                runCatching { cloudMemoryClient.listMemories(BuildConfig.CHAT_GATEWAY_URL, accessTokenForMemory) }
+                                    .getOrDefault(emptyList()).map { it.content }
+                            }
+                            val learningTask = async(Dispatchers.IO) {
+                                runCatching { cloudMemoryClient.listLearningEvents(BuildConfig.CHAT_GATEWAY_URL, accessTokenForMemory) }
+                                    .getOrDefault(emptyList())
+                            }
+                            val saveMemoryTask = async(Dispatchers.IO) {
+                                if (explicitMemory.isNotBlank()) runCatching {
+                                    cloudMemoryClient.saveMemory(
+                                        BuildConfig.CHAT_GATEWAY_URL, accessTokenForMemory,
+                                        explicitMemory, type = "note", source = "user_explicit"
+                                    )
+                                }
+                            }
+                            val saveProfileTask = async(Dispatchers.IO) {
+                                if (userName.isNotBlank() || userInterests.isNotBlank() || userAbout.isNotBlank()) {
+                                    val mergedPreferences = org.json.JSONObject(cloudPreferences.toString())
+                                    if (userInterests.isNotBlank()) mergedPreferences.put("interests", userInterests)
+                                    if (userAbout.isNotBlank()) mergedPreferences.put("about", userAbout)
+                                    if (responseStyle.isNotBlank()) mergedPreferences.put("responseStyle", responseStyle)
+                                    runCatching {
+                                        cloudMemoryClient.saveProfile(
+                                            BuildConfig.CHAT_GATEWAY_URL, accessTokenForMemory,
+                                            effectiveName, mergedPreferences,
+                                            cloudProfile?.memorySyncEnabled ?: true
+                                        )
+                                    }
+                                }
+                            }
+                            val learningTaskWrite = async(Dispatchers.IO) {
+                                if (learningType != null) runCatching {
+                                    cloudMemoryClient.recordLearningEvent(
+                                        BuildConfig.CHAT_GATEWAY_URL, accessTokenForMemory,
+                                        learningType, question
+                                    )
+                                }
+                            }
+                            val fetchedMemories = memoriesTask.await()
+                            val fetchedLearning = learningTask.await()
+                            saveMemoryTask.await()
+                            saveProfileTask.await()
+                            learningTaskWrite.await()
+                            fetchedMemories to fetchedLearning
                         }
-                    }
-                    val cloudMemories = if (accessTokenForMemory.isNotBlank() && cloudSyncAllowed) {
-                        runCatching { cloudMemoryClient.listMemories(BuildConfig.CHAT_GATEWAY_URL, accessTokenForMemory) }
-                            .getOrDefault(emptyList()).map { it.content }
-                    } else emptyList()
-                    val cloudLearning = if (accessTokenForMemory.isNotBlank() && cloudSyncAllowed) {
-                        runCatching { cloudMemoryClient.listLearningEvents(BuildConfig.CHAT_GATEWAY_URL, accessTokenForMemory) }
-                            .getOrDefault(emptyList())
-                    } else emptyList()
+                    } else emptyList<String>() to emptyList()
                     val allMemories = (memories + cloudMemories).distinct().takeLast(40)
                     val memoryContext = allMemories.takeIf { it.isNotEmpty() }?.joinToString("\n") { "- $it" }?.let { "\n\nاطلاعاتی که کاربر قبلاً برای یادآوری ذخیره کرده:\n$it" }.orEmpty()
                     val learningContext = cloudLearning.takeIf { it.isNotEmpty() }?.take(12)
@@ -1634,10 +1512,6 @@ fun NaeemApp(
                             selectedFileText = null
                             selectedFileName = null
                             imageMode = false
-                            if (conversationMode && wakeAssistantEnabled) {
-                                context.startService(Intent(context, VoiceWakeService::class.java).setAction(VoiceWakeService.ACTION_RESUME))
-                            }
-                            conversationMode = false
                             listening = false
                             stopSpeech()
                         }) {
@@ -1712,11 +1586,6 @@ fun NaeemApp(
                                         leadingIcon = { Icon(Icons.Default.TravelExplore, contentDescription = null) },
                                         onClick = { showComposerMenu = false; searchMode = !searchMode }
                                     )
-                                    DropdownMenuItem(
-                                        text = { Text("راهنمای دستیار صوتی") },
-                                        leadingIcon = { Icon(Icons.Default.Info, contentDescription = null) },
-                                        onClick = { showComposerMenu = false; showVoiceHelp = true }
-                                    )
                                 }
                             }
                             IconButton(
@@ -1724,91 +1593,10 @@ fun NaeemApp(
                                 enabled = !busy,
                                 modifier = Modifier.size(36.dp)
                             ) { Icon(Icons.Default.Image, contentDescription = "افزودن تصویر", tint = Gold, modifier = Modifier.size(20.dp)) }
-                            IconButton(
-                                onClick = {
-                                    if (conversationMode) {
-                                        conversationMode = false
-                                        listening = false
-                                        mediaPlayer?.runCatching { stop() }; mediaPlayer?.release(); mediaPlayer = null
-                                        if (wakeAssistantEnabled) {
-                                            context.startService(Intent(context, VoiceWakeService::class.java).setAction(VoiceWakeService.ACTION_RESUME))
-                                        }
-                                    } else {
-                                        conversationMode = true
-                                        if (wakeAssistantEnabled) {
-                                            context.startService(Intent(context, VoiceWakeService::class.java).setAction(VoiceWakeService.ACTION_PAUSE))
-                                        }
-                                        startVoiceCapture?.invoke()
-                                    }
-                                },
-                                enabled = !busy || conversationMode,
-                                modifier = Modifier.size(38.dp).background(if (conversationMode || listening) Gold else Panel, CircleShape).onGloballyPositioned { micTargetBounds = it.boundsInWindow() }
-                            ) {
-                                Icon(Icons.Default.Mic, contentDescription = if (conversationMode) "پایان مکالمه صوتی" else "شروع مکالمه صوتی", tint = if (conversationMode || listening) Ink else Gold)
-                            }
-                            IconButton(
-                                onClick = {
-                                    if (wakeAssistantEnabled) {
-                                        context.stopService(Intent(context, VoiceWakeService::class.java))
-                                    } else {
-                                        val needed = mutableListOf<String>()
-                                        if (context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                                            needed.add(android.Manifest.permission.RECORD_AUDIO)
-                                        }
-                                        if (android.os.Build.VERSION.SDK_INT >= 33 &&
-                                            context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                                            needed.add(android.Manifest.permission.POST_NOTIFICATIONS)
-                                        }
-                                        if (needed.isEmpty()) {
-                                            runCatching { context.startForegroundService(Intent(context, VoiceWakeService::class.java)) }
-                                                .onFailure { error = "فعال‌سازی شنود صوتی ناموفق بود: ${it.message ?: "خطای نامشخص"}" }
-                                        } else wakePermissionLauncher.launch(needed.toTypedArray())
-                                    }
-                                },
-                                modifier = Modifier.size(38.dp).background(
-                                    when {
-                                        smartListeningEnabled && wakeListeningReady -> Color(0xFF238653)
-                                        wakeAssistantEnabled -> Color(0xFF286B50)
-                                        else -> Panel
-                                    }, CircleShape
-                                )
-                            ) {
-                                Icon(
-                                    Icons.Default.GraphicEq,
-                                    contentDescription = when {
-                                        smartListeningEnabled && wakeListeningReady -> "شنود هوشمند فعال است"
-                                        wakeAssistantEnabled && !wakeListeningReady -> "در حال اتصال به شنود؛ برای توقف لمس کن"
-                                        wakeAssistantEnabled -> "شنود صوتی فعال است؛ برای توقف لمس کن"
-                                        else -> "فعال‌کردن شنود صوتی"
-                                    },
-                                    tint = if (wakeAssistantEnabled) Color.White else Gold
-                                )
-                            }
-                            if (showVoiceHelp) {
-                                AlertDialog(
-                                    onDismissRequest = { showVoiceHelp = false },
-                                    title = { Text(if (isEnglish) "EMA Life Assistant" else "دستیار زندگی ایما", color = Color.White, fontWeight = FontWeight.Bold) },
-                                    text = {
-                                        Text(
-                                            if (isEnglish) "1. Turn on voice standby with the sound-wave button.\n2. Say “EMA” — EMA replies “I’m here.”\n3. Say “be on the lookout” to enable smart listening; the control turns green.\n4. Say “EMA, stop listening” to stop smart listening and return to wake-word standby.\n5. Tap the sound-wave button again to stop the voice service completely.\n\nThe microphone remains active while the voice service is on, and Android shows an ongoing notification. Spoken commands are currently limited to the supported local assistant tools."
-                                            else "۱. دکمه موج صوتی را روشن کن تا ایما در حالت آماده‌باش قرار بگیرد.\n۲. بگو «ایما»؛ ایما جواب می‌دهد «در خدمتم».\n۳. بگو «ایما، به گوش باش» تا شنود هوشمند فعال شود و کلید سبز شود.\n۴. بگو «ایما، شنود رو خاموش کن» تا شنود هوشمند متوقف شود و ایما به حالت آماده‌باش برگردد.\n۵. برای خاموش‌کردن کامل میکروفون، دکمه موج صوتی را دوباره لمس کن.\n\nتا وقتی سرویس صوتی روشن است میکروفون فعال می‌ماند و اعلان دائمی اندروید نمایش داده می‌شود. اجرای فرمان‌های صوتی هنوز به ابزارهای پشتیبانی‌شده محدود است.",
-                                            color = Color(0xFFD5DCE7),
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            lineHeight = 22.sp
-                                        )
-                                    },
-                                    confirmButton = {
-                                        TextButton(onClick = { showVoiceHelp = false }) { Text(if (isEnglish) "Got it" else "متوجه شدم", color = Gold) }
-                                    },
-                                    containerColor = Panel,
-                                    titleContentColor = Color.White,
-                                    textContentColor = Color(0xFFD5DCE7)
-                                )
-                            }
                             OutlinedTextField(
                                 value = prompt, onValueChange = { prompt = it },
                                 modifier = Modifier.weight(1f).heightIn(min = 56.dp).onGloballyPositioned { inputTargetBounds = it.boundsInWindow() },
-                                placeholder = { Text(appText(if (imageMode) "توضیح تصویری که می‌خواهی بسازم…" else if (conversationMode) "حالت مکالمه صوتی فعاله…" else "پیامت رو بنویس…", isEnglish), color = Muted) },
+                                placeholder = { Text(appText(if (imageMode) "توضیح تصویری که می‌خواهی بسازم…" else "پیامت رو بنویس…", isEnglish), color = Muted) },
                                 minLines = 2, maxLines = 5, shape = RoundedCornerShape(22.dp),
                                 colors = OutlinedTextFieldDefaults.colors(
                                     focusedBorderColor = Gold, unfocusedBorderColor = Color(0xFF3A3D45),
@@ -1869,6 +1657,29 @@ fun NaeemApp(
                         Spacer(Modifier.height(34.dp))
                         ThinkingOrb(diameter = 224.dp, active = true)
                         Spacer(Modifier.height(12.dp))
+                        Card(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp),
+                            shape = RoundedCornerShape(20.dp),
+                            colors = CardDefaults.cardColors(containerColor = Color(0x332D4B70))
+                        ) {
+                            Row(
+                                Modifier.fillMaxWidth().padding(14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Icon(Icons.Default.RecordVoiceOver, contentDescription = null,
+                                    tint = Color(0xFFB9D8FF), modifier = Modifier.size(34.dp))
+                                Text(
+                                    if (isEnglish)
+                                        "To speak instead of typing, use your keyboard microphone or another speech-to-text app, then send the recognized text here. EMA can read its reply aloud."
+                                    else
+                                        "برای صحبت‌کردن به‌جای تایپ، میکروفونِ صفحه‌کلید گوشی یا یک برنامهٔ تبدیل گفتار به متن دیگر را بزن؛ متن تشخیص‌داده‌شده را اینجا بفرست. ایما می‌تواند پاسخ را با صدا برایت بخواند.",
+                                    color = Color(0xFFDCE8FA), style = MaterialTheme.typography.bodySmall,
+                                    lineHeight = 20.sp
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(12.dp))
                         val captionWords = speechCaption.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
                         val visibleCaption = captionWords.take(speechCaptionVisibleWords).joinToString(" ")
                         Text(
@@ -1877,7 +1688,7 @@ fun NaeemApp(
                                 speechPlaying -> ""
                                 listening -> "در حال شنیدن صدای تو…"
                                 busy -> "دارم فکر می‌کنم…"
-                                else -> "هر وقت آماده‌ای، با من صحبت کن"
+                                else -> "هر وقت آماده‌ای، پیامت را بنویس"
                             },
                             color = Color(0xFFDCEBFA),
                             style = MaterialTheme.typography.titleMedium,
@@ -1892,7 +1703,7 @@ fun NaeemApp(
                         Text(error, color = Color(0xFFFFC4C4), modifier = Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall)
                     }
                 }
-                if ((conversationMode || listening || speechPlaying || busy) && messages.isNotEmpty()) {
+                if ((listening || speechPlaying || busy) && messages.isNotEmpty()) {
                     Card(
                         modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
                         shape = RoundedCornerShape(26.dp),
@@ -2948,7 +2759,7 @@ private data class GuidedTourItem(val target: String, val title: String, val des
 
 private val guidedTourItems = listOf(
     GuidedTourItem("گوی هوشمند", "گفت‌وگو و درک درخواست", "سؤال بپرس، درباره روزت حرف بزن یا تصویر بفرست. دستیار موضوع را تشخیص می‌دهد و از ابزارهای متصل کمک می‌گیرد."),
-    GuidedTourItem("دستیار صوتی ایما", "آماده‌باش و شنود هوشمند", "با روشن‌کردن کنترل موج صوتی، ایما در حالت آماده‌باش می‌ماند. بگو «ایما» تا پاسخ «در خدمتم» را بشنوی؛ سپس «ایما، به گوش باش» را برای فعال‌کردن شنود هوشمند بگو. برای توقف بگو «ایما، شنود رو خاموش کن». فعلاً ثبت صوتی غذا و تمرین فعال است و تحلیل سایر موضوعات در حال توسعه است."),
+    GuidedTourItem("گفت‌وگوی صوتی", "استفاده از میکروفون گوشی", "برای صحبت‌کردن به‌جای تایپ، میکروفون صفحه‌کلید گوشی یا یک برنامهٔ تبدیل گفتار به متن دیگر را فعال کن و متن تشخیص‌داده‌شده را در ایما بفرست. ایما می‌تواند پاسخ را با صدا برایت بخواند."),
     GuidedTourItem("منوی فضاها", "ابزار مناسب هر موضوع", "ورزش، تغذیه، مالی، سفر، اتاق فکر، حافظه و بقیه فضاها را از اینجا باز کن. برای نمونه، می‌توانی یک روایت روزانه بگویی تا بخش‌های مختلفش در روزنگار دسته‌بندی شوند."),
     GuidedTourItem("تأیید و گزارش", "اطلاعاتت را مرور کن", "پیش از عملیات مهم، جزئیات را بررسی و تأیید کن. از «روایت هفته و ماه» جمع‌بندی داده‌های ثبت‌شده را ببین؛ دکمه راهنما هم همیشه برای مرور دوباره در دسترس است.")
 )
