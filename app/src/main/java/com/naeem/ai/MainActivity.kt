@@ -797,6 +797,7 @@ fun NaeemApp(
     var selectedImage by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
     var imageMode by remember { mutableStateOf(false) }
     var prompt by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf("") }
     val speechInputLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
@@ -814,7 +815,6 @@ fun NaeemApp(
     var selectedFileName by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var listening by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf("") }
     var providerTestStatus by remember { mutableStateOf("") }
     var availableModels by remember { mutableStateOf<List<String>>(emptyList()) }
     var selectedModelType by remember { mutableStateOf("chat") }
