@@ -300,16 +300,31 @@ fun NaeemApp(store: SecureConfigStore) {
         }
     }
 
+    fun launchSpeechRecognizer() {
+        listening = true
+        val intent = Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, "fa-IR")
+            putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "fa-IR")
+            putExtra(android.speech.RecognizerIntent.EXTRA_ONLY_RETURN_LANGUAGE_PREFERENCE, false)
+            putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, "صحبت کن؛ بعد از تشخیص، پیام خودکار ارسال می‌شود.")
+        }
+        try { speechLauncher.launch(intent) }
+        catch (_: Exception) { listening = false; error = "سرویس تشخیص گفتار روی گوشی در دسترس نیست." }
+    }
+    val microphonePermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) launchSpeechRecognizer()
+        else { listening = false; error = "برای ارسال پیام صوتی، اجازهٔ میکروفون را فعال کن." }
+    }
     val beginListening = remember(speechLauncher) {
         {
-            listening = true
-            val intent = Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, "fa-IR")
-                putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, "صحبت کن…")
+            if (context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                launchSpeechRecognizer()
+            } else {
+                microphonePermissionLauncher.launch(android.Manifest.permission.RECORD_AUDIO)
             }
-            try { speechLauncher.launch(intent) }
-            catch (_: Exception) { listening = false; error = "سرویس تشخیص گفتار روی گوشی در دسترس نیست." }
         }
     }
     SideEffect { startVoiceCapture = beginListening }
