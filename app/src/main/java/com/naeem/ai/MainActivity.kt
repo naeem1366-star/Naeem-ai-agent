@@ -720,7 +720,7 @@ private fun ThinkingOrb() {
     val transition = rememberInfiniteTransition(label = "naeem-orb")
     val phase by transition.animateFloat(0f, 360f, infiniteRepeatable(tween(6200, easing = LinearEasing)), label = "orb-rotation")
     val pulse by transition.animateFloat(0.94f, 1.06f, infiniteRepeatable(tween(1500, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "orb-pulse")
-    Canvas(Modifier.size(118.dp)) {
+    Canvas(Modifier.size(92.dp)) {
         val center = Offset(size.width / 2f, size.height / 2f)
         val radius = size.minDimension * 0.34f * pulse
         drawCircle(Color(0xFF000000).copy(alpha = 0.38f), radius * 1.23f, Offset(center.x + radius * 0.12f, center.y + radius * 0.28f))
