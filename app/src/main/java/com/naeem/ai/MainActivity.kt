@@ -1053,19 +1053,7 @@ fun NaeemApp(
     var speechPlaying by remember { mutableStateOf(false) }
     var speechCaption by remember { mutableStateOf("") }
     var speechCaptionVisibleWords by remember { mutableIntStateOf(0) }
-    var conversationMode by remember { mutableStateOf(false) }
-    val currentConversationMode by rememberUpdatedState(conversationMode)
     var showComposerMenu by remember { mutableStateOf(false) }
-    DisposableEffect(wakePrefs) {
-        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
-            if (key == "enabled") wakeAssistantEnabled = prefs?.getBoolean("enabled", false) ?: false
-            if (key == "smart_listening") smartListeningEnabled = prefs?.getBoolean("smart_listening", false) ?: false
-            if (key == "ready") wakeListeningReady = prefs?.getBoolean("ready", false) ?: false
-            if (key == "rms") voiceLevel = prefs?.getFloat("rms", 0f) ?: 0f
-        }
-        wakePrefs.registerOnSharedPreferenceChangeListener(listener)
-        onDispose { wakePrefs.unregisterOnSharedPreferenceChangeListener(listener) }
-    }
     fun stopSpeech() {
         speechJob?.cancel()
         speechJob = null
@@ -1136,7 +1124,6 @@ fun NaeemApp(
                         player.prepareAsync()
                     }
                 }
-                if (continueListening && currentConversationMode && !busy) startVoiceCapture?.invoke()
             } catch (e: Exception) {
                 if (isActive) error = e.message ?: "ساخت یا پخش صدای فارسی ناموفق بود."
             } finally {
@@ -1525,7 +1512,6 @@ fun NaeemApp(
                             selectedFileText = null
                             selectedFileName = null
                             imageMode = false
-                            conversationMode = false
                             listening = false
                             stopSpeech()
                         }) {
@@ -1717,7 +1703,7 @@ fun NaeemApp(
                         Text(error, color = Color(0xFFFFC4C4), modifier = Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall)
                     }
                 }
-                if ((conversationMode || listening || speechPlaying || busy) && messages.isNotEmpty()) {
+                if ((listening || speechPlaying || busy) && messages.isNotEmpty()) {
                     Card(
                         modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
                         shape = RoundedCornerShape(26.dp),
