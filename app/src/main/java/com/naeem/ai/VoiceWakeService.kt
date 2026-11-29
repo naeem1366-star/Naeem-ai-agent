@@ -69,6 +69,8 @@ class VoiceWakeService : Service() {
                 startPending = false
                 main.removeCallbacksAndMessages(null)
                 runCatching { recognizer?.cancel() }
+                runCatching { recognizer?.destroy() }
+                recognizer = null
                 setState("paused", 0f)
                 updateNotification("میکروفون هنگام پاسخ ایما موقتاً مکث کرده است.")
                 return START_NOT_STICKY
