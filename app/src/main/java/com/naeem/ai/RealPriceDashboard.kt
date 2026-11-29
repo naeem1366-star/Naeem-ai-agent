@@ -361,7 +361,7 @@ private fun extractPrice(raw: String, international: Boolean): Pair<Long, String
             if (amount in 100L..100_000_000_000L) amount to "تومان" else null
         }.minByOrNull { it.first }
     }
-    val internationalPattern = Regex("""(?:([$€£¥])\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)|([0-9][0-9,]*(?:\.[0-9]{1,2})?)\s*(USD|US\\$|EUR|GBP|CAD|AUD|JPY|CHF|INR|AED|CNY))""", RegexOption.IGNORE_CASE)
+    val internationalPattern = Regex("""(?:([$€£¥])\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)|([0-9][0-9,]*(?:\.[0-9]{1,2})?)\s*(USD|US\$|EUR|GBP|CAD|AUD|JPY|CHF|INR|AED|CNY))""", RegexOption.IGNORE_CASE)
     val symbolCurrencies = mapOf("$" to "USD", "€" to "EUR", "£" to "GBP", "¥" to "JPY")
     return internationalPattern.findAll(normalized).mapNotNull { match ->
         val symbol = match.groupValues[1]
@@ -369,7 +369,7 @@ private fun extractPrice(raw: String, international: Boolean): Pair<Long, String
         val code = if (symbol.isNotBlank()) symbolCurrencies[symbol] else match.groupValues[4].uppercase(Locale.ROOT).replace("$", "")
         val amount = numberText.replace(",", "").toDoubleOrNull() ?: return@mapNotNull null
         if (amount <= 0.0 || amount > 1_000_000_000_000.0) null
-        else (amount * 100.0).toLong() to (code ?: "نامشخص")
+        else amount.toLong() to (code ?: "نامشخص")
     }.firstOrNull()
 }
 
