@@ -28,6 +28,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Mic
@@ -49,6 +51,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -116,6 +122,7 @@ fun NaeemApp(store: SecureConfigStore) {
     var imageModel by remember { mutableStateOf(store.imageModel()) }
     var selectedImageBase64 by remember { mutableStateOf<String?>(null) }
     var selectedImage by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
+    var showAttachMenu by remember { mutableStateOf(false) }
     var imageMode by remember { mutableStateOf(false) }
     var prompt by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
@@ -145,25 +152,36 @@ fun NaeemApp(store: SecureConfigStore) {
     val listState = rememberLazyListState()
     val client = remember { ChatClient() }
     val imageClient = remember { ImageGenerationClient() }
+    fun attachBitmap(source: Bitmap) {
+        try {
+            val scale = minOf(1f, 1280f / maxOf(source.width, source.height).toFloat())
+            val resized = if (scale < 1f) Bitmap.createScaledBitmap(source, (source.width * scale).toInt(), (source.height * scale).toInt(), true) else source
+            val output = ByteArrayOutputStream()
+            resized.compress(Bitmap.CompressFormat.JPEG, 82, output)
+            selectedImageBase64 = Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP)
+            selectedImage = resized.asImageBitmap()
+            imageMode = false
+            error = ""
+        } catch (e: Exception) {
+            selectedImageBase64 = null
+            selectedImage = null
+            error = e.message ?: "خطا در آماده‌سازی تصویر"
+        }
+    }
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
             try {
-                val source = context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
+                val bitmap = context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
                     ?: throw IllegalStateException("خواندن تصویر انتخاب‌شده ممکن نشد.")
-                val scale = minOf(1f, 1280f / maxOf(source.width, source.height).toFloat())
-                val resized = if (scale < 1f) Bitmap.createScaledBitmap(source, (source.width * scale).toInt(), (source.height * scale).toInt(), true) else source
-                val output = ByteArrayOutputStream()
-                resized.compress(Bitmap.CompressFormat.JPEG, 82, output)
-                selectedImageBase64 = Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP)
-                selectedImage = resized.asImageBitmap()
-                imageMode = false
-                error = ""
+                attachBitmap(bitmap)
             } catch (e: Exception) {
-                selectedImageBase64 = null
-                selectedImage = null
-                error = e.message ?: "خطا در آماده‌سازی تصویر"
+                error = e.message ?: "خطا در خواندن تصویر از گالری"
             }
         }
+    }
+    val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { bitmap ->
+        if (bitmap != null) attachBitmap(bitmap)
+        else error = "تصویری از دوربین دریافت نشد؛ دوباره تلاش کن."
     }
     val audioClient = remember { AudioSpeechClient() }
     var mediaPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
@@ -393,62 +411,111 @@ fun NaeemApp(store: SecureConfigStore) {
                 Surface(color = Ink, tonalElevation = 8.dp) {
                     Column(
                         Modifier.fillMaxWidth().navigationBarsPadding().imePadding()
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                            .padding(horizontal = 12.dp, vertical = 9.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         if (selectedImage != null) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Image(bitmap = selectedImage!!, contentDescription = "تصویر انتخاب‌شده", modifier = Modifier.size(64.dp), contentScale = ContentScale.Crop)
-                                Text("تصویر آماده ارسال است", color = Muted, style = MaterialTheme.typography.labelMedium)
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                                Image(bitmap = selectedImage!!, contentDescription = "تصویر انتخاب‌شده", modifier = Modifier.size(58.dp).background(Panel, RoundedCornerShape(12.dp)), contentScale = ContentScale.Crop)
+                                Text("تصویر برای تحلیل آماده است", color = Muted, style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
                                 TextButton(onClick = { selectedImage = null; selectedImageBase64 = null }) { Text("حذف", color = Gold) }
                             }
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            TextButton(onClick = { imagePicker.launch("image/*") }, enabled = !busy) { Text("＋ عکس", color = Gold) }
-                            TextButton(onClick = { imageMode = !imageMode; if (imageMode) { selectedImage = null; selectedImageBase64 = null } }, enabled = !busy) {
-                                Text(if (imageMode) "✦ ساخت تصویر روشن" else "✦ ساخت تصویر", color = if (imageMode) Color(0xFFFFD58A) else Gold)
-                            }
-                            TextButton(onClick = { searchMode = !searchMode }, enabled = !busy) {
-                                Icon(Icons.Default.Search, contentDescription = null, tint = if (searchMode) Color(0xFFFFD58A) else Gold)
-                                Text(if (searchMode) "جست‌وجوی عمیق روشن" else "جست‌وجوی عمیق", color = if (searchMode) Color(0xFFFFD58A) else Gold)
-                            }
-                        }
                         Row(
-                            verticalAlignment = Alignment.Bottom,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            modifier = Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(30.dp))
+                                .then(Modifier),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            IconButton(
+                            Box {
+                                IconButton(onClick = { showAttachMenu = true }, enabled = !busy) {
+                                    Icon(Icons.Default.Add, contentDescription = "افزودن فایل یا عکس", tint = Gold, modifier = Modifier.size(29.dp))
+                                }
+                                DropdownMenu(expanded = showAttachMenu, onDismissRequest = { showAttachMenu = false }) {
+                                    DropdownMenuItem(
+                                        text = { Text("انتخاب از گالری") },
+                                        leadingIcon = { Icon(Icons.Default.PhotoLibrary, null) },
+                                        onClick = { showAttachMenu = false; imagePicker.launch("image/*") }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("گرفتن عکس با دوربین") },
+                                        leadingIcon = { Icon(Icons.Default.CameraAlt, null) },
+                                        onClick = { showAttachMenu = false; cameraLauncher.launch(null) }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(if (imageMode) "خروج از ساخت تصویر" else "ساخت تصویر با هوش مصنوعی") },
+                                        leadingIcon = { Icon(Icons.Default.AutoAwesome, null) },
+                                        onClick = {
+                                            showAttachMenu = false
+                                            imageMode = !imageMode
+                                            if (imageMode) { selectedImage = null; selectedImageBase64 = null }
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(if (searchMode) "خاموش‌کردن پژوهش عمیق" else "پژوهش عمیق") },
+                                        leadingIcon = { Icon(Icons.Default.Search, null) },
+                                        onClick = { showAttachMenu = false; searchMode = !searchMode }
+                                    )
+                                }
+                            }
+                            BasicTextField(
+                                value = prompt,
+                                onValueChange = { prompt = it },
+                                modifier = Modifier.weight(1f).padding(vertical = 14.dp, horizontal = 5.dp),
+                                textStyle = MaterialTheme.typography.bodyLarge.copy(color = Color.White),
+                                cursorBrush = SolidColor(Gold),
+                                maxLines = 4,
+                                decorationBox = { innerTextField ->
+                                    Box {
+                                        if (prompt.isBlank()) Text(
+                                            when {
+                                                imageMode -> "توضیح تصویر برای ساخت…"
+                                                selectedImage != null -> "درباره این عکس بپرس…"
+                                                conversationMode -> "حالت مکالمه صوتی فعاله…"
+                                                else -> "پیامت رو بنویس…"
+                                            },
+                                            color = Muted,
+                                            style = MaterialTheme.typography.bodyLarge
+                                        )
+                                        innerTextField()
+                                    }
+                                }
+                            )
+                            IconButton(onClick = { beginListening() }, enabled = !busy && !listening) {
+                                Icon(Icons.Default.Mic, contentDescription = "گفتن پیام و ارسال خودکار", tint = if (listening) Gold else Color(0xFFE7E7E7), modifier = Modifier.size(25.dp))
+                            }
+                            Button(
                                 onClick = {
                                     if (conversationMode) {
                                         conversationMode = false
                                         listening = false
-                                        mediaPlayer?.runCatching { stop() }; mediaPlayer?.release(); mediaPlayer = null
+                                        stopSpeech()
                                     } else {
                                         conversationMode = true
                                         startVoiceCapture?.invoke()
                                     }
                                 },
                                 enabled = !busy || conversationMode,
-                                modifier = Modifier.size(48.dp).background(if (conversationMode || listening) Gold else Panel, CircleShape)
-                            ) {
-                                Icon(Icons.Default.Mic, contentDescription = if (conversationMode) "پایان مکالمه صوتی" else "شروع مکالمه صوتی", tint = if (conversationMode || listening) Ink else Gold)
-                            }
-                            OutlinedTextField(
-                                value = prompt, onValueChange = { prompt = it },
-                                modifier = Modifier.weight(1f),
-                                placeholder = { Text(if (imageMode) "توضیح تصویری که می‌خواهی بسازم…" else if (conversationMode) "حالت مکالمه صوتی فعاله…" else "پیامت رو بنویس…", color = Muted) },
-                                maxLines = 4, shape = RoundedCornerShape(22.dp),
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    focusedBorderColor = Gold, unfocusedBorderColor = Color(0xFF3A3D45),
-                                    focusedContainerColor = Panel, unfocusedContainerColor = Panel
+                                shape = RoundedCornerShape(28.dp),
+                                contentPadding = PaddingValues(horizontal = 15.dp, vertical = 10.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color(0xFF3267E9),
+                                    contentColor = Color.White,
+                                    disabledContainerColor = Color(0xFF30343B),
+                                    disabledContentColor = Muted
                                 )
-                            )
-                            IconButton(
-                                onClick = { sendMessage(false) },
-                                enabled = !busy && (prompt.isNotBlank() || !selectedImageBase64.isNullOrBlank()),
-                                modifier = Modifier.size(48.dp).background(if (!busy && (prompt.isNotBlank() || !selectedImageBase64.isNullOrBlank())) Gold else Panel, CircleShape)
                             ) {
-                                Icon(Icons.Default.Send, contentDescription = if (imageMode) "ساخت تصویر" else "ارسال", tint = if (!busy && (prompt.isNotBlank() || !selectedImageBase64.isNullOrBlank())) Ink else Muted)
+                                Icon(if (conversationMode) Icons.Default.CallEnd else Icons.Default.Call, contentDescription = null, modifier = Modifier.size(19.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(if (conversationMode) "پایان" else "Voice", fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                        if (prompt.isNotBlank() || selectedImageBase64 != null) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                TextButton(onClick = { sendMessage(false) }, enabled = !busy) {
+                                    Icon(Icons.Default.Send, null, tint = Gold)
+                                    Spacer(Modifier.width(5.dp))
+                                    Text(if (imageMode) "ساخت تصویر" else if (selectedImageBase64 != null) "تحلیل عکس و ارسال" else "ارسال پیام", color = Gold)
+                                }
                             }
                         }
                     }
@@ -717,32 +784,95 @@ fun NaeemApp(store: SecureConfigStore) {
 
 @Composable
 private fun ThinkingOrb() {
-    val transition = rememberInfiniteTransition(label = "naeem-orb")
-    val phase by transition.animateFloat(0f, 360f, infiniteRepeatable(tween(6200, easing = LinearEasing)), label = "orb-rotation")
-    val pulse by transition.animateFloat(0.94f, 1.06f, infiniteRepeatable(tween(1500, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "orb-pulse")
-    Canvas(Modifier.size(92.dp)) {
+    val transition = rememberInfiniteTransition(label = "ema-orb")
+    val orbitPhase by transition.animateFloat(
+        0f, 360f,
+        infiniteRepeatable(tween(7200, easing = LinearEasing)),
+        label = "orbit-rotation"
+    )
+    val spherePhase by transition.animateFloat(
+        360f, 0f,
+        infiniteRepeatable(tween(5100, easing = LinearEasing)),
+        label = "sphere-counter-rotation"
+    )
+    val pulse by transition.animateFloat(
+        0.96f, 1.04f,
+        infiniteRepeatable(tween(1900, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "orb-pulse"
+    )
+    Canvas(Modifier.size(112.dp)) {
         val center = Offset(size.width / 2f, size.height / 2f)
-        val radius = size.minDimension * 0.34f * pulse
-        drawCircle(Color(0xFF000000).copy(alpha = 0.38f), radius * 1.23f, Offset(center.x + radius * 0.12f, center.y + radius * 0.28f))
-        drawCircle(brush = Brush.radialGradient(
-            colors = listOf(Color(0xFFFFF4D9), Color(0xFFE7C58E), Color(0xFFB8864C), Color(0xFF5B422B), Color(0xFF17191F)),
-            center = Offset(center.x - radius * 0.34f, center.y - radius * 0.42f), radius = radius * 2.15f
-        ), radius = radius, center = center)
-        drawCircle(brush = Brush.radialGradient(
-            colors = listOf(Color.White.copy(alpha = 0.72f), Color(0xFFFFE8C1).copy(alpha = 0.16f), Color.Transparent),
-            center = Offset(center.x - radius * 0.38f, center.y - radius * 0.52f), radius = radius * 0.9f
-        ), radius = radius * 0.9f, center = center)
-        drawArc(Color(0xFFFFE5B4).copy(alpha = 0.82f), phase, 205f, false,
-            Offset(center.x - radius * 1.38f, center.y - radius * 0.43f),
-            androidx.compose.ui.geometry.Size(radius * 2.76f, radius * 0.86f), style = Stroke(width = 1.6.dp.toPx()))
-        drawArc(Color(0xFFB98A55).copy(alpha = 0.72f), phase + 180f, 205f, false,
-            Offset(center.x - radius * 1.42f, center.y - radius * 0.31f),
-            androidx.compose.ui.geometry.Size(radius * 2.84f, radius * 0.62f), style = Stroke(width = 1.dp.toPx()))
-        val orbitAngle = Math.toRadians(phase.toDouble())
-        drawCircle(Color(0xFFFFE8C1), 3.4.dp.toPx(), Offset(
-            center.x + (radius * 1.34f * kotlin.math.cos(orbitAngle)).toFloat(),
-            center.y + (radius * 0.42f * kotlin.math.sin(orbitAngle)).toFloat()
-        ))
-        drawCircle(Color(0xFFFFE8C1).copy(alpha = 0.16f), radius * 1.48f, center, style = Stroke(width = 1.dp.toPx()))
+        val radius = size.minDimension * 0.285f * pulse
+        val sphereBounds = Rect(center.x - radius, center.y - radius, center.x + radius, center.y + radius)
+        // Soft volumetric aura, with no rectangular frame.
+        drawCircle(Color(0xFFB88A52).copy(alpha = 0.10f), radius * 1.72f, center)
+        drawCircle(Color(0xFF000000).copy(alpha = 0.38f), radius * 1.12f, Offset(center.x + radius * 0.12f, center.y + radius * 0.25f))
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(Color(0xFFFFF8E9), Color(0xFFEED4A7), Color(0xFFBD8D55), Color(0xFF60452D), Color(0xFF151820)),
+                center = Offset(center.x - radius * 0.34f, center.y - radius * 0.43f),
+                radius = radius * 1.95f
+            ),
+            radius = radius,
+            center = center
+        )
+        // Rotating curved meridians make the sphere itself visibly spin opposite to its rings.
+        clipPath(Path().apply { addOval(sphereBounds) }) {
+            rotate(spherePhase, center) {
+                drawOval(
+                    color = Color(0xFFFFF0D4).copy(alpha = 0.42f),
+                    topLeft = Offset(center.x - radius * 0.40f, center.y - radius),
+                    size = androidx.compose.ui.geometry.Size(radius * 0.80f, radius * 2f),
+                    style = Stroke(width = 1.5.dp.toPx())
+                )
+                drawOval(
+                    color = Color(0xFF4A3020).copy(alpha = 0.45f),
+                    topLeft = Offset(center.x - radius * 0.76f, center.y - radius),
+                    size = androidx.compose.ui.geometry.Size(radius * 1.52f, radius * 2f),
+                    style = Stroke(width = 2.dp.toPx())
+                )
+                drawArc(
+                    color = Color.White.copy(alpha = 0.25f),
+                    startAngle = 205f,
+                    sweepAngle = 125f,
+                    useCenter = false,
+                    topLeft = Offset(center.x - radius, center.y - radius * 0.42f),
+                    size = androidx.compose.ui.geometry.Size(radius * 2f, radius * 0.84f),
+                    style = Stroke(width = 2.dp.toPx())
+                )
+            }
+        }
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(Color.White.copy(alpha = 0.78f), Color(0xFFFFE8C1).copy(alpha = 0.20f), Color.Transparent),
+                center = Offset(center.x - radius * 0.40f, center.y - radius * 0.52f),
+                radius = radius * 0.95f
+            ),
+            radius = radius * 0.95f,
+            center = center
+        )
+        // Two independent orbital rings spin in the opposite direction to the sphere.
+        drawArc(
+            Color(0xFFFFE5B4).copy(alpha = 0.90f),
+            orbitPhase, 205f, false,
+            Offset(center.x - radius * 1.52f, center.y - radius * 0.45f),
+            androidx.compose.ui.geometry.Size(radius * 3.04f, radius * 0.90f),
+            style = Stroke(width = 1.8.dp.toPx())
+        )
+        drawArc(
+            Color(0xFFB98A55).copy(alpha = 0.78f),
+            orbitPhase + 180f, 205f, false,
+            Offset(center.x - radius * 1.60f, center.y - radius * 0.32f),
+            androidx.compose.ui.geometry.Size(radius * 3.20f, radius * 0.66f),
+            style = Stroke(width = 1.2.dp.toPx())
+        )
+        val orbitAngle = Math.toRadians(orbitPhase.toDouble())
+        drawCircle(
+            Color(0xFFFFE8C1), 3.5.dp.toPx(),
+            Offset(
+                center.x + (radius * 1.48f * kotlin.math.cos(orbitAngle)).toFloat(),
+                center.y + (radius * 0.46f * kotlin.math.sin(orbitAngle)).toFloat()
+            )
+        )
     }
 }
