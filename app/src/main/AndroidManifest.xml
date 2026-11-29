@@ -20,6 +20,15 @@
         android:label="EMA ASI PLATFORM"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:usesCleartextTraffic="false">
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/ema_file_paths" />
+        </provider>
         <receiver android:name=".NReminderReceiver" android:exported="false" />
         <service
             android:name=".PodcastPlaybackService"
