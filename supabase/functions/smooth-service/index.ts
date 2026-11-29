@@ -248,8 +248,8 @@ Deno.serve(async (request: Request) => {
       return reply({
         chat: [
           { id: "groq", configured: !!groq, role: "primary_test" },
-          { id: "netarz", configured: !!netarz, role: "fallback" },
-          { id: "gapgpt", configured: !!gapgpt, role: "fallback" },
+          { id: "gapgpt", configured: !!gapgpt, role: "fallback_1" },
+          { id: "netarz", configured: !!netarz, role: "fallback_2" },
         ],
         image: { primary: "GapGPT", fallback: "NetArz", configured: !!netarz || !!gapgpt },
         vision: { primary: "GapGPT", fallback: "NetArz", configured: !!netarz || !!gapgpt },
