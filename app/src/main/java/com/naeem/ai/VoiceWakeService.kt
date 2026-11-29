@@ -50,11 +50,19 @@ class VoiceWakeService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        when (intent?.action) {
-            ACTION_STOP -> {
+        if (intent?.action == ACTION_STOP) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        if (intent?.action == ACTION_PAUSE || intent?.action == ACTION_RESUME) {
+            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                setState("error", 0f)
                 stopSelf()
                 return START_NOT_STICKY
             }
+            startForeground(NOTIFICATION_ID, buildNotification("سرویس شنود ایما فعال است."))
+        }
+        when (intent?.action) {
             ACTION_PAUSE -> {
                 paused = true
                 listening = false
@@ -136,12 +144,14 @@ class VoiceWakeService : Service() {
         if (!SpeechRecognizer.isRecognitionAvailable(this)) {
             setState("error", 0f)
             updateNotification("موتور تشخیص گفتار روی این گوشی در دسترس نیست.")
+            stopSelf()
             return false
         }
         recognizer = runCatching { SpeechRecognizer.createSpeechRecognizer(this) }
             .getOrElse {
                 setState("error", 0f)
                 updateNotification("راه‌اندازی موتور تشخیص گفتار ناموفق بود.")
+                stopSelf()
                 null
             }
         val engine = recognizer ?: return false
