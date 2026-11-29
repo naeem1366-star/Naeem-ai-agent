@@ -27,13 +27,14 @@ class DeepSearchClient {
         query: String,
         limit: Int = 8,
         gatewayUrl: String? = null,
-        accessToken: String? = null
+        accessToken: String? = null,
+        region: String = "ir"
     ): List<WebFinding> = withContext(Dispatchers.IO) {
         require(query.isNotBlank()) { "عبارت جست‌وجو خالی است." }
         val serverResults = if (!gatewayUrl.isNullOrBlank() && !accessToken.isNullOrBlank()) {
             runCatching { searchViaGateway(query, limit, gatewayUrl, accessToken) }.getOrNull()
         } else null
-        val results = serverResults?.takeIf { it.isNotEmpty() } ?: searchDuckDuckGo(query, limit)
+        val results = serverResults?.takeIf { it.isNotEmpty() } ?: searchDuckDuckGo(query, limit, region)
         enrich(results)
     }
 
@@ -66,12 +67,13 @@ class DeepSearchClient {
         }
     }
 
-    private fun searchDuckDuckGo(query: String, limit: Int): List<WebFinding> {
+    private fun searchDuckDuckGo(query: String, limit: Int, region: String): List<WebFinding> {
         val encoded = URLEncoder.encode(query.trim(), "UTF-8")
+        val market = if (region == "world") "wt-wt" else "ir-fa"
         val request = Request.Builder()
-            .url("https://html.duckduckgo.com/html/?q=$encoded")
+            .url("https://html.duckduckgo.com/html/?q=$encoded&kl=$market")
             .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36")
-            .header("Accept-Language", "fa,en;q=0.8")
+            .header("Accept-Language", if (region == "world") "en-US,en;q=0.9" else "fa-IR,fa;q=0.9,en;q=0.7")
             .get()
             .build()
 

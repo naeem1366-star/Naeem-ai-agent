@@ -564,8 +564,8 @@ private fun AppIntegrationIntro(isEnglish: Boolean = false, onEnter: () -> Unit)
                         fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
                     Spacer(Modifier.height(18.dp))
                     Text(
-                        if (isEnglish) "EMA understands intent beyond literal words. You can talk naturally about your day, ideas, and plans. When you turn on the voice standby control, say “EMA” to hear “I’m here.” Then say “be on the lookout” to enable smart listening; say “EMA, stop listening” to turn smart listening off and return to wake-word standby. The microphone is active only while the voice service is enabled, with a visible Android notification. In this version, spoken food and workout logging are supported; broader online analysis and routing to all EMA spaces are still being completed."
-                        else "ایما از مفهوم «ایما و اشاره» الهام گرفته است؛ یعنی دریافت منظور، حتی زمانی که همه‌چیز را مستقیم و دقیق بیان نمی‌کنی.\n\nمی‌توانی طبیعی و راحت درباره اتفاقات روزمره، ایده‌ها و برنامه‌هایت صحبت کنی. وقتی کنترل آماده‌باش صوتی را روشن کنی، با گفتن «ایما» پاسخ «در خدمتم» را می‌شنوی. سپس با گفتن «ایما، به گوش باش» حالت شنود هوشمند فعال می‌شود؛ برای توقف آن بگو «ایما، شنود رو خاموش کن» تا ایما به حالت آماده‌باش برگردد. میکروفون فقط وقتی سرویس صوتی را خودت فعال کرده‌ای کار می‌کند و اعلان دائمی اندروید وضعیت آن را نشان می‌دهد. در این نسخه، ثبت صوتی غذا و تمرین پشتیبانی می‌شود؛ تحلیل آنلاین سایر موضوعات و هدایت کامل اطلاعات به همه فضاهای ایما هنوز در حال تکمیل است.",
+                        if (isEnglish) "You can speak naturally to EMA. Tap the microphone beside the message box to open your phone’s speech-to-text screen. The recognized words are placed in the message box so you can review, edit, and send them. EMA does not listen in the background or wait for a wake word; the microphone is used only after you tap it."
+                        else "می‌توانی طبیعی و راحت با ایما صحبت کنی. برای ورودی صوتی، دکمه میکروفون کنار کادر پیام را لمس کن تا پنجره تبدیل گفتار به متن گوشی باز شود. متن تشخیص‌داده‌شده داخل کادر پیام قرار می‌گیرد تا قبل از ارسال آن را مرور و اصلاح کنی. ایما در پس‌زمینه شنود نمی‌کند و منتظر کلمه بیدارباش نمی‌ماند؛ میکروفون فقط پس از لمس دکمه توسط خودت فعال می‌شود.",
                         color = muted, style = MaterialTheme.typography.bodyLarge, lineHeight = 29.sp, textAlign = if (isEnglish) TextAlign.Start else TextAlign.End)
                 } else if (page == 1) {
                     Text(appText("ایما چه کارهایی انجام می‌دهد؟", isEnglish), color = silver, style = MaterialTheme.typography.headlineSmall,
@@ -797,6 +797,7 @@ fun NaeemApp(
     var selectedImage by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
     var imageMode by remember { mutableStateOf(false) }
     var prompt by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf("") }
     val speechInputLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
@@ -813,8 +814,6 @@ fun NaeemApp(
     var selectedFileText by remember { mutableStateOf<String?>(null) }
     var selectedFileName by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
-    var listening by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf("") }
     var providerTestStatus by remember { mutableStateOf("") }
     var availableModels by remember { mutableStateOf<List<String>>(emptyList()) }
     var selectedModelType by remember { mutableStateOf("chat") }
@@ -1078,7 +1077,7 @@ fun NaeemApp(
         speechCaptionVisibleWords = 0
     }
 
-    fun playAnswer(text: String, continueListening: Boolean = false) {
+    fun playAnswer(text: String) {
         stopSpeech()
         speechJob = scope.launch {
             speechPlaying = true
@@ -1247,10 +1246,6 @@ fun NaeemApp(
     }
 
     LaunchedEffect(Unit) {
-        context.stopService(Intent(context, VoiceWakeService::class.java))
-        context.getSharedPreferences("ima_voice_wake", Context.MODE_PRIVATE).edit()
-            .putBoolean("enabled", false).putBoolean("smart_listening", false)
-            .putBoolean("ready", false).putFloat("rms", 0f).putString("state", "stopped").apply()
         if (welcomeAudioEnabled && BuildConfig.CHAT_GATEWAY_URL.isNotBlank() && chatAccessToken.isNotBlank()) {
             delay(850)
             if (!busy && !speechPlaying) playAnswer("به ایما خوش آمدید. خوشحالم که دوباره اینجایی. هر وقت آماده‌ای، از من چیزی بپرس یا با صدای خودت صحبت کن.")
@@ -1525,7 +1520,6 @@ fun NaeemApp(
                             selectedFileText = null
                             selectedFileName = null
                             imageMode = false
-                            listening = false
                             stopSpeech()
                         }) {
                             Icon(Icons.Default.AddComment, contentDescription = "گفت‌وگوی تازه", tint = Gold)
@@ -1716,7 +1710,6 @@ fun NaeemApp(
                             when {
                                 visibleCaption.isNotBlank() -> visibleCaption
                                 speechPlaying -> ""
-                                listening -> "در حال شنیدن صدای تو…"
                                 busy -> "دارم فکر می‌کنم…"
                                 else -> "هر وقت آماده‌ای، پیامت را بنویس"
                             },
@@ -1733,7 +1726,7 @@ fun NaeemApp(
                         Text(error, color = Color(0xFFFFC4C4), modifier = Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall)
                     }
                 }
-                if ((listening || speechPlaying || busy) && messages.isNotEmpty()) {
+                if ((speechPlaying || busy) && messages.isNotEmpty()) {
                     Card(
                         modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
                         shape = RoundedCornerShape(26.dp),
@@ -1750,7 +1743,6 @@ fun NaeemApp(
                             Text(
                                 appText(when {
                                     speechPlaying -> "در حال صحبت با تو"
-                                    listening -> "در حال شنیدن صدای تو"
                                     searchMode && busy -> "در حال جست‌وجو و بررسی منابع…"
                                     imageMode && busy -> "در حال ساخت تصویر…"
                                     busy -> "دارم فکر می‌کنم…"
@@ -1974,10 +1966,8 @@ fun NaeemApp(
         if (showProductLens) {
             Dialog(onDismissRequest = { showProductLens = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
                 Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF050B16)) {
-                    ProductLensDashboard(
-                        onClose = { showProductLens = false },
-                        gatewayUrl = BuildConfig.CHAT_GATEWAY_URL,
-                        accessToken = chatAccessToken
+                    RealPriceDashboard(
+                        onClose = { showProductLens = false }
                     )
                 }
             }
@@ -2522,8 +2512,8 @@ fun NaeemApp(
                         Divider(color = Color(0xFF3A3D45), modifier = Modifier.padding(vertical = 5.dp))
                         Text(if (isEnglish) "Secure AI connection" else "اتصال امن هوش مصنوعی", color = Gold, fontWeight = FontWeight.SemiBold)
                         Text(
-                            if (isEnglish) "EMA routes free chat, image generation, product vision, and generated speech through NetArz first, with GapGPT as an automatic fallback during temporary outages. Microphone transcription and wake-word detection still use Android's speech-recognition service. Paid AI and media features remain behind subscription or wallet-credit access. Provider API keys stay on the secure server and must not be entered on this phone."
-                            else "چت رایگان، ساخت تصویر، تشخیص تصویر و تبدیل متن به گفتار ابتدا از NetArz انجام می‌شوند و هنگام اختلال موقت، ایما خودکار به GapGPT برمی‌گردد. تبدیل صدای میکروفون به متن و تشخیص کلمه بیدارباش فعلاً از سرویس تشخیص گفتار اندروید استفاده می‌کند. قابلیت‌های هوش مصنوعی و رسانه‌ای پولی همچنان فقط با اشتراک یا اعتبار کیف پول فعال می‌شوند. کلیدهای API فقط روی سرور امن نگهداری می‌شوند و نباید در گوشی وارد شوند.",
+                            if (isEnglish) "Free chat, image generation, product vision, and generated speech use EMA’s secure server routing. Speech-to-text starts only when you tap the microphone button; there is no wake-word detection or background microphone listening. Paid AI and media features use the account’s subscription or AI-credit rules. Provider API keys remain on the secure server."
+                            else "چت رایگان، ساخت تصویر، تشخیص تصویر و تبدیل متن به گفتار از مسیر امن سرور ایما انجام می‌شوند. تبدیل گفتار به متن فقط وقتی شروع می‌شود که دکمه میکروفون را لمس کنی؛ شنود پس‌زمینه و تشخیص کلمه بیدارباش فعال نیست. قابلیت‌های پولی طبق اشتراک یا قوانین اعتبار هوش مصنوعی حساب عمل می‌کنند. کلیدهای سرویس فقط روی سرور امن نگهداری می‌شوند.",
                             color = Color(0xFFB9E5C9), style = MaterialTheme.typography.bodySmall
                         )
                         Text(appText("شناسه مدل ساخت تصویر", isEnglish))
@@ -2803,7 +2793,7 @@ private fun GuidedTourOverlay(step: Int, targetBounds: Rect, isEnglish: Boolean,
     val titlesEn = listOf("Conversation & understanding", "Speak, don't just type", "The right tool for every topic", "Review your information")
     val descriptionsEn = listOf(
         "Ask a question, talk about your day, or share an image. EMA identifies the topic and uses connected tools when available.",
-        "Turn on EMA voice standby from the sound-wave control. Say “EMA” to hear “I’m here,” then “be on the lookout” to enable smart listening. Say “EMA, stop listening” to return to standby. Spoken food and workout logging are currently supported; broader smart analysis is still in development.",
+"Tap the microphone beside the message box to start speech-to-text. Your recognized words appear in the composer for review and editing before you send them. EMA never listens in the background or waits for a wake word.",
         "Open sports, nutrition, finance, travel, think room, memory, and other spaces here. For example, tell EMA about your day and review the organized entries in your journal.",
         "Review and confirm important actions before they are saved. Use Weekly & monthly review to see summaries of recorded information. You can reopen this guide whenever you need."
     )

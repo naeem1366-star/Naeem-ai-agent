@@ -83,12 +83,19 @@ fun BillingScreen(accessToken:String,gatewayUrl:String,isEnglish:Boolean,onClose
             Card(colors=CardDefaults.cardColors(containerColor=panel),shape=RoundedCornerShape(22.dp),border=BorderStroke(1.dp,accent.copy(alpha=.45f))) {
                 Column(Modifier.fillMaxWidth().padding(20.dp),horizontalAlignment=Alignment.End,verticalArrangement=Arrangement.spacedBy(6.dp)) {
                     Text(if(isEnglish) "Available credits" else "موجودی کردیت",color=Color(0xFFB9C8D9))
-                    Text(NumberFormat.getNumberInstance(Locale.US).format(data.catalog.balanceCredits)+(if(isEnglish) " credits" else " کردیت"),color=Color.White,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.headlineMedium)
+                    Text(
+                        if(data.catalog.isAdmin) {
+                            if(isEnglish) "Admin access · wallet credits are not required" else "دسترسی مدیر فعال است · نیازی به کردیت کیف پول نیست"
+                        } else {
+                            NumberFormat.getNumberInstance(Locale.US).format(data.catalog.balanceCredits)+(if(isEnglish) " credits" else " کردیت")
+                        },
+                        color=Color.White,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.headlineMedium
+                    )
                     if(data.catalog.balanceCredits == 10000L) Text(if(isEnglish) "10,000 signup gift credits" else "۱۰٬۰۰۰ کردیت هدیه ثبت‌نام",color=Color(0xFF9BE7C4),style=MaterialTheme.typography.bodySmall)
-                    Text(data.catalog.subscriptionName?.let { if(isEnglish) "Active plan: "+it else "اشتراک فعال: "+it } ?: if(isEnglish) "No active Professional plan" else "اشتراک حرفه‌ای فعالی نداری",color=accent,style=MaterialTheme.typography.bodySmall)
+                    Text(data.catalog.subscriptionName?.let { if(isEnglish) "Active plan: "+it else "اشتراک فعال: "+it } ?: if(data.catalog.isAdmin) { if(isEnglish) "Administrator access is active" else "دسترسی مدیریتی فعال است" } else if(isEnglish) "No active Professional plan" else "اشتراک حرفه‌ای فعالی نداری",color=accent,style=MaterialTheme.typography.bodySmall)
                 }
             }
-            if(data.catalog.balanceCredits <= 0L) {
+            if(data.catalog.balanceCredits <= 0L && !data.catalog.isAdmin) {
                 Card(colors=CardDefaults.cardColors(containerColor=Color(0xFF3A2028)),shape=RoundedCornerShape(16.dp)) {
                     Column(Modifier.fillMaxWidth().padding(14.dp),horizontalAlignment=Alignment.End,verticalArrangement=Arrangement.spacedBy(5.dp)) {
                         Text(if(isEnglish) "Your credits are finished" else "کردیت شما تمام شده است",color=Color(0xFFFFC4B8),fontWeight=FontWeight.Bold)
