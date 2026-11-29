@@ -1,7 +1,12 @@
 package com.naeem.ai
 
+import android.content.ClipData
+import android.content.Intent
 import android.graphics.Bitmap
+import java.io.File
+import java.io.FileOutputStream
 import android.net.Uri
+import androidx.core.content.FileProvider
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -24,6 +29,9 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.barcode.BarcodeScanning
+import com.google.mlkit.vision.barcode.BarcodeScannerOptions
+import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.label.ImageLabeling
 import com.google.mlkit.vision.label.defaults.ImageLabelerOptions
 import com.google.mlkit.vision.text.TextRecognition
@@ -46,6 +54,7 @@ fun RealPriceDashboard(onClose: () -> Unit) {
     val muted = Color(0xFFB9C8D9)
     val labeler = remember { ImageLabeling.getClient(ImageLabelerOptions.DEFAULT_OPTIONS) }
     val textRecognizer = remember { TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS) }
+    val barcodeScanner = remember { BarcodeScanning.getClient(BarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_ALL_FORMATS).build()) }
     val prefs = remember { context.getSharedPreferences("ema_real_price", android.content.Context.MODE_PRIVATE) }
 
     var photo by remember { mutableStateOf<Bitmap?>(null) }
@@ -56,7 +65,7 @@ fun RealPriceDashboard(onClose: () -> Unit) {
     var condition by remember { mutableStateOf("نو") }
     var searchRegion by remember { mutableStateOf(prefs.getString("search_region", "iran") ?: "iran") }
     var detectedLabels by remember { mutableStateOf<List<String>>(emptyList()) }
-    var recognizedText by remember { mutableStateOf("") }
+    var recognizedText by remember { mutableStateOf("") }\n    var detectedCodes by remember { mutableStateOf<List<String>>(emptyList()) }
     var status by remember { mutableStateOf("از هر کالا، اثر هنری یا فضای موردنظر عکس بگیر یا توضیحش را بنویس.") }
     var loading by remember { mutableStateOf(false) }
     var results by remember { mutableStateOf<List<RealPriceResult>>(emptyList()) }
@@ -64,7 +73,7 @@ fun RealPriceDashboard(onClose: () -> Unit) {
     var history by remember { mutableStateOf(prefs.getString("history", "").orEmpty()) }
     var savedUrls by remember { mutableStateOf(prefs.getStringSet("saved_urls", emptySet())?.toSet() ?: emptySet()) }
 
-    DisposableEffect(labeler, textRecognizer) { onDispose { labeler.close(); textRecognizer.close() } }
+    DisposableEffect(labeler, textRecognizer, barcodeScanner) { onDispose { labeler.close(); textRecognizer.close(); barcodeScanner.close() } }
 
     fun loadImage(uri: Uri) {
         scope.launch {
@@ -95,7 +104,7 @@ fun RealPriceDashboard(onClose: () -> Unit) {
     }
 
     fun searchWeb(labels: List<String>) {
-        val ocrText = recognizedText.trim().replace(Regex("\\s+"), " ").take(350)\n        val subject = listOf(description.trim(), ocrText, labels.take(5).joinToString(" "))
+        val ocrText = recognizedText.trim().replace(Regex("\\s+"), " ").take(350)\n        val codeText = detectedCodes.joinToString(" ")\n        val subject = listOf(description.trim(), ocrText, codeText, labels.take(5).joinToString(" "))
             .filter { it.isNotBlank() }.joinToString(" ")
         if (subject.isBlank()) {
             loading = false
@@ -164,7 +173,7 @@ fun RealPriceDashboard(onClose: () -> Unit) {
         var ocrDone = false
         var labelsForSearch: List<String> = emptyList()
         fun finishWhenReady() {
-            if (labelsDone && ocrDone) {
+            if (labelsDone && ocrDone && barcodeDone) {
                 val textHint = if (recognizedText.isNotBlank()) " نوشته‌های روی محصول هم خوانده شد." else " نوشته‌ای از تصویر خوانده نشد."
                 status = "تحلیل تصویر تمام شد؛ در حال جست‌وجو.$textHint"
                 searchWeb(labelsForSearch)
@@ -190,6 +199,16 @@ fun RealPriceDashboard(onClose: () -> Unit) {
                 }
                 .addOnFailureListener {
                     ocrDone = true
+                    finishWhenReady()
+                }
+            barcodeScanner.process(inputImage)
+                .addOnSuccessListener { barcodes ->
+                    detectedCodes = barcodes.mapNotNull { it.rawValue?.trim()?.takeIf(String::isNotBlank) }.distinct().take(5)
+                    barcodeDone = true
+                    finishWhenReady()
+                }
+                .addOnFailureListener {
+                    barcodeDone = true
                     finishWhenReady()
                 }
         }.onFailure {
@@ -234,12 +253,20 @@ fun RealPriceDashboard(onClose: () -> Unit) {
                         Icon(Icons.Default.PhotoLibrary, null); Spacer(Modifier.width(5.dp)); Text("انتخاب عکس")
                     }
                 }
+                OutlinedButton(
+                    onClick = { photo?.let { bitmap -> runCatching { shareForVisualSearch(context, bitmap) }.onFailure { status = "اشتراک‌گذاری تصویر ممکن نشد: ${it.message}" } } },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = photo != null && !loading
+                ) {
+                    Icon(Icons.Default.ImageSearch, null); Spacer(Modifier.width(7.dp)); Text("جست‌وجوی تصویری مشابه با برنامه‌های نصب‌شده")
+                }
+                Text("این گزینه تصویر را از طریق منوی اشتراک‌گذاری اندروید به برنامه‌های سازگار، مثل Google Lens در صورت نصب و پشتیبانی، می‌فرستد؛ API رایگان رسمی Lens وجود ندارد.", color = muted, style = MaterialTheme.typography.labelSmall)
                 OutlinedTextField(
                     value = description, onValueChange = { description = it }, modifier = Modifier.fillMaxWidth(),
                     label = { Text("این چیست؟ (اختیاری ولی دقیق‌تر)") },
                     placeholder = { Text("مثلاً صندلی چوبی دست‌ساز با طراحی مینیمال") }, minLines = 2, maxLines = 4
                 )
-                if (recognizedText.isNotBlank()) {
+                if (detectedCodes.isNotEmpty()) {\n                    OutlinedTextField(\n                        value = detectedCodes.joinToString("\\n"),\n                        onValueChange = { detectedCodes = it.lines().filter(String::isNotBlank).take(5) },\n                        modifier = Modifier.fillMaxWidth(),\n                        label = { Text("بارکدها و محتوای QR شناسایی‌شده") },\n                        supportingText = { Text("کد محصول یا محتوای QR برای جست‌وجوی دقیق‌تر استفاده می‌شود.") },\n                        minLines = 1, maxLines = 4\n                    )\n                }\n                if (recognizedText.isNotBlank()) {
                     OutlinedTextField(
                         value = recognizedText,
                         onValueChange = { recognizedText = it },
@@ -307,7 +334,7 @@ fun RealPriceDashboard(onClose: () -> Unit) {
                 }
                 if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
                 Text(status, color = muted, style = MaterialTheme.typography.bodySmall)
-                if (recognizedText.isNotBlank()) Text("متن روی محصول با OCR خوانده شد و به عبارت جست‌وجو اضافه شده است.", color = accent, style = MaterialTheme.typography.labelSmall)\n                if (detectedLabels.isNotEmpty()) Text("تشخیص تصویری: " + detectedLabels.joinToString("، "), color = accent, style = MaterialTheme.typography.labelSmall)
+                if (detectedCodes.isNotEmpty()) Text("بارکد/QR شناسایی شد و در جست‌وجو لحاظ شده است.", color = accent, style = MaterialTheme.typography.labelSmall)\n                if (recognizedText.isNotBlank()) Text("متن روی محصول با OCR خوانده شد و به عبارت جست‌وجو اضافه شده است.", color = accent, style = MaterialTheme.typography.labelSmall)\n                if (detectedLabels.isNotEmpty()) Text("تشخیص تصویری: " + detectedLabels.joinToString("، "), color = accent, style = MaterialTheme.typography.labelSmall)
             }
         }
 
@@ -374,6 +401,26 @@ fun RealPriceDashboard(onClose: () -> Unit) {
             color = Color(0xFF8191A6), style = MaterialTheme.typography.labelSmall
         )
     }
+}
+
+
+private fun shareForVisualSearch(context: android.content.Context, bitmap: Bitmap) {
+    val directory = File(context.cacheDir, "ema_visual_search").apply { mkdirs() }
+    val imageFile = File(directory, "product_search.jpg")
+    FileOutputStream(imageFile).use { output ->
+        if (!bitmap.compress(Bitmap.CompressFormat.JPEG, 92, output)) {
+            throw IllegalStateException("ذخیره تصویر ناموفق بود.")
+        }
+    }
+    val authority = "${context.packageName}.fileprovider"
+    val imageUri = FileProvider.getUriForFile(context, authority, imageFile)
+    val shareIntent = Intent(Intent.ACTION_SEND).apply {
+        type = "image/jpeg"
+        putExtra(Intent.EXTRA_STREAM, imageUri)
+        clipData = ClipData.newUri(context.contentResolver, "EMA product image", imageUri)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    context.startActivity(Intent.createChooser(shareIntent, "انتخاب ابزار جست‌وجوی تصویری"))
 }
 
 private fun extractPrice(raw: String, international: Boolean): Pair<Long, String>? {
