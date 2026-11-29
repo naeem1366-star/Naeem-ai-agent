@@ -20,7 +20,7 @@ class AudioSpeechClient {
         .writeTimeout(30, TimeUnit.SECONDS)
         .build()
 
-    /** Split long Persian answers into natural speech-sized parts. */
+    /** Keep ordinary answers in one synthesis request to avoid audible gaps between separately generated sentences. */
     fun splitText(text: String): List<String> = splitForSpeech(text)
 
     suspend fun synthesizeViaGateway(
@@ -37,7 +37,7 @@ class AudioSpeechClient {
             .put("model", model.trim().ifBlank { "gpt-4o-mini-tts" })
             .put("voice", "nova")
             .put("input", text.take(4096))
-            .put("instructions", "Speak Persian (Farsi) in a warm, natural, conversational voice. Use clear pronunciation, gentle sentence-level pauses, varied intonation, and a comfortable moderate pace. Do not sound robotic or rush through the text.")
+            .put("instructions", "Speak in fluent, natural Iranian Persian (fa-IR), like a friendly person having a relaxed live conversation. Connect words and phrases smoothly; do not read word by word, do not insert pauses between words, and do not sound like a text reader. Use accurate Persian pronunciation, natural sentence rhythm, expressive but subtle intonation, and short pauses only at commas and sentence boundaries. Keep a steady, comfortable conversational pace. Read numbers and common Persian expressions naturally.")
             .put("response_format", "mp3")
         val request = Request.Builder()
             .url("$root/v1/audio/speech")
@@ -66,7 +66,7 @@ class AudioSpeechClient {
         return splitForSpeech(text).map { part -> synthesize(baseUrl, apiKey, part) }
     }
 
-    private fun splitForSpeech(text: String, maxChars: Int = 900): List<String> {
+    private fun splitForSpeech(text: String, maxChars: Int = 3600): List<String> {
         val sentences = text.replace("\r\n", "\n")
             .split(Regex("(?<=[.!?؟؛])\\s+|\\n+"))
             .map { it.trim() }
@@ -124,7 +124,7 @@ class AudioSpeechClient {
                 .put("model", model.trim().ifBlank { "gpt-4o-mini-tts" })
                 .put("voice", "nova")
                 .put("input", text.take(4096))
-                .put("instructions", "Speak Persian (Farsi) in a warm, natural, conversational voice. Use clear pronunciation, gentle sentence-level pauses, varied intonation, and a comfortable moderate pace. Do not sound robotic or rush through the text.")
+                .put("instructions", "Speak in fluent, natural Iranian Persian (fa-IR), like a friendly person having a relaxed live conversation. Connect words and phrases smoothly; do not read word by word, do not insert pauses between words, and do not sound like a text reader. Use accurate Persian pronunciation, natural sentence rhythm, expressive but subtle intonation, and short pauses only at commas and sentence boundaries. Keep a steady, comfortable conversational pace. Read numbers and common Persian expressions naturally.")
                 .put("response_format", "mp3")
 
             val request = Request.Builder()
