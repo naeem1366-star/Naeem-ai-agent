@@ -159,6 +159,24 @@ private fun ModuleScreenBackdrop(
         "social", "music", "podcast" -> R.drawable.bg_art
         else -> R.drawable.bg_abstract
     }
+    val context = LocalContext.current
+    val shortcutTarget = when (module.lowercase()) {
+        "markets" -> "نبض بازار"
+        "health" -> "سلامت و تغذیه"
+        "finance" -> "دفتر مالی"
+        "travel" -> "سفر و هم‌سفرها"
+        "trail" -> "Naeem Trail"
+        "sports" -> "باشگاه ورزش"
+        "discover", "news" -> "اخبار مهم"
+        "journal" -> "روزنگار من"
+        "wrapped" -> "روایت هفته و ماه"
+        "music" -> "موسیقی"
+        "podcast" -> "پادکست"
+        "games" -> "بازی‌ها"
+        "social" -> "شبکه اجتماعی ایما"
+        "hub" -> "مرکز ابزارها"
+        else -> module
+    }
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(palette))) {
         Image(painter = painterResource(backdropRes), contentDescription = null,
             modifier = Modifier.fillMaxSize().graphicsLayer { alpha = 0.34f }.blur(8.dp),
@@ -182,6 +200,23 @@ private fun ModuleScreenBackdrop(
             drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.055f), Color.Transparent), second, size.maxDimension * 0.58f), size.maxDimension * 0.58f, second)
         }
         content()
+        Surface(
+            modifier = Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 12.dp)
+                .clickable { pinEmaModuleShortcut(context, shortcutTarget, shortcutTarget) },
+            shape = RoundedCornerShape(18.dp),
+            color = Color(0xCC17283D),
+            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x557EA9D8)),
+            shadowElevation = 5.dp
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Icon(Icons.Default.Add, contentDescription = null, tint = Color(0xFFD7E8FF), modifier = Modifier.size(17.dp))
+                Text("افزودن میانبر", color = Color(0xFFEAF2FF), style = MaterialTheme.typography.labelMedium)
+            }
+        }
     }
 }
 
