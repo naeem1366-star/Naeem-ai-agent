@@ -1505,9 +1505,9 @@ fun NaeemApp(
         }
     }
 
-    LaunchedEffect(recognizedVoiceText) {
+    LaunchedEffect(recognizedVoiceText, busy) {
         val spoken = recognizedVoiceText.trim()
-        if (spoken.isNotBlank()) {
+        if (spoken.isNotBlank() && !busy) {
             recognizedVoiceText = ""
             prompt = spoken
             sendMessage(speakAnswer = true)
