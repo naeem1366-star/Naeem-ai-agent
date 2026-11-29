@@ -32,7 +32,7 @@ import kotlinx.coroutines.withContext
 import java.text.NumberFormat
 import java.util.Locale
 
-private data class RealPriceResult(val finding: WebFinding, val priceToman: Long?)
+private data class RealPriceResult(val finding: WebFinding, val amount: Long?, val currency: String?)
 
 @Composable
 fun RealPriceDashboard(onClose: () -> Unit) {
@@ -51,6 +51,7 @@ fun RealPriceDashboard(onClose: () -> Unit) {
     var city by remember { mutableStateOf("") }
     var details by remember { mutableStateOf("") }
     var condition by remember { mutableStateOf("نو") }
+    var searchRegion by remember { mutableStateOf(prefs.getString("search_region", "iran") ?: "iran") }
     var detectedLabels by remember { mutableStateOf<List<String>>(emptyList()) }
     var status by remember { mutableStateOf("از هر کالا، اثر هنری یا فضای موردنظر عکس بگیر یا توضیحش را بنویس.") }
     var loading by remember { mutableStateOf(false) }
@@ -98,24 +99,44 @@ fun RealPriceDashboard(onClose: () -> Unit) {
             return
         }
         val serviceMode = category == "خدمات تخصصی" || category == "ساختمان و اجرا"
+        val international = searchRegion == "international"
+        val categoryEnglish = when (category) {
+            "دست‌ساز و هنری" -> "handmade artisan craft art"
+            "خدمات تخصصی" -> "professional service labor cost"
+            "کالای دست دوم" -> "used second hand"
+            "ساختمان و اجرا" -> "construction renovation installation"
+            else -> "product similar item"
+        }
         val query = buildString {
-            append(if (serviceMode) "قیمت هزینه تعرفه " else "قیمت خرید نمونه مشابه ")
-            append(subject)
-            if (details.isNotBlank()) append(" ").append(details.trim())
-            if (condition.isNotBlank() && !serviceMode) append(" ").append(condition)
-            if (city.isNotBlank()) append(" ").append(city.trim())
-            append(" ایران تومان")
+            if (international) {
+                append(if (serviceMode) "market rates service cost estimate " else "buy price similar product ")
+                append(categoryEnglish).append(" ").append(subject)
+                if (details.isNotBlank()) append(" ").append(details.trim())
+                if (condition.isNotBlank() && !serviceMode) append(" ").append(condition)
+                if (city.isNotBlank()) append(" ").append(city.trim())
+                append(" worldwide price USD EUR GBP")
+            } else {
+                append(if (serviceMode) "قیمت هزینه تعرفه " else "قیمت خرید نمونه مشابه ")
+                append(subject)
+                if (details.isNotBlank()) append(" ").append(details.trim())
+                if (condition.isNotBlank() && !serviceMode) append(" ").append(condition)
+                if (city.isNotBlank()) append(" ").append(city.trim())
+                append(" ایران تومان")
+            }
         }
         scope.launch {
             try {
                 status = "در حال جست‌وجوی منابع عمومی وب…"
-                val found = DeepSearchClient().search(query, 10)
-                results = found.map { RealPriceResult(it, extractTomanPrice(it.title + " " + it.snippet)) }
+                val found = DeepSearchClient().search(query, 10, region = if (international) "world" else "ir")
+                results = found.map { finding ->
+                    val price = extractPrice(finding.title + " " + finding.snippet, international)
+                    RealPriceResult(finding, price?.first, price?.second)
+                }
                 searchedAt = java.text.SimpleDateFormat("yyyy/MM/dd HH:mm", Locale("fa", "IR")).format(java.util.Date())
                 persistSearch(query)
-                val priced = results.count { it.priceToman != null }
-                status = if (priced > 0) "$priced منبع دارای عدد قیمت پیدا شد؛ مبلغ را در سایت اصلی بررسی کن."
-                    else "نمونه‌ها پیدا شدند، اما قیمت قابل استناد در متن صفحات استخراج نشد."
+                val priced = results.count { it.amount != null }
+                status = if (priced > 0) "$priced منبع دارای عدد قیمت و واحد پول پیدا شد؛ مبلغ را در سایت اصلی بررسی کن."
+                    else "نمونه‌ها پیدا شدند، اما قیمت دارای واحد پول قابل استناد استخراج نشد."
             } catch (e: Exception) {
                 status = e.message ?: "جست‌وجوی وب ناموفق بود؛ اتصال اینترنت را بررسی کن."
                 results = emptyList()
@@ -189,6 +210,33 @@ fun RealPriceDashboard(onClose: () -> Unit) {
                     label = { Text("این چیست؟ (اختیاری ولی دقیق‌تر)") },
                     placeholder = { Text("مثلاً صندلی چوبی دست‌ساز با طراحی مینیمال") }, minLines = 2, maxLines = 4
                 )
+                Text("محدوده جست‌وجو", color = accent, fontWeight = FontWeight.SemiBold)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = searchRegion == "iran",
+                        onClick = {
+                            searchRegion = "iran"
+                            prefs.edit().putString("search_region", "iran").apply()
+                            results = emptyList()
+                        },
+                        label = { Text("🇮🇷 داخل ایران") },
+                        modifier = Modifier.weight(1f)
+                    )
+                    FilterChip(
+                        selected = searchRegion == "international",
+                        onClick = {
+                            searchRegion = "international"
+                            prefs.edit().putString("search_region", "international").apply()
+                            results = emptyList()
+                        },
+                        label = { Text("🌍 بین‌المللی") },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Text(
+                    if (searchRegion == "iran") "جست‌وجوی فارسی در منابع ایران؛ قیمت‌ها به تومان/ریال." else "جست‌وجوی جهانی؛ قیمت هر نتیجه با ارز درج‌شده در منبع نمایش داده می‌شود.",
+                    color = muted, style = MaterialTheme.typography.labelSmall
+                )
                 Text("نوع جست‌وجو", color = accent, fontWeight = FontWeight.SemiBold)
                 listOf("کالای مشابه", "دست‌ساز و هنری", "خدمات تخصصی", "کالای دست دوم", "ساختمان و اجرا", "سایر").chunked(3).forEach { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -204,7 +252,7 @@ fun RealPriceDashboard(onClose: () -> Unit) {
                 )
                 OutlinedTextField(
                     value = city, onValueChange = { city = it }, modifier = Modifier.fillMaxWidth(),
-                    label = { Text("شهر (برای قیمت محلی)") }, placeholder = { Text("مثلاً تهران، شیراز، اصفهان") }, singleLine = true
+                    label = { Text(if (searchRegion == "iran") "شهر (اختیاری)" else "کشور یا شهر هدف (اختیاری)") }, placeholder = { Text(if (searchRegion == "iran") "مثلاً تهران، شیراز، اصفهان" else "مثلاً Germany, Berlin یا United States") }, singleLine = true
                 )
                 if (category != "خدمات تخصصی" && category != "ساختمان و اجرا") {
                     Text("وضعیت کالا", color = accent, fontWeight = FontWeight.SemiBold)
@@ -228,8 +276,22 @@ fun RealPriceDashboard(onClose: () -> Unit) {
                 Text("نمونه‌ها و منابع قیمت", color = Color.White, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 Text("بررسی: $searchedAt", color = muted, style = MaterialTheme.typography.labelSmall)
             }
-            val prices = results.mapNotNull { it.priceToman }
-            if (prices.isNotEmpty()) {
+            val pricedResults = results.filter { it.amount != null && it.currency != null }
+            val groupedPrices = pricedResults.groupBy { it.currency }
+            if (groupedPrices.isNotEmpty()) {
+                groupedPrices.forEach { (currency, items) ->
+                    val amounts = items.mapNotNull { it.amount }
+                    if (amounts.isNotEmpty()) {
+                        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF12352F)), shape = RoundedCornerShape(16.dp)) {
+                            Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(if (currency == "تومان") "بازه قیمت‌های استخراج‌شده" else "قیمت‌های منابع با ارز اصلی", color = Color(0xFF9DE2C5), fontWeight = FontWeight.SemiBold)
+                                Text(formatAmount(amounts.minOrNull()!!) + " تا " + formatAmount(amounts.maxOrNull()!!) + " " + currency, color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                                Text("فقط اعدادی نمایش داده می‌شوند که همراه واحد پول در متن منبع پیدا شده‌اند. کالاها ممکن است دقیقاً هم‌مشخصات نباشند.", color = muted, style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                    }
+                }
+            } else {
                 Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF12352F)), shape = RoundedCornerShape(16.dp)) {
                     Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text("بازه قیمت‌های استخراج‌شده از منابع", color = Color(0xFF9DE2C5), fontWeight = FontWeight.SemiBold)
@@ -246,8 +308,8 @@ fun RealPriceDashboard(onClose: () -> Unit) {
                 Card(colors = CardDefaults.cardColors(containerColor = panel), shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(item.finding.title, color = Color.White, fontWeight = FontWeight.SemiBold)
-                        if (item.priceToman != null) Text(formatToman(item.priceToman) + " تومان · مبلغ درج‌شده در منبع", color = Color(0xFF9DE2C5), fontWeight = FontWeight.Bold)
-                        else Text("قیمت از متن صفحه قابل استخراج نبود", color = muted, style = MaterialTheme.typography.labelSmall)
+                        if (item.amount != null && item.currency != null) Text(formatAmount(item.amount) + " " + item.currency + " · مبلغ درج‌شده در منبع", color = Color(0xFF9DE2C5), fontWeight = FontWeight.Bold)
+                        else Text("قیمت همراه واحد پول از متن صفحه قابل استخراج نبود", color = muted, style = MaterialTheme.typography.labelSmall)
                         if (item.finding.snippet.isNotBlank()) Text(item.finding.snippet.take(420), color = muted, style = MaterialTheme.typography.bodySmall, maxLines = 5)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             TextButton(onClick = { runCatching { uriHandler.openUri(item.finding.url) } }, modifier = Modifier.weight(1f)) {
@@ -282,7 +344,7 @@ fun RealPriceDashboard(onClose: () -> Unit) {
     }
 }
 
-private fun extractTomanPrice(raw: String): Long? {
+private fun extractPrice(raw: String, international: Boolean): Pair<Long, String>? {
     val normalized = raw
         .replace('۰', '0').replace('۱', '1').replace('۲', '2').replace('۳', '3')
         .replace('۴', '4').replace('۵', '5').replace('۶', '6').replace('۷', '7')
@@ -290,15 +352,25 @@ private fun extractTomanPrice(raw: String): Long? {
         .replace('٠', '0').replace('١', '1').replace('٢', '2').replace('٣', '3')
         .replace('٤', '4').replace('٥', '5').replace('٦', '6').replace('٧', '7')
         .replace('٨', '8').replace('٩', '9')
-    val pattern = Regex("""([0-9][0-9,٬. ]{2,})\s*(تومان|تومن|ریال|irr|irt)""", RegexOption.IGNORE_CASE)
-    val values = pattern.findAll(normalized).mapNotNull { match ->
-        val number = match.groupValues[1].replace(Regex("[^0-9]"), "").toLongOrNull() ?: return@mapNotNull null
-        if (number <= 0L) return@mapNotNull null
-        val rial = match.groupValues[2].equals("ریال", true) || match.groupValues[2].equals("irr", true)
-        val toman = if (rial) number / 10L else number
-        toman.takeIf { it in 100L..100_000_000_000L }
-    }.toList()
-    return values.minOrNull()
+    val iranPattern = Regex("""([0-9][0-9,٬. ]{2,})\s*(تومان|تومن|ریال|irr|irt)""", RegexOption.IGNORE_CASE)
+    if (!international) {
+        return iranPattern.findAll(normalized).mapNotNull { match ->
+            val number = match.groupValues[1].replace(Regex("[^0-9]"), "").toLongOrNull() ?: return@mapNotNull null
+            val rial = match.groupValues[2].equals("ریال", true) || match.groupValues[2].equals("irr", true)
+            val amount = if (rial) number / 10L else number
+            if (amount in 100L..100_000_000_000L) amount to "تومان" else null
+        }.minByOrNull { it.first }
+    }
+    val internationalPattern = Regex("""(?:([$€£¥])\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)|([0-9][0-9,]*(?:\.[0-9]{1,2})?)\s*(USD|US\\$|EUR|GBP|CAD|AUD|JPY|CHF|INR|AED|CNY))""", RegexOption.IGNORE_CASE)
+    val symbolCurrencies = mapOf("$" to "USD", "€" to "EUR", "£" to "GBP", "¥" to "JPY")
+    return internationalPattern.findAll(normalized).mapNotNull { match ->
+        val symbol = match.groupValues[1]
+        val numberText = if (symbol.isNotBlank()) match.groupValues[2] else match.groupValues[3]
+        val code = if (symbol.isNotBlank()) symbolCurrencies[symbol] else match.groupValues[4].uppercase(Locale.ROOT).replace("$", "")
+        val amount = numberText.replace(",", "").toDoubleOrNull() ?: return@mapNotNull null
+        if (amount <= 0.0 || amount > 1_000_000_000_000.0) null
+        else (amount * 100.0).toLong() to (code ?: "نامشخص")
+    }.firstOrNull()
 }
 
-private fun formatToman(value: Long): String = NumberFormat.getNumberInstance(Locale.US).format(value)
+private fun formatAmount(value: Long): String = NumberFormat.getNumberInstance(Locale.US).format(value)
