@@ -1399,6 +1399,7 @@ fun NaeemApp(
                     dataStore.saveImage(bitmap, finalQuestion)
                     albumImages = dataStore.images()
                     messages.add(ChatMessage("تصویر ساخته شد و در آلبوم ذخیره شد.", false, bitmap.asImageBitmap()))
+                    if (speakAnswer) playAnswer("تصویر آماده شد و در آلبوم ایما ذخیره شد.")
                 } else {
                     val featureForThisMessage = pendingPaidFeature
                     pendingPaidFeature = null
@@ -1497,6 +1498,9 @@ fun NaeemApp(
                 }
             } catch (e: Exception) {
                 error = e.message ?: "خطای نامشخص"
+                if (speakAnswer && wakeAssistantEnabled) {
+                    runCatching { context.startService(Intent(context, VoiceWakeService::class.java).setAction(VoiceWakeService.ACTION_RESUME)) }
+                }
             } finally { busy = false }
         }
     }
@@ -1734,10 +1738,16 @@ fun NaeemApp(
                                         } else wakePermissionLauncher.launch(needed.toTypedArray())
                                     }
                                 },
-                                modifier = Modifier.size(38.dp).background(
-                                    if (wakeAssistantEnabled && wakeListeningReady && voiceLevel > 0.12f) Color(0xFF238653) else Panel,
-                                    CircleShape
-                                )
+                                modifier = Modifier.size(38.dp)
+                                    .graphicsLayer {
+                                        val pulse = if (wakeAssistantEnabled) voiceLevel.coerceIn(0f, 1f) else 0f
+                                        scaleX = 1f + pulse * 0.16f
+                                        scaleY = 1f + pulse * 0.16f
+                                    }
+                                    .background(
+                                        if (wakeAssistantEnabled && wakeListeningReady && voiceLevel > 0.12f) Color(0xFF238653) else Panel,
+                                        CircleShape
+                                    )
                             ) {
                                 Icon(
                                     Icons.Default.GraphicEq,
