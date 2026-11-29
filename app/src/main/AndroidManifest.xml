@@ -33,7 +33,7 @@
             android:name=".PodcastPlaybackService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
-voice service declaration        <activity
+        <activity
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTop"
