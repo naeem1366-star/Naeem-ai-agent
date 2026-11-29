@@ -1,0 +1,304 @@
+package com.naeem.ai
+
+import android.graphics.Bitmap
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.label.ImageLabeling
+import com.google.mlkit.vision.label.defaults.ImageLabelerOptions
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.text.NumberFormat
+import java.util.Locale
+
+private data class RealPriceResult(val finding: WebFinding, val priceToman: Long?)
+
+@Composable
+fun RealPriceDashboard(onClose: () -> Unit) {
+    val context = LocalContext.current
+    val uriHandler = LocalUriHandler.current
+    val scope = rememberCoroutineScope()
+    val accent = Color(0xFF8DD9E8)
+    val panel = Color(0xFF10243B)
+    val muted = Color(0xFFB9C8D9)
+    val labeler = remember { ImageLabeling.getClient(ImageLabelerOptions.DEFAULT_OPTIONS) }
+    val prefs = remember { context.getSharedPreferences("ema_real_price", android.content.Context.MODE_PRIVATE) }
+
+    var photo by remember { mutableStateOf<Bitmap?>(null) }
+    var description by remember { mutableStateOf("") }
+    var category by remember { mutableStateOf("کالای مشابه") }
+    var city by remember { mutableStateOf("") }
+    var details by remember { mutableStateOf("") }
+    var condition by remember { mutableStateOf("نو") }
+    var detectedLabels by remember { mutableStateOf<List<String>>(emptyList()) }
+    var status by remember { mutableStateOf("از هر کالا، اثر هنری یا فضای موردنظر عکس بگیر یا توضیحش را بنویس.") }
+    var loading by remember { mutableStateOf(false) }
+    var results by remember { mutableStateOf<List<RealPriceResult>>(emptyList()) }
+    var searchedAt by remember { mutableStateOf("") }
+    var history by remember { mutableStateOf(prefs.getString("history", "").orEmpty()) }
+    var savedUrls by remember { mutableStateOf(prefs.getStringSet("saved_urls", emptySet())?.toSet() ?: emptySet()) }
+
+    DisposableEffect(labeler) { onDispose { labeler.close() } }
+
+    fun loadImage(uri: Uri) {
+        scope.launch {
+            runCatching { withContext(Dispatchers.IO) { decodeSampledImage(context, uri, 1500) } }
+                .onSuccess { image ->
+                    photo = image
+                    detectedLabels = emptyList()
+                    results = emptyList()
+                    status = if (image == null) "خواندن تصویر ممکن نشد؛ عکس دیگری انتخاب کن." else "عکس آماده است؛ تحلیل را شروع کن."
+                }
+                .onFailure { status = it.message ?: "باز کردن تصویر ناموفق بود." }
+        }
+    }
+
+    val gallery = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(::loadImage) }
+    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { image ->
+        photo = image
+        detectedLabels = emptyList()
+        results = emptyList()
+        status = if (image == null) "عکسی ثبت نشد." else "عکس گرفته شد؛ آماده تحلیل است."
+    }
+
+    fun persistSearch(query: String) {
+        val old = prefs.getString("history", "").orEmpty().split("\n").filter { it.isNotBlank() }
+        val updated = (listOf(query) + old.filterNot { it == query }).take(8)
+        prefs.edit().putString("history", updated.joinToString("\n")).apply()
+        history = updated.joinToString("\n")
+    }
+
+    fun searchWeb(labels: List<String>) {
+        val subject = listOf(description.trim(), labels.take(5).joinToString(" "))
+            .filter { it.isNotBlank() }.joinToString(" ")
+        if (subject.isBlank()) {
+            loading = false
+            status = "از روی عکس موردی تشخیص داده نشد؛ لطفاً نام یا توضیح کوتاهی وارد کن."
+            return
+        }
+        val serviceMode = category == "خدمات تخصصی" || category == "ساختمان و اجرا"
+        val query = buildString {
+            append(if (serviceMode) "قیمت هزینه تعرفه " else "قیمت خرید نمونه مشابه ")
+            append(subject)
+            if (details.isNotBlank()) append(" ").append(details.trim())
+            if (condition.isNotBlank() && !serviceMode) append(" ").append(condition)
+            if (city.isNotBlank()) append(" ").append(city.trim())
+            append(" ایران تومان")
+        }
+        scope.launch {
+            try {
+                status = "در حال جست‌وجوی منابع عمومی وب…"
+                val found = DeepSearchClient().search(query, 10)
+                results = found.map { RealPriceResult(it, extractTomanPrice(it.title + " " + it.snippet)) }
+                searchedAt = java.text.SimpleDateFormat("yyyy/MM/dd HH:mm", Locale("fa", "IR")).format(java.util.Date())
+                persistSearch(query)
+                val priced = results.count { it.priceToman != null }
+                status = if (priced > 0) "$priced منبع دارای عدد قیمت پیدا شد؛ مبلغ را در سایت اصلی بررسی کن."
+                    else "نمونه‌ها پیدا شدند، اما قیمت قابل استناد در متن صفحات استخراج نشد."
+            } catch (e: Exception) {
+                status = e.message ?: "جست‌وجوی وب ناموفق بود؛ اتصال اینترنت را بررسی کن."
+                results = emptyList()
+            } finally { loading = false }
+        }
+    }
+
+    fun analyze() {
+        if (description.isBlank() && photo == null) {
+            status = "اول عکس بگیر یا نام و توضیح مورد را وارد کن."
+            return
+        }
+        results = emptyList()
+        detectedLabels = emptyList()
+        loading = true
+        status = "در حال بررسی تصویر روی دستگاه…"
+        val image = photo
+        if (image == null) { searchWeb(emptyList()); return }
+        runCatching {
+            labeler.process(InputImage.fromBitmap(image, 0))
+                .addOnSuccessListener { labels ->
+                    detectedLabels = labels.sortedByDescending { it.confidence }.take(6).map { it.text }
+                    searchWeb(detectedLabels)
+                }
+                .addOnFailureListener {
+                    status = "تشخیص خودکار تصویر در دسترس نبود؛ جست‌وجو با توضیحات ادامه پیدا می‌کند."
+                    searchWeb(emptyList())
+                }
+        }.onFailure {
+            status = "تشخیص تصویر در دسترس نبود؛ جست‌وجو با توضیحات ادامه پیدا می‌کند."
+            searchWeb(emptyList())
+        }
+    }
+
+    Column(
+        Modifier.fillMaxSize().background(Color(0xFF07111F)).verticalScroll(rememberScrollState())
+            .navigationBarsPadding().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(13.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onClose) { Icon(Icons.Default.ArrowBack, "بازگشت", tint = accent) }
+            Column(Modifier.weight(1f)) {
+                Text("REAL PRICE", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
+                Text("تشخیص، جست‌وجو و بررسی ارزش کالا و خدمات", color = muted, style = MaterialTheme.typography.labelSmall)
+            }
+            Icon(Icons.Default.PriceCheck, null, tint = accent, modifier = Modifier.size(29.dp))
+        }
+
+        Card(colors = CardDefaults.cardColors(containerColor = panel), shape = RoundedCornerShape(20.dp)) {
+            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                if (photo != null) {
+                    Image(photo!!.asImageBitmap(), null, Modifier.fillMaxWidth().heightIn(max = 240.dp), contentScale = ContentScale.Fit)
+                } else {
+                    Box(Modifier.fillMaxWidth().height(150.dp).background(Color(0xFF172438), RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Icon(Icons.Default.CenterFocusStrong, null, tint = accent, modifier = Modifier.size(43.dp))
+                            Text("عکس کالا، دست‌سازه یا فضای خدماتی", color = muted)
+                        }
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { runCatching { camera.launch(null) }.onFailure { status = "دوربین در دسترس نیست؛ از گالری استفاده کن." } }, modifier = Modifier.weight(1f), enabled = !loading) {
+                        Icon(Icons.Default.CameraAlt, null); Spacer(Modifier.width(5.dp)); Text("عکس گرفتن")
+                    }
+                    OutlinedButton(onClick = { gallery.launch(arrayOf("image/*")) }, modifier = Modifier.weight(1f), enabled = !loading) {
+                        Icon(Icons.Default.PhotoLibrary, null); Spacer(Modifier.width(5.dp)); Text("انتخاب عکس")
+                    }
+                }
+                OutlinedTextField(
+                    value = description, onValueChange = { description = it }, modifier = Modifier.fillMaxWidth(),
+                    label = { Text("این چیست؟ (اختیاری ولی دقیق‌تر)") },
+                    placeholder = { Text("مثلاً صندلی چوبی دست‌ساز با طراحی مینیمال") }, minLines = 2, maxLines = 4
+                )
+                Text("نوع جست‌وجو", color = accent, fontWeight = FontWeight.SemiBold)
+                listOf("کالای مشابه", "دست‌ساز و هنری", "خدمات تخصصی", "کالای دست دوم", "ساختمان و اجرا", "سایر").chunked(3).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        row.forEach { option ->
+                            FilterChip(selected = category == option, onClick = { category = option }, label = { Text(option) })
+                        }
+                    }
+                }
+                OutlinedTextField(
+                    value = details, onValueChange = { details = it }, modifier = Modifier.fillMaxWidth(),
+                    label = { Text("جنس، ابعاد یا جزئیات مؤثر بر قیمت") },
+                    placeholder = { Text("مثلاً چوب گردو، طول ۱۲۰ سانتی‌متر، تعمیر موتور…") }, singleLine = true
+                )
+                OutlinedTextField(
+                    value = city, onValueChange = { city = it }, modifier = Modifier.fillMaxWidth(),
+                    label = { Text("شهر (برای قیمت محلی)") }, placeholder = { Text("مثلاً تهران، شیراز، اصفهان") }, singleLine = true
+                )
+                if (category != "خدمات تخصصی" && category != "ساختمان و اجرا") {
+                    Text("وضعیت کالا", color = accent, fontWeight = FontWeight.SemiBold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        listOf("نو", "دست دوم", "سفارشی").forEach { value ->
+                            FilterChip(selected = condition == value, onClick = { condition = value }, label = { Text(value) })
+                        }
+                    }
+                }
+                Button(onClick = ::analyze, modifier = Modifier.fillMaxWidth(), enabled = !loading) {
+                    Icon(Icons.Default.Search, null); Spacer(Modifier.width(7.dp)); Text("تحلیل عکس و جست‌وجوی قیمت")
+                }
+                if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+                Text(status, color = muted, style = MaterialTheme.typography.bodySmall)
+                if (detectedLabels.isNotEmpty()) Text("تشخیص روی دستگاه: " + detectedLabels.joinToString("، "), color = accent, style = MaterialTheme.typography.labelSmall)
+            }
+        }
+
+        if (results.isNotEmpty()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("نمونه‌ها و منابع قیمت", color = Color.White, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text("بررسی: $searchedAt", color = muted, style = MaterialTheme.typography.labelSmall)
+            }
+            val prices = results.mapNotNull { it.priceToman }
+            if (prices.isNotEmpty()) {
+                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF12352F)), shape = RoundedCornerShape(16.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("بازه قیمت‌های استخراج‌شده از منابع", color = Color(0xFF9DE2C5), fontWeight = FontWeight.SemiBold)
+                        Text(formatToman(prices.minOrNull()!!) + " تا " + formatToman(prices.maxOrNull()!!) + " تومان", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                        Text("این بازه فقط از اعداد صریح درج‌شده در صفحات پیدا شده محاسبه شده؛ ممکن است محصولات دقیقاً هم‌مشخصات نباشند.", color = muted, style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+            } else {
+                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF3B2C1A)), shape = RoundedCornerShape(16.dp)) {
+                    Text("قیمت قابل استناد پیدا نشد؛ برای جلوگیری از عددسازی، فقط منابع مشابه نمایش داده شده‌اند.", color = Color(0xFFFFD79A), modifier = Modifier.padding(13.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+            results.forEach { item ->
+                Card(colors = CardDefaults.cardColors(containerColor = panel), shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(item.finding.title, color = Color.White, fontWeight = FontWeight.SemiBold)
+                        if (item.priceToman != null) Text(formatToman(item.priceToman) + " تومان · مبلغ درج‌شده در منبع", color = Color(0xFF9DE2C5), fontWeight = FontWeight.Bold)
+                        else Text("قیمت از متن صفحه قابل استخراج نبود", color = muted, style = MaterialTheme.typography.labelSmall)
+                        if (item.finding.snippet.isNotBlank()) Text(item.finding.snippet.take(420), color = muted, style = MaterialTheme.typography.bodySmall, maxLines = 5)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(onClick = { runCatching { uriHandler.openUri(item.finding.url) } }, modifier = Modifier.weight(1f)) {
+                                Icon(Icons.Default.OpenInNew, null); Spacer(Modifier.width(4.dp)); Text("مشاهده منبع")
+                            }
+                            IconButton(onClick = {
+                                val updated = savedUrls.toMutableSet()
+                                if (item.finding.url in updated) updated.remove(item.finding.url) else updated.add(item.finding.url)
+                                savedUrls = updated
+                                prefs.edit().putStringSet("saved_urls", updated).apply()
+                            }) {
+                                Icon(if (item.finding.url in savedUrls) Icons.Default.Bookmark else Icons.Default.BookmarkBorder, null, tint = accent)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (history.isNotBlank()) {
+            Card(colors = CardDefaults.cardColors(containerColor = panel), shape = RoundedCornerShape(15.dp)) {
+                Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text("جست‌وجوهای اخیر", color = Color.White, fontWeight = FontWeight.SemiBold)
+                    history.split("\n").filter { it.isNotBlank() }.take(5).forEach { Text(it, color = muted, style = MaterialTheme.typography.bodySmall) }
+                }
+            }
+        }
+        Text(
+            "تشخیص تصویر به‌صورت رایگان روی دستگاه انجام می‌شود. جست‌وجوی وب به اینترنت نیاز دارد. قیمت فقط وقتی نمایش داده می‌شود که عدد و واحد پول در منبع پیدا شود؛ این نتایج تضمین‌کننده موجودی یا قیمت نهایی فروشنده نیستند.",
+            color = Color(0xFF8191A6), style = MaterialTheme.typography.labelSmall
+        )
+    }
+}
+
+private fun extractTomanPrice(raw: String): Long? {
+    val normalized = raw
+        .replace('۰', '0').replace('۱', '1').replace('۲', '2').replace('۳', '3')
+        .replace('۴', '4').replace('۵', '5').replace('۶', '6').replace('۷', '7')
+        .replace('۸', '8').replace('۹', '9')
+        .replace('٠', '0').replace('١', '1').replace('٢', '2').replace('٣', '3')
+        .replace('٤', '4').replace('٥', '5').replace('٦', '6').replace('٧', '7')
+        .replace('٨', '8').replace('٩', '9')
+    val pattern = Regex("""([0-9][0-9,٬. ]{2,})\s*(تومان|تومن|ریال|irr|irt)""", RegexOption.IGNORE_CASE)
+    val values = pattern.findAll(normalized).mapNotNull { match ->
+        val number = match.groupValues[1].replace(Regex("[^0-9]"), "").toLongOrNull() ?: return@mapNotNull null
+        if (number <= 0L) return@mapNotNull null
+        val rial = match.groupValues[2].equals("ریال", true) || match.groupValues[2].equals("irr", true)
+        val toman = if (rial) number / 10L else number
+        toman.takeIf { it in 100L..100_000_000_000L }
+    }.toList()
+    return values.minOrNull()
+}
+
+private fun formatToman(value: Long): String = NumberFormat.getNumberInstance(Locale.US).format(value)
