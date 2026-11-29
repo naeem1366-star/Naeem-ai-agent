@@ -1974,10 +1974,8 @@ fun NaeemApp(
         if (showProductLens) {
             Dialog(onDismissRequest = { showProductLens = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
                 Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF050B16)) {
-                    ProductLensDashboard(
-                        onClose = { showProductLens = false },
-                        gatewayUrl = BuildConfig.CHAT_GATEWAY_URL,
-                        accessToken = chatAccessToken
+                    RealPriceDashboard(
+                        onClose = { showProductLens = false }
                     )
                 }
             }
