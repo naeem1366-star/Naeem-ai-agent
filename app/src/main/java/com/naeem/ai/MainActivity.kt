@@ -1140,7 +1140,7 @@ fun NaeemApp(
     }
     DisposableEffect(context, voiceReceiver) {
         val filter = IntentFilter(VoiceWakeService.ACTION_TRANSCRIPT)
-        if (Build.VERSION.SDK_INT >= 33) context.registerReceiver(voiceReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        if (android.os.Build.VERSION.SDK_INT >= 33) context.registerReceiver(voiceReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
         else context.registerReceiver(voiceReceiver, filter)
         onDispose { runCatching { context.unregisterReceiver(voiceReceiver) } }
     }
