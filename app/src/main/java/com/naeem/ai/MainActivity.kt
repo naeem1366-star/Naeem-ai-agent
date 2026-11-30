@@ -2305,7 +2305,7 @@ fun NaeemApp(
                     DailyPulseScreen(onClose = { showDailyPulse = false }, onSaved = { entry ->
                         twinStore.addInsight(TwinInsight(
                             title = "نبض روزانه ${entry.date}",
-                            detail = "ورزش: ${entry.exercise ?: "ثبت نشده"}/5؛ وعده‌ها: ${entry.meals ?: "ثبت نشده"}؛ کار: ${entry.workHours ?: "ثبت نشده"} ساعت؛ طبیعت: ${entry.outdoors ?: "ثبت نشده"}/5؛ ارتباط: ${entry.social ?: "ثبت نشده"}/5؛ استراحت: ${entry.rest ?: "ثبت نشده"}/5؛ هنر: ${entry.art ?: "ثبت نشده"}/5؛ موسیقی: ${entry.musicMinutes ?: "ثبت نشده"} دقیقه",
+                            detail = "ورزش: ${entry.exercise ?: "ثبت نشده"}/5؛ وعده‌ها: ${entry.meals ?: "ثبت نشده"}؛ کار: ${entry.workHours ?: "ثبت نشده"} ساعت؛ طبیعت: ${entry.outdoors ?: "ثبت نشده"}/5؛ ارتباط: ${entry.social ?: "ثبت نشده"}/5؛ استراحت: ${entry.rest ?: "ثبت نشده"}/5؛ حال‌وهوا: ${entry.mood ?: "ثبت نشده"}/5؛ رضایت روز: ${entry.satisfaction ?: "ثبت نشده"}/5؛ هنر: ${entry.art ?: "ثبت نشده"}/5؛ موسیقی: ${entry.musicMinutes ?: "ثبت نشده"} دقیقه",
                             category = "نبض روزانه", confidence = 100, source = "خوداظهاری روزانه"
                         ))
                     })
