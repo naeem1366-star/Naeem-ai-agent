@@ -248,7 +248,15 @@ fun DailyPulseScreen(onClose: () -> Unit, onSaved: (DailyPulseEntry) -> Unit = {
                 }
             }
             item { DnaHero(glow) }
-            item { Text("امروزت چطور گذشت؟", color = DnaText, fontSize = 18.sp, fontWeight = FontWeight.SemiBold) }
+            item {
+                Text(
+                    if (targetDate == store.todayKey()) "امروزت چطور گذشت؟" else "روز $targetDate چطور گذشت؟",
+                    color = DnaText, fontSize = 18.sp, fontWeight = FontWeight.SemiBold
+                )
+                if (targetDate != store.todayKey()) {
+                    Text("این ثبت برای روز گذشته است؛ اطلاعات امروزت جداگانه ذخیره می‌شود.", color = DnaMuted, fontSize = 11.sp)
+                }
+            }
             item { RatingQuestion("فعالیت بدنی و ورزش", "از بی‌تحرکی تا فعالیت کامل", exercise, { exercise = it }) }
             item {
                 PulseCard {
