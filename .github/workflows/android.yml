@@ -38,8 +38,26 @@ jobs:
           fi
           echo "VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
           echo "APK_NAME=EMA-ASI-PLATFORM-v$VERSION_NAME.apk" >> "$GITHUB_ENV"
+      - name: Prepare stable signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "ANDROID_DEBUG_KEYSTORE_BASE64 secret is required for a safe update build." >&2
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/naeem-debug.keystore"
+          test -s "$RUNNER_TEMP/naeem-debug.keystore"
+          echo "EMA_DEBUG_KEYSTORE=$RUNNER_TEMP/naeem-debug.keystore" >> "$GITHUB_ENV"
+          echo "EMA_DEBUG_KEYSTORE_PASSWORD=android" >> "$GITHUB_ENV"
+          echo "EMA_DEBUG_KEY_ALIAS=androiddebugkey" >> "$GITHUB_ENV"
+          echo "EMA_DEBUG_KEY_PASSWORD=android" >> "$GITHUB_ENV"
       - name: Build debug APK
         run: gradle assembleDebug
+      - name: Verify APK signature
+        run: |
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)
+          "$APKSIGNER" verify --print-certs app/build/outputs/apk/debug/app-debug.apk
       - name: Name versioned APK
         run: cp app/build/outputs/apk/debug/app-debug.apk "app/build/outputs/apk/debug/$APK_NAME"
       - name: Upload APK
