@@ -11,6 +11,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -73,7 +74,7 @@ fun DnaAnimatedVisual(modifier: Modifier = Modifier) {
     )
     val tilt by motion.animateFloat(
         initialValue = -3.5f, targetValue = 3.5f,
-        animationSpec = infiniteRepeatable(tween(6200, easing = FastInOutEasing), RepeatMode.Reverse),
+        animationSpec = infiniteRepeatable(tween(6200, easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "emaDnaTilt"
     )
     val floatY by motion.animateFloat(
