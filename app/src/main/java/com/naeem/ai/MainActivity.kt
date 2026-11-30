@@ -1249,7 +1249,7 @@ fun NaeemApp(
                 putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, "صحبت کن…")
             }
             try { speechLauncher.launch(intent) }
-            catch (_: Exception) { listening = false; error = "سرویس تشخیص گفتار روی گوشی در دسترس نیست." }
+            catch (_: Exception) { listening = false; conversationMode = false; error = "سرویس تشخیص گفتار روی گوشی در دسترس نیست." }
         }
     }
     SideEffect { startVoiceCapture = beginListening }
