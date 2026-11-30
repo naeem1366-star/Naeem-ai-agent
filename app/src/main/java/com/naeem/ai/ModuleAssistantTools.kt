@@ -19,6 +19,19 @@ object PersianAssistantIntentResolver {
     fun resolve(raw: String, trips: List<LocalTrip> = emptyList()): AssistantIntentResolution {
         val text = normalize(raw)
         if (text.isBlank()) return AssistantIntentResolution.NoMatch
+
+        val notebookIntent = listOf("نوت بوک", "نوت‌بوک", "نوتبوک", "دفترچه یادداشت", "یادداشت کن", "یادداشتش کن", "ذخیره کن").any { normalize(raw).contains(normalize(it)) }
+        if (notebookIntent) {
+            var note = raw.trim()
+            note = note.replace(Regex("""(?i)^\\s*(لطفاً|لطفا)?\\s*(این\\s*)?(رو|را)?\\s*(تو|در)\\s*(نوت[\\s‌-]*بوک(?:م)?|دفترچه(?:\\s+یادداشت)?)\\s*"""), "")
+            note = note.replace(Regex("""(?i)^\\s*(لطفاً|لطفا)?\\s*(این\\s*)?(رو|را)?\\s*(یادداشت|ذخیره)\\s*کن\\s*"""), "")
+            note = note.replace(Regex("""(?i)\\s*(رو|را)?\\s*(یادداشت|ثبت|ذخیره)\\s*کن[.!؟،\\s]*$"""), "")
+            note = note.replace(Regex("""(?i)^\\s*(این\\s*)?(رو|را)?\\s*"""), "").trim(' ', ':', '：', '-', '،', '.', '؟')
+            if (note.isBlank() || normalize(note) in listOf("این", "اینو", "این را", "این رو", "همینو", "همین را")) {
+                return AssistantIntentResolution.Clarify("حتماً؛ متن یا نکته‌ای را که می‌خواهی در نوت‌بوک ذخیره کنم بگو.")
+            }
+            return ready(AssistantModule.MEMORY, "add_notebook_note", ActionAccess.WRITE, mapOf("note" to note))
+        }
         // Daily journal intents use the registered assistant tool.
         if (text.contains("روزنگار") || text.contains("گزارش روزانه") || text.contains("اتفاقات امروز")) {
             val wantsRead = listOf("نمایش", "نشون بده", "بگو", "چی ثبت", "چه ثبت", "گزارش", "لیست", "ببینم", "بخوان").any { text.contains(it) } || text.contains("امروز") || text.contains("این هفته")
