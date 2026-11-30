@@ -1585,6 +1585,9 @@ fun NaeemApp(
                         }
                     },
                     actions = {
+                        IconButton(onClick = { showDigitalTwin = true }) {
+                            Icon(Icons.Default.Fingerprint, contentDescription = if (isEnglish) "My Digital DNA" else "DNA من", tint = Color(0xFF55E6A5))
+                        }
                         IconButton(onClick = { showSettings = true }) {
                             Icon(Icons.Default.Settings, contentDescription = if (isEnglish) "Settings" else "تنظیمات", tint = Gold)
                         }
