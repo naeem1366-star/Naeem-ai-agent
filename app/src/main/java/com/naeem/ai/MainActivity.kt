@@ -257,7 +257,7 @@ private fun isImageGenerationRequest(text: String): Boolean {
         .containsMatchIn(normalized)
 }
 
-data class ChatMessage(val text: String, val fromUser: Boolean, val image: androidx.compose.ui.graphics.ImageBitmap? = null)
+data class ChatMessage(val text: String, val fromUser: Boolean, val image: androidx.compose.ui.graphics.ImageBitmap? = null, val dnaSaved: Boolean = false)
 
 class MainActivity : FragmentActivity() {
     private val introCompleted = mutableStateOf(false)
@@ -549,8 +549,8 @@ private fun AppIntegrationIntro(isEnglish: Boolean = false, onEnter: () -> Unit)
                     if (isEnglish) "EMA is your intelligent personal companion. Talk or type naturally; one tap on the microphone captures one message and sends it to chat. The microphone is never kept on in the background."
                     else "ایما همراه هوشمند توست. می‌توانی طبیعی صحبت کنی یا بنویسی؛ با یک بار لمس میکروفون، صدایت به متن تبدیل می‌شود و پیام مستقیم برای گفتگو ارسال می‌شود. میکروفون در پس‌زمینه روشن نمی‌ماند و هیچ شنود پیوسته‌ای وجود ندارد."
                 } else {
-                    if (isEnglish) "Explore dedicated spaces for travel, outdoor activities, sports, health, nutrition, finance, journaling, memory, markets, research, social analytics, images, video, music, podcasts, and PC connectivity."
-                    else "فضاهای تخصصی ایما را برای سفر، طبیعت‌گردی، ورزش، سلامت و تغذیه، امور مالی، روزنگار، حافظه، بازار، پژوهش، تحلیل شبکه‌های اجتماعی، تصویر، ویدیو، موسیقی، پادکست و اتصال به کامپیوتر پیدا کن."
+                    if (isEnglish) "With your permission, EMA can turn what you say or type into useful entries in the right spaces. Clear, lasting preferences can be saved in your private Digital DNA, helping EMA understand you better over time. The microphone is active only when you tap it; there is no background listening."
+                    else "با اجازه تو، حرف‌هایی که می‌زنی یا می‌نویسی می‌توانند به اطلاعات کاربردی در بخش مرتبط تبدیل شوند؛ مثلاً فعالیت‌ها در ورزش، وعده‌ها در سلامت و ترجیحات و علایق پایدار در «DNA من» ثبت می‌شوند. ایما با این شناخت، هر روز تو را بهتر می‌شناسد و پاسخ‌ها و پیشنهادهای دقیق‌تری می‌دهد. میکروفون فقط با لمس خودت فعال می‌شود و شنود پس‌زمینه نداریم. فضاهای سفر، طبیعت‌گردی، مالی، پژوهش، تصویر، ویدیو و دیگر ابزارها هم در دسترس‌اند."
                 }, color = muted, style = MaterialTheme.typography.bodyLarge, lineHeight = 29.sp,
                     textAlign = if (isEnglish) TextAlign.Start else TextAlign.End)
                 Spacer(Modifier.height(24.dp))
@@ -953,7 +953,12 @@ fun NaeemApp(
     val client = remember { ChatClient() }
     val twinAnalyzer = remember { DigitalTwinAnalyzer(client) }
     suspend fun learnDna(userText: String, assistantText: String) {
-        if (twinStore.shouldAnalyze(userText)) {
+        // Explicit first-person likes and preferences are saved locally immediately;
+        // they must not depend on a second AI request succeeding.
+        val explicit = twinStore.learnExplicitPreference(userText)
+        val learned = if (explicit != null) {
+            true
+        } else if (twinStore.shouldAnalyze(userText)) {
             runCatching {
                 twinAnalyzer.learn(
                     BuildConfig.CHAT_GATEWAY_URL,
@@ -962,8 +967,14 @@ fun NaeemApp(
                     assistantText,
                     twinStore,
                     messages.filter { it.fromUser }.takeLast(8).map { it.text }
-                )
-            }
+                ).isNotEmpty()
+            }.getOrDefault(false)
+        } else false
+
+        if (learned) {
+            val index = messages.indexOfLast { it.fromUser && (it.text == userText || it.text.contains(userText)) }
+                .takeIf { it >= 0 } ?: messages.indexOfLast { it.fromUser }
+            if (index >= 0) messages[index] = messages[index].copy(dnaSaved = true)
         }
     }
     suspend fun sendChat(text: String, image: String? = null, paidFeature: String? = null): String {
@@ -1829,6 +1840,29 @@ fun NaeemApp(
                                     Text(if (msg.fromUser) "شما" else "ایما", color = Gold, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                                     Spacer(Modifier.height(5.dp))
                                     Text(msg.text, color = Color(0xFFE7ECF2), style = MaterialTheme.typography.bodyLarge)
+                                    if (msg.fromUser && msg.dnaSaved) {
+                                        var showDnaBadge by remember(msg.text) { mutableStateOf(true) }
+                                        val dnaBadgeAlpha by animateFloatAsState(
+                                            targetValue = if (showDnaBadge) 1f else 0f,
+                                            animationSpec = tween(durationMillis = 850),
+                                            label = "dnaSavedBadge"
+                                        )
+                                        LaunchedEffect(msg.text) {
+                                            delay(1450)
+                                            showDnaBadge = false
+                                        }
+                                        if (dnaBadgeAlpha > 0.01f) {
+                                            Row(
+                                                Modifier.fillMaxWidth().padding(top = 7.dp).graphicsLayer { alpha = dnaBadgeAlpha },
+                                                horizontalArrangement = Arrangement.End,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Text("در DNA من ثبت شد", color = Color(0xFF9BE0C1), style = MaterialTheme.typography.labelSmall)
+                                                Spacer(Modifier.width(6.dp))
+                                                DnaGlyph(Modifier.size(19.dp), Color(0xFF9BE0C1))
+                                            }
+                                        }
+                                    }
                                     msg.image?.let { image ->
                                         Spacer(Modifier.height(8.dp))
                                         Image(bitmap = image, contentDescription = "تصویر گفتگو", modifier = Modifier.fillMaxWidth().heightIn(max = 280.dp), contentScale = ContentScale.Fit)
