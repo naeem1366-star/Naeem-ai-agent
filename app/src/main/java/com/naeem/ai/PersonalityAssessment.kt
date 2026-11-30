@@ -18,6 +18,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.json.JSONObject
+import org.json.JSONArray
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 private data class PersonalityItem(val text: String, val trait: Int, val reverse: Boolean = false)
 private val personalityTraits = listOf("برون‌گرایی", "همدلی و توافق", "نظم و پیگیری", "ثبات هیجانی", "گشودگی و خلاقیت", "توجه به خود و نیاز به تأیید")
@@ -63,12 +67,27 @@ PersonalityItem("توجه و تأیید دیگران برای احساس ارز�
 private class PersonalityLocalStore(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("ema_personality_assessment_v1", Context.MODE_PRIVATE)
     fun save(scores: List<Int>) {
-        val json = JSONObject().put("scores", scores.joinToString(",")).put("savedAt", System.currentTimeMillis())
-        check(prefs.edit().putString("latest", json.toString()).commit()) { "ذخیره نتیجه آزمون ناموفق بود." }
+        val now = System.currentTimeMillis()
+        val json = JSONObject().put("scores", scores.joinToString(",")).put("savedAt", now)
+        val history = runCatching { JSONArray(prefs.getString("history", "[]")) }.getOrDefault(JSONArray())
+        history.put(json)
+        val trimmed = JSONArray()
+        for (i in maxOf(0, history.length() - 12) until history.length()) trimmed.put(history.getJSONObject(i))
+        check(prefs.edit().putString("latest", json.toString()).putString("history", trimmed.toString()).commit()) {
+            "ذخیره نتیجه آزمون ناموفق بود."
+        }
     }
     fun latest(): List<Int>? = runCatching {
         JSONObject(prefs.getString("latest", null) ?: return null).getString("scores").split(",").map { it.toInt() }
     }.getOrNull()
+    fun history(): List<Pair<Long, List<Int>>> = runCatching {
+        val items = JSONArray(prefs.getString("history", "[]"))
+        (0 until items.length()).mapNotNull { i ->
+            val item = items.optJSONObject(i) ?: return@mapNotNull null
+            val scores = item.optString("scores").split(",").mapNotNull { it.toIntOrNull() }
+            if (scores.size != 6) null else item.optLong("savedAt") to scores
+        }.sortedByDescending { it.first }
+    }.getOrDefault(emptyList())
 }
 
 @Composable
@@ -105,7 +124,10 @@ fun PersonalityAssessmentSection() {
             }) { Text(if (expanded) "بستن" else "شروع / تکرار آزمون") }
         }
         Text("این پرسش‌نامه اکتشافی و اختصاصی ایماست و هنوز ابزار استاندارد بالینیِ اعتبارسنجی‌شده محسوب نمی‌شود. شاخص توجه به خود و نیاز به تأیید، تشخیص خودشیفتگی یا اختلال شخصیت نیست و جایگزین ارزیابی روان‌شناس نمی‌شود.", color = Color(0xFF91A9BE), fontSize = 11.sp, lineHeight = 17.sp)
-        if (!expanded && savedScores != null) PersonalityBars(savedScores!!)
+        if (!expanded && savedScores != null) {
+            PersonalityBars(savedScores!!)
+            PersonalityHistory(store.history())
+        }
         if (expanded) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("پیشرفت", color = Color.White, fontWeight = FontWeight.SemiBold)
@@ -148,10 +170,38 @@ private fun PersonalityBars(scores: List<Int>) {
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(name, color = Color(0xFFEAF5FF), fontSize = 11.sp)
-                    Text(scores.getOrElse(index) { 0 }.toString() + " / 100", color = Color(0xFF55E6A5), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text(scores.getOrElse(index) { 0 }.toString() + " / 100", color = Color(0xFF55E6A5), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
-                LinearProgressIndicator(progress = { scores.getOrElse(index) { 0 } / 100f }, modifier = Modifier.fillMaxWidth().height(7.dp), color = if (index == 5) Color(0xFF9D8BFF) else Color(0xFF5CE1E6), trackColor = Color(0xFF26384B))
+                val score = scores.getOrElse(index) { 0 }
+                LinearProgressIndicator(progress = { score / 100f }, modifier = Modifier.fillMaxWidth().height(7.dp), color = if (index == 5) Color(0xFF9D8BFF) else Color(0xFF5CE1E6), trackColor = Color(0xFF26384B))
+                val level = if (score < 35) "کمتر گزارش شده" else if (score < 66) "در محدوده میانی" else "بیشتر گزارش شده"
+                val explanation = if (index == 5) {
+                    "نیاز به توجه یا تأیید: $level؛ این نمره به‌تنهایی نشانه خودشیفتگی یا اختلال شخصیت نیست."
+                } else {
+                    "این ویژگی در پاسخ‌های فعلی $level است؛ نتیجه توصیفی است، نه برچسب ثابت شخصیتی."
+                }
+                Text(explanation, color = Color(0xFF91A9BE), fontSize = 10.sp, lineHeight = 15.sp)
             }
         }
+    }
+}
+
+@Composable
+private fun PersonalityHistory(history: List<Pair<Long, List<Int>>>) {
+    if (history.isEmpty()) return
+    Column(
+        Modifier.fillMaxWidth().background(Color(0xFF172A40), RoundedCornerShape(14.dp)).padding(11.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        Text("روند آزمون‌های قبلی", color = Color(0xFFEAF5FF), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        history.take(5).forEach { (time, scores) ->
+            val average = scores.average().toInt()
+            val date = SimpleDateFormat("yyyy/MM/dd", Locale.getDefault()).format(Date(time))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(date, color = Color(0xFF91A9BE), fontSize = 10.sp)
+                Text("میانگین توصیفی: $average از ۱۰۰", color = Color(0xFF55E6A5), fontSize = 10.sp)
+            }
+        }
+        Text("تغییر نمره‌ها را در کنار شرایط و زمان پاسخ‌گویی تفسیر کن؛ این آزمون ابزار تشخیصی نیست.", color = Color(0xFF91A9BE), fontSize = 10.sp)
     }
 }
