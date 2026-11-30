@@ -280,7 +280,7 @@ fun DigitalTwinScreen(store: DigitalTwinStore, onClose: () -> Unit) {
             title = { Text("بذار بهتر بشناسمت", color = TwinGold) },
             text = {
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.heightIn(max = 520.dp)) {
-                    item { TwinInput("نام یا نام مستعار", name) { name = it } }
+                    item { TwinInput("نام یا نام مستعار", name, { name = it }) }
                     item { Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                         TwinInput("سن", age, { age = it }, Modifier.weight(1f))
                         TwinInput("جنسیت (اختیاری)", sex, { sex = it }, Modifier.weight(1f))
@@ -289,12 +289,12 @@ fun DigitalTwinScreen(store: DigitalTwinStore, onClose: () -> Unit) {
                         TwinInput("قد (سانتی‌متر)", height, { height = it }, Modifier.weight(1f))
                         TwinInput("وزن (کیلوگرم)", weight, { weight = it }, Modifier.weight(1f))
                     } }
-                    item { TwinInput("میزان فعالیت روزانه", activity) { activity = it } }
-                    item { TwinInput("هدف‌ها و برنامه‌ها", goals) { goals = it } }
-                    item { TwinInput("علایق و موضوعات محبوب", interests) { interests = it } }
-                    item { TwinInput("چه چیزهایی را دوست داری؟", likes) { likes = it } }
-                    item { TwinInput("چه چیزهایی را دوست نداری؟", dislikes) { dislikes = it } }
-                    item { TwinInput("استایل دلخواه آواتار", style) { style = it } }
+                    item { TwinInput("میزان فعالیت روزانه", activity, { activity = it }) }
+                    item { TwinInput("هدف‌ها و برنامه‌ها", goals, { goals = it }) }
+                    item { TwinInput("علایق و موضوعات محبوب", interests, { interests = it }) }
+                    item { TwinInput("چه چیزهایی را دوست داری؟", likes, { likes = it }) }
+                    item { TwinInput("چه چیزهایی را دوست نداری؟", dislikes, { dislikes = it }) }
+                    item { TwinInput("استایل دلخواه آواتار", style, { style = it }) }
                 }
             },
             confirmButton = {
