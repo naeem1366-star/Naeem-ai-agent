@@ -152,12 +152,13 @@ fun DnaLifeDomainsChart(entries: List<DailyPulseEntry>) {
     val dimensions = listOf(
         "ورزش" to { e: DailyPulseEntry -> e.exercise },
         "تغذیه" to { e: DailyPulseEntry -> e.mealRhythm },
-        "کار" to { e: DailyPulseEntry -> e.workHours?.let { (it.coerceIn(0,12) / 12f * 5f).toInt().coerceIn(1,5) } },
+        "کار" to { e: DailyPulseEntry -> e.workHours?.let { (it.coerceIn(0f,12f) / 12f * 5f).toInt().coerceIn(1,5) } },
         "طبیعت" to { e: DailyPulseEntry -> e.outdoors },
         "ارتباط" to { e: DailyPulseEntry -> e.social },
         "استراحت" to { e: DailyPulseEntry -> e.rest },
         "هنر" to { e: DailyPulseEntry -> e.art },
-        "حال خوب" to { e: DailyPulseEntry -> e.mood }
+        "حال خوب" to { e: DailyPulseEntry -> e.mood },
+        "رضایت" to { e: DailyPulseEntry -> e.satisfaction }
     )
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         val available = dimensions.mapNotNull { (name, valueOf) ->
