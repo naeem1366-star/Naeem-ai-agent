@@ -220,7 +220,6 @@ class DigitalTwinStore(context: Context) {
 
     fun shouldAnalyze(userMessage: String): Boolean {
         val message = userMessage.trim().lowercase().replace('ي', 'ی').replace('ك', 'ک')
-        if (learnExplicitPreference(userMessage) != null) return true
         if (message.length < 20) return false
         val durableSignals = listOf(
             "دوست دارم", "ترجیح می", "ترجیح", "از این به بعد", "همیشه", "معمولاً", "معمولا",
