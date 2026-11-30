@@ -51,15 +51,18 @@ class DailyJournalStore(context: Context) {
         val captured = mutableListOf<DailyJournalEntry>()
         parts.forEach { part ->
             val lower = part.lowercase(Locale.ROOT)
-            val isNarrative = listOf("رفتم", "کردم", "خوردم", "خریدم", "خوابیدم", "داشتم", "بودم", "پرداخت کردم", "انجام دادم", "تمرین کردم").any { lower.contains(it) }
+            val isNarrative = listOf("رفتم", "کردم", "خوردم", "خریدم", "خوابیدم", "داشتم", "بودم", "پرداخت کردم", "انجام دادم", "تمرین کردم", "گوش دادم", "نقاشی کردم", "طراحی کردم", "نوشتم", "ساختم", "ملاقات کردم", "صحبت کردم", "تماس گرفتم").any { lower.contains(it) }
             if (!isNarrative) return@forEach
             val category = when {
                 listOf("باشگاه", "تمرین", "ورزش", "دوچرخه", "دوچرخه‌سواری", "دویدن", "پیاده‌روی", "کوهنوردی", "شنا").any { lower.contains(it) } -> "ورزش"
                 listOf("خوردم", "صبحانه", "ناهار", "شام", "میان‌وعده", "غذا", "قهوه").any { lower.contains(it) } -> "تغذیه"
                 listOf("خوابیدم", "خواب", "استراحت کردم", "چرت").any { lower.contains(it) } -> "خواب و استراحت"
                 listOf("سر کار", "محل کار", "جلسه", "مشتری", "پروژه", "کار کردم", "اداری").any { lower.contains(it) } -> "کار"
+                listOf("گوش دادم", "موسیقی", "آهنگ", "پادکست").any { lower.contains(it) } -> "موسیقی"
+                listOf("نقاشی", "طراحی", "رسم کردم", "نوشتم", "ساختم", "خلق کردم", "هنر").any { lower.contains(it) } -> "هنر و خلاقیت"
+                listOf("ملاقات", "دیدم دوستم", "دیدار", "صحبت کردم", "تماس گرفتم", "با خانواده", "با دوستم").any { lower.contains(it) } -> "ارتباط انسانی"
                 listOf("خریدم", "هزینه کردم", "پرداخت کردم", "خرج کردم", "تومان", "ریال").any { lower.contains(it) } -> "مالی و خرید"
-                listOf("کوه", "طبیعت", "جنگل", "کمپ", "سفر", "گردش").any { lower.contains(it) } -> "سفر و طبیعت"
+                listOf("کوه", "طبیعت", "جنگل", "کمپ", "سفر", "گردش", "پارک", "بیرون رفتم").any { lower.contains(it) } -> "سفر و طبیعت"
                 else -> null
             }
             if (category != null) {
@@ -69,6 +72,9 @@ class DailyJournalStore(context: Context) {
                     "خواب و استراحت" -> "خواب و استراحت"
                     "کار" -> "فعالیت کاری"
                     "مالی و خرید" -> "خرید یا هزینه"
+                    "موسیقی" -> "گوش‌دادن به موسیقی"
+                    "هنر و خلاقیت" -> "فعالیت هنری و خلاقانه"
+                    "ارتباط انسانی" -> "تعامل اجتماعی"
                     else -> "فعالیت سفر و طبیعت"
                 }
                 // Avoid creating a new journal row when the same sentence is repeated
