@@ -412,7 +412,7 @@ fun FeatureHub(
             Row(Modifier.padding(13.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(11.dp)){
                 Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp),horizontalAlignment=if(isEnglish) Alignment.Start else Alignment.End){
                     Text(hubText("مغز هوشمند ایما", "EMA intelligent core"),color=Color(0xFFE0E6EE),fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleSmall,textAlign=androidx.compose.ui.text.style.TextAlign.End)
-                    Text(hubText("با یک بار لمس میکروفون، گفتارت به متن تبدیل و خودکار به گفتگو ارسال می‌شود؛ میکروفون فقط هنگام ضبط همان پیام فعال است و شنود پس‌زمینه وجود ندارد. از اینجا فضاهای تخصصی ایما را پیدا کن و اطلاعات را با تأیید خودت ثبت کن.", "Tap the microphone once to dictate a single message; EMA sends the recognized text automatically. There is no background listening. Explore the dedicated EMA spaces and confirm important data changes."),color=Color(0xFFADB7C4),style=MaterialTheme.typography.bodySmall,textAlign=if(isEnglish) androidx.compose.ui.text.style.TextAlign.Start else androidx.compose.ui.text.style.TextAlign.End)
+                    Text(hubText("با اجازه تو، هر بار که میکروفون را لمس می‌کنی یا پیامی می‌نویسی، ایما مفهوم حرفت را تشخیص می‌دهد و اطلاعات را به بخش مرتبط هدایت می‌کند؛ مثل ثبت وعده در سلامت، تمرین در ورزش و علاقه‌ها و ترجیحات پایدار در «DNA من». نکته‌های صریح و ماندگار در حافظه شخصی همین گوشی ثبت می‌شوند و ایما با گذشت زمان تو را بهتر می‌شناسد تا پیشنهادها و پاسخ‌های دقیق‌تری بدهد. ثبت اطلاعات مهم در فضاهای عملیاتی با تأیید تو انجام می‌شود. میکروفون فقط هنگام ضبط همان پیام فعال است؛ شنود پس‌زمینه نداریم.", "With your permission, each message you type or dictate can be understood and routed to the right space: meals to Health, workouts to Sports, and lasting likes and preferences to your private Digital DNA. Explicit, lasting preferences are saved on this device so EMA can understand you better over time and improve its responses. Important actions in other spaces still require your confirmation. The microphone is active only while you record a message; there is no background listening."),color=Color(0xFFADB7C4),style=MaterialTheme.typography.bodySmall,textAlign=if(isEnglish) androidx.compose.ui.text.style.TextAlign.Start else androidx.compose.ui.text.style.TextAlign.End)
                 }
                 Icon(Icons.Default.Hub,null,tint=Color(0xFFE0E6EE),modifier=Modifier.size(27.dp))
             }
@@ -425,7 +425,11 @@ fun FeatureHub(
             colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=gold,unfocusedBorderColor=SupraGlass.Edge,
                 focusedContainerColor=Color(0x16FFFFFF),unfocusedContainerColor=Color(0x16FFFFFF),cursorColor=gold))
         Spacer(Modifier.height(12.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             FilterChip(
                 selected = selectedCategory == "all",
                 onClick = { selectedCategory = "all"; selectedEntry = null },
