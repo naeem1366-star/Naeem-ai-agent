@@ -159,8 +159,10 @@ class DailyPulseReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         val store = DailyPulseStore(context)
         val stage = intent?.getStringExtra(DailyPulseReminder.EXTRA_STAGE) ?: "evening"
-        val today = store.todayKey()
-        if (store.completed(today)) {
+        val calendar = Calendar.getInstance()
+        if (stage == "morning") calendar.add(Calendar.DAY_OF_YEAR, -1)
+        val checkDate = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(calendar.time)
+        if (store.completed(checkDate)) {
             DailyPulseReminder.scheduleNext(context, "evening")
             return
         }
