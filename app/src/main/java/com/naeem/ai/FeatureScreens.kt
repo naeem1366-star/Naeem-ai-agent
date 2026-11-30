@@ -45,7 +45,7 @@ private val FC=Color(0xFF20232B)
 private val FM=Color(0xFFA8ADB8)
 
 @Composable
-fun FeatureHub(onClose:()->Unit,onFinance:()->Unit,onHealth:()->Unit,onGames:()->Unit,onDiscover:()->Unit,onMusic:()->Unit,onMemory:()->Unit,onAlbum:()->Unit,onSettings:()->Unit){
+fun FeatureHub(onClose:()->Unit,onFinance:()->Unit,onHealth:()->Unit,onGames:()->Unit,onDiscover:()->Unit,onMusic:()->Unit,onMemory:()->Unit,onAlbum:()->Unit,onSettings:()->Unit,onDigitalTwin:()->Unit){
  var query by remember { mutableStateOf("") }
  Column(Modifier.fillMaxSize().background(Color(0xFF101519)).padding(horizontal=17.dp, vertical=13.dp)){
   Row(verticalAlignment=Alignment.CenterVertically){
@@ -77,13 +77,14 @@ fun FeatureHub(onClose:()->Unit,onFinance:()->Unit,onHealth:()->Unit,onGames:()-
   LazyVerticalGrid(columns=GridCells.Fixed(2),modifier=Modifier.weight(1f),horizontalArrangement=Arrangement.spacedBy(11.dp),verticalArrangement=Arrangement.spacedBy(11.dp),contentPadding=PaddingValues(bottom=14.dp)){
    if(query.isBlank()||"دفتر مالی هزینه درآمد گزارش ماهانه".contains(query,true)) item { HubItem("دفتر مالی","مدیریت پول و گزارش",Icons.Default.AccountBalanceWallet,Color(0xFFFFC477),onFinance) }
    if(query.isBlank()||"حافظه هوشمند یادداشت اطلاعات".contains(query,true)) item { HubItem("حافظه هوشمند","یادداشت و اطلاعات",Icons.Default.Bookmark,Color(0xFFB9A4FF),onMemory) }
+   if(query.isBlank()||"آینه من دوقلوی دیجیتال شناخت شخصیت علایق".contains(query,true)) item { HubItem("آینه من","دوقلوی دیجیتال و شناخت تو",Icons.Default.Face,Color(0xFF8CE0B5),onDigitalTwin) }
    if(query.isBlank()||"آلبوم تصاویر هوش مصنوعی".contains(query,true)) item { HubItem("آلبوم تصاویر","آرشیو آثار تصویری",Icons.Default.Collections,Color(0xFF8CCCF1),onAlbum) }
    if(query.isBlank()||"سلامت تغذیه BMI کالری غذا وزن".contains(query,true)) item { HubItem("سلامت و تغذیه","بدن، غذا و فعالیت",Icons.Default.Favorite,Color(0xFF8CE0B5),onHealth) }
    if(query.isBlank()||"بازی پانتومیم حدس کلمه تیمی سرگرمی".contains(query,true)) item { HubItem("بازی‌ها","چالش و سرگرمی",Icons.Default.SportsEsports,Color(0xFFB5A2FF),onGames) }
    if(query.isBlank()||"فیلم سینما پوستر بازیگر ژانر".contains(query,true)) item { HubItem("سینما","فیلم و پوستر",Icons.Default.Movie,Color(0xFFFFB987),onDiscover) }
    if(query.isBlank()||"موسیقی آهنگ خواننده پلیر پخش".contains(query,true)) item { HubItem("موسیقی","آهنگ و هنرمند",Icons.Default.MusicNote,Color(0xFF83CFF0),onMusic) }
    if(query.isBlank()||"تنظیمات اتصال مدل API".contains(query,true)) item { HubItem("تنظیمات","اتصال و حریم خصوصی",Icons.Default.Settings,Color(0xFFD1D5DD),onSettings) }
-   if(query.isNotBlank() && listOf("دفتر مالی هزینه درآمد گزارش ماهانه","حافظه هوشمند یادداشت اطلاعات","آلبوم تصاویر هوش مصنوعی","سلامت تغذیه BMI کالری غذا وزن","بازی پانتومیم حدس کلمه تیمی سرگرمی","فیلم سینما پوستر بازیگر ژانر","موسیقی آهنگ خواننده پلیر پخش","تنظیمات اتصال مدل API").none{it.contains(query,true)}) item { Text("قابلیتی با این نام پیدا نشد.",color=FM,modifier=Modifier.padding(16.dp)) }
+   if(query.isNotBlank() && listOf("دفتر مالی هزینه درآمد گزارش ماهانه","حافظه هوشمند یادداشت اطلاعات","آینه من دوقلوی دیجیتال شناخت شخصیت علایق","آلبوم تصاویر هوش مصنوعی","سلامت تغذیه BMI کالری غذا وزن","بازی پانتومیم حدس کلمه تیمی سرگرمی","فیلم سینما پوستر بازیگر ژانر","موسیقی آهنگ خواننده پلیر پخش","تنظیمات اتصال مدل API").none{it.contains(query,true)}) item { Text("قابلیتی با این نام پیدا نشد.",color=FM,modifier=Modifier.padding(16.dp)) }
   }
  }
 }
