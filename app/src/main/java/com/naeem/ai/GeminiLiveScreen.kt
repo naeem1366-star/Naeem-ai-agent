@@ -51,6 +51,7 @@ import kotlin.math.max
 
 private data class GeminiLiveGrant(
     val token: String,
+    val model: String,
     val sessionLimitSeconds: Int,
     val sessionsRemainingToday: Int
 )
@@ -81,6 +82,7 @@ private class GeminiLiveClient(private val context: Context) {
             val json = JSONObject(raw)
             GeminiLiveGrant(
                 token = json.getString("token"),
+                model = json.optString("model", "gemini-3.1-flash-live-preview"),
                 sessionLimitSeconds = json.optInt("session_limit_seconds", 300).coerceIn(30, 300),
                 sessionsRemainingToday = json.optInt("sessions_remaining_today", 0).coerceIn(0, 2)
             )
@@ -89,6 +91,7 @@ private class GeminiLiveClient(private val context: Context) {
 
     fun connect(
         token: String,
+        model: String,
         onStatus: (String) -> Unit,
         onTranscript: (String, Boolean) -> Unit,
         onFailure: (String) -> Unit,
@@ -100,7 +103,7 @@ private class GeminiLiveClient(private val context: Context) {
         socket = http.newWebSocket(request, object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
                 val setup = JSONObject().put("setup", JSONObject()
-                    .put("model", "models/gemini-3.1-flash-live-preview")
+                    .put("model", if (model.startsWith("models/")) model else "models/$model")
                     .put("generationConfig", JSONObject()
                         .put("responseModalities", org.json.JSONArray().put("AUDIO"))
                         .put("speechConfig", JSONObject().put("voiceConfig", JSONObject()
@@ -356,7 +359,7 @@ private fun startLiveSession(
             val grant = client.requestGrant(gatewayUrl, token)
             setSeconds(grant.sessionLimitSeconds)
             setRemaining(grant.sessionsRemainingToday)
-            client.connect(grant.token,
+            client.connect(grant.token, grant.model,
                 onStatus = { setStatus(it); setConnecting(false); setRunning(true) },
                 onTranscript = { text, isUser -> setTranscript((if (isUser) "تو: " else "EMA: ") + text) },
                 onFailure = { setError(it); setConnecting(false); setRunning(false) },
