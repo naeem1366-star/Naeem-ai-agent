@@ -177,9 +177,11 @@ fun DigitalTwinScreen(store: DigitalTwinStore, onClose: () -> Unit) {
 
     Column(Modifier.fillMaxSize().background(TwinBg)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            DnaGlyph(Modifier.size(34.dp), TwinMint)
+            Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
-                Text("MY DIGITAL TWIN", color = TwinMint, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                Text("آینه من", color = Color.White, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
+                Text("MY DNA  /  DIGITAL IDENTITY", color = TwinMint, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                Text("DNA من", color = Color.White, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
                 Text("شناختی که هر روز دقیق‌تر می‌شود", color = TwinMuted, style = MaterialTheme.typography.bodySmall)
             }
             IconButton(onClick = onClose) { Icon(Icons.Default.Close, null, tint = TwinGold) }
