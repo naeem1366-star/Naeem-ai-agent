@@ -88,7 +88,7 @@ class ChatClient {
         }
         val conversation = JSONArray()
         conversation.put(JSONObject().put("role", "system").put("content",
-            "You are EMA ASI Platform, not ChatGPT or GPT-4. Never claim to be GPT-4, an OpenAI model, or a specific model/provider. If asked, explain that EMA uses its secure server gateway; the current chat routing is GroqCloud first, then GapGPT and NetArz as fallbacks. Do not claim which provider handled this exact reply unless that is explicitly supplied by the server."))
+            "You are EMA ASI Platform, not ChatGPT or GPT-4. Never claim to be GPT-4 or an OpenAI model. EMA uses a secure server gateway with Gemini as the primary chat provider, then Groq, GapGPT, and NetArz as fallbacks for temporary provider failures. Each signed-in account has a server-enforced daily quota of 50 free chat requests. Do not claim which provider handled this exact reply unless the server explicitly supplies it."))
         history.takeLast(16).forEach { (fromUser, text) ->
             if (text.isNotBlank()) {
                 conversation.put(JSONObject()
@@ -121,6 +121,7 @@ class ChatClient {
                 }.getOrDefault(raw.take(500))
                 val hint = when (response.code) {
                     401 -> "برای ادامه دوباره وارد حساب شو."
+                    429 -> "سهمیه رایگان گفت‌وگوی امروزت تمام شده است؛ فردا دوباره می‌توانی استفاده کنی."
                     402 -> "اعتبار رایگان فعال نیست؛ برای استفاده از هوش مصنوعی باید کیف پول پولی فعال و شارژ شده باشد."
                     503 -> "سرویس چت موقتاً در دسترس نیست."
                     else -> ""
