@@ -546,11 +546,11 @@ private fun AppIntegrationIntro(isEnglish: Boolean = false, onEnter: () -> Unit)
                     color = silver, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                 Spacer(Modifier.height(16.dp))
                 Text(if (page == 0) {
-                    if (isEnglish) "EMA is your intelligent personal companion. Talk or type naturally; one tap on the microphone captures one message and sends it to chat. The microphone is never kept on in the background."
-                    else "ایما همراه هوشمند توست. می‌توانی طبیعی صحبت کنی یا بنویسی؛ با یک بار لمس میکروفون، صدایت به متن تبدیل می‌شود و پیام مستقیم برای گفتگو ارسال می‌شود. میکروفون در پس‌زمینه روشن نمی‌ماند و هیچ شنود پیوسته‌ای وجود ندارد."
+                    if (isEnglish) "EMA is more than a chat app. With your permission, it understands what you say or type and routes useful information to the right space: meals, workouts, plans, and personal preferences. Lasting interests and preferences are saved in your private Digital DNA, so EMA can understand you better over time and make its responses more useful. The microphone works only while you tap and record a message; there is no background listening."
+                    else "ایما فقط یک چت‌بات نیست. با اجازه تو، وقتی صحبت می‌کنی یا می‌نویسی، موضوع را می‌فهمد و اطلاعات را به بخش درست می‌فرستد؛ از وعده‌های غذایی و تمرین‌ها تا برنامه‌ها و ترجیحات شخصی. علاقه‌ها و ترجیحات ماندگار در DNA شخصی تو ثبت می‌شوند تا ایما به‌مرور تو را بهتر بشناسد و پاسخ‌ها و پیشنهادهای دقیق‌تری بدهد. میکروفون فقط وقتی با لمس خودت یک پیام را ضبط می‌کنی فعال است؛ شنود پس‌زمینه نداریم."
                 } else {
-                    if (isEnglish) "With your permission, EMA can turn what you say or type into useful entries in the right spaces. Clear, lasting preferences can be saved in your private Digital DNA, helping EMA understand you better over time. The microphone is active only when you tap it; there is no background listening."
-                    else "با اجازه تو، حرف‌هایی که می‌زنی یا می‌نویسی می‌توانند به اطلاعات کاربردی در بخش مرتبط تبدیل شوند؛ مثلاً فعالیت‌ها در ورزش، وعده‌ها در سلامت و ترجیحات و علایق پایدار در «DNA من» ثبت می‌شوند. ایما با این شناخت، هر روز تو را بهتر می‌شناسد و پاسخ‌ها و پیشنهادهای دقیق‌تری می‌دهد. میکروفون فقط با لمس خودت فعال می‌شود و شنود پس‌زمینه نداریم. فضاهای سفر، طبیعت‌گردی، مالی، پژوهش، تصویر، ویدیو و دیگر ابزارها هم در دسترس‌اند."
+                    if (isEnglish) "A single conversation can become useful information across EMA: meals in Health, workouts in Sports, plans in Travel, and lasting likes, interests, and working preferences in your private Digital DNA. You stay in control: important actions require your confirmation, and you can review or delete saved DNA insights. As EMA learns from what you explicitly share, it can understand you better day by day. The microphone is active only during a recording you start; there is no background listening."
+                    else "یک گفت‌وگو می‌تواند به اطلاعات کاربردی در بخش‌های مختلف ایما تبدیل شود: وعده غذایی در سلامت، تمرین در ورزش، برنامه سفر در بخش سفر و علاقه‌ها، سلیقه‌ها و روش همکاری ماندگار در «DNA من». کنترل اطلاعات دست خودت است؛ عملیات مهم با تأیید تو انجام می‌شود و شناخت‌های ذخیره‌شده را می‌توانی ببینی یا حذف کنی. ایما با چیزهایی که آگاهانه با آن در میان می‌گذاری، هر روز تو را بهتر می‌شناسد. میکروفون فقط هنگام ضبطی که خودت شروع می‌کنی فعال است؛ شنود پس‌زمینه نداریم."
                 }, color = muted, style = MaterialTheme.typography.bodyLarge, lineHeight = 29.sp,
                     textAlign = if (isEnglish) TextAlign.Start else TextAlign.End)
                 Spacer(Modifier.height(24.dp))
@@ -953,10 +953,7 @@ fun NaeemApp(
     suspend fun learnDna(userText: String, assistantText: String) {
         // Explicit first-person likes and preferences are saved locally immediately;
         // they must not depend on a second AI request succeeding.
-        val explicit = twinStore.learnExplicitPreference(userText)
-        val learned = if (explicit != null) {
-            true
-        } else if (twinStore.shouldAnalyze(userText)) {
+        val learned = if (twinStore.shouldAnalyze(userText)) {
             runCatching {
                 twinAnalyzer.learn(
                     BuildConfig.CHAT_GATEWAY_URL,
@@ -1046,6 +1043,20 @@ fun NaeemApp(
                     error = e.message ?: "خطا در آماده‌سازی تصویر"
                 }
             }
+        }
+    }
+    val cameraPicker = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { captured ->
+        if (captured != null) {
+            runCatching {
+                val scale = minOf(1f, 1280f / maxOf(captured.width, captured.height).toFloat())
+                val resized = if (scale < 1f) Bitmap.createScaledBitmap(captured, (captured.width * scale).toInt(), (captured.height * scale).toInt(), true) else captured
+                val output = ByteArrayOutputStream()
+                resized.compress(Bitmap.CompressFormat.JPEG, 82, output)
+                selectedImageBase64 = Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP)
+                selectedImage = resized.asImageBitmap()
+                imageMode = false
+                error = ""
+            }.onFailure { error = it.message ?: "آماده‌سازی عکس دوربین ناموفق بود." }
         }
     }
     val audioClient = remember { AudioSpeechClient() }
@@ -1251,6 +1262,10 @@ fun NaeemApp(
             val question = spoken.trim()
             prompt = ""
             messages.add(ChatMessage(question, true))
+            // Voice and typed messages use the same immediate, local DNA capture.
+            if (twinStore.learnExplicitPreference(question) != null) {
+                messages[messages.lastIndex] = messages.last().copy(dnaSaved = true)
+            }
             busy = true
             error = ""
             scope.launch {
@@ -1316,6 +1331,10 @@ fun NaeemApp(
         selectedFileText = null
         selectedFileName = null
         messages.add(ChatMessage(if (shouldGenerateImage) "ساخت تصویر: $question" else question + fileNameToSend?.let { "\n📎 $it" }.orEmpty(), true, imagePreview))
+        // Save an explicit first-person preference immediately, before any network request.
+        if (!shouldGenerateImage && twinStore.learnExplicitPreference(finalQuestion) != null) {
+            messages[messages.lastIndex] = messages.last().copy(dnaSaved = true)
+        }
         busy = true
         error = ""
         scope.launch {
@@ -1607,6 +1626,11 @@ fun NaeemApp(
                                     onDismissRequest = { showComposerMenu = false },
                                     containerColor = Panel
                                 ) {
+                                    DropdownMenuItem(
+                                        text = { Text("گرفتن عکس با دوربین") },
+                                        leadingIcon = { Icon(Icons.Default.PhotoCamera, contentDescription = null) },
+                                        onClick = { showComposerMenu = false; cameraPicker.launch(null) }
+                                    )
                                     DropdownMenuItem(
                                         text = { Text("پیوست فایل متنی") },
                                         leadingIcon = { Icon(Icons.Default.AttachFile, contentDescription = null) },
