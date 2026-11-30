@@ -70,7 +70,9 @@ data class DailyPulseEntry(
     val art: Int? = null,
     val musicMinutes: Int? = null,
     val note: String = "",
-    val savedAt: Long = System.currentTimeMillis()
+    val savedAt: Long = System.currentTimeMillis(),
+    val mood: Int? = null,
+    val satisfaction: Int? = null
 )
 
 class DailyPulseStore(context: Context) {
@@ -83,7 +85,7 @@ class DailyPulseStore(context: Context) {
             o.optNullableInt("mealRhythm"), o.optNullableFloat("workHours"),
             o.optNullableInt("outdoors"), o.optNullableInt("social"), o.optNullableInt("rest"),
             o.optNullableInt("art"), o.optNullableInt("musicMinutes"), o.optString("note"),
-            o.optLong("savedAt"))
+            o.optLong("savedAt"), o.optNullableInt("mood"), o.optNullableInt("satisfaction"))
     }.getOrNull()
     fun save(e: DailyPulseEntry) {
         val o = JSONObject().put("date", e.date).put("savedAt", e.savedAt).put("note", e.note)
@@ -92,6 +94,7 @@ class DailyPulseStore(context: Context) {
         e.outdoors?.let { o.put("outdoors", it) }; e.social?.let { o.put("social", it) }
         e.rest?.let { o.put("rest", it) }; e.art?.let { o.put("art", it) }
         e.musicMinutes?.let { o.put("musicMinutes", it) }
+        e.mood?.let { o.put("mood", it) }; e.satisfaction?.let { o.put("satisfaction", it) }
         check(prefs.edit().putString("entry_${e.date}", o.toString()).commit()) { "ذخیره اطلاعات روزانه انجام نشد." }
         prefs.edit().putString("last_completed_date", e.date).apply()
     }
@@ -219,6 +222,8 @@ fun DailyPulseScreen(onClose: () -> Unit, onSaved: (DailyPulseEntry) -> Unit = {
     var outdoors by remember { mutableStateOf(old?.outdoors) }
     var social by remember { mutableStateOf(old?.social) }
     var rest by remember { mutableStateOf(old?.rest) }
+    var mood by remember { mutableStateOf(old?.mood) }
+    var satisfaction by remember { mutableStateOf(old?.satisfaction) }
     var art by remember { mutableStateOf(old?.art) }
     var music by remember { mutableStateOf(old?.musicMinutes?.toString().orEmpty()) }
     var note by remember { mutableStateOf(old?.note.orEmpty()) }
@@ -264,6 +269,8 @@ fun DailyPulseScreen(onClose: () -> Unit, onSaved: (DailyPulseEntry) -> Unit = {
             item { RatingQuestion("طبیعت و فضای باز", "زمانی برای هوای آزاد و بیرون از خانه داشتی؟", outdoors, { outdoors = it }) }
             item { RatingQuestion("ارتباط انسانی", "ارتباط با دوستان، خانواده یا دیگران", social, { social = it }) }
             item { RatingQuestion("استراحت و بازیابی", "کیفیت استراحت و انرژی امروز", rest, { rest = it }) }
+            item { RatingQuestion("حال‌وهوای امروز", "حسی که خودت درباره حال امروزت گزارش می‌کنی", mood, { mood = it }) }
+            item { RatingQuestion("رضایت از روز", "در مجموع چقدر از امروزت راضی هستی؟", satisfaction, { satisfaction = it }) }
             item { RatingQuestion("هنر و خلاقیت", "نقاشی، طراحی، نوشتن، ساختن یا خلق‌کردن", art, { art = it }) }
             item { PulseCard {
                 Text("موسیقی", color = DnaText, fontWeight = FontWeight.SemiBold)
@@ -278,7 +285,7 @@ fun DailyPulseScreen(onClose: () -> Unit, onSaved: (DailyPulseEntry) -> Unit = {
             } }
             item {
                 Button(onClick = {
-                    val entry = DailyPulseEntry(targetDate, exercise, meals, rhythm, work.toFloatOrNull(), outdoors, social, rest, art, music.toIntOrNull(), note)
+                    val entry = DailyPulseEntry(targetDate, exercise, meals, rhythm, work.toFloatOrNull(), outdoors, social, rest, art, music.toIntOrNull(), note, mood = mood, satisfaction = satisfaction)
                     runCatching { store.save(entry) }.onSuccess {
                         context.getSharedPreferences("ema_daily_pulse_v1", Context.MODE_PRIVATE).edit().remove("pending_date").apply()
                         saved = true
