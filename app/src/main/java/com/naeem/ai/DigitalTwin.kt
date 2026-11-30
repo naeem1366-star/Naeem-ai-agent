@@ -256,18 +256,20 @@ fun DigitalTwinScreen(store: DigitalTwinStore, onClose: () -> Unit) {
         }
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
             item {
-                Card(colors = CardDefaults.cardColors(containerColor = TwinCard), shape = RoundedCornerShape(28.dp)) {
-                    Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text("نسخه دیجیتال تو", color = Color.White, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Card(colors = CardDefaults.cardColors(containerColor = TwinCard), shape = RoundedCornerShape(26.dp)) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        DnaAnimatedVisual(Modifier.size(142.dp))
+                        Column(Modifier.weight(1f), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Text("نسخه دیجیتال تو", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
                             Text("در حال تکامل", color = TwinMint, style = MaterialTheme.typography.labelSmall)
+                            Text(profile.name.ifBlank { "هنوز در حال آشنایی…" }, color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                            Text(profile.style, color = TwinGold, style = MaterialTheme.typography.bodySmall)
+                            Text("هویت زنده؛ ساخته‌شده از تجربه‌های خودت", color = TwinMuted, style = MaterialTheme.typography.labelSmall)
                         }
-                        Spacer(Modifier.height(8.dp))
-                        DnaAnimatedVisual(modifier = Modifier.fillMaxWidth().height(300.dp))
-                        Text(profile.name.ifBlank { "هنوز در حال آشنایی…" }, color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                        Text(profile.style, color = TwinGold, style = MaterialTheme.typography.bodySmall)
-                        Spacer(Modifier.height(10.dp))
-                        Text("مارپیچ DNA نئونی؛ انیمیشن زنده‌ی هویت دیجیتال ایما", color = TwinMuted, style = MaterialTheme.typography.labelSmall)
                     }
                 }
             }
@@ -279,12 +281,21 @@ fun DigitalTwinScreen(store: DigitalTwinStore, onClose: () -> Unit) {
                 }
             }
             item {
-                TwinSection("تعادل زندگی", "میانگین شاخص‌های ثبت‌شده در نبض روزانه", Icons.Default.ShowChart) {
-                    DnaLifeBalanceChart(pulseEntries)
+                TwinSection("نقشه ابعاد زندگی", "چند زاویه از سبک زندگی، فقط بر اساس داده‌های ثبت‌شده", Icons.Default.Insights) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                            Text("تعادل", color = TwinMint, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelMedium)
+                            DnaLifeBalanceChart(pulseEntries)
+                        }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                            Text("ابعاد روزمره", color = TwinGold, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelMedium)
+                            DnaLifeDomainsChart(pulseEntries)
+                        }
+                    }
                 }
             }
             item {
-                TwinSection("روندهای زندگی", "مقایسه تغییرات ثبت‌شده در بازه‌های ۷، ۳۰ و ۹۰ روزه", Icons.Default.ShowChart) {
+                TwinSection("روندهای زندگی", "تغییرات ثبت‌شده در بازه‌های ۷، ۳۰ و ۹۰ روزه", Icons.Default.ShowChart) {
                     DnaTrendChart(pulseEntries)
                 }
             }
