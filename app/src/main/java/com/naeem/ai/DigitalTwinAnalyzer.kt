@@ -14,7 +14,7 @@ class DigitalTwinAnalyzer(private val client: ChatClient) {
     ): List<TwinInsight> {
         val existing = store.conversationContext(userMessage)
         val userEvidence = (recentUserMessages + userMessage).distinct().takeLast(8)
-            .joinToString("\\n") { "- " + it }
+            .joinToString("\n") { "- " + it }
         val prompt = """
 تو موتور یادگیری و به‌روزرسانی DNA یک دستیار شخصی هستی.
 فقط از گفته‌های خود کاربر در بخش «شواهد کاربر» شناخت استخراج کن. پاسخ دستیار صرفاً برای فهم زمینه است و هرگز مدرک واقعیت درباره کاربر نیست.
