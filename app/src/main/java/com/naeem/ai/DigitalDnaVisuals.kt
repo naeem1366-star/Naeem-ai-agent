@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -32,51 +33,61 @@ import kotlin.math.sin
 @Composable
 fun DnaAnimatedVisual(modifier: Modifier = Modifier) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    var movie by remember { mutableStateOf<android.graphics.Movie?>(null) }
+    var bitmap by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
     var loading by remember { mutableStateOf(true) }
     var failed by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         val loaded = runCatching {
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                val file = java.io.File(context.cacheDir, "ema_digital_dna_neon_green.gif")
+                val file = java.io.File(context.cacheDir, "ema_digital_dna_neon_emerald.png")
                 if (!file.exists() || file.length() == 0L) {
-                    val temp = java.io.File(context.cacheDir, "ema_digital_dna_neon_green.tmp")
-                    java.net.URL("https://d2ol7oe51mr4n9.cloudfront.net/user_3LJBYNPO9aE8CSFfEtbq4j6U6fY/4c548dc0-d2a6-4d91-9043-cc40dfdeb4bd.gif")
+                    val temp = java.io.File(context.cacheDir, "ema_digital_dna_neon_emerald.tmp")
+                    java.net.URL("https://d2ol7oe51mr4n9.cloudfront.net/user_3LJBYNPO9aE8CSFfEtbq4j6U6fY/4e34da33-36c4-4c6c-abb1-119e9fb32ef4.png")
                         .openStream().use { input -> temp.outputStream().use { output -> input.copyTo(output) } }
                     if (!temp.renameTo(file)) {
                         temp.copyTo(file, overwrite = true)
                         temp.delete()
                     }
                 }
-                file.inputStream().use { android.graphics.Movie.decodeStream(it) }
+                android.graphics.BitmapFactory.decodeFile(file.absolutePath)
             }
         }.getOrNull()
-        movie = loaded
+        bitmap = loaded
         failed = loaded == null
         loading = false
     }
-    var frameNanos by remember { mutableLongStateOf(0L) }
-    LaunchedEffect(movie) {
-        if (movie != null) {
-            while (true) androidx.compose.runtime.withFrameNanos { frameNanos = it }
-        }
-    }
+    val glow = rememberInfiniteTransition(label = "dnaGlow")
+    val glowAlpha by glow.animateFloat(
+        initialValue = 0.16f,
+        targetValue = 0.42f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2400, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "dnaGlowAlpha"
+    )
     Box(modifier, contentAlignment = Alignment.Center) {
-        Canvas(Modifier.fillMaxSize()) {
-            val current = movie
-            if (current != null && current.width() > 0 && current.height() > 0) {
-                val duration = current.duration().coerceAtLeast(1)
-                current.setTime(((frameNanos / 1_000_000L) % duration).toInt())
-                val scale = minOf(size.width / current.width().toFloat(), size.height / current.height().toFloat())
-                val left = (size.width - current.width() * scale) / 2f
-                val top = (size.height - current.height() * scale) / 2f
-                val canvas = drawContext.canvas.nativeCanvas
-                val save = canvas.save()
-                canvas.translate(left, top)
-                canvas.scale(scale, scale)
-                current.draw(canvas, 0f, 0f, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.FILTER_BITMAP_FLAG))
-                canvas.restoreToCount(save)
-            } else {
+        val image = bitmap
+        if (image != null) {
+            Image(
+                bitmap = image.asImageBitmap(),
+                contentDescription = "مارپیچ DNA سبز نئونی ایما",
+                modifier = Modifier.fillMaxSize(),
+                contentScale = androidx.compose.ui.layout.ContentScale.Fit
+            )
+            Canvas(Modifier.fillMaxSize()) {
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(Color(0x5538FF70).copy(alpha = glowAlpha), Color.Transparent),
+                        center = Offset(size.width * 0.5f, size.height * 0.5f),
+                        radius = size.minDimension * 0.48f
+                    ),
+                    radius = size.minDimension * 0.48f,
+                    center = Offset(size.width * 0.5f, size.height * 0.5f)
+                )
+            }
+        } else {
+            Canvas(Modifier.fillMaxSize()) {
                 val center = Offset(size.width / 2f, size.height / 2f)
                 drawCircle(Brush.radialGradient(listOf(Color(0x5538FF70), Color.Transparent)), size.minDimension * .46f, center)
                 for (i in 0..5) {
@@ -95,7 +106,7 @@ fun DnaAnimatedVisual(modifier: Modifier = Modifier) {
             Text("در حال بارگذاری DNA سه‌بعدی…", color = Color(0xFF8CFFA9), fontSize = 11.sp,
                 modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 5.dp))
         } else if (failed) {
-            Text("برای نمایش انیمیشن، اتصال اینترنت لازم است", color = Color(0xFF8CFFA9), fontSize = 10.sp,
+            Text("برای نمایش تصویر DNA، اتصال اینترنت لازم است", color = Color(0xFF8CFFA9), fontSize = 10.sp,
                 modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 5.dp))
         }
     }
