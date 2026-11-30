@@ -392,7 +392,7 @@ fun NaeemApp(store: SecureConfigStore) {
                         client.send(baseUrl, model, apiKey, memoryAwarePrompt, imageToSend)
                     }
                     messages.add(ChatMessage(answer, false))
-                    if (twinStore.shouldAnalyze(question)) {
+                    if (twinStore.shouldAnalyze(finalQuestion)) {
                         scope.launch {
                             val candidates = runCatching { twinAnalyzer.learn(baseUrl, model, apiKey, finalQuestion, answer, twinStore, messages.filter { it.fromUser }.takeLast(8).map { it.text }) }.getOrDefault(emptyList())
                             if (candidates.isNotEmpty() && userMessageIndex in messages.indices) {
