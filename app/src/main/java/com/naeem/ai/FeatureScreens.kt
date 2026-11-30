@@ -6,6 +6,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import android.content.Context
 import android.media.MediaPlayer
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -22,6 +23,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush as ComposeBrush
 import androidx.compose.ui.platform.LocalContext
@@ -45,7 +50,7 @@ private val FC=Color(0xFF20232B)
 private val FM=Color(0xFFA8ADB8)
 
 @Composable
-fun FeatureHub(onClose:()->Unit,onFinance:()->Unit,onHealth:()->Unit,onGames:()->Unit,onDiscover:()->Unit,onMusic:()->Unit,onMemory:()->Unit,onAlbum:()->Unit,onSettings:()->Unit){
+fun FeatureHub(onClose:()->Unit,onFinance:()->Unit,onHealth:()->Unit,onGames:()->Unit,onDiscover:()->Unit,onMusic:()->Unit,onMemory:()->Unit,onAlbum:()->Unit,onSettings:()->Unit,onDigitalTwin:()->Unit){
  var query by remember { mutableStateOf("") }
  Column(Modifier.fillMaxSize().background(Color(0xFF101519)).padding(horizontal=17.dp, vertical=13.dp)){
   Row(verticalAlignment=Alignment.CenterVertically){
@@ -77,13 +82,14 @@ fun FeatureHub(onClose:()->Unit,onFinance:()->Unit,onHealth:()->Unit,onGames:()-
   LazyVerticalGrid(columns=GridCells.Fixed(2),modifier=Modifier.weight(1f),horizontalArrangement=Arrangement.spacedBy(11.dp),verticalArrangement=Arrangement.spacedBy(11.dp),contentPadding=PaddingValues(bottom=14.dp)){
    if(query.isBlank()||"دفتر مالی هزینه درآمد گزارش ماهانه".contains(query,true)) item { HubItem("دفتر مالی","مدیریت پول و گزارش",Icons.Default.AccountBalanceWallet,Color(0xFFFFC477),onFinance) }
    if(query.isBlank()||"حافظه هوشمند یادداشت اطلاعات".contains(query,true)) item { HubItem("حافظه هوشمند","یادداشت و اطلاعات",Icons.Default.Bookmark,Color(0xFFB9A4FF),onMemory) }
+   if(query.isBlank()||"DNA من دوقلوی دیجیتال شناخت شخصیت علایق هویت".contains(query,true)) item { HubDnaItem(onDigitalTwin) }
    if(query.isBlank()||"آلبوم تصاویر هوش مصنوعی".contains(query,true)) item { HubItem("آلبوم تصاویر","آرشیو آثار تصویری",Icons.Default.Collections,Color(0xFF8CCCF1),onAlbum) }
    if(query.isBlank()||"سلامت تغذیه BMI کالری غذا وزن".contains(query,true)) item { HubItem("سلامت و تغذیه","بدن، غذا و فعالیت",Icons.Default.Favorite,Color(0xFF8CE0B5),onHealth) }
    if(query.isBlank()||"بازی پانتومیم حدس کلمه تیمی سرگرمی".contains(query,true)) item { HubItem("بازی‌ها","چالش و سرگرمی",Icons.Default.SportsEsports,Color(0xFFB5A2FF),onGames) }
    if(query.isBlank()||"فیلم سینما پوستر بازیگر ژانر".contains(query,true)) item { HubItem("سینما","فیلم و پوستر",Icons.Default.Movie,Color(0xFFFFB987),onDiscover) }
    if(query.isBlank()||"موسیقی آهنگ خواننده پلیر پخش".contains(query,true)) item { HubItem("موسیقی","آهنگ و هنرمند",Icons.Default.MusicNote,Color(0xFF83CFF0),onMusic) }
    if(query.isBlank()||"تنظیمات اتصال مدل API".contains(query,true)) item { HubItem("تنظیمات","اتصال و حریم خصوصی",Icons.Default.Settings,Color(0xFFD1D5DD),onSettings) }
-   if(query.isNotBlank() && listOf("دفتر مالی هزینه درآمد گزارش ماهانه","حافظه هوشمند یادداشت اطلاعات","آلبوم تصاویر هوش مصنوعی","سلامت تغذیه BMI کالری غذا وزن","بازی پانتومیم حدس کلمه تیمی سرگرمی","فیلم سینما پوستر بازیگر ژانر","موسیقی آهنگ خواننده پلیر پخش","تنظیمات اتصال مدل API").none{it.contains(query,true)}) item { Text("قابلیتی با این نام پیدا نشد.",color=FM,modifier=Modifier.padding(16.dp)) }
+   if(query.isNotBlank() && listOf("دفتر مالی هزینه درآمد گزارش ماهانه","حافظه هوشمند یادداشت اطلاعات","آینه من دوقلوی دیجیتال شناخت شخصیت علایق","آلبوم تصاویر هوش مصنوعی","سلامت تغذیه BMI کالری غذا وزن","بازی پانتومیم حدس کلمه تیمی سرگرمی","فیلم سینما پوستر بازیگر ژانر","موسیقی آهنگ خواننده پلیر پخش","تنظیمات اتصال مدل API").none{it.contains(query,true)}) item { Text("قابلیتی با این نام پیدا نشد.",color=FM,modifier=Modifier.padding(16.dp)) }
   }
  }
 }
@@ -99,6 +105,36 @@ fun FeatureHub(onClose:()->Unit,onFinance:()->Unit,onHealth:()->Unit,onGames:()-
   }
  }
 }
+
+@Composable private fun HubDnaItem(click:()->Unit){
+ val accent=Color(0xFF8CE0B5)
+ Card(Modifier.fillMaxWidth().height(139.dp).clickable{click()},colors=CardDefaults.cardColors(containerColor=Color(0xFF20282A)),shape=RoundedCornerShape(22.dp),elevation=CardDefaults.cardElevation(defaultElevation=3.dp)){
+  Box(Modifier.fillMaxSize().background(ComposeBrush.linearGradient(listOf(accent.copy(alpha=.19f),Color(0xFF20282A)))).padding(13.dp)){
+   Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+    Box(Modifier.size(42.dp).background(accent.copy(alpha=.18f),RoundedCornerShape(14.dp)),contentAlignment=Alignment.Center){ DnaGlyph(Modifier.size(27.dp),accent) }
+    Text("DNA من",color=Color.White,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleSmall)
+    Text("هویت دیجیتال و شناخت تو",color=Color(0xFFB0BCB8),style=MaterialTheme.typography.labelSmall)
+   }
+   Icon(Icons.Default.ArrowOutward,null,tint=accent,modifier=Modifier.align(Alignment.BottomEnd).size(17.dp))
+  }
+ }
+}
+@Composable fun DnaGlyph(modifier:Modifier=Modifier,color:Color=Color(0xFF8CE0B5)){
+ Canvas(modifier){
+  val w=size.width; val h=size.height
+  val left=Path(); val right=Path()
+  for(i in 0..40){
+   val t=i/40f; val y=t*h
+   val x1=w*(.5f+.31f*kotlin.math.sin(t*2f*Math.PI.toFloat()))
+   val x2=w*(.5f-.31f*kotlin.math.sin(t*2f*Math.PI.toFloat()))
+   if(i==0){left.moveTo(x1,y);right.moveTo(x2,y)}else{left.lineTo(x1,y);right.lineTo(x2,y)}
+   if(i%8==0) drawLine(color.copy(alpha=.72f),Offset(x1,y),Offset(x2,y),strokeWidth=1.5.dp.toPx(),cap=StrokeCap.Round)
+  }
+  drawPath(left,color,style=Stroke(width=2.2.dp.toPx(),cap=StrokeCap.Round))
+  drawPath(right,color.copy(alpha=.72f),style=Stroke(width=2.2.dp.toPx(),cap=StrokeCap.Round))
+ }
+}
+
 @Composable private fun FCard(content:@Composable ColumnScope.()->Unit){Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=FC),shape=RoundedCornerShape(18.dp)){Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp),content=content)}}
 @Composable private fun FInput(label:String,value:String,change:(String)->Unit,modifier:Modifier=Modifier){OutlinedTextField(value,change,modifier=modifier,label={Text(label)},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=FG,unfocusedBorderColor=Color(0xFF454954)))}
 

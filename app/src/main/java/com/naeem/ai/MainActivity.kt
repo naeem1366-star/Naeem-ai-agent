@@ -57,6 +57,8 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.window.Dialog
@@ -79,7 +81,7 @@ private fun isImageGenerationRequest(text: String): Boolean {
         .containsMatchIn(normalized)
 }
 
-data class ChatMessage(val text: String, val fromUser: Boolean, val image: androidx.compose.ui.graphics.ImageBitmap? = null)
+data class ChatMessage(val text: String, val fromUser: Boolean, val image: androidx.compose.ui.graphics.ImageBitmap? = null, val dnaCandidates: List<TwinInsight> = emptyList())
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -129,8 +131,9 @@ fun NaeemApp(store: SecureConfigStore) {
     var listening by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     val conversationStore = remember { ConversationStore(context) }
-    val messages = remember { mutableStateListOf<ChatMessage>().apply { addAll(conversationStore.load().map { ChatMessage(it.text, it.fromUser) }) } }
+    val messages = remember { mutableStateListOf<ChatMessage>().apply { addAll(conversationStore.load().map { ChatMessage(it.text, it.fromUser, dnaCandidates = it.dnaCandidates) }) } }
     val dataStore = remember { AssistantDataStore(context) }
+    val twinStore = remember { DigitalTwinStore(context) }
     val deepSearchClient = remember { DeepSearchClient() }
     var memories by remember { mutableStateOf(dataStore.memories()) }
     var albumImages by remember { mutableStateOf(dataStore.images()) }
@@ -143,14 +146,17 @@ fun NaeemApp(store: SecureConfigStore) {
     var showDiscover by remember { mutableStateOf(false) }
     var showMusic by remember { mutableStateOf(false) }
     var showMemory by remember { mutableStateOf(false) }
+    var showDigitalTwin by remember { mutableStateOf(false) }
     var showAlbum by remember { mutableStateOf(false) }
     var memoryDraft by remember { mutableStateOf("") }
+    var selectedDnaCandidates by remember { mutableStateOf<List<TwinInsight>>(emptyList()) }
     var searchMode by remember { mutableStateOf(false) }
     var speechPaused by remember { mutableStateOf(false) }
     var speechJob by remember { mutableStateOf<Job?>(null) }
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
     val client = remember { ChatClient() }
+    val twinAnalyzer = remember { DigitalTwinAnalyzer(client) }
     val imageClient = remember { ImageGenerationClient() }
     fun attachBitmap(source: Bitmap) {
         try {
@@ -280,6 +286,7 @@ fun NaeemApp(store: SecureConfigStore) {
             val question = spoken.trim()
             prompt = ""
             messages.add(ChatMessage(question, true))
+            val userMessageIndex = messages.lastIndex
             busy = true
             error = ""
             scope.launch {
@@ -290,8 +297,18 @@ fun NaeemApp(store: SecureConfigStore) {
                         playAnswer(financeReply, continueListening = true)
                         return@launch
                     }
-                    val answer = client.send(baseUrl, model, apiKey, question)
+                    val recentConversation = messages.takeLast(24).joinToString("\n") { if (it.fromUser) "کاربر: ${it.text}" else "دستیار: ${it.text}" }
+                    val voiceContext = question + twinStore.conversationContext(question) + if (recentConversation.isBlank()) "" else "\n\nبخش اخیر گفتگو:\n" + recentConversation
+                    val answer = client.send(baseUrl, model, apiKey, voiceContext)
                     messages.add(ChatMessage(answer, false))
+                    if (twinStore.shouldAnalyze(question)) {
+                        scope.launch {
+                            val candidates = runCatching { twinAnalyzer.learn(baseUrl, model, apiKey, question, answer, twinStore, messages.filter { it.fromUser }.takeLast(8).map { it.text }) }.getOrDefault(emptyList())
+                            if (candidates.isNotEmpty() && userMessageIndex in messages.indices) {
+                                messages[userMessageIndex] = messages[userMessageIndex].copy(dnaCandidates = candidates)
+                            }
+                        }
+                    }
                     playAnswer(answer, continueListening = true)
                 } catch (e: Exception) {
                     error = e.message ?: "خطای نامشخص"
@@ -340,6 +357,7 @@ fun NaeemApp(store: SecureConfigStore) {
         selectedImageBase64 = null
         selectedImage = null
         messages.add(ChatMessage(if (shouldGenerateImage) "ساخت تصویر: $finalQuestion" else finalQuestion, true, imagePreview))
+        val userMessageIndex = messages.lastIndex
         busy = true
         error = ""
         scope.launch {
@@ -356,7 +374,9 @@ fun NaeemApp(store: SecureConfigStore) {
                         if (speakAnswer) playAnswer(financeReply)
                         return@launch
                     }
-                    val memoryContext = memories.takeIf { it.isNotEmpty() }?.joinToString("\n") { "- $it" }?.let { "\n\nاطلاعاتی که کاربر قبلاً برای یادآوری ذخیره کرده:\n$it" }.orEmpty()
+                    val savedNotes = memories.takeIf { it.isNotEmpty() }?.joinToString("\n") { "- $it" }?.let { "\n\nیادداشت‌های صریح کاربر:\n$it" }.orEmpty()
+                    val recentConversation = messages.takeLast(24).joinToString("\n") { if (it.fromUser) "کاربر: ${it.text}" else "دستیار: ${it.text}" }
+                    val memoryContext = savedNotes + twinStore.conversationContext(finalQuestion) + if (recentConversation.isBlank()) "" else "\n\nبخش اخیر گفتگو برای حفظ پیوستگی:\n" + recentConversation
                     val answer = if (searchMode) {
                         val findings = deepSearchClient.search(finalQuestion, 8)
                         val sourceText = findings.mapIndexed { index, item -> "[$index] ${item.title}\n${item.snippet}\nURL: ${item.url}" }.joinToString("\n\n")
@@ -372,6 +392,14 @@ fun NaeemApp(store: SecureConfigStore) {
                         client.send(baseUrl, model, apiKey, memoryAwarePrompt, imageToSend)
                     }
                     messages.add(ChatMessage(answer, false))
+                    if (twinStore.shouldAnalyze(finalQuestion)) {
+                        scope.launch {
+                            val candidates = runCatching { twinAnalyzer.learn(baseUrl, model, apiKey, finalQuestion, answer, twinStore, messages.filter { it.fromUser }.takeLast(8).map { it.text }) }.getOrDefault(emptyList())
+                            if (candidates.isNotEmpty() && userMessageIndex in messages.indices) {
+                                messages[userMessageIndex] = messages[userMessageIndex].copy(dnaCandidates = candidates)
+                            }
+                        }
+                    }
                     if (speakAnswer) playAnswer(answer)
                 }
             } catch (e: Exception) {
@@ -380,7 +408,7 @@ fun NaeemApp(store: SecureConfigStore) {
         }
     }
 
-    LaunchedEffect(messages.size) {
+    LaunchedEffect(messages.toList()) {
         conversationStore.save(messages)
         if (messages.isNotEmpty()) listState.animateScrollToItem(messages.lastIndex)
     }
@@ -408,6 +436,9 @@ fun NaeemApp(store: SecureConfigStore) {
                     actions = {
                         IconButton(onClick = { showAlbum = true; albumImages = dataStore.images() }) {
                             Icon(Icons.Default.Collections, contentDescription = "آلبوم تصاویر", tint = Gold)
+                        }
+                        IconButton(onClick = { showDigitalTwin = true }, modifier = Modifier.semantics { contentDescription = "DNA من" }) {
+                            DnaGlyph(Modifier.size(25.dp), Color(0xFF8CE0B5))
                         }
                         IconButton(onClick = { showFinance = true; ledgerEntries = ledgerStore.entries() }) {
                             Icon(Icons.Default.AccountBalanceWallet, contentDescription = "دفتر مالی", tint = Gold)
@@ -623,6 +654,18 @@ fun NaeemApp(store: SecureConfigStore) {
                                     Text(if (msg.fromUser) "شما" else "Naeem AI", color = Gold, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                                     Spacer(Modifier.height(5.dp))
                                     Text(msg.text, color = Color(0xFFF2F0EA), style = MaterialTheme.typography.bodyLarge)
+                                    if (msg.fromUser && msg.dnaCandidates.isNotEmpty()) {
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                                            Text("به DNA من اضافه شد", color = Color(0xFF8CE0B5), style = MaterialTheme.typography.labelSmall)
+                                            Spacer(Modifier.width(4.dp))
+                                            IconButton(onClick = { selectedDnaCandidates = msg.dnaCandidates }, modifier = Modifier.size(30.dp)) {
+                                                Box(contentAlignment = Alignment.Center) {
+                                                    DnaGlyph(Modifier.size(21.dp), Color(0xFF8CE0B5))
+                                                    Icon(Icons.Default.Add, contentDescription = "مشاهده نکته‌های ثبت‌شده در DNA من", tint = Color.White, modifier = Modifier.size(11.dp))
+                                                }
+                                            }
+                                        }
+                                    }
                                     msg.image?.let { image ->
                                         Spacer(Modifier.height(8.dp))
                                         Image(bitmap = image, contentDescription = "تصویر گفتگو", modifier = Modifier.fillMaxWidth().heightIn(max = 280.dp), contentScale = ContentScale.Fit)
@@ -652,6 +695,31 @@ fun NaeemApp(store: SecureConfigStore) {
             }
         }
 
+        if (selectedDnaCandidates.isNotEmpty()) {
+            AlertDialog(
+                onDismissRequest = { selectedDnaCandidates = emptyList() },
+                title = { Text("DNA من به‌روزرسانی شد", color = Color.White) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("این نکته‌ها به‌صورت خودکار از همین گفتگو ثبت شده‌اند و در پاسخ‌های بعدی برای شناخت بهتر تو استفاده می‌شوند.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                        selectedDnaCandidates.forEach { candidate ->
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(candidate.title, color = Color.White, fontWeight = FontWeight.SemiBold)
+                                Text(candidate.detail, color = Color(0xFFE7E4DC), style = MaterialTheme.typography.bodySmall)
+                                Text("${candidate.category} • اطمینان ${candidate.confidence}٪", color = Color(0xFF8CE0B5), style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { selectedDnaCandidates = emptyList() }) { Text("متوجه شدم", color = Color(0xFF8CE0B5)) }
+                },
+                containerColor = Panel,
+                titleContentColor = Color.White,
+                textContentColor = Color(0xFFE7E4DC)
+            )
+        }
+
         if (showHub) {
             Dialog(onDismissRequest = { showHub = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
                 Box(Modifier.fillMaxSize()) {
@@ -665,12 +733,21 @@ fun NaeemApp(store: SecureConfigStore) {
                         onMusic = { showHub = false; showMusic = true },
                         onMemory = { showHub = false; showMemory = true; memories = dataStore.memories() },
                         onAlbum = { showHub = false; showAlbum = true; albumImages = dataStore.images() },
-                        onSettings = { showHub = false; showSettings = true }
+                        onSettings = { showHub = false; showSettings = true },
+                        onDigitalTwin = { showHub = false; showDigitalTwin = true }
                     )
                 }
                 }
             }
         }
+        if (showDigitalTwin) {
+            Dialog(onDismissRequest = { showDigitalTwin = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+                Surface(modifier = Modifier.fillMaxSize(), shape = RoundedCornerShape(0.dp), color = Ink) {
+                    DigitalTwinScreen(store = twinStore, onClose = { showDigitalTwin = false })
+                }
+            }
+        }
+
         if (showHealth) {
             Dialog(onDismissRequest = { showHealth = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
                 Surface(modifier = Modifier.fillMaxSize(), shape = RoundedCornerShape(0.dp), color = Ink) {
