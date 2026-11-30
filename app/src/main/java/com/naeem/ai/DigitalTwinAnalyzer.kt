@@ -32,8 +32,10 @@ $assistantReply
 اگر نکته جدید و قابل اتکایی وجود ندارد، {"insights":[]} برگردان.
 """.trimIndent()
         val raw = client.send(baseUrl, model, apiKey, prompt)
-        val jsonText = raw.substringAfter("{", "").let { if (it.isBlank()) "" else "{$it" }
-        val root = JSONObject(jsonText)
+        val first = raw.indexOf('{')
+        val last = raw.lastIndexOf('}')
+        if (first < 0 || last <= first) return
+        val root = JSONObject(raw.substring(first, last + 1))
         val array = root.optJSONArray("insights") ?: return
         for (i in 0 until array.length()) {
             val item = array.optJSONObject(i) ?: continue
