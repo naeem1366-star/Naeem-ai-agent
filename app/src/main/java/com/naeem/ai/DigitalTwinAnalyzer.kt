@@ -10,7 +10,7 @@ class DigitalTwinAnalyzer(private val client: ChatClient) {
         userMessage: String,
         assistantReply: String,
         store: DigitalTwinStore
-    ) {
+    ): List<TwinInsight> {
         val existing = store.conversationContext()
         val prompt = """
 تو موتور استخراج شناخت پایدار برای یک دستیار شخصی هستی.
@@ -34,23 +34,23 @@ $assistantReply
         val raw = client.send(baseUrl, model, apiKey, prompt)
         val first = raw.indexOf('{')
         val last = raw.lastIndexOf('}')
-        if (first < 0 || last <= first) return
+        if (first < 0 || last <= first) return emptyList()
         val root = JSONObject(raw.substring(first, last + 1))
-        val array = root.optJSONArray("insights") ?: return
-        for (i in 0 until array.length()) {
-            val item = array.optJSONObject(i) ?: continue
+        val array = root.optJSONArray("insights") ?: return emptyList()
+        val existingTitles = store.insights().map { it.title.lowercase() }.toSet()
+        return (0 until array.length()).mapNotNull { i ->
+            val item = array.optJSONObject(i) ?: return@mapNotNull null
             val title = item.optString("title").trim()
             val detail = item.optString("detail").trim()
-            if (title.isBlank() || detail.isBlank()) continue
-            store.addInsight(
-                TwinInsight(
-                    title = title,
-                    detail = detail,
-                    category = item.optString("category", "برداشت"),
-                    confidence = item.optInt("confidence", 50).coerceIn(0, 100),
-                    source = item.optString("source", "برداشت از گفتگو")
-                )
+            val confidence = item.optInt("confidence", 50).coerceIn(0, 100)
+            if (title.isBlank() || detail.isBlank() || confidence < 65 || title.lowercase() in existingTitles) return@mapNotNull null
+            TwinInsight(
+                title = title,
+                detail = detail,
+                category = item.optString("category", "برداشت"),
+                confidence = confidence,
+                source = item.optString("source", "برداشت از گفتگو")
             )
-        }
+        }.take(3)
     }
 }
