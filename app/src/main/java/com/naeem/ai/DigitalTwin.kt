@@ -243,14 +243,6 @@ fun DigitalTwinScreen(store: DigitalTwinStore, onClose: () -> Unit) {
     var showEdit by remember { mutableStateOf(profile.name.isBlank()) }
     var showAll by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("شناخت تو به‌مرور و بر اساس گفتگوها تکمیل می‌شود.") }
-    val facePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if (uri != null) runCatching {
-            val path = store.saveFace(uri)
-            profile = profile.copy(facePath = path)
-            status = "عکس مرجع چهره روی همین گوشی ذخیره شد."
-        }.onFailure { status = it.message ?: "ذخیره عکس انجام نشد." }
-    }
-
     Column(Modifier.fillMaxSize().background(TwinBg)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             DnaGlyph(Modifier.size(34.dp), TwinMint)
@@ -271,14 +263,11 @@ fun DigitalTwinScreen(store: DigitalTwinStore, onClose: () -> Unit) {
                             Text("در حال تکامل", color = TwinMint, style = MaterialTheme.typography.labelSmall)
                         }
                         Spacer(Modifier.height(8.dp))
-                        DnaHologramAvatar(facePath = profile.facePath, modifier = Modifier.fillMaxWidth().height(300.dp))
+                        DnaAnimatedVisual(modifier = Modifier.fillMaxWidth().height(300.dp))
                         Text(profile.name.ifBlank { "هنوز در حال آشنایی…" }, color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                         Text(profile.style, color = TwinGold, style = MaterialTheme.typography.bodySmall)
                         Spacer(Modifier.height(10.dp))
-                        OutlinedButton(onClick = { facePicker.launch("image/*") }, shape = RoundedCornerShape(18.dp)) {
-                            Icon(Icons.Default.Face, null); Spacer(Modifier.width(7.dp)); Text(if (profile.facePath.isBlank()) "انتخاب عکس چهره" else "تغییر عکس مرجع")
-                        }
-                        Text("عکس فعلاً فقط مرجع محلی آواتار است؛ برای تبدیل آن به چهره سه‌بعدی باید سرویس ساخت آواتار جداگانه متصل شود.", color = TwinMuted, style = MaterialTheme.typography.labelSmall)
+                        Text("مارپیچ DNA نئونی؛ انیمیشن زنده‌ی هویت دیجیتال ایما", color = TwinMuted, style = MaterialTheme.typography.labelSmall)
                     }
                 }
             }
