@@ -79,18 +79,25 @@ Deno.serve(async (request: Request) => {
     return rows[0].role as string;
   };
 
-  // Free chat priority: Groq first, then GapGPT, then NetArz. Media routes keep their own model support.
+  // Free chat priority: Gemini -> Groq -> GapGPT -> NetArz.
+  // All provider credentials are read only from Supabase Edge Function secrets.
   const aiProviderConfigs = () => {
-    const groqKey = Deno.env.get("GROQ_API_KEY") || "";
-    const groqBase = (Deno.env.get("GROQ_BASE_URL") || "https://api.groq.com/openai/v1").replace(/\/+$/, "");
-    const gapKey = Deno.env.get("CHAT_SECONDARY_API_KEY") || Deno.env.get("CHAT_SECONDARY_APLIKEY") || "";
-    const gapBase = (Deno.env.get("CHAT_SECONDARY_BASE_URL") || "https://api.gapgpt.app/v1").replace(/\/+$/, "");
     const netarzKey = Deno.env.get("NETARZ_API_KEY") || Deno.env.get("CHAT_PRIMARY_API_KEY") || Deno.env.get("Netarz") || "";
     const netarzBase = (Deno.env.get("NETARZ_BASE_URL") || Deno.env.get("CHAT_PRIMARY_BASE_URL") || "https://netarz.ir/api/ai/v1").replace(/\/+$/, "");
+    const gapKey = Deno.env.get("CHAT_SECONDARY_API_KEY") || Deno.env.get("CHAT_SECONDARY_APLIKEY") || "";
+    const gapBase = (Deno.env.get("CHAT_SECONDARY_BASE_URL") || "https://api.gapgpt.app/v1").replace(/\/+$/, "");
     return [
       {
-        name: "Groq", key: groqKey, base: groqBase,
-        model: Deno.env.get("GROQ_CHAT_MODEL") || "llama-3.3-70b-versatile",
+        name: "Gemini", key: Deno.env.get("GEMINI_API_KEY") || "",
+        base: "https://generativelanguage.googleapis.com/v1beta",
+        model: Deno.env.get("GEMINI_CHAT_MODEL") || "gemini-3.8-flash",
+        visionModel: Deno.env.get("GEMINI_VISION_MODEL") || Deno.env.get("GEMINI_CHAT_MODEL") || "gemini-3.8-flash",
+        imageModel: "", speechModel: "", gemini: true,
+      },
+      {
+        name: "Groq", key: Deno.env.get("GROQ_API_KEY") || "",
+        base: "https://api.groq.com/openai/v1",
+        model: Deno.env.get("GROQ_CHAT_MODEL") || "openai/gpt-oss-120b",
         visionModel: Deno.env.get("GROQ_VISION_MODEL") || "",
         imageModel: "", speechModel: "",
       },
@@ -111,6 +118,83 @@ Deno.serve(async (request: Request) => {
     ].filter((provider) => provider.key && provider.base.startsWith("https://"));
   };
 
+  const geminiContentsFromMessages = (messages: any[]) => {
+    let systemText = "";
+    const contents: any[] = [];
+    for (const message of messages) {
+      const role = String(message?.role || "user");
+      const content = message?.content;
+      if (role === "system" || role === "developer") {
+        const text = typeof content === "string" ? content : JSON.stringify(content ?? "");
+        systemText += (systemText ? "\n\n" : "") + text;
+        continue;
+      }
+      const geminiRole = role === "assistant" ? "model" : "user";
+      const parts: any[] = [];
+      const addTextOrImage = (item: any) => {
+        if (typeof item === "string") { if (item) parts.push({ text: item }); return; }
+        if (!item || typeof item !== "object") return;
+        if (item.type === "text" && typeof item.text === "string") parts.push({ text: item.text });
+        if (item.type === "image_url") {
+          const imageUrl = typeof item.image_url === "string" ? item.image_url : item.image_url?.url;
+          if (typeof imageUrl === "string") {
+            const match = imageUrl.match(/^data:([^;,]+);base64,(.+)$/s);
+            if (match) parts.push({ inline_data: { mime_type: match[1], data: match[2] } });
+          }
+        }
+      };
+      if (typeof content === "string") addTextOrImage(content);
+      else if (Array.isArray(content)) content.forEach(addTextOrImage);
+      if (!parts.length) parts.push({ text: " " });
+      const previous = contents[contents.length - 1];
+      if (previous?.role === geminiRole) previous.parts.push(...parts);
+      else contents.push({ role: geminiRole, parts });
+    }
+    return { systemText, contents };
+  };
+
+  const callChatProvider = async (provider: any, payload: any, timeoutMs: number) => {
+    if (!provider.gemini) {
+      return await fetch(provider.base + "/chat/completions", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + provider.key, "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+    }
+    const converted = geminiContentsFromMessages(payload.messages || []);
+    const generationConfig: any = {
+      maxOutputTokens: Math.min(8192, Math.max(1, Number(payload.max_tokens) || 2048)),
+    };
+    if (typeof payload.temperature === "number") generationConfig.temperature = Math.min(1, Math.max(0, payload.temperature));
+    const geminiBody: any = { contents: converted.contents, generationConfig };
+    if (converted.systemText) geminiBody.systemInstruction = { parts: [{ text: converted.systemText }] };
+    const upstream = await fetch(provider.base + "/models/" + encodeURIComponent(payload.model || provider.model) + ":generateContent", {
+      method: "POST",
+      headers: { "x-goog-api-key": provider.key, "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify(geminiBody),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    const raw = await upstream.text();
+    if (!upstream.ok) return new Response(raw, { status: upstream.status, headers: { "Content-Type": "application/json" } });
+    let data: any = {};
+    try { data = JSON.parse(raw); } catch { return new Response(JSON.stringify({ error: { message: "Invalid Gemini JSON" } }), { status: 502 }); }
+    const text = (data?.candidates?.[0]?.content?.parts || []).map((part: any) => part.text || "").join("");
+    const usage = data?.usageMetadata || {};
+    const normalized = {
+      id: data.responseId || crypto.randomUUID(),
+      object: "chat.completion",
+      model: data.modelVersion || payload.model || provider.model,
+      choices: [{ index: 0, message: { role: "assistant", content: text }, finish_reason: data?.candidates?.[0]?.finishReason || "stop" }],
+      usage: {
+        prompt_tokens: Number(usage.promptTokenCount || 0),
+        completion_tokens: Number(usage.candidatesTokenCount || 0),
+        total_tokens: Number(usage.totalTokenCount || 0),
+      },
+    };
+    return new Response(JSON.stringify(normalized), { status: 200, headers: { "Content-Type": "application/json" } });
+  };
+
   const requestAiWithFallback = async (
     path: string,
     providers: ReturnType<typeof aiProviderConfigs>,
@@ -120,16 +204,19 @@ Deno.serve(async (request: Request) => {
     let lastFailure = "provider_unavailable";
     for (const provider of providers) {
       try {
-        const response = await fetch(provider.base + path, {
-          method: "POST",
-          headers: {
-            Authorization: "Bearer " + provider.key,
-            "Content-Type": "application/json",
-            Accept: "application/json",
-          },
-          body: JSON.stringify(payloadFor(provider)),
-          signal: AbortSignal.timeout(timeoutMs),
-        });
+        const providerPayload: any = payloadFor(provider);
+        const response = provider.gemini && path === "/chat/completions"
+          ? await callChatProvider(provider, providerPayload, timeoutMs)
+          : await fetch(provider.base + path, {
+              method: "POST",
+              headers: {
+                Authorization: "Bearer " + provider.key,
+                "Content-Type": "application/json",
+                Accept: "application/json",
+              },
+              body: JSON.stringify(providerPayload),
+              signal: AbortSignal.timeout(timeoutMs),
+            });
         if (response.ok) return { provider, response, raw: "" };
         const raw = await response.text();
         lastFailure = provider.name + "_http_" + response.status;
@@ -240,20 +327,102 @@ Deno.serve(async (request: Request) => {
 
     if (route === "/v1/ai/providers" && request.method === "GET") {
       const providers = aiProviderConfigs();
+      const gemini = providers.find((provider) => provider.name === "Gemini");
       const groq = providers.find((provider) => provider.name === "Groq");
       const gapgpt = providers.find((provider) => provider.name === "GapGPT");
       const netarz = providers.find((provider) => provider.name === "NetArz");
       return reply({
         chat: [
-          { id: "groq", configured: !!groq, role: "primary", model: groq?.model || null },
-          { id: "gapgpt", configured: !!gapgpt, role: "fallback", model: gapgpt?.model || null },
-          { id: "netarz", configured: !!netarz, role: "fallback", model: netarz?.model || null },
+          { id: "gemini", configured: !!gemini, role: "primary" },
+          { id: "groq", configured: !!groq, role: "fallback_1" },
+          { id: "gapgpt", configured: !!gapgpt, role: "fallback_2" },
+          { id: "netarz", configured: !!netarz, role: "fallback_3" },
         ],
         image: { primary: "GapGPT", fallback: "NetArz", configured: !!netarz || !!gapgpt },
-        vision: { primary: "GapGPT", fallback: "NetArz", configured: !!netarz || !!gapgpt },
+        vision: { primary: "Gemini", fallbacks: ["Groq", "GapGPT", "NetArz"], configured: !!gemini || !!groq || !!netarz || !!gapgpt },
         speech: { primary: "GapGPT", fallback: "NetArz", configured: !!netarz || !!gapgpt },
         webSearch: { configured: !!Deno.env.get("EMA_SEARCH_API_KEY"), provider: Deno.env.get("EMA_SEARCH_PROVIDER") || "brave" },
         memory: { available: true, storage: "account_scoped" },
+      });
+    }
+
+    if (route === "/v1/live/token" && request.method === "POST") {
+      const geminiKey = Deno.env.get("GEMINI_API_KEY") || "";
+      if (!geminiKey) return reply({ error: { code: "LIVE_NOT_CONFIGURED", message: "قابلیت EMA Live هنوز روی سرور تنظیم نشده است." } }, 503);
+
+      const claimResponse = await fetch(supabaseUrl + "/rest/v1/rpc/ema_consume_live_session", {
+        method: "POST",
+        headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey, "Content-Type": "application/json" },
+        body: JSON.stringify({ p_user_id: userId, p_daily_limit: 2 }),
+        signal: AbortSignal.timeout(12000),
+      }).catch((error) => { console.error("EMA Live quota check failed", error instanceof Error ? error.message : "network error"); return null; });
+      if (!claimResponse?.ok) return reply({ error: { code: "LIVE_QUOTA_UNAVAILABLE", message: "سرویس سهمیه مکالمه زنده آماده نیست." } }, 503);
+      const claimed = await claimResponse.json().catch(() => false);
+      if (claimed !== true) return reply({ error: { code: "LIVE_DAILY_LIMIT_REACHED", message: "سهمیه مکالمه زنده امروزت تمام شده؛ فردا دوباره می‌تونی استفاده کنی." }, daily_limit_minutes: 10, sessions_per_day: 2 }, 429);
+
+      const now = Date.now();
+      const iso = (ms: number) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z");
+      const liveModel = "gemini-3.8-live";
+      const tokenResponse = await fetch("https://generativelanguage.googleapis.com/v1alpha/authTokens", {
+        method: "POST",
+        headers: { "x-goog-api-key": geminiKey, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          config: {
+            uses: 1,
+            expireTime: iso(now + 7 * 60 * 1000),
+            newSessionExpireTime: iso(now + 60 * 1000),
+            liveConnectConstraints: {
+              model: "models/" + liveModel,
+              config: {
+                responseModalities: ["AUDIO"],
+                inputAudioTranscription: {},
+                outputAudioTranscription: {},
+                sessionResumption: {},
+                systemInstruction: {
+                  parts: [{ text: "تو دستیار صوتی فارسی EMA هستی. با فارسی طبیعی، روشن و کوتاه صحبت کن. لحن دوستانه و آرام داشته باش. پاسخ‌ها را منظم و دقیق بده؛ حدس را به‌عنوان واقعیت بیان نکن. اگر چیزی را نمی‌دانی، صادقانه بگو. از تکرار بی‌دلیل، حرف‌های طولانی و پاسخ‌های نمایشی پرهیز کن. اگر کاربر انگلیسی صحبت کرد، به همان زبان پاسخ بده." }]
+                }
+              }
+            }
+          }
+        }),
+        signal: AbortSignal.timeout(15000),
+      }).catch((error) => {
+        console.error("Gemini Live token request failed", error instanceof Error ? error.message : "network error");
+        return null;
+      });
+
+      if (!tokenResponse?.ok) {
+        await fetch(supabaseUrl + "/rest/v1/rpc/ema_refund_live_session", {
+          method: "POST",
+          headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey, "Content-Type": "application/json" },
+          body: JSON.stringify({ p_user_id: userId }),
+        }).catch(() => null);
+        const status = tokenResponse?.status || 502;
+        const providerError = tokenResponse ? await tokenResponse.text().catch(() => "") : "";
+        console.error("EMA Live token provider error", { status, detail: providerError.slice(0, 700) });
+        return reply({ error: { code: "LIVE_TOKEN_FAILED", message: "دریافت دسترسی مکالمه زنده از Gemini ناموفق بود؛ سهمیه این نوبت آزاد شد." } }, status >= 400 && status < 600 ? status : 502);
+      }
+
+      const tokenData = await tokenResponse.json().catch(() => ({}));
+      if (typeof tokenData?.name !== "string" || !tokenData.name.startsWith("auth_tokens/")) {
+        await fetch(supabaseUrl + "/rest/v1/rpc/ema_refund_live_session", {
+          method: "POST",
+          headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey, "Content-Type": "application/json" },
+          body: JSON.stringify({ p_user_id: userId }),
+        }).catch(() => null);
+        return reply({ error: { code: "LIVE_TOKEN_INVALID", message: "پاسخ احراز هویت Gemini معتبر نبود؛ سهمیه این نوبت آزاد شد." } }, 502);
+      }
+
+      const rows = await serviceFetch("ema_live_daily_usage?select=sessions_used,usage_date&user_id=eq." + userId + "&limit=1");
+      const used = Number(rows?.[0]?.sessions_used || 1);
+      return reply({
+        token: tokenData.name,
+        model: liveModel,
+        session_limit_seconds: 300,
+        daily_limit_seconds: 600,
+        sessions_used_today: used,
+        sessions_remaining_today: Math.max(0, 2 - used),
+        quota_date: rows?.[0]?.usage_date || new Date().toISOString().slice(0, 10),
       });
     }
 
@@ -310,7 +479,7 @@ Deno.serve(async (request: Request) => {
       }), 90000);
       if (!result.response) {
         console.error("EMA product vision providers unavailable", { reason: result.error });
-        return reply({ error: { code: "VISION_PROVIDER_UNAVAILABLE", message: "تشخیص تصویر با NetArz و مسیر پشتیبان موقتاً در دسترس نیست." } }, 503);
+        return reply({ error: { code: "VISION_PROVIDER_UNAVAILABLE", message: "تشخیص تصویر با Gemini و موتورهای پشتیبان موقتاً در دسترس نیست." } }, 503);
       }
       if (!result.response.ok) {
         console.error("EMA product vision provider rejected request", { provider: result.provider?.name, status: result.response.status, detail: result.raw.slice(0, 160) });
@@ -1105,7 +1274,7 @@ Deno.serve(async (request: Request) => {
       return reply({ error: { code: "NOT_FOUND", message: "مسیر پرداخت پیدا نشد." } }, 404);
     }
 
-    // Free chat: Groq is primary, GapGPT and NetArz are ordered fallbacks.
+    // Free chat priority is Gemini -> Groq -> GapGPT -> NetArz.
     if (request.method !== "POST" || !route.endsWith("/chat/completions")) return reply({ error: { code: "NOT_FOUND", message: "مسیر درخواست معتبر نیست." } }, 404);
     const raw = await request.text();
     if (new TextEncoder().encode(raw).length > 1_500_000) return reply({ error: { code: "REQUEST_TOO_LARGE", message: "حجم درخواست بیش از حد مجاز است." } }, 413);
@@ -1113,8 +1282,11 @@ Deno.serve(async (request: Request) => {
     try { body = JSON.parse(raw); } catch { return reply({ error: { code: "INVALID_JSON", message: "ساختار گفتگو معتبر نیست." } }, 400); }
     if (!Array.isArray(body?.messages) || body.messages.length < 1 || body.messages.length > 30) return reply({ error: { code: "INVALID_REQUEST", message: "ساختار گفتگو معتبر نیست." } }, 400);
 
-    const candidates = aiProviderConfigs().filter((provider) => provider.model);
-    if (!candidates.length) return reply({ error: { code: "FREE_CHAT_NOT_CONFIGURED", message: "کلید Groq، GapGPT یا NetArz روی سرور تنظیم نشده است." } }, 503);
+    const containsImage = JSON.stringify(body.messages).includes("data:image/");
+    const candidates = aiProviderConfigs().filter((provider) =>
+      provider.model && (!containsImage || !!provider.visionModel)
+    );
+    if (!candidates.length) return reply({ error: { code: "FREE_CHAT_NOT_CONFIGURED", message: "کلیدهای سرویس گفت‌وگو روی سرور تنظیم نشده‌اند." } }, 503);
 
     const quotaDate = new Date().toISOString().slice(0, 10);
     // Administrators must never be blocked by the end-user free-chat quota.
@@ -1146,11 +1318,14 @@ Deno.serve(async (request: Request) => {
       if (!response?.ok) console.error("EMA failed to refund free chat quota after provider error");
     };
 
-    const containsImage = JSON.stringify(body.messages).includes("data:image/");
     const payloadFor = (provider: typeof candidates[number]) => ({
-      model: containsImage && provider.visionModel
+      model: containsImage
         ? provider.visionModel
-        : provider.model,
+        : provider.name === "NetArz"
+          ? ((!String(body.model || "").trim() || ["default", "gpt-4o-mini"].includes(String(body.model).trim()))
+              ? provider.model
+              : String(body.model).trim())
+          : provider.model,
       messages: body.messages,
       stream: false,
       max_tokens: Math.min(4096, Math.max(1, Number(body.max_tokens) || 2400)),
@@ -1164,12 +1339,7 @@ Deno.serve(async (request: Request) => {
     for (const provider of candidates) {
       const providerPayload = payloadFor(provider);
       try {
-        const upstream = await fetch(provider.base + "/chat/completions", {
-          method: "POST",
-          headers: { Authorization: "Bearer " + provider.key, "Content-Type": "application/json", Accept: "application/json" },
-          body: JSON.stringify(providerPayload),
-          signal: AbortSignal.timeout(45000),
-        });
+        const upstream = await callChatProvider(provider, providerPayload, 45000);
         const providerText = await upstream.text();
         if (!upstream.ok) {
           const providerDetail = providerText.slice(0, 240);
@@ -1208,7 +1378,11 @@ Deno.serve(async (request: Request) => {
     if (!result) {
       await refundFreeQuota();
       console.error("All EMA chat providers failed", { reason: lastFailure });
-      return reply({ error: { code: "CHAT_PROVIDERS_UNAVAILABLE", message: "موتورهای گفت‌وگوی ایما موقتاً پاسخگو نیستند؛ سهمیه این درخواست آزاد شد." } }, 503);
+      const authFailure = /_http_(401|403)$/.test(lastFailure);
+      const publicMessage = authFailure
+        ? "کلید دسترسی یکی از موتورهای هوش مصنوعی معتبر نیست یا مجوز لازم را ندارد؛ تنظیم کلید در Supabase باید اصلاح شود. سهمیه این درخواست آزاد شد."
+        : "موتورهای هوش مصنوعی ایما موقتاً پاسخگو نیستند؛ سهمیه این درخواست آزاد شد.";
+      return reply({ error: { code: authFailure ? "CHAT_PROVIDER_AUTH_FAILED" : "CHAT_PROVIDERS_UNAVAILABLE", message: publicMessage } }, 503);
     }
     console.log("EMA free chat completed", { provider: usedProvider, model: usedModel, user_id: userId });
     return reply(result);
