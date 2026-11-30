@@ -142,7 +142,7 @@ fun FeatureHub(
     gatewayUrl: String = "",
     onClose:()->Unit,onFinance:()->Unit,onHealth:()->Unit,onGames:()->Unit,
     onDiscover:()->Unit,onMusic:()->Unit,onPodcast:()->Unit,onVideo:()->Unit,onMemory:()->Unit,onAlbum:()->Unit,
-    onSettings:()->Unit,onTravel:()->Unit,onSport:()->Unit,onMarkets:()->Unit,onWrapped:()->Unit,onJournal:()->Unit,onTrail:()->Unit,onSocial:()->Unit,
+    onSettings:()->Unit,onDigitalTwin:()->Unit = {},onTravel:()->Unit,onSport:()->Unit,onMarkets:()->Unit,onWrapped:()->Unit,onJournal:()->Unit,onTrail:()->Unit,onSocial:()->Unit,
     onNews:()->Unit,onMedication:()->Unit,onPlanner:()->Unit,onThinkRoom:()->Unit,onFuture:()->Unit,onProfessionalVideo:()->Unit,onPcControl:()->Unit = {},onWallet:()->Unit = {},onProductLens:()->Unit = {},onMusicCreation:()->Unit = onMusic,onFreeVideo:()->Unit = onVideo
 ){
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -179,6 +179,7 @@ fun FeatureHub(
         Entry("روایت هفته و ماه","گزارش عملکرد و روزنگار","جمع‌بندی فعالیت‌ها و اتفاق‌ها","گزارش هفت روز اخیر یا ماه جاری را ببین؛ اطلاعات ثبت‌شده در دفتر مالی و ورزش همراه با روایت‌های دسته‌بندی‌شده روزانه نمایش داده می‌شوند. گزارش فقط بر اساس داده‌های ذخیره‌شده است.","گزارش مالی، ورزشی و روزنگار گفتگو",Icons.Default.AutoAwesome,onWrapped,"گزارش هفتگی گزارش ماهانه روزنگار جمع‌بندی عملکرد"),
         Entry("روزنگار من","روایت روزهای من","اتفاق‌ها و ثبت‌های روزانه","هر چیزی که در گفت‌وگو ثبت می‌کنی یا به یکی از فضاهای تخصصی می‌سپاری، اینجا به ترتیب زمان قابل مرور است.","دفتر مستقل روزنگار",Icons.Default.EventNote,onJournal,"روزنگار ثبت روزانه رویداد اتفاقات خاطرات"),
         Entry("سلامت و تغذیه","بدن، تغذیه و مراقبت‌های روزانه","غذا، کالری، ثبت چرخه قاعدگی و داروها","وعده غذایی و مقدار آن را در گفتگو بگو؛ دستیار اطلاعات غذا را در دفتر سلامت ثبت می‌کند و برای غذای ناشناخته کالری را بدون حدس‌زدن نامشخص نگه می‌دارد. ثبت چرخه قاعدگی از همین داشبورد انجام می‌شود.","ثبت غذا از گفتگو: فعال؛ سایر قابلیت‌های سلامت در حال توسعه",Icons.Default.Favorite,onHealth,"سلامت تغذیه کالری غذا"),
+        Entry("DNA من","هویت دیجیتال و شناخت تو","پروفایل هوشمند، علایق و ترجیحات","شناخت‌های پایدار از گفته‌های خودت، با منبع و درجه اطمینان ثبت می‌شوند و فقط در پاسخ‌های مرتبط به کار می‌روند. اطلاعات حساس یا حدس‌های بی‌پایه ذخیره نمی‌شوند.","شناخت محلی روی همین گوشی",Icons.Default.Fingerprint,onDigitalTwin,"DNA دوقلوی دیجیتال هویت دیجیتال شناخت شخصیت علایق ترجیحات"),
         Entry("حافظه هوشمند","یادداشت‌های من","نکته‌ها و اطلاعات مهم","وقتی در گفتگو می‌گویی «این را یادت بماند»، مغز هوشمند نکته را آماده می‌کند، برای تأیید نشان می‌دهد و پس از اجازه‌ات ذخیره می‌کند تا در گفتگوهای بعدی به کار بیاید.","اتصال دستیار: فعال",Icons.Default.Bookmark,onMemory,"حافظه یادداشت"),
         Entry("آلبوم تصاویر","آرشیو آثار","تصاویر ساخته‌شده","در گفتگو تصویر را توصیف یا اصلاح کن؛ مغز هوشمند درخواست را برای ابزار تصویر آماده می‌کند. تصاویر ساخته‌شده در آلبوم نگهداری می‌شوند و مدیریت آرشیو از همین بخش است.","ابزار تصویر متصل؛ مدیریت آرشیو در همین بخش",Icons.Default.Collections,onAlbum,"آلبوم تصویر عکس"),
         Entry("بازی‌ها","چالش و سرگرمی","پانتومیم و تجربه‌های هوشمند آینده","در بازی‌های هوشمند، مغز گفتگو می‌تواند نقش را توضیح دهد، معما بسازد و روند بازی را هدایت کند. فعلاً پانتومیم فعال است و بازی‌های داستانی دیگر هنوز در حال توسعه‌اند.","بازی‌های متصل به AI: در حال توسعه",Icons.Default.SportsEsports,onGames,"بازی سرگرمی پانتومیم"),
@@ -210,6 +211,7 @@ fun FeatureHub(
         "روزنگار من" to "My journal", "روایت روزهای من" to "My daily stories",
         "سلامت و تغذیه" to "Health & nutrition", "بدن، تغذیه و مراقبت‌های روزانه" to "Body, nutrition & daily care",
         "حافظه هوشمند" to "Smart memory", "یادداشت‌های من" to "My saved notes",
+        "DNA من" to "My DNA", "هویت دیجیتال و شناخت تو" to "Digital identity & personal knowledge",
         "آلبوم تصاویر" to "Image album", "آرشیو آثار" to "Created images",
         "بازی‌ها" to "Games", "چالش و سرگرمی" to "Challenges & fun",
         "سینما" to "Cinema", "فیلم و پوستر" to "Movies & posters",
