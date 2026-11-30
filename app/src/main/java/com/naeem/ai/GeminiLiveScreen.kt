@@ -82,7 +82,7 @@ private class GeminiLiveClient(private val context: Context) {
             val json = JSONObject(raw)
             GeminiLiveGrant(
                 token = json.getString("token"),
-                model = json.optString("model", "gemini-3.1-flash-live-preview"),
+                model = json.optString("model", "gemini-3.8-live"),
                 sessionLimitSeconds = json.optInt("session_limit_seconds", 300).coerceIn(30, 300),
                 sessionsRemainingToday = json.optInt("sessions_remaining_today", 0).coerceIn(0, 2)
             )
@@ -98,7 +98,7 @@ private class GeminiLiveClient(private val context: Context) {
         onFinished: () -> Unit
     ) {
         val encoded = URLEncoder.encode(token, "UTF-8")
-        val url = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1alpha.GenerativeService.BidiGenerateContentConstrained?access_token=$encoded"
+        val url = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained?access_token=$encoded"
         val request = Request.Builder().url(url).build()
         socket = http.newWebSocket(request, object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
@@ -142,7 +142,7 @@ private class GeminiLiveClient(private val context: Context) {
 
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
                 ready = false
-                onFailure("اتصال صوتی قطع شد: " + (t.message ?: "خطای شبکه"))
+                onFailure("اتصال صوتی قطع شد" + (response?.let { " (HTTP ${it.code})" } ?: "") + ": " + (t.message ?: "خطای شبکه"))
                 stopAudio()
                 onFinished()
             }
