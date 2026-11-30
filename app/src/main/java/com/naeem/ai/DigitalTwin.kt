@@ -129,9 +129,20 @@ class DigitalTwinStore(context: Context) {
         prefs.edit().putString("insights", a.toString()).apply()
     }
 
-    fun conversationContext(): String {
+    fun conversationContext(query: String = ""): String {
         val p = profile()
-        val facts = insights().take(35)
+        val allFacts = insights()
+        val tokens = query.lowercase().replace('ي', 'ی').replace('ك', 'ک')
+            .split(Regex("[^\\p{L}\\p{N}]+")).filter { it.length >= 3 }.toSet()
+        val facts = allFacts.sortedWith(
+            compareByDescending<TwinInsight> { fact ->
+                val searchable = "${fact.title} ${fact.detail} ${fact.category}".lowercase()
+                    .replace('ي', 'ی').replace('ك', 'ک')
+                val matches = tokens.count { searchable.contains(it) }
+                val preferenceBoost = if (fact.category.contains("ترجیح") || fact.category.contains("سبک")) 12 else 0
+                matches * 100 + preferenceBoost + fact.confidence / 5
+            }.thenByDescending { it.createdAt }
+        ).take(if (tokens.isEmpty()) 35 else 24)
         val profileText = listOf(
             "نام: ${p.name}", "سن: ${p.age}", "قد: ${p.heightCm} سانتی‌متر",
             "وزن: ${p.weightKg} کیلوگرم", "جنسیت: ${p.sex}", "فعالیت: ${p.activity}",
@@ -140,20 +151,16 @@ class DigitalTwinStore(context: Context) {
         ).filter { it.substringAfter(": ").isNotBlank() }
         if (profileText.isEmpty() && facts.isEmpty()) return ""
         return buildString {
-            append("\n\n[حافظه پایدار و تأییدشده/برداشت‌شده از کاربر]")
-            profileText.forEach { append("\n- ").append(it) }
-            facts.forEach { append("\n- [").append(it.category).append(" | اطمینان ")
-                .append(it.confidence).append("% | منبع: ").append(it.source).append("] ")
+            append("\\n\\n[DNA و شناخت پایدار کاربر — برای شخصی‌سازی واقعی پاسخ]")
+            profileText.forEach { append("\\n- ").append(it) }
+            facts.forEach { append("\\n- [").append(it.category).append(" | اطمینان ")
+                .append(it.confidence).append("% | ").append(it.source).append("] ")
                 .append(it.title).append(": ").append(it.detail) }
-            append("\nاز این اطلاعات فقط در صورت مرتبط بودن استفاده کن. برداشت‌های کم‌اطمینان را حقیقت قطعی فرض نکن.")
+            append("\\nاین شناخت را در تصمیم‌ها، مثال‌ها، پیشنهادها و لحن پاسخ واقعاً به کار ببر؛ آن را بی‌دلیل تکرار نکن. برداشت کم‌اطمینان را قطعی فرض نکن و اگر گفته تازه و صریح کاربر با شناخت قبلی تعارض دارد، گفته تازه را مقدم بدان.")
         }
     }
 
-    fun shouldAnalyze(): Boolean {
-        val count = prefs.getInt("exchange_count", 0) + 1
-        prefs.edit().putInt("exchange_count", count).apply()
-        return count % 3 == 0
-    }
+    fun shouldAnalyze(): Boolean = true
 
     fun lastAnalysisDay(): String = prefs.getString("last_analysis_day", "").orEmpty()
     fun markAnalysisDay(day: String) { prefs.edit().putString("last_analysis_day", day).apply() }
