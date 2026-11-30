@@ -20,6 +20,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -29,76 +30,69 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 @Composable
-fun DnaHologramAvatar(facePath: String, modifier: Modifier = Modifier) {
-    val bitmap = remember(facePath) { if (facePath.isNotBlank()) runCatching { BitmapFactory.decodeFile(facePath)?.asImageBitmap() }.getOrNull() else null }
-    val motion = rememberInfiniteTransition(label = "dna_hologram")
-    val drift by motion.animateFloat(-2.5f, 2.5f, infiniteRepeatable(tween(3200, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "drift")
-    val pulse by motion.animateFloat(0.35f, 0.9f, infiniteRepeatable(tween(1900), RepeatMode.Reverse), label = "pulse")
-    var rotationY by remember { mutableFloatStateOf(0f) }
-    var rotationX by remember { mutableFloatStateOf(0f) }
-    var zoom by remember { mutableFloatStateOf(1f) }
-    Box(
-        modifier
-            .pointerInput(Unit) {
-                detectTransformGestures { _, pan, zoomChange, _ ->
-                    rotationY = (rotationY + pan.x * 0.42f).coerceIn(-65f, 65f)
-                    rotationX = (rotationX - pan.y * 0.28f).coerceIn(-28f, 28f)
-                    zoom = (zoom * zoomChange).coerceIn(0.72f, 1.65f)
+fun DnaAnimatedVisual(modifier: Modifier = Modifier) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var movie by remember { mutableStateOf<android.graphics.Movie?>(null) }
+    var loading by remember { mutableStateOf(true) }
+    var failed by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        val loaded = runCatching {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                val file = java.io.File(context.cacheDir, "ema_digital_dna_neon_green.gif")
+                if (!file.exists() || file.length() == 0L) {
+                    java.net.URL("https://d2ol7oe51mr4n9.cloudfront.net/user_3LJBYNPO9aE8CSFfEtbq4j6U6fY/4c548dc0-d2a6-4d91-9043-cc40dfdeb4bd.gif")
+                        .openStream().use { input -> file.outputStream().use { output -> input.copyTo(output) } }
+                }
+                file.inputStream().use { android.graphics.Movie.decodeStream(it) }
+            }
+        }.getOrNull()
+        movie = loaded
+        failed = loaded == null
+        loading = false
+    }
+    var frameNanos by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(movie) {
+        if (movie != null) {
+            while (true) androidx.compose.runtime.withFrameNanos { frameNanos = it }
+        }
+    }
+    Box(modifier, contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val current = movie
+            if (current != null && current.width() > 0 && current.height() > 0) {
+                val duration = current.duration().coerceAtLeast(1)
+                current.setTime(((frameNanos / 1_000_000L) % duration).toInt())
+                val scale = minOf(size.width / current.width().toFloat(), size.height / current.height().toFloat())
+                val left = (size.width - current.width() * scale) / 2f
+                val top = (size.height - current.height() * scale) / 2f
+                val canvas = drawContext.canvas.nativeCanvas
+                val save = canvas.save()
+                canvas.translate(left, top)
+                canvas.scale(scale, scale)
+                current.draw(canvas, 0f, 0f, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.FILTER_BITMAP_FLAG))
+                canvas.restoreToCount(save)
+            } else {
+                val center = Offset(size.width / 2f, size.height / 2f)
+                drawCircle(Brush.radialGradient(listOf(Color(0x5538FF70), Color.Transparent)), size.minDimension * .46f, center)
+                for (i in 0..5) {
+                    val y = size.height * (.18f + i * .12f)
+                    val x = center.x + sin(i * PI / 2.5).toFloat() * size.width * .19f
+                    drawCircle(Color(0xFF39FF75).copy(alpha = .8f), 5.dp.toPx(), Offset(x, y))
+                    if (i > 0) {
+                        val py = size.height * (.18f + (i - 1) * .12f)
+                        val px = center.x + sin((i - 1) * PI / 2.5).toFloat() * size.width * .19f
+                        drawLine(Color(0xFF39FF75).copy(alpha = .65f), Offset(px, py), Offset(x, y), 3.dp.toPx(), cap = StrokeCap.Round)
+                    }
                 }
             }
-            .graphicsLayer {
-                this.rotationY = rotationY
-                this.rotationX = rotationX
-                scaleX = zoom
-                scaleY = zoom
-                cameraDistance = 14f * density
-            },
-        contentAlignment = Alignment.Center
-    ) {
-        Canvas(Modifier.fillMaxSize()) {
-            val cx = size.width / 2f
-            val h = size.height
-            val cyan = Color(0xFF5CE7F2)
-            val violet = Color(0xFF9B8CFF)
-            drawCircle(Brush.radialGradient(listOf(cyan.copy(alpha = .23f * pulse), Color.Transparent)), size.minDimension * .47f, Offset(cx, h * .49f))
-            drawOval(Color(0x553DE7F2), Offset(cx - 76.dp.toPx(), h * .90f), Size(152.dp.toPx(), 15.dp.toPx()))
-            val head = Offset(cx + drift.dp.toPx() * .25f, h * .145f)
-            drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = .96f), cyan.copy(alpha = .76f), violet.copy(alpha = .42f))), 23.dp.toPx(), head)
-            val torso = Path().apply {
-                moveTo(cx - 22.dp.toPx(), h * .29f)
-                cubicTo(cx - 47.dp.toPx(), h * .34f, cx - 40.dp.toPx(), h * .52f, cx - 31.dp.toPx(), h * .63f)
-                lineTo(cx - 24.dp.toPx(), h * .72f); lineTo(cx + 24.dp.toPx(), h * .72f)
-                lineTo(cx + 31.dp.toPx(), h * .63f)
-                cubicTo(cx + 40.dp.toPx(), h * .52f, cx + 47.dp.toPx(), h * .34f, cx + 22.dp.toPx(), h * .29f)
-                close()
-            }
-            drawPath(torso, Brush.verticalGradient(listOf(cyan.copy(alpha = .34f), violet.copy(alpha = .16f), cyan.copy(alpha = .25f))))
-            drawPath(torso, cyan.copy(alpha = .84f), style = androidx.compose.ui.graphics.drawscope.Stroke(1.8.dp.toPx()))
-            val leftArm = Path().apply { moveTo(cx - 25.dp.toPx(), h * .35f); cubicTo(cx - 50.dp.toPx(), h * .38f, cx - 58.dp.toPx(), h * .51f, cx - 72.dp.toPx(), h * .59f) }
-            val rightArm = Path().apply { moveTo(cx + 25.dp.toPx(), h * .35f); cubicTo(cx + 50.dp.toPx(), h * .38f, cx + 58.dp.toPx(), h * .51f, cx + 72.dp.toPx(), h * .59f) }
-            drawPath(leftArm, cyan.copy(alpha = .82f), style = androidx.compose.ui.graphics.drawscope.Stroke(8.dp.toPx(), cap = StrokeCap.Round))
-            drawPath(rightArm, cyan.copy(alpha = .82f), style = androidx.compose.ui.graphics.drawscope.Stroke(8.dp.toPx(), cap = StrokeCap.Round))
-            drawLine(violet.copy(alpha = .88f), Offset(cx - 13.dp.toPx(), h * .70f), Offset(cx - 22.dp.toPx(), h * .90f), 12.dp.toPx(), cap = StrokeCap.Round)
-            drawLine(cyan.copy(alpha = .88f), Offset(cx + 13.dp.toPx(), h * .70f), Offset(cx + 22.dp.toPx(), h * .90f), 12.dp.toPx(), cap = StrokeCap.Round)
-            var previousA: Offset? = null; var previousB: Offset? = null
-            for (i in 0..30) {
-                val t = i / 30f; val y = h * (.30f + t * .39f); val wave = sin(t * PI * 5).toFloat() * 8.dp.toPx()
-                val a = Offset(cx + wave, y); val b = Offset(cx - wave, y)
-                previousA?.let { drawLine(Color(0xFFBDFBFF), it, a, 2.2.dp.toPx(), cap = StrokeCap.Round) }
-                previousB?.let { drawLine(violet.copy(alpha = .92f), it, b, 2.dp.toPx(), cap = StrokeCap.Round) }
-                if (i % 3 == 0) drawLine(cyan.copy(alpha = .86f), a, b, 1.2.dp.toPx())
-                drawCircle(Color.White.copy(alpha = .86f), 1.6.dp.toPx(), a); drawCircle(violet, 1.5.dp.toPx(), b)
-                previousA = a; previousB = b
-            }
-            for (i in 0..17) { val y = h * (.26f + i * .037f); drawLine(cyan.copy(alpha = .045f * pulse), Offset(cx - 80.dp.toPx(), y), Offset(cx + 80.dp.toPx(), y), 1.dp.toPx()) }
         }
-        Box(Modifier.align(Alignment.TopCenter).padding(top = 22.dp).size(58.dp).clip(CircleShape)
-            .background(Brush.radialGradient(listOf(Color(0xFFD8FFFF), Color(0xFF287C91))))
-            .border(1.5.dp, Color(0xFFB6FBFF), CircleShape), contentAlignment = Alignment.Center) {
-            if (bitmap != null) Image(bitmap, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-            else Text("DNA", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        if (loading) {
+            Text("در حال بارگذاری DNA سه‌بعدی…", color = Color(0xFF8CFFA9), fontSize = 11.sp,
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 5.dp))
+        } else if (failed) {
+            Text("برای نمایش انیمیشن، اتصال اینترنت لازم است", color = Color(0xFF8CFFA9), fontSize = 10.sp,
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 5.dp))
         }
-        Text("DIGITAL SELF  •  LIVE DNA", color = Color(0xFF8DECF2), fontSize = 10.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 2.dp))
     }
 }
 
