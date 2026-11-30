@@ -39,7 +39,7 @@ class DailyJournalStore(context: Context) {
             array.put(JSONObject().put("id", row.id).put("timestamp", row.timestamp)
                 .put("category", row.category).put("title", row.title).put("detail", row.detail))
         }
-        prefs.edit().putString("entries", array.toString()).apply()
+        check(prefs.edit().putString("entries", array.toString()).commit()) { "ذخیره روزنگار انجام نشد." }
         return item
     }
 
