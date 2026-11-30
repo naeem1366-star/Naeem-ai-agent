@@ -1023,16 +1023,29 @@ fun NaeemApp(
             }
         }
     }
-    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             scope.launch {
                 try {
+                    // OpenDocument grants a stable read permission from Android's system picker,
+                    // unlike some OEM GetContent gallery implementations.
+                    runCatching {
+                        context.contentResolver.takePersistableUriPermission(
+                            uri,
+                            android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                        )
+                    }
                     val source = withContext(Dispatchers.IO) { decodeSampledImage(context, uri, 1600) }
                         ?: throw IllegalStateException("خواندن تصویر انتخاب‌شده ممکن نشد.")
+                    if (source.width <= 0 || source.height <= 0) {
+                        throw IllegalStateException("فایل انتخاب‌شده تصویر معتبر نیست.")
+                    }
                     val scale = minOf(1f, 1280f / maxOf(source.width, source.height).toFloat())
-                    val resized = if (scale < 1f) Bitmap.createScaledBitmap(source, (source.width * scale).toInt(), (source.height * scale).toInt(), true) else source
+                    val resized = if (scale < 1f) Bitmap.createScaledBitmap(source, (source.width * scale).toInt().coerceAtLeast(1), (source.height * scale).toInt().coerceAtLeast(1), true) else source
                     val output = ByteArrayOutputStream()
-                    resized.compress(Bitmap.CompressFormat.JPEG, 82, output)
+                    if (!resized.compress(Bitmap.CompressFormat.JPEG, 82, output)) {
+                        throw IllegalStateException("آماده‌سازی تصویر ناموفق بود.")
+                    }
                     selectedImageBase64 = Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP)
                     selectedImage = resized.asImageBitmap()
                     imageMode = false
@@ -1654,7 +1667,7 @@ fun NaeemApp(
                                 }
                             }
                             IconButton(
-                                onClick = { imagePicker.launch("image/*") },
+                                onClick = { imagePicker.launch(arrayOf("image/*")) },
                                 enabled = !busy,
                                 modifier = Modifier.size(32.dp)
                              ) { Icon(Icons.Default.Image, contentDescription = "افزودن تصویر", tint = Gold, modifier = Modifier.size(20.dp)) }
