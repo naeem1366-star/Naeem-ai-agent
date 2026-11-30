@@ -292,9 +292,10 @@ fun DailyPulseScreen(onClose: () -> Unit, onSaved: (DailyPulseEntry) -> Unit = {
                         onSaved(entry)
                         DailyPulseReminder.scheduleNext(context, "evening")
                     }
-                }, modifier = Modifier.fillMaxWidth().height(54.dp), colors = ButtonDefaults.buttonColors(containerColor = DnaMint, contentColor = Color(0xFF062018)), shape = RoundedCornerShape(18.dp)) {
+                }, enabled = exercise != null || meals != null || rhythm != null || work.isNotBlank() || outdoors != null || social != null || rest != null || mood != null || satisfaction != null || art != null || music.isNotBlank() || note.isNotBlank(),
+                    modifier = Modifier.fillMaxWidth().height(54.dp), colors = ButtonDefaults.buttonColors(containerColor = DnaMint, contentColor = Color(0xFF062018)), shape = RoundedCornerShape(18.dp)) {
                     Icon(Icons.Default.Fingerprint, null); Spacer(Modifier.width(8.dp))
-                    Text(if (old != null) "به‌روزرسانی ثبت امروز" else "ثبت در DNA من", fontWeight = FontWeight.Bold)
+                    Text(if (old != null) "به‌روزرسانی ثبت این روز" else "ثبت در DNA من", fontWeight = FontWeight.Bold)
                 }
                 if (saved || old != null) Text("✓ اطلاعات روی همین دستگاه ذخیره شد و به پرونده نبض روزانه اضافه شد.", color = DnaMint, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
                 Text("پاسخ‌های خالی، دادهٔ ثبت‌نشده محسوب می‌شوند؛ نه امتیاز صفر.", color = DnaMuted, fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp))
