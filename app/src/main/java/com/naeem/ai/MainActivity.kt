@@ -1200,67 +1200,47 @@ fun NaeemApp(
             }
         }
         return when (val resolution = PersianAssistantIntentResolver.resolve(question, TravelStore(context).load())) {
-            is AssistantIntentResolution.Ready -> if (resolution.action.operation == "add_notebook_note") {
-                runCatching {
-                    val saved = dataStore.addNotebookNote(resolution.action.parameters["note"].orEmpty())
-                    showPlanner = true
-                    val dateLabel = java.text.SimpleDateFormat("yyyy/MM/dd", java.util.Locale("fa", "IR")).format(java.util.Date(saved.createdAt))
-                    "یادداشت با موفقیت در نوت‌بوک ذخیره شد.\\nعنوان: ${saved.title}\\nتاریخ: $dateLabel\\nکد: ${saved.code}"
-                }.getOrElse { error ->
-                    "یادداشت ذخیره نشد: ${error.message ?: "خطای نامشخص"}"
-                }
-            } else when (val routed = assistantRouter.route(resolution.action)) {
-                is ActionRouteResult.Completed -> {
-                    ledgerEntries = ledgerStore.entries()
-                    memories = dataStore.memories()
-                    when (resolution.action.module) {
-                        AssistantModule.FINANCE -> showFinance = true
-                        AssistantModule.SPORTS -> showSports = true
-                        AssistantModule.HEALTH -> showHealth = true
-                        AssistantModule.TRAVEL -> showTravel = true
-                        else -> Unit
-                    }
-                    if (resolution.action.access == ActionAccess.WRITE && routed.result.success)
-                        mirrorSuccessfulWrite(resolution.action.module, resolution.action.operation)
-                    routed.result.message
-                }
-                is ActionRouteResult.ConfirmationRequired -> {
-                    pendingAssistantAction = routed.action
-                    pendingJournalDetail = question
-                    assistantActionPreview(routed.action)
-                }
-                is ActionRouteResult.ClarificationRequired -> routed.question
-                is ActionRouteResult.Rejected -> routed.reason
-                is ActionRouteResult.Failed -> routed.reason
-            }
             AssistantIntentResolution.NoMatch -> {
                 val captured = if (question.contains("روزنگار") || question.contains("گزارش روزانه")) emptyList() else journal.captureNarrative(question)
                 if (captured.isEmpty()) null else "روایتت در روزنگار ثبت شد (${captured.size} مورد)."
             }
             is AssistantIntentResolution.Clarify -> resolution.question
-            is AssistantIntentResolution.Ready -> when (val routed = assistantRouter.route(resolution.action)) {
-                is ActionRouteResult.Completed -> {
-                    ledgerEntries = ledgerStore.entries()
-                    memories = dataStore.memories()
-                    when (resolution.action.module) {
-                        AssistantModule.FINANCE -> showFinance = true
-                        AssistantModule.SPORTS -> showSports = true
-                        AssistantModule.HEALTH -> showHealth = true
-                        AssistantModule.TRAVEL -> showTravel = true
-                        else -> Unit
+            is AssistantIntentResolution.Ready -> {
+                if (resolution.action.operation == "add_notebook_note") {
+                    runCatching {
+                        val saved = dataStore.addNotebookNote(resolution.action.parameters["note"].orEmpty())
+                        showPlanner = true
+                        val dateLabel = java.text.SimpleDateFormat("yyyy/MM/dd", java.util.Locale("fa", "IR")).format(java.util.Date(saved.createdAt))
+                        "یادداشت با موفقیت در نوت‌بوک ذخیره شد.\nعنوان: ${saved.title}\nتاریخ: $dateLabel\nکد: ${saved.code}"
+                    }.getOrElse { error ->
+                        "یادداشت ذخیره نشد: ${error.message ?: "خطای نامشخص"}"
                     }
-                    if (resolution.action.access == ActionAccess.WRITE && routed.result.success)
-                        mirrorSuccessfulWrite(resolution.action.module, resolution.action.operation)
-                    routed.result.message
+                } else {
+                    when (val routed = assistantRouter.route(resolution.action)) {
+                        is ActionRouteResult.Completed -> {
+                            ledgerEntries = ledgerStore.entries()
+                            memories = dataStore.memories()
+                            when (resolution.action.module) {
+                                AssistantModule.FINANCE -> showFinance = true
+                                AssistantModule.SPORTS -> showSports = true
+                                AssistantModule.HEALTH -> showHealth = true
+                                AssistantModule.TRAVEL -> showTravel = true
+                                else -> Unit
+                            }
+                            if (resolution.action.access == ActionAccess.WRITE && routed.result.success)
+                                mirrorSuccessfulWrite(resolution.action.module, resolution.action.operation)
+                            routed.result.message
+                        }
+                        is ActionRouteResult.ConfirmationRequired -> {
+                            pendingAssistantAction = routed.action
+                            pendingJournalDetail = question
+                            assistantActionPreview(routed.action)
+                        }
+                        is ActionRouteResult.ClarificationRequired -> routed.question
+                        is ActionRouteResult.Rejected -> routed.reason
+                        is ActionRouteResult.Failed -> routed.reason
+                    }
                 }
-                is ActionRouteResult.ConfirmationRequired -> {
-                    pendingAssistantAction = routed.action
-                    pendingJournalDetail = question
-                    assistantActionPreview(routed.action)
-                }
-                is ActionRouteResult.ClarificationRequired -> routed.question
-                is ActionRouteResult.Rejected -> routed.reason
-                is ActionRouteResult.Failed -> routed.reason
             }
         }
     }
