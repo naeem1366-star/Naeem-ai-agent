@@ -860,6 +860,7 @@ fun NaeemApp(
     var showMarkets by remember { mutableStateOf(false) }
     var showWrapped by remember { mutableStateOf(false) }
     var showMemory by remember { mutableStateOf(false) }
+    var showGeminiLive by remember { mutableStateOf(false) }
     var showDigitalTwin by remember { mutableStateOf(false) }
     var showDailyPulse by remember { mutableStateOf(false) }
     var showAlbum by remember { mutableStateOf(false) }
@@ -1539,6 +1540,9 @@ fun NaeemApp(
                         NavigationDrawerItem(label = { Text(appText("فضاهای من و ابزارها", isEnglish)) }, selected = false,
                             icon = { Icon(Icons.Default.Apps, contentDescription = null) },
                             onClick = { scope.launch { drawerState.close(); showHub = true } })
+                        NavigationDrawerItem(label = { Text(if (isEnglish) "IMA Live" else "ایما لایو") }, selected = false,
+                            icon = { Icon(Icons.Default.HeadsetMic, contentDescription = null, tint = Color(0xFF55E6A5)) },
+                            onClick = { scope.launch { drawerState.close(); showGeminiLive = true } })
                         NavigationDrawerItem(label = { Text(appText("شبکه اجتماعی ایما", isEnglish)) }, selected = false,
                             icon = { Icon(Icons.Default.Groups, contentDescription = null) },
                             onClick = { scope.launch { drawerState.close(); showEmaSocial = true } })
@@ -1591,6 +1595,9 @@ fun NaeemApp(
                         }
                     },
                     actions = {
+                        IconButton(onClick = { showGeminiLive = true }) {
+                            Icon(Icons.Default.HeadsetMic, contentDescription = if (isEnglish) "IMA Live" else "ایما لایو", tint = Color(0xFF55E6A5))
+                        }
                         IconButton(onClick = { showDigitalTwin = true }) {
                             Icon(Icons.Default.Fingerprint, contentDescription = if (isEnglish) "My Digital DNA" else "DNA من", tint = Color(0xFF55E6A5))
                         }
@@ -2295,6 +2302,18 @@ fun NaeemApp(
             Dialog(onDismissRequest = { showDigitalTwin = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
                 Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF101116)) {
                     DigitalTwinScreen(store = twinStore, onClose = { showDigitalTwin = false })
+                }
+            }
+        }
+
+        if (showGeminiLive) {
+            Dialog(onDismissRequest = { showGeminiLive = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF07131C)) {
+                    GeminiLiveScreen(
+                        gatewayUrl = BuildConfig.CHAT_GATEWAY_URL,
+                        accessTokenProvider = chatAccessTokenProvider,
+                        onClose = { showGeminiLive = false }
+                    )
                 }
             }
         }

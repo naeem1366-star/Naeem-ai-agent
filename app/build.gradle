@@ -7,7 +7,19 @@ plugins {
 
 def chatGatewayUrl = 'https://ifloyzpvgjgmneqgcggu.supabase.co/functions/v1/smooth-service'
 
+def stableDebugKeystore = System.getenv('EMA_DEBUG_KEYSTORE')
+
 android {
+    signingConfigs {
+        stableDebug {
+            if (stableDebugKeystore) {
+                storeFile file(stableDebugKeystore)
+                storePassword System.getenv('EMA_DEBUG_KEYSTORE_PASSWORD') ?: 'android'
+                keyAlias System.getenv('EMA_DEBUG_KEY_ALIAS') ?: 'androiddebugkey'
+                keyPassword System.getenv('EMA_DEBUG_KEY_PASSWORD') ?: 'android'
+            }
+        }
+    }
     namespace 'com.naeem.ai'
     compileSdk 35
 
@@ -15,9 +27,15 @@ android {
         applicationId 'com.naeem.ai'
         minSdk 26
         targetSdk 35
-        versionCode 40
-        versionName '2.0.0-alpha37'
+        versionCode 41
+        versionName '2.0.0-alpha38'
         buildConfigField 'String', 'CHAT_GATEWAY_URL', '"' + chatGatewayUrl.replace('\\', '\\\\').replace('"', '\\"') + '"'
+    }
+
+    buildTypes {
+        debug {
+            if (stableDebugKeystore) signingConfig signingConfigs.stableDebug
+        }
     }
 
     buildFeatures {
