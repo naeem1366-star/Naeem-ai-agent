@@ -352,6 +352,33 @@ fun DigitalTwinScreen(store: DigitalTwinStore, onClose: () -> Unit) {
     }
 }
 
+
+@Composable
+private fun DnaGlyph(modifier: Modifier = Modifier, color: Color = TwinMint) {
+    Canvas(modifier) {
+        val mid = size.width / 2f
+        val top = size.height * 0.08f
+        val bottom = size.height * 0.92f
+        val steps = 12
+        var leftPrevious: Offset? = null
+        var rightPrevious: Offset? = null
+        for (i in 0..steps) {
+            val t = i.toFloat() / steps
+            val y = top + (bottom - top) * t
+            val wave = kotlin.math.sin(t * Math.PI * 2.0).toFloat() * size.width * 0.25f
+            val left = Offset(mid - wave, y)
+            val right = Offset(mid + wave, y)
+            leftPrevious?.let { drawLine(color.copy(alpha = 0.9f), it, left, strokeWidth = size.width * 0.075f) }
+            rightPrevious?.let { drawLine(color.copy(alpha = 0.55f), it, right, strokeWidth = size.width * 0.075f) }
+            if (i % 2 == 0) drawLine(color.copy(alpha = 0.45f), left, right, strokeWidth = size.width * 0.045f)
+            drawCircle(color, radius = size.width * 0.055f, center = left)
+            drawCircle(color.copy(alpha = 0.75f), radius = size.width * 0.055f, center = right)
+            leftPrevious = left
+            rightPrevious = right
+        }
+    }
+}
+
 @Composable
 private fun TwinAvatar(facePath: String, modifier: Modifier = Modifier) {
     val bitmap = remember(facePath) { if (facePath.isNotBlank()) runCatching { BitmapFactory.decodeFile(facePath)?.asImageBitmap() }.getOrNull() else null }
