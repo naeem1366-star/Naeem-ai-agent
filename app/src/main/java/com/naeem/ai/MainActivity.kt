@@ -360,7 +360,8 @@ fun NaeemApp(store: SecureConfigStore) {
                         return@launch
                     }
                     val savedNotes = memories.takeIf { it.isNotEmpty() }?.joinToString("\n") { "- $it" }?.let { "\n\nیادداشت‌های صریح کاربر:\n$it" }.orEmpty()
-                    val memoryContext = savedNotes + twinStore.conversationContext()
+                    val recentConversation = messages.takeLast(24).joinToString("\n") { if (it.fromUser) "کاربر: ${it.text}" else "دستیار: ${it.text}" }
+                    val memoryContext = savedNotes + twinStore.conversationContext() + if (recentConversation.isBlank()) "" else "\n\nبخش اخیر گفتگو برای حفظ پیوستگی:\n" + recentConversation
                     val answer = if (searchMode) {
                         val findings = deepSearchClient.search(finalQuestion, 8)
                         val sourceText = findings.mapIndexed { index, item -> "[$index] ${item.title}\n${item.snippet}\nURL: ${item.url}" }.joinToString("\n\n")
