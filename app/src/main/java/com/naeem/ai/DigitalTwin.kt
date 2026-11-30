@@ -185,8 +185,42 @@ class DigitalTwinStore(context: Context) {
         }
     }
 
+    fun learnExplicitPreference(userMessage: String): TwinInsight? {
+        val original = userMessage.trim().replace(Regex("\\s+"), " ")
+        val normalized = original.lowercase().replace('ي', 'ی').replace('ك', 'ک')
+        if (normalized.length < 7) return null
+
+        val patterns = listOf(
+            Regex("""(?:من\\s+)?(?:عاشق|شیفته)\\s+(.+?)[.!؟،؛]*$"""),
+            Regex("""(?:من\\s+)?دوست\\s+دارم\\s+(.+?)[.!؟،؛]*$"""),
+            Regex("""(?:من\\s+)?علاقه(?:‌مند)?\\s*(?:دارم|هستم)?\\s*(?:به\\s+)?(.+?)[.!؟،؛]*$"""),
+            Regex("""از\\s+(.+?)\\s+خوشم\\s+می(?:‌|\\s)?(?:آید|اد|اومد|میاد)[.!؟،؛]*$"""),
+            Regex("""(.+?)\\s+(?:رو|را)\\s+دوست\\s+دارم[.!؟،؛]*$""")
+        )
+        val subject = patterns.firstNotNullOfOrNull { it.find(normalized)?.groupValues?.getOrNull(1)?.trim() }
+            ?.trim(' ', '.', '!', '؟', '،', '؛', '"', '\\'')
+            ?.takeIf { it.length >= 2 } ?: return null
+
+        val cleanSubject = if ((normalized.contains("عاشق") || normalized.contains("شیفته")) &&
+            subject.endsWith("م") && subject.length > 4) subject.dropLast(1) else subject
+        val title = "علاقه: " + cleanSubject.take(55)
+        val existing = insights().firstOrNull { it.title.equals(title, ignoreCase = true) }
+        if (existing != null && existing.detail == "کاربر به‌صراحت گفته است: $original") return existing
+
+        val saved = TwinInsight(
+            title = title,
+            detail = "کاربر به‌صراحت گفته است: $original",
+            category = "علاقه",
+            confidence = 96,
+            source = "گفته صریح کاربر"
+        )
+        addInsight(saved)
+        return saved
+    }
+
     fun shouldAnalyze(userMessage: String): Boolean {
         val message = userMessage.trim().lowercase().replace('ي', 'ی').replace('ك', 'ک')
+        if (learnExplicitPreference(userMessage) != null) return true
         if (message.length < 20) return false
         val durableSignals = listOf(
             "دوست دارم", "ترجیح می", "ترجیح", "از این به بعد", "همیشه", "معمولاً", "معمولا",
@@ -354,7 +388,7 @@ fun DigitalTwinScreen(store: DigitalTwinStore, onClose: () -> Unit) {
 
 
 @Composable
-private fun DnaGlyph(modifier: Modifier = Modifier, color: Color = TwinMint) {
+fun DnaGlyph(modifier: Modifier = Modifier, color: Color = TwinMint) {
     Canvas(modifier) {
         val mid = size.width / 2f
         val top = size.height * 0.08f
