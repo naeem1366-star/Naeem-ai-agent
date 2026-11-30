@@ -148,7 +148,7 @@ fun FeatureHub(
     val context = androidx.compose.ui.platform.LocalContext.current
     var query by remember { mutableStateOf("") }
     var hasPaidAccess by remember { mutableStateOf(false) }
-    var selectedCategory by remember { mutableStateOf("free") }
+    var selectedCategory by remember { mutableStateOf("all") }
     LaunchedEffect(accessToken, gatewayUrl) {
         hasPaidAccess = false
         hasPaidAccess = false
@@ -321,7 +321,7 @@ fun FeatureHub(
         )
         return
     }
-    val categoryEntries = displayEntries.filter { if (selectedCategory == "paid") isPaid(it) else !isPaid(it) }
+    val categoryEntries = displayEntries.filter { selectedCategory == "all" || if (selectedCategory == "paid") isPaid(it) else !isPaid(it) }
     val filtered=categoryEntries.filter{query.isBlank()||it.title.contains(query,true)||it.subtitle.contains(query,true)||it.keywords.contains(query,true)}
     val gold=SupraGlass.Ice
     val champagne=SupraGlass.Silver
@@ -408,7 +408,7 @@ fun FeatureHub(
             Row(Modifier.padding(13.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(11.dp)){
                 Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp),horizontalAlignment=if(isEnglish) Alignment.Start else Alignment.End){
                     Text(hubText("مغز هوشمند ایما", "EMA intelligent core"),color=Color(0xFFE0E6EE),fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleSmall,textAlign=androidx.compose.ui.text.style.TextAlign.End)
-                    Text(hubText("با روشن‌کردن کنترل موج صوتی، ایما در حالت آماده‌باش می‌ماند: «ایما» پاسخ «در خدمتم» می‌دهد؛ «ایما، به گوش باش» شنود هوشمند را فعال می‌کند و «ایما، شنود رو خاموش کن» آن را متوقف می‌کند. فعلاً ثبت صوتی غذا و تمرین فعال است؛ تحلیل آنلاین سایر موضوعات و هدایت کامل به فضاها در حال تکمیل است. ثبت یا تغییر اطلاعات مهم باید با تأیید تو انجام شود.", "Enable voice standby from the sound-wave control. “EMA” gets “I’m here”; “be on the lookout” enables smart listening; “EMA, stop listening” turns it off. Spoken food and workout logging are currently supported; broader online analysis and routing are still in development. Important changes require your confirmation."),color=Color(0xFFADB7C4),style=MaterialTheme.typography.bodySmall,textAlign=if(isEnglish) androidx.compose.ui.text.style.TextAlign.Start else androidx.compose.ui.text.style.TextAlign.End)
+                    Text(hubText("با یک بار لمس میکروفون، گفتارت به متن تبدیل و خودکار به گفتگو ارسال می‌شود؛ میکروفون فقط هنگام ضبط همان پیام فعال است و شنود پس‌زمینه وجود ندارد. از اینجا فضاهای تخصصی ایما را پیدا کن و اطلاعات را با تأیید خودت ثبت کن.", "Tap the microphone once to dictate a single message; EMA sends the recognized text automatically. There is no background listening. Explore the dedicated EMA spaces and confirm important data changes."),color=Color(0xFFADB7C4),style=MaterialTheme.typography.bodySmall,textAlign=if(isEnglish) androidx.compose.ui.text.style.TextAlign.Start else androidx.compose.ui.text.style.TextAlign.End)
                 }
                 Icon(Icons.Default.Hub,null,tint=Color(0xFFE0E6EE),modifier=Modifier.size(27.dp))
             }
@@ -422,6 +422,12 @@ fun FeatureHub(
                 focusedContainerColor=Color(0x16FFFFFF),unfocusedContainerColor=Color(0x16FFFFFF),cursorColor=gold))
         Spacer(Modifier.height(12.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(
+                selected = selectedCategory == "all",
+                onClick = { selectedCategory = "all"; selectedEntry = null },
+                label = { Text(hubText("همه فضاها", "All spaces")) },
+                leadingIcon = { Icon(Icons.Default.Apps, null) }
+            )
             FilterChip(
                 selected = selectedCategory == "free",
                 onClick = { selectedCategory = "free"; selectedEntry = null },

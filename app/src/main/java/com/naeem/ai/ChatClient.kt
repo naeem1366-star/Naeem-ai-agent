@@ -87,6 +87,8 @@ class ChatClient {
                 ))
         }
         val conversation = JSONArray()
+        conversation.put(JSONObject().put("role", "system").put("content",
+            "You are EMA ASI Platform, not ChatGPT or GPT-4. Never claim to be GPT-4, an OpenAI model, or a specific model/provider. If asked, explain that EMA uses its secure server gateway; the current chat routing is GroqCloud first, then GapGPT and NetArz as fallbacks. Do not claim which provider handled this exact reply unless that is explicitly supplied by the server."))
         history.takeLast(16).forEach { (fromUser, text) ->
             if (text.isNotBlank()) {
                 conversation.put(JSONObject()
@@ -96,7 +98,7 @@ class ChatClient {
         }
         conversation.put(JSONObject().put("role", "user").put("content", userContent))
         val payload = JSONObject()
-            .put("model", model.trim().ifBlank { "default" })
+            .put("model", "default")
             .put("messages", conversation)
             .put("max_tokens", 3000)
             .put("stream", false)

@@ -482,7 +482,7 @@ private fun UserProfileSetup(isEnglish: Boolean = false, onSave: (String, String
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            ThinkingOrb(diameter = 132.dp, active = true)
+            ThinkingOrb(diameter = 92.dp, active = true)
             Text(appText("اول با هم آشنا بشیم", isEnglish), color = silver, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             Text(appText("چند مورد کوتاه بگو تا دستیار با اسم خودت صدات کنه و بهتر بشناسدت.", isEnglish), color = Color(0xFFB0BAC6), style = MaterialTheme.typography.bodyMedium)
             val profileFieldColors = OutlinedTextFieldDefaults.colors(
@@ -513,153 +513,62 @@ private fun UserProfileSetup(isEnglish: Boolean = false, onSave: (String, String
 
 @Composable
 private fun AppIntegrationIntro(isEnglish: Boolean = false, onEnter: () -> Unit) {
-    val context = LocalContext.current
-    val voicePrefs = remember { context.getSharedPreferences("ima_voice_wake", Context.MODE_PRIVATE) }
-    var voiceEnabled by remember { mutableStateOf(voicePrefs.getBoolean("enabled", false)) }
-    var voiceStatus by remember { mutableStateOf("") }
-    val voicePermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { permissions ->
-        if (permissions[android.Manifest.permission.RECORD_AUDIO] == true) {
-            runCatching {
-                context.startForegroundService(Intent(context, VoiceWakeService::class.java))
-                voicePrefs.edit().putBoolean("enabled", true).apply()
-                voiceEnabled = true
-                voiceStatus = "شنود صوتی روشن شد؛ برای خاموش‌کردن دوباره همین دکمه را بزن."
-            }.onFailure { voiceStatus = "راه‌اندازی شنود ناموفق بود: ${it.message ?: "خطای نامشخص"}" }
-        } else {
-            voiceStatus = "برای شنود، اجازه میکروفون لازم است. بدون این اجازه، ایما به میکروفون دسترسی ندارد."
-        }
-    }
     var page by remember { mutableIntStateOf(-1) }
     val silver = Color(0xFFE8EDF5)
     val muted = Color(0xFFB9C5D5)
     Box(Modifier.fillMaxSize().background(Color.Transparent)) {
+        Image(painter = painterResource(R.drawable.bg_mountain), contentDescription = null,
+            modifier = Modifier.fillMaxSize().graphicsLayer { alpha = 0.58f }.blur(5.dp), contentScale = ContentScale.Crop)
+        Box(Modifier.fillMaxSize().background(Color(0x77050B16)))
         if (page == -1) {
-            Image(painter = painterResource(R.drawable.bg_mountain), contentDescription = null,
-                modifier = Modifier.fillMaxSize().graphicsLayer { alpha = 0.58f }.blur(5.dp), contentScale = ContentScale.Crop)
-            Box(Modifier.fillMaxSize().background(Color(0x77050B16)))
             Column(Modifier.align(Alignment.Center).fillMaxWidth().padding(horizontal = 24.dp).offset(y = (-8).dp),
                 horizontalAlignment = Alignment.CenterHorizontally) {
-                Image(painter = painterResource(R.drawable.ic_brain_mark), contentDescription = "لوگوی ایما",
-                    modifier = Modifier.fillMaxWidth(0.86f).height(210.dp), contentScale = ContentScale.Fit)
+                Image(painter = painterResource(R.drawable.ic_brain_mark), contentDescription = "EMA",
+                    modifier = Modifier.fillMaxWidth(0.86f).height(190.dp), contentScale = ContentScale.Fit)
                 Spacer(Modifier.height(24.dp))
-                if (isEnglish) {
-                    Text("Live your life; EMA has your back.", color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 2)
-                } else {
-                    Text(androidx.compose.ui.text.buildAnnotatedString {
-                        append("تو زندگی کن؛ ")
-                        pushStyle(androidx.compose.ui.text.SpanStyle(color = Color(0xFFB9D8FF)))
-                        append("ایما"); pop(); append(" حواسش هست.")
-                    }, color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 2)
-                }
+                Text(if (isEnglish) "Live your life; EMA has your back." else "تو زندگی کن؛ ایما حواسش هست.",
+                    color = Color.White, style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 2)
             }
-            Surface(onClick = { page = 0 },
-                modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
-                    .padding(horizontal = 34.dp, vertical = 28.dp).fillMaxWidth().height(54.dp),
+            Surface(onClick = { page = 0 }, modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
+                .padding(horizontal = 34.dp, vertical = 28.dp).fillMaxWidth().height(54.dp),
                 shape = RoundedCornerShape(18.dp), color = Color(0x773A5676), contentColor = Color.White,
-                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x889DBDE5)),
-                tonalElevation = 0.dp, shadowElevation = 0.dp) {
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x889DBDE5))) {
                 Box(contentAlignment = Alignment.Center) { Text(appText("شروع", isEnglish), color = Color.White, fontWeight = FontWeight.SemiBold) }
             }
         } else {
-            Image(painter = painterResource(R.drawable.bg_mountain), contentDescription = null,
-                modifier = Modifier.fillMaxSize().graphicsLayer { alpha = 0.58f }.blur(5.dp), contentScale = ContentScale.Crop)
-            Box(Modifier.fillMaxSize().background(Color(0x77050B16)))
             Column(Modifier.fillMaxSize().navigationBarsPadding().verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp, vertical = 26.dp), horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center) {
-                Image(painter = painterResource(R.drawable.ic_brain_mark), contentDescription = "لوگوی ایما", modifier = Modifier.size(74.dp))
+                Image(painter = painterResource(R.drawable.ic_brain_mark), contentDescription = "EMA", modifier = Modifier.size(74.dp))
                 Spacer(Modifier.height(18.dp))
-                if (page == 0) {
-                    Text(appText("ایما چیست؟", isEnglish), color = silver, style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                    Spacer(Modifier.height(8.dp))
-                    Text(appText("هوشمندی فراتر از کلمات", isEnglish), color = Color(0xFFDCE8FA), style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
-                    Spacer(Modifier.height(18.dp))
-                    Text(
-                        if (isEnglish) "EMA understands intent beyond literal words. You can talk naturally about your day, ideas, and plans. When you turn on the voice standby control, say “EMA” to hear “I’m here.” Then say “be on the lookout” to enable smart listening; say “EMA, stop listening” to turn smart listening off and return to wake-word standby. The microphone is active only while the voice service is enabled, with a visible Android notification. In this version, spoken food and workout logging are supported; broader online analysis and routing to all EMA spaces are still being completed."
-                        else "ایما از مفهوم «ایما و اشاره» الهام گرفته است؛ یعنی دریافت منظور، حتی زمانی که همه‌چیز را مستقیم و دقیق بیان نمی‌کنی.\n\nمی‌توانی طبیعی و راحت درباره اتفاقات روزمره، ایده‌ها و برنامه‌هایت صحبت کنی. وقتی کنترل آماده‌باش صوتی را روشن کنی، با گفتن «ایما» پاسخ «در خدمتم» را می‌شنوی. سپس با گفتن «ایما، به گوش باش» حالت شنود هوشمند فعال می‌شود؛ برای توقف آن بگو «ایما، شنود رو خاموش کن» تا ایما به حالت آماده‌باش برگردد. میکروفون فقط وقتی سرویس صوتی را خودت فعال کرده‌ای کار می‌کند و اعلان دائمی اندروید وضعیت آن را نشان می‌دهد. در این نسخه، ثبت صوتی غذا و تمرین پشتیبانی می‌شود؛ تحلیل آنلاین سایر موضوعات و هدایت کامل اطلاعات به همه فضاهای ایما هنوز در حال تکمیل است.",
-                        color = muted, style = MaterialTheme.typography.bodyLarge, lineHeight = 29.sp, textAlign = if (isEnglish) TextAlign.Start else TextAlign.End)
-                } else if (page == 1) {
-                    Text(appText("ایما چه کارهایی انجام می‌دهد؟", isEnglish), color = silver, style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                    Spacer(Modifier.height(16.dp))
-                    Text(
-                        if (isEnglish) "EMA is more than a chat window. It organizes tasks into dedicated spaces for everyday planning, goals, reminders, and projects.\n\nExplore areas for travel, outdoor activities, sports, health, nutrition, finance, journaling, and memory.\n\nYou can also use research, news discovery, image and video creation, editing, music, podcasts, and PC connectivity. Some features may require an external service or further development."
-                        else "ایما فقط یک پنجره‌ی گفتگو نیست؛ موضوعات را می‌شناسد و آن‌ها را به فضای مناسب می‌برد. می‌توانی برای مدیریت زندگی روزمره، برنامه‌ریزی کارها و هدف‌ها، یادآوری‌ها و همراهی پروژه‌ها از آن کمک بگیری.\n\nدر فضاهای تخصصی، بخش‌هایی برای سفر و طبیعت‌گردی، ورزش، سلامت و تغذیه، امور مالی، روزنگار و حافظه در نظر گرفته شده است.\n\nبرای جست‌وجو و پژوهش، اتاق فکر، اخبار و کشف محتوا؛ و برای خلاقیت، ساخت تصویر و ویدیو، تدوین، موسیقی و پادکست هم ابزارهایی در اختیار داری. اتصال به کامپیوتر و بخش‌های دیگر نیز از فضاهای ایما قابل دسترسی‌اند. بعضی قابلیت‌ها به اتصال سرویس یا تکمیل توسعه نیاز دارند.",
-                        color = muted, style = MaterialTheme.typography.bodyLarge, lineHeight = 28.sp, textAlign = if (isEnglish) TextAlign.Start else TextAlign.End)
-                    Spacer(Modifier.height(20.dp))
-                    Text(appText("تو زندگی کن؛ ایما حواسش هست.", isEnglish), color = silver, style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                Text(appText(if (page == 0) "ایما چیست؟" else "فضاها و ابزارهای ایما", isEnglish),
+                    color = silver, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                Spacer(Modifier.height(16.dp))
+                Text(if (page == 0) {
+                    if (isEnglish) "EMA is your intelligent personal companion. Talk or type naturally; one tap on the microphone captures one message and sends it to chat. The microphone is never kept on in the background."
+                    else "ایما همراه هوشمند توست. می‌توانی طبیعی صحبت کنی یا بنویسی؛ با یک بار لمس میکروفون، صدایت به متن تبدیل می‌شود و پیام مستقیم برای گفتگو ارسال می‌شود. میکروفون در پس‌زمینه روشن نمی‌ماند و هیچ شنود پیوسته‌ای وجود ندارد."
                 } else {
-                    Text(if (isEnglish) "EMA Voice Standby" else "شنود صوتی ایما", color = silver,
-                        style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                    Spacer(Modifier.height(12.dp))
-                    Text(
-                        if (isEnglish) "When you enable this control, EMA keeps a microphone listening service running in the background. It can recognize the wake word and supported voice commands. Android shows a persistent notification while the microphone service is active. You can turn it off here or from inside EMA. Microphone permission is requested only when you press Enable. Voice standby can use battery and network, and Persian recognition depends on the speech service installed on your phone."
-                        else "با روشن‌کردن این گزینه، سرویس شنود میکروفون ایما در پس‌زمینه فعال می‌ماند تا فرمان بیدارباش و فرمان‌های صوتی پشتیبانی‌شده را تشخیص دهد. تا وقتی سرویس فعال است، اندروید اعلان دائمی وضعیت میکروفون را نشان می‌دهد. هر زمان بخواهی می‌توانی شنود را از همین صفحه یا داخل برنامه خاموش کنی. اجازه میکروفون فقط زمانی درخواست می‌شود که خودت دکمه روشن‌کردن را بزنی. این قابلیت ممکن است از باتری و اینترنت استفاده کند و کیفیت تشخیص فارسی به موتور گفتار نصب‌شده روی گوشی بستگی دارد.",
-                        color = muted, style = MaterialTheme.typography.bodyLarge, lineHeight = 29.sp,
-                        textAlign = if (isEnglish) TextAlign.Start else TextAlign.End)
-                    Spacer(Modifier.height(12.dp))
-                    Text(if (isEnglish) "Privacy: EMA does not activate this microphone service until you explicitly enable it." else "حریم خصوصی: ایما تا زمانی که خودت شنود را روشن نکنی، این سرویس میکروفون را فعال نمی‌کند.",
-                        color = Color(0xFFB9D8FF), style = MaterialTheme.typography.bodyMedium,
-                        textAlign = if (isEnglish) TextAlign.Start else TextAlign.End)
-                }
+                    if (isEnglish) "Explore dedicated spaces for travel, outdoor activities, sports, health, nutrition, finance, journaling, memory, markets, research, social analytics, images, video, music, podcasts, and PC connectivity."
+                    else "فضاهای تخصصی ایما را برای سفر، طبیعت‌گردی، ورزش، سلامت و تغذیه، امور مالی، روزنگار، حافظه، بازار، پژوهش، تحلیل شبکه‌های اجتماعی، تصویر، ویدیو، موسیقی، پادکست و اتصال به کامپیوتر پیدا کن."
+                }, color = muted, style = MaterialTheme.typography.bodyLarge, lineHeight = 29.sp,
+                    textAlign = if (isEnglish) TextAlign.Start else TextAlign.End)
                 Spacer(Modifier.height(24.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                    repeat(3) { index ->
-                        Box(Modifier.padding(horizontal = 4.dp).size(if (page == index) 9.dp else 7.dp)
-                            .background(if (page == index) Color(0xFFDCE8FA) else Color(0x667D97BA), CircleShape))
-                    }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                    repeat(2) { index -> Box(Modifier.padding(horizontal = 4.dp).size(if (page == index) 9.dp else 7.dp)
+                        .background(if (page == index) Color(0xFFDCE8FA) else Color(0x667D97BA), CircleShape)) }
                 }
                 Spacer(Modifier.height(18.dp))
-                if (page == 0) {
-                    Button(onClick = { page = 1 }, modifier = Modifier.fillMaxWidth().height(54.dp),
+                if (page == 0) Button(onClick = { page = 1 }, modifier = Modifier.fillMaxWidth().height(54.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDCE8FA), contentColor = Color(0xFF101A2A)),
+                    shape = RoundedCornerShape(17.dp)) { Text(appText("ادامه", isEnglish), fontWeight = FontWeight.Bold) }
+                else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedButton(onClick = { page = 0 }, modifier = Modifier.weight(1f).height(54.dp), shape = RoundedCornerShape(17.dp)) {
+                        Text(appText("قبلی", isEnglish), color = silver)
+                    }
+                    Button(onClick = onEnter, modifier = Modifier.weight(1f).height(54.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDCE8FA), contentColor = Color(0xFF101A2A)),
-                        shape = RoundedCornerShape(17.dp)) { Text(appText("ادامه", isEnglish), fontWeight = FontWeight.Bold) }
-                } else if (page == 1) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OutlinedButton(onClick = { page = 0 }, modifier = Modifier.weight(1f).height(54.dp),
-                            shape = RoundedCornerShape(17.dp)) { Text(appText("قبلی", isEnglish), color = silver) }
-                        Button(onClick = { page = 2 }, modifier = Modifier.weight(1f).height(54.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDCE8FA), contentColor = Color(0xFF101A2A)),
-                            shape = RoundedCornerShape(17.dp)) { Text(appText("تنظیم شنود صوتی", isEnglish), fontWeight = FontWeight.Bold) }
-                    }
-                } else {
-                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Button(
-                            onClick = {
-                                if (voiceEnabled) {
-                                    context.stopService(Intent(context, VoiceWakeService::class.java))
-                                    voicePrefs.edit().putBoolean("enabled", false).putBoolean("smart_listening", false).putString("state", "stopped").apply()
-                                    voiceEnabled = false
-                                    voiceStatus = "شنود صوتی خاموش شد."
-                                } else {
-                                    val needed = mutableListOf<String>()
-                                    if (context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) needed.add(android.Manifest.permission.RECORD_AUDIO)
-                                    if (android.os.Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) needed.add(android.Manifest.permission.POST_NOTIFICATIONS)
-                                    if (needed.isEmpty()) {
-                                        runCatching {
-                                            context.startForegroundService(Intent(context, VoiceWakeService::class.java))
-                                            voicePrefs.edit().putBoolean("enabled", true).apply()
-                                            voiceEnabled = true
-                                            voiceStatus = "شنود صوتی روشن شد؛ اعلان وضعیت در نوار اعلان‌ها دیده می‌شود."
-                                        }.onFailure { voiceStatus = "راه‌اندازی شنود ناموفق بود: ${it.message ?: "خطای نامشخص"}" }
-                                    } else voicePermissionLauncher.launch(needed.toTypedArray())
-                                }
-                            },
-                            modifier = Modifier.fillMaxWidth().height(54.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = if (voiceEnabled) Color(0xFF247B58) else Color(0xFFDCE8FA), contentColor = if (voiceEnabled) Color.White else Color(0xFF101A2A)),
-                            shape = RoundedCornerShape(17.dp)
-                        ) { Text(if (voiceEnabled) "خاموش‌کردن شنود صوتی" else "روشن‌کردن شنود صوتی", fontWeight = FontWeight.Bold) }
-                        if (voiceStatus.isNotBlank()) Text(voiceStatus, color = muted, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            OutlinedButton(onClick = { page = 1 }, modifier = Modifier.weight(1f).height(54.dp), shape = RoundedCornerShape(17.dp)) { Text(appText("قبلی", isEnglish), color = silver) }
-                            Button(onClick = onEnter, modifier = Modifier.weight(1f).height(54.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDCE8FA), contentColor = Color(0xFF101A2A)),
-                                shape = RoundedCornerShape(17.dp)) { Text(appText("ورود به ایما", isEnglish), fontWeight = FontWeight.Bold) }
-                        }
-                    }
+                        shape = RoundedCornerShape(17.dp)) { Text(appText("ورود به ایما", isEnglish), fontWeight = FontWeight.Bold) }
                 }
             }
         }
@@ -1117,36 +1026,8 @@ fun NaeemApp(
     var conversationMode by remember { mutableStateOf(false) }
     val currentConversationMode by rememberUpdatedState(conversationMode)
     var startVoiceCapture by remember { mutableStateOf<(() -> Unit)?>(null) }
-    val wakePrefs = remember { context.getSharedPreferences("ima_voice_wake", Context.MODE_PRIVATE) }
-    var wakeAssistantEnabled by remember { mutableStateOf(wakePrefs.getBoolean("enabled", false)) }
-    var smartListeningEnabled by remember { mutableStateOf(wakePrefs.getBoolean("smart_listening", false)) }
-    var wakeListeningReady by remember { mutableStateOf(wakePrefs.getBoolean("ready", false)) }
     var showVoiceHelp by remember { mutableStateOf(false) }
     var showComposerMenu by remember { mutableStateOf(false) }
-    DisposableEffect(wakePrefs) {
-        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
-            if (key == "enabled") wakeAssistantEnabled = prefs?.getBoolean("enabled", false) ?: false
-            if (key == "smart_listening") smartListeningEnabled = prefs?.getBoolean("smart_listening", false) ?: false
-            if (key == "ready") wakeListeningReady = prefs?.getBoolean("ready", false) ?: false
-        }
-        wakePrefs.registerOnSharedPreferenceChangeListener(listener)
-        onDispose { wakePrefs.unregisterOnSharedPreferenceChangeListener(listener) }
-    }
-    val wakePermissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions()
-    ) { permissions ->
-        if (permissions[android.Manifest.permission.RECORD_AUDIO] == true) {
-            runCatching { context.startForegroundService(Intent(context, VoiceWakeService::class.java)) }
-                .onFailure {
-                    wakeAssistantEnabled = false
-                    wakePrefs.edit().putBoolean("enabled", false).apply()
-                    error = "فعال‌سازی شنود صوتی ناموفق بود: ${it.message ?: "خطای نامشخص"}"
-                }
-        } else {
-            wakeAssistantEnabled = false
-            wakePrefs.edit().putBoolean("enabled", false).apply()
-        }
-    }
 
     fun stopSpeech() {
         speechJob?.cancel()
@@ -1334,8 +1215,9 @@ fun NaeemApp(
         listening = false
         val spoken = result.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)
             ?.firstOrNull().orEmpty()
+        // A tap on the microphone is a single-turn voice message, not a continuous session.
+        conversationMode = false
         if (spoken.isNotBlank()) {
-            prompt = spoken
             val question = spoken.trim()
             prompt = ""
             messages.add(ChatMessage(question, true))
@@ -1346,18 +1228,17 @@ fun NaeemApp(
                     val actionReply = routeAssistantIntent(question)
                     if (actionReply != null) {
                         messages.add(ChatMessage(actionReply, false))
-                        playAnswer(actionReply, continueListening = true)
+                        playAnswer(actionReply)
                         return@launch
                     }
                     val answer = sendChat(question)
                     messages.add(ChatMessage(answer, false))
-                    playAnswer(answer, continueListening = true)
+                    playAnswer(answer)
                 } catch (e: Exception) {
                     error = e.message ?: "خطای نامشخص"
                 } finally { busy = false }
             }
-        }
-    }
+        }    }
 
     val beginListening = remember(speechLauncher) {
         {
@@ -1368,7 +1249,7 @@ fun NaeemApp(
                 putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, "صحبت کن…")
             }
             try { speechLauncher.launch(intent) }
-            catch (_: Exception) { listening = false; error = "سرویس تشخیص گفتار روی گوشی در دسترس نیست." }
+            catch (_: Exception) { listening = false; conversationMode = false; error = "سرویس تشخیص گفتار روی گوشی در دسترس نیست." }
         }
     }
     SideEffect { startVoiceCapture = beginListening }
@@ -1634,9 +1515,6 @@ fun NaeemApp(
                             selectedFileText = null
                             selectedFileName = null
                             imageMode = false
-                            if (conversationMode && wakeAssistantEnabled) {
-                                context.startService(Intent(context, VoiceWakeService::class.java).setAction(VoiceWakeService.ACTION_RESUME))
-                            }
                             conversationMode = false
                             listening = false
                             stopSpeech()
@@ -1657,8 +1535,8 @@ fun NaeemApp(
                 ) {
                     Column(
                         Modifier.fillMaxWidth().navigationBarsPadding().imePadding()
-                            .padding(horizontal = 10.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                            .padding(horizontal = 7.dp, vertical = 5.dp),
+                        verticalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
                         if (selectedImage != null || selectedFileName != null) {
                             Row(
@@ -1690,8 +1568,8 @@ fun NaeemApp(
                                 IconButton(
                                     onClick = { showComposerMenu = true },
                                     enabled = !busy,
-                                    modifier = Modifier.size(36.dp)
-                                ) { Icon(Icons.Default.Add, contentDescription = "پیوست و ابزارها", tint = Gold, modifier = Modifier.size(22.dp)) }
+                                    modifier = Modifier.size(32.dp)
+                                 ) { Icon(Icons.Default.Add, contentDescription = "پیوست و ابزارها", tint = Gold, modifier = Modifier.size(22.dp)) }
                                 DropdownMenu(
                                     expanded = showComposerMenu,
                                     onDismissRequest = { showComposerMenu = false },
@@ -1722,67 +1600,19 @@ fun NaeemApp(
                             IconButton(
                                 onClick = { imagePicker.launch("image/*") },
                                 enabled = !busy,
-                                modifier = Modifier.size(36.dp)
-                            ) { Icon(Icons.Default.Image, contentDescription = "افزودن تصویر", tint = Gold, modifier = Modifier.size(20.dp)) }
+                                modifier = Modifier.size(32.dp)
+                             ) { Icon(Icons.Default.Image, contentDescription = "افزودن تصویر", tint = Gold, modifier = Modifier.size(20.dp)) }
                             IconButton(
                                 onClick = {
-                                    if (conversationMode) {
-                                        conversationMode = false
-                                        listening = false
-                                        mediaPlayer?.runCatching { stop() }; mediaPlayer?.release(); mediaPlayer = null
-                                        if (wakeAssistantEnabled) {
-                                            context.startService(Intent(context, VoiceWakeService::class.java).setAction(VoiceWakeService.ACTION_RESUME))
-                                        }
-                                    } else {
+                                    if (!busy && !listening) {
                                         conversationMode = true
-                                        if (wakeAssistantEnabled) {
-                                            context.startService(Intent(context, VoiceWakeService::class.java).setAction(VoiceWakeService.ACTION_PAUSE))
-                                        }
                                         startVoiceCapture?.invoke()
                                     }
                                 },
                                 enabled = !busy || conversationMode,
-                                modifier = Modifier.size(38.dp).background(if (conversationMode || listening) Gold else Panel, CircleShape).onGloballyPositioned { micTargetBounds = it.boundsInWindow() }
+                                modifier = Modifier.size(34.dp).background(if (conversationMode || listening) Gold else Panel, CircleShape).onGloballyPositioned { micTargetBounds = it.boundsInWindow() }
                             ) {
-                                Icon(Icons.Default.Mic, contentDescription = if (conversationMode) "پایان مکالمه صوتی" else "شروع مکالمه صوتی", tint = if (conversationMode || listening) Ink else Gold)
-                            }
-                            IconButton(
-                                onClick = {
-                                    if (wakeAssistantEnabled) {
-                                        context.stopService(Intent(context, VoiceWakeService::class.java))
-                                    } else {
-                                        val needed = mutableListOf<String>()
-                                        if (context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                                            needed.add(android.Manifest.permission.RECORD_AUDIO)
-                                        }
-                                        if (android.os.Build.VERSION.SDK_INT >= 33 &&
-                                            context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                                            needed.add(android.Manifest.permission.POST_NOTIFICATIONS)
-                                        }
-                                        if (needed.isEmpty()) {
-                                            runCatching { context.startForegroundService(Intent(context, VoiceWakeService::class.java)) }
-                                                .onFailure { error = "فعال‌سازی شنود صوتی ناموفق بود: ${it.message ?: "خطای نامشخص"}" }
-                                        } else wakePermissionLauncher.launch(needed.toTypedArray())
-                                    }
-                                },
-                                modifier = Modifier.size(38.dp).background(
-                                    when {
-                                        smartListeningEnabled && wakeListeningReady -> Color(0xFF238653)
-                                        wakeAssistantEnabled -> Color(0xFF286B50)
-                                        else -> Panel
-                                    }, CircleShape
-                                )
-                            ) {
-                                Icon(
-                                    Icons.Default.GraphicEq,
-                                    contentDescription = when {
-                                        smartListeningEnabled && wakeListeningReady -> "شنود هوشمند فعال است"
-                                        wakeAssistantEnabled && !wakeListeningReady -> "در حال اتصال به شنود؛ برای توقف لمس کن"
-                                        wakeAssistantEnabled -> "شنود صوتی فعال است؛ برای توقف لمس کن"
-                                        else -> "فعال‌کردن شنود صوتی"
-                                    },
-                                    tint = if (wakeAssistantEnabled) Color.White else Gold
-                                )
+                                Icon(Icons.Default.Mic, contentDescription = "ضبط و ارسال پیام صوتی", tint = if (conversationMode || listening) Ink else Gold)
                             }
                             if (showVoiceHelp) {
                                 AlertDialog(
@@ -1790,8 +1620,8 @@ fun NaeemApp(
                                     title = { Text(if (isEnglish) "EMA Life Assistant" else "دستیار زندگی ایما", color = Color.White, fontWeight = FontWeight.Bold) },
                                     text = {
                                         Text(
-                                            if (isEnglish) "1. Turn on voice standby with the sound-wave button.\n2. Say “EMA” — EMA replies “I’m here.”\n3. Say “be on the lookout” to enable smart listening; the control turns green.\n4. Say “EMA, stop listening” to stop smart listening and return to wake-word standby.\n5. Tap the sound-wave button again to stop the voice service completely.\n\nThe microphone remains active while the voice service is on, and Android shows an ongoing notification. Spoken commands are currently limited to the supported local assistant tools."
-                                            else "۱. دکمه موج صوتی را روشن کن تا ایما در حالت آماده‌باش قرار بگیرد.\n۲. بگو «ایما»؛ ایما جواب می‌دهد «در خدمتم».\n۳. بگو «ایما، به گوش باش» تا شنود هوشمند فعال شود و کلید سبز شود.\n۴. بگو «ایما، شنود رو خاموش کن» تا شنود هوشمند متوقف شود و ایما به حالت آماده‌باش برگردد.\n۵. برای خاموش‌کردن کامل میکروفون، دکمه موج صوتی را دوباره لمس کن.\n\nتا وقتی سرویس صوتی روشن است میکروفون فعال می‌ماند و اعلان دائمی اندروید نمایش داده می‌شود. اجرای فرمان‌های صوتی هنوز به ابزارهای پشتیبانی‌شده محدود است.",
+                                             if (isEnglish) "Tap the microphone once to dictate a single message. EMA sends the recognized text automatically. The microphone is never kept on in the background."
+                                             else "میکروفون را یک‌بار لمس کن و صحبت کن؛ متن تشخیص‌داده‌شده خودکار به گفتگو ارسال می‌شود. میکروفون در پس‌زمینه شنود نمی‌کند.",
                                             color = Color(0xFFD5DCE7),
                                             style = MaterialTheme.typography.bodyMedium,
                                             lineHeight = 22.sp
@@ -1807,9 +1637,9 @@ fun NaeemApp(
                             }
                             OutlinedTextField(
                                 value = prompt, onValueChange = { prompt = it },
-                                modifier = Modifier.weight(1f).heightIn(min = 56.dp).onGloballyPositioned { inputTargetBounds = it.boundsInWindow() },
-                                placeholder = { Text(appText(if (imageMode) "توضیح تصویری که می‌خواهی بسازم…" else if (conversationMode) "حالت مکالمه صوتی فعاله…" else "پیامت رو بنویس…", isEnglish), color = Muted) },
-                                minLines = 2, maxLines = 5, shape = RoundedCornerShape(22.dp),
+                                modifier = Modifier.weight(1f).heightIn(min = 44.dp).onGloballyPositioned { inputTargetBounds = it.boundsInWindow() },
+                                placeholder = { Text(appText(if (imageMode) "توضیح تصویری که می‌خواهی بسازم…" else if (conversationMode) "در حال ضبط پیام صوتی…" else "پیامت رو بنویس…", isEnglish), color = Muted) },
+                                minLines = 1, maxLines = 4, shape = RoundedCornerShape(22.dp),
                                 colors = OutlinedTextFieldDefaults.colors(
                                     focusedBorderColor = Gold, unfocusedBorderColor = Color(0xFF3A3D45),
                                     focusedContainerColor = Color(0x16FFFFFF), unfocusedContainerColor = Color(0x10FFFFFF)
@@ -1818,7 +1648,7 @@ fun NaeemApp(
                             IconButton(
                                 onClick = { sendMessage(false) },
                                 enabled = !busy && (prompt.isNotBlank() || !selectedImageBase64.isNullOrBlank() || !selectedFileText.isNullOrBlank()),
-                                modifier = Modifier.size(42.dp).background(if (!busy && (prompt.isNotBlank() || !selectedImageBase64.isNullOrBlank() || !selectedFileText.isNullOrBlank())) Gold else Panel, CircleShape).onGloballyPositioned { sendTargetBounds = it.boundsInWindow() }
+                                modifier = Modifier.size(36.dp).background(if (!busy && (prompt.isNotBlank() || !selectedImageBase64.isNullOrBlank() || !selectedFileText.isNullOrBlank())) Gold else Panel, CircleShape).onGloballyPositioned { sendTargetBounds = it.boundsInWindow() }
                             ) {
                                 Icon(Icons.Default.Send, contentDescription = if (imageMode) "ساخت تصویر" else "ارسال", tint = if (!busy && (prompt.isNotBlank() || !selectedImageBase64.isNullOrBlank() || !selectedFileText.isNullOrBlank())) Ink else Muted)
                             }
@@ -1867,7 +1697,7 @@ fun NaeemApp(
                             style = MaterialTheme.typography.bodyMedium
                         )
                         Spacer(Modifier.height(34.dp))
-                        ThinkingOrb(diameter = 224.dp, active = true)
+                        ThinkingOrb(diameter = 92.dp, active = true)
                         Spacer(Modifier.height(12.dp))
                         val captionWords = speechCaption.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
                         val visibleCaption = captionWords.take(speechCaptionVisibleWords).joinToString(" ")
@@ -1905,7 +1735,7 @@ fun NaeemApp(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
-                            ThinkingOrb(diameter = 158.dp, active = true)
+                            ThinkingOrb(diameter = 84.dp, active = true)
                             Text(
                                 appText(when {
                                     speechPlaying -> "در حال صحبت با تو"
@@ -2681,8 +2511,8 @@ fun NaeemApp(
                         Divider(color = Color(0xFF3A3D45), modifier = Modifier.padding(vertical = 5.dp))
                         Text(if (isEnglish) "Secure AI connection" else "اتصال امن هوش مصنوعی", color = Gold, fontWeight = FontWeight.SemiBold)
                         Text(
-                            if (isEnglish) "EMA routes free chat, image generation, product vision, and generated speech through NetArz first, with GapGPT as an automatic fallback during temporary outages. Microphone transcription and wake-word detection still use Android's speech-recognition service. Paid AI and media features remain behind subscription or wallet-credit access. Provider API keys stay on the secure server and must not be entered on this phone."
-                            else "چت رایگان، ساخت تصویر، تشخیص تصویر و تبدیل متن به گفتار ابتدا از NetArz انجام می‌شوند و هنگام اختلال موقت، ایما خودکار به GapGPT برمی‌گردد. تبدیل صدای میکروفون به متن و تشخیص کلمه بیدارباش فعلاً از سرویس تشخیص گفتار اندروید استفاده می‌کند. قابلیت‌های هوش مصنوعی و رسانه‌ای پولی همچنان فقط با اشتراک یا اعتبار کیف پول فعال می‌شوند. کلیدهای API فقط روی سرور امن نگهداری می‌شوند و نباید در گوشی وارد شوند.",
+                            if (isEnglish) "EMA chat uses its secure server gateway: GroqCloud is the primary chat provider, with GapGPT and then NetArz as fallbacks during outages. The current default Groq model is openai/gpt-oss-120b; it is not GPT-4. Image generation, image analysis, and speech synthesis use separate routes. The microphone is active only when you tap it to record one message; background listening has been removed. Provider API keys stay on the secure server."
+                            else "چت ایما از درگاه امن سرور عبور می‌کند: GroqCloud سرویس اصلی گفتگو است و در صورت اختلال موقت، GapGPT و سپس NetArz مسیرهای پشتیبان هستند. مدل پیش‌فرض فعلی Groq برابر openai/gpt-oss-120b است؛ این مدل GPT-4 نیست. ساخت تصویر، تحلیل تصویر و تبدیل متن به گفتار مسیرهای جداگانه دارند. میکروفون فقط با لمس تو برای ضبط یک پیام فعال می‌شود و شنود پس‌زمینه کاملاً حذف شده است. کلیدهای API فقط روی سرور امن نگهداری می‌شوند.",
                             color = Color(0xFFB9E5C9), style = MaterialTheme.typography.bodySmall
                         )
                         Text(appText("شناسه مدل ساخت تصویر", isEnglish))
