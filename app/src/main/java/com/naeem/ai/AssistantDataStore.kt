@@ -8,11 +8,51 @@ import java.io.File
 
 data class SavedImage(val file: File, val prompt: String, val createdAt: Long)
 
+data class NotebookNote(val id: String, val code: String, val title: String, val body: String, val createdAt: Long)
+
 class AssistantDataStore(context: Context) {
     private val prefs = context.getSharedPreferences("naeem_ai_assistant_data", Context.MODE_PRIVATE)
     private val albumDir = File(context.filesDir, "image_album").apply { mkdirs() }
 
     fun memories(): List<String> = prefs.getStringSet("memories", emptySet())?.toList()?.sorted() ?: emptyList()
+
+    fun notebookNotes(): List<NotebookNote> {
+        val raw = prefs.getString("notebook_notes_v1", "[]") ?: "[]"
+        return runCatching {
+            val array = org.json.JSONArray(raw)
+            (0 until array.length()).mapNotNull { index ->
+                array.optJSONObject(index)?.let { item ->
+                    NotebookNote(item.optString("id"), item.optString("code"), item.optString("title"), item.optString("body"), item.optLong("createdAt"))
+                }
+            }.sortedByDescending { it.createdAt }
+        }.getOrDefault(emptyList())
+    }
+
+    fun addNotebookNote(body: String): NotebookNote {
+        val clean = body.trim()
+        require(clean.isNotBlank()) { "متن یادداشت خالی است." }
+        val now = System.currentTimeMillis()
+        val day = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(java.util.Date(now))
+        val current = notebookNotes()
+        val sequence = current.count { it.code.startsWith("EMA-$day-") } + 1
+        val code = "EMA-$day-" + sequence.toString().padStart(3, '0')
+        val title = clean.lineSequence().first().trim().take(42).ifBlank { "یادداشت جدید" }
+        val note = NotebookNote(java.util.UUID.randomUUID().toString(), code, title, clean, now)
+        val array = org.json.JSONArray()
+        (listOf(note) + current).forEach { item ->
+            array.put(org.json.JSONObject().put("id", item.id).put("code", item.code).put("title", item.title).put("body", item.body).put("createdAt", item.createdAt))
+        }
+        check(prefs.edit().putString("notebook_notes_v1", array.toString()).commit()) { "ذخیره یادداشت در حافظه گوشی ناموفق بود." }
+        return note
+    }
+
+    fun deleteNotebookNote(id: String) {
+        val array = org.json.JSONArray()
+        notebookNotes().filterNot { it.id == id }.forEach { item ->
+            array.put(org.json.JSONObject().put("id", item.id).put("code", item.code).put("title", item.title).put("body", item.body).put("createdAt", item.createdAt))
+        }
+        prefs.edit().putString("notebook_notes_v1", array.toString()).apply()
+    }
 
     fun memorySyncEnabled(): Boolean = prefs.getBoolean("memory_sync_enabled", true)
 
