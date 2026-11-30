@@ -424,14 +424,14 @@ fun NaeemApp(store: SecureConfigStore) {
                         IconButton(onClick = { showAlbum = true; albumImages = dataStore.images() }) {
                             Icon(Icons.Default.Collections, contentDescription = "آلبوم تصاویر", tint = Gold)
                         }
+                        IconButton(onClick = { showDigitalTwin = true }) {
+                            DnaGlyph(Modifier.size(25.dp), Color(0xFF8CE0B5))
+                        }
                         IconButton(onClick = { showFinance = true; ledgerEntries = ledgerStore.entries() }) {
                             Icon(Icons.Default.AccountBalanceWallet, contentDescription = "دفتر مالی", tint = Gold)
                         }
                         IconButton(onClick = { showMemory = true; memories = dataStore.memories() }) {
                             Icon(Icons.Default.Bookmark, contentDescription = "حافظه", tint = Gold)
-                        }
-                        IconButton(onClick = { showDigitalTwin = true }) {
-                            Icon(Icons.Default.Face, contentDescription = "آینه من", tint = Gold)
                         }
                         IconButton(onClick = { showSettings = true }) {
                             Icon(Icons.Default.Settings, contentDescription = "تنظیمات", tint = Gold)
