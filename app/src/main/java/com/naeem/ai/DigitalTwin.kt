@@ -259,15 +259,15 @@ fun DigitalTwinScreen(store: DigitalTwinStore, onClose: () -> Unit) {
                 Card(colors = CardDefaults.cardColors(containerColor = TwinCard), shape = RoundedCornerShape(28.dp)) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text("نسخه دیجیتال تو", color = Color.White, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                            Text("در حال تکامل", color = TwinMint, style = MaterialTheme.typography.labelSmall)
+                            DnaAnimatedVisual(modifier = Modifier.size(112.dp))
+                            Spacer(Modifier.width(14.dp))
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text("نسخه دیجیتال تو", color = TwinMint, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                Text(profile.name.ifBlank { "هنوز در حال آشنایی…" }, color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                                Text(profile.style.ifBlank { "در حال تکامل" }, color = TwinGold, style = MaterialTheme.typography.bodySmall)
+                                Text("شناخت زنده و در حال تکامل ایما", color = TwinMuted, style = MaterialTheme.typography.labelSmall)
+                            }
                         }
-                        Spacer(Modifier.height(8.dp))
-                        DnaAnimatedVisual(modifier = Modifier.fillMaxWidth().height(300.dp))
-                        Text(profile.name.ifBlank { "هنوز در حال آشنایی…" }, color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                        Text(profile.style, color = TwinGold, style = MaterialTheme.typography.bodySmall)
-                        Spacer(Modifier.height(10.dp))
-                        Text("مارپیچ DNA نئونی؛ انیمیشن زنده‌ی هویت دیجیتال ایما", color = TwinMuted, style = MaterialTheme.typography.labelSmall)
                     }
                 }
             }
