@@ -148,7 +148,7 @@ fun FeatureHub(
     val context = androidx.compose.ui.platform.LocalContext.current
     var query by remember { mutableStateOf("") }
     var hasPaidAccess by remember { mutableStateOf(false) }
-    var selectedCategory by remember { mutableStateOf("all") }
+    var selectedCategory by remember { mutableStateOf("free") }
     LaunchedEffect(accessToken, gatewayUrl) {
         hasPaidAccess = false
         hasPaidAccess = false
@@ -323,7 +323,7 @@ fun FeatureHub(
         )
         return
     }
-    val categoryEntries = displayEntries.filter { selectedCategory == "all" || if (selectedCategory == "paid") isPaid(it) else !isPaid(it) }
+    val categoryEntries = displayEntries.filter { if (selectedCategory == "paid") isPaid(it) else !isPaid(it) }
     val filtered=categoryEntries.filter{query.isBlank()||it.title.contains(query,true)||it.subtitle.contains(query,true)||it.keywords.contains(query,true)}
     val gold=SupraGlass.Ice
     val champagne=SupraGlass.Silver
@@ -405,14 +405,23 @@ fun FeatureHub(
             IconButton(onClick={showFeatureMap=true}){Icon(Icons.Default.AccountTree,null,tint=gold)}
             IconButton(onClick=onClose){Icon(Icons.Default.Close,null,tint=gold)}
         }
-        Surface(modifier=Modifier.fillMaxWidth(),color=SupraGlass.Glass,shape=RoundedCornerShape(18.dp),
-            border=androidx.compose.foundation.BorderStroke(1.dp,SupraGlass.Edge)){
-            Row(Modifier.padding(13.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(11.dp)){
-                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp),horizontalAlignment=if(isEnglish) Alignment.Start else Alignment.End){
-                    Text(hubText("مغز هوشمند ایما", "EMA intelligent core"),color=Color(0xFFE0E6EE),fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleSmall,textAlign=androidx.compose.ui.text.style.TextAlign.End)
-                    Text(hubText("با اجازه تو، هر بار که میکروفون را لمس می‌کنی یا پیامی می‌نویسی، ایما مفهوم حرفت را تشخیص می‌دهد و اطلاعات را به بخش مرتبط هدایت می‌کند؛ مثل ثبت وعده در سلامت، تمرین در ورزش و علاقه‌ها و ترجیحات پایدار در «DNA من». نکته‌های صریح و ماندگار در حافظه شخصی همین گوشی ثبت می‌شوند و ایما با گذشت زمان تو را بهتر می‌شناسد تا پیشنهادها و پاسخ‌های دقیق‌تری بدهد. ثبت اطلاعات مهم در فضاهای عملیاتی با تأیید تو انجام می‌شود. میکروفون فقط هنگام ضبط همان پیام فعال است؛ شنود پس‌زمینه نداریم.", "With your permission, each message you type or dictate can be understood and routed to the right space: meals to Health, workouts to Sports, and lasting likes and preferences to your private Digital DNA. Explicit, lasting preferences are saved on this device so EMA can understand you better over time and improve its responses. Important actions in other spaces still require your confirmation. The microphone is active only while you record a message; there is no background listening."),color=Color(0xFFADB7C4),style=MaterialTheme.typography.bodySmall,textAlign=if(isEnglish) androidx.compose.ui.text.style.TextAlign.Start else androidx.compose.ui.text.style.TextAlign.End)
-                }
-                Icon(Icons.Default.Hub,null,tint=Color(0xFFE0E6EE),modifier=Modifier.size(27.dp))
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = Color(0x1CFFFFFF),
+            shape = RoundedCornerShape(12.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, SupraGlass.Edge)
+        ) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 11.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(Icons.Default.Hub, null, tint = Color(0xFF9EDBC9), modifier = Modifier.size(17.dp))
+                Text(
+                    hubText("با اجازه تو، پیام‌ها به فضای مرتبط هدایت می‌شوند.", "With your permission, messages are routed to the right space."),
+                    color = Color(0xFFB8C6D2), style = MaterialTheme.typography.labelSmall,
+                    maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                )
             }
         }
         Spacer(Modifier.height(12.dp))
@@ -423,41 +432,34 @@ fun FeatureHub(
             colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=gold,unfocusedBorderColor=SupraGlass.Edge,
                 focusedContainerColor=Color(0x16FFFFFF),unfocusedContainerColor=Color(0x16FFFFFF),cursorColor=gold))
         Spacer(Modifier.height(12.dp))
-        Column(
+        Row(
             modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(7.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                FilterChip(
-                    modifier = Modifier.weight(1f),
-                    selected = selectedCategory == "all",
-                    onClick = { selectedCategory = "all"; selectedEntry = null },
-                    label = { Text(hubText("همه فضاها", "All spaces"), maxLines = 1, softWrap = false) },
-                    leadingIcon = { Icon(Icons.Default.Apps, null) }
-                )
-                FilterChip(
-                    modifier = Modifier.weight(1f),
-                    selected = selectedCategory == "free",
-                    onClick = { selectedCategory = "free"; selectedEntry = null },
-                    label = { Text(hubText("ابزارهای رایگان", "Free tools"), maxLines = 1, softWrap = false) },
-                    leadingIcon = { Icon(Icons.Default.CheckCircle, null) }
-                )
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                FilterChip(
-                    selected = selectedCategory == "paid",
-                    onClick = { selectedCategory = "paid"; selectedEntry = null },
-                    label = { Text(hubText("ابزارهای پولی", "Paid tools"), maxLines = 1, softWrap = false) },
-                    leadingIcon = { Icon(Icons.Default.Lock, null) }
-                )
+            listOf(
+                Triple("free", hubText("ابزارهای رایگان", "Free tools"), Icons.Default.CheckCircle),
+                Triple("paid", hubText("ابزارهای پولی", "Paid tools"), Icons.Default.Lock)
+            ).forEach { (category, label, icon) ->
+                val selected = selectedCategory == category
+                Surface(
+                    onClick = { selectedCategory = category; selectedEntry = null },
+                    modifier = Modifier.weight(1f).height(38.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (selected) Color(0x553F6687) else Color(0x1AFFFFFF),
+                    border = androidx.compose.foundation.BorderStroke(
+                        1.dp, if (selected) Color(0xFF9BC8E8) else SupraGlass.Edge
+                    )
+                ) {
+                    Row(
+                        Modifier.fillMaxSize().padding(horizontal = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Icon(icon, null, tint = if (selected) Color(0xFFEAF4FF) else Color(0xFFB9C9D8), modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(label, color = if (selected) Color.White else Color(0xFFB9C9D8), style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                    }
+                }
             }
         }
         if (selectedCategory == "paid" && !hasPaidAccess) {
@@ -471,7 +473,6 @@ fun FeatureHub(
             Text(
                 if (query.isNotBlank()) hubText("نتایج جست‌وجو", "Search results")
                 else when (selectedCategory) {
-                    "all" -> hubText("همه فضاها", "All spaces")
                     "free" -> hubText("ابزارهای رایگان", "Free tools")
                     else -> hubText("ابزارهای پولی", "Paid tools")
                 },
