@@ -2189,8 +2189,7 @@ fun NaeemApp(
             }
         }
 
-        LaunchedEffect(showMemory) {
-            if (showRealEstate) {
+        if (showRealEstate) {
             Dialog(onDismissRequest = { showRealEstate = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
                 Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF101722)) {
                     RealEstateDashboard(onClose = { showRealEstate = false })
@@ -2204,7 +2203,9 @@ fun NaeemApp(
                 }
             }
         }
-        if (showMemory) {
+
+        LaunchedEffect(showMemory) {
+            if (showMemory) {
                 cloudMemoryLoading = true
                 cloudMemoryStatus = ""
                 val token = runCatching { chatAccessTokenProvider() }.getOrDefault("")
