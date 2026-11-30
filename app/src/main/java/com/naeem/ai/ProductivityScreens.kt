@@ -63,6 +63,7 @@ private fun reminderTime(d:String,t:String):Long?=runCatching{SimpleDateFormat("
 }
 @Composable fun WeeklyPlannerDashboard(onClose:()->Unit) {
  val c=LocalContext.current;val st=remember{RStore(c)};var tasks by remember{mutableStateOf(st.get("tasks"))}
+ val notesStore=remember{AssistantDataStore(c)};var savedNotes by remember{mutableStateOf(notesStore.notebookNotes())}
  var title by remember{mutableStateOf("")};var note by remember{mutableStateOf("")};var date by remember{mutableStateOf(SimpleDateFormat("yyyy-MM-dd",Locale.US).format(Date(System.currentTimeMillis()+86400000L)))};var time by remember{mutableStateOf("09:00")};var msg by remember{mutableStateOf("")}
  AskNotificationPermission()
  Column(Modifier.fillMaxSize().background(Color.Transparent).padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
@@ -73,9 +74,39 @@ private fun reminderTime(d:String,t:String):Long?=runCatching{SimpleDateFormat("
    Button(onClick={val at=reminderTime(date,time);if(title.isBlank()||at==null||at<=System.currentTimeMillis())msg="عنوان، تاریخ و ساعت معتبرِ آینده وارد کن." else {val r=RItem((System.currentTimeMillis()%Int.MAX_VALUE).toInt(),title.trim(),note.ifBlank{"زمان انجام کار رسیده است."},at,false);tasks=(tasks+r).sortedBy{it.at};st.put("tasks",tasks);setReminder(c,r);title="";note="";msg="کار ثبت شد و اعلان تنظیم شد."}},modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=SupraGlass.Ice)){Icon(Icons.Default.Add,null);Text("ثبت کار و یادآوری")}
    if(msg.isNotBlank())Text(msg,color=PM)
   }}
-  Text("کارهای ثبت‌شده",color=PT,fontWeight=FontWeight.Bold)
-  if(tasks.isEmpty())Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){Text("هنوز کاری ثبت نکردی.",color=PM)} else LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp)){items(tasks,key={it.id}){r->Card(colors=CardDefaults.cardColors(containerColor=PC),shape=RoundedCornerShape(15.dp)){Row(Modifier.fillMaxWidth().padding(12.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(r.title,color=PT,fontWeight=FontWeight.SemiBold);Text(SimpleDateFormat("EEE dd MMM · HH:mm",Locale("fa")).format(Date(r.at))+" · "+r.detail,color=PM,style=MaterialTheme.typography.bodySmall)};IconButton(onClick={cancelReminder(c,r.id);tasks=tasks.filterNot{it.id==r.id};st.put("tasks",tasks)}){Icon(Icons.Default.DeleteOutline,null,tint=Color(0xFFE59A9A))}}}}}
-  Text("یادآوری کارها یک‌بار در تاریخ و ساعت انتخاب‌شده ارسال می‌شود.",color=PM,style=MaterialTheme.typography.labelSmall)
+  LazyColumn(Modifier.weight(1f).fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+   item { Text("یادداشت‌های من",color=PT,fontWeight=FontWeight.Bold) }
+   if(savedNotes.isEmpty()) {
+    item { Text("هنوز یادداشتی ذخیره نشده؛ در گفتگو به ایما بگو «این را در نوت‌بوکم یادداشت کن».",color=PM,style=MaterialTheme.typography.bodySmall) }
+   } else {
+    items(savedNotes,key={"note_${it.id}"}) { item ->
+     Card(colors=CardDefaults.cardColors(containerColor=PC),shape=RoundedCornerShape(15.dp)) {
+      Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
+       Row(verticalAlignment=Alignment.CenterVertically) {
+        Text(item.title,color=PT,fontWeight=FontWeight.SemiBold,modifier=Modifier.weight(1f))
+        IconButton(onClick={notesStore.deleteNotebookNote(item.id);savedNotes=notesStore.notebookNotes()}) { Icon(Icons.Default.DeleteOutline,null,tint=Color(0xFFE59A9A)) }
+       }
+       Text(item.body,color=PT,style=MaterialTheme.typography.bodyMedium)
+       Text(item.code+" · "+SimpleDateFormat("yyyy/MM/dd · HH:mm",Locale("fa","IR")).format(Date(item.createdAt)),color=PM,style=MaterialTheme.typography.labelSmall)
+      }
+     }
+    }
+   }
+   item { Spacer(Modifier.height(4.dp)); Text("کارهای ثبت‌شده",color=PT,fontWeight=FontWeight.Bold) }
+   if(tasks.isEmpty()) item { Text("هنوز کاری ثبت نکردی.",color=PM) }
+   else items(tasks,key={"task_${it.id}"}) { r ->
+    Card(colors=CardDefaults.cardColors(containerColor=PC),shape=RoundedCornerShape(15.dp)) {
+     Row(Modifier.fillMaxWidth().padding(12.dp),verticalAlignment=Alignment.CenterVertically) {
+      Column(Modifier.weight(1f)) {
+       Text(r.title,color=PT,fontWeight=FontWeight.SemiBold)
+       Text(SimpleDateFormat("EEE dd MMM · HH:mm",Locale("fa")).format(Date(r.at))+" · "+r.detail,color=PM,style=MaterialTheme.typography.bodySmall)
+      }
+      IconButton(onClick={cancelReminder(c,r.id);tasks=tasks.filterNot{it.id==r.id};st.put("tasks",tasks)}) { Icon(Icons.Default.DeleteOutline,null,tint=Color(0xFFE59A9A)) }
+     }
+    }
+   }
+   item { Text("یادآوری کارها یک‌بار در تاریخ و ساعت انتخاب‌شده ارسال می‌شود.",color=PM,style=MaterialTheme.typography.labelSmall) }
+  }
  }
 }
 @Composable fun MedicationReminderDashboard(onClose:()->Unit) {
