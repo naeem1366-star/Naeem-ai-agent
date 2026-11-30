@@ -301,9 +301,9 @@ fun NaeemApp(store: SecureConfigStore) {
                     val voiceContext = question + twinStore.conversationContext(question) + if (recentConversation.isBlank()) "" else "\n\nبخش اخیر گفتگو:\n" + recentConversation
                     val answer = client.send(baseUrl, model, apiKey, voiceContext)
                     messages.add(ChatMessage(answer, false))
-                    if (twinStore.shouldAnalyze()) {
+                    if (twinStore.shouldAnalyze(question)) {
                         scope.launch {
-                            val candidates = runCatching { twinAnalyzer.learn(baseUrl, model, apiKey, question, answer, twinStore) }.getOrDefault(emptyList())
+                            val candidates = runCatching { twinAnalyzer.learn(baseUrl, model, apiKey, question, answer, twinStore, messages.filter { it.fromUser }.takeLast(8).map { it.text }) }.getOrDefault(emptyList())
                             if (candidates.isNotEmpty() && userMessageIndex in messages.indices) {
                                 messages[userMessageIndex] = messages[userMessageIndex].copy(dnaCandidates = candidates)
                             }
@@ -392,9 +392,9 @@ fun NaeemApp(store: SecureConfigStore) {
                         client.send(baseUrl, model, apiKey, memoryAwarePrompt, imageToSend)
                     }
                     messages.add(ChatMessage(answer, false))
-                    if (twinStore.shouldAnalyze()) {
+                    if (twinStore.shouldAnalyze(question)) {
                         scope.launch {
-                            val candidates = runCatching { twinAnalyzer.learn(baseUrl, model, apiKey, finalQuestion, answer, twinStore) }.getOrDefault(emptyList())
+                            val candidates = runCatching { twinAnalyzer.learn(baseUrl, model, apiKey, finalQuestion, answer, twinStore, messages.filter { it.fromUser }.takeLast(8).map { it.text }) }.getOrDefault(emptyList())
                             if (candidates.isNotEmpty() && userMessageIndex in messages.indices) {
                                 messages[userMessageIndex] = messages[userMessageIndex].copy(dnaCandidates = candidates)
                             }
