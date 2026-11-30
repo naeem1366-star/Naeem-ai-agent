@@ -111,13 +111,16 @@ object DailyPulseReminder {
 
     fun scheduleNext(context: Context, stage: String = "evening") {
         val c = Calendar.getInstance()
-        when (stage) {
-            "evening" -> { c.add(Calendar.DAY_OF_YEAR, 1); c.set(Calendar.HOUR_OF_DAY, 21) }
-            "late" -> c.set(Calendar.HOUR_OF_DAY, 22)
-            "morning" -> { c.add(Calendar.DAY_OF_YEAR, 1); c.set(Calendar.HOUR_OF_DAY, 10) }
-        }
+        val hour = when (stage) { "late" -> 22; "morning" -> 10; else -> 21 }
+        c.set(Calendar.HOUR_OF_DAY, hour)
         c.set(Calendar.MINUTE, 0); c.set(Calendar.SECOND, 0); c.set(Calendar.MILLISECOND, 0)
+        if (c.timeInMillis <= System.currentTimeMillis()) c.add(Calendar.DAY_OF_YEAR, 1)
         scheduleAt(context, c.timeInMillis, stage)
+    }
+
+    fun rescheduleAfterBoot(context: Context) {
+        ensureChannel(context)
+        scheduleNext(context, "evening")
     }
 
     fun scheduleToday(context: Context) {
