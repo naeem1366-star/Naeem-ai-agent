@@ -404,7 +404,7 @@ Deno.serve(async (request: Request) => {
       }
 
       const tokenData = await tokenResponse.json().catch(() => ({}));
-      if (typeof tokenData?.name !== "string" || !tokenData.name.startsWith("auth_tokens/")) {
+      if (typeof tokenData?.name !== "string" || !(tokenData.name.startsWith("auth_tokens/") || tokenData.name.startsWith("authTokens/"))) {
         await fetch(supabaseUrl + "/rest/v1/rpc/ema_refund_live_session", {
           method: "POST",
           headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey, "Content-Type": "application/json" },
