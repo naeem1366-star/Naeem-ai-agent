@@ -148,7 +148,7 @@ fun FeatureHub(
     val context = androidx.compose.ui.platform.LocalContext.current
     var query by remember { mutableStateOf("") }
     var hasPaidAccess by remember { mutableStateOf(false) }
-    var selectedCategory by remember { mutableStateOf("free") }
+    var selectedCategory by remember { mutableStateOf("all") }
     LaunchedEffect(accessToken, gatewayUrl) {
         hasPaidAccess = false
         hasPaidAccess = false
@@ -321,7 +321,7 @@ fun FeatureHub(
         )
         return
     }
-    val categoryEntries = displayEntries.filter { if (selectedCategory == "paid") isPaid(it) else !isPaid(it) }
+    val categoryEntries = displayEntries.filter { selectedCategory == "all" || if (selectedCategory == "paid") isPaid(it) else !isPaid(it) }
     val filtered=categoryEntries.filter{query.isBlank()||it.title.contains(query,true)||it.subtitle.contains(query,true)||it.keywords.contains(query,true)}
     val gold=SupraGlass.Ice
     val champagne=SupraGlass.Silver
@@ -422,6 +422,12 @@ fun FeatureHub(
                 focusedContainerColor=Color(0x16FFFFFF),unfocusedContainerColor=Color(0x16FFFFFF),cursorColor=gold))
         Spacer(Modifier.height(12.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(
+                selected = selectedCategory == "all",
+                onClick = { selectedCategory = "all"; selectedEntry = null },
+                label = { Text(hubText("همه فضاها", "All spaces")) },
+                leadingIcon = { Icon(Icons.Default.Apps, null) }
+            )
             FilterChip(
                 selected = selectedCategory == "free",
                 onClick = { selectedCategory = "free"; selectedEntry = null },
