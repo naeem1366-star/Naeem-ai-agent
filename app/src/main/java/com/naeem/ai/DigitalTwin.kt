@@ -303,6 +303,11 @@ fun DigitalTwinScreen(store: DigitalTwinStore, onClose: () -> Unit) {
                 }
             }
             item {
+                TwinSection("شخصیت و خودشناسی", "ارزیابی آفلاین و نمودار ویژگی‌های شخصیتی", Icons.Default.Psychology) {
+                    PersonalityAssessmentSection()
+                }
+            }
+            item {
                 TwinSection("شخصیت و سلیقه", "شناخت از علایق و الگوهای رفتاری", Icons.Default.Psychology) {
                     TwinLine("علایق", profile.interests.ifBlank { "هنوز ثبت نشده" })
                     TwinLine("دوست دارم", profile.likes.ifBlank { "با گفتگوها تکمیل می‌شود" })
