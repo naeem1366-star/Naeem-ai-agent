@@ -9,26 +9,31 @@ class DigitalTwinAnalyzer(private val client: ChatClient) {
         apiKey: String,
         userMessage: String,
         assistantReply: String,
-        store: DigitalTwinStore
+        store: DigitalTwinStore,
+        recentUserMessages: List<String> = emptyList()
     ): List<TwinInsight> {
         val existing = store.conversationContext(userMessage)
+        val userEvidence = (recentUserMessages + userMessage).distinct().takeLast(8)
+            .joinToString("\\n") { "- " + it }
         val prompt = """
-تو موتور شناخت و به‌روزرسانی DNA یک دستیار شخصی هستی. هدف تو ساختن شناختی مفید، دقیق و قابل استفاده در گفتگوهای بعدی است.
-از پیام کاربر و پاسخ دستیار، هر نکته‌ای را که واقعاً برای شناخت پایدار کاربر ارزش دارد استخراج کن؛ از جمله ترجیحات پاسخ‌گویی، سبک فکر و تصمیم‌گیری با شواهد کافی، روش همکاری و انجام پروژه، علایق پایدار، اهداف بلندمدت، ترجیحات طراحی و زیبایی‌شناسی، مهارت‌ها و زمینه‌های کاری‌ای که کاربر خودش بیان کرده است.
-سؤال گذرا، کار یک‌باره، اطلاعات روزمره و جزئیات بی‌اهمیت را ثبت نکن. رمز عبور، کلید API، اطلاعات بانکی، نشانی دقیق و اسرار امنیتی را هرگز ذخیره نکن. درباره ویژگی‌های حساس یا خصوصی حدس نزن و آن‌ها را از متن استنباط نکن.
-بین گفته صریح و برداشت تفاوت بگذار. گفته صریح اطمینان بالاتری دارد. برداشت رفتاری را فقط با شواهد تکرارشونده ثبت کن. اگر کاربر اطلاعات قبلی را اصلاح کرد، شناخت قدیمی را با گفته جدید به‌روزرسانی کن؛ اطلاعات متناقض را هم‌زمان به‌عنوان حقیقت نگه ندار. از چند رکورد تکراری برای یک مفهوم خودداری کن.
+تو موتور یادگیری و به‌روزرسانی DNA یک دستیار شخصی هستی.
+فقط از گفته‌های خود کاربر در بخش «شواهد کاربر» شناخت استخراج کن. پاسخ دستیار صرفاً برای فهم زمینه است و هرگز مدرک واقعیت درباره کاربر نیست.
+اطلاعات پایدار و کاربردی را پیدا کن: ترجیحات پاسخ‌گویی، روش همکاری، علایق ماندگار، اهداف، ترجیحات طراحی، مهارت‌ها و زمینه‌های کاری که خود کاربر بیان کرده است.
+یک درخواست تک‌باره یا سؤال عمومی را به ویژگی شخصیتی یا ترجیح دائمی تبدیل نکن. برداشت رفتاری فقط وقتی مجاز است که در چند پیام مستقل کاربر تکرار شده باشد.
+اگر کاربر شناخت قبلی را اصلاح کرد، همان عنوان قبلی را حفظ کن و جزئیات را با گفته جدید جایگزین کن. اطلاعات متناقض را هم‌زمان به‌عنوان حقیقت ثبت نکن.
+رمز عبور، کلید API، اطلاعات بانکی، نشانی دقیق، اسرار امنیتی و داده حساس را ذخیره نکن. درباره ویژگی‌های حساس حدس نزن.
 شناخت فعلی:
 $existing
 
-پیام کاربر:
-$userMessage
+شواهد کاربر (تنها منبع مجاز برای ثبت شناخت):
+$userEvidence
 
-پاسخ دستیار:
+پاسخ دستیار (فقط زمینه؛ از آن واقعیت استخراج نکن):
 $assistantReply
 
 فقط JSON معتبر و بدون Markdown برگردان:
-{"insights":[{"title":"عنوان کوتاه و مشخص","detail":"شرح دقیق، کاربردی و بدون اغراق","category":"ترجیح|سبک همکاری|هدف|علاقه|مهارت|زمینه کاری|الگوی رفتاری","confidence":0-100,"source":"گفته صریح کاربر|برداشت از گفتگو"}]}
-اگر نکته جدید یا اصلاح واقعی وجود ندارد، آرایه insights را خالی برگردان.
+{"insights":[{"title":"عنوان کوتاه و پایدار","detail":"شرح دقیق و بدون اغراق","category":"ترجیح|سبک همکاری|هدف|علاقه|مهارت|زمینه کاری|الگوی رفتاری","confidence":0-100,"source":"گفته صریح کاربر|برداشت از تکرار"}]}
+برای گفته صریح، اطمینان حداقل 70؛ برای برداشت از تکرار، اطمینان حداقل 82. اگر شناخت جدید یا اصلاح واقعی وجود ندارد، آرایه خالی برگردان.
 """.trimIndent()
         val raw = client.send(baseUrl, model, apiKey, prompt)
         val first = raw.indexOf('{')
@@ -42,12 +47,16 @@ $assistantReply
             val title = item.optString("title").trim()
             val detail = item.optString("detail").trim()
             val confidence = item.optInt("confidence", 50).coerceIn(0, 100)
-            if (title.isBlank() || detail.isBlank() || confidence < 68) return@mapNotNull null
+            val sourceLabel = item.optString("source", "گفته صریح کاربر")
+            val isExplicit = sourceLabel.contains("صریح")
+            val minimumConfidence = if (isExplicit) 70 else 82
+            if (title.isBlank() || detail.isBlank() || confidence < minimumConfidence) return@mapNotNull null
             val old = existingByTitle[title.lowercase()]
             if (old != null && old.detail.trim().equals(detail, ignoreCase = true)) return@mapNotNull null
-            TwinInsight(title, detail, item.optString("category", "الگوی رفتاری"), confidence,
-                "ثبت خودکار از گفتگو")
-        }.take(3)
+            val category = item.optString("category", "الگوی رفتاری").take(40)
+            val safeSource = if (isExplicit) "گفته صریح کاربر" else "برداشت از تکرار گفتگو"
+            TwinInsight(title.take(80), detail.take(500), category, confidence, safeSource)
+        }.take(2)
         saved.forEach { store.addInsight(it) }
         return saved
     }
