@@ -851,6 +851,7 @@ fun NaeemApp(
     var showWrapped by remember { mutableStateOf(false) }
     var showMemory by remember { mutableStateOf(false) }
     var showDigitalTwin by remember { mutableStateOf(false) }
+    var showRealEstate by remember { mutableStateOf(false) }
     var showAlbum by remember { mutableStateOf(false) }
     var showNews by remember { mutableStateOf(false) }
     var showMedication by remember { mutableStateOf(false) }
@@ -874,6 +875,7 @@ fun NaeemApp(
             "سلامت و تغذیه" -> showHealth = true
             "حافظه هوشمند" -> { showMemory = true; memories = dataStore.memories() }
             "DNA من" -> showDigitalTwin = true
+            "املاک و مستغلات" -> showRealEstate = true
             "آلبوم تصاویر" -> { showAlbum = true; albumImages = dataStore.images() }
             "بازی‌ها" -> showGames = true
             "سینما" -> showDiscover = true
@@ -1950,6 +1952,7 @@ fun NaeemApp(
                         onFreeVideo = { showHub = false; showBeginnerVideo = true },
                         onMemory = { showHub = false; showMemory = true; memories = dataStore.memories() },
                         onDigitalTwin = { showHub = false; showDigitalTwin = true },
+                        onRealEstate = { showHub = false; showRealEstate = true },
                         onAlbum = { showHub = false; showAlbum = true; albumImages = dataStore.images() },
                         onSettings = { showHub = false; showSettings = true },
                         onTravel = { showHub = false; showTravel = true },
@@ -2187,7 +2190,14 @@ fun NaeemApp(
         }
 
         LaunchedEffect(showMemory) {
-            if (showDigitalTwin) {
+            if (showRealEstate) {
+            Dialog(onDismissRequest = { showRealEstate = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF101722)) {
+                    RealEstateDashboard(onClose = { showRealEstate = false })
+                }
+            }
+        }
+        if (showDigitalTwin) {
             Dialog(onDismissRequest = { showDigitalTwin = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
                 Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF101116)) {
                     DigitalTwinScreen(store = twinStore, onClose = { showDigitalTwin = false })
