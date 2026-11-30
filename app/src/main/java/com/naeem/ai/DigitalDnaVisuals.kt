@@ -40,8 +40,13 @@ fun DnaAnimatedVisual(modifier: Modifier = Modifier) {
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 val file = java.io.File(context.cacheDir, "ema_digital_dna_neon_green.gif")
                 if (!file.exists() || file.length() == 0L) {
+                    val temp = java.io.File(context.cacheDir, "ema_digital_dna_neon_green.tmp")
                     java.net.URL("https://d2ol7oe51mr4n9.cloudfront.net/user_3LJBYNPO9aE8CSFfEtbq4j6U6fY/4c548dc0-d2a6-4d91-9043-cc40dfdeb4bd.gif")
-                        .openStream().use { input -> file.outputStream().use { output -> input.copyTo(output) } }
+                        .openStream().use { input -> temp.outputStream().use { output -> input.copyTo(output) } }
+                    if (!temp.renameTo(file)) {
+                        temp.copyTo(file, overwrite = true)
+                        temp.delete()
+                    }
                 }
                 file.inputStream().use { android.graphics.Movie.decodeStream(it) }
             }
