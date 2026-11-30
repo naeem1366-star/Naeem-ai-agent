@@ -268,7 +268,7 @@ fun GeminiLiveScreen(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("EMA LIVE", color = Color(0xFFB7F6D6), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Text("IMA LIVE", color = Color(0xFFB7F6D6), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             IconButton(onClick = { client.stop(); onClose() }) { Icon(Icons.Default.Close, contentDescription = "بستن", tint = Color.White) }
         }
         Spacer(Modifier.height(36.dp))
