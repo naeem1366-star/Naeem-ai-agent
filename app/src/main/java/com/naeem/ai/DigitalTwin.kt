@@ -176,12 +176,12 @@ class DigitalTwinStore(context: Context) {
         }
         if (profileText.isEmpty() && relevantFacts.isEmpty()) return ""
         return buildString {
-            append("\\n\\n[DNA و شناخت مرتبط کاربر]")
-            profileText.forEach { append("\\n- ").append(it) }
-            relevantFacts.forEach { append("\\n- [").append(it.category).append(" | اطمینان ")
+            append("\n\\n[DNA و شناخت مرتبط کاربر]")
+            profileText.forEach { append("\n- ").append(it) }
+            relevantFacts.forEach { append("\n- [").append(it.category).append(" | اطمینان ")
                 .append(it.confidence).append("% | ").append(it.source).append("] ")
                 .append(it.title).append(": ").append(it.detail) }
-            append("\\nاز این شناخت برای بهتر کردن تصمیم، مثال، پیشنهاد و لحن استفاده کن؛ آن را بی‌دلیل تکرار نکن. برداشت را حقیقت قطعی فرض نکن و گفتهٔ تازه و صریح کاربر را بر شناخت قبلی مقدم بدان.")
+            append("\nاز این شناخت برای بهتر کردن تصمیم، مثال، پیشنهاد و لحن استفاده کن؛ آن را بی‌دلیل تکرار نکن. برداشت را حقیقت قطعی فرض نکن و گفتهٔ تازه و صریح کاربر را بر شناخت قبلی مقدم بدان.")
         }
     }
 
