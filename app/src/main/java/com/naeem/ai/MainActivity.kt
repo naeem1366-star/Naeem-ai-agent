@@ -124,6 +124,14 @@ internal fun pinEmaModuleShortcut(context: Context, moduleTitle: String, shortcu
         .setIntent(launch)
         .build()
     runCatching { manager.requestPinShortcut(shortcut, null) }
+        .onSuccess { accepted ->
+            val message = if (accepted) {
+                "درخواست میانبر ارسال شد؛ در پنجره گوشی «افزودن به صفحه اصلی» را تأیید کن."
+            } else {
+                "لانچر گوشی درخواست ساخت میانبر را نپذیرفت."
+            }
+            android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
+        }
         .onFailure {
             android.widget.Toast.makeText(context, "افزودن میانبر ناموفق بود: ${it.message ?: "خطا"}", android.widget.Toast.LENGTH_LONG).show()
         }
