@@ -20,7 +20,9 @@ object PersianAssistantIntentResolver {
         val text = normalize(raw)
         if (text.isBlank()) return AssistantIntentResolution.NoMatch
 
-        val notebookIntent = listOf("نوت بوک", "نوت‌بوک", "نوتبوک", "دفترچه یادداشت", "یادداشت کن", "یادداشتش کن", "ذخیره کن").any { normalize(raw).contains(normalize(it)) }
+        val normalizedRaw = normalize(raw)
+        val explicitNotebookTarget = listOf("نوت بوک", "نوت‌بوک", "نوتبوک", "دفترچه یادداشت").any { normalizedRaw.contains(normalize(it)) }
+        val notebookIntent = explicitNotebookTarget || (!normalizedRaw.contains("روزنگار") && !normalizedRaw.contains("حافظه") && listOf("یادداشت کن", "یادداشتش کن").any { normalizedRaw.contains(normalize(it)) })
         if (notebookIntent) {
             var note = raw.trim()
             note = note.replace(Regex("""(?i)^\s*(لطفاً|لطفا)?\s*(این\s*)?(رو|را)?\s*(تو|در)\s*(نوت[\s‌-]*بوک(?:م)?|دفترچه(?:\s+یادداشت)?)\s*"""), "")
