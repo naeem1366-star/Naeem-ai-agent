@@ -800,6 +800,7 @@ fun NaeemApp(
     var renameConversationDraft by remember { mutableStateOf("") }
     val dataStore = remember { AssistantDataStore(context) }
     val twinStore = remember { DigitalTwinStore(context) }
+    // DNA insights stay local to this installation unless the user exports a backup.
     val cloudMemoryClient = remember { EmaMemoryClient() }
     val deepSearchClient = remember { DeepSearchClient() }
     var memories by remember { mutableStateOf(dataStore.memories()) }
