@@ -157,7 +157,7 @@ fun PersonalityAssessmentSection() {
     if (showTestPage) {
         androidx.compose.ui.window.Dialog(
             onDismissRequest = { showTestPage = false },
-            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
         ) {
             Surface(Modifier.fillMaxSize(), shape = RoundedCornerShape(0.dp), color = Color(0xFF081522)) {
                 Column(
