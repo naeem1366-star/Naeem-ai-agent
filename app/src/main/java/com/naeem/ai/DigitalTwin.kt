@@ -176,7 +176,7 @@ class DigitalTwinStore(context: Context) {
         }
         if (profileText.isEmpty() && relevantFacts.isEmpty()) return ""
         return buildString {
-            append("\n\\n[DNA و شناخت مرتبط کاربر]")
+            append("\n\n[DNA و شناخت مرتبط کاربر]")
             profileText.forEach { append("\n- ").append(it) }
             relevantFacts.forEach { append("\n- [").append(it.category).append(" | اطمینان ")
                 .append(it.confidence).append("% | ").append(it.source).append("] ")
