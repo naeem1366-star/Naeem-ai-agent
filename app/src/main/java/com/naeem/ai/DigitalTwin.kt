@@ -290,8 +290,13 @@ fun DigitalTwinScreen(store: DigitalTwinStore, onClose: () -> Unit) {
                 }
             }
             item {
-                TwinSection("تعادل زندگی", "نمودار بر اساس داده‌های واقعی نبض روزانه", Icons.Default.ShowChart) {
+                TwinSection("تعادل زندگی", "میانگین شاخص‌های ثبت‌شده در نبض روزانه", Icons.Default.ShowChart) {
                     DnaLifeBalanceChart(pulseEntries)
+                }
+            }
+            item {
+                TwinSection("روندهای زندگی", "مقایسه تغییرات ثبت‌شده در بازه‌های ۷، ۳۰ و ۹۰ روزه", Icons.Default.ShowChart) {
+                    DnaTrendChart(pulseEntries)
                 }
             }
             item {
