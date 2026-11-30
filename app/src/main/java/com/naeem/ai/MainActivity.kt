@@ -1540,7 +1540,7 @@ fun NaeemApp(
                         NavigationDrawerItem(label = { Text(appText("فضاهای من و ابزارها", isEnglish)) }, selected = false,
                             icon = { Icon(Icons.Default.Apps, contentDescription = null) },
                             onClick = { scope.launch { drawerState.close(); showHub = true } })
-                        NavigationDrawerItem(label = { Text(appText("EMA Live", isEnglish)) }, selected = false,
+                        NavigationDrawerItem(label = { Text(if (isEnglish) "IMA Live" else "ایما لایو) }, selected = false,
                             icon = { Icon(Icons.Default.HeadsetMic, contentDescription = null, tint = Color(0xFF55E6A5)) },
                             onClick = { scope.launch { drawerState.close(); showGeminiLive = true } })
                         NavigationDrawerItem(label = { Text(appText("شبکه اجتماعی ایما", isEnglish)) }, selected = false,
@@ -1596,7 +1596,7 @@ fun NaeemApp(
                     },
                     actions = {
                         IconButton(onClick = { showGeminiLive = true }) {
-                            Icon(Icons.Default.HeadsetMic, contentDescription = if (isEnglish) "EMA Live" else "EMA Live", tint = Color(0xFF55E6A5))
+                            Icon(Icons.Default.HeadsetMic, contentDescription = if (isEnglish) "IMA Live" else "ایما لایو", tint = Color(0xFF55E6A5))
                         }
                         IconButton(onClick = { showDigitalTwin = true }) {
                             Icon(Icons.Default.Fingerprint, contentDescription = if (isEnglish) "My Digital DNA" else "DNA من", tint = Color(0xFF55E6A5))
