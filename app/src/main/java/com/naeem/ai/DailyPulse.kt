@@ -9,6 +9,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -199,6 +201,7 @@ fun DailyPulseScreen(onClose: () -> Unit, onSaved: (DailyPulseEntry) -> Unit = {
     val store = remember { DailyPulseStore(context) }
     val today = remember { store.todayKey() }
     val old = remember { store.get(today) }
+    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     var exercise by remember { mutableStateOf(old?.exercise) }
     var meals by remember { mutableStateOf(old?.meals) }
     var rhythm by remember { mutableStateOf(old?.mealRhythm) }
@@ -222,6 +225,11 @@ fun DailyPulseScreen(onClose: () -> Unit, onSaved: (DailyPulseEntry) -> Unit = {
                         Text("یک مکث کوتاه برای شناخت بهتر خودت", color = DnaMuted, fontSize = 12.sp)
                     }
                     IconButton(onClick = onClose) { Icon(Icons.Default.Close, null, tint = DnaText) }
+                }
+                if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                    OutlinedButton(onClick = { notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.outlinedButtonColors(contentColor = DnaCyan)) {
+                        Icon(Icons.Default.NotificationsActive, null); Spacer(Modifier.width(8.dp)); Text("فعال‌سازی یادآوری روزانه")
+                    }
                 }
             }
             item { DnaHero(glow) }
