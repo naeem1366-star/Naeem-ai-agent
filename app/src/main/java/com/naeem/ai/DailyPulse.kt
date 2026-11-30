@@ -170,6 +170,8 @@ class DailyPulseReceiver : BroadcastReceiver() {
             return
         }
         DailyPulseReminder.ensureChannel(context)
+        context.getSharedPreferences("ema_daily_pulse_v1", Context.MODE_PRIVATE).edit()
+            .putString("pending_date", checkDate).apply()
         val launch = Intent(context, MainActivity::class.java).apply {
             putExtra("ema_shortcut_module", "نبض روزانه")
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
@@ -204,8 +206,11 @@ class DailyPulseReceiver : BroadcastReceiver() {
 fun DailyPulseScreen(onClose: () -> Unit, onSaved: (DailyPulseEntry) -> Unit = {}) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val store = remember { DailyPulseStore(context) }
-    val today = remember { store.todayKey() }
-    val old = remember { store.get(today) }
+    val targetDate = remember {
+        context.getSharedPreferences("ema_daily_pulse_v1", Context.MODE_PRIVATE)
+            .getString("pending_date", null) ?: store.todayKey()
+    }
+    val old = remember { store.get(targetDate) }
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     var exercise by remember { mutableStateOf(old?.exercise) }
     var meals by remember { mutableStateOf(old?.meals) }
@@ -273,8 +278,9 @@ fun DailyPulseScreen(onClose: () -> Unit, onSaved: (DailyPulseEntry) -> Unit = {
             } }
             item {
                 Button(onClick = {
-                    val entry = DailyPulseEntry(today, exercise, meals, rhythm, work.toFloatOrNull(), outdoors, social, rest, art, music.toIntOrNull(), note)
+                    val entry = DailyPulseEntry(targetDate, exercise, meals, rhythm, work.toFloatOrNull(), outdoors, social, rest, art, music.toIntOrNull(), note)
                     runCatching { store.save(entry) }.onSuccess {
+                        context.getSharedPreferences("ema_daily_pulse_v1", Context.MODE_PRIVATE).edit().remove("pending_date").apply()
                         saved = true
                         onSaved(entry)
                         DailyPulseReminder.scheduleNext(context, "evening")
