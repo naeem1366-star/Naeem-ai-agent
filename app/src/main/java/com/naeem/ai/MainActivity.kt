@@ -131,7 +131,7 @@ fun NaeemApp(store: SecureConfigStore) {
     var listening by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     val conversationStore = remember { ConversationStore(context) }
-    val messages = remember { mutableStateListOf<ChatMessage>().apply { addAll(conversationStore.load().map { ChatMessage(it.text, it.fromUser) }) } }
+    val messages = remember { mutableStateListOf<ChatMessage>().apply { addAll(conversationStore.load().map { ChatMessage(it.text, it.fromUser, dnaCandidates = it.dnaCandidates) }) } }
     val dataStore = remember { AssistantDataStore(context) }
     val twinStore = remember { DigitalTwinStore(context) }
     val deepSearchClient = remember { DeepSearchClient() }
@@ -149,9 +149,7 @@ fun NaeemApp(store: SecureConfigStore) {
     var showDigitalTwin by remember { mutableStateOf(false) }
     var showAlbum by remember { mutableStateOf(false) }
     var memoryDraft by remember { mutableStateOf("") }
-    var selectedDnaCandidate by remember { mutableStateOf<TwinInsight?>(null) }
-    var dnaTitleDraft by remember { mutableStateOf("") }
-    var dnaDetailDraft by remember { mutableStateOf("") }
+    var selectedDnaCandidates by remember { mutableStateOf<List<TwinInsight>>(emptyList()) }
     var searchMode by remember { mutableStateOf(false) }
     var speechPaused by remember { mutableStateOf(false) }
     var speechJob by remember { mutableStateOf<Job?>(null) }
@@ -300,7 +298,7 @@ fun NaeemApp(store: SecureConfigStore) {
                         return@launch
                     }
                     val recentConversation = messages.takeLast(24).joinToString("\n") { if (it.fromUser) "کاربر: ${it.text}" else "دستیار: ${it.text}" }
-                    val voiceContext = question + twinStore.conversationContext() + if (recentConversation.isBlank()) "" else "\n\nبخش اخیر گفتگو:\n" + recentConversation
+                    val voiceContext = question + twinStore.conversationContext(question) + if (recentConversation.isBlank()) "" else "\n\nبخش اخیر گفتگو:\n" + recentConversation
                     val answer = client.send(baseUrl, model, apiKey, voiceContext)
                     messages.add(ChatMessage(answer, false))
                     if (twinStore.shouldAnalyze()) {
@@ -378,7 +376,7 @@ fun NaeemApp(store: SecureConfigStore) {
                     }
                     val savedNotes = memories.takeIf { it.isNotEmpty() }?.joinToString("\n") { "- $it" }?.let { "\n\nیادداشت‌های صریح کاربر:\n$it" }.orEmpty()
                     val recentConversation = messages.takeLast(24).joinToString("\n") { if (it.fromUser) "کاربر: ${it.text}" else "دستیار: ${it.text}" }
-                    val memoryContext = savedNotes + twinStore.conversationContext() + if (recentConversation.isBlank()) "" else "\n\nبخش اخیر گفتگو برای حفظ پیوستگی:\n" + recentConversation
+                    val memoryContext = savedNotes + twinStore.conversationContext(finalQuestion) + if (recentConversation.isBlank()) "" else "\n\nبخش اخیر گفتگو برای حفظ پیوستگی:\n" + recentConversation
                     val answer = if (searchMode) {
                         val findings = deepSearchClient.search(finalQuestion, 8)
                         val sourceText = findings.mapIndexed { index, item -> "[$index] ${item.title}\n${item.snippet}\nURL: ${item.url}" }.joinToString("\n\n")
@@ -410,7 +408,7 @@ fun NaeemApp(store: SecureConfigStore) {
         }
     }
 
-    LaunchedEffect(messages.size) {
+    LaunchedEffect(messages.toList()) {
         conversationStore.save(messages)
         if (messages.isNotEmpty()) listState.animateScrollToItem(messages.lastIndex)
     }
@@ -658,16 +656,12 @@ fun NaeemApp(store: SecureConfigStore) {
                                     Text(msg.text, color = Color(0xFFF2F0EA), style = MaterialTheme.typography.bodyLarge)
                                     if (msg.fromUser && msg.dnaCandidates.isNotEmpty()) {
                                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                                            Text("پیشنهاد برای DNA من", color = Color(0xFF8CE0B5), style = MaterialTheme.typography.labelSmall)
+                                            Text("به DNA من اضافه شد", color = Color(0xFF8CE0B5), style = MaterialTheme.typography.labelSmall)
                                             Spacer(Modifier.width(4.dp))
-                                            IconButton(onClick = {
-                                                selectedDnaCandidate = msg.dnaCandidates.first()
-                                                dnaTitleDraft = msg.dnaCandidates.first().title
-                                                dnaDetailDraft = msg.dnaCandidates.first().detail
-                                            }, modifier = Modifier.size(30.dp)) {
+                                            IconButton(onClick = { selectedDnaCandidates = msg.dnaCandidates }, modifier = Modifier.size(30.dp)) {
                                                 Box(contentAlignment = Alignment.Center) {
                                                     DnaGlyph(Modifier.size(21.dp), Color(0xFF8CE0B5))
-                                                    Icon(Icons.Default.Add, contentDescription = "افزودن به DNA من", tint = Color.White, modifier = Modifier.size(11.dp))
+                                                    Icon(Icons.Default.Add, contentDescription = "مشاهده نکته‌های ثبت‌شده در DNA من", tint = Color.White, modifier = Modifier.size(11.dp))
                                                 }
                                             }
                                         }
@@ -701,27 +695,25 @@ fun NaeemApp(store: SecureConfigStore) {
             }
         }
 
-        selectedDnaCandidate?.let { candidate ->
+        if (selectedDnaCandidates.isNotEmpty()) {
             AlertDialog(
-                onDismissRequest = { selectedDnaCandidate = null },
-                title = { Text("پیشنهاد برای DNA من", color = Color.White) },
+                onDismissRequest = { selectedDnaCandidates = emptyList() },
+                title = { Text("DNA من به‌روزرسانی شد", color = Color.White) },
                 text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("این نکته از همین پیام گفتگو استخراج شده؛ قبل از ذخیره می‌توانی آن را اصلاح کنی.", color = Muted, style = MaterialTheme.typography.bodySmall)
-                        OutlinedTextField(value = dnaTitleDraft, onValueChange = { dnaTitleDraft = it }, label = { Text("عنوان") }, singleLine = true)
-                        OutlinedTextField(value = dnaDetailDraft, onValueChange = { dnaDetailDraft = it }, label = { Text("نکته‌ای که ثبت می‌شود") }, minLines = 2)
-                        Text("دسته: ${candidate.category}  •  اطمینان: ${candidate.confidence}٪", color = Color(0xFF8CE0B5), style = MaterialTheme.typography.labelSmall)
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("این نکته‌ها به‌صورت خودکار از همین گفتگو ثبت شده‌اند و در پاسخ‌های بعدی برای شناخت بهتر تو استفاده می‌شوند.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                        selectedDnaCandidates.forEach { candidate ->
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(candidate.title, color = Color.White, fontWeight = FontWeight.SemiBold)
+                                Text(candidate.detail, color = Color(0xFFE7E4DC), style = MaterialTheme.typography.bodySmall)
+                                Text("${candidate.category} • اطمینان ${candidate.confidence}٪", color = Color(0xFF8CE0B5), style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
                     }
                 },
                 confirmButton = {
-                    TextButton(onClick = {
-                        if (dnaTitleDraft.isNotBlank() && dnaDetailDraft.isNotBlank()) {
-                            twinStore.addInsight(candidate.copy(title = dnaTitleDraft.trim(), detail = dnaDetailDraft.trim(), source = "تأیید مستقیم کاربر"))
-                            selectedDnaCandidate = null
-                        }
-                    }) { Text("تأیید و ثبت", color = Color(0xFF8CE0B5)) }
+                    TextButton(onClick = { selectedDnaCandidates = emptyList() }) { Text("متوجه شدم", color = Color(0xFF8CE0B5)) }
                 },
-                dismissButton = { TextButton(onClick = { selectedDnaCandidate = null }) { Text("فعلاً نه", color = Gold) } },
                 containerColor = Panel,
                 titleContentColor = Color.White,
                 textContentColor = Color(0xFFE7E4DC)
