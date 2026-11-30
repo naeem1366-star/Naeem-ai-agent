@@ -122,7 +122,7 @@ class DigitalTwinStore(context: Context) {
         all.forEach { a.put(JSONObject().put("title", it.title).put("detail", it.detail)
             .put("category", it.category).put("confidence", it.confidence.coerceIn(0, 100))
             .put("source", it.source).put("createdAt", it.createdAt)) }
-        prefs.edit().putString("insights", a.toString()).apply()
+        check(prefs.edit().putString("insights", a.toString()).commit()) { "ذخیره در DNA انجام نشد." }
     }
 
     fun removeInsight(item: TwinInsight) {
