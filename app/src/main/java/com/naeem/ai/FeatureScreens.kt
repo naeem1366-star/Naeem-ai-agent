@@ -423,29 +423,42 @@ fun FeatureHub(
             colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=gold,unfocusedBorderColor=SupraGlass.Edge,
                 focusedContainerColor=Color(0x16FFFFFF),unfocusedContainerColor=Color(0x16FFFFFF),cursorColor=gold))
         Spacer(Modifier.height(12.dp))
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(7.dp)
         ) {
-            FilterChip(
-                selected = selectedCategory == "all",
-                onClick = { selectedCategory = "all"; selectedEntry = null },
-                label = { Text(hubText("همه فضاها", "All spaces")) },
-                leadingIcon = { Icon(Icons.Default.Apps, null) }
-            )
-            FilterChip(
-                selected = selectedCategory == "free",
-                onClick = { selectedCategory = "free"; selectedEntry = null },
-                label = { Text(hubText("ابزارهای رایگان", "Free tools")) },
-                leadingIcon = { Icon(Icons.Default.CheckCircle, null) }
-            )
-            FilterChip(
-                selected = selectedCategory == "paid",
-                onClick = { selectedCategory = "paid"; selectedEntry = null },
-                label = { Text(hubText("ابزارهای پولی", "Paid tools")) },
-                leadingIcon = { Icon(Icons.Default.Lock, null) }
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                FilterChip(
+                    modifier = Modifier.weight(1f),
+                    selected = selectedCategory == "all",
+                    onClick = { selectedCategory = "all"; selectedEntry = null },
+                    label = { Text(hubText("همه فضاها", "All spaces"), maxLines = 1, softWrap = false) },
+                    leadingIcon = { Icon(Icons.Default.Apps, null) }
+                )
+                FilterChip(
+                    modifier = Modifier.weight(1f),
+                    selected = selectedCategory == "free",
+                    onClick = { selectedCategory = "free"; selectedEntry = null },
+                    label = { Text(hubText("ابزارهای رایگان", "Free tools"), maxLines = 1, softWrap = false) },
+                    leadingIcon = { Icon(Icons.Default.CheckCircle, null) }
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                FilterChip(
+                    selected = selectedCategory == "paid",
+                    onClick = { selectedCategory = "paid"; selectedEntry = null },
+                    label = { Text(hubText("ابزارهای پولی", "Paid tools"), maxLines = 1, softWrap = false) },
+                    leadingIcon = { Icon(Icons.Default.Lock, null) }
+                )
+            }
         }
         if (selectedCategory == "paid" && !hasPaidAccess) {
             Text(
@@ -455,7 +468,16 @@ fun FeatureHub(
             )
         }
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-            Text(if(query.isBlank()) hubText(if (selectedCategory == "free") "ابزارهای رایگان" else "ابزارهای پولی", if (selectedCategory == "free") "Free tools" else "Paid tools") else hubText("نتایج جست‌وجو", "Search results"),color=champagne,fontWeight=FontWeight.SemiBold)
+            Text(
+                if (query.isNotBlank()) hubText("نتایج جست‌وجو", "Search results")
+                else when (selectedCategory) {
+                    "all" -> hubText("همه فضاها", "All spaces")
+                    "free" -> hubText("ابزارهای رایگان", "Free tools")
+                    else -> hubText("ابزارهای پولی", "Paid tools")
+                },
+                color = champagne,
+                fontWeight = FontWeight.SemiBold
+            )
             Spacer(Modifier.weight(1f))
             Text(if(isEnglish) "${filtered.size} items" else "${filtered.size} مورد",color=Color(0xFF8E98A5),style=MaterialTheme.typography.labelSmall)
         }
