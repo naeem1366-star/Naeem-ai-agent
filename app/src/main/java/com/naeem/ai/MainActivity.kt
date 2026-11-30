@@ -131,6 +131,7 @@ fun NaeemApp(store: SecureConfigStore) {
     val conversationStore = remember { ConversationStore(context) }
     val messages = remember { mutableStateListOf<ChatMessage>().apply { addAll(conversationStore.load().map { ChatMessage(it.text, it.fromUser) }) } }
     val dataStore = remember { AssistantDataStore(context) }
+    val twinStore = remember { DigitalTwinStore(context) }
     val deepSearchClient = remember { DeepSearchClient() }
     var memories by remember { mutableStateOf(dataStore.memories()) }
     var albumImages by remember { mutableStateOf(dataStore.images()) }
@@ -143,6 +144,7 @@ fun NaeemApp(store: SecureConfigStore) {
     var showDiscover by remember { mutableStateOf(false) }
     var showMusic by remember { mutableStateOf(false) }
     var showMemory by remember { mutableStateOf(false) }
+    var showDigitalTwin by remember { mutableStateOf(false) }
     var showAlbum by remember { mutableStateOf(false) }
     var memoryDraft by remember { mutableStateOf("") }
     var searchMode by remember { mutableStateOf(false) }
@@ -151,6 +153,7 @@ fun NaeemApp(store: SecureConfigStore) {
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
     val client = remember { ChatClient() }
+    val twinAnalyzer = remember { DigitalTwinAnalyzer(client) }
     val imageClient = remember { ImageGenerationClient() }
     fun attachBitmap(source: Bitmap) {
         try {
@@ -356,7 +359,8 @@ fun NaeemApp(store: SecureConfigStore) {
                         if (speakAnswer) playAnswer(financeReply)
                         return@launch
                     }
-                    val memoryContext = memories.takeIf { it.isNotEmpty() }?.joinToString("\n") { "- $it" }?.let { "\n\nاطلاعاتی که کاربر قبلاً برای یادآوری ذخیره کرده:\n$it" }.orEmpty()
+                    val savedNotes = memories.takeIf { it.isNotEmpty() }?.joinToString("\n") { "- $it" }?.let { "\n\nیادداشت‌های صریح کاربر:\n$it" }.orEmpty()
+                    val memoryContext = savedNotes + twinStore.conversationContext()
                     val answer = if (searchMode) {
                         val findings = deepSearchClient.search(finalQuestion, 8)
                         val sourceText = findings.mapIndexed { index, item -> "[$index] ${item.title}\n${item.snippet}\nURL: ${item.url}" }.joinToString("\n\n")
@@ -372,6 +376,11 @@ fun NaeemApp(store: SecureConfigStore) {
                         client.send(baseUrl, model, apiKey, memoryAwarePrompt, imageToSend)
                     }
                     messages.add(ChatMessage(answer, false))
+                    if (twinStore.shouldAnalyze()) {
+                        scope.launch {
+                            runCatching { twinAnalyzer.learn(baseUrl, model, apiKey, finalQuestion, answer, twinStore) }
+                        }
+                    }
                     if (speakAnswer) playAnswer(answer)
                 }
             } catch (e: Exception) {
@@ -414,6 +423,9 @@ fun NaeemApp(store: SecureConfigStore) {
                         }
                         IconButton(onClick = { showMemory = true; memories = dataStore.memories() }) {
                             Icon(Icons.Default.Bookmark, contentDescription = "حافظه", tint = Gold)
+                        }
+                        IconButton(onClick = { showDigitalTwin = true }) {
+                            Icon(Icons.Default.Face, contentDescription = "آینه من", tint = Gold)
                         }
                         IconButton(onClick = { showSettings = true }) {
                             Icon(Icons.Default.Settings, contentDescription = "تنظیمات", tint = Gold)
@@ -665,12 +677,21 @@ fun NaeemApp(store: SecureConfigStore) {
                         onMusic = { showHub = false; showMusic = true },
                         onMemory = { showHub = false; showMemory = true; memories = dataStore.memories() },
                         onAlbum = { showHub = false; showAlbum = true; albumImages = dataStore.images() },
-                        onSettings = { showHub = false; showSettings = true }
+                        onSettings = { showHub = false; showSettings = true },
+                        onDigitalTwin = { showHub = false; showDigitalTwin = true }
                     )
                 }
                 }
             }
         }
+        if (showDigitalTwin) {
+            Dialog(onDismissRequest = { showDigitalTwin = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+                Surface(modifier = Modifier.fillMaxSize(), shape = RoundedCornerShape(0.dp), color = Ink) {
+                    DigitalTwinScreen(store = twinStore, onClose = { showDigitalTwin = false })
+                }
+            }
+        }
+
         if (showHealth) {
             Dialog(onDismissRequest = { showHealth = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
                 Surface(modifier = Modifier.fillMaxSize(), shape = RoundedCornerShape(0.dp), color = Ink) {
