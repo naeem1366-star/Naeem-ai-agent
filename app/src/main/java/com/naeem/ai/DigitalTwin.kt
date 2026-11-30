@@ -191,14 +191,14 @@ class DigitalTwinStore(context: Context) {
         if (normalized.length < 7) return null
 
         val patterns = listOf(
-            Regex("""(?:من\\s+)?(?:عاشق|شیفته)\\s+(.+?)[.!؟،؛]*$"""),
-            Regex("""(?:من\\s+)?دوست\\s+دارم\\s+(.+?)[.!؟،؛]*$"""),
-            Regex("""(?:من\\s+)?علاقه(?:‌مند)?\\s*(?:دارم|هستم)?\\s*(?:به\\s+)?(.+?)[.!؟،؛]*$"""),
-            Regex("""از\\s+(.+?)\\s+خوشم\\s+می(?:‌|\\s)?(?:آید|اد|اومد|میاد)[.!؟،؛]*$"""),
-            Regex("""(.+?)\\s+(?:رو|را)\\s+دوست\\s+دارم[.!؟،؛]*$""")
+            Regex("""(?:من\s+)?(?:عاشق|شیفته)\s+(.+?)[.!؟،؛]*$"""),
+            Regex("""(?:من\s+)?دوست\s+دارم\s+(.+?)[.!؟،؛]*$"""),
+            Regex("""(?:من\s+)?علاقه(?:‌مند)?\s*(?:دارم|هستم)?\s*(?:به\s+)?(.+?)[.!؟،؛]*$"""),
+            Regex("""از\s+(.+?)\s+خوشم\s+می(?:‌|\s)?(?:آید|اد|اومد|میاد)[.!؟،؛]*$"""),
+            Regex("""(.+?)\s+(?:رو|را)\s+دوست\s+دارم[.!؟،؛]*$""")
         )
         val subject = patterns.firstNotNullOfOrNull { it.find(normalized)?.groupValues?.getOrNull(1)?.trim() }
-            ?.trim(' ', '.', '!', '؟', '،', '؛', '"', '\\'')
+            ?.trim(' ', '.', '!', '؟', '،', '؛', '"')
             ?.takeIf { it.length >= 2 } ?: return null
 
         val cleanSubject = if ((normalized.contains("عاشق") || normalized.contains("شیفته")) &&
