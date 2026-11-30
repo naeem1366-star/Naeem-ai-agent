@@ -239,6 +239,7 @@ fun DigitalTwinScreen(store: DigitalTwinStore, onClose: () -> Unit) {
     val context = LocalContext.current
     var profile by remember { mutableStateOf(store.profile()) }
     var insights by remember { mutableStateOf(store.insights()) }
+    val pulseEntries = remember { DailyPulseStore(context).latest() }
     var showEdit by remember { mutableStateOf(profile.name.isBlank()) }
     var showAll by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("شناخت تو به‌مرور و بر اساس گفتگوها تکمیل می‌شود.") }
@@ -270,7 +271,7 @@ fun DigitalTwinScreen(store: DigitalTwinStore, onClose: () -> Unit) {
                             Text("در حال تکامل", color = TwinMint, style = MaterialTheme.typography.labelSmall)
                         }
                         Spacer(Modifier.height(8.dp))
-                        TwinAvatar(facePath = profile.facePath, modifier = Modifier.fillMaxWidth().height(270.dp))
+                        DnaHologramAvatar(facePath = profile.facePath, modifier = Modifier.fillMaxWidth().height(300.dp))
                         Text(profile.name.ifBlank { "هنوز در حال آشنایی…" }, color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                         Text(profile.style, color = TwinGold, style = MaterialTheme.typography.bodySmall)
                         Spacer(Modifier.height(10.dp))
@@ -286,6 +287,11 @@ fun DigitalTwinScreen(store: DigitalTwinStore, onClose: () -> Unit) {
                     TwinMetric("نکته‌های شناخت", insights.size.toString(), Modifier.weight(1f))
                     TwinMetric("اطلاعات پایه", if (profile.age.isNotBlank() && profile.heightCm.isNotBlank() && profile.weightKg.isNotBlank()) "تکمیل" else "ناقص", Modifier.weight(1f))
                     TwinMetric("رشد امروز", insights.count { android.text.format.DateFormat.format("yyyyMMdd", it.createdAt).toString() == android.text.format.DateFormat.format("yyyyMMdd", System.currentTimeMillis()).toString() }.toString(), Modifier.weight(1f))
+                }
+            }
+            item {
+                TwinSection("تعادل زندگی", "نمودار بر اساس داده‌های واقعی نبض روزانه", Icons.Default.ShowChart) {
+                    DnaLifeBalanceChart(pulseEntries)
                 }
             }
             item {
