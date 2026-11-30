@@ -72,7 +72,7 @@ fun DnaHologramAvatar(facePath: String, modifier: Modifier = Modifier) {
             .background(Brush.radialGradient(listOf(Color(0xFFD8FFFF), Color(0xFF287C91))))
             .border(1.5.dp, Color(0xFFB6FBFF), CircleShape), contentAlignment = Alignment.Center) {
             if (bitmap != null) Image(bitmap, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-            else androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Default.AccountCircle, null, tint = Color.White, modifier = Modifier.size(34.dp))
+            else androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Default.Face, null, tint = Color.White, modifier = Modifier.size(34.dp))
         }
         Text("DIGITAL SELF  •  LIVE DNA", color = Color(0xFF8DECF2), fontSize = 10.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 2.dp))
     }
