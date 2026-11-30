@@ -23,10 +23,10 @@ object PersianAssistantIntentResolver {
         val notebookIntent = listOf("نوت بوک", "نوت‌بوک", "نوتبوک", "دفترچه یادداشت", "یادداشت کن", "یادداشتش کن", "ذخیره کن").any { normalize(raw).contains(normalize(it)) }
         if (notebookIntent) {
             var note = raw.trim()
-            note = note.replace(Regex("""(?i)^\\s*(لطفاً|لطفا)?\\s*(این\\s*)?(رو|را)?\\s*(تو|در)\\s*(نوت[\\s‌-]*بوک(?:م)?|دفترچه(?:\\s+یادداشت)?)\\s*"""), "")
-            note = note.replace(Regex("""(?i)^\\s*(لطفاً|لطفا)?\\s*(این\\s*)?(رو|را)?\\s*(یادداشت|ذخیره)\\s*کن\\s*"""), "")
-            note = note.replace(Regex("""(?i)\\s*(رو|را)?\\s*(یادداشت|ثبت|ذخیره)\\s*کن[.!؟،\\s]*$"""), "")
-            note = note.replace(Regex("""(?i)^\\s*(این\\s*)?(رو|را)?\\s*"""), "").trim(' ', ':', '：', '-', '،', '.', '؟')
+            note = note.replace(Regex("""(?i)^\s*(لطفاً|لطفا)?\s*(این\s*)?(رو|را)?\s*(تو|در)\s*(نوت[\s‌-]*بوک(?:م)?|دفترچه(?:\s+یادداشت)?)\s*"""), "")
+            note = note.replace(Regex("""(?i)^\s*(لطفاً|لطفا)?\s*(این\s*)?(رو|را)?\s*(یادداشت|ذخیره)\s*کن\s*"""), "")
+            note = note.replace(Regex("""(?i)\s*(رو|را)?\s*(یادداشت|ثبت|ذخیره)\s*کن[.!؟،\s]*$"""), "")
+            note = note.replace(Regex("""(?i)^\s*(این\s*)?(رو|را)?\s*"""), "").trim(' ', ':', '：', '-', '،', '.', '؟')
             if (note.isBlank() || normalize(note) in listOf("این", "اینو", "این را", "این رو", "همینو", "همین را")) {
                 return AssistantIntentResolution.Clarify("حتماً؛ متن یا نکته‌ای را که می‌خواهی در نوت‌بوک ذخیره کنم بگو.")
             }
