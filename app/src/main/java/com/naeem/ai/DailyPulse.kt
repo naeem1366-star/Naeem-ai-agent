@@ -100,7 +100,7 @@ class DailyPulseStore(context: Context) {
     }
     fun completed(date: String = todayKey()) = get(date) != null
     fun latest(): List<DailyPulseEntry> = prefs.all.keys.filter { it.startsWith("entry_") }
-        .mapNotNull { get(it.removePrefix("entry_")) }.sortedByDescending { it.date }.take(30)
+        .mapNotNull { get(it.removePrefix("entry_")) }.sortedByDescending { it.date }.take(90)
 }
 
 private fun JSONObject.optNullableInt(key: String): Int? = if (has(key) && !isNull(key)) optInt(key) else null
