@@ -4,6 +4,10 @@ import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -129,6 +133,14 @@ fun PersonalityAssessmentSection() {
             PersonalityHistory(store.history())
         }
         if (expanded) {
+            Dialog(onDismissRequest = { expanded = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+                Surface(Modifier.fillMaxSize(), color = Color(0xFF0B1728)) {
+                    Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text("آزمایشگاه خودشناسی", color = Color.White, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                            TextButton(onClick = { expanded = false }) { Text("بستن") }
+                        }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("پیشرفت", color = Color.White, fontWeight = FontWeight.SemiBold)
                 Text(answered.toString() + " از " + personalityQuestions.size, color = Color(0xFF5CE1E6))
@@ -158,6 +170,9 @@ fun PersonalityAssessmentSection() {
                 }
             }
             Text("برای نتیجه کامل باید به همه سؤال‌ها پاسخ بدهی. پاسخ‌ها از گوشی خارج نمی‌شوند.", color = Color(0xFF91A9BE), fontSize = 10.sp)
+                    }
+                }
+            }
         }
         if (status.isNotBlank()) Text(status, color = Color(0xFF55E6A5), fontSize = 11.sp)
     }
