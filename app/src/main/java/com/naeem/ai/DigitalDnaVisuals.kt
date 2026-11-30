@@ -79,7 +79,7 @@ fun DnaAnimatedVisual(modifier: Modifier = Modifier) {
     )
     val floatY by motion.animateFloat(
         initialValue = 2f, targetValue = -2f,
-        animationSpec = infiniteRepeatable(tween(4200, easing = FastInOutEasing), RepeatMode.Reverse),
+        animationSpec = infiniteRepeatable(tween(4200, easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "emaDnaFloat"
     )
 
