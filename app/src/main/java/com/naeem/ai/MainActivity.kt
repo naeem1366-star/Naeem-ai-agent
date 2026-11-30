@@ -81,7 +81,7 @@ private fun isImageGenerationRequest(text: String): Boolean {
         .containsMatchIn(normalized)
 }
 
-data class ChatMessage(val text: String, val fromUser: Boolean, val image: androidx.compose.ui.graphics.ImageBitmap? = null)
+data class ChatMessage(val text: String, val fromUser: Boolean, val image: androidx.compose.ui.graphics.ImageBitmap? = null, val dnaCandidates: List<TwinInsight> = emptyList())
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -149,6 +149,9 @@ fun NaeemApp(store: SecureConfigStore) {
     var showDigitalTwin by remember { mutableStateOf(false) }
     var showAlbum by remember { mutableStateOf(false) }
     var memoryDraft by remember { mutableStateOf("") }
+    var selectedDnaCandidate by remember { mutableStateOf<TwinInsight?>(null) }
+    var dnaTitleDraft by remember { mutableStateOf("") }
+    var dnaDetailDraft by remember { mutableStateOf("") }
     var searchMode by remember { mutableStateOf(false) }
     var speechPaused by remember { mutableStateOf(false) }
     var speechJob by remember { mutableStateOf<Job?>(null) }
@@ -285,6 +288,7 @@ fun NaeemApp(store: SecureConfigStore) {
             val question = spoken.trim()
             prompt = ""
             messages.add(ChatMessage(question, true))
+            val userMessageIndex = messages.lastIndex
             busy = true
             error = ""
             scope.launch {
@@ -300,7 +304,12 @@ fun NaeemApp(store: SecureConfigStore) {
                     val answer = client.send(baseUrl, model, apiKey, voiceContext)
                     messages.add(ChatMessage(answer, false))
                     if (twinStore.shouldAnalyze()) {
-                        scope.launch { runCatching { twinAnalyzer.learn(baseUrl, model, apiKey, question, answer, twinStore) } }
+                        scope.launch {
+                            val candidates = runCatching { twinAnalyzer.learn(baseUrl, model, apiKey, question, answer, twinStore) }.getOrDefault(emptyList())
+                            if (candidates.isNotEmpty() && userMessageIndex in messages.indices) {
+                                messages[userMessageIndex] = messages[userMessageIndex].copy(dnaCandidates = candidates)
+                            }
+                        }
                     }
                     playAnswer(answer, continueListening = true)
                 } catch (e: Exception) {
@@ -350,6 +359,7 @@ fun NaeemApp(store: SecureConfigStore) {
         selectedImageBase64 = null
         selectedImage = null
         messages.add(ChatMessage(if (shouldGenerateImage) "ساخت تصویر: $finalQuestion" else finalQuestion, true, imagePreview))
+        val userMessageIndex = messages.lastIndex
         busy = true
         error = ""
         scope.launch {
@@ -386,7 +396,10 @@ fun NaeemApp(store: SecureConfigStore) {
                     messages.add(ChatMessage(answer, false))
                     if (twinStore.shouldAnalyze()) {
                         scope.launch {
-                            runCatching { twinAnalyzer.learn(baseUrl, model, apiKey, finalQuestion, answer, twinStore) }
+                            val candidates = runCatching { twinAnalyzer.learn(baseUrl, model, apiKey, finalQuestion, answer, twinStore) }.getOrDefault(emptyList())
+                            if (candidates.isNotEmpty() && userMessageIndex in messages.indices) {
+                                messages[userMessageIndex] = messages[userMessageIndex].copy(dnaCandidates = candidates)
+                            }
                         }
                     }
                     if (speakAnswer) playAnswer(answer)
@@ -643,6 +656,22 @@ fun NaeemApp(store: SecureConfigStore) {
                                     Text(if (msg.fromUser) "شما" else "Naeem AI", color = Gold, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                                     Spacer(Modifier.height(5.dp))
                                     Text(msg.text, color = Color(0xFFF2F0EA), style = MaterialTheme.typography.bodyLarge)
+                                    if (msg.fromUser && msg.dnaCandidates.isNotEmpty()) {
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                                            Text("پیشنهاد برای DNA من", color = Color(0xFF8CE0B5), style = MaterialTheme.typography.labelSmall)
+                                            Spacer(Modifier.width(4.dp))
+                                            IconButton(onClick = {
+                                                selectedDnaCandidate = msg.dnaCandidates.first()
+                                                dnaTitleDraft = msg.dnaCandidates.first().title
+                                                dnaDetailDraft = msg.dnaCandidates.first().detail
+                                            }, modifier = Modifier.size(30.dp)) {
+                                                Box(contentAlignment = Alignment.Center) {
+                                                    DnaGlyph(Modifier.size(21.dp), Color(0xFF8CE0B5))
+                                                    Icon(Icons.Default.Add, contentDescription = "افزودن به DNA من", tint = Color.White, modifier = Modifier.size(11.dp))
+                                                }
+                                            }
+                                        }
+                                    }
                                     msg.image?.let { image ->
                                         Spacer(Modifier.height(8.dp))
                                         Image(bitmap = image, contentDescription = "تصویر گفتگو", modifier = Modifier.fillMaxWidth().heightIn(max = 280.dp), contentScale = ContentScale.Fit)
@@ -670,6 +699,33 @@ fun NaeemApp(store: SecureConfigStore) {
                     }
                 }
             }
+        }
+
+        selectedDnaCandidate?.let { candidate ->
+            AlertDialog(
+                onDismissRequest = { selectedDnaCandidate = null },
+                title = { Text("پیشنهاد برای DNA من", color = Color.White) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("این نکته از همین پیام گفتگو استخراج شده؛ قبل از ذخیره می‌توانی آن را اصلاح کنی.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                        OutlinedTextField(value = dnaTitleDraft, onValueChange = { dnaTitleDraft = it }, label = { Text("عنوان") }, singleLine = true)
+                        OutlinedTextField(value = dnaDetailDraft, onValueChange = { dnaDetailDraft = it }, label = { Text("نکته‌ای که ثبت می‌شود") }, minLines = 2)
+                        Text("دسته: ${candidate.category}  •  اطمینان: ${candidate.confidence}٪", color = Color(0xFF8CE0B5), style = MaterialTheme.typography.labelSmall)
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        if (dnaTitleDraft.isNotBlank() && dnaDetailDraft.isNotBlank()) {
+                            twinStore.addInsight(candidate.copy(title = dnaTitleDraft.trim(), detail = dnaDetailDraft.trim(), source = "تأیید مستقیم کاربر"))
+                            selectedDnaCandidate = null
+                        }
+                    }) { Text("تأیید و ثبت", color = Color(0xFF8CE0B5)) }
+                },
+                dismissButton = { TextButton(onClick = { selectedDnaCandidate = null }) { Text("فعلاً نه", color = Gold) } },
+                containerColor = Panel,
+                titleContentColor = Color.White,
+                textContentColor = Color(0xFFE7E4DC)
+            )
         }
 
         if (showHub) {
