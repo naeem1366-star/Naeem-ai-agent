@@ -57,6 +57,8 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.window.Dialog
@@ -424,7 +426,7 @@ fun NaeemApp(store: SecureConfigStore) {
                         IconButton(onClick = { showAlbum = true; albumImages = dataStore.images() }) {
                             Icon(Icons.Default.Collections, contentDescription = "آلبوم تصاویر", tint = Gold)
                         }
-                        IconButton(onClick = { showDigitalTwin = true }) {
+                        IconButton(onClick = { showDigitalTwin = true }, modifier = Modifier.semantics { contentDescription = "DNA من" }) {
                             DnaGlyph(Modifier.size(25.dp), Color(0xFF8CE0B5))
                         }
                         IconButton(onClick = { showFinance = true; ledgerEntries = ledgerStore.entries() }) {
