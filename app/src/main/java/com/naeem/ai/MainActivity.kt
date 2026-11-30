@@ -963,9 +963,15 @@ fun NaeemApp(
     val client = remember { ChatClient() }
     val twinAnalyzer = remember { DigitalTwinAnalyzer(client) }
     suspend fun learnDna(userText: String, assistantText: String) {
-        // Explicit first-person likes and preferences are saved locally immediately;
-        // they must not depend on a second AI request succeeding.
-        val learned = if (twinStore.shouldAnalyze(userText)) {
+        // Persist concrete life events locally before optional AI enrichment.
+        // The green DNA marker is shown only when at least one local/cloud-backed
+        // insight or journal record has actually been written.
+        val capturedJournal = runCatching { DailyJournalStore(context).captureNarrative(userText) }
+            .getOrDefault(emptyList())
+        capturedJournal.forEach { item ->
+            twinStore.addInsight(TwinInsight(item.title, item.detail, item.category, 100, "گفتگوی کاربر"))
+        }
+        val learned = capturedJournal.isNotEmpty() || if (twinStore.shouldAnalyze(userText)) {
             runCatching {
                 twinAnalyzer.learn(
                     BuildConfig.CHAT_GATEWAY_URL,
