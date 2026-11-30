@@ -18,7 +18,7 @@
         android:label="EMA ASI PLATFORM"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:usesCleartextTraffic="false">
-        <receiver android:name=".NReminderReceiver" android:exported="false" />
+        <receiver android:name=".DailyPulseReceiver" android:exported="false" />
         <service
             android:name=".PodcastPlaybackService"
             android:exported="false"
