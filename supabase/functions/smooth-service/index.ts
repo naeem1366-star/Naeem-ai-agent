@@ -79,13 +79,21 @@ Deno.serve(async (request: Request) => {
     return rows[0].role as string;
   };
 
-  // GapGPT is the default conversational provider; NetArz is the backup for transient outages.
+  // Free chat priority: Groq first, then GapGPT, then NetArz. Media routes keep their own model support.
   const aiProviderConfigs = () => {
-    const netarzKey = Deno.env.get("NETARZ_API_KEY") || Deno.env.get("CHAT_PRIMARY_API_KEY") || Deno.env.get("Netarz") || "";
-    const netarzBase = (Deno.env.get("NETARZ_BASE_URL") || Deno.env.get("CHAT_PRIMARY_BASE_URL") || "https://netarz.ir/api/ai/v1").replace(/\/+$/, "");
+    const groqKey = Deno.env.get("GROQ_API_KEY") || "";
+    const groqBase = (Deno.env.get("GROQ_BASE_URL") || "https://api.groq.com/openai/v1").replace(/\/+$/, "");
     const gapKey = Deno.env.get("CHAT_SECONDARY_API_KEY") || Deno.env.get("CHAT_SECONDARY_APLIKEY") || "";
     const gapBase = (Deno.env.get("CHAT_SECONDARY_BASE_URL") || "https://api.gapgpt.app/v1").replace(/\/+$/, "");
+    const netarzKey = Deno.env.get("NETARZ_API_KEY") || Deno.env.get("CHAT_PRIMARY_API_KEY") || Deno.env.get("Netarz") || "";
+    const netarzBase = (Deno.env.get("NETARZ_BASE_URL") || Deno.env.get("CHAT_PRIMARY_BASE_URL") || "https://netarz.ir/api/ai/v1").replace(/\/+$/, "");
     return [
+      {
+        name: "Groq", key: groqKey, base: groqBase,
+        model: Deno.env.get("GROQ_CHAT_MODEL") || "llama-3.3-70b-versatile",
+        visionModel: Deno.env.get("GROQ_VISION_MODEL") || "",
+        imageModel: "", speechModel: "",
+      },
       {
         name: "GapGPT", key: gapKey, base: gapBase,
         model: Deno.env.get("CHAT_SECONDARY_MODEL") || Deno.env.get("CHAT_FREE_MODEL") || "gpt-4o-mini",
@@ -232,12 +240,14 @@ Deno.serve(async (request: Request) => {
 
     if (route === "/v1/ai/providers" && request.method === "GET") {
       const providers = aiProviderConfigs();
-      const netarz = providers.find((provider) => provider.name === "NetArz");
+      const groq = providers.find((provider) => provider.name === "Groq");
       const gapgpt = providers.find((provider) => provider.name === "GapGPT");
+      const netarz = providers.find((provider) => provider.name === "NetArz");
       return reply({
         chat: [
-          { id: "gapgpt", configured: !!gapgpt, role: "primary" },
-          { id: "netarz", configured: !!netarz, role: "fallback" },
+          { id: "groq", configured: !!groq, role: "primary", model: groq?.model || null },
+          { id: "gapgpt", configured: !!gapgpt, role: "fallback", model: gapgpt?.model || null },
+          { id: "netarz", configured: !!netarz, role: "fallback", model: netarz?.model || null },
         ],
         image: { primary: "GapGPT", fallback: "NetArz", configured: !!netarz || !!gapgpt },
         vision: { primary: "GapGPT", fallback: "NetArz", configured: !!netarz || !!gapgpt },
@@ -1095,7 +1105,7 @@ Deno.serve(async (request: Request) => {
       return reply({ error: { code: "NOT_FOUND", message: "مسیر پرداخت پیدا نشد." } }, 404);
     }
 
-    // Free chat: NetArz is primary, GapGPT is used only if NetArz has a transient outage.
+    // Free chat: Groq is primary, GapGPT and NetArz are ordered fallbacks.
     if (request.method !== "POST" || !route.endsWith("/chat/completions")) return reply({ error: { code: "NOT_FOUND", message: "مسیر درخواست معتبر نیست." } }, 404);
     const raw = await request.text();
     if (new TextEncoder().encode(raw).length > 1_500_000) return reply({ error: { code: "REQUEST_TOO_LARGE", message: "حجم درخواست بیش از حد مجاز است." } }, 413);
@@ -1104,7 +1114,7 @@ Deno.serve(async (request: Request) => {
     if (!Array.isArray(body?.messages) || body.messages.length < 1 || body.messages.length > 30) return reply({ error: { code: "INVALID_REQUEST", message: "ساختار گفتگو معتبر نیست." } }, 400);
 
     const candidates = aiProviderConfigs().filter((provider) => provider.model);
-    if (!candidates.length) return reply({ error: { code: "FREE_CHAT_NOT_CONFIGURED", message: "کلید NetArz و مسیر پشتیبان GapGPT روی سرور تنظیم نشده است." } }, 503);
+    if (!candidates.length) return reply({ error: { code: "FREE_CHAT_NOT_CONFIGURED", message: "کلید Groq، GapGPT یا NetArz روی سرور تنظیم نشده است." } }, 503);
 
     const quotaDate = new Date().toISOString().slice(0, 10);
     // Administrators must never be blocked by the end-user free-chat quota.
@@ -1138,13 +1148,9 @@ Deno.serve(async (request: Request) => {
 
     const containsImage = JSON.stringify(body.messages).includes("data:image/");
     const payloadFor = (provider: typeof candidates[number]) => ({
-      model: containsImage
+      model: containsImage && provider.visionModel
         ? provider.visionModel
-        : provider.name === "NetArz"
-          ? ((!String(body.model || "").trim() || ["default", "gpt-4o-mini"].includes(String(body.model).trim()))
-              ? provider.model
-              : String(body.model).trim())
-          : provider.model,
+        : provider.model,
       messages: body.messages,
       stream: false,
       max_tokens: Math.min(4096, Math.max(1, Number(body.max_tokens) || 2400)),
