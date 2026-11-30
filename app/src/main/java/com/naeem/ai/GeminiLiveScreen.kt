@@ -77,7 +77,7 @@ private class GeminiLiveClient(private val context: Context) {
             val raw = response.body?.string().orEmpty()
             if (!response.isSuccessful) {
                 val message = runCatching { JSONObject(raw).optJSONObject("error")?.optString("message") }.getOrNull()
-                throw IllegalStateException(message?.takeIf { it.isNotBlank() } ?: "سهمیه یا اتصال Gemini Live در دسترس نیست.")
+                throw IllegalStateException(message?.takeIf { it.isNotBlank() } ?: "سهمیه یا اتصال ایما لایو در دسترس نیست.")
             }
             val json = JSONObject(raw)
             GeminiLiveGrant(
@@ -112,7 +112,7 @@ private class GeminiLiveClient(private val context: Context) {
                     .put("outputAudioTranscription", JSONObject())
                     .put("realtimeInputConfig", JSONObject().put("automaticActivityDetection", JSONObject())))
                 webSocket.send(setup.toString())
-                onStatus("در حال اتصال به صدای زنده Gemini…")
+                onStatus("در حال اتصال به صدای زنده ایما…")
             }
 
             override fun onMessage(webSocket: WebSocket, text: String) {
@@ -239,7 +239,7 @@ fun GeminiLiveScreen(
     val client = remember { GeminiLiveClient(context.applicationContext) }
     var running by remember { mutableStateOf(false) }
     var connecting by remember { mutableStateOf(false) }
-    var status by remember { mutableStateOf("مکالمه زنده فارسی با Gemini") }
+    var status by remember { mutableStateOf("مکالمه زنده فارسی با ایما") }
     var error by remember { mutableStateOf("") }
     var secondsLeft by remember { mutableIntStateOf(0) }
     var remainingSessions by remember { mutableIntStateOf(2) }
@@ -281,7 +281,7 @@ fun GeminiLiveScreen(
             }
         }
         Spacer(Modifier.height(26.dp))
-        Text(if (running) "در حال مکالمه" else if (connecting) "در حال اتصال" else "Gemini Live",
+        Text(if (running) "در حال مکالمه" else if (connecting) "در حال اتصال" else "ایما لایو",
             color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(8.dp))
         Text(status, color = Color(0xFFB7C9C8), style = MaterialTheme.typography.bodyMedium)
