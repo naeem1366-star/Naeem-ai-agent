@@ -271,6 +271,7 @@ fun DigitalTwinScreen(store: DigitalTwinStore, onClose: () -> Unit) {
         var interests by remember { mutableStateOf(profile.interests) }
         var likes by remember { mutableStateOf(profile.likes) }
         var dislikes by remember { mutableStateOf(profile.dislikes) }
+        var style by remember { mutableStateOf(profile.style) }
         AlertDialog(
             onDismissRequest = { showEdit = false },
             containerColor = TwinCard,
@@ -291,12 +292,13 @@ fun DigitalTwinScreen(store: DigitalTwinStore, onClose: () -> Unit) {
                     item { TwinInput("علایق و موضوعات محبوب", interests) { interests = it } }
                     item { TwinInput("چه چیزهایی را دوست داری؟", likes) { likes = it } }
                     item { TwinInput("چه چیزهایی را دوست نداری؟", dislikes) { dislikes = it } }
+                    item { TwinInput("استایل دلخواه آواتار", style) { style = it } }
                 }
             },
             confirmButton = {
                 TextButton(onClick = {
                     profile = profile.copy(name=name, age=age, heightCm=height, weightKg=weight, sex=sex,
-                        activity=activity, goals=goals, interests=interests, likes=likes, dislikes=dislikes)
+                        activity=activity, goals=goals, interests=interests, likes=likes, dislikes=dislikes, style=style)
                     store.saveProfile(profile)
                     showEdit = false
                 }) { Text("ذخیره اطلاعات", color = TwinGold) }
