@@ -1288,36 +1288,9 @@ Deno.serve(async (request: Request) => {
     );
     if (!candidates.length) return reply({ error: { code: "FREE_CHAT_NOT_CONFIGURED", message: "کلیدهای سرویس گفت‌وگو روی سرور تنظیم نشده‌اند." } }, 503);
 
-    const quotaDate = new Date().toISOString().slice(0, 10);
-    // Administrators must never be blocked by the end-user free-chat quota.
-    const adminRows = await serviceFetch(`ema_admin_users?select=user_id&user_id=eq.${userId}&limit=1`);
-    const isAdmin = Array.isArray(adminRows) && adminRows.length > 0;
-    let quotaConsumed = false;
-    if (!isAdmin) {
-      const quotaResponse = await fetch(supabaseUrl + "/rest/v1/rpc/ema_consume_chat_quota", {
-        method: "POST",
-        headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey, "Content-Type": "application/json" },
-        body: JSON.stringify({ p_user_id: userId, p_daily_limit: 50 }),
-        signal: AbortSignal.timeout(12000),
-      }).catch((error) => { console.error("EMA chat quota check failed", error instanceof Error ? error.message : "network error"); return null; });
-      if (!quotaResponse?.ok) return reply({ error: { code: "QUOTA_SERVICE_UNAVAILABLE", message: "سرویس سهمیه چت آماده نیست؛ migration سهمیه را اجرا کن." } }, 503);
-      if (await quotaResponse.json().catch(() => null) !== true) return reply({ error: { code: "DAILY_FREE_LIMIT_REACHED", message: "سهمیه رایگان امروز تمام شده است؛ فردا دوباره امتحان کن." } }, 429);
-      quotaConsumed = true;
-    } else {
-      console.log("EMA admin chat quota bypass", { user_id: userId });
-    }
-
-    const refundFreeQuota = async () => {
-      if (!quotaConsumed) return;
-      const response = await fetch(supabaseUrl + "/rest/v1/rpc/ema_refund_chat_quota", {
-        method: "POST",
-        headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey, "Content-Type": "application/json" },
-        body: JSON.stringify({ p_user_id: userId, p_usage_date: quotaDate }),
-        signal: AbortSignal.timeout(8000),
-      }).catch(() => null);
-      if (!response?.ok) console.error("EMA failed to refund free chat quota after provider error");
-    };
-
+    // Ordinary text chat stays free and has no EMA-imposed daily message cap.
+    // Provider-native free-tier rate limits still apply; transient failures are
+    // handled by the Gemini -> Groq -> GapGPT -> NetArz fallback chain.
     const payloadFor = (provider: typeof candidates[number]) => ({
       model: containsImage
         ? provider.visionModel
@@ -1376,12 +1349,11 @@ Deno.serve(async (request: Request) => {
     }
 
     if (!result) {
-      await refundFreeQuota();
       console.error("All EMA chat providers failed", { reason: lastFailure });
       const authFailure = /_http_(401|403)$/.test(lastFailure);
       const publicMessage = authFailure
-        ? "کلید دسترسی یکی از موتورهای هوش مصنوعی معتبر نیست یا مجوز لازم را ندارد؛ تنظیم کلید در Supabase باید اصلاح شود. سهمیه این درخواست آزاد شد."
-        : "موتورهای هوش مصنوعی ایما موقتاً پاسخگو نیستند؛ سهمیه این درخواست آزاد شد.";
+        ? "کلید دسترسی یکی از موتورهای هوش مصنوعی معتبر نیست یا مجوز لازم را ندارد؛ تنظیم کلید در سرور باید اصلاح شود."
+        : "موتورهای هوش مصنوعی ایما موقتاً پاسخگو نیستند؛ لطفاً کمی بعد دوباره تلاش کن.";
       return reply({ error: { code: authFailure ? "CHAT_PROVIDER_AUTH_FAILED" : "CHAT_PROVIDERS_UNAVAILABLE", message: publicMessage } }, 503);
     }
     console.log("EMA free chat completed", { provider: usedProvider, model: usedModel, user_id: userId });
