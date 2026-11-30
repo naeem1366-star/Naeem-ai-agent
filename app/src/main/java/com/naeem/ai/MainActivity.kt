@@ -293,8 +293,8 @@ fun NaeemApp(store: SecureConfigStore) {
                         playAnswer(financeReply, continueListening = true)
                         return@launch
                     }
-                    val recentConversation = messages.takeLast(24).joinToString("\\n") { if (it.fromUser) "کاربر: ${it.text}" else "دستیار: ${it.text}" }
-                    val voiceContext = question + twinStore.conversationContext() + if (recentConversation.isBlank()) "" else "\\n\\nبخش اخیر گفتگو:\\n" + recentConversation
+                    val recentConversation = messages.takeLast(24).joinToString("\n") { if (it.fromUser) "کاربر: ${it.text}" else "دستیار: ${it.text}" }
+                    val voiceContext = question + twinStore.conversationContext() + if (recentConversation.isBlank()) "" else "\n\nبخش اخیر گفتگو:\n" + recentConversation
                     val answer = client.send(baseUrl, model, apiKey, voiceContext)
                     messages.add(ChatMessage(answer, false))
                     if (twinStore.shouldAnalyze()) {
