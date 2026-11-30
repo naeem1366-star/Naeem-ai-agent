@@ -1227,6 +1227,10 @@ fun NaeemApp(
                 speechPlaying = false
                 speechPaused = false
                 speechJob = null
+                // Resume the independent always-on listener only after spoken feedback ends.
+                if (wakeAssistantEnabled && !conversationMode) {
+                    runCatching { context.startService(Intent(context, VoiceWakeService::class.java).setAction(VoiceWakeService.ACTION_RESUME)) }
+                }
             }
         }
     }
@@ -1334,8 +1338,9 @@ fun NaeemApp(
         listening = false
         val spoken = result.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)
             ?.firstOrNull().orEmpty()
+        // A tap on the microphone is a single-turn voice message, not a continuous session.
+        conversationMode = false
         if (spoken.isNotBlank()) {
-            prompt = spoken
             val question = spoken.trim()
             prompt = ""
             messages.add(ChatMessage(question, true))
@@ -1346,16 +1351,21 @@ fun NaeemApp(
                     val actionReply = routeAssistantIntent(question)
                     if (actionReply != null) {
                         messages.add(ChatMessage(actionReply, false))
-                        playAnswer(actionReply, continueListening = true)
+                        playAnswer(actionReply)
                         return@launch
                     }
                     val answer = sendChat(question)
                     messages.add(ChatMessage(answer, false))
-                    playAnswer(answer, continueListening = true)
+                    playAnswer(answer)
                 } catch (e: Exception) {
                     error = e.message ?: "خطای نامشخص"
+                    if (wakeAssistantEnabled) runCatching {
+                        context.startService(Intent(context, VoiceWakeService::class.java).setAction(VoiceWakeService.ACTION_RESUME))
+                    }
                 } finally { busy = false }
             }
+        } else if (wakeAssistantEnabled) {
+            runCatching { context.startService(Intent(context, VoiceWakeService::class.java).setAction(VoiceWakeService.ACTION_RESUME)) }
         }
     }
 
