@@ -111,11 +111,16 @@ class DigitalTwinStore(context: Context) {
         }.sortedByDescending { it.createdAt }
     }.getOrDefault(emptyList())
 
+    @Synchronized
     fun addInsight(item: TwinInsight) {
-        val all = (insights().filterNot { it.title.equals(item.title, true) } + item).takeLast(120)
+        // A new version of the same named insight replaces the old one instead of
+        // leaving contradictory copies. Keep the newest 120 records.
+        val all = (insights().filterNot { it.title.trim().equals(item.title.trim(), true) } + item)
+            .sortedByDescending { it.createdAt }
+            .take(120)
         val a = JSONArray()
         all.forEach { a.put(JSONObject().put("title", it.title).put("detail", it.detail)
-            .put("category", it.category).put("confidence", it.confidence)
+            .put("category", it.category).put("confidence", it.confidence.coerceIn(0, 100))
             .put("source", it.source).put("createdAt", it.createdAt)) }
         prefs.edit().putString("insights", a.toString()).apply()
     }
@@ -132,35 +137,65 @@ class DigitalTwinStore(context: Context) {
     fun conversationContext(query: String = ""): String {
         val p = profile()
         val allFacts = insights()
-        val tokens = query.lowercase().replace('ي', 'ی').replace('ك', 'ک')
-            .split(Regex("[^\\p{L}\\p{N}]+")).filter { it.length >= 3 }.toSet()
-        val facts = allFacts.sortedWith(
-            compareByDescending<TwinInsight> { fact ->
+        val normalizedQuery = query.lowercase().replace('ي', 'ی').replace('ك', 'ک')
+        val tokens = normalizedQuery.split(Regex("[^\\p{L}\\p{N}]+"))
+            .filter { it.length >= 3 }.toSet()
+
+        val relevantFacts = if (tokens.isEmpty()) {
+            allFacts.take(8)
+        } else {
+            allFacts.map { fact ->
                 val searchable = "${fact.title} ${fact.detail} ${fact.category}".lowercase()
                     .replace('ي', 'ی').replace('ك', 'ک')
                 val matches = tokens.count { searchable.contains(it) }
-                val preferenceBoost = if (fact.category.contains("ترجیح") || fact.category.contains("سبک")) 12 else 0
-                matches * 100 + preferenceBoost + fact.confidence / 5
-            }.thenByDescending { it.createdAt }
-        ).take(if (tokens.isEmpty()) 35 else 24)
-        val profileText = listOf(
-            "نام: ${p.name}", "سن: ${p.age}", "قد: ${p.heightCm} سانتی‌متر",
-            "وزن: ${p.weightKg} کیلوگرم", "جنسیت: ${p.sex}", "فعالیت: ${p.activity}",
-            "هدف‌ها: ${p.goals}", "علایق: ${p.interests}", "پسندها: ${p.likes}",
-            "موارد ناپسند: ${p.dislikes}", "استایل: ${p.style}"
-        ).filter { it.substringAfter(": ").isNotBlank() }
-        if (profileText.isEmpty() && facts.isEmpty()) return ""
+                val preferenceBoost = if (fact.category.contains("ترجیح") || fact.category.contains("سبک")) 1 else 0
+                fact to (matches * 10 + preferenceBoost + fact.confidence / 100)
+            }.filter { it.second > 0 }
+                .sortedWith(compareByDescending<Pair<TwinInsight, Int>> { it.second }
+                    .thenByDescending { it.first.createdAt })
+                .take(10).map { it.first }
+        }
+
+        // Body measurements and other personal profile fields are sent only when
+        // the question is clearly about health, fitness or nutrition.
+        val bodyRelated = listOf("سلامت", "تغذیه", "کالری", "وزن", "قد", "شاخص توده", "ورزش",
+            "تمرین", "بدن", "bmi", "nutrition", "fitness", "health", "weight", "height")
+            .any { normalizedQuery.contains(it) }
+        val profileText = buildList {
+            if (p.name.isNotBlank()) add("نام: ${p.name}")
+            if (p.goals.isNotBlank()) add("هدف‌ها: ${p.goals}")
+            if (p.interests.isNotBlank()) add("علایق: ${p.interests}")
+            if (p.style.isNotBlank()) add("استایل: ${p.style}")
+            if (bodyRelated) {
+                if (p.age.isNotBlank()) add("سن: ${p.age}")
+                if (p.heightCm.isNotBlank()) add("قد: ${p.heightCm} سانتی‌متر")
+                if (p.weightKg.isNotBlank()) add("وزن: ${p.weightKg} کیلوگرم")
+                if (p.sex.isNotBlank()) add("جنسیت: ${p.sex}")
+                if (p.activity.isNotBlank()) add("فعالیت: ${p.activity}")
+            }
+        }
+        if (profileText.isEmpty() && relevantFacts.isEmpty()) return ""
         return buildString {
-            append("\\n\\n[DNA و شناخت پایدار کاربر — برای شخصی‌سازی واقعی پاسخ]")
+            append("\\n\\n[DNA و شناخت مرتبط کاربر]")
             profileText.forEach { append("\\n- ").append(it) }
-            facts.forEach { append("\\n- [").append(it.category).append(" | اطمینان ")
+            relevantFacts.forEach { append("\\n- [").append(it.category).append(" | اطمینان ")
                 .append(it.confidence).append("% | ").append(it.source).append("] ")
                 .append(it.title).append(": ").append(it.detail) }
-            append("\\nاین شناخت را در تصمیم‌ها، مثال‌ها، پیشنهادها و لحن پاسخ واقعاً به کار ببر؛ آن را بی‌دلیل تکرار نکن. برداشت کم‌اطمینان را قطعی فرض نکن و اگر گفته تازه و صریح کاربر با شناخت قبلی تعارض دارد، گفته تازه را مقدم بدان.")
+            append("\\nاز این شناخت برای بهتر کردن تصمیم، مثال، پیشنهاد و لحن استفاده کن؛ آن را بی‌دلیل تکرار نکن. برداشت را حقیقت قطعی فرض نکن و گفتهٔ تازه و صریح کاربر را بر شناخت قبلی مقدم بدان.")
         }
     }
 
-    fun shouldAnalyze(): Boolean = true
+    fun shouldAnalyze(userMessage: String): Boolean {
+        val message = userMessage.trim().lowercase().replace('ي', 'ی').replace('ك', 'ک')
+        if (message.length < 20) return false
+        val durableSignals = listOf(
+            "دوست دارم", "ترجیح می", "ترجیح", "از این به بعد", "همیشه", "معمولاً", "معمولا",
+            "نمی‌خوام", "نمی خواهم", "نمیخوام", "سبک من", "روش کار", "برای پروژه",
+            "هدفم", "برنامه‌ام", "برنامه ام", "اصلاح کن", "اشتباهه", "اشتباه است",
+            "یادت باشه", "به خاطر بسپار", "من معمولاً", "من معمولا"
+        )
+        return durableSignals.any { message.contains(it) } || message.length >= 90
+    }
 
     fun lastAnalysisDay(): String = prefs.getString("last_analysis_day", "").orEmpty()
     fun markAnalysisDay(day: String) { prefs.edit().putString("last_analysis_day", day).apply() }
