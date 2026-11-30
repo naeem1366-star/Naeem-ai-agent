@@ -124,6 +124,14 @@ internal fun pinEmaModuleShortcut(context: Context, moduleTitle: String, shortcu
         .setIntent(launch)
         .build()
     runCatching { manager.requestPinShortcut(shortcut, null) }
+        .onSuccess { accepted ->
+            val message = if (accepted) {
+                "درخواست میانبر ارسال شد؛ در پنجره گوشی «افزودن به صفحه اصلی» را تأیید کن."
+            } else {
+                "لانچر گوشی درخواست ساخت میانبر را نپذیرفت."
+            }
+            android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
+        }
         .onFailure {
             android.widget.Toast.makeText(context, "افزودن میانبر ناموفق بود: ${it.message ?: "خطا"}", android.widget.Toast.LENGTH_LONG).show()
         }
@@ -257,7 +265,7 @@ private fun isImageGenerationRequest(text: String): Boolean {
         .containsMatchIn(normalized)
 }
 
-data class ChatMessage(val text: String, val fromUser: Boolean, val image: androidx.compose.ui.graphics.ImageBitmap? = null)
+data class ChatMessage(val text: String, val fromUser: Boolean, val image: androidx.compose.ui.graphics.ImageBitmap? = null, val dnaSaved: Boolean = false)
 
 class MainActivity : FragmentActivity() {
     private val introCompleted = mutableStateOf(false)
@@ -546,11 +554,11 @@ private fun AppIntegrationIntro(isEnglish: Boolean = false, onEnter: () -> Unit)
                     color = silver, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                 Spacer(Modifier.height(16.dp))
                 Text(if (page == 0) {
-                    if (isEnglish) "EMA is your intelligent personal companion. Talk or type naturally; one tap on the microphone captures one message and sends it to chat. The microphone is never kept on in the background."
-                    else "ایما همراه هوشمند توست. می‌توانی طبیعی صحبت کنی یا بنویسی؛ با یک بار لمس میکروفون، صدایت به متن تبدیل می‌شود و پیام مستقیم برای گفتگو ارسال می‌شود. میکروفون در پس‌زمینه روشن نمی‌ماند و هیچ شنود پیوسته‌ای وجود ندارد."
+                    if (isEnglish) "EMA is more than a chat app. With your permission, it understands what you say or type and routes useful information to the right space: meals, workouts, plans, and personal preferences. Lasting interests and preferences are saved in your private Digital DNA, so EMA can understand you better over time and make its responses more useful. The microphone works only while you tap and record a message; there is no background listening."
+                    else "ایما فقط یک چت‌بات نیست. با اجازه تو، وقتی صحبت می‌کنی یا می‌نویسی، موضوع را می‌فهمد و اطلاعات را به بخش درست می‌فرستد؛ از وعده‌های غذایی و تمرین‌ها تا برنامه‌ها و ترجیحات شخصی. علاقه‌ها و ترجیحات ماندگار در DNA شخصی تو ثبت می‌شوند تا ایما به‌مرور تو را بهتر بشناسد و پاسخ‌ها و پیشنهادهای دقیق‌تری بدهد. میکروفون فقط وقتی با لمس خودت یک پیام را ضبط می‌کنی فعال است؛ شنود پس‌زمینه نداریم."
                 } else {
-                    if (isEnglish) "Explore dedicated spaces for travel, outdoor activities, sports, health, nutrition, finance, journaling, memory, markets, research, social analytics, images, video, music, podcasts, and PC connectivity."
-                    else "فضاهای تخصصی ایما را برای سفر، طبیعت‌گردی، ورزش، سلامت و تغذیه، امور مالی، روزنگار، حافظه، بازار، پژوهش، تحلیل شبکه‌های اجتماعی، تصویر، ویدیو، موسیقی، پادکست و اتصال به کامپیوتر پیدا کن."
+                    if (isEnglish) "A single conversation can become useful information across EMA: meals in Health, workouts in Sports, plans in Travel, and lasting likes, interests, and working preferences in your private Digital DNA. You stay in control: important actions require your confirmation, and you can review or delete saved DNA insights. As EMA learns from what you explicitly share, it can understand you better day by day. The microphone is active only during a recording you start; there is no background listening."
+                    else "یک گفت‌وگو می‌تواند به اطلاعات کاربردی در بخش‌های مختلف ایما تبدیل شود: وعده غذایی در سلامت، تمرین در ورزش، برنامه سفر در بخش سفر و علاقه‌ها، سلیقه‌ها و روش همکاری ماندگار در «DNA من». کنترل اطلاعات دست خودت است؛ عملیات مهم با تأیید تو انجام می‌شود و شناخت‌های ذخیره‌شده را می‌توانی ببینی یا حذف کنی. ایما با چیزهایی که آگاهانه با آن در میان می‌گذاری، هر روز تو را بهتر می‌شناسد. میکروفون فقط هنگام ضبطی که خودت شروع می‌کنی فعال است؛ شنود پس‌زمینه نداریم."
                 }, color = muted, style = MaterialTheme.typography.bodyLarge, lineHeight = 29.sp,
                     textAlign = if (isEnglish) TextAlign.Start else TextAlign.End)
                 Spacer(Modifier.height(24.dp))
@@ -799,6 +807,8 @@ fun NaeemApp(
     var deleteConversationTarget by remember { mutableStateOf<StoredConversation?>(null) }
     var renameConversationDraft by remember { mutableStateOf("") }
     val dataStore = remember { AssistantDataStore(context) }
+    val twinStore = remember { DigitalTwinStore(context) }
+    // DNA insights stay local to this installation unless the user exports a backup.
     val cloudMemoryClient = remember { EmaMemoryClient() }
     val deepSearchClient = remember { DeepSearchClient() }
     var memories by remember { mutableStateOf(dataStore.memories()) }
@@ -848,6 +858,7 @@ fun NaeemApp(
     var showMarkets by remember { mutableStateOf(false) }
     var showWrapped by remember { mutableStateOf(false) }
     var showMemory by remember { mutableStateOf(false) }
+    var showDigitalTwin by remember { mutableStateOf(false) }
     var showAlbum by remember { mutableStateOf(false) }
     var showNews by remember { mutableStateOf(false) }
     var showMedication by remember { mutableStateOf(false) }
@@ -870,6 +881,7 @@ fun NaeemApp(
             "روزنگار من" -> showJournal = true
             "سلامت و تغذیه" -> showHealth = true
             "حافظه هوشمند" -> { showMemory = true; memories = dataStore.memories() }
+            "DNA من" -> showDigitalTwin = true
             "آلبوم تصاویر" -> { showAlbum = true; albumImages = dataStore.images() }
             "بازی‌ها" -> showGames = true
             "سینما" -> showDiscover = true
@@ -945,6 +957,29 @@ fun NaeemApp(
     }
     val listState = rememberLazyListState()
     val client = remember { ChatClient() }
+    val twinAnalyzer = remember { DigitalTwinAnalyzer(client) }
+    suspend fun learnDna(userText: String, assistantText: String) {
+        // Explicit first-person likes and preferences are saved locally immediately;
+        // they must not depend on a second AI request succeeding.
+        val learned = if (twinStore.shouldAnalyze(userText)) {
+            runCatching {
+                twinAnalyzer.learn(
+                    BuildConfig.CHAT_GATEWAY_URL,
+                    chatAccessTokenProvider(),
+                    userText,
+                    assistantText,
+                    twinStore,
+                    messages.filter { it.fromUser }.takeLast(8).map { it.text }
+                ).isNotEmpty()
+            }.getOrDefault(false)
+        } else false
+
+        if (learned) {
+            val index = messages.indexOfLast { it.fromUser && (it.text == userText || it.text.contains(userText)) }
+                .takeIf { it >= 0 } ?: messages.indexOfLast { it.fromUser }
+            if (index >= 0) messages[index] = messages[index].copy(dnaSaved = true)
+        }
+    }
     suspend fun sendChat(text: String, image: String? = null, paidFeature: String? = null): String {
         val gateway = BuildConfig.CHAT_GATEWAY_URL.trim()
         check(gateway.isNotBlank()) {
@@ -996,16 +1031,29 @@ fun NaeemApp(
             }
         }
     }
-    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             scope.launch {
                 try {
+                    // OpenDocument grants a stable read permission from Android's system picker,
+                    // unlike some OEM GetContent gallery implementations.
+                    runCatching {
+                        context.contentResolver.takePersistableUriPermission(
+                            uri,
+                            android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                        )
+                    }
                     val source = withContext(Dispatchers.IO) { decodeSampledImage(context, uri, 1600) }
                         ?: throw IllegalStateException("خواندن تصویر انتخاب‌شده ممکن نشد.")
+                    if (source.width <= 0 || source.height <= 0) {
+                        throw IllegalStateException("فایل انتخاب‌شده تصویر معتبر نیست.")
+                    }
                     val scale = minOf(1f, 1280f / maxOf(source.width, source.height).toFloat())
-                    val resized = if (scale < 1f) Bitmap.createScaledBitmap(source, (source.width * scale).toInt(), (source.height * scale).toInt(), true) else source
+                    val resized = if (scale < 1f) Bitmap.createScaledBitmap(source, (source.width * scale).toInt().coerceAtLeast(1), (source.height * scale).toInt().coerceAtLeast(1), true) else source
                     val output = ByteArrayOutputStream()
-                    resized.compress(Bitmap.CompressFormat.JPEG, 82, output)
+                    if (!resized.compress(Bitmap.CompressFormat.JPEG, 82, output)) {
+                        throw IllegalStateException("آماده‌سازی تصویر ناموفق بود.")
+                    }
                     selectedImageBase64 = Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP)
                     selectedImage = resized.asImageBitmap()
                     imageMode = false
@@ -1016,6 +1064,20 @@ fun NaeemApp(
                     error = e.message ?: "خطا در آماده‌سازی تصویر"
                 }
             }
+        }
+    }
+    val cameraPicker = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { captured ->
+        if (captured != null) {
+            runCatching {
+                val scale = minOf(1f, 1280f / maxOf(captured.width, captured.height).toFloat())
+                val resized = if (scale < 1f) Bitmap.createScaledBitmap(captured, (captured.width * scale).toInt(), (captured.height * scale).toInt(), true) else captured
+                val output = ByteArrayOutputStream()
+                resized.compress(Bitmap.CompressFormat.JPEG, 82, output)
+                selectedImageBase64 = Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP)
+                selectedImage = resized.asImageBitmap()
+                imageMode = false
+                error = ""
+            }.onFailure { error = it.message ?: "آماده‌سازی عکس دوربین ناموفق بود." }
         }
     }
     val audioClient = remember { AudioSpeechClient() }
@@ -1143,29 +1205,42 @@ fun NaeemApp(
                 if (captured.isEmpty()) null else "روایتت در روزنگار ثبت شد (${captured.size} مورد)."
             }
             is AssistantIntentResolution.Clarify -> resolution.question
-            is AssistantIntentResolution.Ready -> when (val routed = assistantRouter.route(resolution.action)) {
-                is ActionRouteResult.Completed -> {
-                    ledgerEntries = ledgerStore.entries()
-                    memories = dataStore.memories()
-                    when (resolution.action.module) {
-                        AssistantModule.FINANCE -> showFinance = true
-                        AssistantModule.SPORTS -> showSports = true
-                        AssistantModule.HEALTH -> showHealth = true
-                        AssistantModule.TRAVEL -> showTravel = true
-                        else -> Unit
+            is AssistantIntentResolution.Ready -> {
+                if (resolution.action.operation == "add_notebook_note") {
+                    runCatching {
+                        val saved = dataStore.addNotebookNote(resolution.action.parameters["note"].orEmpty())
+                        showPlanner = true
+                        val dateLabel = java.text.SimpleDateFormat("yyyy/MM/dd", java.util.Locale("fa", "IR")).format(java.util.Date(saved.createdAt))
+                        "یادداشت با موفقیت در نوت‌بوک ذخیره شد.\nعنوان: ${saved.title}\nتاریخ: $dateLabel\nکد: ${saved.code}"
+                    }.getOrElse { error ->
+                        "یادداشت ذخیره نشد: ${error.message ?: "خطای نامشخص"}"
                     }
-                    if (resolution.action.access == ActionAccess.WRITE && routed.result.success)
-                        mirrorSuccessfulWrite(resolution.action.module, resolution.action.operation)
-                    routed.result.message
+                } else {
+                    when (val routed = assistantRouter.route(resolution.action)) {
+                        is ActionRouteResult.Completed -> {
+                            ledgerEntries = ledgerStore.entries()
+                            memories = dataStore.memories()
+                            when (resolution.action.module) {
+                                AssistantModule.FINANCE -> showFinance = true
+                                AssistantModule.SPORTS -> showSports = true
+                                AssistantModule.HEALTH -> showHealth = true
+                                AssistantModule.TRAVEL -> showTravel = true
+                                else -> Unit
+                            }
+                            if (resolution.action.access == ActionAccess.WRITE && routed.result.success)
+                                mirrorSuccessfulWrite(resolution.action.module, resolution.action.operation)
+                            routed.result.message
+                        }
+                        is ActionRouteResult.ConfirmationRequired -> {
+                            pendingAssistantAction = routed.action
+                            pendingJournalDetail = question
+                            assistantActionPreview(routed.action)
+                        }
+                        is ActionRouteResult.ClarificationRequired -> routed.question
+                        is ActionRouteResult.Rejected -> routed.reason
+                        is ActionRouteResult.Failed -> routed.reason
+                    }
                 }
-                is ActionRouteResult.ConfirmationRequired -> {
-                    pendingAssistantAction = routed.action
-                    pendingJournalDetail = question
-                    assistantActionPreview(routed.action)
-                }
-                is ActionRouteResult.ClarificationRequired -> routed.question
-                is ActionRouteResult.Rejected -> routed.reason
-                is ActionRouteResult.Failed -> routed.reason
             }
         }
     }
@@ -1221,6 +1296,10 @@ fun NaeemApp(
             val question = spoken.trim()
             prompt = ""
             messages.add(ChatMessage(question, true))
+            // Voice and typed messages use the same immediate, local DNA capture.
+            if (twinStore.learnExplicitPreference(question) != null) {
+                messages[messages.lastIndex] = messages.last().copy(dnaSaved = true)
+            }
             busy = true
             error = ""
             scope.launch {
@@ -1232,6 +1311,7 @@ fun NaeemApp(
                         return@launch
                     }
                     val answer = sendChat(question)
+                    learnDna(question, answer)
                     messages.add(ChatMessage(answer, false))
                     playAnswer(answer)
                 } catch (e: Exception) {
@@ -1285,6 +1365,10 @@ fun NaeemApp(
         selectedFileText = null
         selectedFileName = null
         messages.add(ChatMessage(if (shouldGenerateImage) "ساخت تصویر: $question" else question + fileNameToSend?.let { "\n📎 $it" }.orEmpty(), true, imagePreview))
+        // Save an explicit first-person preference immediately, before any network request.
+        if (!shouldGenerateImage && twinStore.learnExplicitPreference(finalQuestion) != null) {
+            messages[messages.lastIndex] = messages.last().copy(dnaSaved = true)
+        }
         busy = true
         error = ""
         scope.launch {
@@ -1389,9 +1473,10 @@ fun NaeemApp(
                         val report = sendChat(researchPrompt, image = imageToSend, paidFeature = featureForThisMessage)
                         report + "\n\nمنابع بررسی‌شده:\n" + findings.mapIndexed { index, item -> "[${index + 1}] ${item.title} — ${item.url}" }.joinToString("\n")
                     } else {
-                        val memoryAwarePrompt = "زمینه کاربر:\n$userContext\n\nدرخواست کاربر:\n$finalQuestion"
+                        val memoryAwarePrompt = "زمینه کاربر:\n$userContext${twinStore.conversationContext(finalQuestion)}\n\nدرخواست کاربر:\n$finalQuestion"
                         sendChat(memoryAwarePrompt, imageToSend, featureForThisMessage)
                     }
+                    learnDna(finalQuestion, answer)
                     messages.add(ChatMessage(answer, false))
                     if (speakAnswer) playAnswer(answer)
                 }
@@ -1576,6 +1661,11 @@ fun NaeemApp(
                                     containerColor = Panel
                                 ) {
                                     DropdownMenuItem(
+                                        text = { Text("گرفتن عکس با دوربین") },
+                                        leadingIcon = { Icon(Icons.Default.PhotoCamera, contentDescription = null) },
+                                        onClick = { showComposerMenu = false; cameraPicker.launch(null) }
+                                    )
+                                    DropdownMenuItem(
                                         text = { Text("پیوست فایل متنی") },
                                         leadingIcon = { Icon(Icons.Default.AttachFile, contentDescription = null) },
                                         onClick = { showComposerMenu = false; textFilePicker.launch(arrayOf("text/*", "application/json", "application/xml")) }
@@ -1598,7 +1688,7 @@ fun NaeemApp(
                                 }
                             }
                             IconButton(
-                                onClick = { imagePicker.launch("image/*") },
+                                onClick = { imagePicker.launch(arrayOf("image/*")) },
                                 enabled = !busy,
                                 modifier = Modifier.size(32.dp)
                              ) { Icon(Icons.Default.Image, contentDescription = "افزودن تصویر", tint = Gold, modifier = Modifier.size(20.dp)) }
@@ -1806,6 +1896,29 @@ fun NaeemApp(
                                     Text(if (msg.fromUser) "شما" else "ایما", color = Gold, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                                     Spacer(Modifier.height(5.dp))
                                     Text(msg.text, color = Color(0xFFE7ECF2), style = MaterialTheme.typography.bodyLarge)
+                                    if (msg.fromUser && msg.dnaSaved) {
+                                        var showDnaBadge by remember(msg.text) { mutableStateOf(true) }
+                                        val dnaBadgeAlpha by animateFloatAsState(
+                                            targetValue = if (showDnaBadge) 1f else 0f,
+                                            animationSpec = tween(durationMillis = 850),
+                                            label = "dnaSavedBadge"
+                                        )
+                                        LaunchedEffect(msg.text) {
+                                            delay(1450)
+                                            showDnaBadge = false
+                                        }
+                                        if (dnaBadgeAlpha > 0.01f) {
+                                            Row(
+                                                Modifier.fillMaxWidth().padding(top = 7.dp).graphicsLayer { alpha = dnaBadgeAlpha },
+                                                horizontalArrangement = Arrangement.End,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Text("در DNA من ثبت شد", color = Color(0xFF9BE0C1), style = MaterialTheme.typography.labelSmall)
+                                                Spacer(Modifier.width(6.dp))
+                                                DnaGlyph(Modifier.size(19.dp), Color(0xFF9BE0C1))
+                                            }
+                                        }
+                                    }
                                     msg.image?.let { image ->
                                         Spacer(Modifier.height(8.dp))
                                         Image(bitmap = image, contentDescription = "تصویر گفتگو", modifier = Modifier.fillMaxWidth().heightIn(max = 280.dp), contentScale = ContentScale.Fit)
@@ -1928,6 +2041,7 @@ fun NaeemApp(
                         onVideo = { showHub = false; showVideoCreator = true },
                         onFreeVideo = { showHub = false; showBeginnerVideo = true },
                         onMemory = { showHub = false; showMemory = true; memories = dataStore.memories() },
+                        onDigitalTwin = { showHub = false; showDigitalTwin = true },
                         onAlbum = { showHub = false; showAlbum = true; albumImages = dataStore.images() },
                         onSettings = { showHub = false; showSettings = true },
                         onTravel = { showHub = false; showTravel = true },
@@ -2160,6 +2274,14 @@ fun NaeemApp(
                             onClose = { showFinance = false }
                         )
                     }
+                }
+            }
+        }
+
+        if (showDigitalTwin) {
+            Dialog(onDismissRequest = { showDigitalTwin = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF101116)) {
+                    DigitalTwinScreen(store = twinStore, onClose = { showDigitalTwin = false })
                 }
             }
         }
