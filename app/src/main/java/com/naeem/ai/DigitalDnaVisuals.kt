@@ -36,6 +36,8 @@ fun DnaAnimatedVisual(modifier: Modifier = Modifier) {
     var bitmap by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
     var loading by remember { mutableStateOf(true) }
     var failed by remember { mutableStateOf(false) }
+
+    // Download once, keep a local cache copy, and render the image without blocking the UI.
     LaunchedEffect(Unit) {
         val loaded = runCatching {
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
@@ -56,57 +58,97 @@ fun DnaAnimatedVisual(modifier: Modifier = Modifier) {
         failed = loaded == null
         loading = false
     }
-    val glow = rememberInfiniteTransition(label = "dnaGlow")
-    val glowAlpha by glow.animateFloat(
-        initialValue = 0.16f,
-        targetValue = 0.42f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2400, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "dnaGlowAlpha"
+
+    // Restrained motion: a slow breathing glow and a tiny 3D sway, not a fast spin.
+    val motion = rememberInfiniteTransition(label = "emaDnaMotion")
+    val glowAlpha by motion.animateFloat(
+        initialValue = 0.20f, targetValue = 0.48f,
+        animationSpec = infiniteRepeatable(tween(2800, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "emaDnaGlow"
     )
+    val scale by motion.animateFloat(
+        initialValue = 0.985f, targetValue = 1.015f,
+        animationSpec = infiniteRepeatable(tween(3600, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "emaDnaBreath"
+    )
+    val tilt by motion.animateFloat(
+        initialValue = -3.5f, targetValue = 3.5f,
+        animationSpec = infiniteRepeatable(tween(6200, easing = FastInOutEasing), RepeatMode.Reverse),
+        label = "emaDnaTilt"
+    )
+    val floatY by motion.animateFloat(
+        initialValue = 2f, targetValue = -2f,
+        animationSpec = infiniteRepeatable(tween(4200, easing = FastInOutEasing), RepeatMode.Reverse),
+        label = "emaDnaFloat"
+    )
+
     Box(modifier, contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val center = Offset(size.width * 0.5f, size.height * 0.5f)
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        Color(0x4438FF70).copy(alpha = glowAlpha),
+                        Color(0x1838FF70).copy(alpha = glowAlpha * 0.45f),
+                        Color.Transparent
+                    ),
+                    center = center,
+                    radius = size.minDimension * 0.48f
+                ),
+                radius = size.minDimension * 0.48f,
+                center = center
+            )
+            // A fine outer halo gives the sculpture a glass-orb presence without a heavy frame.
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color.Transparent, Color(0x2238FF70).copy(alpha = glowAlpha), Color.Transparent)
+                ),
+                radius = size.minDimension * 0.43f,
+                center = center,
+                style = Stroke(width = 1.dp.toPx())
+            )
+        }
+
         val image = bitmap
         if (image != null) {
             Image(
                 bitmap = image.asImageBitmap(),
-                contentDescription = "مارپیچ DNA سبز نئونی ایما",
-                modifier = Modifier.fillMaxSize(),
-                contentScale = androidx.compose.ui.layout.ContentScale.Fit
+                contentDescription = "مارپیچ DNA شیشه‌ای سبز زمردی ایما",
+                modifier = Modifier.fillMaxSize().graphicsLayer {
+                    rotationY = tilt
+                    scaleX = scale
+                    scaleY = scale
+                    translationY = floatY.dp.toPx()
+                    cameraDistance = 18f * density
+                },
+                contentScale = ContentScale.Fit
             )
-            Canvas(Modifier.fillMaxSize()) {
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(Color(0x5538FF70).copy(alpha = glowAlpha), Color.Transparent),
-                        center = Offset(size.width * 0.5f, size.height * 0.5f),
-                        radius = size.minDimension * 0.48f
-                    ),
-                    radius = size.minDimension * 0.48f,
-                    center = Offset(size.width * 0.5f, size.height * 0.5f)
-                )
-            }
         } else {
             Canvas(Modifier.fillMaxSize()) {
                 val center = Offset(size.width / 2f, size.height / 2f)
-                drawCircle(Brush.radialGradient(listOf(Color(0x5538FF70), Color.Transparent)), size.minDimension * .46f, center)
-                for (i in 0..5) {
-                    val y = size.height * (.18f + i * .12f)
-                    val x = center.x + sin(i * PI / 2.5).toFloat() * size.width * .19f
-                    drawCircle(Color(0xFF39FF75).copy(alpha = .8f), 5.dp.toPx(), Offset(x, y))
-                    if (i > 0) {
-                        val py = size.height * (.18f + (i - 1) * .12f)
-                        val px = center.x + sin((i - 1) * PI / 2.5).toFloat() * size.width * .19f
-                        drawLine(Color(0xFF39FF75).copy(alpha = .65f), Offset(px, py), Offset(x, y), 3.dp.toPx(), cap = StrokeCap.Round)
-                    }
+                val rail = Path()
+                val rail2 = Path()
+                val steps = 80
+                for (i in 0..steps) {
+                    val t = i.toFloat() / steps
+                    val y = size.height * (0.12f + t * 0.76f)
+                    val phase = t * (PI * 4.0)
+                    val x1 = center.x + sin(phase).toFloat() * size.width * 0.19f
+                    val x2 = center.x - sin(phase).toFloat() * size.width * 0.19f
+                    if (i == 0) { rail.moveTo(x1, y); rail2.moveTo(x2, y) }
+                    else { rail.lineTo(x1, y); rail2.lineTo(x2, y) }
+                    if (i % 8 == 0) drawLine(Color(0xAA54FF91), Offset(x1, y), Offset(x2, y), 1.2.dp.toPx())
                 }
+                drawPath(rail, Brush.horizontalGradient(listOf(Color(0xFF174D34), Color(0xFF9BFFC0), Color(0xFF26C96B))), style = Stroke(5.dp.toPx(), cap = StrokeCap.Round))
+                drawPath(rail2, Brush.horizontalGradient(listOf(Color(0xFF174D34), Color(0xFF9BFFC0), Color(0xFF26C96B))), style = Stroke(5.dp.toPx(), cap = StrokeCap.Round))
             }
         }
+
         if (loading) {
-            Text("در حال بارگذاری DNA سه‌بعدی…", color = Color(0xFF8CFFA9), fontSize = 11.sp,
+            Text("در حال آماده‌سازی هویت دیجیتال…", color = Color(0xFF9BFFC0), fontSize = 10.sp,
                 modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 5.dp))
         } else if (failed) {
-            Text("برای نمایش تصویر DNA، اتصال اینترنت لازم است", color = Color(0xFF8CFFA9), fontSize = 10.sp,
+            Text("نمایش جایگزین DNA فعال است", color = Color(0xFF9BFFC0), fontSize = 10.sp,
                 modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 5.dp))
         }
     }
