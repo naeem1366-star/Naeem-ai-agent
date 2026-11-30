@@ -122,7 +122,7 @@ class DigitalTwinStore(context: Context) {
         all.forEach { a.put(JSONObject().put("title", it.title).put("detail", it.detail)
             .put("category", it.category).put("confidence", it.confidence.coerceIn(0, 100))
             .put("source", it.source).put("createdAt", it.createdAt)) }
-        prefs.edit().putString("insights", a.toString()).apply()
+        check(prefs.edit().putString("insights", a.toString()).commit()) { "ذخیره در DNA انجام نشد." }
     }
 
     fun removeInsight(item: TwinInsight) {
@@ -239,17 +239,10 @@ fun DigitalTwinScreen(store: DigitalTwinStore, onClose: () -> Unit) {
     val context = LocalContext.current
     var profile by remember { mutableStateOf(store.profile()) }
     var insights by remember { mutableStateOf(store.insights()) }
+    val pulseEntries = remember { DailyPulseStore(context).latest() }
     var showEdit by remember { mutableStateOf(profile.name.isBlank()) }
     var showAll by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("شناخت تو به‌مرور و بر اساس گفتگوها تکمیل می‌شود.") }
-    val facePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if (uri != null) runCatching {
-            val path = store.saveFace(uri)
-            profile = profile.copy(facePath = path)
-            status = "عکس مرجع چهره روی همین گوشی ذخیره شد."
-        }.onFailure { status = it.message ?: "ذخیره عکس انجام نشد." }
-    }
-
     Column(Modifier.fillMaxSize().background(TwinBg)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             DnaGlyph(Modifier.size(34.dp), TwinMint)
@@ -270,14 +263,11 @@ fun DigitalTwinScreen(store: DigitalTwinStore, onClose: () -> Unit) {
                             Text("در حال تکامل", color = TwinMint, style = MaterialTheme.typography.labelSmall)
                         }
                         Spacer(Modifier.height(8.dp))
-                        TwinAvatar(facePath = profile.facePath, modifier = Modifier.fillMaxWidth().height(270.dp))
+                        DnaAnimatedVisual(modifier = Modifier.fillMaxWidth().height(300.dp))
                         Text(profile.name.ifBlank { "هنوز در حال آشنایی…" }, color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                         Text(profile.style, color = TwinGold, style = MaterialTheme.typography.bodySmall)
                         Spacer(Modifier.height(10.dp))
-                        OutlinedButton(onClick = { facePicker.launch("image/*") }, shape = RoundedCornerShape(18.dp)) {
-                            Icon(Icons.Default.Face, null); Spacer(Modifier.width(7.dp)); Text(if (profile.facePath.isBlank()) "انتخاب عکس چهره" else "تغییر عکس مرجع")
-                        }
-                        Text("عکس فعلاً فقط مرجع محلی آواتار است؛ برای تبدیل آن به چهره سه‌بعدی باید سرویس ساخت آواتار جداگانه متصل شود.", color = TwinMuted, style = MaterialTheme.typography.labelSmall)
+                        Text("مارپیچ DNA نئونی؛ انیمیشن زنده‌ی هویت دیجیتال ایما", color = TwinMuted, style = MaterialTheme.typography.labelSmall)
                     }
                 }
             }
@@ -289,11 +279,26 @@ fun DigitalTwinScreen(store: DigitalTwinStore, onClose: () -> Unit) {
                 }
             }
             item {
+                TwinSection("تعادل زندگی", "میانگین شاخص‌های ثبت‌شده در نبض روزانه", Icons.Default.ShowChart) {
+                    DnaLifeBalanceChart(pulseEntries)
+                }
+            }
+            item {
+                TwinSection("روندهای زندگی", "مقایسه تغییرات ثبت‌شده در بازه‌های ۷، ۳۰ و ۹۰ روزه", Icons.Default.ShowChart) {
+                    DnaTrendChart(pulseEntries)
+                }
+            }
+            item {
                 TwinSection("اطلاعات پایه", "اطلاعاتی که خودت وارد کرده‌ای", Icons.Default.Person) {
                     val basics = listOf("سن" to profile.age, "قد" to profile.heightCm + if (profile.heightCm.isNotBlank()) " سانتی‌متر" else "",
                         "وزن" to profile.weightKg + if (profile.weightKg.isNotBlank()) " کیلوگرم" else "", "فعالیت" to profile.activity)
                     basics.forEach { (k, v) -> if (v.isNotBlank()) TwinLine(k, v) }
                     TextButton(onClick = { showEdit = true }) { Text("ویرایش اطلاعات", color = TwinGold) }
+                }
+            }
+            item {
+                TwinSection("شخصیت و خودشناسی", "ارزیابی آفلاین و نمودار ویژگی‌های شخصیتی", Icons.Default.Psychology) {
+                    PersonalityAssessmentSection()
                 }
             }
             item {

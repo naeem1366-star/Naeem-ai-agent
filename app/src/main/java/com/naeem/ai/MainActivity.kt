@@ -282,6 +282,8 @@ class MainActivity : FragmentActivity() {
         shortcutModule.value = intent.getStringExtra("ema_shortcut_module")
         window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
 
+        DailyPulseReminder.ensureChannel(this)
+        DailyPulseReminder.scheduleToday(this)
         val store = SecureConfigStore(this)
         val auth = SupabaseAuthClient(this)
         val authReady = mutableStateOf(false)
@@ -859,6 +861,7 @@ fun NaeemApp(
     var showWrapped by remember { mutableStateOf(false) }
     var showMemory by remember { mutableStateOf(false) }
     var showDigitalTwin by remember { mutableStateOf(false) }
+    var showDailyPulse by remember { mutableStateOf(false) }
     var showAlbum by remember { mutableStateOf(false) }
     var showNews by remember { mutableStateOf(false) }
     var showMedication by remember { mutableStateOf(false) }
@@ -882,6 +885,7 @@ fun NaeemApp(
             "سلامت و تغذیه" -> showHealth = true
             "حافظه هوشمند" -> { showMemory = true; memories = dataStore.memories() }
             "DNA من" -> showDigitalTwin = true
+            "نبض روزانه" -> showDailyPulse = true
             "آلبوم تصاویر" -> { showAlbum = true; albumImages = dataStore.images() }
             "بازی‌ها" -> showGames = true
             "سینما" -> showDiscover = true
@@ -959,9 +963,15 @@ fun NaeemApp(
     val client = remember { ChatClient() }
     val twinAnalyzer = remember { DigitalTwinAnalyzer(client) }
     suspend fun learnDna(userText: String, assistantText: String) {
-        // Explicit first-person likes and preferences are saved locally immediately;
-        // they must not depend on a second AI request succeeding.
-        val learned = if (twinStore.shouldAnalyze(userText)) {
+        // Persist concrete life events locally before optional AI enrichment.
+        // The green DNA marker is shown only when at least one local/cloud-backed
+        // insight or journal record has actually been written.
+        val capturedJournal = runCatching { DailyJournalStore(context).captureNarrative(userText) }
+            .getOrDefault(emptyList())
+        capturedJournal.forEach { item ->
+            twinStore.addInsight(TwinInsight(item.title, item.detail, item.category, 100, "گفتگوی کاربر"))
+        }
+        val learned = capturedJournal.isNotEmpty() || if (twinStore.shouldAnalyze(userText)) {
             runCatching {
                 twinAnalyzer.learn(
                     BuildConfig.CHAT_GATEWAY_URL,
@@ -1581,6 +1591,9 @@ fun NaeemApp(
                         }
                     },
                     actions = {
+                        IconButton(onClick = { showDigitalTwin = true }) {
+                            Icon(Icons.Default.Fingerprint, contentDescription = if (isEnglish) "My Digital DNA" else "DNA من", tint = Color(0xFF55E6A5))
+                        }
                         IconButton(onClick = { showSettings = true }) {
                             Icon(Icons.Default.Settings, contentDescription = if (isEnglish) "Settings" else "تنظیمات", tint = Gold)
                         }
@@ -2282,6 +2295,20 @@ fun NaeemApp(
             Dialog(onDismissRequest = { showDigitalTwin = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
                 Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF101116)) {
                     DigitalTwinScreen(store = twinStore, onClose = { showDigitalTwin = false })
+                }
+            }
+        }
+
+        if (showDailyPulse) {
+            Dialog(onDismissRequest = { showDailyPulse = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF07111F)) {
+                    DailyPulseScreen(onClose = { showDailyPulse = false }, onSaved = { entry ->
+                        twinStore.addInsight(TwinInsight(
+                            title = "نبض روزانه ${entry.date}",
+                            detail = "ورزش: ${entry.exercise ?: "ثبت نشده"}/5؛ وعده‌ها: ${entry.meals ?: "ثبت نشده"}؛ کار: ${entry.workHours ?: "ثبت نشده"} ساعت؛ طبیعت: ${entry.outdoors ?: "ثبت نشده"}/5؛ ارتباط: ${entry.social ?: "ثبت نشده"}/5؛ استراحت: ${entry.rest ?: "ثبت نشده"}/5؛ حال‌وهوا: ${entry.mood ?: "ثبت نشده"}/5؛ رضایت روز: ${entry.satisfaction ?: "ثبت نشده"}/5؛ هنر: ${entry.art ?: "ثبت نشده"}/5؛ موسیقی: ${entry.musicMinutes ?: "ثبت نشده"} دقیقه",
+                            category = "نبض روزانه", confidence = 100, source = "خوداظهاری روزانه"
+                        ))
+                    })
                 }
             }
         }
