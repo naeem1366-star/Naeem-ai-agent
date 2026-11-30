@@ -24,6 +24,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Stroke
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush as ComposeBrush
 import androidx.compose.ui.platform.LocalContext
@@ -116,7 +119,7 @@ fun FeatureHub(onClose:()->Unit,onFinance:()->Unit,onHealth:()->Unit,onGames:()-
   }
  }
 }
-@Composable private fun DnaGlyph(modifier:Modifier=Modifier,color:Color=Color(0xFF8CE0B5)){
+@Composable fun DnaGlyph(modifier:Modifier=Modifier,color:Color=Color(0xFF8CE0B5)){
  Canvas(modifier){
   val w=size.width; val h=size.height
   val left=Path(); val right=Path()
