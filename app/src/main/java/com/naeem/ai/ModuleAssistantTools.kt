@@ -25,7 +25,7 @@ object PersianAssistantIntentResolver {
         val notebookIntent = explicitNotebookTarget || (!normalizedRaw.contains("روزنگار") && !normalizedRaw.contains("حافظه") && listOf("یادداشت کن", "یادداشتش کن").any { normalizedRaw.contains(normalize(it)) })
         if (notebookIntent) {
             var note = raw.trim()
-            note = note.replace(Regex("""(?i)^\s*(لطفاً|لطفا)?\s*(این\s*)?(رو|را)?\s*(تو|در)\s*(نوت[\s‌-]*بوک(?:م)?|دفترچه(?:\s+یادداشت)?)\s*"""), "")
+            note = note.replace(Regex("""(?i)\s*(رو|را)?\s*(یادداشت|ثبت|ذخیره)\s*کن"""), "")
             note = note.replace(Regex("""(?i)^\s*(لطفاً|لطفا)?\s*(این\s*)?(رو|را)?\s*(یادداشت|ذخیره)\s*کن\s*"""), "")
             note = note.replace(Regex("""(?i)\s*(رو|را)?\s*(یادداشت|ثبت|ذخیره)\s*کن[.!؟،\s]*$"""), "")
             note = note.replace(Regex("""(?i)^\s*(این\s*)?(رو|را)?\s*"""), "").trim(' ', ':', '：', '-', '،', '.', '؟')
