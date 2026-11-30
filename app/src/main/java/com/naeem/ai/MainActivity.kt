@@ -282,6 +282,8 @@ class MainActivity : FragmentActivity() {
         shortcutModule.value = intent.getStringExtra("ema_shortcut_module")
         window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
 
+        DailyPulseReminder.ensureChannel(this)
+        DailyPulseReminder.scheduleToday(this)
         val store = SecureConfigStore(this)
         val auth = SupabaseAuthClient(this)
         val authReady = mutableStateOf(false)
@@ -859,6 +861,7 @@ fun NaeemApp(
     var showWrapped by remember { mutableStateOf(false) }
     var showMemory by remember { mutableStateOf(false) }
     var showDigitalTwin by remember { mutableStateOf(false) }
+    var showDailyPulse by remember { mutableStateOf(false) }
     var showAlbum by remember { mutableStateOf(false) }
     var showNews by remember { mutableStateOf(false) }
     var showMedication by remember { mutableStateOf(false) }
@@ -882,6 +885,7 @@ fun NaeemApp(
             "سلامت و تغذیه" -> showHealth = true
             "حافظه هوشمند" -> { showMemory = true; memories = dataStore.memories() }
             "DNA من" -> showDigitalTwin = true
+            "نبض روزانه" -> showDailyPulse = true
             "آلبوم تصاویر" -> { showAlbum = true; albumImages = dataStore.images() }
             "بازی‌ها" -> showGames = true
             "سینما" -> showDiscover = true
@@ -2282,6 +2286,20 @@ fun NaeemApp(
             Dialog(onDismissRequest = { showDigitalTwin = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
                 Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF101116)) {
                     DigitalTwinScreen(store = twinStore, onClose = { showDigitalTwin = false })
+                }
+            }
+        }
+
+        if (showDailyPulse) {
+            Dialog(onDismissRequest = { showDailyPulse = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF07111F)) {
+                    DailyPulseScreen(onClose = { showDailyPulse = false }, onSaved = { entry ->
+                        twinStore.addInsight(TwinInsight(
+                            title = "نبض روزانه ${entry.date}",
+                            detail = "ورزش: ${entry.exercise ?: "ثبت نشده"}/5؛ وعده‌ها: ${entry.meals ?: "ثبت نشده"}؛ کار: ${entry.workHours ?: "ثبت نشده"} ساعت؛ طبیعت: ${entry.outdoors ?: "ثبت نشده"}/5؛ ارتباط: ${entry.social ?: "ثبت نشده"}/5؛ استراحت: ${entry.rest ?: "ثبت نشده"}/5؛ هنر: ${entry.art ?: "ثبت نشده"}/5؛ موسیقی: ${entry.musicMinutes ?: "ثبت نشده"} دقیقه",
+                            category = "نبض روزانه", confidence = 100, source = "خوداظهاری روزانه"
+                        ))
+                    })
                 }
             }
         }
