@@ -1612,7 +1612,7 @@ fun NaeemApp(
                                 enabled = !busy || conversationMode,
                                 modifier = Modifier.size(34.dp).background(if (conversationMode || listening) Gold else Panel, CircleShape).onGloballyPositioned { micTargetBounds = it.boundsInWindow() }
                             ) {
-                                Icon(Icons.Default.Mic, contentDescription = if (conversationMode) "پایان مکالمه صوتی" else "شروع مکالمه صوتی", tint = if (conversationMode || listening) Ink else Gold)
+                                Icon(Icons.Default.Mic, contentDescription = "ضبط و ارسال پیام صوتی", tint = if (conversationMode || listening) Ink else Gold)
                             }
                             if (showVoiceHelp) {
                                 AlertDialog(
@@ -1621,7 +1621,7 @@ fun NaeemApp(
                                     text = {
                                         Text(
                                              if (isEnglish) "Tap the microphone once to dictate a single message. EMA sends the recognized text automatically. The microphone is never kept on in the background."
-                                             else "میکروفون را یک‌بار لمس کن و صحبت کن؛ متن تشخیص‌داده‌شده خودکار به گفتگو ارسال می‌شود. میکروفون در پس‌زمینه شنود نمی‌کند."
+                                             else "میکروفون را یک‌بار لمس کن و صحبت کن؛ متن تشخیص‌داده‌شده خودکار به گفتگو ارسال می‌شود. میکروفون در پس‌زمینه شنود نمی‌کند.",
                                             color = Color(0xFFD5DCE7),
                                             style = MaterialTheme.typography.bodyMedium,
                                             lineHeight = 22.sp
@@ -1638,7 +1638,7 @@ fun NaeemApp(
                             OutlinedTextField(
                                 value = prompt, onValueChange = { prompt = it },
                                 modifier = Modifier.weight(1f).heightIn(min = 44.dp).onGloballyPositioned { inputTargetBounds = it.boundsInWindow() },
-                                placeholder = { Text(appText(if (imageMode) "توضیح تصویری که می‌خواهی بسازم…" else if (conversationMode) "حالت مکالمه صوتی فعاله…" else "پیامت رو بنویس…", isEnglish), color = Muted) },
+                                placeholder = { Text(appText(if (imageMode) "توضیح تصویری که می‌خواهی بسازم…" else if (conversationMode) "در حال ضبط پیام صوتی…" else "پیامت رو بنویس…", isEnglish), color = Muted) },
                                 minLines = 1, maxLines = 4, shape = RoundedCornerShape(22.dp),
                                 colors = OutlinedTextFieldDefaults.colors(
                                     focusedBorderColor = Gold, unfocusedBorderColor = Color(0xFF3A3D45),
