@@ -119,12 +119,15 @@ object DailyPulseReminder {
     }
 
     fun scheduleToday(context: Context) {
+        val prefs = context.getSharedPreferences("ema_daily_pulse_v1", Context.MODE_PRIVATE)
+        if (prefs.getBoolean("reminder_initialized", false)) return
         val now = Calendar.getInstance()
         val target = (now.clone() as Calendar).apply {
             set(Calendar.HOUR_OF_DAY, 21); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
             if (timeInMillis <= now.timeInMillis) add(Calendar.DAY_OF_YEAR, 1)
         }
         scheduleAt(context, target.timeInMillis, "evening")
+        prefs.edit().putBoolean("reminder_initialized", true).apply()
     }
 
     private fun scheduleAt(context: Context, time: Long, stage: String) {
