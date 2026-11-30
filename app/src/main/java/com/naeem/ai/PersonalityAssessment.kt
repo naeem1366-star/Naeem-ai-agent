@@ -95,9 +95,16 @@ fun PersonalityAssessmentSection() {
                 Text("آزمایشگاه خودشناسی", color = Color.White, fontWeight = FontWeight.Bold)
                 Text("پرسش‌نامه آفلاین ۳۶ سؤالی", color = Color(0xFF91A9BE), fontSize = 11.sp)
             }
-            TextButton(onClick = { expanded = !expanded }) { Text(if (expanded) "بستن" else "شروع آزمون") }
+            TextButton(onClick = {
+                if (!expanded) {
+                    answers.indices.forEach { answers[it] = null }
+                    questionIndex = 0
+                    status = ""
+                }
+                expanded = !expanded
+            }) { Text(if (expanded) "بستن" else "شروع / تکرار آزمون") }
         }
-        Text("این ابزار خودارزیابی اکتشافی است، نه آزمون تشخیصی یا جایگزین ارزیابی روان‌شناس. نتیجه فقط بر پایه پاسخ‌های خودت محاسبه می‌شود.", color = Color(0xFF91A9BE), fontSize = 11.sp, lineHeight = 17.sp)
+        Text("این پرسش‌نامه اکتشافی و اختصاصی ایماست و هنوز ابزار استاندارد بالینیِ اعتبارسنجی‌شده محسوب نمی‌شود. شاخص توجه به خود و نیاز به تأیید، تشخیص خودشیفتگی یا اختلال شخصیت نیست و جایگزین ارزیابی روان‌شناس نمی‌شود.", color = Color(0xFF91A9BE), fontSize = 11.sp, lineHeight = 17.sp)
         if (!expanded && savedScores != null) PersonalityBars(savedScores!!)
         if (expanded) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
