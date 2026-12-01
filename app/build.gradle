@@ -5,6 +5,7 @@ plugins {
     id 'com.google.devtools.ksp'
 }
 
+// Gemini Live ephemeral-token handshake is aligned to the v1alpha WebSocket protocol.
 def chatGatewayUrl = 'https://ifloyzpvgjgmneqgcggu.supabase.co/functions/v1/smooth-service'
 
 android {
