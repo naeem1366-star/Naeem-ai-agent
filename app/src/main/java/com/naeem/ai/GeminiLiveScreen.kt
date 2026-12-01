@@ -157,7 +157,7 @@ private class GeminiLiveClient(private val context: Context) {
                 }.onFailure { onError(it.message ?: "دریافت پاسخ صوتی ناموفق بود.") }
             }
 
-            override fun onError(webSocket: WebSocket, t: Throwable, response: Response?) {
+            override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
                 ready = false
                 val httpError = response?.let { " HTTP ${it.code}: ${it.message}" }.orEmpty()
                 val serverBody = response?.body?.string()?.take(500).orEmpty()
