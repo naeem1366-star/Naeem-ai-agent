@@ -162,6 +162,6 @@ fun PersonalityHomeMiniCard(){
  val context=LocalContext.current;val results=remember{SelfKnowledgeStore(context).all()};val scores=results["big5"]?.scores
  Column(Modifier.fillMaxWidth().background(panel,RoundedCornerShape(16.dp)).padding(9.dp),verticalArrangement=Arrangement.spacedBy(3.dp)){
   Row(verticalAlignment=Alignment.CenterVertically){Text("نقشه شخصیت من",color=Color.White,fontWeight=FontWeight.Bold,fontSize=12.sp);Spacer(Modifier.weight(1f));Text("${results.size} از ۴ آزمون",color=mint,fontSize=10.sp)}
-  if(scores==null)Text("با تکمیل آزمون‌ها، نمودار شخصیت اینجا نمایش داده می‌شود.",color=muted,fontSize=10.sp)else{PersonalityRadar(scores,true);Text("پنج بُعد شخصیتی بر اساس پاسخ‌های ثبت‌شده",color=muted,fontSize=9.sp)}
+  if(scores==null)Text("با تکمیل آزمون‌ها، نمودار شخصیت اینجا نمایش داده می‌شود.",color=muted,fontSize=10.sp)else{PersonalityRadar(scores,true);Text("پنج بُعد شخصیتی بر اساس پاسخ‌های ثبت‌شده",color=muted,fontSize=10.sp)}
  }
 }
