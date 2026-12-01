@@ -99,7 +99,7 @@ private class GeminiLiveClient(private val context: Context) {
     ) {
         // Google recommends the Token authorization header for ephemeral Live API tokens.
         // Keep the token out of the URL to avoid query-string rewriting by VPNs/proxies.
-        val url = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1alpha.GenerativeService.BidiGenerateContentConstrained"
+        val url = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained"
         val request = Request.Builder()
             .url(url)
             .header("Authorization", "Token $token")
@@ -114,6 +114,7 @@ private class GeminiLiveClient(private val context: Context) {
                             .put("prebuiltVoiceConfig", JSONObject().put("voiceName", "Aoede")))))
                     .put("inputAudioTranscription", JSONObject())
                     .put("outputAudioTranscription", JSONObject())
+                    .put("systemInstruction", JSONObject().put("parts", org.json.JSONArray().put(JSONObject().put("text", "تو دستیار صوتی فارسی ایما هستی. با فارسی طبیعی، روشن و کوتاه صحبت کن. لحن دوستانه و آرام داشته باش. پاسخ‌ها را دقیق بده و حدس را حقیقت قطعی بیان نکن. اگر چیزی را نمی‌دانی، صادقانه بگو."))))
                     .put("realtimeInputConfig", JSONObject().put("automaticActivityDetection", JSONObject())))
                 if (!webSocket.send(setup.toString())) {
                     onError("ارسال تنظیمات اولیه به Gemini انجام نشد.")
