@@ -162,15 +162,23 @@ private class GeminiLiveClient(private val context: Context) {
 
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
                 ready = false
-                val httpError = response?.let { " HTTP ${it.code}: ${it.message}" }.orEmpty()
-                val serverBody = response?.body?.string()?.take(500).orEmpty()
-                onError("اتصال صوتی قطع شد: ${t.message ?: "خطای شبکه"}$httpError${if (serverBody.isNotBlank()) " · $serverBody" else ""}")
+                val rootCause = generateSequence(t as Throwable?) { it.cause }.lastOrNull()
+                val detail = listOfNotNull(
+                    t.javaClass.simpleName,
+                    t.message?.takeIf { it.isNotBlank() },
+                    rootCause?.message?.takeIf { it.isNotBlank() && it != t.message }
+                ).distinct().joinToString(" → ")
+                val httpError = response?.let { " HTTP ${it.code}: ${it.message} · protocol=${it.protocol}" }.orEmpty()
+                val serverBody = response?.body?.string()?.take(700).orEmpty()
+                onError("اتصال صوتی قطع شد: ${detail.ifBlank { "خطای شبکه بدون جزئیات" }}$httpError${if (serverBody.isNotBlank()) " · $serverBody" else ""}")
                 stopAudio()
                 onFinished()
             }
 
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
+                val wasReady = ready
                 ready = false
+                if (!wasReady) onError("Gemini پیش از آماده‌شدن نشست، اتصال را بست؛ کد $code · ${reason.ifBlank { "بدون توضیح سرور" }}")
                 stopAudio()
                 onFinished()
             }
