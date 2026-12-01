@@ -98,9 +98,8 @@ private class GeminiLiveClient(private val context: Context) {
         onError: (String) -> Unit,
         onFinished: () -> Unit
     ) {
-        // Google recommends the Token authorization header for ephemeral Live API tokens.
-        // Keep the token out of the URL to avoid query-string rewriting by VPNs/proxies.
-        val url = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained"
+        // Ephemeral Live tokens are passed using the documented access_token query parameter.
+        val url = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1alpha.GenerativeService.BidiGenerateContentConstrained?access_token=${URLEncoder.encode(token, "UTF-8")}"
         val request = Request.Builder()
             .url(url)
             .build()
