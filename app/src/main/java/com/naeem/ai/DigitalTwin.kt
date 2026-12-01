@@ -303,7 +303,7 @@ fun DigitalTwinScreen(store: DigitalTwinStore, onClose: () -> Unit) {
                             }
                         }
                     }
-                    Card(Modifier.weight(.72f), colors = CardDefaults.cardColors(containerColor = TwinCard), shape = RoundedCornerShape(18.dp)) {
+                    Card(Modifier.weight(.58f), colors = CardDefaults.cardColors(containerColor = TwinCard), shape = RoundedCornerShape(18.dp)) {
                         Column(Modifier.fillMaxSize().padding(horizontal = 9.dp, vertical = 4.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(Icons.Default.ShowChart, null, tint = TwinGold, modifier = Modifier.size(16.dp))
@@ -313,6 +313,11 @@ fun DigitalTwinScreen(store: DigitalTwinStore, onClose: () -> Unit) {
                                 TextButton(onClick = { selectedPage = DnaPage.BEHAVIOR }, contentPadding = PaddingValues(3.dp)) { Text("جزئیات", color = TwinMint, style = MaterialTheme.typography.labelSmall) }
                             }
                             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { DnaTrendChart(pulseEntries, compact = true) }
+                        }
+                    }
+                    Card(Modifier.weight(.48f), colors = CardDefaults.cardColors(containerColor = TwinCard), shape = RoundedCornerShape(18.dp)) {
+                        Box(Modifier.fillMaxSize().padding(4.dp), contentAlignment = Alignment.Center) {
+                            PersonalityHomeMiniCard()
                         }
                     }
                     Text("دسترسی مستقیم به بخش‌ها", color = TwinMuted, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
