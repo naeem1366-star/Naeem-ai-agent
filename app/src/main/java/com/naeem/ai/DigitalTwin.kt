@@ -240,6 +240,7 @@ fun DigitalTwinScreen(store: DigitalTwinStore, onClose: () -> Unit) {
     var profile by remember { mutableStateOf(store.profile()) }
     var insights by remember { mutableStateOf(store.insights()) }
     val pulseEntries = remember { DailyPulseStore(context).latest() }
+    val journalEntries = remember { DailyJournalStore(context).entries() }
     var showEdit by remember { mutableStateOf(profile.name.isBlank()) }
     var showAll by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("شناخت تو به‌مرور و بر اساس گفتگوها تکمیل می‌شود.") }
@@ -282,16 +283,7 @@ fun DigitalTwinScreen(store: DigitalTwinStore, onClose: () -> Unit) {
             }
             item {
                 TwinSection("نقشه ابعاد زندگی", "چند زاویه از سبک زندگی، فقط بر اساس داده‌های ثبت‌شده", Icons.Default.Insights) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                            Text("تعادل", color = TwinMint, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelMedium)
-                            DnaLifeBalanceChart(pulseEntries)
-                        }
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                            Text("ابعاد روزمره", color = TwinGold, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelMedium)
-                            DnaLifeDomainsChart(pulseEntries)
-                        }
-                    }
+                    DnaLifeBalanceChart(pulseEntries, journalEntries)
                 }
             }
             item {
