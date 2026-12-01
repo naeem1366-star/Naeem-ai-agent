@@ -163,24 +163,27 @@ fun DnaLifeBalanceChart(
                     drawCircle(Color(0xFF5CE7F2).copy(alpha = .25f), 8.dp.toPx(), it)
                 }
             }
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                available.chunked(2).forEach { group ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        group.forEach { item ->
-                            Text(
-                                "${item.first}  ${(item.second * 100).toInt()}٪ · ${item.third} ثبت",
-                                color = Color(0xFF8DD9BA), fontSize = 10.sp,
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                        if (group.size == 1) Spacer(Modifier.weight(1f))
-                    }
-                }
-            }
             Text(
-                "محورهایی که هنوز ثبت نشده‌اند از نمودار حذف می‌شوند؛ بنابراین شکل، وضعیت ثبت‌شده را نشان می‌دهد نه حدس ایما را.",
+                "محورهایی که هنوز ثبت نشده‌اند از شکل چندضلعی کنار گذاشته می‌شوند تا مقدار صفرِ ساختگی نمایش داده نشود.",
                 color = Color(0xFFA8ABB5), fontSize = 10.sp, lineHeight = 16.sp
             )
+        }
+        val valuesByName = available.associateBy { it.first }
+        dimensions.chunked(2).forEach { group ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                group.forEach { (name, values) ->
+                    val stat = valuesByName[name]
+                    val label = if (stat == null) "$name · ثبت نشده"
+                        else "$name  ${(stat.second * 100).toInt()}٪"
+                    Text(
+                        label,
+                        color = if (stat == null) Color(0xFF7F8792) else Color(0xFF8DD9BA),
+                        fontSize = 10.sp,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                if (group.size == 1) Spacer(Modifier.weight(1f))
+            }
         }
     }
 }
