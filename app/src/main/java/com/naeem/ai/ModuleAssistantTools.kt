@@ -163,6 +163,7 @@ object PersianAssistantIntentResolver {
                 text.contains("یوگا") -> "یوگا"
                 text.contains("اسکوات") -> "اسکوات"
                 text.contains("پرس") -> "پرس"
+                text.contains("ورزش") -> "ورزش عمومی"
                 else -> "تمرین"
             }
             val category = when {
@@ -353,7 +354,14 @@ class SportsAssistantTool(context: Context) : AssistantTool {
                 val week = logs.filter { it.date >= System.currentTimeMillis() - 7L * 24L * 60L * 60L * 1000L }
                 AssistantToolResult(true, "آمار هفت روز اخیر:\nجلسه‌ها: " + week.size + "\nزمان تمرین: " + week.sumOf { it.minutes } + " دقیقه\nمسافت: " + number.format(week.sumOf { it.distance }) + " کیلومتر")
             }
-            "history" -> AssistantToolResult(true, if (logs.isEmpty()) "هنوز تمرینی ثبت نشده." else logs.take(5).joinToString("\n") { "• " + it.title + "، " + it.minutes + " دقیقه، " + it.distance + " کیلومتر" })
+            "history" -> AssistantToolResult(true, if (logs.isEmpty()) "هنوز تمرینی ثبت نشده." else logs.take(5).joinToString("\n") { row ->
+                val details = listOfNotNull(
+                    row.minutes.takeIf { it > 0 }?.let { "$it دقیقه" },
+                    row.distance.takeIf { it > 0.0 }?.let { "$it کیلومتر" },
+                    row.reps.takeIf { it > 0 }?.let { "$it تکرار" }
+                ).ifEmpty { listOf("مدت و جزئیات اعلام نشده") }.joinToString("، ")
+                "• " + row.title + "، " + details
+            })
             "add_workout" -> {
                 val p = action.parameters
                 val title = p.getValue("title")
