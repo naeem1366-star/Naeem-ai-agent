@@ -341,7 +341,6 @@ class SportsAssistantTool(context: Context) : AssistantTool {
         "summary", "history" -> ActionValidation.Valid
         "add_workout" -> when {
             action.parameters["title"].isNullOrBlank() -> ActionValidation.NeedsClarification("نام فعالیت یا حرکت ورزشی چیست؟")
-            (action.parameters["minutes"]?.toIntOrNull() ?: 0) <= 0 && (action.parameters["distance"]?.toDoubleOrNull() ?: 0.0) <= 0.0 && (action.parameters["reps"]?.toIntOrNull() ?: 0) <= 0 -> ActionValidation.NeedsClarification("مدت تمرین، مسافت یا تعداد تکرار را هم بگو؛ مثلاً «نیم ساعت ورزش کردم» یا «۱۰ تا پرس پا زدم».")
             else -> ActionValidation.Valid
         }
         else -> ActionValidation.Invalid("این عملیات ورزشی پشتیبانی نمی‌شود.")
@@ -357,9 +356,24 @@ class SportsAssistantTool(context: Context) : AssistantTool {
             "history" -> AssistantToolResult(true, if (logs.isEmpty()) "هنوز تمرینی ثبت نشده." else logs.take(5).joinToString("\n") { "• " + it.title + "، " + it.minutes + " دقیقه، " + it.distance + " کیلومتر" })
             "add_workout" -> {
                 val p = action.parameters
-                val log = SportLog(UUID.randomUUID().toString(), p.getValue("title"), p["category"].orEmpty(), System.currentTimeMillis(),
-                    p["minutes"]?.toIntOrNull() ?: 0, p["distance"]?.toDoubleOrNull() ?: 0.0,
-                    p["sets"]?.toIntOrNull() ?: 0, p["reps"]?.toIntOrNull() ?: 0, p["weight"]?.toDoubleOrNull() ?: 0.0, p["notes"].orEmpty(), p["calories"]?.toIntOrNull() ?: 0)
+                val title = p.getValue("title")
+                val minutes = p["minutes"]?.toIntOrNull() ?: 0
+                val distance = p["distance"]?.toDoubleOrNull() ?: 0.0
+                val reps = p["reps"]?.toIntOrNull() ?: 0
+                val sets = p["sets"]?.toIntOrNull() ?: 0
+                val weight = p["weight"]?.toDoubleOrNull() ?: 0.0
+                val duplicate = logs.firstOrNull {
+                    it.title.equals(title, ignoreCase = true) &&
+                        System.currentTimeMillis() - it.date in 0L..(5L * 60L * 1000L) &&
+                        it.minutes == minutes && it.distance == distance &&
+                        it.sets == sets && it.reps == reps && it.weight == weight
+                }
+                if (duplicate != null) return AssistantToolResult(true, "این تمرین همین چند دقیقه پیش در بخش ورزش ثبت شده؛ مورد تکراری ایجاد نکردم.")
+                val notes = p["notes"].orEmpty().ifBlank {
+                    if (minutes == 0 && distance == 0.0 && reps == 0) "فعالیت از مکالمه ثبت شد؛ مدت، مسافت و تعداد تکرار اعلام نشده است." else ""
+                }
+                val log = SportLog(UUID.randomUUID().toString(), title, p["category"].orEmpty(), System.currentTimeMillis(),
+                    minutes, distance, sets, reps, weight, notes, p["calories"]?.toIntOrNull() ?: 0)
                 store.save(listOf(log) + logs)
                 val exerciseDetails = if (log.reps > 0) {
                     "${log.sets} ست × ${log.reps} تکرار" + (if (log.weight > 0) " با ${log.weight} کیلو" else "")
