@@ -125,10 +125,25 @@ fun PersonalityAssessmentSection() {
                 Text("آفلاین", color = Color(0xFF78E8B7), fontSize = 10.sp, modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp))
             }
         }
-        Text(
-            "شش بُعد شخصیتی را بررسی کن و نتیجه را در گذر زمان مقایسه کن. پاسخ‌ها فقط روی همین دستگاه ذخیره می‌شوند.",
-            color = Color(0xFFB7C7D5), fontSize = 12.sp, lineHeight = 18.sp
-        )
+        Column(
+            Modifier.fillMaxWidth().background(Color(0xFF172A40), RoundedCornerShape(16.dp))
+                .border(1.dp, Color(0x334FE3A2), RoundedCornerShape(16.dp)).padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text("چرا این آزمون‌ها را انجام می‌دهیم؟", color = Color(0xFF78E8B7), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            Text(
+                "لطفاً هر چهار آزمون خودشناسی را با دقت و بر اساس احساسات، رفتارها و شخصیت واقعی خودتان تکمیل کنید. ایما پس از تکمیل آن‌ها، نتایج را به‌صورت یکپارچه و در ارتباط با یکدیگر تحلیل می‌کند و تصویر جامع‌تری از ویژگی‌های شخصیتی، الگوهای رفتاری، نقاط قوت، شیوه تصمیم‌گیری، کنترل احساسات و نحوه ارتباط شما با دیگران می‌سازد.",
+                color = Color(0xFFB7C7D5), fontSize = 12.sp, lineHeight = 19.sp
+            )
+            Text(
+                "نتیجه در قالب نمودارهای تصویری و گزارش اختصاصی نمایش داده می‌شود تا ایما بتواند به‌مرور شما را بهتر بشناسد و لحن، پاسخ‌ها، پیشنهادها و شیوه تعامل خود را با شخصیت، روحیات، علایق و شرایط احساسی شما هماهنگ کند.",
+                color = Color(0xFFB7C7D5), fontSize = 12.sp, lineHeight = 19.sp
+            )
+            Text(
+                "هدف، شناخت بهتر شما و شخصی‌سازی تجربه ایماست؛ نه تشخیص پزشکی یا روان‌شناختی. پاسخ درست یا غلطی وجود ندارد؛ فقط خود واقعی‌تان باشید.",
+                color = Color(0xFF78E8B7), fontSize = 11.sp, lineHeight = 17.sp
+            )
+        }
         if (savedScores != null) {
             PersonalityBars(savedScores!!)
             PersonalityHistory(store.history())
