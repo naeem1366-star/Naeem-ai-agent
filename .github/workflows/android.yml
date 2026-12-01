@@ -1,4 +1,4 @@
-# EMA sequential release build: version 44 integration branch
+# EMA sequential release build: version 46 DNA and Live corrections
 name: Android APK
 on:
   workflow_dispatch:
