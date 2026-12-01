@@ -84,6 +84,7 @@ fun PersonalityAssessmentSection() {
  val answers=remember{mutableStateListOf<Int?>()}
  var index by remember{mutableIntStateOf(0)}
  var notice by remember{mutableStateOf("")}
+ var showAnalysis by remember{mutableStateOf(true)}
  val completed=selfTests.count{results.containsKey(it.id)}
  Column(Modifier.fillMaxWidth().background(panel,RoundedCornerShape(22.dp)).border(1.dp,Color(0x335CE1E6),RoundedCornerShape(22.dp)).padding(14.dp),verticalArrangement=Arrangement.spacedBy(11.dp)){
   Row(verticalAlignment=Alignment.CenterVertically){Icon(Icons.Default.Psychology,null,tint=mint,modifier=Modifier.size(27.dp));Spacer(Modifier.width(8.dp));Column(Modifier.weight(1f)){Text("آزمایشگاه خودشناسی ایما",color=Color.White,fontWeight=FontWeight.Bold);Text("چهار ارزیابی مستقل با تحلیل یکپارچه",color=muted,fontSize=11.sp)};Text("$completed از ۴",color=mint,fontWeight=FontWeight.Bold,fontSize=12.sp)}
@@ -101,7 +102,10 @@ fun PersonalityAssessmentSection() {
     Icon(if(result!=null)Icons.Default.CheckCircle else Icons.Default.PlayArrow,null,tint=mint)
    }
   }
-  if(completed==4){Text("تحلیل جامع شخصیت من",color=Color(0xFF062018),fontWeight=FontWeight.Bold,modifier=Modifier.fillMaxWidth().background(mint,RoundedCornerShape(12.dp)).padding(12.dp),textAlign=TextAlign.Center);PersonalityIntegratedResults(results)}
+  if(completed==4){
+   Button(onClick={showAnalysis=!showAnalysis},modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=mint,contentColor=Color(0xFF062018))){Text(if(showAnalysis)"بستن تحلیل جامع" else "تحلیل جامع شخصیت من",fontWeight=FontWeight.Bold)}
+   if(showAnalysis) PersonalityIntegratedResults(results)
+  }
   else Text("پس از تکمیل هر چهار آزمون، نمودار شخصیت و تحلیل ارتباطی فعال می‌شود. نتایج هر آزمون جداگانه ذخیره می‌شوند.",color=muted,fontSize=11.sp,lineHeight=17.sp)
   if(notice.isNotBlank())Text(notice,color=mint,fontSize=11.sp)
   Text("این نسخه فارسی، ارزیابی اکتشافی ایما بر پایه سازه‌های شناخته‌شده روان‌شناسی است؛ نسخه هنجاریابی‌شده یا ابزار تشخیص بالینی محسوب نمی‌شود.",color=muted,fontSize=10.sp,lineHeight=15.sp)
