@@ -216,18 +216,20 @@ fun DnaTrendChart(entries: List<DailyPulseEntry>, compact: Boolean = false) {
         Triple("هنر", Color(0xFFFF91C8), { e: DailyPulseEntry -> e.art })
     )
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            options.forEach { day ->
-                val selected = range == day
-                Text(
-                    day.toString() + " روز",
-                    modifier = Modifier.clip(RoundedCornerShape(18.dp))
-                        .background(if (selected) Color(0xFF244653) else Color(0xFF242833))
-                        .clickable { range = day }.padding(horizontal = 13.dp, vertical = 8.dp),
-                    color = if (selected) Color(0xFF8DECF2) else Color(0xFFA8ABB5),
-                    fontSize = 11.sp,
-                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
-                )
+        if (!compact) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                options.forEach { day ->
+                    val selected = range == day
+                    Text(
+                        day.toString() + " روز",
+                        modifier = Modifier.clip(RoundedCornerShape(18.dp))
+                            .background(if (selected) Color(0xFF244653) else Color(0xFF242833))
+                            .clickable { range = day }.padding(horizontal = 13.dp, vertical = 8.dp),
+                        color = if (selected) Color(0xFF8DECF2) else Color(0xFFA8ABB5),
+                        fontSize = 11.sp,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+                    )
+                }
             }
         }
         if (visible.isEmpty()) {
@@ -272,7 +274,7 @@ fun DnaTrendChart(entries: List<DailyPulseEntry>, compact: Boolean = false) {
                     }
                 }
             }
-            Text("روند ثبت‌های موجود در بازه؛ نقاط گمشده به صفر تبدیل یا حدس زده نمی‌شوند. " + visible.size + " روز دارای ثبت.", color = Color(0xFFA8ABB5), fontSize = 10.sp)
+            if (!compact) Text("روند ثبت‌های موجود در بازه؛ نقاط گمشده به صفر تبدیل یا حدس زده نمی‌شوند. " + visible.size + " روز دارای ثبت.", color = Color(0xFFA8ABB5), fontSize = 10.sp)
         }
     }
 }
