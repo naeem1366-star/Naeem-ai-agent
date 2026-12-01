@@ -151,7 +151,7 @@ private fun PersonalityIntegratedResults(results:Map<String,SelfResult>){
 private fun ScoreLine(title:String,score:Int){Column(verticalArrangement=Arrangement.spacedBy(3.dp)){Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text(title,color=Color(0xFFEAF5FF),fontSize=11.sp);Text("$score / 100",color=mint,fontSize=11.sp,fontWeight=FontWeight.Bold)};LinearProgressIndicator(progress={score/100f},modifier=Modifier.fillMaxWidth().height(6.dp),color=Color(0xFF5CE1E6),trackColor=Color(0xFF26384B))}}
 @Composable
 private fun PersonalityRadar(scores:List<Int>,compact:Boolean=false){
- Canvas(Modifier.fillMaxWidth().height(if(compact)108.dp else 190.dp)){val c=Offset(size.width/2f,size.height/2f);val radius=size.minDimension*.38f;val n=5
+ Canvas(Modifier.fillMaxWidth().height(if(compact)126.dp else 190.dp)){val c=Offset(size.width/2f,size.height/2f);val radius=size.minDimension*.38f;val n=5
   for(ring in 1..4){val r=radius*ring/4f;val pts=(0 until n).map{i->val a=-Math.PI/2+i*2*Math.PI/n;Offset(c.x+cos(a).toFloat()*r,c.y+sin(a).toFloat()*r)};pts.indices.forEach{drawLine(Color(0x334A7894),pts[it],pts[(it+1)%n],1.dp.toPx())}}
   val pts=(0 until n).map{i->val a=-Math.PI/2+i*2*Math.PI/n;val r=radius*scores.getOrElse(i){0}.coerceIn(0,100)/100f;Offset(c.x+cos(a).toFloat()*r,c.y+sin(a).toFloat()*r)}
   val p=Path().apply{moveTo(pts.first().x,pts.first().y);pts.drop(1).forEach{lineTo(it.x,it.y)};close()};drawPath(p,Color(0x6655E6A5));drawPath(p,mint,style=Stroke(2.dp.toPx()));pts.forEach{drawCircle(Color(0xFFBDFBFF),3.dp.toPx(),it)}
@@ -160,8 +160,8 @@ private fun PersonalityRadar(scores:List<Int>,compact:Boolean=false){
 @Composable
 fun PersonalityHomeMiniCard(){
  val context=LocalContext.current;val results=remember{SelfKnowledgeStore(context).all()};val scores=results["big5"]?.scores
- Column(Modifier.fillMaxWidth().background(panel,RoundedCornerShape(16.dp)).padding(9.dp),verticalArrangement=Arrangement.spacedBy(3.dp)){
-  Row(verticalAlignment=Alignment.CenterVertically){Text("نقشه شخصیت من",color=Color.White,fontWeight=FontWeight.Bold,fontSize=12.sp);Spacer(Modifier.weight(1f));Text("${results.size} از ۴ آزمون",color=mint,fontSize=10.sp)}
+ Column(Modifier.fillMaxWidth().background(panel,RoundedCornerShape(16.dp)).padding(12.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
+  Row(verticalAlignment=Alignment.CenterVertically){Text("نقشه شخصیت من",color=Color.White,fontWeight=FontWeight.Bold,fontSize=15.sp);Spacer(Modifier.weight(1f));Text("${results.size} از ۴ آزمون",color=mint,fontSize=11.sp)}
   if(scores==null)Text("با تکمیل آزمون‌ها، نمودار شخصیت اینجا نمایش داده می‌شود.",color=muted,fontSize=10.sp)else{PersonalityRadar(scores,true);Text("پنج بُعد شخصیتی بر اساس پاسخ‌های ثبت‌شده",color=muted,fontSize=10.sp)}
  }
 }
