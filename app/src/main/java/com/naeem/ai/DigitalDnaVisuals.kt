@@ -91,45 +91,65 @@ fun DnaLifeBalanceChart(
         )
     }
     val recent = entries.filter { it.date >= cutoff }
-    val journalCutoff = System.currentTimeMillis() - 30L * 24L * 60L * 60L * 1000L
-    val recentJournal = journalEntries.filter { it.timestamp >= journalCutoff }
     val dimensions = listOf(
         "ورزش" to recent.mapNotNull { it.exercise },
-        "حال‌وهوا" to recent.mapNotNull { it.mood },
-        "رضایت" to recent.mapNotNull { it.satisfaction },
-        "ارتباط" to recent.mapNotNull { it.social },
-        "استراحت" to recent.mapNotNull { it.rest },
-        "کار" to recent.mapNotNull { it.workHours?.let { hours -> (hours.coerceIn(0f, 12f) / 12f * 5f).toInt().coerceIn(0, 5) } },
-        "خلاقیت" to recent.mapNotNull { it.art },
         "تغذیه" to recent.mapNotNull { it.mealRhythm },
-        "رویدادها" to if (recentJournal.isEmpty()) emptyList() else listOf((recentJournal.size.coerceAtMost(10) / 2f).toInt().coerceIn(1, 5))
+        "کار" to recent.mapNotNull { it.workHours?.let { hours -> (hours.coerceIn(0f, 12f) / 12f * 5f).toInt().coerceIn(0, 5) } },
+        "طبیعت‌گردی" to recent.mapNotNull { it.outdoors },
+        "ارتباطات" to recent.mapNotNull { it.social },
+        "استراحت" to recent.mapNotNull { it.rest },
+        "هنر" to recent.mapNotNull { it.art },
+        "موسیقی" to recent.mapNotNull { it.musicMinutes?.let { minutes -> (minutes.coerceIn(0, 120) / 120f * 5f).toInt().coerceIn(0, 5) } },
+        "احساسات" to recent.mapNotNull { it.mood },
+        "رضایت" to recent.mapNotNull { it.satisfaction }
     )
     val available = dimensions.mapNotNull { (name, values) ->
-        if (values.isEmpty()) null else Triple(name, (values.average().toFloat() / 5f).coerceIn(0.08f, 1f), values.size)
+        if (values.isEmpty()) null else Triple(name, (values.average().toFloat() / 5f).coerceIn(0f, 1f), values.size)
     }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-        Text("الگوی ۳۰ روز اخیر · بر اساس نبض روزانه و رویدادهای ثبت‌شده", color = Color(0xFFA8ABB5), fontSize = 10.sp)
+        Text(
+            "هر محور از ثبت‌های واقعی همان بُعد در ۳۰ روز اخیر محاسبه می‌شود؛ داده ثبت‌نشده صفر در نظر گرفته نمی‌شود.",
+            color = Color(0xFFA8ABB5), fontSize = 10.sp, lineHeight = 16.sp
+        )
         if (available.size < 3) {
+            Canvas(Modifier.fillMaxWidth().height(if (compact) 190.dp else 250.dp)) {
+                val center = Offset(size.width / 2f, size.height / 2f)
+                val radius = size.minDimension * .36f
+                val count = dimensions.size
+                for (ring in 1..5) {
+                    val r = radius * ring / 5f
+                    val points = (0 until count).map { i ->
+                        val angle = -PI / 2 + i * 2 * PI / count
+                        Offset(center.x + cos(angle).toFloat() * r, center.y + sin(angle).toFloat() * r)
+                    }
+                    points.indices.forEach { drawLine(Color(0x334A7894), points[it], points[(it + 1) % points.size], 1.dp.toPx()) }
+                }
+                (0 until count).forEach { i ->
+                    val angle = -PI / 2 + i * 2 * PI / count
+                    val outer = Offset(center.x + cos(angle).toFloat() * radius, center.y + sin(angle).toFloat() * radius)
+                    drawLine(Color(0x554A7894), center, outer, 1.dp.toPx())
+                }
+            }
             Text(
-                "برای شکل‌گیری چندضلعی پویا، دست‌کم سه شاخص را در «نبض روزانه» ثبت کن یا چند رویداد در روزنگار بنویس. فعلاً داده کافی برای ترسیم واقعی وجود ندارد.",
+                "هنوز داده کافی برای ترسیم شکل شخصی تو وجود ندارد. چند روز «نبض روزانه» را تکمیل کن تا چندضلعی واقعی شکل بگیرد.",
                 color = Color(0xFFA8ABB5), fontSize = 12.sp, lineHeight = 19.sp
             )
         } else {
-            Canvas(Modifier.fillMaxWidth().height(if (compact) 150.dp else 250.dp)) {
+            Canvas(Modifier.fillMaxWidth().height(if (compact) 210.dp else 270.dp)) {
                 val center = Offset(size.width / 2f, size.height / 2f)
-                val radius = size.minDimension * .34f
+                val radius = size.minDimension * .35f
                 val count = available.size
                 for (ring in 1..5) {
                     val r = radius * ring / 5f
-                    val pts = (0 until count).map { i ->
-                        val a = -PI / 2 + i * 2 * PI / count
-                        Offset(center.x + cos(a).toFloat() * r, center.y + sin(a).toFloat() * r)
+                    val points = (0 until count).map { i ->
+                        val angle = -PI / 2 + i * 2 * PI / count
+                        Offset(center.x + cos(angle).toFloat() * r, center.y + sin(angle).toFloat() * r)
                     }
-                    pts.indices.forEach { drawLine(Color(0x334A7894), pts[it], pts[(it + 1) % pts.size], 1.dp.toPx()) }
+                    points.indices.forEach { drawLine(Color(0x334A7894), points[it], points[(it + 1) % points.size], 1.dp.toPx()) }
                 }
                 val points = available.mapIndexed { i, item ->
-                    val a = -PI / 2 + i * 2 * PI / count
-                    Offset(center.x + cos(a).toFloat() * radius * item.second, center.y + sin(a).toFloat() * radius * item.second)
+                    val angle = -PI / 2 + i * 2 * PI / count
+                    Offset(center.x + cos(angle).toFloat() * radius * item.second, center.y + sin(angle).toFloat() * radius * item.second)
                 }
                 val path = Path().apply {
                     moveTo(points.first().x, points.first().y)
@@ -137,23 +157,28 @@ fun DnaLifeBalanceChart(
                     close()
                 }
                 drawPath(path, Brush.linearGradient(listOf(Color(0x665CE7F2), Color(0x449D8BFF))))
-                drawPath(path, Color(0xFF5CE7F2), style = Stroke(2.6.dp.toPx()))
+                drawPath(path, Color(0xFF5CE7F2), style = Stroke(2.8.dp.toPx()))
                 points.forEach {
                     drawCircle(Color(0xFFBDFBFF), 4.dp.toPx(), it)
                     drawCircle(Color(0xFF5CE7F2).copy(alpha = .25f), 8.dp.toPx(), it)
                 }
             }
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                available.chunked(3).forEach { group ->
+                available.chunked(2).forEach { group ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        group.forEach { (name, score, count) ->
-                            Text("${name}  ${(score * 100).toInt()}٪ · ${count}", color = Color(0xFF8DD9BA), fontSize = 10.sp, modifier = Modifier.weight(1f))
+                        group.forEach { item ->
+                            Text(
+                                "${item.first}  ${(item.second * 100).toInt()}٪ · ${item.third} ثبت",
+                                color = Color(0xFF8DD9BA), fontSize = 10.sp,
+                                modifier = Modifier.weight(1f)
+                            )
                         }
+                        if (group.size == 1) Spacer(Modifier.weight(1f))
                     }
                 }
             }
             Text(
-                "هر محور فقط از داده‌های واقعی خودش ساخته شده؛ پاسخ خالی صفر فرض نمی‌شود. رویدادها از تعداد ثبت‌های روزنگار در ۳۰ روز اخیر اثر می‌گیرند.",
+                "محورهایی که هنوز ثبت نشده‌اند از نمودار حذف می‌شوند؛ بنابراین شکل، وضعیت ثبت‌شده را نشان می‌دهد نه حدس ایما را.",
                 color = Color(0xFFA8ABB5), fontSize = 10.sp, lineHeight = 16.sp
             )
         }
