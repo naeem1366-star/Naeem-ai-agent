@@ -70,7 +70,7 @@ private class SelfKnowledgeStore(context:Context) {
   check(prefs.edit().putString("results",root.toString()).commit()){"ذخیره نتیجه آزمون ناموفق بود."}
  }
 }
-private fun scoreTest(t:SelfTest,a:List<Int?>):List<Int>=(0 until t.dimensions).map{d->
+private fun scoreTest(t:SelfTest,a:List<Int?>): List<Int> = (0 until t.dimensions).map{d->
  val values=t.questions.mapIndexedNotNull{i,q->val v=a.getOrNull(i)?:return@mapIndexedNotNull null;if(q.dimension!=d)null else if(q.reverse)4-v else v}
  if(values.isEmpty())0 else (values.average()*25).toInt().coerceIn(0,100)
 }
