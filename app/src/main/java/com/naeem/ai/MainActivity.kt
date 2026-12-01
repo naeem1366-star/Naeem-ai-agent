@@ -1243,9 +1243,32 @@ fun NaeemApp(
                             routed.result.message
                         }
                         is ActionRouteResult.ConfirmationRequired -> {
-                            pendingAssistantAction = routed.action
-                            pendingJournalDetail = question
-                            assistantActionPreview(routed.action)
+                            val spokenCompletedWorkout = routed.action.module == AssistantModule.SPORTS &&
+                                routed.action.operation == "add_workout" &&
+                                listOf("ورزش کردم", "تمرین کردم", "باشگاه رفتم", "دویدم", "پیاده‌روی کردم",
+                                    "دوچرخه‌سواری کردم", "شنا کردم", "زدم", "انجام دادم", "ثبت کن", "ثبتش کن")
+                                    .any { question.replace('ي', 'ی').replace('ك', 'ک').contains(it) }
+                            if (spokenCompletedWorkout) {
+                                when (val saved = assistantRouter.confirm(routed.action.id)) {
+                                    is ActionRouteResult.Completed -> {
+                                        showSports = true
+                                        mirrorSuccessfulWrite(routed.action.module, routed.action.operation)
+                                        saved.result.message + " در باشگاه ورزش و روزنگار ثبت شد."
+                                    }
+                                    is ActionRouteResult.ClarificationRequired -> saved.question
+                                    is ActionRouteResult.Rejected -> saved.reason
+                                    is ActionRouteResult.Failed -> saved.reason
+                                    is ActionRouteResult.ConfirmationRequired -> {
+                                        pendingAssistantAction = routed.action
+                                        pendingJournalDetail = question
+                                        assistantActionPreview(routed.action)
+                                    }
+                                }
+                            } else {
+                                pendingAssistantAction = routed.action
+                                pendingJournalDetail = question
+                                assistantActionPreview(routed.action)
+                            }
                         }
                         is ActionRouteResult.ClarificationRequired -> routed.question
                         is ActionRouteResult.Rejected -> routed.reason
@@ -2934,7 +2957,9 @@ private fun assistantActionPreview(action: AssistantAction): String {
     val amount = p["amount"]?.toLongOrNull()?.let { java.text.NumberFormat.getNumberInstance(java.util.Locale("fa", "IR")).format(it) + " تومان" }
     return when (action.module) {
         AssistantModule.FINANCE -> (if (action.operation == "add_income") "ثبت درآمد" else "ثبت هزینه") + ": " + (amount ?: "مبلغ نامشخص") + "، دسته: " + p["category"].orEmpty() + "، شرح: " + p["note"].orEmpty()
-        AssistantModule.SPORTS -> "ثبت تمرین «" + p["title"].orEmpty() + "»؛ " + p["minutes"].orEmpty() + " دقیقه، " + p["distance"].orEmpty() + " کیلومتر"
+        AssistantModule.SPORTS -> "ثبت تمرین «" + p["title"].orEmpty() + "»" +
+            (if ((p["minutes"]?.toIntOrNull() ?: 0) > 0) "؛ " + p["minutes"] + " دقیقه" else "؛ مدت تمرین اعلام نشده") +
+            (if ((p["distance"]?.toDoubleOrNull() ?: 0.0) > 0.0) "، " + p["distance"] + " کیلومتر" else "")
         AssistantModule.HEALTH -> if (action.operation == "add_food") "ثبت غذا: " + p["food"].orEmpty() + "، " + p["grams"].orEmpty() + " گرم" else "نمایش دفتر سلامت"
         AssistantModule.TRAVEL -> "ثبت هزینهٔ سفر: " + (amount ?: "مبلغ نامشخص") + "، عنوان: " + p["title"].orEmpty() + "، پرداخت‌کننده: " + p["payer"].orEmpty()
         AssistantModule.MEMORY -> "ذخیره در حافظه: «" + p["note"].orEmpty() + "»"
