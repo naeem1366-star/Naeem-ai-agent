@@ -263,7 +263,7 @@ fun DigitalTwinScreen(store: DigitalTwinStore, onClose: () -> Unit) {
             Spacer(Modifier.width(9.dp))
             Column(Modifier.weight(1f)) {
                 Text("EMA  /  DIGITAL DNA", color = TwinMint, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                Text(selectedPage.title, color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
+                Text(selectedPage.title, color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text(selectedPage.subtitle, color = TwinMuted, style = MaterialTheme.typography.labelSmall)
             }
             if (selectedPage == DnaPage.HOME) IconButton(onClick = onClose) { Icon(Icons.Default.Close, null, tint = TwinGold) }
@@ -290,16 +290,21 @@ fun DigitalTwinScreen(store: DigitalTwinStore, onClose: () -> Unit) {
                         TwinMetric("هدف‌ها", if (profile.goals.isBlank()) "—" else "ثبت‌شده", Modifier.weight(1f))
                     }
                     Card(Modifier.weight(1.05f), colors = CardDefaults.cardColors(containerColor = TwinCard), shape = RoundedCornerShape(18.dp)) {
-                        Column(Modifier.fillMaxSize().padding(horizontal = 9.dp, vertical = 5.dp)) {
+                        Column(Modifier.fillMaxSize().padding(horizontal = 9.dp, vertical = 5.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(Icons.Default.Insights, null, tint = TwinMint, modifier = Modifier.size(17.dp))
                                 Spacer(Modifier.width(5.dp))
-                                Text("نقشه زنده ابعاد زندگی", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
+                                Text("تعادل و ابعاد زندگی", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
                                 Spacer(Modifier.weight(1f))
                                 Text("۳۰ روز اخیر", color = TwinMuted, style = MaterialTheme.typography.labelSmall)
                             }
-                            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                                DnaLifeBalanceChart(pulseEntries, journalEntries, compact = true)
+                            Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+                                    DnaLifeBalanceChart(pulseEntries, journalEntries, compact = true)
+                                }
+                                Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+                                    DnaLifeDomainsChart(pulseEntries)
+                                }
                             }
                         }
                     }
