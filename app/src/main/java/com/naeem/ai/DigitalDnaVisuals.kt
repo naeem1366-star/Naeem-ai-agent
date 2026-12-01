@@ -104,7 +104,7 @@ fun DnaLifeBalanceChart(
         "تغذیه" to recent.mapNotNull { it.mealRhythm },
         "رویدادها" to if (recentJournal.isEmpty()) emptyList() else listOf((recentJournal.size.coerceAtMost(10) / 2f).toInt().coerceIn(1, 5))
     )
-    val metrics = dimensions.map { (name, values) ->
+    val metrics: List<Triple<String, Float?, Int>> = dimensions.map { (name, values) ->
         if (values.isEmpty()) Triple(name, null, 0)
         else Triple(name, (values.average().toFloat() / 5f).coerceIn(0.08f, 1f), values.size)
     }
