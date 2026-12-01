@@ -1,3 +1,4 @@
+# EMA sequential release build: version 44 integration branch
 name: Android APK
 on:
   workflow_dispatch:
