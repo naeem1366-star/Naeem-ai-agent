@@ -142,13 +142,13 @@ fun PersonalityAssessmentSection() {
                 status = ""
                 showTestPage = true
             },
-            modifier = Modifier.fillMaxWidth().height(48.dp),
-            shape = RoundedCornerShape(15.dp),
+            modifier = Modifier.fillMaxWidth().height(62.dp),
+            shape = RoundedCornerShape(18.dp),
             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF55E6A5), contentColor = Color(0xFF062018))
         ) {
-            Icon(Icons.Default.PlayArrow, null)
-            Spacer(Modifier.width(7.dp))
-            Text(if (savedScores == null) "شروع ارزیابی شخصیتی" else "شروع ارزیابی دوباره", fontWeight = FontWeight.Bold)
+            Icon(Icons.Default.PlayArrow, null, modifier = Modifier.size(25.dp))
+            Spacer(Modifier.width(10.dp))
+            Text(if (savedScores == null) "شروع ارزیابی شخصیتی" else "شروع ارزیابی دوباره", fontWeight = FontWeight.Bold, fontSize = 16.sp)
         }
         Text("این پرسش‌نامه اکتشافی و اختصاصی ایماست؛ ابزار تشخیصی یا آزمون بالینی اعتبارسنجی‌شده نیست.", color = Color(0xFF91A9BE), fontSize = 10.sp, lineHeight = 15.sp)
         if (status.isNotBlank()) Text(status, color = Color(0xFF55E6A5), fontSize = 11.sp)
