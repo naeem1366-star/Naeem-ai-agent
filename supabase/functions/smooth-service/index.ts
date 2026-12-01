@@ -362,34 +362,57 @@ Deno.serve(async (request: Request) => {
 
       const now = Date.now();
       const iso = (ms: number) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z");
-      const liveModel = "gemini-3.8-live";
-      const tokenResponse = await fetch("https://generativelanguage.googleapis.com/v1alpha/authTokens", {
-        method: "POST",
-        headers: { "x-goog-api-key": geminiKey, "Content-Type": "application/json" },
-        body: JSON.stringify({
-          config: {
-            uses: 1,
-            expireTime: iso(now + 7 * 60 * 1000),
-            newSessionExpireTime: iso(now + 60 * 1000),
-            liveConnectConstraints: {
-              model: "models/" + liveModel,
-              config: {
-                responseModalities: ["AUDIO"],
-                inputAudioTranscription: {},
-                outputAudioTranscription: {},
-                sessionResumption: {},
-                systemInstruction: {
-                  parts: [{ text: "تو دستیار صوتی فارسی EMA هستی. با فارسی طبیعی، روشن و کوتاه صحبت کن. لحن دوستانه و آرام داشته باش. پاسخ‌ها را منظم و دقیق بده؛ حدس را به‌عنوان واقعیت بیان نکن. اگر چیزی را نمی‌دانی، صادقانه بگو. از تکرار بی‌دلیل، حرف‌های طولانی و پاسخ‌های نمایشی پرهیز کن. اگر کاربر انگلیسی صحبت کرد، به همان زبان پاسخ بده." }]
+      const liveModels = ["gemini-3.8-live", "gemini-3.1-flash-live-preview"];
+      let liveModel = liveModels[0];
+      let tokenResponse: Response | null = null;
+      let providerError = "";
+
+      for (const candidateModel of liveModels) {
+        liveModel = candidateModel;
+        const candidateResponse = await fetch("https://generativelanguage.googleapis.com/v1alpha/authTokens", {
+          method: "POST",
+          headers: { "x-goog-api-key": geminiKey, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            config: {
+              uses: 1,
+              expireTime: iso(now + 7 * 60 * 1000),
+              newSessionExpireTime: iso(now + 60 * 1000),
+              liveConnectConstraints: {
+                model: "models/" + candidateModel,
+                config: {
+                  responseModalities: ["AUDIO"],
+                  inputAudioTranscription: {},
+                  outputAudioTranscription: {},
+                  sessionResumption: {},
+                  systemInstruction: {
+                    parts: [{ text: "تو دستیار صوتی فارسی EMA هستی. با فارسی طبیعی، روشن و کوتاه صحبت کن. لحن دوستانه و آرام داشته باش. پاسخ‌ها را منظم و دقیق بده؛ حدس را به‌عنوان واقعیت بیان نکن. اگر چیزی را نمی‌دانی، صادقانه بگو. از تکرار بی‌دلیل، حرف‌های طولانی و پاسخ‌های نمایشی پرهیز کن. اگر کاربر انگلیسی صحبت کرد، به همان زبان پاسخ بده." }]
+                  }
                 }
               }
             }
-          }
-        }),
-        signal: AbortSignal.timeout(15000),
-      }).catch((error) => {
-        console.error("Gemini Live token request failed", error instanceof Error ? error.message : "network error");
-        return null;
-      });
+          }),
+          signal: AbortSignal.timeout(15000),
+        }).catch((error) => {
+          providerError = error instanceof Error ? error.message : "network error";
+          console.error("EMA Live token request failed", { model: candidateModel, detail: providerError });
+          return null;
+        });
+
+        tokenResponse = candidateResponse;
+        if (candidateResponse?.ok) break;
+        if (!candidateResponse) break;
+
+        providerError = await candidateResponse.text().catch(() => "");
+        console.error("EMA Live token provider attempt failed", {
+          model: candidateModel,
+          status: candidateResponse.status,
+          detail: providerError.slice(0, 700),
+          requestId: candidateResponse.headers.get("x-goog-request-id") || candidateResponse.headers.get("x-request-id") || "",
+        });
+
+        // A model-specific 400/404 or transient capacity failure gets one fallback attempt.
+        if (![400, 404, 429, 500, 502, 503].includes(candidateResponse.status)) break;
+      }
 
       if (!tokenResponse?.ok) {
         await fetch(supabaseUrl + "/rest/v1/rpc/ema_refund_live_session", {
@@ -398,9 +421,12 @@ Deno.serve(async (request: Request) => {
           body: JSON.stringify({ p_user_id: userId }),
         }).catch(() => null);
         const status = tokenResponse?.status || 502;
-        const providerError = tokenResponse ? await tokenResponse.text().catch(() => "") : "";
-        console.error("EMA Live token provider error", { status, detail: providerError.slice(0, 700) });
-        return reply({ error: { code: "LIVE_TOKEN_FAILED", message: "دریافت دسترسی مکالمه زنده از Gemini ناموفق بود؛ سهمیه این نوبت آزاد شد." } }, status >= 400 && status < 600 ? status : 502);
+        console.error("EMA Live token provider exhausted", {
+          triedModels: liveModels,
+          status,
+          detail: providerError.slice(0, 700),
+        });
+        return reply({ error: { code: "LIVE_TOKEN_FAILED", message: "دریافت دسترسی مکالمه زنده از Gemini ناموفق بود؛ سهمیه این نوبت آزاد شد. کد خطا: " + status } }, status >= 400 && status < 600 ? status : 502);
       }
 
       const tokenData = await tokenResponse.json().catch(() => ({}));
