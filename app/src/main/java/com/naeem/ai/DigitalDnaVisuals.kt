@@ -103,86 +103,88 @@ fun DnaLifeBalanceChart(
         "احساسات" to recent.mapNotNull { it.mood },
         "رضایت" to recent.mapNotNull { it.satisfaction }
     )
-    val available = dimensions.mapNotNull { (name, values) ->
-        if (values.isEmpty()) null else Triple(name, (values.average().toFloat() / 5f).coerceIn(0f, 1f), values.size)
+    val available = dimensions.mapIndexedNotNull { index, item ->
+        val values = item.second
+        if (values.isEmpty()) null else Triple(index, item.first, (values.average().toFloat() / 5f).coerceIn(0f, 1f))
     }
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-        Text(
-            "هر محور از ثبت‌های واقعی همان بُعد در ۳۰ روز اخیر محاسبه می‌شود؛ داده ثبت‌نشده صفر در نظر گرفته نمی‌شود.",
-            color = Color(0xFFA8ABB5), fontSize = 10.sp, lineHeight = 16.sp
-        )
-        if (available.size < 3) {
-            Canvas(Modifier.fillMaxWidth().height(if (compact) 190.dp else 250.dp)) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("نقشه چندضلعی ۱۰ بُعد زندگی", color = Color(0xFFEAF7F5), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.weight(1f))
+            Text("۳۰ روز اخیر", color = Color(0xFF8DD9BA), fontSize = 10.sp)
+        }
+        Box(Modifier.fillMaxWidth().height(if (compact) 190.dp else 236.dp), contentAlignment = Alignment.Center) {
+            Canvas(Modifier.fillMaxSize()) {
                 val center = Offset(size.width / 2f, size.height / 2f)
-                val radius = size.minDimension * .36f
+                val radius = size.minDimension * 0.39f
                 val count = dimensions.size
                 for (ring in 1..5) {
                     val r = radius * ring / 5f
                     val points = (0 until count).map { i ->
-                        val angle = -PI / 2 + i * 2 * PI / count
+                        val angle = -PI / 2.0 + i * 2.0 * PI / count
                         Offset(center.x + cos(angle).toFloat() * r, center.y + sin(angle).toFloat() * r)
                     }
-                    points.indices.forEach { drawLine(Color(0x334A7894), points[it], points[(it + 1) % points.size], 1.dp.toPx()) }
+                    val gridPath = Path().apply {
+                        moveTo(points.first().x, points.first().y)
+                        points.drop(1).forEach { lineTo(it.x, it.y) }
+                        close()
+                    }
+                    drawPath(gridPath, Color(0xFF416174).copy(alpha = if (ring == 5) 0.9f else 0.48f),
+                        style = Stroke(width = if (ring == 5) 1.8.dp.toPx() else 1.dp.toPx()))
                 }
-                (0 until count).forEach { i ->
-                    val angle = -PI / 2 + i * 2 * PI / count
+                for (i in 0 until count) {
+                    val angle = -PI / 2.0 + i * 2.0 * PI / count
                     val outer = Offset(center.x + cos(angle).toFloat() * radius, center.y + sin(angle).toFloat() * radius)
-                    drawLine(Color(0x554A7894), center, outer, 1.dp.toPx())
+                    drawLine(Color(0xFF416174).copy(alpha = 0.65f), center, outer, 1.dp.toPx())
+                }
+                if (available.size >= 3) {
+                    val points = available.map { item ->
+                        val angle = -PI / 2.0 + item.first * 2.0 * PI / count
+                        Offset(center.x + cos(angle).toFloat() * radius * item.third,
+                            center.y + sin(angle).toFloat() * radius * item.third)
+                    }
+                    val valuePath = Path().apply {
+                        moveTo(points.first().x, points.first().y)
+                        points.drop(1).forEach { lineTo(it.x, it.y) }
+                        close()
+                    }
+                    drawPath(valuePath, Brush.linearGradient(listOf(Color(0x885CE7F2), Color(0x667B8CFF))))
+                    drawPath(valuePath, Color(0xFF5CE7F2), style = Stroke(3.dp.toPx()))
+                    points.forEach {
+                        drawCircle(Color(0xFFE7FFFF), 4.dp.toPx(), it)
+                        drawCircle(Color(0xFF5CE7F2).copy(alpha = 0.3f), 9.dp.toPx(), it)
+                    }
+                } else {
+                    drawCircle(Color(0xFF8DD9BA), 3.dp.toPx(), center)
                 }
             }
+            if (available.size < 3) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("نمودار آماده ثبت داده است", color = Color(0xFFE6F4F0), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text("هنوز امتیاز واقعی کافی ثبت نشده", color = Color(0xFF9BAEB6), fontSize = 9.sp)
+                }
+            }
+        }
+        if (available.size < 3) {
             Text(
-                "هنوز داده کافی برای ترسیم شکل شخصی تو وجود ندارد. چند روز «نبض روزانه» را تکمیل کن تا چندضلعی واقعی شکل بگیرد.",
-                color = Color(0xFFA8ABB5), fontSize = 12.sp, lineHeight = 19.sp
+                "در حال حاضر ${entries.size} ثبت نبض روزانه داریم. برای ساخت چندضلعی شخصی، چند روز داده واقعی در بخش «نبض روزانه» ثبت کن؛ هیچ امتیاز فرضی نمایش داده نمی‌شود.",
+                color = Color(0xFFB8C5CE), fontSize = 11.sp, lineHeight = 17.sp
             )
         } else {
-            Canvas(Modifier.fillMaxWidth().height(if (compact) 210.dp else 270.dp)) {
-                val center = Offset(size.width / 2f, size.height / 2f)
-                val radius = size.minDimension * .35f
-                val count = available.size
-                for (ring in 1..5) {
-                    val r = radius * ring / 5f
-                    val points = (0 until count).map { i ->
-                        val angle = -PI / 2 + i * 2 * PI / count
-                        Offset(center.x + cos(angle).toFloat() * r, center.y + sin(angle).toFloat() * r)
-                    }
-                    points.indices.forEach { drawLine(Color(0x334A7894), points[it], points[(it + 1) % points.size], 1.dp.toPx()) }
-                }
-                val points = available.mapIndexed { i, item ->
-                    val angle = -PI / 2 + i * 2 * PI / count
-                    Offset(center.x + cos(angle).toFloat() * radius * item.second, center.y + sin(angle).toFloat() * radius * item.second)
-                }
-                val path = Path().apply {
-                    moveTo(points.first().x, points.first().y)
-                    points.drop(1).forEach { lineTo(it.x, it.y) }
-                    close()
-                }
-                drawPath(path, Brush.linearGradient(listOf(Color(0x665CE7F2), Color(0x449D8BFF))))
-                drawPath(path, Color(0xFF5CE7F2), style = Stroke(2.8.dp.toPx()))
-                points.forEach {
-                    drawCircle(Color(0xFFBDFBFF), 4.dp.toPx(), it)
-                    drawCircle(Color(0xFF5CE7F2).copy(alpha = .25f), 8.dp.toPx(), it)
-                }
-            }
-            Text(
-                "محورهایی که هنوز ثبت نشده‌اند از شکل چندضلعی کنار گذاشته می‌شوند تا مقدار صفرِ ساختگی نمایش داده نشود.",
-                color = Color(0xFFA8ABB5), fontSize = 10.sp, lineHeight = 16.sp
-            )
+            Text("هر محور فقط از داده‌های واقعی ثبت‌شده محاسبه شده است.", color = Color(0xFFA8ABB5), fontSize = 10.sp)
         }
-        val valuesByName = available.associateBy { it.first }
-        dimensions.chunked(2).forEach { group ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                group.forEach { (name, values) ->
-                    val stat = valuesByName[name]
-                    val label = if (stat == null) "$name · ثبت نشده"
-                        else "$name  ${(stat.second * 100).toInt()}٪"
-                    Text(
-                        label,
-                        color = if (stat == null) Color(0xFF7F8792) else Color(0xFF8DD9BA),
-                        fontSize = 10.sp,
-                        modifier = Modifier.weight(1f)
-                    )
+        val valuesByIndex = available.associateBy { it.first }
+        dimensions.forEachIndexed { index, item ->
+            if (index % 2 == 0) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    (index..minOf(index + 1, dimensions.lastIndex)).forEach { axis ->
+                        val stat = valuesByIndex[axis]
+                        val label = if (stat == null) "${dimensions[axis].first} · ثبت نشده"
+                            else "${dimensions[axis].first}  ${(stat.third * 100).toInt()}٪"
+                        Text(label, color = if (stat == null) Color(0xFF7F8792) else Color(0xFF8DD9BA),
+                            fontSize = 10.sp, modifier = Modifier.weight(1f))
+                    }
                 }
-                if (group.size == 1) Spacer(Modifier.weight(1f))
             }
         }
     }
