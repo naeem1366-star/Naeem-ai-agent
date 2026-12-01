@@ -82,7 +82,8 @@ fun DnaAnimatedVisual(modifier: Modifier = Modifier) {
 @Composable
 fun DnaLifeBalanceChart(
     entries: List<DailyPulseEntry>,
-    journalEntries: List<DailyJournalEntry> = emptyList()
+    journalEntries: List<DailyJournalEntry> = emptyList(),
+    compact: Boolean = false
 ) {
     val cutoff = remember {
         java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(
@@ -114,7 +115,7 @@ fun DnaLifeBalanceChart(
                 color = Color(0xFFA8ABB5), fontSize = 12.sp, lineHeight = 19.sp
             )
         } else {
-            Canvas(Modifier.fillMaxWidth().height(250.dp)) {
+            Canvas(Modifier.fillMaxWidth().height(if (compact) 150.dp else 250.dp)) {
                 val center = Offset(size.width / 2f, size.height / 2f)
                 val radius = size.minDimension * .34f
                 val count = available.size
@@ -198,7 +199,7 @@ fun DnaLifeDomainsChart(entries: List<DailyPulseEntry>) {
 }
 
 @Composable
-fun DnaTrendChart(entries: List<DailyPulseEntry>) {
+fun DnaTrendChart(entries: List<DailyPulseEntry>, compact: Boolean = false) {
     var range by remember { mutableIntStateOf(7) }
     val options = listOf(7, 30, 90)
     val cutoff = remember(range) {
@@ -232,7 +233,7 @@ fun DnaTrendChart(entries: List<DailyPulseEntry>) {
         if (visible.isEmpty()) {
             Text("این بازه هنوز داده‌ای ندارد. ثبت نبض روزانه، روندها را به‌مرور کامل می‌کند.", color = Color(0xFFA8ABB5), fontSize = 11.sp)
         } else {
-            Canvas(Modifier.fillMaxWidth().height(170.dp)) {
+            Canvas(Modifier.fillMaxWidth().height(if (compact) 92.dp else 170.dp)) {
                 val left = 8.dp.toPx()
                 val right = size.width - 8.dp.toPx()
                 val top = 8.dp.toPx()
