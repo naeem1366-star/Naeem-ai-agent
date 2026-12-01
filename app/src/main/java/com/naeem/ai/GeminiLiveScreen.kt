@@ -76,7 +76,7 @@ private class GeminiLiveClient(private val context: Context) {
             val raw = response.body?.string().orEmpty()
             if (!response.isSuccessful) {
                 val message = runCatching { JSONObject(raw).optJSONObject("error")?.optString("message") }.getOrNull()
-                throw IllegalStateException(message?.takeIf { it.isNotBlank() } ?: "سهمیه یا اتصال Gemini Live در دسترس نیست.")
+                throw IllegalStateException(message?.takeIf { it.isNotBlank() } ?: "سهمیه یا اتصال ایما لایو در دسترس نیست.")
             }
             val json = JSONObject(raw)
             GeminiLiveGrant(
@@ -298,7 +298,7 @@ fun GeminiLiveScreen(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("EMA LIVE", color = Color(0xFFB7F6D6), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Text("ایما لایو", color = Color(0xFFB7F6D6), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             IconButton(onClick = { client.stop(); onClose() }) { Icon(Icons.Default.Close, contentDescription = "بستن", tint = Color.White) }
         }
         Spacer(Modifier.height(36.dp))
@@ -311,7 +311,7 @@ fun GeminiLiveScreen(
             }
         }
         Spacer(Modifier.height(26.dp))
-        Text(if (running) "در حال مکالمه" else if (connecting) "در حال اتصال" else "Gemini Live",
+        Text(if (running) "در حال مکالمه" else if (connecting) "در حال اتصال" else "ایما لایو",
             color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(8.dp))
         Text(status, color = Color(0xFFB7C9C8), style = MaterialTheme.typography.bodyMedium)
