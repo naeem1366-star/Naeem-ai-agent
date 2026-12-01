@@ -156,7 +156,6 @@ fun FeatureHub(
             hasPaidAccess = runCatching { BillingClient(gatewayUrl).hasPaidAccess(accessToken) }.getOrDefault(false)
         }
     }
-    var showFeatureMap by remember { mutableStateOf(false) }
     var orbitRotation by remember { mutableStateOf(0f) }
     data class Entry(
         val title:String,val subtitle:String,val detail:String,
@@ -316,13 +315,6 @@ fun FeatureHub(
     fun isPaid(entry: Entry) = entry.title in paidTitles
     fun hubText(fa: String, en: String) = if (isEnglish) en else fa
 
-    if (showFeatureMap) {
-        FeatureMapTree(
-            onClose = { showFeatureMap = false },
-            modules = displayEntries.map { Triple(it.title, it.subtitle + " · " + it.detail, it.aiStatus) }
-        )
-        return
-    }
     val categoryEntries = displayEntries.filter { if (selectedCategory == "paid") isPaid(it) else !isPaid(it) }
     val filtered=categoryEntries.filter{query.isBlank()||it.title.contains(query,true)||it.subtitle.contains(query,true)||it.keywords.contains(query,true)}
     val gold=SupraGlass.Ice
@@ -402,27 +394,7 @@ fun FeatureHub(
                 Text(hubText("فضاهای من", "My spaces"),color=Color.White,style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
                 Text(hubText("ابزارها و فضاهای ایما را انتخاب کن.", "Choose an EMA space or tool."),color=Color(0xFFAAB2BD),style=MaterialTheme.typography.bodySmall,textAlign=if(isEnglish) androidx.compose.ui.text.style.TextAlign.Start else androidx.compose.ui.text.style.TextAlign.End)
             }
-            IconButton(onClick={showFeatureMap=true}){Icon(Icons.Default.AccountTree,null,tint=gold)}
             IconButton(onClick=onClose){Icon(Icons.Default.Close,null,tint=gold)}
-        }
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            color = Color(0x1CFFFFFF),
-            shape = RoundedCornerShape(12.dp),
-            border = androidx.compose.foundation.BorderStroke(1.dp, SupraGlass.Edge)
-        ) {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 11.dp, vertical = 7.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Icon(Icons.Default.Hub, null, tint = Color(0xFF9EDBC9), modifier = Modifier.size(17.dp))
-                Text(
-                    hubText("با اجازه تو، پیام‌ها به فضای مرتبط هدایت می‌شوند.", "With your permission, messages are routed to the right space."),
-                    color = Color(0xFFB8C6D2), style = MaterialTheme.typography.labelSmall,
-                    maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                )
-            }
         }
         Spacer(Modifier.height(12.dp))
         OutlinedTextField(query,{query=it},modifier=Modifier.fillMaxWidth(),singleLine=true,
@@ -437,8 +409,8 @@ fun FeatureHub(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             listOf(
-                Triple("free", hubText("ابزارهای رایگان", "Free tools"), Icons.Default.CheckCircle),
-                Triple("paid", hubText("ابزارهای پولی", "Paid tools"), Icons.Default.Lock)
+                Triple("free", hubText("رایگان", "Free"), Icons.Default.CheckCircle),
+                Triple("paid", hubText("پولی", "Paid"), Icons.Default.Lock)
             ).forEach { (category, label, icon) ->
                 val selected = selectedCategory == category
                 Surface(
@@ -473,8 +445,8 @@ fun FeatureHub(
             Text(
                 if (query.isNotBlank()) hubText("نتایج جست‌وجو", "Search results")
                 else when (selectedCategory) {
-                    "free" -> hubText("ابزارهای رایگان", "Free tools")
-                    else -> hubText("ابزارهای پولی", "Paid tools")
+                    "free" -> hubText("رایگان", "Free")
+                    else -> hubText("پولی", "Paid")
                 },
                 color = champagne,
                 fontWeight = FontWeight.SemiBold
@@ -502,7 +474,7 @@ fun FeatureHub(
                         onClick = {
                             if (isPaid(entry) && !hasPaidAccess) selectedEntry = entry else entry.action()
                         },
-                        modifier = Modifier.fillMaxWidth().height(142.dp),
+                        modifier = Modifier.fillMaxWidth().height(134.dp),
                         shape = RoundedCornerShape(22.dp),
                         color = SupraGlass.Glass,
                         border = androidx.compose.foundation.BorderStroke(1.dp, accent.copy(alpha = 0.48f)),
@@ -516,10 +488,10 @@ fun FeatureHub(
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Box(
-                                Modifier.size(48.dp).background(accent.copy(alpha = 0.24f), CircleShape),
+                                Modifier.size(40.dp).background(accent.copy(alpha = 0.24f), CircleShape),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Icon(entry.icon, null, tint = Color.White, modifier = Modifier.size(26.dp))
+                                Icon(entry.icon, null, tint = Color.White, modifier = Modifier.size(21.dp))
                             }
                             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -539,14 +511,6 @@ fun FeatureHub(
                     Spacer(Modifier.width(5.dp))
                     Text(hubText("جزئیات فضای انتخاب‌شده", "Selected space details"),color=gold)
                 }
-            }
-            OutlinedButton(onClick = { showFeatureMap = true }, modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, SupraGlass.Edge),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = gold)) {
-                Icon(Icons.Default.Apps, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(7.dp))
-                Text(hubText("همه ابزارها", "All tools"), fontWeight = FontWeight.SemiBold)
             }
         }
     }
