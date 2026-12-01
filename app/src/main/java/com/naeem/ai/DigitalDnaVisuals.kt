@@ -80,69 +80,81 @@ fun DnaAnimatedVisual(modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun DnaLifeBalanceChart(entries: List<DailyPulseEntry>) {
+fun DnaLifeBalanceChart(
+    entries: List<DailyPulseEntry>,
+    journalEntries: List<DailyJournalEntry> = emptyList()
+) {
+    val cutoff = remember {
+        java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(
+            java.util.Calendar.getInstance().apply { add(java.util.Calendar.DAY_OF_YEAR, -29) }.time
+        )
+    }
+    val recent = entries.filter { it.date >= cutoff }
+    val journalCutoff = System.currentTimeMillis() - 30L * 24L * 60L * 60L * 1000L
+    val recentJournal = journalEntries.filter { it.timestamp >= journalCutoff }
     val dimensions = listOf(
-        "ورزش" to { e: DailyPulseEntry -> e.exercise },
-        "تغذیه" to { e: DailyPulseEntry -> e.mealRhythm },
-        "طبیعت" to { e: DailyPulseEntry -> e.outdoors },
-        "ارتباط" to { e: DailyPulseEntry -> e.social },
-        "استراحت" to { e: DailyPulseEntry -> e.rest },
-        "هنر" to { e: DailyPulseEntry -> e.art }
+        "ورزش" to recent.mapNotNull { it.exercise },
+        "حال‌وهوا" to recent.mapNotNull { it.mood },
+        "رضایت" to recent.mapNotNull { it.satisfaction },
+        "ارتباط" to recent.mapNotNull { it.social },
+        "استراحت" to recent.mapNotNull { it.rest },
+        "کار" to recent.mapNotNull { it.workHours?.let { hours -> (hours.coerceIn(0f, 12f) / 12f * 5f).toInt().coerceIn(0, 5) } },
+        "خلاقیت" to recent.mapNotNull { it.art },
+        "تغذیه" to recent.mapNotNull { it.mealRhythm },
+        "رویدادها" to if (recentJournal.isEmpty()) emptyList() else listOf((recentJournal.size.coerceAtMost(10) / 2f).toInt().coerceIn(1, 5))
     )
-    val available = dimensions.mapNotNull { (name, valueOf) ->
-        val values = entries.mapNotNull(valueOf)
-        if (values.isEmpty()) null else Triple(name, values.average().toFloat() / 5f, values.size)
+    val available = dimensions.mapNotNull { (name, values) ->
+        if (values.isEmpty()) null else Triple(name, (values.average().toFloat() / 5f).coerceIn(0.08f, 1f), values.size)
     }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-        if (entries.isEmpty() || available.isEmpty()) {
-            Text("با ثبت چند شاخص در نبض روزانه، نمودار تعادل زندگی ساخته می‌شود.", color = Color(0xFFA8ABB5), fontSize = 12.sp)
+        Text("الگوی ۳۰ روز اخیر · بر اساس نبض روزانه و رویدادهای ثبت‌شده", color = Color(0xFFA8ABB5), fontSize = 10.sp)
+        if (available.size < 3) {
+            Text(
+                "برای شکل‌گیری چندضلعی پویا، دست‌کم سه شاخص را در «نبض روزانه» ثبت کن یا چند رویداد در روزنگار بنویس. فعلاً داده کافی برای ترسیم واقعی وجود ندارد.",
+                color = Color(0xFFA8ABB5), fontSize = 12.sp, lineHeight = 19.sp
+            )
         } else {
-            if (available.size >= 3) {
-                Canvas(Modifier.fillMaxWidth().height(205.dp)) {
-                    val center = Offset(size.width / 2f, size.height / 2f)
-                    val radius = size.minDimension * .39f
-                    for (ring in 1..4) {
-                        val r = radius * ring / 4f
-                        val pts = (0 until 6).map { i ->
-                            val a = -PI / 2 + i * PI / 3
-                            Offset(center.x + cos(a).toFloat() * r, center.y + sin(a).toFloat() * r)
-                        }
-                        pts.indices.forEach { drawLine(Color(0x334A7894), pts[it], pts[(it + 1) % pts.size], 1.dp.toPx()) }
+            Canvas(Modifier.fillMaxWidth().height(250.dp)) {
+                val center = Offset(size.width / 2f, size.height / 2f)
+                val radius = size.minDimension * .34f
+                val count = available.size
+                for (ring in 1..5) {
+                    val r = radius * ring / 5f
+                    val pts = (0 until count).map { i ->
+                        val a = -PI / 2 + i * 2 * PI / count
+                        Offset(center.x + cos(a).toFloat() * r, center.y + sin(a).toFloat() * r)
                     }
-                    val points = available.map { item ->
-                        val index = dimensions.indexOfFirst { it.first == item.first }
-                        val a = -PI / 2 + index * PI / 3
-                        Offset(center.x + cos(a).toFloat() * radius * item.second, center.y + sin(a).toFloat() * radius * item.second)
-                    }
-                    val path = Path().apply {
-                        moveTo(points.first().x, points.first().y)
-                        points.drop(1).forEach { lineTo(it.x, it.y) }
-                        close()
-                    }
-                    drawPath(path, Color(0x335CE7F2))
-                    drawPath(path, Color(0xFF5CE7F2), style = Stroke(2.5.dp.toPx()))
-                    points.forEach { drawCircle(Color(0xFFBDFBFF), 4.dp.toPx(), it) }
+                    pts.indices.forEach { drawLine(Color(0x334A7894), pts[it], pts[(it + 1) % pts.size], 1.dp.toPx()) }
                 }
-            } else {
-                Text("برای رسم چندضلعی، دست‌کم سه شاخص دارای داده لازم است؛ فعلاً فقط شاخص‌های ثبت‌شده نمایش داده می‌شوند.", color = Color(0xFFA8ABB5), fontSize = 10.sp)
-            }
-            dimensions.forEach { (name, valueOf) ->
-                val vals = entries.mapNotNull(valueOf)
-                if (vals.isNotEmpty()) {
-                    val score = vals.average().toFloat() / 5f
-                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(name, color = Color(0xFFA8ABB5), fontSize = 10.sp)
-                            Text((score * 100).toInt().toString() + "٪  •  " + vals.size + " ثبت", color = Color(0xFF8DD9BA), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                        }
-                        Canvas(Modifier.fillMaxWidth().height(5.dp)) {
-                            drawRoundRect(Color(0xFF263746), cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height))
-                            drawRoundRect(Color(0xFF5CE7F2), size = Size(size.width * score.coerceIn(0f, 1f), size.height), cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height))
-                        }
-                    }
+                val points = available.mapIndexed { i, item ->
+                    val a = -PI / 2 + i * 2 * PI / count
+                    Offset(center.x + cos(a).toFloat() * radius * item.second, center.y + sin(a).toFloat() * radius * item.second)
+                }
+                val path = Path().apply {
+                    moveTo(points.first().x, points.first().y)
+                    points.drop(1).forEach { lineTo(it.x, it.y) }
+                    close()
+                }
+                drawPath(path, Brush.linearGradient(listOf(Color(0x665CE7F2), Color(0x449D8BFF))))
+                drawPath(path, Color(0xFF5CE7F2), style = Stroke(2.6.dp.toPx()))
+                points.forEach {
+                    drawCircle(Color(0xFFBDFBFF), 4.dp.toPx(), it)
+                    drawCircle(Color(0xFF5CE7F2).copy(alpha = .25f), 8.dp.toPx(), it)
                 }
             }
-            Text("میانگین فقط از پاسخ‌های ثبت‌شده محاسبه شده؛ خانه‌های خالی نه صفرند و نه در میانگین وارد می‌شوند.", color = Color(0xFFA8ABB5), fontSize = 10.sp)
+            androidx.compose.foundation.layout.FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                available.forEach { (name, score, count) ->
+                    Text("${name}  ${(score * 100).toInt()}٪ · ${count}", color = Color(0xFF8DD9BA), fontSize = 10.sp)
+                }
+            }
+            Text(
+                "هر محور فقط از داده‌های واقعی خودش ساخته شده؛ پاسخ خالی صفر فرض نمی‌شود. رویدادها از تعداد ثبت‌های روزنگار در ۳۰ روز اخیر اثر می‌گیرند.",
+                color = Color(0xFFA8ABB5), fontSize = 10.sp, lineHeight = 16.sp
+            )
         }
     }
 }
