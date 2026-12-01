@@ -142,13 +142,13 @@ fun DnaLifeBalanceChart(
                     drawCircle(Color(0xFF5CE7F2).copy(alpha = .25f), 8.dp.toPx(), it)
                 }
             }
-            androidx.compose.foundation.layout.FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                available.forEach { (name, score, count) ->
-                    Text("${name}  ${(score * 100).toInt()}٪ · ${count}", color = Color(0xFF8DD9BA), fontSize = 10.sp)
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                available.chunked(3).forEach { group ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        group.forEach { (name, score, count) ->
+                            Text("${name}  ${(score * 100).toInt()}٪ · ${count}", color = Color(0xFF8DD9BA), fontSize = 10.sp, modifier = Modifier.weight(1f))
+                        }
+                    }
                 }
             }
             Text(
