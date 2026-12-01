@@ -104,59 +104,85 @@ fun DnaLifeBalanceChart(
         "تغذیه" to recent.mapNotNull { it.mealRhythm },
         "رویدادها" to if (recentJournal.isEmpty()) emptyList() else listOf((recentJournal.size.coerceAtMost(10) / 2f).toInt().coerceIn(1, 5))
     )
-    val available = dimensions.mapNotNull { (name, values) ->
-        if (values.isEmpty()) null else Triple(name, (values.average().toFloat() / 5f).coerceIn(0.08f, 1f), values.size)
+    val metrics = dimensions.map { (name, values) ->
+        if (values.isEmpty()) Triple(name, null, 0)
+        else Triple(name, (values.average().toFloat() / 5f).coerceIn(0.08f, 1f), values.size)
     }
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-        Text("الگوی ۳۰ روز اخیر · بر اساس نبض روزانه و رویدادهای ثبت‌شده", color = Color(0xFFA8ABB5), fontSize = 10.sp)
-        if (available.size < 3) {
-            Text(
-                "برای شکل‌گیری چندضلعی پویا، دست‌کم سه شاخص را در «نبض روزانه» ثبت کن یا چند رویداد در روزنگار بنویس. فعلاً داده کافی برای ترسیم واقعی وجود ندارد.",
-                color = Color(0xFFA8ABB5), fontSize = 12.sp, lineHeight = 19.sp
-            )
-        } else {
-            Canvas(Modifier.fillMaxWidth().height(if (compact) 150.dp else 250.dp)) {
-                val center = Offset(size.width / 2f, size.height / 2f)
-                val radius = size.minDimension * .34f
-                val count = available.size
-                for (ring in 1..5) {
-                    val r = radius * ring / 5f
-                    val pts = (0 until count).map { i ->
-                        val a = -PI / 2 + i * 2 * PI / count
-                        Offset(center.x + cos(a).toFloat() * r, center.y + sin(a).toFloat() * r)
-                    }
-                    pts.indices.forEach { drawLine(Color(0x334A7894), pts[it], pts[(it + 1) % pts.size], 1.dp.toPx()) }
+    val available = metrics.filter { it.second != null }
+
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("نقشه ۹ بُعد زندگی · ۳۰ روز اخیر", color = Color(0xFFA8ABB5), fontSize = 10.sp)
+        Canvas(Modifier.fillMaxWidth().height(if (compact) 176.dp else 226.dp)) {
+            val center = Offset(size.width / 2f, size.height / 2f)
+            val radius = size.minDimension * .38f
+            val gridCount = if (available.size >= 3) available.size else dimensions.size
+
+            for (ring in 1..5) {
+                val r = radius * ring / 5f
+                val points = (0 until gridCount).map { i ->
+                    val angle = -PI / 2 + i * 2 * PI / gridCount
+                    Offset(center.x + cos(angle).toFloat() * r, center.y + sin(angle).toFloat() * r)
                 }
+                points.indices.forEach { drawLine(Color(0x334A7894), points[it], points[(it + 1) % points.size], 1.dp.toPx()) }
+            }
+            for (i in 0 until gridCount) {
+                val angle = -PI / 2 + i * 2 * PI / gridCount
+                val edge = Offset(center.x + cos(angle).toFloat() * radius, center.y + sin(angle).toFloat() * radius)
+                drawLine(Color(0x334A7894), center, edge, 1.dp.toPx())
+            }
+
+            if (available.size >= 3) {
                 val points = available.mapIndexed { i, item ->
-                    val a = -PI / 2 + i * 2 * PI / count
-                    Offset(center.x + cos(a).toFloat() * radius * item.second, center.y + sin(a).toFloat() * radius * item.second)
+                    val angle = -PI / 2 + i * 2 * PI / available.size
+                    val score = item.second ?: 0f
+                    Offset(center.x + cos(angle).toFloat() * radius * score, center.y + sin(angle).toFloat() * radius * score)
                 }
-                val path = Path().apply {
+                val polygon = Path().apply {
                     moveTo(points.first().x, points.first().y)
                     points.drop(1).forEach { lineTo(it.x, it.y) }
                     close()
                 }
-                drawPath(path, Brush.linearGradient(listOf(Color(0x665CE7F2), Color(0x449D8BFF))))
-                drawPath(path, Color(0xFF5CE7F2), style = Stroke(2.6.dp.toPx()))
+                drawPath(polygon, Brush.linearGradient(listOf(Color(0x665CE7F2), Color(0x449D8BFF))))
+                drawPath(polygon, Color(0xFF5CE7F2), style = Stroke(2.8.dp.toPx()))
                 points.forEach {
                     drawCircle(Color(0xFFBDFBFF), 4.dp.toPx(), it)
                     drawCircle(Color(0xFF5CE7F2).copy(alpha = .25f), 8.dp.toPx(), it)
                 }
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                available.chunked(3).forEach { group ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        group.forEach { (name, score, count) ->
-                            Text("${name}  ${(score * 100).toInt()}٪ · ${count}", color = Color(0xFF8DD9BA), fontSize = 10.sp, modifier = Modifier.weight(1f))
-                        }
-                    }
+            } else {
+                metrics.forEachIndexed { index, item ->
+                    val score = item.second ?: return@forEachIndexed
+                    val angle = -PI / 2 + index * 2 * PI / dimensions.size
+                    val point = Offset(center.x + cos(angle).toFloat() * radius * score, center.y + sin(angle).toFloat() * radius * score)
+                    drawCircle(Color(0xFFBDFBFF), 4.dp.toPx(), point)
+                    drawCircle(Color(0xFF5CE7F2).copy(alpha = .25f), 8.dp.toPx(), point)
                 }
             }
+        }
+
+        if (available.size < 3) {
             Text(
-                "هر محور فقط از داده‌های واقعی خودش ساخته شده؛ پاسخ خالی صفر فرض نمی‌شود. رویدادها از تعداد ثبت‌های روزنگار در ۳۰ روز اخیر اثر می‌گیرند.",
-                color = Color(0xFFA8ABB5), fontSize = 10.sp, lineHeight = 16.sp
+                if (available.isEmpty()) "هنوز داده‌ای برای ترسیم ثبت نشده؛ با تکمیل «نبض روزانه» این نقشه زنده می‌شود."
+                else "برای ترسیم چندضلعی واقعی، حداقل سه بُعد زندگی باید داده ثبت‌شده داشته باشند.",
+                color = Color(0xFFA8ABB5), fontSize = 11.sp, lineHeight = 17.sp
             )
         }
+
+        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            metrics.chunked(3).forEach { group ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    group.forEach { (name, score, count) ->
+                        val label = if (score == null) "$name  —" else "$name  ${(score * 100).toInt()}٪"
+                        Text(label, color = if (score == null) Color(0xFF7E8995) else Color(0xFF8DD9BA),
+                            fontSize = 10.sp, modifier = Modifier.weight(1f))
+                    }
+                    repeat(3 - group.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        }
+        Text(
+            "هر محور فقط از داده‌های واقعی خودش ساخته می‌شود؛ خانه‌های خالی صفر فرض نمی‌شوند. تعداد ثبت‌های هر بُعد در محاسبه لحاظ می‌شود.",
+            color = Color(0xFFA8ABB5), fontSize = 10.sp, lineHeight = 16.sp
+        )
     }
 }
 
