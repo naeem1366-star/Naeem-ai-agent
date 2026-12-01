@@ -169,6 +169,9 @@ private class GeminiLiveClient(private val context: Context) {
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
                 ready = false
                 stopAudio()
+                if (code != 1000) {
+                    onError("ارتباط Gemini بسته شد (کد $code): ${reason.ifBlank { "دلیل بسته‌شدن از سرور دریافت نشد." }}")
+                }
                 onFinished()
             }
         })
