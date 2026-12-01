@@ -45,7 +45,6 @@ import okhttp3.*
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
-import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 import kotlin.math.max
 
@@ -98,9 +97,13 @@ private class GeminiLiveClient(private val context: Context) {
         onError: (String) -> Unit,
         onFinished: () -> Unit
     ) {
-        val encoded = URLEncoder.encode(token, "UTF-8")
-        val url = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1alpha.GenerativeService.BidiGenerateContentConstrained?access_token=$encoded"
-        val request = Request.Builder().url(url).build()
+        // Google recommends the Token authorization header for ephemeral Live API tokens.
+        // Keep the token out of the URL to avoid query-string rewriting by VPNs/proxies.
+        val url = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1alpha.GenerativeService.BidiGenerateContentConstrained"
+        val request = Request.Builder()
+            .url(url)
+            .header("Authorization", "Token $token")
+            .build()
         socket = http.newWebSocket(request, object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
                 val setup = JSONObject().put("setup", JSONObject()
