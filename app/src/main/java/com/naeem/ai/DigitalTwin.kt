@@ -10,6 +10,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -272,7 +274,7 @@ fun DigitalTwinScreen(store: DigitalTwinStore, onClose: () -> Unit) {
 
         when (selectedPage) {
             DnaPage.HOME -> {
-                Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Card(colors = CardDefaults.cardColors(containerColor = TwinCard), shape = RoundedCornerShape(20.dp)) {
                         Row(Modifier.fillMaxWidth().height(91.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                             DnaAnimatedVisual(Modifier.size(88.dp))
@@ -289,8 +291,8 @@ fun DigitalTwinScreen(store: DigitalTwinStore, onClose: () -> Unit) {
                         TwinMetric("نبض روزانه", pulseEntries.size.toString(), Modifier.weight(1f))
                         TwinMetric("هدف‌ها", if (profile.goals.isBlank()) "—" else "ثبت‌شده", Modifier.weight(1f))
                     }
-                    Card(Modifier.weight(1.05f), colors = CardDefaults.cardColors(containerColor = TwinCard), shape = RoundedCornerShape(18.dp)) {
-                        Column(Modifier.fillMaxSize().padding(horizontal = 9.dp, vertical = 5.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = TwinCard), shape = RoundedCornerShape(18.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 9.dp, vertical = 7.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(Icons.Default.Insights, null, tint = TwinMint, modifier = Modifier.size(17.dp))
                                 Spacer(Modifier.width(5.dp))
@@ -298,18 +300,11 @@ fun DigitalTwinScreen(store: DigitalTwinStore, onClose: () -> Unit) {
                                 Spacer(Modifier.weight(1f))
                                 Text("۳۰ روز اخیر", color = TwinMuted, style = MaterialTheme.typography.labelSmall)
                             }
-                            Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                                    DnaLifeBalanceChart(pulseEntries, journalEntries, compact = true)
-                                }
-                                Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                                    DnaLifeDomainsChart(pulseEntries)
-                                }
-                            }
+                            DnaLifeBalanceChart(pulseEntries, journalEntries, compact = false)
                         }
                     }
-                    Card(Modifier.weight(.58f), colors = CardDefaults.cardColors(containerColor = TwinCard), shape = RoundedCornerShape(18.dp)) {
-                        Column(Modifier.fillMaxSize().padding(horizontal = 9.dp, vertical = 4.dp)) {
+                    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = TwinCard), shape = RoundedCornerShape(18.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 9.dp, vertical = 7.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(Icons.Default.ShowChart, null, tint = TwinGold, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(5.dp))
@@ -317,11 +312,11 @@ fun DigitalTwinScreen(store: DigitalTwinStore, onClose: () -> Unit) {
                                 Spacer(Modifier.weight(1f))
                                 TextButton(onClick = { selectedPage = DnaPage.BEHAVIOR }, contentPadding = PaddingValues(3.dp)) { Text("جزئیات", color = TwinMint, style = MaterialTheme.typography.labelSmall) }
                             }
-                            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { DnaTrendChart(pulseEntries, compact = true) }
+                            DnaTrendChart(pulseEntries, compact = true)
                         }
                     }
-                    Card(Modifier.weight(.48f), colors = CardDefaults.cardColors(containerColor = TwinCard), shape = RoundedCornerShape(18.dp)) {
-                        Box(Modifier.fillMaxSize().padding(4.dp), contentAlignment = Alignment.Center) {
+                    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = TwinCard), shape = RoundedCornerShape(18.dp)) {
+                        Box(Modifier.fillMaxWidth().padding(4.dp), contentAlignment = Alignment.Center) {
                             PersonalityHomeMiniCard()
                         }
                     }
@@ -365,7 +360,7 @@ fun DigitalTwinScreen(store: DigitalTwinStore, onClose: () -> Unit) {
                 }
             }
             DnaPage.PERSONALITY -> {
-                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(15.dp)) {
+                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 12.dp, top = 4.dp, end = 12.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     item { TwinSection("شخصیت و خودشناسی", "ارزیابی آفلاین و نمودار ویژگی‌های شخصیتی", Icons.Default.Psychology) { PersonalityAssessmentSection() } }
                 }
             }
