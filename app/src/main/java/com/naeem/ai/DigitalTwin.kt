@@ -299,7 +299,7 @@ fun DigitalTwinScreen(store: DigitalTwinStore, onClose: () -> Unit) {
                                 Text("۳۰ روز اخیر", color = TwinMuted, style = MaterialTheme.typography.labelSmall)
                             }
                             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                                DnaLifeBalanceChart(pulseEntries, journalEntries)
+                                DnaLifeBalanceChart(pulseEntries, journalEntries, compact = true)
                             }
                         }
                     }
@@ -312,7 +312,7 @@ fun DigitalTwinScreen(store: DigitalTwinStore, onClose: () -> Unit) {
                                 Spacer(Modifier.weight(1f))
                                 TextButton(onClick = { selectedPage = DnaPage.BEHAVIOR }, contentPadding = PaddingValues(3.dp)) { Text("جزئیات", color = TwinMint, style = MaterialTheme.typography.labelSmall) }
                             }
-                            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { DnaTrendChart(pulseEntries) }
+                            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { DnaTrendChart(pulseEntries, compact = true) }
                         }
                     }
                     Text("دسترسی مستقیم به بخش‌ها", color = TwinMuted, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
