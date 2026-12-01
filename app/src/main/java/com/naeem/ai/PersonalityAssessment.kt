@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Psychology
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -96,7 +97,7 @@ fun PersonalityAssessmentSection() {
     val store = remember { PersonalityLocalStore(context) }
     val answers = remember { mutableStateListOf<Int?>().apply { repeat(personalityQuestions.size) { add(null) } } }
     var questionIndex by remember { mutableIntStateOf(0) }
-    var expanded by remember { mutableStateOf(false) }
+    var showTestPage by remember { mutableStateOf(false) }
     var savedScores by remember { mutableStateOf(store.latest()) }
     var status by remember { mutableStateOf("") }
     val answered = answers.count { it != null }
@@ -106,60 +107,133 @@ fun PersonalityAssessmentSection() {
         }
         if (items.isEmpty()) 0 else (items.average() * 25).toInt()
     }
-    Column(Modifier.fillMaxWidth().background(Color(0xFF101F32), RoundedCornerShape(22.dp)).border(1.dp, Color(0x335CE1E6), RoundedCornerShape(22.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(
+        Modifier.fillMaxWidth().background(Color(0xFF101F32), RoundedCornerShape(22.dp))
+            .border(1.dp, Color(0x335CE1E6), RoundedCornerShape(22.dp)).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Default.Psychology, null, tint = Color(0xFF5CE1E6))
-            Spacer(Modifier.width(8.dp))
+            Box(Modifier.size(42.dp).background(Color(0x2255E6A5), RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
+                Icon(Icons.Default.Psychology, null, tint = Color(0xFF65E9B2), modifier = Modifier.size(25.dp))
+            }
+            Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Text("آزمایشگاه خودشناسی", color = Color.White, fontWeight = FontWeight.Bold)
-                Text("پرسش‌نامه آفلاین ۳۶ سؤالی", color = Color(0xFF91A9BE), fontSize = 11.sp)
+                Text("۳۶ پرسش برای شناخت الگوهای شخصیتی", color = Color(0xFF91A9BE), fontSize = 11.sp)
             }
-            TextButton(onClick = {
-                if (!expanded) {
-                    answers.indices.forEach { answers[it] = null }
-                    questionIndex = 0
-                    status = ""
-                }
-                expanded = !expanded
-            }) { Text(if (expanded) "بستن" else "شروع / تکرار آزمون") }
+            Surface(color = Color(0x223FE3A0), shape = RoundedCornerShape(20.dp)) {
+                Text("آفلاین", color = Color(0xFF78E8B7), fontSize = 10.sp, modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp))
+            }
         }
-        Text("این پرسش‌نامه اکتشافی و اختصاصی ایماست و هنوز ابزار استاندارد بالینیِ اعتبارسنجی‌شده محسوب نمی‌شود. شاخص توجه به خود و نیاز به تأیید، تشخیص خودشیفتگی یا اختلال شخصیت نیست و جایگزین ارزیابی روان‌شناس نمی‌شود.", color = Color(0xFF91A9BE), fontSize = 11.sp, lineHeight = 17.sp)
-        if (!expanded && savedScores != null) {
+        Text(
+            "شش بُعد شخصیتی را بررسی کن و نتیجه را در گذر زمان مقایسه کن. پاسخ‌ها فقط روی همین دستگاه ذخیره می‌شوند.",
+            color = Color(0xFFB7C7D5), fontSize = 12.sp, lineHeight = 18.sp
+        )
+        if (savedScores != null) {
             PersonalityBars(savedScores!!)
             PersonalityHistory(store.history())
+        } else {
+            Text("هنوز ارزیابی‌ای انجام نداده‌ای.", color = Color(0xFF91A9BE), fontSize = 11.sp)
         }
-        if (expanded) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("پیشرفت", color = Color.White, fontWeight = FontWeight.SemiBold)
-                Text(answered.toString() + " از " + personalityQuestions.size, color = Color(0xFF5CE1E6))
-            }
-            LinearProgressIndicator(progress = { answered.toFloat() / personalityQuestions.size }, modifier = Modifier.fillMaxWidth(), color = Color(0xFF55E6A5), trackColor = Color(0xFF24384D))
-            val q = personalityQuestions[questionIndex]
-            Text("سؤال " + (questionIndex + 1) + " از " + personalityQuestions.size, color = Color(0xFF91A9BE), fontSize = 11.sp)
-            Text(q.text, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, lineHeight = 23.sp)
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf("کاملاً مخالفم", "مخالفم", "نه موافق نه مخالف", "موافقم", "کاملاً موافقم").forEachIndexed { index, label ->
-                    Row(Modifier.fillMaxWidth().background(if (answers[questionIndex] == index) Color(0x334FE3A2) else Color(0xFF172A40), RoundedCornerShape(12.dp)).clickable { answers[questionIndex] = index }.padding(11.dp), verticalAlignment = Alignment.CenterVertically) {
-                        RadioButton(selected = answers[questionIndex] == index, onClick = { answers[questionIndex] = index }, colors = RadioButtonDefaults.colors(selectedColor = Color(0xFF55E6A5)))
-                        Text(label, color = Color.White, fontSize = 12.sp)
-                    }
-                }
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                OutlinedButton(onClick = { if (questionIndex > 0) questionIndex-- }, enabled = questionIndex > 0) { Text("قبلی") }
-                Button(onClick = {
-                    if (questionIndex < personalityQuestions.lastIndex) questionIndex++
-                    else if (answered == personalityQuestions.size) {
-                        store.save(scores); savedScores = scores; status = "نتیجه با موفقیت روی همین دستگاه ذخیره شد."; expanded = false
-                    }
-                }, enabled = if (questionIndex == personalityQuestions.lastIndex) answered == personalityQuestions.size else true,
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF55E6A5), contentColor = Color(0xFF062018))) {
-                    Text(if (questionIndex == personalityQuestions.lastIndex) "محاسبه و ذخیره نتیجه" else "سؤال بعدی")
-                }
-            }
-            Text("برای نتیجه کامل باید به همه سؤال‌ها پاسخ بدهی. پاسخ‌ها از گوشی خارج نمی‌شوند.", color = Color(0xFF91A9BE), fontSize = 10.sp)
+        Button(
+            onClick = {
+                answers.indices.forEach { answers[it] = null }
+                questionIndex = 0
+                status = ""
+                showTestPage = true
+            },
+            modifier = Modifier.fillMaxWidth().height(48.dp),
+            shape = RoundedCornerShape(15.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF55E6A5), contentColor = Color(0xFF062018))
+        ) {
+            Icon(Icons.Default.PlayArrow, null)
+            Spacer(Modifier.width(7.dp))
+            Text(if (savedScores == null) "شروع ارزیابی شخصیتی" else "شروع ارزیابی دوباره", fontWeight = FontWeight.Bold)
         }
+        Text("این پرسش‌نامه اکتشافی و اختصاصی ایماست؛ ابزار تشخیصی یا آزمون بالینی اعتبارسنجی‌شده نیست.", color = Color(0xFF91A9BE), fontSize = 10.sp, lineHeight = 15.sp)
         if (status.isNotBlank()) Text(status, color = Color(0xFF55E6A5), fontSize = 11.sp)
+    }
+
+    if (showTestPage) {
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { showTestPage = false },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Surface(Modifier.fillMaxSize(), shape = RoundedCornerShape(0.dp), color = Color(0xFF081522)) {
+                Column(
+                    Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
+                        .padding(horizontal = 20.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(15.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("ارزیابی شخصیت", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 21.sp)
+                            Text("آزمایشگاه خودشناسی ایما", color = Color(0xFF75DDB5), fontSize = 11.sp)
+                        }
+                        TextButton(onClick = { showTestPage = false }) { Text("خروج", color = Color(0xFFD8B77D)) }
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("پیشرفت ارزیابی", color = Color.White, fontWeight = FontWeight.SemiBold)
+                        Text((questionIndex + 1).toString() + " از " + personalityQuestions.size, color = Color(0xFF55E6A5))
+                    }
+                    LinearProgressIndicator(
+                        progress = { answered.toFloat() / personalityQuestions.size },
+                        modifier = Modifier.fillMaxWidth().height(7.dp),
+                        color = Color(0xFF55E6A5), trackColor = Color(0xFF24384D)
+                    )
+                    val q = personalityQuestions[questionIndex]
+                    Text("سؤال " + (questionIndex + 1), color = Color(0xFF91A9BE), fontSize = 12.sp)
+                    Text(q.text, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.SemiBold, lineHeight = 29.sp)
+                    Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                        listOf("کاملاً مخالفم", "مخالفم", "نه موافق نه مخالف", "موافقم", "کاملاً موافقم").forEachIndexed { index, label ->
+                            Surface(
+                                onClick = { answers[questionIndex] = index },
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(15.dp),
+                                color = if (answers[questionIndex] == index) Color(0x334FE3A2) else Color(0xFF172A40),
+                                border = androidx.compose.foundation.BorderStroke(
+                                    1.dp, if (answers[questionIndex] == index) Color(0xFF55E6A5) else Color(0x224A7894)
+                                )
+                            ) {
+                                Row(Modifier.padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    RadioButton(
+                                        selected = answers[questionIndex] == index,
+                                        onClick = { answers[questionIndex] = index },
+                                        colors = RadioButtonDefaults.colors(selectedColor = Color(0xFF55E6A5))
+                                    )
+                                    Text(label, color = Color.White, fontSize = 14.sp)
+                                }
+                            }
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedButton(
+                            onClick = { if (questionIndex > 0) questionIndex-- },
+                            enabled = questionIndex > 0,
+                            modifier = Modifier.weight(1f).height(50.dp)
+                        ) { Text("قبلی") }
+                        Button(
+                            onClick = {
+                                if (questionIndex < personalityQuestions.lastIndex) questionIndex++
+                                else if (answered == personalityQuestions.size) {
+                                    store.save(scores)
+                                    savedScores = scores
+                                    status = "نتیجه با موفقیت روی همین دستگاه ذخیره شد."
+                                    showTestPage = false
+                                }
+                            },
+                            enabled = if (questionIndex == personalityQuestions.lastIndex) answered == personalityQuestions.size else answers[questionIndex] != null,
+                            modifier = Modifier.weight(1.4f).height(50.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF55E6A5), contentColor = Color(0xFF062018))
+                        ) { Text(if (questionIndex == personalityQuestions.lastIndex) "محاسبه نتیجه" else "سؤال بعدی") }
+                    }
+                    Text(
+                        "این پرسش‌نامه تشخیص پزشکی یا روان‌شناختی ارائه نمی‌کند. پاسخ‌ها از گوشی خارج نمی‌شوند.",
+                        color = Color(0xFF91A9BE), fontSize = 10.sp, lineHeight = 15.sp
+                    )
+                }
+            }
+        }
     }
 }
 
