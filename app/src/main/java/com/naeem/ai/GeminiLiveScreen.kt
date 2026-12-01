@@ -95,7 +95,7 @@ private class GeminiLiveClient(private val context: Context) {
         onStatus: (String) -> Unit,
         onReady: () -> Unit,
         onTranscript: (String, Boolean) -> Unit,
-        onFailure: (String) -> Unit,
+        onError: (String) -> Unit,
         onFinished: () -> Unit
     ) {
         val encoded = URLEncoder.encode(token, "UTF-8")
@@ -113,7 +113,7 @@ private class GeminiLiveClient(private val context: Context) {
                     .put("outputAudioTranscription", JSONObject())
                     .put("realtimeInputConfig", JSONObject().put("automaticActivityDetection", JSONObject())))
                 if (!webSocket.send(setup.toString())) {
-                    onFailure("ارسال تنظیمات اولیه به Gemini انجام نشد.")
+                    onError("ارسال تنظیمات اولیه به Gemini انجام نشد.")
                 } else {
                     onStatus("در انتظار تأیید راه‌اندازی از Gemini…")
                 }
@@ -128,7 +128,7 @@ private class GeminiLiveClient(private val context: Context) {
                         val code = serverError?.optInt("code", 0) ?: 0
                         ready = false
                         recording = false
-                        onFailure("Gemini خطا داد${if (code > 0) " ($code)" else ""}: ${message.ifBlank { "تنظیم نشست پذیرفته نشد." }}")
+                        onError("Gemini خطا داد${if (code > 0) " ($code)" else ""}: ${message.ifBlank { "تنظیم نشست پذیرفته نشد." }}")
                         stopAudio()
                         return
                     }
@@ -136,7 +136,7 @@ private class GeminiLiveClient(private val context: Context) {
                         if (!ready) {
                             ready = true
                             onReady()
-                            startAudioCapture(webSocket, onFailure)
+                            startAudioCapture(webSocket, onError)
                             onStatus("متصل شدی؛ صحبت کن")
                         }
                     }
@@ -154,14 +154,14 @@ private class GeminiLiveClient(private val context: Context) {
                         }
                     }
                     if (serverContent?.optBoolean("turnComplete") == true) onStatus("گوش می‌دم…")
-                }.onFailure { onFailure(it.message ?: "دریافت پاسخ صوتی ناموفق بود.") }
+                }.onFailure { onError(it.message ?: "دریافت پاسخ صوتی ناموفق بود.") }
             }
 
-            override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+            override fun onError(webSocket: WebSocket, t: Throwable, response: Response?) {
                 ready = false
                 val httpError = response?.let { " HTTP ${it.code}: ${it.message}" }.orEmpty()
                 val serverBody = response?.body?.string()?.take(500).orEmpty()
-                onFailure("اتصال صوتی قطع شد: ${t.message ?: "خطای شبکه"}$httpError${if (serverBody.isNotBlank()) " · $serverBody" else ""}")
+                onError("اتصال صوتی قطع شد: ${t.message ?: "خطای شبکه"}$httpError${if (serverBody.isNotBlank()) " · $serverBody" else ""}")
                 stopAudio()
                 onFinished()
             }
@@ -386,7 +386,7 @@ private fun startLiveSession(
                     setStatus("متصل شدی؛ صحبت کن")
                 },
                 onTranscript = { text, isUser -> setTranscript((if (isUser) "تو: " else "EMA: ") + text) },
-                onFailure = { setError(it); setConnecting(false); setRunning(false) },
+                onError = { setError(it); setConnecting(false); setRunning(false) },
                 onFinished = { setRunning(false); setConnecting(false) }
             )
             setStatus("در حال برقراری اتصال امن…")
