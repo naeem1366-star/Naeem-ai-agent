@@ -13,6 +13,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -272,7 +274,7 @@ fun DigitalTwinScreen(store: DigitalTwinStore, onClose: () -> Unit) {
 
         when (selectedPage) {
             DnaPage.HOME -> {
-                Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 2.dp).padding(bottom = 36.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Card(colors = CardDefaults.cardColors(containerColor = TwinCard), shape = RoundedCornerShape(20.dp)) {
                         Row(Modifier.fillMaxWidth().height(91.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                             DnaAnimatedVisual(Modifier.size(88.dp))
@@ -289,40 +291,58 @@ fun DigitalTwinScreen(store: DigitalTwinStore, onClose: () -> Unit) {
                         TwinMetric("نبض روزانه", pulseEntries.size.toString(), Modifier.weight(1f))
                         TwinMetric("هدف‌ها", if (profile.goals.isBlank()) "—" else "ثبت‌شده", Modifier.weight(1f))
                     }
-                    Card(Modifier.weight(1.05f), colors = CardDefaults.cardColors(containerColor = TwinCard), shape = RoundedCornerShape(18.dp)) {
-                        Column(Modifier.fillMaxSize().padding(horizontal = 9.dp, vertical = 5.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Card(
+                        Modifier.fillMaxWidth().clickable { selectedPage = DnaPage.PERSONALITY },
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFF202A32)),
+                        shape = RoundedCornerShape(20.dp)
+                    ) {
+                        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.Insights, null, tint = TwinMint, modifier = Modifier.size(17.dp))
-                                Spacer(Modifier.width(5.dp))
-                                Text("تعادل و ابعاد زندگی", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
-                                Spacer(Modifier.weight(1f))
-                                Text("۳۰ روز اخیر", color = TwinMuted, style = MaterialTheme.typography.labelSmall)
-                            }
-                            Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                                    DnaLifeBalanceChart(pulseEntries, journalEntries, compact = true)
+                                Icon(Icons.Default.Psychology, null, tint = TwinMint, modifier = Modifier.size(25.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text("خودشناسی", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                                    Text("چهار ارزیابی مستقل · شناخت عمیق‌تر شخصیت", color = TwinMuted, style = MaterialTheme.typography.labelSmall)
                                 }
-                                Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                                    DnaLifeDomainsChart(pulseEntries)
-                                }
+                                Button(
+                                    onClick = { selectedPage = DnaPage.PERSONALITY },
+                                    contentPadding = PaddingValues(horizontal = 13.dp, vertical = 7.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = TwinMint, contentColor = TwinBg)
+                                ) { Text("شروع / ادامه", fontWeight = FontWeight.Bold) }
                             }
+                            PersonalityHomeMiniCard()
                         }
                     }
-                    Card(Modifier.weight(.58f), colors = CardDefaults.cardColors(containerColor = TwinCard), shape = RoundedCornerShape(18.dp)) {
-                        Column(Modifier.fillMaxSize().padding(horizontal = 9.dp, vertical = 4.dp)) {
+                    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = TwinCard), shape = RoundedCornerShape(20.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.ShowChart, null, tint = TwinGold, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(5.dp))
+                                Icon(Icons.Default.Insights, null, tint = TwinMint, modifier = Modifier.size(20.dp))
+                                Spacer(Modifier.width(7.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text("نقشه چندبُعدی زندگی", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                                    Text("نمای ۳۰ روز اخیر از جنبه‌های مختلف زندگی", color = TwinMuted, style = MaterialTheme.typography.labelSmall)
+                                }
+                                TextButton(onClick = { selectedPage = DnaPage.BEHAVIOR }, contentPadding = PaddingValues(4.dp)) {
+                                    Text("جزئیات", color = TwinMint)
+                                }
+                            }
+                            DnaLifeBalanceChart(pulseEntries, journalEntries, compact = false)
+                        }
+                    }
+                    Card(Modifier.fillMaxWidth().height(190.dp), colors = CardDefaults.cardColors(containerColor = TwinCard), shape = RoundedCornerShape(18.dp)) {
+                        Column(Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 5.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.ShowChart, null, tint = TwinGold, modifier = Modifier.size(17.dp))
+                                Spacer(Modifier.width(6.dp))
                                 Text("روندهای اخیر", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
                                 Spacer(Modifier.weight(1f))
-                                TextButton(onClick = { selectedPage = DnaPage.BEHAVIOR }, contentPadding = PaddingValues(3.dp)) { Text("جزئیات", color = TwinMint, style = MaterialTheme.typography.labelSmall) }
+                                TextButton(onClick = { selectedPage = DnaPage.BEHAVIOR }, contentPadding = PaddingValues(3.dp)) {
+                                    Text("جزئیات", color = TwinMint, style = MaterialTheme.typography.labelSmall)
+                                }
                             }
-                            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { DnaTrendChart(pulseEntries, compact = true) }
-                        }
-                    }
-                    Card(Modifier.weight(.48f), colors = CardDefaults.cardColors(containerColor = TwinCard), shape = RoundedCornerShape(18.dp)) {
-                        Box(Modifier.fillMaxSize().padding(4.dp), contentAlignment = Alignment.Center) {
-                            PersonalityHomeMiniCard()
+                            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                DnaTrendChart(pulseEntries, compact = true)
+                            }
                         }
                     }
                     Text("دسترسی مستقیم به بخش‌ها", color = TwinMuted, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
@@ -350,7 +370,7 @@ fun DigitalTwinScreen(store: DigitalTwinStore, onClose: () -> Unit) {
                 }
             }
             DnaPage.PROFILE -> {
-                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(15.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 15.dp, top = 15.dp, end = 15.dp, bottom = 36.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     item { TwinSection("اطلاعات پایه", "اطلاعاتی که خودت وارد کرده‌ای", Icons.Default.Person) {
                         TwinLine("نام", profile.name.ifBlank { "ثبت نشده" })
                         TwinLine("سن", profile.age.ifBlank { "ثبت نشده" })
@@ -365,12 +385,12 @@ fun DigitalTwinScreen(store: DigitalTwinStore, onClose: () -> Unit) {
                 }
             }
             DnaPage.PERSONALITY -> {
-                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(15.dp)) {
+                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 15.dp, top = 15.dp, end = 15.dp, bottom = 36.dp)) {
                     item { TwinSection("شخصیت و خودشناسی", "ارزیابی آفلاین و نمودار ویژگی‌های شخصیتی", Icons.Default.Psychology) { PersonalityAssessmentSection() } }
                 }
             }
             DnaPage.BEHAVIOR -> {
-                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(15.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 15.dp, top = 15.dp, end = 15.dp, bottom = 36.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     item { TwinSection("نقشه ابعاد زندگی", "بر پایه داده‌های واقعی ثبت‌شده", Icons.Default.Insights) { DnaLifeBalanceChart(pulseEntries, journalEntries) } }
                     item { TwinSection("روندهای زندگی", "مقایسه بازه‌های ۷، ۳۰ و ۹۰ روزه", Icons.Default.ShowChart) { DnaTrendChart(pulseEntries) } }
                     item { TwinSection("ثبت‌های روزانه", "داده‌های ثبت‌شده", Icons.Default.CalendarMonth) {
@@ -380,7 +400,7 @@ fun DigitalTwinScreen(store: DigitalTwinStore, onClose: () -> Unit) {
                 }
             }
             DnaPage.PREFERENCES -> {
-                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(15.dp)) {
+                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 15.dp, top = 15.dp, end = 15.dp, bottom = 36.dp)) {
                     item { TwinSection("شخصیت و سلیقه", "ترجیحات ثبت‌شده از پروفایل و گفتگوها", Icons.Default.Favorite) {
                         TwinLine("علایق", profile.interests.ifBlank { "هنوز ثبت نشده" })
                         TwinLine("دوست دارم", profile.likes.ifBlank { "با گفتگوها تکمیل می‌شود" })
@@ -390,7 +410,7 @@ fun DigitalTwinScreen(store: DigitalTwinStore, onClose: () -> Unit) {
                 }
             }
             DnaPage.INSIGHTS -> {
-                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(15.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 15.dp, top = 15.dp, end = 15.dp, bottom = 36.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     item { TwinSection("چیزهایی که از تو یاد گرفته‌ام", "هر نکته با منبع و میزان اطمینان؛ قابل حذف توسط خودت", Icons.Default.AutoAwesome) {
                         if (insights.isEmpty()) Text("هنوز شناخت خودکار ثبت نشده. با گفتگوهای معنادار این بخش تکمیل می‌شود.", color = TwinMuted)
                         else insights.forEach { insight ->
@@ -413,7 +433,7 @@ fun DigitalTwinScreen(store: DigitalTwinStore, onClose: () -> Unit) {
                 }
             }
             DnaPage.GOALS -> {
-                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(15.dp)) {
+                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 15.dp, top = 15.dp, end = 15.dp, bottom = 36.dp)) {
                     item { TwinSection("هدف‌ها و مسیر رشد", "هدف‌هایی که خودت در پروفایل ثبت کرده‌ای", Icons.Default.Flag) {
                         Text(profile.goals.ifBlank { "هنوز هدفی ثبت نشده است." }, color = Color.White)
                         Button(onClick = { showEdit = true }, colors = ButtonDefaults.buttonColors(containerColor = TwinMint, contentColor = TwinBg)) { Text("ثبت یا ویرایش هدف‌ها") }
@@ -422,7 +442,7 @@ fun DigitalTwinScreen(store: DigitalTwinStore, onClose: () -> Unit) {
                 }
             }
             DnaPage.WEEKLY -> {
-                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(15.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 15.dp, top = 15.dp, end = 15.dp, bottom = 36.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     item { TwinSection("مرور داده‌ها", "خلاصه ثبت‌های موجود؛ بدون ساختن داده فرضی", Icons.Default.CalendarViewWeek) {
                         TwinLine("نبض‌های روزانه", pulseEntries.size.toString())
                         TwinLine("رویدادهای روزنگار", journalEntries.size.toString())
