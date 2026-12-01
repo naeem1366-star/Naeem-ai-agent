@@ -1563,7 +1563,7 @@ fun NaeemApp(
                         NavigationDrawerItem(label = { Text(appText("فضاهای من و ابزارها", isEnglish)) }, selected = false,
                             icon = { Icon(Icons.Default.Apps, contentDescription = null) },
                             onClick = { scope.launch { drawerState.close(); showHub = true } })
-                        NavigationDrawerItem(label = { Text(appText("EMA Live", isEnglish)) }, selected = false,
+                        NavigationDrawerItem(label = { Text(appText("ایما لایو", isEnglish)) }, selected = false,
                             icon = { Icon(Icons.Default.HeadsetMic, contentDescription = null, tint = Color(0xFF55E6A5)) },
                             onClick = { scope.launch { drawerState.close(); showGeminiLive = true } })
                         NavigationDrawerItem(label = { Text(appText("شبکه اجتماعی ایما", isEnglish)) }, selected = false,
@@ -1619,7 +1619,7 @@ fun NaeemApp(
                     },
                     actions = {
                         IconButton(onClick = { showGeminiLive = true }) {
-                            Icon(Icons.Default.HeadsetMic, contentDescription = if (isEnglish) "EMA Live" else "EMA Live", tint = Color(0xFF55E6A5))
+                            Icon(Icons.Default.HeadsetMic, contentDescription = if (isEnglish) "IMA Live" else "ایما لایو", tint = Color(0xFF55E6A5))
                         }
                         IconButton(onClick = { showDigitalTwin = true }) {
                             Icon(Icons.Default.Fingerprint, contentDescription = if (isEnglish) "My Digital DNA" else "DNA من", tint = Color(0xFF55E6A5))
@@ -2702,8 +2702,8 @@ fun NaeemApp(
                         Divider(color = Color(0xFF3A3D45), modifier = Modifier.padding(vertical = 5.dp))
                         Text(if (isEnglish) "Secure AI connection" else "اتصال امن هوش مصنوعی", color = Gold, fontWeight = FontWeight.SemiBold)
                         Text(
-                            if (isEnglish) "EMA chat uses its secure server gateway. Gemini is the primary provider, followed by Groq, GapGPT, and NetArz when a provider is temporarily unavailable. Ordinary text chat is free with no EMA-imposed daily message cap; provider-native free-tier rate limits may still apply. Gemini Live has a separate limit of two 5-minute sessions per account per day. Image generation, image analysis, and speech synthesis use separate routes. The microphone is active only when you tap it to record one message; background listening is disabled. Provider API keys stay on the secure server."
-                            else "چت ایما از درگاه امن سرور عبور می‌کند. Gemini موتور اصلی گفتگو است و در صورت اختلال موقت، Groq، GapGPT و NetArz به‌ترتیب پشتیبان هستند. گفت‌وگوی متنی برای همه کاربران رایگان است و سقف روزانه ۵۰ پیام در ایما ندارد؛ فقط محدودیت‌های رایگان خود ارائه‌دهنده ممکن است اعمال شود. Gemini Live سهمیه جداگانه دارد: روزانه دو نوبت پنج‌دقیقه‌ای برای هر حساب. ساخت تصویر، تحلیل تصویر و تبدیل متن به گفتار مسیرهای جداگانه دارند. میکروفون فقط با لمس تو فعال می‌شود و شنود پس‌زمینه غیرفعال است. کلیدهای API فقط روی سرور امن نگهداری می‌شوند.",
+                            if (isEnglish) "EMA chat uses its secure server gateway. Gemini is the primary provider, followed by Groq, GapGPT, and NetArz when a provider is temporarily unavailable. Ordinary text chat is free with no EMA-imposed daily message cap; provider-native free-tier rate limits may still apply. IMA Live has a separate session policy; administrator accounts are exempt from EMA daily quota. Image generation, image analysis, and speech synthesis use separate routes. The microphone is active only when you tap it to record one message; background listening is disabled. Provider API keys stay on the secure server."
+                            else "چت ایما از درگاه امن سرور عبور می‌کند. Gemini موتور اصلی گفتگو است و در صورت اختلال موقت، Groq، GapGPT و NetArz به‌ترتیب پشتیبان هستند. گفت‌وگوی متنی برای همه کاربران رایگان است و سقف روزانه ۵۰ پیام در ایما ندارد؛ فقط محدودیت‌های رایگان خود ارائه‌دهنده ممکن است اعمال شود. ایما لایو سیاست سهمیه جداگانه دارد؛ حساب مدیر از محدودیت روزانه ایما مستثناست. ساخت تصویر، تحلیل تصویر و تبدیل متن به گفتار مسیرهای جداگانه دارند. میکروفون فقط با لمس تو فعال می‌شود و شنود پس‌زمینه غیرفعال است. کلیدهای API فقط روی سرور امن نگهداری می‌شوند.",
                             color = Color(0xFFB9E5C9), style = MaterialTheme.typography.bodySmall
                         )
                         Text(appText("شناسه مدل ساخت تصویر", isEnglish))
