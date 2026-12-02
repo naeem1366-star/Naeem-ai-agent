@@ -68,7 +68,7 @@ private class GeminiLiveClient(private val context: Context) {
 
     suspend fun requestGrant(gateway: String, accessToken: String): GeminiLiveGrant = withContext(Dispatchers.IO) {
         val request = Request.Builder()
-            .url(gateway.trimEnd('/') + "/v1/live/token-v2")
+            .url(gateway.trimEnd('/') + "/v1/live/token")
             .header("Authorization", "Bearer $accessToken")
             .post("{}".toRequestBody("application/json".toMediaType()))
             .build()
