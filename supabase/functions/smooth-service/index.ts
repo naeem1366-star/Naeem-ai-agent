@@ -465,7 +465,9 @@ Deno.serve(async (request: Request) => {
         return reply({ error: { code: "INVALID_PRODUCT_IMAGE", message: "عکس معتبر نیست یا حجم آن زیاد است." } }, 400);
       }
       const providers = aiProviderConfigs();
-      const available = providers.filter((provider) => provider.visionModel);
+      const visionPriority = ["GapGPT", "NetArz", "Gemini", "Groq"];
+      const available = providers.filter((provider) => provider.visionModel)
+        .sort((a, b) => visionPriority.indexOf(a.name) - visionPriority.indexOf(b.name));
       if (!available.length) return reply({ error: { code: "VISION_NOT_CONFIGURED", message: "اتصال NetArz و مسیر پشتیبان تشخیص تصویر تنظیم نشده است." } }, 503);
       const prompt = "Identify the main commercial product in this photo. Return concise Persian JSON only with keys product_name, brand, model, category, visual_description, search_query, confidence. Do not invent a brand or model; use empty string if uncertain. search_query should be a useful shopping search phrase in Persian and English.";
       const result = await requestAiWithFallback("/chat/completions", available, (provider) => ({
@@ -502,13 +504,16 @@ Deno.serve(async (request: Request) => {
         return reply({ error: { code: "INVALID_IMAGE_REQUEST", message: "توضیح تصویر خالی یا بیش از حد طولانی است." } }, 400);
       }
       const providers = aiProviderConfigs();
-      const available = providers.filter((provider) => provider.imageModel);
+      const imagePriority = ["GapGPT", "NetArz"];
+      const available = providers.filter((provider) => provider.imageModel)
+        .sort((a, b) => imagePriority.indexOf(a.name) - imagePriority.indexOf(b.name));
       if (!available.length) return reply({ error: { code: "FREE_IMAGE_NOT_CONFIGURED", message: "اتصال NetArz و مسیر پشتیبان ساخت تصویر تنظیم نشده است." } }, 503);
       const result = await requestAiWithFallback("/images/generations", available, (provider) => {
-        let model = requestedModel || provider.imageModel;
-        // The app's former default was gpt-image-2; NetArz documents gpt-image-1 as its GPT Image model.
-        if (provider.name === "NetArz" && model === "gpt-image-2") model = provider.imageModel || "gpt-image-1";
-        if (provider.name === "GapGPT" && !requestedModel) model = provider.imageModel;
+        // Each provider receives its own configured image model. A model ID selected for
+        // another provider must never be forwarded to the fallback provider.
+        const model = requestedModel && requestedModel === provider.imageModel
+          ? requestedModel
+          : provider.imageModel || requestedModel;
         return { model, prompt, n: 1, size: "1024x1024", output_format: "png" };
       }, 180000);
       if (!result.response) {
