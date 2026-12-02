@@ -1052,19 +1052,23 @@ Deno.serve(async (request: Request) => {
 
       const billingRows = await serviceFetch("ema_billing_settings?select=ai_billing_enabled,usd_to_toman,markup_bps,credits_per_toman&singleton=eq.true&limit=1");
       const billing = billingRows?.[0] || {};
-      const [pricingRows, fallbackPricingRows] = await Promise.all([
-        serviceFetch(`ema_pricing_rules?select=input_usd_per_million,output_usd_per_million&model=eq.${encodeURIComponent(model)}&enabled=eq.true&limit=1`),
+      const liveRate = await getLiveUsdToToman().catch(() => Number(billing.usd_to_toman || 0));
+      const chatCatalog = await getMediaCatalog("chat").catch(() => ({ data: [] }));
+      const liveModel = (chatCatalog?.data || []).find((item: any) => item?.id === model);
+      const pricing = liveModel?.pricing || null;
+      // NetArz model rates are read live. GapGPT remains only an optional paid-chat fallback
+      // when its own rate is explicitly configured in EMA; it is never used for image routes.
+      const [fallbackPricingRows] = await Promise.all([
         fallbackModel
           ? serviceFetch(`ema_pricing_rules?select=input_usd_per_million,output_usd_per_million&model=eq.${encodeURIComponent(fallbackModel)}&enabled=eq.true&limit=1`)
           : Promise.resolve([]),
       ]);
-      const pricing = pricingRows?.[0] || null;
       const fallbackPricing = fallbackPricingRows?.[0] || null;
-      const inputRate = Number(pricing?.input_usd_per_million || 0);
-      const outputRate = Number(pricing?.output_usd_per_million || 0);
+      const inputRate = Number(pricing?.input_per_million || pricing?.input_usd_per_million || 0);
+      const outputRate = Number(pricing?.output_per_million || pricing?.output_usd_per_million || 0);
       const fallbackInputRate = Number(fallbackPricing?.input_usd_per_million || 0);
       const fallbackOutputRate = Number(fallbackPricing?.output_usd_per_million || 0);
-      const usdToToman = Number(billing.usd_to_toman || 0);
+      const usdToToman = liveRate > 0 ? liveRate : Number(billing.usd_to_toman || 0);
       const creditsPerToman = Number(billing.credits_per_toman || 0);
       const markupBps = Math.max(0, Number(billing.markup_bps || 0));
       const walletBillingReady = billing.ai_billing_enabled === true && !!pricing &&
