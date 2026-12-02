@@ -1442,7 +1442,7 @@ Deno.serve(async (request: Request) => {
 
       if (route === "/v1/billing/admin/orders" && request.method === "GET") {
         await requireAdmin();
-        const rows = await serviceFetch("ema_payment_orders?select=id,user_id,amount_toman,order_type,plan_id,status,payment_reference,receipt_note,receipt_submitted_at,created_at&status=eq.receipt_submitted&order=created_at.asc&limit=100");
+        const rows = await serviceFetch("ema_payment_orders?select=id,user_id,amount_toman,order_type,plan_id,status,payment_reference,receipt_note,receipt_image_path,receipt_submitted_at,created_at&status=eq.receipt_submitted&order=created_at.asc&limit=100");
         return reply({ orders: rows || [] });
       }
 
