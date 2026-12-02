@@ -35,10 +35,10 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-private val RadarRadarDnaViolet = Color(0xFFB69CFF)
-private val RadarRadarDnaMint = Color(0xFF8DD9BA)
-private val RadarRadarDnaMuted = Color(0xFFA8ABB5)
-private val RadarRadarDnaText = Color(0xFFE9EAF0)
+private val RadarDnaViolet = Color(0xFFB69CFF)
+private val RadarDnaMint = Color(0xFF8DD9BA)
+private val RadarDnaMuted = Color(0xFFA8ABB5)
+private val RadarDnaText = Color(0xFFE9EAF0)
 
 @Composable
 fun DnaAnimatedVisual(modifier: Modifier = Modifier) {
