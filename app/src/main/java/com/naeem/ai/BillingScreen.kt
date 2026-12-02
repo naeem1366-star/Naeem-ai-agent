@@ -129,11 +129,14 @@ fun BillingScreen(accessToken:String,gatewayUrl:String,isEnglish:Boolean,onClose
                 }
             }
             Text(if(isEnglish) "Professional plans" else "اشتراک حرفه‌ای",color=Color.White,fontWeight=FontWeight.Bold)
+            if(data.catalog.paymentInstructions.isBlank()) {
+                Text(if(isEnglish) "Payment details are not configured yet. Please check back later." else "اطلاعات واریز هنوز توسط مدیریت ثبت نشده است؛ بعداً دوباره مراجعه کن.",color=Color(0xFFFFD18A),modifier=Modifier.fillMaxWidth(),textAlign=TextAlign.End)
+            }
             if(data.catalog.plans.isEmpty()) Text(if(isEnglish) "Plans are not available yet." else "فعلاً پلن فعالی برای خرید تنظیم نشده است.",color=Color.LightGray)
             data.catalog.plans.forEach { plan ->
                 Card(colors=CardDefaults.cardColors(containerColor=panel),shape=RoundedCornerShape(18.dp)) {
                     Row(Modifier.fillMaxWidth().padding(14.dp),verticalAlignment=Alignment.CenterVertically) {
-                        Button(onClick={createOrder("subscription",planId=plan.id)},enabled=workingOrder.isEmpty()) { Text(if(workingOrder==plan.id) "…" else if(isEnglish) "Order" else "ثبت سفارش") }
+                        Button(onClick={createOrder("subscription",planId=plan.id)},enabled=workingOrder.isEmpty() && data.catalog.paymentInstructions.isNotBlank()) { Text(if(workingOrder==plan.id) "…" else if(data.catalog.paymentInstructions.isBlank()) if(isEnglish) "Unavailable" else "غیرفعال" else if(isEnglish) "Order" else "ثبت سفارش") }
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f),horizontalAlignment=Alignment.End) {
                             Text(plan.name,color=Color.White,fontWeight=FontWeight.SemiBold)
