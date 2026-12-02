@@ -77,6 +77,8 @@ class DailyJournalStore(context: Context) {
                     "موسیقی" -> "گوش‌دادن به موسیقی"
                     "هنر و خلاقیت" -> "فعالیت هنری و خلاقانه"
                     "ارتباط انسانی" -> "تعامل اجتماعی"
+                    "ذهن‌آگاهی" -> "تمرین ذهن‌آگاهی"
+                    "یادگیری" -> "فعالیت یادگیری"
                     else -> "فعالیت سفر و طبیعت"
                 }
                 // Avoid creating a new journal row when the same sentence is repeated
