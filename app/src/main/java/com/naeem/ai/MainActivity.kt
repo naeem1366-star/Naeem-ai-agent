@@ -164,6 +164,7 @@ private fun ModuleScreenBackdrop(
     }
     val backdropRes = when (module.lowercase()) {
         "finance", "markets" -> R.drawable.bg_finance
+        "health", "sports", "trail" -> R.drawable.bg_mountain
         "travel" -> R.drawable.bg_travel
         "games" -> R.drawable.bg_games
         "journal", "wrapped" -> R.drawable.bg_wrapped
