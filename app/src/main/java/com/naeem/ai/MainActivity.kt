@@ -941,7 +941,7 @@ fun NaeemApp(
             "بازی‌ها" -> showGames = true
             "سینما" -> showDiscover = true
             "پادکست" -> showPodcast = true
-            "تحلیل عکس" -> showProductLens = true
+            "تحلیل عکس", "Real Price" -> showProductLens = true
             "استودیو ایما" -> showVideoCreator = true
             "ساخت ویدیو رایگان مبتدی" -> showBeginnerVideo = true
             "ساخت ویدیوی پیشرفته" -> showProfessionalVideo = true
