@@ -9,7 +9,6 @@ import android.media.AudioRecord
 import android.media.AudioTrack
 import android.media.MediaRecorder
 import android.util.Base64
-import java.net.URLEncoder
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -98,8 +97,9 @@ private class GeminiLiveClient(private val context: Context) {
         onError: (String) -> Unit,
         onFinished: () -> Unit
     ) {
-        // Ephemeral Live tokens are passed using the documented access_token query parameter.
-        val url = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1alpha.GenerativeService.BidiGenerateContentConstrained?access_token=${URLEncoder.encode(token, "UTF-8")}"
+        // Pass the ephemeral token exactly as issued. Do not form-encode the auth_tokens/<id> path.
+        // The slash is valid in a query parameter value and Google expects the original token name.
+        val url = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1alpha.GenerativeService.BidiGenerateContentConstrained?access_token=$token"
         val request = Request.Builder()
             .url(url)
             .build()
