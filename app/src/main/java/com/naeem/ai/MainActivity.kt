@@ -2332,11 +2332,47 @@ fun NaeemApp(
         if (showGeminiLive) {
             Dialog(onDismissRequest = { showGeminiLive = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
                 Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF07131C)) {
-                    GeminiLiveScreen(
-                        gatewayUrl = BuildConfig.CHAT_GATEWAY_URL,
-                        accessTokenProvider = chatAccessTokenProvider,
-                        onClose = { showGeminiLive = false }
-                    )
+                    Column(
+                        modifier = Modifier.fillMaxSize().background(Color(0xFF07131C)).padding(28.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            Icons.Default.HeadsetMic,
+                            contentDescription = null,
+                            tint = Color(0xFF55E6A5),
+                            modifier = Modifier.size(58.dp)
+                        )
+                        Spacer(Modifier.height(22.dp))
+                        Text(
+                            if (isEnglish) "EMA Live" else "ایما لایو",
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.headlineSmall
+                        )
+                        Spacer(Modifier.height(14.dp))
+                        Text(
+                            if (isEnglish) "This section is under development." else "این بخش در حال توسعه است.",
+                            color = Color(0xFF55E6A5),
+                            fontWeight = FontWeight.SemiBold,
+                            style = MaterialTheme.typography.titleMedium,
+                            textAlign = TextAlign.Center
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        Text(
+                            if (isEnglish) "We’re working to make the live voice experience ready. Please check back in a future update." else "در حال آماده‌سازی تجربه گفت‌وگوی صوتی زنده هستیم. لطفاً در نسخه‌های بعدی دوباره سر بزنید.",
+                            color = Color(0xFFB9C9D8),
+                            style = MaterialTheme.typography.bodyMedium,
+                            textAlign = TextAlign.Center
+                        )
+                        Spacer(Modifier.height(30.dp))
+                        Button(
+                            onClick = { showGeminiLive = false },
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF55E6A5), contentColor = Color(0xFF07131C))
+                        ) {
+                            Text(if (isEnglish) "Close" else "بستن")
+                        }
+                    }
                 }
             }
         }
