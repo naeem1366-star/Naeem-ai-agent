@@ -97,11 +97,12 @@ private class GeminiLiveClient(private val context: Context) {
         onError: (String) -> Unit,
         onFinished: () -> Unit
     ) {
-        // Pass the ephemeral token exactly as issued. Do not form-encode the auth_tokens/<id> path.
-        // The slash is valid in a query parameter value and Google expects the original token name.
-        val url = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1alpha.GenerativeService.BidiGenerateContentConstrained?access_token=$token"
+        // Authenticate with the documented ephemeral-token HTTP scheme.
+        // This avoids query-string encoding/normalization of the auth_tokens/<id> resource name.
+        val url = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1alpha.GenerativeService.BidiGenerateContentConstrained"
         val request = Request.Builder()
             .url(url)
+            .header("Authorization", "Token $token")
             .build()
         socket = http.newWebSocket(request, object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
