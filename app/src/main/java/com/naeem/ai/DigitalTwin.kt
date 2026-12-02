@@ -296,7 +296,7 @@ fun DigitalTwinScreen(store: DigitalTwinStore, onClose: () -> Unit) {
                                 Icon(Icons.Default.Psychology, null, tint = TwinMint, modifier = Modifier.size(25.dp))
                                 Spacer(Modifier.width(8.dp))
                                 Column(Modifier.weight(1f)) {
-                                    Text("خودشناسی و تست شخصیت", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
+                                    Text("خودشناسی و تست شخصیت", color = Color.White, fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold)
                                     Text("۴ آزمون مستقل برای شناخت عمیق‌تر تو", color = TwinMuted, style = MaterialTheme.typography.labelSmall)
                                 }
                                 Button(
