@@ -68,8 +68,9 @@ class SupabaseAuthClient(context: Context) {
         SupabaseAuthResult(session = session)
     }
 
-    suspend fun signUp(email: String, password: String): SupabaseAuthResult = withContext(Dispatchers.IO) {
-        val data = post("/auth/v1/signup", JSONObject().put("email", email.trim()).put("password", password))
+    suspend fun signUp(email: String, password: String, phone: String): SupabaseAuthResult = withContext(Dispatchers.IO) {
+        val metadata = JSONObject().put("phone_number", phone.trim())
+        val data = post("/auth/v1/signup", JSONObject().put("email", email.trim()).put("password", password).put("data", metadata))
         val session = parseSession(data)
         if (session != null) save(session)
         SupabaseAuthResult(session = session, needsEmailConfirmation = session == null)
