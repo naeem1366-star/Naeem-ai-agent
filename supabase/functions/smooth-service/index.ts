@@ -366,18 +366,7 @@ Deno.serve(async (request: Request) => {
             uses: 1,
             expireTime: iso(now + 7 * 60 * 1000),
             newSessionExpireTime: iso(now + 60 * 1000),
-            liveConnectConstraints: {
-              model: "models/" + liveModel,
-              config: {
-                responseModalities: ["AUDIO"],
-                inputAudioTranscription: {},
-                outputAudioTranscription: {},
-                sessionResumption: {},
-                systemInstruction: {
-                  parts: [{ text: "تو دستیار صوتی فارسی EMA هستی. با فارسی طبیعی، روشن و کوتاه صحبت کن. لحن دوستانه و آرام داشته باش. پاسخ‌ها را منظم و دقیق بده؛ حدس را به‌عنوان واقعیت بیان نکن. اگر چیزی را نمی‌دانی، صادقانه بگو. از تکرار بی‌دلیل، حرف‌های طولانی و پاسخ‌های نمایشی پرهیز کن. اگر کاربر انگلیسی صحبت کرد، به همان زبان پاسخ بده." }]
-                }
-              }
-            }
+
           }
         }),
         signal: AbortSignal.timeout(15000),
