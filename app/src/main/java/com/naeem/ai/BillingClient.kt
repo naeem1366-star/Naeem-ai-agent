@@ -93,7 +93,7 @@ class BillingClient(private val gatewayUrl:String) {
         val extension=when(mimeType) { "image/png" -> "png"; "image/webp" -> "webp"; else -> "jpg" }
         val objectPath=orderId+"/receipt-"+UUID.randomUUID().toString()+"."+extension
         val encodedPath=objectPath.split("/").joinToString("/") { URLEncoder.encode(it,"UTF-8").replace("+","%20") }
-        val root=gatewayUrl.trim().trimEnd('/')
+        val root=EmaSupabaseConfig.URL.trimEnd('/')
         val request=Request.Builder().url(root+"/storage/v1/object/ema-payment-receipts/"+encodedPath)
             .header("apikey",EmaSupabaseConfig.PUBLISHABLE_KEY)
             .header("Authorization","Bearer "+token)
@@ -116,7 +116,7 @@ class BillingClient(private val gatewayUrl:String) {
 
     suspend fun downloadReceiptImage(token:String,objectPath:String):Bitmap=withContext(Dispatchers.IO) {
         val encodedPath=objectPath.split("/").joinToString("/") { URLEncoder.encode(it,"UTF-8").replace("+","%20") }
-        val root=gatewayUrl.trim().trimEnd('/')
+        val root=EmaSupabaseConfig.URL.trimEnd('/')
         val request=Request.Builder().url(root+"/storage/v1/object/ema-payment-receipts/"+encodedPath)
             .header("apikey",EmaSupabaseConfig.PUBLISHABLE_KEY)
             .header("Authorization","Bearer "+token).get().build()
