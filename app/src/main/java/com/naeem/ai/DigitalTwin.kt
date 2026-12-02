@@ -290,6 +290,7 @@ fun DigitalTwinScreen(store: DigitalTwinStore, onClose: () -> Unit) {
     val context = LocalContext.current
     var profile by remember { mutableStateOf(store.profile()) }
     var insights by remember { mutableStateOf(store.insights()) }
+    val interestCounts = remember(insights) { store.interestEvidenceCounts() }
     val pulseEntries = remember { DailyPulseStore(context).latest() }
     val journalEntries = remember { DailyJournalStore(context).entries() }
     var showEdit by remember { mutableStateOf(profile.name.isBlank()) }
@@ -357,14 +358,19 @@ fun DigitalTwinScreen(store: DigitalTwinStore, onClose: () -> Unit) {
                                 Icon(Icons.Default.Insights, null, tint = TwinMint, modifier = Modifier.size(20.dp))
                                 Spacer(Modifier.width(7.dp))
                                 Column(Modifier.weight(1f)) {
-                                    Text("نقشه چندبُعدی زندگی", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-                                    Text("نمای ۳۰ روز اخیر از جنبه‌های مختلف زندگی", color = TwinMuted, style = MaterialTheme.typography.labelSmall)
+                                    Text("علایق در برابر فعالیت‌ها", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                                    Text("چه چیزهایی را دوست داری و چقدر در زندگی‌ات انجامشان می‌دهی؟", color = TwinMuted, style = MaterialTheme.typography.labelSmall)
                                 }
                                 TextButton(onClick = { selectedPage = DnaPage.BEHAVIOR }, contentPadding = PaddingValues(4.dp)) {
                                     Text("جزئیات", color = TwinMint)
                                 }
                             }
-                            DnaLifeBalanceChart(pulseEntries, journalEntries, compact = false)
+                            DnaInterestActivityOverview(
+                                interestCounts = interestCounts,
+                                profileText = "${profile.interests} ${profile.likes} ${profile.goals}",
+                                journalEntries = journalEntries,
+                                pulseEntries = pulseEntries
+                            )
                         }
                     }
                     Card(Modifier.fillMaxWidth().height(190.dp), colors = CardDefaults.cardColors(containerColor = TwinCard), shape = RoundedCornerShape(18.dp)) {
@@ -429,7 +435,15 @@ fun DigitalTwinScreen(store: DigitalTwinStore, onClose: () -> Unit) {
             }
             DnaPage.BEHAVIOR -> {
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 15.dp, top = 15.dp, end = 15.dp, bottom = 36.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    item { TwinSection("نقشه ابعاد زندگی", "بر پایه داده‌های واقعی ثبت‌شده", Icons.Default.Insights) { DnaLifeBalanceChart(pulseEntries, journalEntries) } }
+                    item { TwinSection("علایق و فعالیت‌ها", "مقایسه علاقه‌های ثبت‌شده با رفتارهای واقعی", Icons.Default.Favorite) {
+                        DnaInterestActivityOverview(
+                            interestCounts = interestCounts,
+                            profileText = "${profile.interests} ${profile.likes} ${profile.goals}",
+                            journalEntries = journalEntries,
+                            pulseEntries = pulseEntries
+                        )
+                    } }
+                    item { TwinSection("شاخص‌های نبض روزانه", "ابعاد زندگی بر پایه ثبت‌های روزانه", Icons.Default.Insights) { DnaLifeBalanceChart(pulseEntries, journalEntries) } }
                     item { TwinSection("روندهای زندگی", "مقایسه بازه‌های ۷، ۳۰ و ۹۰ روزه", Icons.Default.ShowChart) { DnaTrendChart(pulseEntries) } }
                     item { TwinSection("ثبت‌های روزانه", "داده‌های ثبت‌شده", Icons.Default.CalendarMonth) {
                         TwinLine("روزهای دارای نبض", pulseEntries.size.toString())
