@@ -68,7 +68,7 @@ private class GeminiLiveClient(private val context: Context) {
 
     suspend fun requestGrant(gateway: String, accessToken: String): GeminiLiveGrant = withContext(Dispatchers.IO) {
         val request = Request.Builder()
-            .url(gateway.trimEnd('/') + "/v1/live/token")
+            .url(gateway.trimEnd('/') + "/v1/live/token-v2")
             .header("Authorization", "Bearer $accessToken")
             .post("{}".toRequestBody("application/json".toMediaType()))
             .build()
@@ -99,7 +99,7 @@ private class GeminiLiveClient(private val context: Context) {
     ) {
         // Authenticate with the documented ephemeral-token HTTP scheme.
         // This avoids query-string encoding/normalization of the auth_tokens/<id> resource name.
-        val url = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1alpha.GenerativeService.BidiGenerateContentConstrained"
+        val url = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained"
         val request = Request.Builder()
             .url(url)
             .header("Authorization", "Token $token")
