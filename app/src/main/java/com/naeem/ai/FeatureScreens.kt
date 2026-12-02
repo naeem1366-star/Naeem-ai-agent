@@ -148,7 +148,8 @@ fun FeatureHub(
     val context = androidx.compose.ui.platform.LocalContext.current
     var query by remember { mutableStateOf("") }
     var hasPaidAccess by remember { mutableStateOf(false) }
-    var selectedCategory by remember { mutableStateOf("free") }
+    var selectedCategory by remember { mutableStateOf("all") }
+    var selectedGroupId by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(accessToken, gatewayUrl) {
         hasPaidAccess = false
         hasPaidAccess = false
@@ -315,8 +316,44 @@ fun FeatureHub(
     fun isPaid(entry: Entry) = entry.title in paidTitles
     fun hubText(fa: String, en: String) = if (isEnglish) en else fa
 
-    val categoryEntries = displayEntries.filter { if (selectedCategory == "paid") isPaid(it) else !isPaid(it) }
-    val filtered=categoryEntries.filter{query.isBlank()||it.title.contains(query,true)||it.subtitle.contains(query,true)||it.keywords.contains(query,true)}
+    val categoryEntries = displayEntries.filter {
+        when (selectedCategory) {
+            "paid" -> isPaid(it)
+            "free" -> !isPaid(it)
+            else -> true
+        }
+    }
+    fun originalTitle(entry: Entry): String =
+        entries.firstOrNull { it.title == entry.title || englishNames[it.title] == entry.title }?.title ?: entry.title
+    fun groupFor(entry: Entry): String = when (originalTitle(entry)) {
+        "باشگاه ورزش", "سلامت و تغذیه", "DNA من", "یادآور دارو", "Naeem Trail" -> "wellbeing"
+        "بازی‌ها", "سینما", "پادکست", "آلبوم تصاویر", "استودیو ایما", "ساخت ویدیو رایگان مبتدی",
+        "ساخت ویدیوی پیشرفته", "موسیقی", "ساخت موسیقی با هوش مصنوعی" -> "creative"
+        "نبض بازار", "دفتر مالی", "کیف پول و اشتراک", "تحلیل اینستاگرام" -> "business"
+        "سفر و هم‌سفرها", "نوت‌بوک", "روایت هفته و ماه", "روزنگار من", "اخبار مهم" -> "daily"
+        "اتاق فکر", "به آینده وارد شو", "حافظه هوشمند" -> "knowledge"
+        else -> "ai"
+    }
+    data class HubCategory(
+        val id: String, val title: String, val subtitle: String,
+        val icon: androidx.compose.ui.graphics.vector.ImageVector, val accent: Color
+    )
+    val groups = listOf(
+        HubCategory("wellbeing", hubText("سلامت و خودشناسی", "Health & self-discovery"), hubText("بدن، ورزش، تغذیه و DNA", "Body, fitness, nutrition & DNA"), Icons.Default.Favorite, Color(0xFF61C79A)),
+        HubCategory("creative", hubText("سرگرمی و خلاقیت", "Entertainment & creativity"), hubText("ویدئو، موسیقی، بازی و سینما", "Video, music, games & cinema"), Icons.Default.AutoAwesome, Color(0xFFB18BFF)),
+        HubCategory("ai", hubText("هوش مصنوعی و ابزارها", "AI & smart tools"), hubText("تحلیل تصویر و ابزارهای هوشمند", "Image analysis and smart tools"), Icons.Default.Psychology, Color(0xFF65A9F4)),
+        HubCategory("business", hubText("کسب‌وکار و امور مالی", "Business & finance"), hubText("بازار، کیف پول و مدیریت مالی", "Markets, wallet and finance"), Icons.Default.AccountBalanceWallet, Color(0xFFE7BD70)),
+        HubCategory("daily", hubText("زندگی روزمره", "Everyday life"), hubText("سفر، برنامه‌ریزی و روزنگار", "Travel, planning and journal"), Icons.Default.CalendarMonth, Color(0xFF62C6D0)),
+        HubCategory("knowledge", hubText("یادگیری و پژوهش", "Learning & research"), hubText("اتاق فکر، حافظه و ایده‌ها", "Think room, memory and ideas"), Icons.Default.MenuBook, Color(0xFF88A5C9))
+    )
+    val searchedEntries = categoryEntries.filter {
+        query.isBlank() || it.title.contains(query, true) || it.subtitle.contains(query, true) || it.keywords.contains(query, true)
+    }
+    val filtered = searchedEntries.filter { selectedGroupId == null || groupFor(it) == selectedGroupId }
+    val visibleGroups = groups.filter { group ->
+        query.isBlank() || group.title.contains(query, true) || group.subtitle.contains(query, true) ||
+            searchedEntries.any { groupFor(it) == group.id }
+    }
     val gold=SupraGlass.Ice
     val champagne=SupraGlass.Silver
     val hubBg=SupraGlass.Night
@@ -384,136 +421,156 @@ fun FeatureHub(
             )
         }
     }
-    var centerIndex by remember { mutableIntStateOf(0) }
-    LaunchedEffect(query, filtered.size) { centerIndex = 0 }
     CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides (if (isEnglish) androidx.compose.ui.unit.LayoutDirection.Ltr else androidx.compose.ui.unit.LayoutDirection.Rtl)) {
-    Column(Modifier.fillMaxSize().background(Color.Transparent).padding(horizontal=18.dp, vertical=14.dp)){
-        Row(verticalAlignment=Alignment.CenterVertically){
-            Column(Modifier.weight(1f), horizontalAlignment=if (isEnglish) Alignment.Start else Alignment.End){
-                Text("EMA ASI PLATFORM  /  SPACES",color=gold.copy(alpha=.82f),style=MaterialTheme.typography.labelSmall,fontWeight=FontWeight.Bold)
-                Text(hubText("فضاهای من", "My spaces"),color=Color.White,style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
-                Text(hubText("ابزارها و فضاهای ایما را انتخاب کن.", "Choose an EMA space or tool."),color=Color(0xFFAAB2BD),style=MaterialTheme.typography.bodySmall,textAlign=if(isEnglish) androidx.compose.ui.text.style.TextAlign.Start else androidx.compose.ui.text.style.TextAlign.End)
-            }
-            IconButton(onClick=onClose){Icon(Icons.Default.Close,null,tint=gold)}
-        }
-        Spacer(Modifier.height(12.dp))
-        OutlinedTextField(query,{query=it},modifier=Modifier.fillMaxWidth(),singleLine=true,
-            textStyle=androidx.compose.ui.text.TextStyle(textAlign=if(isEnglish) androidx.compose.ui.text.style.TextAlign.Start else androidx.compose.ui.text.style.TextAlign.End),
-            shape=RoundedCornerShape(16.dp),placeholder={Text(hubText("جست‌وجو در فضاها…", "Search spaces…"))},
-            leadingIcon={Icon(Icons.Default.Search,null,tint=gold)},
-            colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=gold,unfocusedBorderColor=SupraGlass.Edge,
-                focusedContainerColor=Color(0x16FFFFFF),unfocusedContainerColor=Color(0x16FFFFFF),cursorColor=gold))
-        Spacer(Modifier.height(12.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            listOf(
-                Triple("free", hubText("رایگان", "Free"), Icons.Default.CheckCircle),
-                Triple("paid", hubText("پولی", "Paid"), Icons.Default.Lock)
-            ).forEach { (category, label, icon) ->
-                val selected = selectedCategory == category
-                Surface(
-                    onClick = { selectedCategory = category; selectedEntry = null },
-                    modifier = Modifier.weight(1f).height(38.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    color = if (selected) Color(0x553F6687) else Color(0x1AFFFFFF),
-                    border = androidx.compose.foundation.BorderStroke(
-                        1.dp, if (selected) Color(0xFF9BC8E8) else SupraGlass.Edge
+        Column(Modifier.fillMaxSize().background(Color.Transparent).padding(horizontal = 18.dp, vertical = 14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), horizontalAlignment = if (isEnglish) Alignment.Start else Alignment.End) {
+                    Text("EMA ASI PLATFORM  /  SPACES", color = gold.copy(alpha = .82f), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                    Text(
+                        selectedGroupId?.let { id -> groups.firstOrNull { it.id == id }?.title } ?: hubText("فضاهای من", "My spaces"),
+                        color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold
                     )
-                ) {
-                    Row(
-                        Modifier.fillMaxSize().padding(horizontal = 9.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
-                    ) {
-                        Icon(icon, null, tint = if (selected) Color(0xFFEAF4FF) else Color(0xFFB9C9D8), modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(label, color = if (selected) Color.White else Color(0xFFB9C9D8), style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                    Text(
+                        if (selectedGroupId == null) hubText("هر گروه، فضای مستقل خودش را دارد.", "Each category opens its own focused space.")
+                        else hubText("ابزار موردنظرت را انتخاب کن.", "Choose a tool to open."),
+                        color = Color(0xFFAAB2BD), style = MaterialTheme.typography.bodySmall,
+                        textAlign = if (isEnglish) androidx.compose.ui.text.style.TextAlign.Start else androidx.compose.ui.text.style.TextAlign.End
+                    )
+                }
+                if (selectedGroupId != null && query.isBlank()) {
+                    IconButton(onClick = { selectedGroupId = null; selectedCategory = "all" }) {
+                        Icon(Icons.Default.ArrowBack, null, tint = gold)
                     }
                 }
+                IconButton(onClick = onClose) { Icon(Icons.Default.Close, null, tint = gold) }
             }
-        }
-        if (selectedCategory == "paid" && !hasPaidAccess) {
-            Text(
-                hubText("این ابزارها برای همه قابل مشاهده‌اند؛ برای استفاده باید حساب بخری یا کیف پولت را شارژ کنی.",
-                    "These tools are visible to everyone. A plan or wallet credit is required to use them."),
-                color = Color(0xFFFFD18A), style = MaterialTheme.typography.bodySmall
+            Spacer(Modifier.height(12.dp))
+            OutlinedTextField(
+                query, { query = it; if (it.isNotBlank()) selectedGroupId = null },
+                modifier = Modifier.fillMaxWidth(), singleLine = true,
+                textStyle = androidx.compose.ui.text.TextStyle(textAlign = if (isEnglish) androidx.compose.ui.text.style.TextAlign.Start else androidx.compose.ui.text.style.TextAlign.End),
+                shape = RoundedCornerShape(16.dp),
+                placeholder = { Text(hubText("جست‌وجو در فضاها…", "Search spaces…")) },
+                leadingIcon = { Icon(Icons.Default.Search, null, tint = gold) },
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = gold, unfocusedBorderColor = SupraGlass.Edge,
+                    focusedContainerColor = Color(0x16FFFFFF), unfocusedContainerColor = Color(0x16FFFFFF), cursorColor = gold
+                )
             )
-        }
-        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-            Text(
-                if (query.isNotBlank()) hubText("نتایج جست‌وجو", "Search results")
-                else when (selectedCategory) {
-                    "free" -> hubText("رایگان", "Free")
-                    else -> hubText("پولی", "Paid")
-                },
-                color = champagne,
-                fontWeight = FontWeight.SemiBold
-            )
-            Spacer(Modifier.weight(1f))
-            Text(if(isEnglish) "${filtered.size} items" else "${filtered.size} مورد",color=Color(0xFF8E98A5),style=MaterialTheme.typography.labelSmall)
-        }
-        Spacer(Modifier.height(4.dp))
-        if(filtered.isEmpty()){
-            Box(Modifier.fillMaxWidth().weight(1f),contentAlignment=Alignment.Center){Text(hubText("قابلیتی با این نام پیدا نشد.", "No matching feature was found."),color=Color(0xFFAAB2BD))}
-        }else{
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(2),
-                modifier = Modifier.fillMaxWidth().weight(1f),
-                contentPadding = PaddingValues(vertical = 8.dp, horizontal = 2.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                items(filtered) { entry ->
-                    val accent = listOf(
-                        Color(0xFF6EAFF0), Color(0xFF8CC4FF), Color(0xFF4F91D2),
-                        Color(0xFFB9D8FF), Color(0xFF76AEE5), Color(0xFF5E9BD8)
-                    )[entries.indexOf(entry).coerceAtLeast(0) % 6]
-                    Surface(
-                        onClick = {
-                            if (isPaid(entry) && !hasPaidAccess) selectedEntry = entry else entry.action()
-                        },
-                        modifier = Modifier.fillMaxWidth().height(134.dp),
-                        shape = RoundedCornerShape(22.dp),
-                        color = SupraGlass.Glass,
-                        border = androidx.compose.foundation.BorderStroke(1.dp, accent.copy(alpha = 0.48f)),
-                        shadowElevation = 5.dp
-                    ) {
-                        Column(
-                            Modifier.fillMaxSize()
-                                .background(ComposeBrush.linearGradient(listOf(accent.copy(alpha = 0.24f), Color(0x228CC4FF), Color(0x0C8CC4FF))))
-                                .padding(13.dp),
-                            verticalArrangement = Arrangement.SpaceBetween,
-                            horizontalAlignment = Alignment.CenterHorizontally
+            Spacer(Modifier.height(12.dp))
+            if (selectedGroupId != null || query.isNotBlank()) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(
+                        Triple("all", hubText("همه", "All"), Icons.Default.Apps),
+                        Triple("free", hubText("رایگان", "Free"), Icons.Default.CheckCircle),
+                        Triple("paid", hubText("پولی", "Paid"), Icons.Default.Lock)
+                    ).forEach { (category, label, icon) ->
+                        val selected = selectedCategory == category
+                        Surface(
+                            onClick = { selectedCategory = category; selectedEntry = null },
+                            modifier = Modifier.weight(1f).height(38.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (selected) Color(0x553F6687) else Color(0x1AFFFFFF),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) Color(0xFF9BC8E8) else SupraGlass.Edge)
                         ) {
-                            Box(
-                                Modifier.size(40.dp).background(accent.copy(alpha = 0.24f), CircleShape),
-                                contentAlignment = Alignment.Center
+                            Row(Modifier.fillMaxSize().padding(horizontal = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                                Icon(icon, null, tint = if (selected) Color(0xFFEAF4FF) else Color(0xFFB9C9D8), modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(label, color = if (selected) Color.White else Color(0xFFB9C9D8), style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                            }
+                        }
+                    }
+                }
+                if (selectedCategory == "paid" && !hasPaidAccess) {
+                    Text(
+                        hubText("این ابزارها برای همه قابل مشاهده‌اند؛ برای استفاده باید حساب بخری یا کیف پولت را شارژ کنی.",
+                            "These tools are visible to everyone. A plan or wallet credit is required to use them."),
+                        color = Color(0xFFFFD18A), style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            if (selectedGroupId == null && query.isBlank()) {
+                Text(hubText("دسته‌بندی فضاها", "Explore categories"), color = champagne, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(7.dp))
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(2), modifier = Modifier.fillMaxWidth().weight(1f),
+                    contentPadding = PaddingValues(vertical = 7.dp, horizontal = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    items(visibleGroups, key = { it.id }) { group ->
+                        val count = displayEntries.count { groupFor(it) == group.id }
+                        Surface(
+                            onClick = { selectedGroupId = group.id; selectedCategory = "all" },
+                            modifier = Modifier.fillMaxWidth().height(154.dp),
+                            shape = RoundedCornerShape(23.dp),
+                            color = SupraGlass.Glass,
+                            border = androidx.compose.foundation.BorderStroke(1.dp, group.accent.copy(alpha = .52f)),
+                            shadowElevation = 6.dp
+                        ) {
+                            Column(
+                                Modifier.fillMaxSize().background(
+                                    ComposeBrush.linearGradient(listOf(group.accent.copy(alpha = .28f), group.accent.copy(alpha = .09f), Color(0x0CFFFFFF)))
+                                ).padding(14.dp),
+                                verticalArrangement = Arrangement.SpaceBetween,
+                                horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                Icon(entry.icon, null, tint = Color.White, modifier = Modifier.size(21.dp))
-                            }
-                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Text(entry.title, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1, style = MaterialTheme.typography.titleSmall)
-                                    if (isPaid(entry)) Icon(Icons.Default.Lock, null, tint = Color(0xFFFFD18A), modifier = Modifier.size(13.dp))
+                                Box(Modifier.size(46.dp).background(group.accent.copy(alpha = .22f), CircleShape), contentAlignment = Alignment.Center) {
+                                    Icon(group.icon, null, tint = group.accent, modifier = Modifier.size(25.dp))
                                 }
-                                Text(entry.subtitle, color = Color(0xFFBAC5D3), maxLines = 2, style = MaterialTheme.typography.labelSmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text(group.title, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1, style = MaterialTheme.typography.titleSmall)
+                                    Text(group.subtitle, color = Color(0xFFBAC5D3), maxLines = 2, style = MaterialTheme.typography.labelSmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                                }
+                                Text(if (isEnglish) "$count tools" else "$count ابزار", color = group.accent, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                             }
-                            Text(hubText("ورود به بخش", "Open space"), color = gold, style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                }
+            } else if (filtered.isEmpty()) {
+                Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                    Text(hubText("قابلیتی با این نام پیدا نشد.", "No matching feature was found."), color = Color(0xFFAAB2BD))
+                }
+            } else {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (query.isNotBlank()) hubText("نتایج جست‌وجو", "Search results") else hubText("ابزارهای این بخش", "Tools in this category"), color = champagne, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.weight(1f))
+                    Text(if (isEnglish) "${filtered.size} items" else "${filtered.size} مورد", color = Color(0xFF8E98A5), style = MaterialTheme.typography.labelSmall)
+                }
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(2), modifier = Modifier.fillMaxWidth().weight(1f),
+                    contentPadding = PaddingValues(vertical = 8.dp, horizontal = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    items(filtered) { entry ->
+                        val accent = groups.firstOrNull { it.id == groupFor(entry) }?.accent ?: Color(0xFF65A9F4)
+                        Surface(
+                            onClick = { if (isPaid(entry) && !hasPaidAccess) selectedEntry = entry else entry.action() },
+                            modifier = Modifier.fillMaxWidth().height(140.dp),
+                            shape = RoundedCornerShape(22.dp), color = SupraGlass.Glass,
+                            border = androidx.compose.foundation.BorderStroke(1.dp, accent.copy(alpha = .48f)), shadowElevation = 5.dp
+                        ) {
+                            Column(
+                                Modifier.fillMaxSize().background(ComposeBrush.linearGradient(listOf(accent.copy(alpha = .24f), Color(0x228CC4FF), Color(0x0C8CC4FF)))).padding(13.dp),
+                                verticalArrangement = Arrangement.SpaceBetween, horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Box(Modifier.size(40.dp).background(accent.copy(alpha = .24f), CircleShape), contentAlignment = Alignment.Center) {
+                                    Icon(entry.icon, null, tint = Color.White, modifier = Modifier.size(21.dp))
+                                }
+                                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Text(entry.title, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1, style = MaterialTheme.typography.titleSmall)
+                                        if (isPaid(entry)) Icon(Icons.Default.Lock, null, tint = Color(0xFFFFD18A), modifier = Modifier.size(13.dp))
+                                    }
+                                    Text(entry.subtitle, color = Color(0xFFBAC5D3), maxLines = 2, style = MaterialTheme.typography.labelSmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                                }
+                                Text(hubText("ورود به بخش", "Open space"), color = accent, style = MaterialTheme.typography.labelSmall)
+                            }
                         }
                     }
                 }
             }
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically){
-                TextButton(onClick={selectedEntry=filtered[centerIndex.coerceIn(0,filtered.lastIndex)]}){
-                    Icon(Icons.Default.Info,null,tint=gold,modifier=Modifier.size(17.dp))
-                    Spacer(Modifier.width(5.dp))
-                    Text(hubText("جزئیات فضای انتخاب‌شده", "Selected space details"),color=gold)
-                }
-            }
         }
-    }
     }
 }
 @Composable private fun FCard(content:@Composable ColumnScope.()->Unit){Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=FC),shape=RoundedCornerShape(18.dp)){Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp),content=content)}}
