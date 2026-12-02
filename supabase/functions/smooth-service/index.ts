@@ -508,7 +508,8 @@ Deno.serve(async (request: Request) => {
         const usage = data?.usage || {};
         const inputTokens = Math.max(0, Number(usage.prompt_tokens || 5000));
         const outputTokens = Math.max(0, Number(usage.completion_tokens || 500));
-        const actualUsd = Math.max(estimateUsd, (inputTokens * inputRate + outputTokens * outputRate) / 1_000_000);
+        const measuredUsd = (inputTokens * inputRate + outputTokens * outputRate) / 1_000_000;
+        const actualUsd = measuredUsd > 0 ? measuredUsd : estimateUsd;
         await settleMediaReservation(reservationId, "product_vision", model, actualUsd, access.rate, access.markup,
           access.isAdmin, access.hasSubscription, { input_tokens: inputTokens, output_tokens: outputTokens }, access.reserveCredits);
         console.log("EMA product vision completed", { provider: "NetArz", model, user_id: userId });
@@ -1295,6 +1296,51 @@ Deno.serve(async (request: Request) => {
         });
 
         return reply({ ...(snapshot || {}), provider_accounts: providerAccounts });
+      }
+
+      if (request.method === "GET" && route === "/v1/billing/model-prices") {
+        const type = url.searchParams.get("type") || "image";
+        if (!["chat", "image", "video", "music"].includes(type)) {
+          return reply({ error: { code: "INVALID_MODEL_TYPE", message: "نوع فهرست مدل معتبر نیست." } }, 400);
+        }
+        try {
+          const [catalog, rate, settings] = await Promise.all([
+            getMediaCatalog(type as "chat" | "image" | "video" | "music"),
+            getLiveUsdToToman(),
+            serviceFetch("ema_billing_settings?select=markup_bps&singleton=eq.true&limit=1"),
+          ]);
+          const markupBps = Math.max(0, Number(settings?.[0]?.markup_bps || 0));
+          const multiplier = 1 + markupBps / 10000;
+          const retailize = (value: any): any => {
+            if (typeof value === "number" && Number.isFinite(value)) return Math.ceil(value * rate * multiplier);
+            if (Array.isArray(value)) return value.map(retailize);
+            if (value && typeof value === "object") {
+              const result: Record<string, unknown> = {};
+              for (const [key, nested] of Object.entries(value)) result[key] = retailize(nested);
+              return result;
+            }
+            return value;
+          };
+          return reply({
+            provider: "NetArz",
+            type,
+            exchange_rate_toman_per_usd: Math.round(rate * 100) / 100,
+            markup_bps: markupBps,
+            models: (catalog?.data || []).map((item: any) => ({
+              id: item.id,
+              name: item.name || item.id,
+              description: item.description || "",
+              capabilities: item.capabilities || {},
+              provider_pricing_usd: item.pricing || {},
+              customer_pricing_toman: retailize(item.pricing || {}),
+            })),
+            updated_at: new Date().toISOString(),
+          });
+        } catch (error) {
+          const detail = error instanceof Error ? error.message : "NETARZ_PRICE_CATALOG_FAILED";
+          console.error("EMA live NetArz price catalog failed", detail.slice(0, 240));
+          return reply({ error: { code: "NETARZ_PRICE_CATALOG_FAILED", message: "دریافت قیمت زنده از NetArz ممکن نشد؛ برای جلوگیری از نمایش قیمت اشتباه، بعداً دوباره تلاش کن." } }, 503);
+        }
       }
 
       if (request.method === "GET" && route === "/v1/billing/catalog") {
