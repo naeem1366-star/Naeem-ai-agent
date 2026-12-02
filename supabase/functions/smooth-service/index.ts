@@ -112,7 +112,7 @@ Deno.serve(async (request: Request) => {
         name: "NetArz", key: netarzKey, base: netarzBase,
         model: Deno.env.get("NETARZ_CHAT_MODEL") || "gpt-6-luna",
         visionModel: Deno.env.get("NETARZ_VISION_MODEL") || Deno.env.get("CHAT_PRIMARY_VISION_MODEL") || Deno.env.get("CHAT_PRIMARY_MODEL") || "gpt-4o-mini",
-        imageModel: Deno.env.get("NETARZ_IMAGE_MODEL") || "gemini-3.1-flash-lite-image",
+        imageModel: Deno.env.get("NETARZ_IMAGE_MODEL") || "gpt-image-1-mini",
         speechModel: Deno.env.get("NETARZ_TTS_MODEL") || Deno.env.get("CHAT_PRIMARY_TTS_MODEL") || "gpt-4o-mini-tts",
       },
     ].filter((provider) => provider.key && provider.base.startsWith("https://"));
