@@ -1276,6 +1276,27 @@ Deno.serve(async (request: Request) => {
         return reply(result);
       }
 
+      if (route === "/v1/billing/admin/payment-settings" && request.method === "GET") {
+        await requireAdmin();
+        const rows = await serviceFetch("ema_payment_settings?select=instructions,min_topup_toman,max_topup_toman,updated_at&singleton=eq.true&limit=1");
+        return reply({ settings: rows?.[0] || { instructions: "", min_topup_toman: 500000, max_topup_toman: 50000000 } });
+      }
+
+      if (route === "/v1/billing/admin/payment-settings" && request.method === "PATCH") {
+        await requireAdmin();
+        const body = await jsonBody(request);
+        const instructions = String(body?.instructions || "").trim().slice(0, 1500);
+        if (instructions.length < 10) {
+          return reply({ error: { code: "PAYMENT_INSTRUCTIONS_REQUIRED", message: "اطلاعات واریز را کامل وارد کن." } }, 400);
+        }
+        const rows = await serviceFetch("ema_payment_settings?singleton=eq.true", {
+          method: "PATCH",
+          headers: { Prefer: "return=representation" },
+          body: JSON.stringify({ instructions, updated_at: new Date().toISOString() }),
+        });
+        return reply({ ok: true, settings: rows?.[0] || null });
+      }
+
       return reply({ error: { code: "NOT_FOUND", message: "مسیر پرداخت پیدا نشد." } }, 404);
     }
 
