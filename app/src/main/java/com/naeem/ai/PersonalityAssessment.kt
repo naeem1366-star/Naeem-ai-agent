@@ -194,12 +194,16 @@ fun MentalHealthProfileSection() {
             )
             Text("آزمون‌های تکمیل‌شده: ${results.size} از ۴", color = mint, fontSize = 11.sp)
         } else {
+            val fiveFactor = big!!
+            val emotionalSkills = emotion!!
+            val selfEsteem = esteem!!
+            val selfControl = control!!
             val scores = listOf(
-                (100 - big!![3]) to "حساسیت به فشار هیجانی",
-                emotion!! to "آگاهی هیجانی و همدلی",
-                (100 - esteem!!) to "آسیب‌پذیری عزت‌نفس",
-                (100 - control!!) to "دشواری در خودکنترلی",
-                big[0] to "گرایش به تعامل اجتماعی"
+                (100 - fiveFactor[3]) to "حساسیت به فشار هیجانی",
+                emotionalSkills to "آگاهی هیجانی و همدلی",
+                (100 - selfEsteem) to "آسیب‌پذیری عزت‌نفس",
+                (100 - selfControl) to "دشواری در خودکنترلی",
+                fiveFactor[0] to "گرایش به تعامل اجتماعی"
             )
             Text("نمودار پنج‌محوری", color = mint, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
             PersonalityRadar(scores.map { it.first })
