@@ -43,6 +43,8 @@ fun AdminBillingScreen(client: BillingClient, accessToken: String, isEnglish: Bo
     var previewImage by remember { mutableStateOf<Bitmap?>(null) }
     var previewLoading by remember { mutableStateOf(false) }
     var previewError by remember { mutableStateOf("") }
+    var paymentInstructions by remember { mutableStateOf("") }
+    var paymentSaving by remember { mutableStateOf(false) }
     val accent = Color(0xFF8CC4FF)
     val panel = Color(0xFF10243B)
     val muted = Color(0xFFB9C8D9)
@@ -53,6 +55,7 @@ fun AdminBillingScreen(client: BillingClient, accessToken: String, isEnglish: Bo
             error = ""
             try {
                 dashboard = client.adminDashboard(accessToken)
+                paymentInstructions = runCatching { client.adminPaymentSettings(accessToken).instructions }.getOrDefault(paymentInstructions)
                 socialControl = runCatching { socialClient.adminControl(accessToken) }.getOrNull()
                 socialControl?.maintenanceMessage?.takeIf { it.isNotBlank() }?.let { socialMessage = it }
             }
@@ -79,6 +82,7 @@ fun AdminBillingScreen(client: BillingClient, accessToken: String, isEnglish: Bo
             val tabs = listOf(
                 "overview" to if (isEnglish) "Overview" else "نمای کلی",
                 "payments" to if (isEnglish) "Payments" else "پرداخت‌ها",
+                "payment_settings" to if (isEnglish) "Payment setup" else "اطلاعات واریز",
                 "users" to if (isEnglish) "Users" else "کاربران",
                 "subscriptions" to if (isEnglish) "Subscriptions" else "اشتراک‌ها",
                 "costs" to if (isEnglish) "AI costs" else "هزینه هوش مصنوعی",
@@ -96,6 +100,40 @@ fun AdminBillingScreen(client: BillingClient, accessToken: String, isEnglish: Bo
         dashboard?.let { data ->
             val s = data.summary
             when (section) {
+                "payment_settings" -> {
+                    Text(if (isEnglish) "Manual bank transfer details" else "اطلاعات کارت یا حساب مقصد", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text(
+                        if (isEnglish) "Enter the destination account details and payment instructions shown to every user before they submit a receipt." else "شماره کارت یا شبا، نام صاحب حساب، نام بانک و توضیح کوتاه پرداخت را اینجا وارد کن. همین متن در بخش خرید اشتراک برای همه کاربران نمایش داده می‌شود.",
+                        color = muted, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.End
+                    )
+                    OutlinedTextField(
+                        value = paymentInstructions,
+                        onValueChange = { paymentInstructions = it.take(1500) },
+                        modifier = Modifier.fillMaxWidth(),
+                        minLines = 5,
+                        maxLines = 9,
+                        label = { Text(if (isEnglish) "Card / IBAN / account holder / instructions" else "اطلاعات واریز و راهنمای پرداخت") },
+                        placeholder = { Text(if (isEnglish) "Bank: ...\nCard number: ...\nAccount holder: ...\nAfter transfer, upload the receipt in EMA." else "بانک: ...\nشماره کارت یا شبا: ...\nبه نام: ...\nپس از واریز، تصویر رسید را در همین صفحه ارسال کنید.") },
+                        colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedBorderColor = accent, unfocusedBorderColor = muted, focusedLabelColor = accent, unfocusedLabelColor = muted)
+                    )
+                    Button(
+                        onClick = {
+                            scope.launch {
+                                paymentSaving = true
+                                error = ""
+                                try {
+                                    client.savePaymentInstructions(accessToken, paymentInstructions)
+                                    notice = if (isEnglish) "Payment instructions saved and published to the app." else "اطلاعات واریز ذخیره شد و در بخش پرداخت کاربران نمایش داده می‌شود."
+                                } catch (e: Exception) {
+                                    error = e.message ?: "ذخیره اطلاعات واریز ناموفق بود."
+                                } finally { paymentSaving = false }
+                            }
+                        },
+                        enabled = !paymentSaving && paymentInstructions.trim().length >= 10,
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text(if (paymentSaving) "…" else if (isEnglish) "Save payment details" else "ذخیره اطلاعات واریز") }
+                    Text(if (isEnglish) "Keep this information current. EMA does not verify the bank transfer automatically; the owner checks the receipt and approves it manually." else "اطلاعات کارت را دقیق وارد کن. ایما واریز را خودکار تشخیص نمی‌دهد؛ شما رسید را با گردش حساب تطبیق می‌دهی و بعد دکمه تأیید را می‌زنی.", color = Color(0xFFFFD18A), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.End)
+                }
                 "overview" -> {
                     Text(if (isEnglish) "Organization snapshot" else "وضعیت کلی مجموعه", color = Color.White, fontWeight = FontWeight.Bold)
                     MetricCard(if (isEnglish) "Registered users" else "کل کاربران ثبت‌نام‌شده", NumberFormat.getNumberInstance(Locale.US).format(s.optLong("users_total")), accent, panel)
