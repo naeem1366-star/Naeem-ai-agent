@@ -35,6 +35,11 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
+private val RadarRadarDnaViolet = Color(0xFFB69CFF)
+private val RadarRadarDnaMint = Color(0xFF8DD9BA)
+private val RadarRadarDnaMuted = Color(0xFFA8ABB5)
+private val RadarRadarDnaText = Color(0xFFE9EAF0)
+
 @Composable
 fun DnaAnimatedVisual(modifier: Modifier = Modifier) {
     val motion = rememberInfiniteTransition(label = "emaDnaOrb")
@@ -279,14 +284,14 @@ fun DnaInterestActivityOverview(
             title = "نقشه علایق",
             subtitle = "از گفته‌ها و ترجیحات ثبت‌شده · ۳۰ روز و سوابق DNA",
             scores = interestScores,
-            accent = DnaViolet,
+            accent = RadarDnaViolet,
             emptyMessage = "هنوز علاقه‌ای در این حوزه‌ها ثبت نشده است."
         )
         DnaRadarPanel(
             title = "نقشه فعالیت‌ها",
             subtitle = "از رویدادهای روزنگار و نبض روزانه · ۳۰ روز اخیر",
             scores = activityScores,
-            accent = DnaMint,
+            accent = RadarDnaMint,
             emptyMessage = "هنوز فعالیتی در این بازه ثبت نشده؛ صفر بودن نمودار به معنی بی‌علاقگی نیست."
         )
         val suggestions = DnaLifeAxes.mapNotNull { axis ->
@@ -302,7 +307,7 @@ fun DnaInterestActivityOverview(
             Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("پیشنهادهای این هفته", color = Color(0xFFEAF5FF), fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 if (suggestions.isEmpty()) {
-                    Text("با ثبت فعالیت‌های بیشتر، ایما پیشنهادهای هفتگی دقیق‌تری می‌سازد.", color = DnaMuted, fontSize = 10.sp, lineHeight = 16.sp)
+                    Text("با ثبت فعالیت‌های بیشتر، ایما پیشنهادهای هفتگی دقیق‌تری می‌سازد.", color = RadarDnaMuted, fontSize = 10.sp, lineHeight = 16.sp)
                 } else {
                     suggestions.forEach { axis ->
                         val suggestion = when (axis.key) {
@@ -313,12 +318,12 @@ fun DnaInterestActivityOverview(
                             "mind" -> "یک جلسه کوتاه یوگا، تنفس یا مدیتیشن را امتحان کن."
                             else -> "برای دیدار با یک دوست یا زمانی برای مطالعه و یادگیری برنامه بگذار."
                         }
-                        Text("• ${axis.label}: $suggestion", color = DnaText, fontSize = 10.sp, lineHeight = 16.sp)
+                        Text("• ${axis.label}: $suggestion", color = RadarDnaText, fontSize = 10.sp, lineHeight = 16.sp)
                     }
                     Text(
                         if (totalActivityRecords == 0) "هنوز داده کافی از فعالیت‌ها نداریم؛ این پیشنهادها بر اساس علایق ثبت‌شده‌اند، نه قضاوت درباره سبک زندگی تو."
                         else "پیشنهادها از علاقه‌های ثبت‌شده و فعالیت‌های ثبت‌شده همین هفته ساخته شده‌اند.",
-                        color = DnaMuted, fontSize = 9.sp, lineHeight = 14.sp
+                        color = RadarDnaMuted, fontSize = 9.sp, lineHeight = 14.sp
                     )
                 }
             }
@@ -336,8 +341,8 @@ private fun DnaRadarPanel(
 ) {
     Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF171D27)), shape = RoundedCornerShape(17.dp)) {
         Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(title, color = DnaText, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            Text(subtitle, color = DnaMuted, fontSize = 9.sp)
+            Text(title, color = RadarDnaText, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Text(subtitle, color = RadarDnaMuted, fontSize = 9.sp)
             Canvas(Modifier.fillMaxWidth().height(172.dp)) {
                 val center = Offset(size.width / 2f, size.height / 2f)
                 val radius = size.minDimension * 0.39f
@@ -375,14 +380,14 @@ private fun DnaRadarPanel(
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     pair.forEach { (label, score) ->
                         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                            Text(label, color = DnaMuted, fontSize = 9.sp, modifier = Modifier.weight(1f), maxLines = 1)
+                            Text(label, color = RadarDnaMuted, fontSize = 9.sp, modifier = Modifier.weight(1f), maxLines = 1)
                             Text("$score٪", color = accent, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                     if (pair.size == 1) Spacer(Modifier.weight(1f))
                 }
             }
-            if (scores.all { it.second == 0 }) Text(emptyMessage, color = DnaMuted, fontSize = 9.sp, lineHeight = 14.sp)
+            if (scores.all { it.second == 0 }) Text(emptyMessage, color = RadarDnaMuted, fontSize = 9.sp, lineHeight = 14.sp)
         }
     }
 }
