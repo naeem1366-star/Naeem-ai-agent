@@ -55,6 +55,22 @@ data class TwinProfile(
     val facePath: String = ""
 )
 
+data class DnaLifeAxis(
+    val key: String,
+    val label: String,
+    val keywords: List<String>,
+    val journalCategories: List<String>
+)
+
+internal val DnaLifeAxes = listOf(
+    DnaLifeAxis("nature", "طبیعت‌گردی", listOf("طبیعت", "طبیعتگردی", "کوه", "جنگل", "کمپ", "دریا", "کویر", "گردش", "سفر"), listOf("سفر و طبیعت")),
+    DnaLifeAxis("art", "هنر و خلاقیت", listOf("هنر", "طراحی", "نقاشی", "عکاسی", "معماری", "موسیقی", "خلاق"), listOf("هنر و خلاقیت", "موسیقی")),
+    DnaLifeAxis("health", "سلامت و ورزش", listOf("سلامت", "ورزش", "باشگاه", "دویدن", "دوچرخه", "تناسب", "تغذیه", "بدن"), listOf("ورزش", "تغذیه", "خواب و استراحت")),
+    DnaLifeAxis("work", "کار و رشد", listOf("کار", "کسب", "تجارت", "مدیریت", "پروژه", "موفقیت", "پیشرفت"), listOf("کار", "مالی و خرید")),
+    DnaLifeAxis("mind", "یوگا و آرامش", listOf("یوگا", "مدیتیشن", "مراقبه", "ذهنآگاهی", "آرامش", "تنفس"), listOf("ذهن‌آگاهی")),
+    DnaLifeAxis("social", "روابط و یادگیری", listOf("روابط", "دوست", "خانواده", "ارتباط", "یادگیری", "کتاب", "مطالعه", "آموزش"), listOf("ارتباط انسانی"))
+)
+
 data class TwinInsight(
     val title: String,
     val detail: String,
@@ -125,6 +141,27 @@ class DigitalTwinStore(context: Context) {
             .put("category", it.category).put("confidence", it.confidence.coerceIn(0, 100))
             .put("source", it.source).put("createdAt", it.createdAt)) }
         check(prefs.edit().putString("insights", a.toString()).commit()) { "ذخیره در DNA انجام نشد." }
+    }
+
+    fun interestEvidenceCounts(): Map<String, Int> = runCatching {
+        val stored = JSONObject(prefs.getString("interest_evidence_counts", "{}"))
+        DnaLifeAxes.associate { axis -> axis.key to stored.optInt(axis.key, 0).coerceAtLeast(0) }
+    }.getOrDefault(DnaLifeAxes.associate { it.key to 0 })
+
+    private fun recordInterestEvidence(subject: String) {
+        val normalized = subject.lowercase().replace('ي', 'ی').replace('ك', 'ک')
+            .replace("‌", "").replace(" ", "")
+        val matching = DnaLifeAxes.filter { axis ->
+            axis.keywords.any { keyword ->
+                val key = keyword.replace("‌", "").replace(" ", "")
+                normalized.contains(key)
+            }
+        }
+        if (matching.isEmpty()) return
+        val counts = runCatching { JSONObject(prefs.getString("interest_evidence_counts", "{}")) }
+            .getOrDefault(JSONObject())
+        matching.forEach { axis -> counts.put(axis.key, counts.optInt(axis.key, 0) + 1) }
+        prefs.edit().putString("interest_evidence_counts", counts.toString()).commit()
     }
 
     fun removeInsight(item: TwinInsight) {
@@ -206,6 +243,7 @@ class DigitalTwinStore(context: Context) {
         val cleanSubject = if ((normalized.contains("عاشق") || normalized.contains("شیفته")) &&
             subject.endsWith("م") && subject.length > 4) subject.dropLast(1) else subject
         val title = "علاقه: " + cleanSubject.take(55)
+        recordInterestEvidence(cleanSubject)
         val existing = insights().firstOrNull { it.title.equals(title, ignoreCase = true) }
         if (existing != null && existing.detail == "کاربر به‌صراحت گفته است: $original") return existing
 
