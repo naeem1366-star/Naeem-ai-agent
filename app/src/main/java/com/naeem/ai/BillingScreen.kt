@@ -137,13 +137,11 @@ fun BillingScreen(accessToken:String,gatewayUrl:String,isEnglish:Boolean,onClose
             liveImagePricing?.let { pricing ->
                 val models=pricing.optJSONArray("models") ?: JSONArray()
                 val rate=pricing.optDouble("exchange_rate_toman_per_usd",0.0).toLong()
-                val margin=pricing.optInt("markup_bps",5000)/100
                 Card(colors=CardDefaults.cardColors(containerColor=panel),shape=RoundedCornerShape(18.dp),border=BorderStroke(1.dp,Color(0xFF4E806F))) {
                     Column(Modifier.fillMaxWidth().padding(14.dp),horizontalAlignment=Alignment.End,verticalArrangement=Arrangement.spacedBy(6.dp)) {
                         Text(if(isEnglish) "Live NetArz pricing" else "قیمت‌گذاری زنده نت‌ارز",color=Color(0xFF9BE7C4),fontWeight=FontWeight.Bold)
                         Text((if(isEnglish) "USD rate: " else "نرخ روز دلار: ")+money(rate),color=Color.White,style=MaterialTheme.typography.bodySmall)
-                        Text((if(isEnglish) "EMA margin: " else "سهم ایما: ")+margin.toString()+"٪",color=accent,style=MaterialTheme.typography.bodySmall)
-                        Text(if(isEnglish) "Image model prices refresh from NetArz automatically. The wallet is charged at provider cost × 1.5." else "قیمت مدل‌های تصویر خودکار از نت‌ارز خوانده می‌شود؛ مبلغ مصرف از کیف پول برابر هزینه واقعی سرویس × ۱٫۵ است.",color=Color.LightGray,style=MaterialTheme.typography.bodySmall,textAlign=TextAlign.End)
+                        Text(if(isEnglish) "Image model prices refresh from NetArz automatically. The final price is refreshed from NetArz automatically." else "قیمت مدل‌های تصویر خودکار از نت‌ارز خوانده می‌شود؛ مبلغ نهایی با نرخ زنده و قیمت به‌روز مدل محاسبه می‌شود.",color=Color.LightGray,style=MaterialTheme.typography.bodySmall,textAlign=TextAlign.End)
                         for(i in 0 until minOf(models.length(),4)) {
                             val item=models.optJSONObject(i) ?: continue
                             Text(item.optString("id"),color=Color.White,fontWeight=FontWeight.SemiBold,style=MaterialTheme.typography.bodySmall)
