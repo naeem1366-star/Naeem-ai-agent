@@ -2,6 +2,7 @@ package com.naeem.ai
 
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -39,6 +40,7 @@ fun AdminBillingScreen(client: BillingClient, accessToken: String, isEnglish: Bo
     var notice by remember { mutableStateOf("") }
     var section by remember { mutableStateOf("overview") }
     var userSearch by remember { mutableStateOf("") }
+    var expandedUserId by remember { mutableStateOf("") }
     var previewOrderId by remember { mutableStateOf("") }
     var previewImage by remember { mutableStateOf<Bitmap?>(null) }
     var previewLoading by remember { mutableStateOf(false) }
@@ -242,24 +244,43 @@ fun AdminBillingScreen(client: BillingClient, accessToken: String, isEnglish: Bo
                             user.optString("phone").contains(q, ignoreCase = true) || user.optString("user_id").contains(q, ignoreCase = true)
                     }
                     filteredUsers.forEach { user ->
-                        AdminInfoCard(panel) {
-                            val type = user.optString("account_type")
-                            val typeColor = when (type) { "manager" -> Color(0xFFFFD18A); "special" -> Color(0xFF9BE7C4); else -> muted }
-                            Text(user.optString("display_name").ifBlank { user.optString("email").ifBlank { user.optString("user_id") } }, color = Color.White, fontWeight = FontWeight.Bold)
-                            Text(user.optString("account_type_label").ifBlank { if (isEnglish) "Regular user" else "کاربر عادی" }, color = typeColor, fontWeight = FontWeight.SemiBold)
-                            Text(user.optString("email"), color = accent)
-                            Text(user.optString("phone").ifBlank { if (isEnglish) "Mobile not provided" else "شماره موبایل ثبت نشده" }, color = muted)
-                            Text((if (isEnglish) "Account status: " else "وضعیت حساب: ") + user.optString("status"), color = muted, style = MaterialTheme.typography.bodySmall)
-                            Text((if (isEnglish) "Registered: " else "تاریخ و ساعت عضویت: ") + user.optString("created_at").replace("T", " ").take(19), color = muted, style = MaterialTheme.typography.bodySmall)
-                            Text((if (isEnglish) "Paid orders: " else "تعداد پرداخت‌های تأییدشده: ") + user.optLong("paid_orders_count") + " · " + (if (isEnglish) "Total paid: " else "جمع پرداخت: ") + money(user.optLong("total_paid_toman")), color = muted, style = MaterialTheme.typography.bodySmall)
-                            Text((if (isEnglish) "Credit: " else "اعتبار: ") + user.optLong("balance_credits") + " · " + (if (isEnglish) "Wallet: " else "کیف پول: ") + money(user.optLong("balance_toman")), color = muted, style = MaterialTheme.typography.bodySmall)
-                            if (user.optLong("active_subscriptions") > 0) {
-                                Text((if (isEnglish) "Active plan: " else "اشتراک فعال: ") + user.optString("active_plan_name"), color = Color(0xFF9BE7C4))
-                                Text((if (isEnglish) "Expires: " else "پایان اشتراک: ") + user.optString("subscription_ends_at").replace("T", " ").take(19), color = muted, style = MaterialTheme.typography.bodySmall)
-                            } else if (user.optBoolean("has_paid_once")) {
-                                Text(if (isEnglish) "Payment history exists · no active subscription" else "سابقه پرداخت دارد · اشتراک فعالی ندارد", color = muted, style = MaterialTheme.typography.bodySmall)
+                        val userId = user.optString("user_id")
+                        val expanded = expandedUserId == userId
+                        val type = user.optString("account_type")
+                        val typeColor = when (type) { "manager" -> Color(0xFFFFD18A); "special" -> Color(0xFF9BE7C4); else -> muted }
+                        Card(
+                            modifier = Modifier.fillMaxWidth().clickable { expandedUserId = if (expanded) "" else userId },
+                            colors = CardDefaults.cardColors(containerColor = panel),
+                            shape = RoundedCornerShape(16.dp),
+                            border = BorderStroke(1.dp, accent.copy(alpha = if (expanded) .48f else .18f))
+                        ) {
+                            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp), horizontalAlignment = Alignment.End) {
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        Text(user.optString("display_name").ifBlank { user.optString("email").ifBlank { userId } }, color = Color.White, fontWeight = FontWeight.Bold)
+                                        Text(user.optString("email"), color = accent, style = MaterialTheme.typography.bodySmall)
+                                    }
+                                    Text(user.optString("account_type_label").ifBlank { if (isEnglish) "Regular" else "عادی" }, color = typeColor, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelSmall)
+                                    Text(if (expanded) "−" else "+", color = accent, style = MaterialTheme.typography.titleLarge)
+                                }
+                                if (expanded) {
+                                    HorizontalDivider(color = accent.copy(alpha = .2f))
+                                    Text(user.optString("phone").ifBlank { if (isEnglish) "Mobile not provided" else "شماره موبایل ثبت نشده" }, color = muted)
+                                    Text((if (isEnglish) "Account status: " else "وضعیت حساب: ") + user.optString("status"), color = muted, style = MaterialTheme.typography.bodySmall)
+                                    Text((if (isEnglish) "Registered: " else "تاریخ عضویت: ") + user.optString("created_at").replace("T", " ").take(19), color = muted, style = MaterialTheme.typography.bodySmall)
+                                    Text((if (isEnglish) "Confirmed payments: " else "پرداخت‌های تأییدشده: ") + user.optLong("paid_orders_count") + " · " + (if (isEnglish) "Total: " else "مجموع: ") + money(user.optLong("total_paid_toman")), color = muted, style = MaterialTheme.typography.bodySmall)
+                                    Text((if (isEnglish) "Credits: " else "اعتبار: ") + user.optLong("balance_credits") + " · " + (if (isEnglish) "Wallet: " else "کیف پول: ") + money(user.optLong("balance_toman")), color = muted, style = MaterialTheme.typography.bodySmall)
+                                    if (user.optLong("active_subscriptions") > 0) {
+                                        Text((if (isEnglish) "Active plan: " else "اشتراک فعال: ") + user.optString("active_plan_name"), color = Color(0xFF9BE7C4))
+                                        Text((if (isEnglish) "Expires: " else "پایان اشتراک: ") + user.optString("subscription_ends_at").replace("T", " ").take(19), color = muted, style = MaterialTheme.typography.bodySmall)
+                                    } else if (user.optBoolean("has_paid_once")) {
+                                        Text(if (isEnglish) "Payment history exists · no active subscription" else "سابقه پرداخت دارد · اشتراک فعالی ندارد", color = muted, style = MaterialTheme.typography.bodySmall)
+                                    }
+                                    Text((if (isEnglish) "User ID: " else "شناسه کاربر: ") + userId, color = muted, style = MaterialTheme.typography.labelSmall)
+                                } else {
+                                    Text(if (isEnglish) "Tap to view account details" else "برای دیدن تاریخ عضویت، پرداخت‌ها و وضعیت حساب لمس کن", color = muted, style = MaterialTheme.typography.labelSmall)
+                                }
                             }
-                            Text((if (isEnglish) "User ID: " else "شناسه کاربر: ") + user.optString("user_id"), color = muted, style = MaterialTheme.typography.bodySmall)
                         }
                     }
                     if (filteredUsers.isEmpty()) Text(if (isEnglish) "No matching users." else "کاربری با این مشخصات پیدا نشد.", color = muted)
