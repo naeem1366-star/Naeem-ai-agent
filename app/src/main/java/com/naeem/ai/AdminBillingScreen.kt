@@ -34,6 +34,7 @@ fun AdminBillingScreen(client: BillingClient, accessToken: String, isEnglish: Bo
     var error by remember { mutableStateOf("") }
     var notice by remember { mutableStateOf("") }
     var section by remember { mutableStateOf("overview") }
+    var userSearch by remember { mutableStateOf("") }
     val accent = Color(0xFF8CC4FF)
     val panel = Color(0xFF10243B)
     val muted = Color(0xFFB9C8D9)
@@ -134,15 +135,28 @@ fun AdminBillingScreen(client: BillingClient, accessToken: String, isEnglish: Bo
                     if (data.orders.isEmpty()) Text(if (isEnglish) "No orders yet." else "هنوز سفارشی ثبت نشده است.", color = muted)
                 }
                 "users" -> {
-                    Text(if (isEnglish) "User accounts · latest 100" else "حساب کاربران · ۱۰۰ مورد اخیر", color = Color.White, fontWeight = FontWeight.Bold)
-                    data.users.forEach { user ->
+                    Text(if (isEnglish) "All registered accounts" else "تمام کاربران ثبت‌نام‌شده", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text((if (isEnglish) "Registered: " else "تعداد ثبت‌نام‌ها: ") + data.users.size, color = accent, style = MaterialTheme.typography.bodySmall)
+                    OutlinedTextField(value = userSearch, onValueChange = { userSearch = it }, modifier = Modifier.fillMaxWidth(),
+                        singleLine = true, label = { Text(if (isEnglish) "Search email or mobile" else "جست‌وجو با ایمیل یا شماره موبایل") },
+                        colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White,
+                            focusedBorderColor = accent, unfocusedBorderColor = muted, focusedLabelColor = accent, unfocusedLabelColor = muted))
+                    val filteredUsers = data.users.filter { user ->
+                        val q = userSearch.trim()
+                        q.isBlank() || user.optString("email").contains(q, ignoreCase = true) ||
+                            user.optString("phone").contains(q, ignoreCase = true) || user.optString("user_id").contains(q, ignoreCase = true)
+                    }
+                    filteredUsers.forEach { user ->
                         AdminInfoCard(panel) {
-                            Text(user.optString("email").ifBlank { user.optString("user_id") }, color = Color.White, fontWeight = FontWeight.SemiBold)
-                            Text((if (isEnglish) "Wallet credit: " else "اعتبار کیف پول: ") + money(user.optLong("balance_toman")), color = accent)
+                            Text(user.optString("phone").ifBlank { if (isEnglish) "No mobile number" else "شماره موبایل ثبت نشده" }, color = Color.White, fontWeight = FontWeight.Bold)
+                            Text(user.optString("email").ifBlank { user.optString("user_id") }, color = accent)
+                            Text((if (isEnglish) "Wallet credit: " else "اعتبار کیف پول: ") + money(user.optLong("balance_toman")), color = muted)
                             Text((if (isEnglish) "Status: " else "وضعیت: ") + user.optString("status") + " · " + (if (isEnglish) "Active plans: " else "اشتراک فعال: ") + user.optLong("active_subscriptions"), color = muted, style = MaterialTheme.typography.bodySmall)
-                            Text((if (isEnglish) "Joined: " else "تاریخ عضویت: ") + user.optString("created_at").take(10), color = muted, style = MaterialTheme.typography.bodySmall)
+                            Text((if (isEnglish) "Registered at: " else "تاریخ و ساعت ثبت‌نام: ") + user.optString("created_at").replace("T", " ").take(19), color = muted, style = MaterialTheme.typography.bodySmall)
+                            Text((if (isEnglish) "User ID: " else "شناسه کاربر: ") + user.optString("user_id"), color = muted, style = MaterialTheme.typography.bodySmall)
                         }
                     }
+                    if (filteredUsers.isEmpty()) Text(if (isEnglish) "No matching users." else "کاربری با این مشخصات پیدا نشد.", color = muted)
                 }
                 "subscriptions" -> {
                     Text(if (isEnglish) "Subscriptions · latest 100" else "اشتراک‌ها · ۱۰۰ مورد اخیر", color = Color.White, fontWeight = FontWeight.Bold)
