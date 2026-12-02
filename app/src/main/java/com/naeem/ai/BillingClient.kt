@@ -50,6 +50,9 @@ class BillingClient(private val gatewayUrl:String) {
         }
     }
 
+    suspend fun liveModelPrices(token:String,type:String="image"):JSONObject =
+        call("/v1/billing/model-prices?type="+type,token)
+
     suspend fun hasPaidAccess(token:String):Boolean {
         val catalog = call("/v1/billing/catalog", token)
         val subscription = catalog.optJSONObject("subscription")
