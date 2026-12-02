@@ -39,6 +39,7 @@ private val RadarDnaViolet = Color(0xFFB69CFF)
 private val RadarDnaMint = Color(0xFF8DD9BA)
 private val RadarDnaMuted = Color(0xFFA8ABB5)
 private val RadarDnaText = Color(0xFFE9EAF0)
+// Local palette keeps the DNA radar chart independent of file-private theme colors.
 
 @Composable
 fun DnaAnimatedVisual(modifier: Modifier = Modifier) {
