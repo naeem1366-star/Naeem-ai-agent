@@ -172,15 +172,30 @@ fun BillingScreen(accessToken:String,gatewayUrl:String,isEnglish:Boolean,onClose
                         },color=accent)
                         if(order.rejectionReason.isNotBlank()) Text(order.rejectionReason,color=Color(0xFFFFB2A8))
                         if(order.status=="pending" && !order.receiptSubmitted) {
-                            OutlinedTextField(value=receiptDrafts[order.id].orEmpty(),onValueChange={receiptDrafts=receiptDrafts+(order.id to it)},modifier=Modifier.fillMaxWidth(),singleLine=true,label={Text(if(isEnglish) "Receipt / tracking number" else "شماره پیگیری رسید")})
+                            OutlinedTextField(value=receiptDrafts[order.id].orEmpty(),onValueChange={receiptDrafts=receiptDrafts+(order.id to it)},modifier=Modifier.fillMaxWidth(),singleLine=true,label={Text(if(isEnglish) "Receipt / tracking number" else "شماره پیگیری یا مرجع پرداخت")})
+                            OutlinedButton(onClick={activeReceiptOrderId=order.id; receiptPicker.launch(arrayOf("image/jpeg","image/png","image/webp"))},modifier=Modifier.fillMaxWidth()) {
+                                Text(receiptFileNames[order.id]?.let { if(isEnglish) "Selected: "+it else "تصویر انتخاب شد: "+it } ?: if(isEnglish) "Choose receipt image" else "انتخاب عکس رسید")
+                            }
                             Button(onClick={
                                 scope.launch {
                                     workingOrder=order.id
-                                    try { client.submitReceipt(accessToken,order.id,receiptDrafts[order.id].orEmpty()); receiptDrafts=receiptDrafts-order.id; refresh() }
-                                    catch(e:Exception) { error=e.message ?: "ثبت رسید ناموفق بود." }
+                                    try {
+                                        val bytes=receiptImages[order.id] ?: throw IllegalStateException("لطفاً عکس رسید پرداخت را انتخاب کن.")
+                                        val mime=receiptMimeTypes[order.id] ?: "image/jpeg"
+                                        val imagePath=client.uploadReceipt(accessToken,order.id,bytes,mime)
+                                        client.submitReceipt(accessToken,order.id,receiptDrafts[order.id].orEmpty(),imagePath)
+                                        receiptDrafts=receiptDrafts-order.id
+                                        receiptImages=receiptImages-order.id
+                                        receiptMimeTypes=receiptMimeTypes-order.id
+                                        receiptFileNames=receiptFileNames-order.id
+                                        refresh()
+                                    } catch(e:Exception) { error=e.message ?: "ثبت رسید ناموفق بود." }
                                     finally { workingOrder="" }
                                 }
-                            },enabled=workingOrder.isEmpty() && receiptDrafts[order.id].orEmpty().trim().length>=3) { Text(if(isEnglish) "Submit receipt" else "ثبت رسید") }
+                            },enabled=workingOrder.isEmpty() && receiptDrafts[order.id].orEmpty().trim().length>=3 && receiptImages.containsKey(order.id)) {
+                                Text(if(workingOrder==order.id) "…" else if(isEnglish) "Upload & submit receipt" else "ارسال تصویر و ثبت رسید")
+                            }
+                            Text(if(isEnglish) "JPG, PNG or WEBP · max 5 MB. Your receipt is private and visible only to you and EMA admins." else "فرمت JPG، PNG یا WEBP · حداکثر ۵ مگابایت. تصویر رسید خصوصی است و فقط شما و مدیران ایما آن را می‌بینید.",color=Color.LightGray,style=MaterialTheme.typography.bodySmall,textAlign=TextAlign.End)
                         } else if(order.status=="receipt_submitted" || (order.status=="pending" && order.receiptSubmitted)) Text(if(isEnglish) "Receipt submitted · awaiting review" else "رسید ثبت شده · در انتظار بررسی مدیر",color=Color.LightGray,style=MaterialTheme.typography.bodySmall)
                     }
                 }
