@@ -678,7 +678,7 @@ private fun PeriodTrackerCard(context: Context) {
  var water by remember{mutableIntStateOf(store.get("water","0").toIntOrNull()?:0)}
  var name by remember{mutableStateOf("")};var kcal by remember{mutableStateOf("")};var logs by remember{mutableStateOf(store.logs())}
  var foodSearch by remember{mutableStateOf("")};var grams by remember{mutableStateOf("100")};var selectedFood by remember{mutableStateOf<FoodInfo?>(null)};var meal by remember{mutableStateOf("ناهار")}
- var walkKm by remember{mutableStateOf("2")};var walkMinutes by remember{mutableStateOf("30")}
+ var walkKm by remember{mutableStateOf("2")};var walkMinutes by remember{mutableStateOf("30")};var activeSection by remember{mutableStateOf("نمای کلی")}
  val h=height.toDoubleOrNull()?.div(100.0);val w=weight.toDoubleOrNull();val years=age.toIntOrNull()
  val bmi=if(h!=null&&h>0&&w!=null&&w>0)w/(h*h)else null
  val bmr=if(h!=null&&h>0&&w!=null&&w>0&&years!=null&&years>0)10*w+6.25*(h*100)-5*years+(if(sex=="مرد")5 else -161) else null
@@ -687,7 +687,7 @@ private fun PeriodTrackerCard(context: Context) {
  val today=java.util.Calendar.getInstance().apply{set(java.util.Calendar.HOUR_OF_DAY,0);set(java.util.Calendar.MINUTE,0);set(java.util.Calendar.SECOND,0);set(java.util.Calendar.MILLISECOND,0)}.timeInMillis
  val todayLogs=logs.filter{it.at>=today};val eaten=todayLogs.filter{it.type.startsWith("غذا")}.sumOf{it.kcal};val burned=todayLogs.filter{it.type=="فعالیت"}.sumOf{it.kcal}
  val nf=remember{NumberFormat.getNumberInstance(Locale.US)}
- Column(Modifier.fillMaxSize().background(HBg.copy(alpha=0.84f)).padding(16.dp)){
+ Column(Modifier.fillMaxSize().background(Color.Transparent).padding(16.dp)){
   Row(verticalAlignment=Alignment.CenterVertically){
    Box(Modifier.size(48.dp).background(SupraGlass.Glass,RoundedCornerShape(16.dp)),contentAlignment=Alignment.Center){Icon(Icons.Default.Eco,null,tint=HMint,modifier=Modifier.size(29.dp))}
    Spacer(Modifier.width(11.dp))
@@ -709,7 +709,10 @@ private fun PeriodTrackerCard(context: Context) {
    }
   }
   Spacer(Modifier.height(12.dp))
-  LazyColumn(verticalArrangement=Arrangement.spacedBy(11.dp),contentPadding=PaddingValues(bottom=24.dp)){
+  Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(7.dp)) { listOf("نمای کلی","پروفایل بدن","تغذیه","فعالیت","سوابق").forEach { section -> FilterChip(selected=activeSection==section,onClick={activeSection=section},label={Text(section,style=MaterialTheme.typography.labelMedium)},colors=FilterChipDefaults.filterChipColors(selectedContainerColor=HMint.copy(alpha=0.20f),selectedLabelColor=HMint,labelColor=Color(0xFFD3DCE4))) } }
+   Spacer(Modifier.height(8.dp))
+   LazyColumn(verticalArrangement=Arrangement.spacedBy(11.dp),contentPadding=PaddingValues(bottom=24.dp)){
+   if(activeSection=="پروفایل بدن") {
    item{HCard{
     Text("پروفایل بدن",color=HMint,fontWeight=FontWeight.Bold)
     Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){HInput("قد cm",height,{height=it.filter(Char::isDigit)},Modifier.weight(1f));HInput("وزن kg",weight,{weight=it.filter{c->c.isDigit()||c=='.'}},Modifier.weight(1f));HInput("سن",age,{age=it.filter(Char::isDigit)},Modifier.weight(1f))}
@@ -718,7 +721,9 @@ private fun PeriodTrackerCard(context: Context) {
     Text("هدف",color=FM);Row{listOf("کاهش وزن","حفظ وزن","افزایش وزن").forEach{FilterChip(selected=goal==it,onClick={goal=it},label={Text(it,style=MaterialTheme.typography.labelSmall)})}}
     Button(onClick={store.put("h",height);store.put("w",weight);store.put("age",age);store.put("sex",sex);store.put("activity",activity);store.put("goal",goal)},modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=HMint,contentColor=FB)){Text("ذخیرهٔ پروفایل")}
    }}
-   item { PeriodTrackerCard(ctx) }
+   }
+   if(activeSection=="نمای کلی") item { PeriodTrackerCard(ctx) }
+   if(activeSection=="نمای کلی") {
    item{Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
     HMetric("BMI",bmi?.let{String.format(Locale.US,"%.1f",it)}?:"—",bmi?.let{when{it<18.5->"کمبود وزن";it<25->"محدوده معمول";it<30->"اضافه‌وزن";else->"بالا"}}?:"قد و وزن را وارد کن",Modifier.weight(1f))
     HMetric("کالری پایه",bmr?.toInt()?.toString()?:"—","BMR روزانه",Modifier.weight(1f))
@@ -727,6 +732,8 @@ private fun PeriodTrackerCard(context: Context) {
    Text("درشت‌مغذی‌های امروز  •  پروتئین "+String.format(Locale.US,"%.1f",pToday)+"g  •  کربوهیدرات "+String.format(Locale.US,"%.1f",cToday)+"g  •  چربی "+String.format(Locale.US,"%.1f",fToday)+"g",color=HMint,style=MaterialTheme.typography.labelSmall)
    if(bmi!=null)Text("BMI فقط شاخص غربالگری است، نه تشخیص پزشکی.",color=FM,style=MaterialTheme.typography.labelSmall)
    }
+   }
+   if(activeSection=="تغذیه") {
    item{HCard{
     Text("بانک غذایی؛ محاسبه بر اساس گرم",color=HMint,fontWeight=FontWeight.Bold)
     OutlinedTextField(foodSearch,{foodSearch=it},modifier=Modifier.fillMaxWidth(),singleLine=true,label={Text("جست‌وجوی ماده غذایی")},leadingIcon={Icon(Icons.Default.Search,null)})
@@ -742,6 +749,8 @@ private fun PeriodTrackerCard(context: Context) {
     }
    }}
    item{HCard{Text("ثبت خوراکی و کالری",color=HMint,fontWeight=FontWeight.Bold);HInput("نام غذا یا وعده",name,{name=it},Modifier.fillMaxWidth());HInput("کالری kcal",kcal,{kcal=it.filter(Char::isDigit)},Modifier.fillMaxWidth());Button(onClick={val c=kcal.toIntOrNull()?:0;if(name.isNotBlank()&&c>0){store.add(HLog(name,c,"غذا",System.currentTimeMillis()));logs=store.logs();name="";kcal=""}},enabled=name.isNotBlank()&&kcal.toIntOrNull()!=null,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=HMint,contentColor=FB)){Text("ثبت وعده")};Text("برای خوراکی‌هایی که در بانک نیستند، کالری را می‌توانی دستی ثبت کنی.",color=FM,style=MaterialTheme.typography.labelSmall)}}
+   }
+   if(activeSection=="فعالیت") {
    item{HCard{Text("آب روزانه",color=HMint,fontWeight=FontWeight.Bold);Text(water.toString()+" از ۸ لیوان",color=Color.White,style=MaterialTheme.typography.titleLarge);LinearProgressIndicator(progress={(water/8f).coerceIn(0f,1f)},modifier=Modifier.fillMaxWidth(),color=HMint,trackColor=HBg);Row{OutlinedButton(onClick={water=(water-1).coerceAtLeast(0);store.put("water",water.toString())}){Text("−۱")};Button(onClick={water++;store.put("water",water.toString())},colors=ButtonDefaults.buttonColors(containerColor=HMint,contentColor=FB)){Text("+ یک لیوان")}}}}
    item{HCard{
     var actName by remember{mutableStateOf("تمرین ورزشی")};var actKcal by remember{mutableStateOf("")}
@@ -757,8 +766,11 @@ private fun PeriodTrackerCard(context: Context) {
     Button(onClick={val c=actKcal.toIntOrNull()?:0;if(c>0){store.add(HLog(actName,c,"فعالیت",System.currentTimeMillis()));logs=store.logs();actKcal=""}},enabled=actKcal.toIntOrNull()!=null,colors=ButtonDefaults.buttonColors(containerColor=HMint,contentColor=FB)){Text("ثبت فعالیت")}
    }}
    item{HCard{Text("پیشنهاد تغذیه‌ای",color=HMint,fontWeight=FontWeight.Bold);val tips=when(goal){"کاهش وزن"->listOf("در هر وعده پروتئین و سبزیجات داشته باش.","نوشیدنی شیرین را با آب جایگزین کن.","کاهش کالری را تدریجی نگه دار.");"افزایش وزن"->listOf("از میان‌وعده‌های مغذی استفاده کن.","پروتئین را در وعده‌ها پخش کن.","افزایش انرژی را تدریجی انجام بده.");else->listOf("وعده‌ها را متعادل و متنوع نگه دار.","در طول روز آب کافی بنوش.","پروتئین، سبزیجات و غلات کامل را ترکیب کن.")};tips.forEach{Text("• "+it,color=Color.White,style=MaterialTheme.typography.bodySmall)}}}
+   }
+   if(activeSection=="سوابق") {
    item{Text("ثبت‌های امروز",color=HMint,fontWeight=FontWeight.Bold)}
    items(todayLogs.reversed(),key={it.at}){log->Card(colors=CardDefaults.cardColors(containerColor=HPanel)){Row(Modifier.fillMaxWidth().padding(10.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(log.name,color=Color.White);Text(log.type,color=FM,style=MaterialTheme.typography.labelSmall)};Text(log.kcal.toString()+" kcal",color=HMint);IconButton(onClick={store.remove(log.at);logs=store.logs()}){Icon(Icons.Default.Delete,null,tint=Color(0xFFFF9A91))}}}}
+   }
   }
  }
 }
