@@ -90,7 +90,24 @@ fun AdminBillingScreen(client: BillingClient, accessToken: String, isEnglish: Bo
             when (section) {
                 "overview" -> {
                     Text(if (isEnglish) "Organization snapshot" else "وضعیت کلی مجموعه", color = Color.White, fontWeight = FontWeight.Bold)
-                    MetricCard(if (isEnglish) "Registered users" else "کل کاربران", NumberFormat.getNumberInstance(Locale.US).format(s.optLong("users_total")), accent, panel)
+                    MetricCard(if (isEnglish) "Registered users" else "کل کاربران ثبت‌نام‌شده", NumberFormat.getNumberInstance(Locale.US).format(s.optLong("users_total")), accent, panel)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        MetricCard(if (isEnglish) "Managers" else "مدیر", s.optLong("admins_total").toString(), Color(0xFFFFD18A), panel, Modifier.weight(1f))
+                        MetricCard(if (isEnglish) "Special · paid once" else "ویژه · حداقل یک پرداخت", s.optLong("special_users_total").toString(), Color(0xFF9BE7C4), panel, Modifier.weight(1f))
+                        MetricCard(if (isEnglish) "Regular" else "عادی", s.optLong("normal_users_total").toString(), muted, panel, Modifier.weight(1f))
+                    }
+                    Text(if (isEnglish) "Latest registered users" else "آخرین کاربران ثبت‌نام‌شده", color = Color.White, fontWeight = FontWeight.Bold)
+                    data.users.take(5).forEach { user ->
+                        AdminInfoCard(panel) {
+                            val type = user.optString("account_type")
+                            val typeColor = when (type) { "manager" -> Color(0xFFFFD18A); "special" -> Color(0xFF9BE7C4); else -> muted }
+                            Text(user.optString("display_name").ifBlank { user.optString("email") }, color = Color.White, fontWeight = FontWeight.Bold)
+                            Text(user.optString("account_type_label").ifBlank { if (isEnglish) "Regular user" else "کاربر عادی" }, color = typeColor, fontWeight = FontWeight.SemiBold)
+                            Text(user.optString("email") + " · " + user.optString("phone").ifBlank { if (isEnglish) "No mobile" else "بدون شماره موبایل" }, color = muted, style = MaterialTheme.typography.bodySmall)
+                            Text((if (isEnglish) "Joined: " else "عضویت: ") + user.optString("created_at").replace("T", " ").take(19), color = muted, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                    TextButton(onClick = { section = "users" }, modifier = Modifier.align(Alignment.End)) { Text(if (isEnglish) "Open complete user directory" else "مشاهده فهرست کامل کاربران", color = accent) }
                     MetricCard(if (isEnglish) "Total user wallet balances" else "مجموع اعتبار باقی‌مانده کاربران", money(s.optLong("wallet_balance_total_toman")), accent, panel)
                     MetricCard(if (isEnglish) "Confirmed revenue · all time" else "کل پرداخت‌های تأییدشده", money(s.optLong("paid_revenue_total_toman")), Color(0xFF9BE7C4), panel)
                     MetricCard(if (isEnglish) "Confirmed revenue · this month" else "درآمد تأییدشده این ماه", money(s.optLong("paid_revenue_month_toman")), Color(0xFF9BE7C4), panel)
@@ -98,8 +115,7 @@ fun AdminBillingScreen(client: BillingClient, accessToken: String, isEnglish: Bo
                     MetricCard(if (isEnglish) "Receipts awaiting review" else "رسیدهای در انتظار بررسی", NumberFormat.getNumberInstance(Locale.US).format(s.optLong("receipts_waiting_count")) + " · " + money(s.optLong("receipts_waiting_amount_toman")), Color(0xFFFFD18A), panel)
                     MetricCard(if (isEnglish) "Orders awaiting payment" else "سفارش‌های پرداخت‌نشده", NumberFormat.getNumberInstance(Locale.US).format(s.optLong("orders_pending_count")) + " · " + money(s.optLong("orders_pending_amount_toman")), muted, panel)
                     MetricCard(if (isEnglish) "Tracked provider cost · USD" else "هزینه ثبت‌شده سرویس‌ها · دلار", "$" + String.format(Locale.US, "%.4f", s.optDouble("provider_cost_total_usd")), muted, panel)
-                    Text(if (isEnglish) "Wallet balances are user credit liabilities, not company revenue. Provider costs show only usage recorded in EMA's cost ledger." else "موجودی کیف پول کاربران درآمد مجموعه نیست؛ اعتبار باقی‌مانده کاربران است. هزینه سرویس‌ها هم فقط مصرف‌هایی را نشان می‌دهد که در دفتر هزینه ایما ثبت شده‌اند.", color = muted, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.End)
-                    Text(if (isEnglish) "Latest 200 payments · latest 100 users and subscriptions are available in their tabs." else "در زبانه‌ها آخرین ۲۰۰ سفارش و آخرین ۱۰۰ کاربر و اشتراک نمایش داده می‌شوند.", color = muted, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.End)
+                    Text(if (isEnglish) "Paid-once status stays in the user record; subscription access expires automatically at its end date." else "سابقه پرداخت حتی پس از پایان اشتراک باقی می‌ماند؛ اما دسترسی اشتراک با رسیدن تاریخ پایان خودکار غیرفعال می‌شود.", color = muted, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.End)
                 }
                 "payments" -> {
                     Text(if (isEnglish) "Payment orders" else "تمام سفارش‌های پرداخت", color = Color.White, fontWeight = FontWeight.Bold)
@@ -148,11 +164,22 @@ fun AdminBillingScreen(client: BillingClient, accessToken: String, isEnglish: Bo
                     }
                     filteredUsers.forEach { user ->
                         AdminInfoCard(panel) {
-                            Text(user.optString("phone").ifBlank { if (isEnglish) "No mobile number" else "شماره موبایل ثبت نشده" }, color = Color.White, fontWeight = FontWeight.Bold)
-                            Text(user.optString("email").ifBlank { user.optString("user_id") }, color = accent)
-                            Text((if (isEnglish) "Wallet credit: " else "اعتبار کیف پول: ") + money(user.optLong("balance_toman")), color = muted)
-                            Text((if (isEnglish) "Status: " else "وضعیت: ") + user.optString("status") + " · " + (if (isEnglish) "Active plans: " else "اشتراک فعال: ") + user.optLong("active_subscriptions"), color = muted, style = MaterialTheme.typography.bodySmall)
-                            Text((if (isEnglish) "Registered at: " else "تاریخ و ساعت ثبت‌نام: ") + user.optString("created_at").replace("T", " ").take(19), color = muted, style = MaterialTheme.typography.bodySmall)
+                            val type = user.optString("account_type")
+                            val typeColor = when (type) { "manager" -> Color(0xFFFFD18A); "special" -> Color(0xFF9BE7C4); else -> muted }
+                            Text(user.optString("display_name").ifBlank { user.optString("email").ifBlank { user.optString("user_id") } }, color = Color.White, fontWeight = FontWeight.Bold)
+                            Text(user.optString("account_type_label").ifBlank { if (isEnglish) "Regular user" else "کاربر عادی" }, color = typeColor, fontWeight = FontWeight.SemiBold)
+                            Text(user.optString("email"), color = accent)
+                            Text(user.optString("phone").ifBlank { if (isEnglish) "Mobile not provided" else "شماره موبایل ثبت نشده" }, color = muted)
+                            Text((if (isEnglish) "Account status: " else "وضعیت حساب: ") + user.optString("status"), color = muted, style = MaterialTheme.typography.bodySmall)
+                            Text((if (isEnglish) "Registered: " else "تاریخ و ساعت عضویت: ") + user.optString("created_at").replace("T", " ").take(19), color = muted, style = MaterialTheme.typography.bodySmall)
+                            Text((if (isEnglish) "Paid orders: " else "تعداد پرداخت‌های تأییدشده: ") + user.optLong("paid_orders_count") + " · " + (if (isEnglish) "Total paid: " else "جمع پرداخت: ") + money(user.optLong("total_paid_toman")), color = muted, style = MaterialTheme.typography.bodySmall)
+                            Text((if (isEnglish) "Credit: " else "اعتبار: ") + user.optLong("balance_credits") + " · " + (if (isEnglish) "Wallet: " else "کیف پول: ") + money(user.optLong("balance_toman")), color = muted, style = MaterialTheme.typography.bodySmall)
+                            if (user.optLong("active_subscriptions") > 0) {
+                                Text((if (isEnglish) "Active plan: " else "اشتراک فعال: ") + user.optString("active_plan_name"), color = Color(0xFF9BE7C4))
+                                Text((if (isEnglish) "Expires: " else "پایان اشتراک: ") + user.optString("subscription_ends_at").replace("T", " ").take(19), color = muted, style = MaterialTheme.typography.bodySmall)
+                            } else if (user.optBoolean("has_paid_once")) {
+                                Text(if (isEnglish) "Payment history exists · no active subscription" else "سابقه پرداخت دارد · اشتراک فعالی ندارد", color = muted, style = MaterialTheme.typography.bodySmall)
+                            }
                             Text((if (isEnglish) "User ID: " else "شناسه کاربر: ") + user.optString("user_id"), color = muted, style = MaterialTheme.typography.bodySmall)
                         }
                     }
