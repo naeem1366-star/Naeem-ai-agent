@@ -45,6 +45,8 @@ fun AdminBillingScreen(client: BillingClient, accessToken: String, isEnglish: Bo
     var previewError by remember { mutableStateOf("") }
     var paymentInstructions by remember { mutableStateOf("") }
     var paymentSaving by remember { mutableStateOf(false) }
+    var rejectOrderId by remember { mutableStateOf("") }
+    var rejectionReason by remember { mutableStateOf("") }
     val accent = Color(0xFF8CC4FF)
     val panel = Color(0xFF10243B)
     val muted = Color(0xFFB9C8D9)
@@ -206,7 +208,7 @@ fun AdminBillingScreen(client: BillingClient, accessToken: String, isEnglish: Bo
                             if (order.optString("status") == "receipt_submitted") {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     OutlinedButton(
-                                        onClick = { review(order.optString("id"), "reject", client, accessToken, scope, { working = it }, { error = it }, { refresh() }) },
+                                        onClick = { rejectOrderId = order.optString("id"); rejectionReason = "" },
                                         enabled = working.isEmpty(), modifier = Modifier.weight(1f)
                                     ) { Text(if (isEnglish) "Reject" else "رد رسید") }
                                     Button(
@@ -367,6 +369,35 @@ fun AdminBillingScreen(client: BillingClient, accessToken: String, isEnglish: Bo
                 }
             }
         }
+        if (rejectOrderId.isNotBlank()) {
+            AlertDialog(
+                onDismissRequest = { if (working.isEmpty()) rejectOrderId = "" },
+                title = { Text(if (isEnglish) "Reject payment receipt" else "رد رسید پرداخت") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(if (isEnglish) "Write a clear reason. The user will see this note in deposit history." else "دلیل رد را واضح بنویس. این توضیح در سوابق واریزی همان کاربر نمایش داده می‌شود.", color = muted)
+                        OutlinedTextField(
+                            value = rejectionReason,
+                            onValueChange = { rejectionReason = it.take(500) },
+                            modifier = Modifier.fillMaxWidth(),
+                            minLines = 3,
+                            label = { Text(if (isEnglish) "Rejection reason" else "دلیل رد رسید") },
+                            colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedBorderColor = accent, unfocusedBorderColor = muted)
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        enabled = working.isEmpty() && rejectionReason.trim().length >= 5,
+                        onClick = {
+                            val id = rejectOrderId
+                            review(id, "reject", rejectionReason.trim(), client, accessToken, scope, { working = it }, { error = it }, { rejectOrderId = ""; refresh() })
+                        }
+                    ) { Text(if (isEnglish) "Confirm rejection" else "ثبت رد رسید") }
+                },
+                dismissButton = { TextButton(onClick = { rejectOrderId = "" }) { Text(if (isEnglish) "Cancel" else "انصراف") } }
+            )
+        }
         if (previewOrderId.isNotBlank()) {
             AlertDialog(
                 onDismissRequest = { if (!previewLoading) previewOrderId = "" },
@@ -428,7 +459,7 @@ private fun review(
         setWorking(orderId)
         setError("")
         try {
-            client.reviewOrder(accessToken, orderId, decision)
+            client.reviewOrder(accessToken, orderId, decision, reason)
             refresh()
         } catch (e: Exception) {
             setError(e.message ?: "Payment review failed.")
