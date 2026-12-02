@@ -68,7 +68,7 @@ internal val DnaLifeAxes = listOf(
     DnaLifeAxis("health", "سلامت و ورزش", listOf("سلامت", "ورزش", "باشگاه", "دویدن", "دوچرخه", "تناسب", "تغذیه", "بدن"), listOf("ورزش", "تغذیه", "خواب و استراحت")),
     DnaLifeAxis("work", "کار و رشد", listOf("کار", "کسب", "تجارت", "مدیریت", "پروژه", "موفقیت", "پیشرفت"), listOf("کار", "مالی و خرید")),
     DnaLifeAxis("mind", "یوگا و آرامش", listOf("یوگا", "مدیتیشن", "مراقبه", "ذهنآگاهی", "آرامش", "تنفس"), listOf("ذهن‌آگاهی")),
-    DnaLifeAxis("social", "روابط و یادگیری", listOf("روابط", "دوست", "خانواده", "ارتباط", "یادگیری", "کتاب", "مطالعه", "آموزش"), listOf("ارتباط انسانی"))
+    DnaLifeAxis("social", "روابط و یادگیری", listOf("روابط", "دوست", "خانواده", "ارتباط", "یادگیری", "کتاب", "مطالعه", "آموزش"), listOf("ارتباط انسانی", "یادگیری"))
 )
 
 data class TwinInsight(
@@ -145,7 +145,13 @@ class DigitalTwinStore(context: Context) {
 
     fun interestEvidenceCounts(): Map<String, Int> = runCatching {
         val stored = JSONObject(prefs.getString("interest_evidence_counts", "{}"))
-        DnaLifeAxes.associate { axis -> axis.key to stored.optInt(axis.key, 0).coerceAtLeast(0) }
+        DnaLifeAxes.associate { axis ->
+            val hasLegacyEvidence = insights().any { item ->
+                item.category.contains("علاقه") &&
+                    (axis.keywords.any { keyword -> "${item.title} ${item.detail}".contains(keyword, ignoreCase = true) })
+            }
+            axis.key to maxOf(stored.optInt(axis.key, 0).coerceAtLeast(0), if (hasLegacyEvidence) 1 else 0)
+        }
     }.getOrDefault(DnaLifeAxes.associate { it.key to 0 })
 
     private fun recordInterestEvidence(subject: String) {
