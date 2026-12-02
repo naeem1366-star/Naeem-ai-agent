@@ -1,5 +1,7 @@
 package com.naeem.ai
 
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
@@ -8,6 +10,7 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
+import java.net.URLEncoder
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 
@@ -84,8 +87,45 @@ class BillingClient(private val gatewayUrl:String) {
         call("/v1/billing/orders",token,"POST",body)
     }
 
-    suspend fun submitReceipt(token:String,orderId:String,reference:String) {
-        call("/v1/billing/orders/"+orderId+"/receipt",token,"POST",JSONObject().put("receiptReference",reference.trim()))
+    suspend fun uploadReceipt(token:String,orderId:String,bytes:ByteArray,mimeType:String):String=withContext(Dispatchers.IO) {
+        require(mimeType in setOf("image/jpeg","image/png","image/webp")) { "فرمت تصویر رسید پشتیبانی نمی‌شود." }
+        require(bytes.isNotEmpty() && bytes.size <= 5 * 1024 * 1024) { "حجم تصویر باید کمتر از ۵ مگابایت باشد." }
+        val extension=when(mimeType) { "image/png" -> "png"; "image/webp" -> "webp"; else -> "jpg" }
+        val objectPath=orderId+"/receipt-"+UUID.randomUUID().toString()+"."+extension
+        val encodedPath=objectPath.split("/").joinToString("/") { URLEncoder.encode(it,"UTF-8").replace("+","%20") }
+        val root=gatewayUrl.trim().trimEnd('/')
+        val request=Request.Builder().url(root+"/storage/v1/object/ema-payment-receipts/"+encodedPath)
+            .header("apikey",EmaSupabaseConfig.PUBLISHABLE_KEY)
+            .header("Authorization","Bearer "+token)
+            .header("Content-Type",mimeType)
+            .header("x-upsert","false")
+            .post(bytes.toRequestBody(mimeType.toMediaType())).build()
+        http.newCall(request).execute().use { response ->
+            if(!response.isSuccessful) {
+                val detail=response.body?.string().orEmpty().take(240)
+                throw IllegalStateException(if(detail.isBlank()) "بارگذاری تصویر رسید ناموفق بود (HTTP " + response.code + ")." else "بارگذاری تصویر رسید ناموفق بود: " + detail)
+            }
+        }
+        objectPath
+    }
+
+    suspend fun submitReceipt(token:String,orderId:String,reference:String,receiptImagePath:String) {
+        call("/v1/billing/orders/"+orderId+"/receipt",token,"POST",
+            JSONObject().put("receiptReference",reference.trim()).put("receiptImagePath",receiptImagePath))
+    }
+
+    suspend fun downloadReceiptImage(token:String,objectPath:String):Bitmap=withContext(Dispatchers.IO) {
+        val encodedPath=objectPath.split("/").joinToString("/") { URLEncoder.encode(it,"UTF-8").replace("+","%20") }
+        val root=gatewayUrl.trim().trimEnd('/')
+        val request=Request.Builder().url(root+"/storage/v1/object/ema-payment-receipts/"+encodedPath)
+            .header("apikey",EmaSupabaseConfig.PUBLISHABLE_KEY)
+            .header("Authorization","Bearer "+token).get().build()
+        http.newCall(request).execute().use { response ->
+            if(!response.isSuccessful) throw IllegalStateException("دریافت تصویر رسید ناموفق بود (HTTP " + response.code + ").")
+            val bytes=response.body?.bytes() ?: throw IllegalStateException("تصویر رسید خالی است.")
+            if(bytes.size > 5 * 1024 * 1024) throw IllegalStateException("حجم تصویر رسید بیش از حد مجاز است.")
+            BitmapFactory.decodeByteArray(bytes,0,bytes.size) ?: throw IllegalStateException("فایل رسید تصویر معتبری نیست.")
+        }
     }
 
     suspend fun adminOrders(token:String):List<BillingAdminOrder> {
