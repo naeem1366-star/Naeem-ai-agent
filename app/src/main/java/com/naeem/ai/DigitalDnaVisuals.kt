@@ -27,6 +27,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.material3.Text
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import kotlin.math.exp
+import kotlin.math.roundToInt
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -224,6 +228,158 @@ fun DnaLifeDomainsChart(entries: List<DailyPulseEntry>) {
                     Text((value*100).toInt().toString()+"٪",color=Color(0xFF8DD9BA),fontSize=10.sp,modifier=Modifier.width(32.dp))
                 }
             }
+        }
+    }
+}
+
+
+@Composable
+fun DnaInterestActivityOverview(
+    interestCounts: Map<String, Int>,
+    profileText: String,
+    journalEntries: List<DailyJournalEntry>,
+    pulseEntries: List<DailyPulseEntry>
+) {
+    val now = System.currentTimeMillis()
+    val thirtyDaysAgo = now - 30L * 24L * 60L * 60L * 1000L
+    val sevenDaysAgo = now - 7L * 24L * 60L * 60L * 1000L
+    val recentJournal = journalEntries.filter { it.timestamp >= thirtyDaysAgo }
+    val weekJournal = journalEntries.filter { it.timestamp >= sevenDaysAgo }
+    val dateCutoff = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date(thirtyDaysAgo))
+    val recentPulse = pulseEntries.filter { it.date >= dateCutoff }
+    val normalizedProfile = profileText.lowercase().replace('ي', 'ی').replace('ك', 'ک').replace("‌", "").replace(" ", "")
+
+    val interestScores = DnaLifeAxes.map { axis ->
+        val profileSignal = axis.keywords.any { normalizedProfile.contains(it.replace("‌", "").replace(" ", "")) }
+        val count = (interestCounts[axis.key] ?: 0) + if (profileSignal) 1 else 0
+        axis.label to if (count == 0) 0 else (100.0 * (1.0 - exp(-count / 5.0))).roundToInt().coerceIn(0, 100)
+    }
+    fun hasPulseActivity(axis: DnaLifeAxis, entry: DailyPulseEntry): Boolean = when (axis.key) {
+        "nature" -> entry.outdoors != null && entry.outdoors > 0
+        "art" -> (entry.art != null && entry.art > 0) || (entry.musicMinutes != null && entry.musicMinutes > 0)
+        "health" -> (entry.exercise != null && entry.exercise > 0) || (entry.mealRhythm != null && entry.mealRhythm > 0) || (entry.meals != null && entry.meals > 0)
+        "work" -> entry.workHours != null && entry.workHours > 0f
+        "social" -> entry.social != null && entry.social > 0
+        else -> false
+    }
+    val activityCounts = DnaLifeAxes.map { axis ->
+        val journalCount = recentJournal.count { entry -> axis.journalCategories.contains(entry.category) }
+        val pulseCount = recentPulse.count { entry -> hasPulseActivity(axis, entry) }
+        axis.label to (journalCount + pulseCount)
+    }
+    val activityScores = activityCounts.map { (label, count) ->
+        label to if (count == 0) 0 else (count * 12).coerceAtMost(100)
+    }
+    val totalActivityRecords = recentJournal.size + recentPulse.size
+
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        DnaRadarPanel(
+            title = "نقشه علایق",
+            subtitle = "از گفته‌ها و ترجیحات ثبت‌شده · ۳۰ روز و سوابق DNA",
+            scores = interestScores,
+            accent = DnaViolet,
+            emptyMessage = "هنوز علاقه‌ای در این حوزه‌ها ثبت نشده است."
+        )
+        DnaRadarPanel(
+            title = "نقشه فعالیت‌ها",
+            subtitle = "از رویدادهای روزنگار و نبض روزانه · ۳۰ روز اخیر",
+            scores = activityScores,
+            accent = DnaMint,
+            emptyMessage = "هنوز فعالیتی در این بازه ثبت نشده؛ صفر بودن نمودار به معنی بی‌علاقگی نیست."
+        )
+        val suggestions = DnaLifeAxes.mapNotNull { axis ->
+            val interest = interestScores.first { it.first == axis.label }.second
+            val weekCount = weekJournal.count { axis.journalCategories.contains(it.category) }
+            if (interest >= 35 && weekCount < 2) axis else null
+        }.take(3)
+        Card(
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF202632)),
+            shape = RoundedCornerShape(16.dp)
+        ) {
+            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("پیشنهادهای این هفته", color = Color(0xFFEAF5FF), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                if (suggestions.isEmpty()) {
+                    Text("با ثبت فعالیت‌های بیشتر، ایما پیشنهادهای هفتگی دقیق‌تری می‌سازد.", color = DnaMuted, fontSize = 10.sp, lineHeight = 16.sp)
+                } else {
+                    suggestions.forEach { axis ->
+                        val suggestion = when (axis.key) {
+                            "nature" -> "یک پیاده‌روی در فضای سبز یا برنامه کوتاه طبیعت‌گردی در نظر بگیر."
+                            "art" -> "برای یک فعالیت خلاقانه مثل طراحی، عکاسی یا موسیقی ۳۰ دقیقه وقت بگذار."
+                            "health" -> "یک نوبت ورزش سبک یا فعالیت بدنی متناسب با شرایطت برنامه‌ریزی کن."
+                            "work" -> "یک بازه مشخص برای پیشبرد مهم‌ترین کار یا پروژه‌ات کنار بگذار."
+                            "mind" -> "یک جلسه کوتاه یوگا، تنفس یا مدیتیشن را امتحان کن."
+                            else -> "برای دیدار با یک دوست یا زمانی برای مطالعه و یادگیری برنامه بگذار."
+                        }
+                        Text("• ${axis.label}: $suggestion", color = DnaText, fontSize = 10.sp, lineHeight = 16.sp)
+                    }
+                    Text(
+                        if (totalActivityRecords == 0) "هنوز داده کافی از فعالیت‌ها نداریم؛ این پیشنهادها بر اساس علایق ثبت‌شده‌اند، نه قضاوت درباره سبک زندگی تو."
+                        else "پیشنهادها از علاقه‌های ثبت‌شده و فعالیت‌های ثبت‌شده همین هفته ساخته شده‌اند.",
+                        color = DnaMuted, fontSize = 9.sp, lineHeight = 14.sp
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DnaRadarPanel(
+    title: String,
+    subtitle: String,
+    scores: List<Pair<String, Int>>,
+    accent: Color,
+    emptyMessage: String
+) {
+    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF171D27)), shape = RoundedCornerShape(17.dp)) {
+        Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(title, color = DnaText, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Text(subtitle, color = DnaMuted, fontSize = 9.sp)
+            Canvas(Modifier.fillMaxWidth().height(172.dp)) {
+                val center = Offset(size.width / 2f, size.height / 2f)
+                val radius = size.minDimension * 0.39f
+                val count = scores.size
+                for (ring in 1..5) {
+                    val r = radius * ring / 5f
+                    val points = (0 until count).map { i ->
+                        val angle = -PI / 2.0 + i * 2.0 * PI / count
+                        Offset(center.x + cos(angle).toFloat() * r, center.y + sin(angle).toFloat() * r)
+                    }
+                    val grid = Path().apply {
+                        moveTo(points.first().x, points.first().y)
+                        points.drop(1).forEach { lineTo(it.x, it.y) }
+                        close()
+                    }
+                    drawPath(grid, Color(0xFF496071).copy(alpha = 0.55f), style = Stroke(1.dp.toPx()))
+                }
+                val points = scores.mapIndexed { index, item ->
+                    val angle = -PI / 2.0 + index * 2.0 * PI / count
+                    val r = radius * item.second.coerceIn(0, 100) / 100f
+                    val end = Offset(center.x + cos(angle).toFloat() * radius, center.y + sin(angle).toFloat() * radius)
+                    drawLine(Color(0xFF496071).copy(alpha = 0.65f), center, end, 1.dp.toPx())
+                    Offset(center.x + cos(angle).toFloat() * r, center.y + sin(angle).toFloat() * r)
+                }
+                val polygon = Path().apply {
+                    moveTo(points.first().x, points.first().y)
+                    points.drop(1).forEach { lineTo(it.x, it.y) }
+                    close()
+                }
+                drawPath(polygon, accent.copy(alpha = 0.20f))
+                drawPath(polygon, accent, style = Stroke(2.5.dp.toPx()))
+                points.forEach { drawCircle(accent, 3.dp.toPx(), it) }
+            }
+            scores.chunked(2).forEach { pair ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    pair.forEach { (label, score) ->
+                        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                            Text(label, color = DnaMuted, fontSize = 9.sp, modifier = Modifier.weight(1f), maxLines = 1)
+                            Text("$score٪", color = accent, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    if (pair.size == 1) Spacer(Modifier.weight(1f))
+                }
+            }
+            if (scores.all { it.second == 0 }) Text(emptyMessage, color = DnaMuted, fontSize = 9.sp, lineHeight = 14.sp)
         }
     }
 }
