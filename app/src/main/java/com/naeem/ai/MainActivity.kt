@@ -583,6 +583,26 @@ private fun AppIntegrationIntro(isEnglish: Boolean = false, onEnter: () -> Unit)
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDCE8FA), contentColor = Color(0xFF101A2A)),
                         shape = RoundedCornerShape(17.dp)) { Text(appText("ورود به ایما", isEnglish), fontWeight = FontWeight.Bold) }
                 }
+                Spacer(Modifier.height(6.dp))
+                val context = LocalContext.current
+                TextButton(
+                    onClick = {
+                        context.getSharedPreferences("naeem_app_state", Context.MODE_PRIVATE)
+                            .edit()
+                            .putBoolean("blind_accessibility_mode", true)
+                            .putBoolean("blind_accessibility_setup_pending", true)
+                            .apply()
+                        onEnter()
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text(
+                        if (isEnglish) "I am blind" else "من نابینا هستم",
+                        color = Color(0xFF9EACC0),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Normal
+                    )
+                }
             }
         }
     }
