@@ -681,11 +681,22 @@ private fun TwinInput(label: String, value: String, onChange: (String) -> Unit, 
 @Composable
 private fun DnaCompactRadarOverview(pulseEntries: List<DailyPulseEntry>) {
     val context = LocalContext.current
-    val results = SelfKnowledgeStore(context).all()
-    val bigFive = results["big5"]?.scores?.takeIf { it.size >= 5 }
-    val emotion = results["emotion"]?.scores?.firstOrNull()
-    val esteem = results["esteem"]?.scores?.firstOrNull()
-    val control = results["control"]?.scores?.firstOrNull()
+    // Read the same locally stored assessment JSON without crossing the
+    // file-private SelfKnowledgeStore/SelfResult declarations.
+    val assessmentPrefs = remember(context) {
+        context.applicationContext.getSharedPreferences("ema_self_knowledge_v2", Context.MODE_PRIVATE)
+    }
+    val assessmentRoot = remember(assessmentPrefs) {
+        runCatching { JSONObject(assessmentPrefs.getString("results", "{}") ?: "{}") }.getOrDefault(JSONObject())
+    }
+    fun assessmentScores(testId: String): List<Int> {
+        val raw = assessmentRoot.optJSONObject(testId)?.optString("scores").orEmpty()
+        return raw.split(",").mapNotNull { it.trim().toIntOrNull() }
+    }
+    val bigFive = assessmentScores("big5").takeIf { it.size >= 5 }
+    val emotion = assessmentScores("emotion").firstOrNull()
+    val esteem = assessmentScores("esteem").firstOrNull()
+    val control = assessmentScores("control").firstOrNull()
     val mental = if (bigFive != null && emotion != null && esteem != null && control != null) {
         listOf((100 - bigFive[3]), emotion, (100 - esteem), (100 - control), bigFive[0]).map { it.coerceIn(0, 100) / 100f }
     } else null
