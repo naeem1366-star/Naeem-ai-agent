@@ -1235,13 +1235,18 @@ Deno.serve(async (request: Request) => {
       if (request.method === "POST" && receiptMatch) {
         const body = await jsonBody(request);
         const reference = String(body?.receiptReference || "").trim();
+        const receiptImagePath = String(body?.receiptImagePath || "").trim();
+        const imagePathPattern = new RegExp("^" + receiptMatch[1] + "\\/receipt-[0-9a-f-]{36}\\.(jpg|png|webp)$", "i");
         if (reference.length < 3 || reference.length > 160) {
           return reply({ error: { code: "INVALID_RECEIPT_REFERENCE", message: "شماره پیگیری معتبر نیست." } }, 400);
         }
+        if (!imagePathPattern.test(receiptImagePath)) {
+          return reply({ error: { code: "RECEIPT_IMAGE_REQUIRED", message: "تصویر رسید معتبر ارسال نشده است." } }, 400);
+        }
         const rows = await serviceFetch(
-          `ema_payment_orders?id=eq.${receiptMatch[1]}&user_id=eq.${userId}&status=eq.pending&select=id,status`,
+          `ema_payment_orders?id=eq.${receiptMatch[1]}&user_id=eq.${userId}&status=eq.pending&select=id,status,receipt_image_path`,
           { method: "PATCH", headers: { Prefer: "return=representation" },
-            body: JSON.stringify({ status: "receipt_submitted", payment_reference: reference, receipt_note: reference, receipt_submitted_at: new Date().toISOString(), updated_at: new Date().toISOString() }) },
+            body: JSON.stringify({ status: "receipt_submitted", payment_reference: reference, receipt_note: reference, receipt_image_path: receiptImagePath, receipt_submitted_at: new Date().toISOString(), updated_at: new Date().toISOString() }) },
         );
         if (!rows?.length) return reply({ error: { code: "ORDER_NOT_RECEIVABLE", message: "سفارش پیدا نشد یا قبلاً رسید آن ثبت شده است." } }, 409);
         return reply({ ok: true, order: rows[0] });
