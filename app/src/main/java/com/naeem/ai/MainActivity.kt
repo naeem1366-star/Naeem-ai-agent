@@ -892,7 +892,7 @@ fun NaeemApp(
             object : BiometricPrompt.AuthenticationCallback() {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
                     super.onAuthenticationSucceeded(result)
-                    requestDnaAccess()
+                    showDigitalTwin = true
                 }
 
                 override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
