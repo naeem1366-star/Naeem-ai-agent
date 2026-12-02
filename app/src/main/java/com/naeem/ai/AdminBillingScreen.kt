@@ -202,6 +202,14 @@ fun AdminBillingScreen(client: BillingClient, accessToken: String, isEnglish: Bo
                                     enabled = !previewLoading,
                                     modifier = Modifier.fillMaxWidth()
                                 ) { Text(if (isEnglish) "View payment receipt image" else "مشاهده تصویر رسید پرداخت") }
+                                if (previewOrderId == order.optString("id") && previewImage != null) {
+                                    Image(
+                                        bitmap = previewImage!!.asImageBitmap(),
+                                        contentDescription = if (isEnglish) "Receipt preview" else "پیش‌نمایش فیش واریزی",
+                                        modifier = Modifier.fillMaxWidth().heightIn(max = 260.dp),
+                                        contentScale = ContentScale.Fit
+                                    )
+                                }
                             } else if (order.optString("status") == "receipt_submitted") {
                                 Text(if (isEnglish) "Receipt image missing" else "تصویر رسید برای این سفارش ثبت نشده است.", color = Color(0xFFFFC58C), style = MaterialTheme.typography.bodySmall)
                             }
