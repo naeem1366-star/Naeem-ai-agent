@@ -1,5 +1,7 @@
 package com.naeem.ai
 
+import android.graphics.Bitmap
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -14,6 +16,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -35,6 +39,10 @@ fun AdminBillingScreen(client: BillingClient, accessToken: String, isEnglish: Bo
     var notice by remember { mutableStateOf("") }
     var section by remember { mutableStateOf("overview") }
     var userSearch by remember { mutableStateOf("") }
+    var previewOrderId by remember { mutableStateOf("") }
+    var previewImage by remember { mutableStateOf<Bitmap?>(null) }
+    var previewLoading by remember { mutableStateOf(false) }
+    var previewError by remember { mutableStateOf("") }
     val accent = Color(0xFF8CC4FF)
     val panel = Color(0xFF10243B)
     val muted = Color(0xFFB9C8D9)
@@ -133,7 +141,30 @@ fun AdminBillingScreen(client: BillingClient, accessToken: String, isEnglish: Bo
                             )
                             Text((if (isEnglish) "Order: " else "شناسه سفارش: ") + order.optString("id"), color = muted, style = MaterialTheme.typography.bodySmall)
                             Text((if (isEnglish) "Tracking: " else "پیگیری: ") + order.optString("payment_reference").ifBlank { "—" }, color = muted, style = MaterialTheme.typography.bodySmall)
-                            Text(order.optString("created_at").take(19).replace("T", " "), color = muted, style = MaterialTheme.typography.bodySmall)
+                            Text((if (isEnglish) "Order date: " else "تاریخ سفارش: ") + order.optString("created_at").take(19).replace("T", " "), color = muted, style = MaterialTheme.typography.bodySmall)
+                            if (order.optString("receipt_submitted_at").isNotBlank()) {
+                                Text((if (isEnglish) "Receipt submitted: " else "تاریخ ارسال رسید: ") + order.optString("receipt_submitted_at").take(19).replace("T", " "), color = muted, style = MaterialTheme.typography.bodySmall)
+                            }
+                            val receiptPath = order.optString("receipt_image_path")
+                            if (receiptPath.isNotBlank()) {
+                                OutlinedButton(
+                                    onClick = {
+                                        previewOrderId = order.optString("id")
+                                        previewImage = null
+                                        previewError = ""
+                                        previewLoading = true
+                                        scope.launch {
+                                            try { previewImage = client.downloadReceiptImage(accessToken, receiptPath) }
+                                            catch (e: Exception) { previewError = e.message ?: "دریافت تصویر رسید ناموفق بود." }
+                                            finally { previewLoading = false }
+                                        }
+                                    },
+                                    enabled = !previewLoading,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text(if (isEnglish) "View payment receipt image" else "مشاهده تصویر رسید پرداخت") }
+                            } else if (order.optString("status") == "receipt_submitted") {
+                                Text(if (isEnglish) "Receipt image missing" else "تصویر رسید برای این سفارش ثبت نشده است.", color = Color(0xFFFFC58C), style = MaterialTheme.typography.bodySmall)
+                            }
                             if (order.optString("status") == "receipt_submitted") {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     OutlinedButton(
@@ -297,6 +328,29 @@ fun AdminBillingScreen(client: BillingClient, accessToken: String, isEnglish: Bo
                     }
                 }
             }
+        }
+        if (previewOrderId.isNotBlank()) {
+            AlertDialog(
+                onDismissRequest = { if (!previewLoading) previewOrderId = "" },
+                title = { Text(if (isEnglish) "Payment receipt" else "تصویر رسید پرداخت") },
+                text = {
+                    when {
+                        previewLoading -> Box(Modifier.fillMaxWidth().padding(28.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = accent) }
+                        previewImage != null -> Image(
+                            bitmap = previewImage!!.asImageBitmap(),
+                            contentDescription = if (isEnglish) "Payment receipt" else "رسید پرداخت",
+                            modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp),
+                            contentScale = ContentScale.Fit
+                        )
+                        else -> Text(previewError.ifBlank { if (isEnglish) "Receipt image unavailable." else "تصویر رسید در دسترس نیست." })
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { previewOrderId = ""; previewImage = null }) {
+                        Text(if (isEnglish) "Close" else "بستن")
+                    }
+                }
+            )
         }
         if (notice.isNotBlank()) Text(notice, color = Color(0xFF9BE7C4), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.End)
         if (error.isNotBlank()) Text(error, color = Color(0xFFFFB2A8), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.End)
