@@ -285,6 +285,7 @@ private enum class DnaPage(val title: String, val subtitle: String) {
     HOME("DNA من", "داشبورد هویت دیجیتال"),
     PROFILE("پروفایل پایه", "اطلاعاتی که خودت ثبت کرده‌ای"),
     PERSONALITY("شخصیت و خودشناسی", "ارزیابی و شناخت ویژگی‌ها"),
+    MENTAL_HEALTH("سلامت روان", "تعادل هیجانی و شاخص‌های خودگزارشی"),
     BEHAVIOR("الگوهای زندگی", "روندها و ارتباط میان داده‌ها"),
     PREFERENCES("علایق و سلیقه", "ترجیحات و سبک شخصی"),
     INSIGHTS("شناخت‌های آموخته‌شده", "آنچه از گفتگوها یاد گرفته شده"),
@@ -399,6 +400,7 @@ fun DigitalTwinScreen(store: DigitalTwinStore, onClose: () -> Unit) {
                     Text("دسترسی مستقیم به بخش‌ها", color = TwinMuted, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                     val shortcuts = listOf(
                         Triple(DnaPage.PERSONALITY, "شخصیت", Icons.Default.Psychology),
+                        Triple(DnaPage.MENTAL_HEALTH, "سلامت روان", Icons.Default.FavoriteBorder),
                         Triple(DnaPage.BEHAVIOR, "الگوها", Icons.Default.AutoGraph),
                         Triple(DnaPage.PROFILE, "پروفایل", Icons.Default.Person),
                         Triple(DnaPage.PREFERENCES, "علایق", Icons.Default.Favorite),
@@ -438,6 +440,11 @@ fun DigitalTwinScreen(store: DigitalTwinStore, onClose: () -> Unit) {
             DnaPage.PERSONALITY -> {
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 15.dp, top = 15.dp, end = 15.dp, bottom = 36.dp)) {
                     item { TwinSection("شخصیت و خودشناسی", "ارزیابی آفلاین و نمودار ویژگی‌های شخصیتی", Icons.Default.Psychology, compactTitle = true) { PersonalityAssessmentSection() } }
+                }
+            }
+            DnaPage.MENTAL_HEALTH -> {
+                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 15.dp, top = 15.dp, end = 15.dp, bottom = 36.dp)) {
+                    item { TwinSection("سلامت روان و تعادل هیجانی", "نمایی توصیفی بر اساس پاسخ‌های آزمون‌های خودشناسی", Icons.Default.FavoriteBorder) { MentalHealthProfileSection() } }
                 }
             }
             DnaPage.BEHAVIOR -> {
