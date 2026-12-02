@@ -136,6 +136,7 @@ fun ProductLensDashboard(onClose: () -> Unit, gatewayUrl: String, accessToken: S
         }
         iranOffers = iran
         globalOffers = global
+        if (iran.isEmpty() && global.isNotEmpty()) marketTab = "خارجی"
         val count = iran.size + global.size
         status = if (count == 0) {
             "محصول شناسایی شد، اما موتور جست‌وجو نتیجه‌ای برنگرداند. اتصال وب یا عبارت جست‌وجو را بررسی کن."
@@ -205,9 +206,9 @@ fun ProductLensDashboard(onClose: () -> Unit, gatewayUrl: String, accessToken: S
     }
 
     val activeOffers = if (marketTab == "ایران") iranOffers else globalOffers
-    val bestOffer = activeOffers.filter { it.price != null }
-        .groupBy { it.price!!.currency }
-        .values.mapNotNull { group -> group.minByOrNull { it.price!!.amount } }
+    val bestCurrency = if (marketTab == "ایران") "تومان"
+        else if (activeOffers.any { it.price?.currency == "USD" }) "USD" else "EUR"
+    val bestOffer = activeOffers.filter { it.price?.currency == bestCurrency }
         .minByOrNull { it.price!!.amount }
 
     Column(
@@ -300,7 +301,7 @@ fun ProductLensDashboard(onClose: () -> Unit, gatewayUrl: String, accessToken: S
             if (bestOffer != null) {
                 Surface(color = Color(0xFF15352F), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text("بهترین قیمت در نتایج پیدا شده", color = Color(0xFF8EE0BC), fontWeight = FontWeight.Bold)
+                        Text("کمترین قیمت قابل‌مقایسه در این بازار", color = Color(0xFF8EE0BC), fontWeight = FontWeight.Bold)
                         Text(bestOffer.price!!.label, color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                         Text(bestOffer.finding.title, color = Color(0xFFDCE7E5), style = MaterialTheme.typography.bodySmall)
                         TextButton(onClick = { runCatching { uriHandler.openUri(bestOffer.finding.url) } }) {
