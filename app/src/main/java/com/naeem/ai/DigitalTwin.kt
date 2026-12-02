@@ -386,7 +386,7 @@ fun DigitalTwinScreen(store: DigitalTwinStore, onClose: () -> Unit) {
             }
             DnaPage.PERSONALITY -> {
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 15.dp, top = 15.dp, end = 15.dp, bottom = 36.dp)) {
-                    item { TwinSection("شخصیت و خودشناسی", "ارزیابی آفلاین و نمودار ویژگی‌های شخصیتی", Icons.Default.Psychology, largeTitle = true) { PersonalityAssessmentSection() } }
+                    item { TwinSection("شخصیت و خودشناسی", "ارزیابی آفلاین و نمودار ویژگی‌های شخصیتی", Icons.Default.Psychology, compactTitle = true) { PersonalityAssessmentSection() } }
                 }
             }
             DnaPage.BEHAVIOR -> {
@@ -580,14 +580,14 @@ private fun TwinMetric(title: String, value: String, modifier: Modifier) {
 }
 
 @Composable
-private fun TwinSection(title: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector, largeTitle: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+private fun TwinSection(title: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector, compactTitle: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     Card(colors = CardDefaults.cardColors(containerColor = TwinCard), shape = RoundedCornerShape(21.dp)) {
         Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(icon, null, tint = TwinGold)
                 Spacer(Modifier.width(8.dp))
                 Column {
-                    Text(title, color = Color.White, fontWeight = FontWeight.Bold, style = if (largeTitle) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium)
+                    Text(title, color = Color.White, fontWeight = if (compactTitle) FontWeight.SemiBold else FontWeight.Bold, fontSize = if (compactTitle) 14.sp else MaterialTheme.typography.titleMedium.fontSize, lineHeight = if (compactTitle) 18.sp else MaterialTheme.typography.titleMedium.lineHeight)
                     Text(subtitle, color = TwinMuted, style = MaterialTheme.typography.labelSmall)
                 }
             }
