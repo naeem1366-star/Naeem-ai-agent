@@ -263,11 +263,15 @@ fun MarketsDashboard(onClose: () -> Unit) {
                 val parsed = parsePayload(result)
                 val publicQuotes = withContext(Dispatchers.IO) { fetchPublicMarketQuotes() }
                 quotes = (parsed + publicQuotes).distinctBy { it.id }
+                if (selectedAsset == null) selectedAsset = quotes.firstOrNull { it.family == "crypto" && it.id.uppercase().endsWith("USDT") }
                 updatedAt = JSONObject(result).optString("generated_utc")
                 prefs.edit().putString("payload", result).apply()
             } catch (e: Exception) {
                 val publicOnly = withContext(Dispatchers.IO) { runCatching { fetchPublicMarketQuotes() }.getOrDefault(emptyList()) }
-                if (publicOnly.isNotEmpty()) quotes = publicOnly
+                if (publicOnly.isNotEmpty()) {
+                    quotes = publicOnly
+                    if (selectedAsset == null) selectedAsset = publicOnly.firstOrNull { it.family == "crypto" && it.id.uppercase().endsWith("USDT") }
+                }
                 error = e.message ?: "دریافت قیمت‌ها ناموفق بود."
                 if (quotes.isEmpty()) {
                     val cached = prefs.getString("payload", null)
