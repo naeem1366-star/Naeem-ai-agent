@@ -332,16 +332,11 @@ Deno.serve(async (request: Request) => {
       const gapgpt = providers.find((provider) => provider.name === "GapGPT");
       const netarz = providers.find((provider) => provider.name === "NetArz");
       return reply({
-        chat: [
-          { id: "gemini", configured: !!gemini, role: "primary" },
-          { id: "groq", configured: !!groq, role: "fallback_1" },
-          { id: "gapgpt", configured: !!gapgpt, role: "fallback_2" },
-          { id: "netarz", configured: !!netarz, role: "fallback_3" },
-        ],
-        image: { primary: "NetArz", fallback: null, configured: !!netarz },
-        vision: { primary: "NetArz", fallbacks: [], configured: !!netarz },
-        speech: { primary: "GapGPT", fallback: "NetArz", configured: !!netarz || !!gapgpt },
-        webSearch: { configured: !!Deno.env.get("EMA_SEARCH_API_KEY"), provider: Deno.env.get("EMA_SEARCH_PROVIDER") || "brave" },
+        chat: { configured: !!(gemini || groq || gapgpt || netarz) },
+        image: { configured: !!netarz },
+        vision: { configured: !!netarz },
+        speech: { configured: !!(netarz || gapgpt) },
+        webSearch: { configured: !!Deno.env.get("EMA_SEARCH_API_KEY") },
         memory: { available: true, storage: "account_scoped" },
       });
     }
@@ -523,8 +518,8 @@ Deno.serve(async (request: Request) => {
           code === "ACCOUNT_NOT_ACTIVE" ? 403 : 503;
         return reply({ error: { code, message: code === "PAID_ACCESS_REQUIRED" ? "برای شناسایی محصول باید کیف پولت را شارژ کنی." :
           code === "INSUFFICIENT_AI_CREDIT" ? "اعتبار کافی برای شناسایی محصول وجود ندارد." :
-          code === "NETARZ_VISION_MODEL_UNAVAILABLE" ? "در فهرست زنده NetArz مدل دارای قابلیت بینایی پیدا نشد." :
-          "سرویس تشخیص تصویر یا قیمت زنده NetArz در دسترس نیست." } }, status);
+          code === "NETARZ_VISION_MODEL_UNAVAILABLE" ? "مدل مناسب برای تحلیل تصویر در دسترس نیست." :
+          "سرویس تحلیل تصویر یا قیمت آن موقتاً در دسترس نیست." } }, status);
       }
     }
 
@@ -617,9 +612,9 @@ Deno.serve(async (request: Request) => {
           code === "ACCOUNT_NOT_ACTIVE" ? 403 : 503;
         return reply({ error: { code, message: code === "PAID_ACCESS_REQUIRED" ? "برای ساخت تصویر باید کیف پولت را شارژ کنی." :
           code === "INSUFFICIENT_AI_CREDIT" ? "اعتبار کافی برای ساخت تصویر وجود ندارد." :
-          code === "NETARZ_IMAGE_MODEL_UNAVAILABLE" ? "مدل تصویر فعالی در فهرست NetArz پیدا نشد." :
-          code === "NETARZ_IMAGE_PRICE_MISSING" ? "قیمت زنده مدل تصویر از NetArz دریافت نشد؛ برای جلوگیری از هزینه اشتباه، درخواست متوقف شد." :
-          "ساخت تصویر با NetArz یا دریافت قیمت زنده ناموفق بود." } }, status);
+          code === "NETARZ_IMAGE_MODEL_UNAVAILABLE" ? "مدل فعالی برای ساخت تصویر پیدا نشد." :
+          code === "NETARZ_IMAGE_PRICE_MISSING" ? "قیمت زنده مدل تصویر دریافت نشد؛ برای جلوگیری از هزینه اشتباه، درخواست متوقف شد." :
+          "ساخت تصویر یا دریافت قیمت زنده ناموفق بود." } }, status);
       }
     }
 
