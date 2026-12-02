@@ -724,6 +724,7 @@ Deno.serve(async (request: Request) => {
       if (!Array.isArray(profiles) || profiles.length === 0 || profiles[0].status !== "active") {
         throw new Error("ACCOUNT_NOT_ACTIVE");
       }
+      const liveRate = await getLiveUsdToToman();
       const [admins, wallets, subscriptions, settings] = await Promise.all([
         serviceFetch(`ema_admin_users?select=user_id&user_id=eq.${userId}&limit=1`),
         serviceFetch(`ema_credit_wallets?select=balance_credits&user_id=eq.${userId}&limit=1`),
@@ -734,7 +735,7 @@ Deno.serve(async (request: Request) => {
       const hasSubscription = Array.isArray(subscriptions) && subscriptions.length > 0;
       const walletBalance = Number(wallets?.[0]?.balance_credits || 0);
       const billing = settings?.[0] || {};
-      const rate = Number(billing.usd_to_toman || 0);
+      const rate = liveRate > 0 ? liveRate : Number(billing.usd_to_toman || 0);
       const markup = Math.max(0, Number(billing.markup_bps || 0));
       const creditsPerToman = Number(billing.credits_per_toman || 0);
       const billingReady = billing.ai_billing_enabled === true && rate > 0 && creditsPerToman > 0;
