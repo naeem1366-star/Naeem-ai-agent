@@ -26,6 +26,8 @@ import kotlinx.coroutines.withContext
 import java.text.NumberFormat
 import java.util.Locale
 import java.util.UUID
+import org.json.JSONObject
+import org.json.JSONArray
 
 @Composable
 fun BillingScreen(accessToken:String,gatewayUrl:String,isEnglish:Boolean,onClose:()->Unit) {
@@ -33,6 +35,7 @@ fun BillingScreen(accessToken:String,gatewayUrl:String,isEnglish:Boolean,onClose
     val scope= rememberCoroutineScope()
     val context=LocalContext.current
     var snapshot by remember { mutableStateOf<BillingSnapshot?>(null) }
+    var liveImagePricing by remember { mutableStateOf<JSONObject?>(null) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf("") }
     var topupAmount by remember { mutableStateOf("500000") }
@@ -70,7 +73,10 @@ fun BillingScreen(accessToken:String,gatewayUrl:String,isEnglish:Boolean,onClose
     fun refresh() {
         scope.launch {
             loading=true; error=""
-            try { snapshot=client.load(accessToken) }
+            try {
+                snapshot=client.load(accessToken)
+                liveImagePricing=runCatching { client.liveModelPrices(accessToken,"image") }.getOrNull()
+            }
             catch(e:Exception) { error=e.message ?: if(isEnglish) "Could not load wallet." else "بارگذاری کیف پول ناموفق بود." }
             finally { loading=false }
         }
@@ -125,6 +131,31 @@ fun BillingScreen(accessToken:String,gatewayUrl:String,isEnglish:Boolean,onClose
                     Column(Modifier.fillMaxWidth().padding(14.dp),horizontalAlignment=Alignment.End,verticalArrangement=Arrangement.spacedBy(5.dp)) {
                         Text(if(isEnglish) "Your credits are finished" else "کردیت شما تمام شده است",color=Color(0xFFFFC4B8),fontWeight=FontWeight.Bold)
                         Text(if(isEnglish) "Buy credits to continue using paid AI features." else "برای ادامه استفاده از قابلیت‌های پولی هوش مصنوعی، کیف پول را با خرید کردیت شارژ کن.",color=Color.White,textAlign=TextAlign.End)
+                    }
+                }
+            }
+            liveImagePricing?.let { pricing ->
+                val models=pricing.optJSONArray("models") ?: JSONArray()
+                val rate=pricing.optDouble("exchange_rate_toman_per_usd",0.0).toLong()
+                val margin=pricing.optInt("markup_bps",5000)/100
+                Card(colors=CardDefaults.cardColors(containerColor=panel),shape=RoundedCornerShape(18.dp),border=BorderStroke(1.dp,Color(0xFF4E806F))) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp),horizontalAlignment=Alignment.End,verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                        Text(if(isEnglish) "Live NetArz pricing" else "قیمت‌گذاری زنده نت‌ارز",color=Color(0xFF9BE7C4),fontWeight=FontWeight.Bold)
+                        Text((if(isEnglish) "USD rate: " else "نرخ روز دلار: ")+money(rate),color=Color.White,style=MaterialTheme.typography.bodySmall)
+                        Text((if(isEnglish) "EMA margin: " else "سهم ایما: ")+margin.toString()+"٪",color=accent,style=MaterialTheme.typography.bodySmall)
+                        Text(if(isEnglish) "Image model prices refresh from NetArz automatically. The wallet is charged at provider cost × 1.5." else "قیمت مدل‌های تصویر خودکار از نت‌ارز خوانده می‌شود؛ مبلغ مصرف از کیف پول برابر هزینه واقعی سرویس × ۱٫۵ است.",color=Color.LightGray,style=MaterialTheme.typography.bodySmall,textAlign=TextAlign.End)
+                        for(i in 0 until minOf(models.length(),4)) {
+                            val item=models.optJSONObject(i) ?: continue
+                            Text(item.optString("id"),color=Color.White,fontWeight=FontWeight.SemiBold,style=MaterialTheme.typography.bodySmall)
+                            val retail=item.optJSONObject("customer_pricing_toman")
+                            if(retail!=null) {
+                                val labels=retail.keys().asSequence().take(3).map { key ->
+                                    val value=retail.opt(key)
+                                    if(value is Number) key+": "+money(value.toLong()) else key
+                                }.toList()
+                                if(labels.isNotEmpty()) Text(labels.joinToString(" · "),color=Color.LightGray,style=MaterialTheme.typography.labelSmall,textAlign=TextAlign.End)
+                            }
+                        }
                     }
                 }
             }
