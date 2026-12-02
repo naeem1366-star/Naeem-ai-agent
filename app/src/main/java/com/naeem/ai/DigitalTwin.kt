@@ -352,7 +352,7 @@ fun DigitalTwinScreen(store: DigitalTwinStore, onClose: () -> Unit) {
                                     colors = ButtonDefaults.buttonColors(containerColor = TwinMint, contentColor = TwinBg)
                                 ) { Text("شروع / ادامه", fontWeight = FontWeight.Bold) }
                             }
-                            PersonalityHomeMiniCard()
+                            DnaCompactRadarOverview(pulseEntries)
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -675,4 +675,136 @@ private fun TwinInput(label: String, value: String, onChange: (String) -> Unit, 
     OutlinedTextField(value, onChange, modifier = modifier.fillMaxWidth(), label = { Text(label) },
         shape = RoundedCornerShape(14.dp), singleLine = true,
         colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = TwinGold, unfocusedBorderColor = Color(0xFF454954)))
+}
+
+
+@Composable
+private fun DnaCompactRadarOverview(pulseEntries: List<DailyPulseEntry>) {
+    val context = LocalContext.current
+    val results = SelfKnowledgeStore(context).all()
+    val bigFive = results["big5"]?.scores?.takeIf { it.size >= 5 }
+    val emotion = results["emotion"]?.scores?.firstOrNull()
+    val esteem = results["esteem"]?.scores?.firstOrNull()
+    val control = results["control"]?.scores?.firstOrNull()
+    val mental = if (bigFive != null && emotion != null && esteem != null && control != null) {
+        listOf((100 - bigFive[3]), emotion, (100 - esteem), (100 - control), bigFive[0]).map { it.coerceIn(0, 100) / 100f }
+    } else null
+
+    val activitySources: List<List<Float>> = listOf(
+        pulseEntries.mapNotNull { it.exercise?.toFloat() },
+        pulseEntries.mapNotNull { it.mealRhythm?.toFloat() },
+        pulseEntries.mapNotNull { it.workHours?.let { hours -> hours.coerceIn(0f, 12f) / 12f * 5f } },
+        pulseEntries.mapNotNull { it.outdoors?.toFloat() },
+        pulseEntries.mapNotNull { it.social?.toFloat() },
+        pulseEntries.mapNotNull { it.rest?.toFloat() }
+    )
+    val activityScores = activitySources.map { values ->
+        values.takeIf { it.isNotEmpty() }?.average()?.toFloat()?.div(5f)?.coerceIn(0f, 1f)
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("سه نمای سریع از DNA تو", color = TwinMuted, style = MaterialTheme.typography.labelSmall)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            DnaMiniRadarCard(
+                title = "شخصیت",
+                values = bigFive?.map { it.coerceIn(0, 100) / 100f },
+                axisCount = 5,
+                accent = Color(0xFFB69CFF),
+                caption = if (bigFive == null) "پس از آزمون شخصیت" else "۵ بُعد آزمون شخصیت",
+                modifier = Modifier.weight(1f)
+            )
+            DnaMiniRadarCard(
+                title = "تعادل روان",
+                values = mental,
+                axisCount = 5,
+                accent = Color(0xFF65D7C2),
+                caption = if (mental == null) "با تکمیل ۴ آزمون" else "هیجان، عزت‌نفس و خودکنترلی",
+                modifier = Modifier.weight(1f)
+            )
+            DnaMiniRadarCard(
+                title = "سبک زندگی",
+                values = activityScores,
+                axisCount = 6,
+                accent = Color(0xFFFFC77A),
+                caption = if (activityScores.count { it != null } < 3) "با ثبت نبض روزانه" else "بر پایه ثبت‌های واقعی",
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
+
+@Composable
+private fun DnaMiniRadarCard(
+    title: String,
+    values: List<Float?>?,
+    axisCount: Int,
+    accent: Color,
+    caption: String,
+    modifier: Modifier = Modifier
+) {
+    Card(
+        modifier = modifier.heightIn(min = 142.dp),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF171D27)),
+        shape = RoundedCornerShape(15.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, accent.copy(alpha = 0.34f))
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 5.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            Text(title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 10.sp, maxLines = 1)
+            Canvas(Modifier.fillMaxWidth().height(78.dp)) {
+                val center = Offset(size.width / 2f, size.height / 2f)
+                val radius = size.minDimension * 0.39f
+                for (ring in 1..4) {
+                    val r = radius * ring / 4f
+                    val grid = (0 until axisCount).map { index ->
+                        val angle = -Math.PI / 2.0 + index * 2.0 * Math.PI / axisCount
+                        Offset(center.x + kotlin.math.cos(angle).toFloat() * r, center.y + kotlin.math.sin(angle).toFloat() * r)
+                    }
+                    val gridPath = Path().apply {
+                        moveTo(grid.first().x, grid.first().y)
+                        grid.drop(1).forEach { lineTo(it.x, it.y) }
+                        close()
+                    }
+                    drawPath(gridPath, Color.White.copy(alpha = if (ring == 4) 0.20f else 0.09f),
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(0.8.dp.toPx()))
+                }
+                for (index in 0 until axisCount) {
+                    val angle = -Math.PI / 2.0 + index * 2.0 * Math.PI / axisCount
+                    val edge = Offset(center.x + kotlin.math.cos(angle).toFloat() * radius, center.y + kotlin.math.sin(angle).toFloat() * radius)
+                    drawLine(Color.White.copy(alpha = 0.12f), center, edge, 0.8.dp.toPx())
+                }
+                val valid = values.orEmpty().mapIndexedNotNull { index, value ->
+                    value?.let {
+                        val angle = -Math.PI / 2.0 + index * 2.0 * Math.PI / axisCount
+                        index to Offset(center.x + kotlin.math.cos(angle).toFloat() * radius * it.coerceIn(0f, 1f),
+                            center.y + kotlin.math.sin(angle).toFloat() * radius * it.coerceIn(0f, 1f))
+                    }
+                }
+                if (valid.size >= 3) {
+                    val points = valid.map { it.second }
+                    val shadow = Path().apply {
+                        moveTo(points.first().x, points.first().y + 2.5.dp.toPx())
+                        points.drop(1).forEach { lineTo(it.x, it.y + 2.5.dp.toPx()) }
+                        close()
+                    }
+                    drawPath(shadow, Color.Black.copy(alpha = 0.30f))
+                    val polygon = Path().apply {
+                        moveTo(points.first().x, points.first().y)
+                        points.drop(1).forEach { lineTo(it.x, it.y) }
+                        close()
+                    }
+                    drawPath(polygon, Brush.linearGradient(listOf(accent.copy(alpha = 0.42f), accent.copy(alpha = 0.10f))))
+                    drawPath(polygon, accent, style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
+                    points.forEach { point ->
+                        drawCircle(accent.copy(alpha = 0.18f), 5.dp.toPx(), point)
+                        drawCircle(Color.White, 1.8.dp.toPx(), point)
+                    }
+                }
+            }
+            Text(caption, color = TwinMuted, fontSize = 8.sp, lineHeight = 11.sp, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        }
+    }
 }
