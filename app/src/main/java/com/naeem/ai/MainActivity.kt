@@ -1371,7 +1371,7 @@ fun NaeemApp(
     LaunchedEffect(Unit) {
         if (welcomeAudioEnabled && BuildConfig.CHAT_GATEWAY_URL.isNotBlank() && chatAccessToken.isNotBlank()) {
             delay(850)
-            if (!busy && !speechPlaying) playAnswer("به ایما خوش آمدید. خوشحالم که دوباره اینجایی. هر وقت آماده‌ای، از من چیزی بپرس یا با صدای خودت صحبت کن.")
+            if (!busy && !speechPlaying) playAnswer("به ایما خوش آمدید. شما می‌توانید هر مطلبی را در بخش چت ثبت کنید و درباره سلیقه‌ها، علایق و موضوعات مورد علاقه‌تان صحبت کنید. ایما این اطلاعات را به‌صورت خودکار در DNA اختصاصی شما ذخیره می‌کند تا هر روز شما را بهتر بشناسد، بیشتر با شما آشنا شود و گفتگوهای بهتر و شخصی‌تری با هم داشته باشیم.")
         }
     }
 
