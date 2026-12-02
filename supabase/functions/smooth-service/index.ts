@@ -747,7 +747,7 @@ Deno.serve(async (request: Request) => {
       let reserveCredits = 0;
       if (!isAdmin && billingReady && walletBalance > 0) {
         if (!(estimateUsd > 0) || !Number.isFinite(estimateUsd)) throw new Error("MEDIA_MODEL_PRICE_MISSING");
-        reserveToman = Math.max(1, Math.ceil(estimateUsd * rate * (1 + markup / 10000) * 1.5));
+        reserveToman = Math.max(1, Math.ceil(estimateUsd * rate * (1 + markup / 10000)));
         reserveCredits = Math.max(1, Math.ceil(reserveToman * creditsPerToman));
         const reserved = await serviceFetch("rpc/ema_reserve_credits", {
           method: "POST",
@@ -1083,7 +1083,7 @@ Deno.serve(async (request: Request) => {
       const estimatedInputTokens = Math.max(1, Math.ceil(serializedMessages.length / 3) + 64);
       const estimateCredits = (inRate: number, outRate: number) => {
         const usd = ((estimatedInputTokens * inRate) + (maxTokens * outRate)) / 1_000_000;
-        const toman = Math.max(1, Math.ceil(usd * usdToToman * (1 + markupBps / 10000) * 1.5));
+        const toman = Math.max(1, Math.ceil(usd * usdToToman * (1 + markupBps / 10000)));
         return Math.max(1, Math.ceil(toman * creditsPerToman));
       };
       const primaryReserveCredits = walletBillingReady ? estimateCredits(inputRate, outputRate) : 0;
