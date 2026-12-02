@@ -246,7 +246,9 @@ fun DnaInterestActivityOverview(
     val recentJournal = journalEntries.filter { it.timestamp >= thirtyDaysAgo }
     val weekJournal = journalEntries.filter { it.timestamp >= sevenDaysAgo }
     val dateCutoff = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date(thirtyDaysAgo))
+    val weekDateCutoff = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date(sevenDaysAgo))
     val recentPulse = pulseEntries.filter { it.date >= dateCutoff }
+    val weekPulse = pulseEntries.filter { it.date >= weekDateCutoff }
     val normalizedProfile = profileText.lowercase().replace('ي', 'ی').replace('ك', 'ک').replace("‌", "").replace(" ", "")
 
     val interestScores = DnaLifeAxes.map { axis ->
@@ -289,8 +291,9 @@ fun DnaInterestActivityOverview(
         )
         val suggestions = DnaLifeAxes.mapNotNull { axis ->
             val interest = interestScores.first { it.first == axis.label }.second
-            val weekCount = weekJournal.count { axis.journalCategories.contains(it.category) }
-            if (interest >= 35 && weekCount < 2) axis else null
+            val weekJournalCount = weekJournal.count { axis.journalCategories.contains(it.category) }
+            val weekPulseCount = weekPulse.count { hasPulseActivity(axis, it) }
+            if (interest >= 35 && weekJournalCount + weekPulseCount < 2) axis else null
         }.take(3)
         Card(
             colors = CardDefaults.cardColors(containerColor = Color(0xFF202632)),
