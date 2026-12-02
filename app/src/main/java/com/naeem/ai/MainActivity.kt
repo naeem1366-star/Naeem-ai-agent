@@ -1421,7 +1421,7 @@ fun NaeemApp(
     LaunchedEffect(Unit) {
         if (welcomeAudioEnabled && BuildConfig.CHAT_GATEWAY_URL.isNotBlank() && chatAccessToken.isNotBlank()) {
             delay(850)
-            if (!busy && !speechPlaying) playAnswer("خوش اومدی! هر روز با گفتگوهای ما، بیشتر با هم آشنا می‌شیم تا بتونم بهتر کمکت کنم.")
+            if (!busy && !speechPlaying) playAnswer("به ایما خوش اومدی. همین الان در مورد علایقت به من بگو تا بهتر بشناسمت.")
         }
     }
 
