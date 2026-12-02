@@ -165,3 +165,55 @@ fun PersonalityHomeMiniCard(){
   if(scores==null)Text("با تکمیل آزمون‌ها، نمودار شخصیت اینجا نمایش داده می‌شود.",color=muted,fontSize=10.sp)else{PersonalityRadar(scores,true);Text("پنج بُعد شخصیتی بر اساس پاسخ‌های ثبت‌شده",color=muted,fontSize=9.sp)}
  }
 }
+
+
+@Composable
+fun MentalHealthProfileSection() {
+    val context = LocalContext.current
+    val results = remember { SelfKnowledgeStore(context).all() }
+    val big = results["big5"]?.scores
+    val emotion = results["emotion"]?.scores?.firstOrNull()
+    val esteem = results["esteem"]?.scores?.firstOrNull()
+    val control = results["control"]?.scores?.firstOrNull()
+    val complete = big != null && emotion != null && esteem != null && control != null
+
+    Column(
+        Modifier.fillMaxWidth().background(panel, RoundedCornerShape(22.dp))
+            .border(1.dp, Color(0x335CE1E6), RoundedCornerShape(22.dp)).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text("نقشه سلامت روان و تعادل هیجانی", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+        Text(
+            "این نما از پاسخ‌های آزمون‌های فعلی خودشناسی ساخته می‌شود؛ شاخص‌های خودگزارشی‌اند و تشخیص پزشکی یا روان‌پزشکی نیستند.",
+            color = muted, fontSize = 11.sp, lineHeight = 17.sp
+        )
+        if (!complete) {
+            Text(
+                "برای نمایش نمودار، ابتدا هر چهار آزمون بخش «شخصیت و خودشناسی» را تکمیل کن. نتایج قبلی همان‌جا ذخیره می‌شوند.",
+                color = Color(0xFFE9D29A), fontSize = 12.sp, lineHeight = 19.sp
+            )
+            Text("آزمون‌های تکمیل‌شده: ${results.size} از ۴", color = mint, fontSize = 11.sp)
+        } else {
+            val scores = listOf(
+                (100 - big!![3]) to "حساسیت به فشار هیجانی",
+                emotion!! to "آگاهی هیجانی و همدلی",
+                (100 - esteem!!) to "آسیب‌پذیری عزت‌نفس",
+                (100 - control!!) to "دشواری در خودکنترلی",
+                big[0] to "گرایش به تعامل اجتماعی"
+            )
+            Text("نمودار پنج‌محوری", color = mint, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+            PersonalityRadar(scores.map { it.first })
+            scores.forEach { (score, label) -> ScoreLine(label, score) }
+            Text(
+                "بالا بودن هر محور الزاماً خوب یا بد نیست؛ جهت تفسیر هر شاخص با محور دیگر فرق دارد. این نمره‌ها فقط بازتاب پاسخ‌های ثبت‌شده‌اند.",
+                color = muted, fontSize = 10.sp, lineHeight = 16.sp
+            )
+            Divider(color = Color(0x334A7894))
+            Text("چه چیزهایی هنوز سنجیده نشده‌اند؟", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+            Text(
+                "خودشیفتگی، بدگمانی و اعتماد، حساسیت به طرد و سایر الگوهای تخصصی در آزمون‌های فعلی پرسش‌نامه مستقل ندارند؛ بنابراین برایشان عدد یا برچسب نمی‌سازیم. اگر اضافه شوند، باید با پرسش‌های جداگانه، توضیح محدودیت و بدون تشخیص‌گذاری باشند.",
+                color = Color(0xFFB7C7D5), fontSize = 11.sp, lineHeight = 18.sp
+            )
+        }
+    }
+}
