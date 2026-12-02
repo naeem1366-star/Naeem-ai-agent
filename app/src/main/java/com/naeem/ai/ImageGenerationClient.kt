@@ -33,7 +33,7 @@ class ImageGenerationClient {
         require(accessToken.isNotBlank()) { "برای ساخت تصویر وارد حساب شو." }
         require(prompt.isNotBlank()) { "توضیح تصویر را بنویس." }
         val payload = JSONObject()
-            .put("model", model.trim().ifBlank { "gpt-image-1" })
+            .put("model", model.trim().ifBlank { "gpt-image-1-mini" })
             .put("prompt", prompt.trim())
             .put("n", 1)
             .put("size", "1024x1024")
@@ -75,7 +75,7 @@ class ImageGenerationClient {
                 else -> throw IllegalStateException("پاسخ سرویس تصویر فاقد تصویر قابل استفاده است.")
             }
             BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-                ?: throw IllegalStateException("تصویر برگشتی GapGPT قابل نمایش نیست.")
+                ?: throw IllegalStateException("تصویر برگشتی NetArz قابل نمایش نیست.")
         }
     }
 
