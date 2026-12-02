@@ -28,6 +28,7 @@ import kotlinx.coroutines.launch
 fun SupabaseAuthScreen(auth: SupabaseAuthClient, isEnglish: Boolean = false, onAuthenticated: (SupabaseSession) -> Unit, onGuestAccess: () -> Unit = {}) {
     var mode by remember { mutableStateOf("login") }
     var email by remember { mutableStateOf("") }
+    var phone by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
@@ -67,6 +68,11 @@ fun SupabaseAuthScreen(auth: SupabaseAuthClient, isEnglish: Boolean = false, onA
             OutlinedTextField(value = email, onValueChange = { email = it; message = "" }, modifier = Modifier.fillMaxWidth(),
                 singleLine = true, label = { Text(if (isEnglish) "Email" else "ایمیل") }, placeholder = { Text("name@example.com") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email), shape = RoundedCornerShape(16.dp), colors = authFieldColors)
+            if (isSignup) OutlinedTextField(value = phone, onValueChange = { phone = it.filter { ch -> ch.isDigit() || ch == '+' || ch == ' ' || ch == '-' }; message = "" },
+                modifier = Modifier.fillMaxWidth(), singleLine = true,
+                label = { Text(if (isEnglish) "Mobile number" else "شماره موبایل") },
+                placeholder = { Text(if (isEnglish) "+98912..." else "مثلاً ۰۹۱۲۱۲۳۴۵۶۷") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), shape = RoundedCornerShape(16.dp), colors = authFieldColors)
             if (!isRecovery) OutlinedTextField(value = password, onValueChange = { password = it; message = "" },
                 modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text(if (isEnglish) "Password" else "رمز عبور") },
                 visualTransformation = PasswordVisualTransformation(), shape = RoundedCornerShape(16.dp), colors = authFieldColors)
@@ -87,13 +93,14 @@ fun SupabaseAuthScreen(auth: SupabaseAuthClient, isEnglish: Boolean = false, onA
                             finally { busy = false }
                         }
                     }
+                    isSignup && phone.filter { it.isDigit() }.length < 8 -> { message = if (isEnglish) "Enter a valid mobile number." else "شماره موبایل معتبر وارد کن."; isError = true }
                     isSignup && password.length < 8 -> { message = if (isEnglish) "Password must be at least 8 characters." else "رمز عبور باید حداقل ۸ نویسه داشته باشد."; isError = true }
                     isSignup && password != confirmPassword -> { message = if (isEnglish) "Passwords do not match." else "تکرار رمز عبور با رمز اصلی یکسان نیست."; isError = true }
                     else -> {
                         busy = true
                         scope.launch {
                             try {
-                                val result = if (isSignup) auth.signUp(cleanEmail, password) else auth.signIn(cleanEmail, password)
+                                val result = if (isSignup) auth.signUp(cleanEmail, password, phone.trim()) else auth.signIn(cleanEmail, password)
                                 if (result.session != null) onAuthenticated(result.session)
                                 else {
                                     mode = "login"; password = ""; confirmPassword = ""
