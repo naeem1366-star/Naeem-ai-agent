@@ -500,7 +500,7 @@ Deno.serve(async (request: Request) => {
           if (reservationId) await serviceFetch("rpc/ema_release_credits", {
             method: "POST", body: JSON.stringify({ p_reservation_id: reservationId, p_reason: `netarz_vision_http_${upstream.status}` }),
           });
-          return reply({ error: { code: "VISION_PROVIDER_ERROR", message: "تشخیص تصویر با NetArz ناموفق بود (HTTP " + upstream.status + ")." } }, 502);
+          return reply({ error: { code: "IMAGE_ANALYSIS_FAILED", message: "تحلیل تصویر ناموفق بود (HTTP " + upstream.status + ")." } }, 502);
         }
         const data: any = JSON.parse(raw);
         const identification = data?.choices?.[0]?.message?.content;
@@ -577,7 +577,7 @@ Deno.serve(async (request: Request) => {
             method: "POST", body: JSON.stringify({ p_reservation_id: reservationId, p_reason: `netarz_image_http_${upstream.status}` }),
           });
           console.error("EMA NetArz image generation rejected", { status: upstream.status, detail: raw.slice(0, 180) });
-          return reply({ error: { code: "NETARZ_IMAGE_ERROR", message: "ساخت تصویر با NetArz ناموفق بود (HTTP " + upstream.status + ")." } }, 502);
+          return reply({ error: { code: "IMAGE_GENERATION_FAILED", message: "ساخت تصویر ناموفق بود (HTTP " + upstream.status + ")." } }, 502);
         }
         const data: any = JSON.parse(raw);
         if (!Array.isArray(data?.data) || !data.data.length) throw new Error("NETARZ_IMAGE_EMPTY_RESULT");
@@ -631,7 +631,7 @@ Deno.serve(async (request: Request) => {
       }
       const providers = aiProviderConfigs();
       const available = providers.filter((provider) => provider.speechModel);
-      if (!available.length) return reply({ error: { code: "FREE_SPEECH_NOT_CONFIGURED", message: "اتصال NetArz و مسیر پشتیبان گفتار تنظیم نشده است." } }, 503);
+      if (!available.length) return reply({ error: { code: "FREE_SPEECH_NOT_CONFIGURED", message: "سرویس تبدیل متن به گفتار هنوز پیکربندی نشده است." } }, 503);
       const result = await requestAiWithFallback("/audio/speech", available, (provider) => ({
         model: provider.name === "GapGPT"
           ? (Deno.env.get("CHAT_SECONDARY_TTS_MODEL") || String(body?.model || provider.speechModel))
@@ -643,7 +643,7 @@ Deno.serve(async (request: Request) => {
       }), 120000);
       if (!result.response) {
         console.error("EMA free speech providers unavailable", { reason: result.error });
-        return reply({ error: { code: "FREE_SPEECH_PROVIDER_UNAVAILABLE", message: "تبدیل متن به گفتار با NetArz و مسیر پشتیبان موقتاً در دسترس نیست." } }, 503);
+        return reply({ error: { code: "FREE_SPEECH_PROVIDER_UNAVAILABLE", message: "تبدیل متن به گفتار موقتاً در دسترس نیست." } }, 503);
       }
       if (!result.response.ok) {
         const detail = result.raw.slice(0, 180);
@@ -814,18 +814,25 @@ Deno.serve(async (request: Request) => {
     if (request.method === "GET" && route === "/v1/media/models") {
       const type = url.searchParams.get("type");
       if (type !== "chat" && type !== "image" && type !== "video" && type !== "music") return reply({ error: { code: "INVALID_MEDIA_TYPE", message: "نوع فهرست مدل معتبر نیست." } }, 400);
-      try { return reply(await getMediaCatalog(type)); }
+      try {
+        const catalog = await getMediaCatalog(type);
+        const publicCatalog = { ...catalog };
+        delete publicCatalog.provider;
+        delete publicCatalog.provider_name;
+        delete publicCatalog.vendor;
+        return reply(publicCatalog);
+      }
       catch (error) {
         const detail = error instanceof Error ? error.message : "unknown";
         const upstreamStatus = detail.match(/NETARZ_MODEL_CATALOG_HTTP_(\\d{3})/)?.[1] || "";
         console.error("EMA NetArz media catalog failed", detail.slice(0, 320));
         return reply({
           error: {
-            code: "NETARZ_MODEL_CATALOG_FAILED",
+            code: "MEDIA_MODEL_CATALOG_FAILED",
             upstream_status: upstreamStatus ? Number(upstreamStatus) : null,
             message: upstreamStatus
-              ? "فهرست مدل‌های NetArz پاسخ HTTP " + upstreamStatus + " داد؛ کلید و نشانی اختصاصی NetArz را بررسی کن."
-              : "دریافت فهرست مدل‌های NetArz ناموفق بود؛ اتصال سرور یا پاسخ JSON را بررسی کن.",
+              ? "دریافت فهرست مدل‌ها با خطای HTTP " + upstreamStatus + " روبه‌رو شد؛ تنظیمات اتصال سرور را بررسی کن."
+              : "دریافت فهرست مدل‌ها ناموفق بود؛ اتصال سرور یا پاسخ دریافتی را بررسی کن.",
           },
         }, 502);
       }
@@ -842,13 +849,13 @@ Deno.serve(async (request: Request) => {
       try {
         const catalog = await getMediaCatalog("music");
         const item = (catalog?.data || []).find((entry: any) => entry?.id === model);
-        if (!item) return reply({ error: { code: "MEDIA_MODEL_NOT_ALLOWED", message: "مدل موسیقی در فهرست فعال NetArz نیست." } }, 400);
+        if (!item) return reply({ error: { code: "MEDIA_MODEL_NOT_ALLOWED", message: "مدل انتخاب‌شده برای تولید موسیقی در دسترس نیست." } }, 400);
         const pricing = item?.pricing || {};
         const seconds = Number(body?.seconds || 0);
         const perRequest = Number(pricing.per_request || 0);
         const perMinute = Number(pricing.per_minute || 0);
         const estimateUsd = perRequest + (perMinute > 0 && seconds > 0 ? perMinute * seconds / 60 : 0);
-        if (!(estimateUsd > 0)) return reply({ error: { code: "MEDIA_MODEL_PRICE_MISSING", message: "قیمت این مدل موسیقی از فهرست NetArz دریافت نشد؛ تولید متوقف شد." } }, 503);
+        if (!(estimateUsd > 0)) return reply({ error: { code: "MEDIA_MODEL_PRICE_MISSING", message: "قیمت این مدل موسیقی دریافت نشد؛ برای جلوگیری از محاسبه اشتباه، تولید متوقف شد." } }, 503);
         const access = await getMediaAccess("ai_music", model, estimateUsd);
         reservationId = access.reservationId;
         const payload: Record<string, unknown> = { model, prompt };
@@ -864,7 +871,7 @@ Deno.serve(async (request: Request) => {
           if (reservationId) await serviceFetch("rpc/ema_release_credits", {
             method: "POST", body: JSON.stringify({ p_reservation_id: reservationId, p_reason: `netarz_music_http_${upstream.status}` }),
           });
-          return reply({ error: { code: "NETARZ_MUSIC_ERROR", message: `ساخت موسیقی با NetArz ناموفق بود (HTTP ${upstream.status}).` } }, 502);
+          return reply({ error: { code: "NETARZ_MUSIC_ERROR", message: `ساخت موسیقی ناموفق بود (HTTP ${upstream.status}).` } }, 502);
         }
         let result: any;
         try { result = JSON.parse(raw); } catch { throw new Error("NETARZ_INVALID_MUSIC_RESPONSE"); }
@@ -902,13 +909,13 @@ Deno.serve(async (request: Request) => {
       try {
         const catalog = await getMediaCatalog("video");
         const item = (catalog?.data || []).find((entry: any) => entry?.id === model);
-        if (!item) return reply({ error: { code: "MEDIA_MODEL_NOT_ALLOWED", message: "مدل ویدیو در فهرست فعال NetArz نیست." } }, 400);
+        if (!item) return reply({ error: { code: "MEDIA_MODEL_NOT_ALLOWED", message: "مدل انتخاب‌شده برای تولید ویدیو در دسترس نیست." } }, 400);
         const pricing = item?.pricing || {};
         const caps = item?.capabilities || {};
         const multiplier = Number(caps.size_multipliers?.[size] || 1);
         const perSecond = Number(pricing.per_second || 0);
         const estimateUsd = perSecond * seconds * multiplier;
-        if (!(estimateUsd > 0)) return reply({ error: { code: "MEDIA_MODEL_PRICE_MISSING", message: "قیمت این مدل ویدیو از فهرست NetArz دریافت نشد؛ تولید متوقف شد." } }, 503);
+        if (!(estimateUsd > 0)) return reply({ error: { code: "MEDIA_MODEL_PRICE_MISSING", message: "قیمت این مدل ویدیو دریافت نشد؛ برای جلوگیری از محاسبه اشتباه، تولید متوقف شد." } }, 503);
         const access = await getMediaAccess("professional_video", model, estimateUsd);
         reservationId = access.reservationId;
         const payload: Record<string, unknown> = { model, prompt, seconds: String(seconds), size };
@@ -969,14 +976,14 @@ Deno.serve(async (request: Request) => {
         const contentResponse = await mediaProviderFetch(`/videos/${providerJobId}/content`, {
           method: "GET", headers: { Accept: "video/mp4, application/octet-stream, */*" },
         });
-        if (!contentResponse.ok) return reply({ error: { code: "NETARZ_VIDEO_DOWNLOAD_FAILED", message: "دریافت فایل ویدیوی نهایی ناموفق بود." } }, 502);
+        if (!contentResponse.ok) return reply({ error: { code: "VIDEO_DOWNLOAD_FAILED", message: "دریافت فایل ویدیوی نهایی ناموفق بود." } }, 502);
         return new Response(contentResponse.body, {
           status: 200, headers: { ...corsHeaders, "Content-Type": contentResponse.headers.get("Content-Type") || "video/mp4", "Cache-Control": "no-store" },
         });
       }
       const statusResponse = await mediaProviderFetch(`/videos/${providerJobId}`, { method: "GET" });
       const raw = await statusResponse.text();
-      if (!statusResponse.ok) return reply({ error: { code: "NETARZ_VIDEO_STATUS_FAILED", message: "دریافت وضعیت ویدیو از NetArz ناموفق بود." } }, 502);
+      if (!statusResponse.ok) return reply({ error: { code: "VIDEO_STATUS_FAILED", message: "دریافت وضعیت ویدیو ناموفق بود." } }, 502);
       const job = JSON.parse(raw);
       const status = String(job?.status || "unknown");
       if (!savedJob.settled && (status === "completed" || status === "failed" || status === "cancelled")) {
@@ -1034,7 +1041,7 @@ Deno.serve(async (request: Request) => {
       const model = String(Deno.env.get("CHAT_PRIMARY_MODEL") || body?.model || primary?.model || "gpt-4o-mini").trim();
       const fallbackModel = String(fallback?.model || "").trim();
       if (!primary || !netarzKey || !netarzBase.startsWith("https://")) {
-        return reply({ error: { code: "NETARZ_NOT_CONFIGURED", message: "اتصال امن NetArz به‌عنوان سرویس اصلی روی سرور تنظیم نشده است." } }, 503);
+        return reply({ error: { code: "AI_SERVICE_NOT_CONFIGURED", message: "سرویس هوش مصنوعی ایما هنوز روی سرور پیکربندی نشده است." } }, 503);
       }
 
       const profiles = await serviceFetch(`ema_profiles?select=status&user_id=eq.${userId}&limit=1`);
@@ -1187,7 +1194,7 @@ Deno.serve(async (request: Request) => {
         if (reservationId) await serviceFetch("rpc/ema_release_credits", {
           method: "POST", body: JSON.stringify({ p_reservation_id: reservationId, p_reason: lastFailure }),
         }).catch((error) => console.error("EMA paid AI reservation release failed", error instanceof Error ? error.message : "unknown"));
-        return reply({ error: { code: "PAID_AI_PROVIDERS_UNAVAILABLE", message: "NetArz موقتاً در دسترس نیست و سرویس جایگزین نیز پاسخ نداد؛ کردیت رزروشده آزاد شد." } }, 503);
+        return reply({ error: { code: "PAID_AI_PROVIDERS_UNAVAILABLE", message: "سرویس هوش مصنوعی موقتاً در دسترس نیست؛ اعتبار رزروشده آزاد شد." } }, 503);
       }
 
       const usage = result?.usage || {};
@@ -1322,7 +1329,7 @@ Deno.serve(async (request: Request) => {
             return value;
           };
           return reply({
-            provider: "NetArz",
+            service: "EMA",
             type,
             exchange_rate_toman_per_usd: Math.round(rate * 100) / 100,
             models: (catalog?.data || []).map((item: any) => ({
@@ -1337,7 +1344,7 @@ Deno.serve(async (request: Request) => {
         } catch (error) {
           const detail = error instanceof Error ? error.message : "NETARZ_PRICE_CATALOG_FAILED";
           console.error("EMA live NetArz price catalog failed", detail.slice(0, 240));
-          return reply({ error: { code: "NETARZ_PRICE_CATALOG_FAILED", message: "دریافت قیمت زنده از NetArz ممکن نشد؛ برای جلوگیری از نمایش قیمت اشتباه، بعداً دوباره تلاش کن." } }, 503);
+          return reply({ error: { code: "MODEL_PRICE_CATALOG_FAILED", message: "دریافت قیمت زنده مدل‌ها ممکن نشد؛ برای جلوگیری از نمایش قیمت اشتباه، بعداً دوباره تلاش کن." } }, 503);
         }
       }
 
