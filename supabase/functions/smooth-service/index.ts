@@ -1398,8 +1398,8 @@ Deno.serve(async (request: Request) => {
           const value = Number(body.amountToman);
           const min = Math.max(500000, Number(settings?.[0]?.min_topup_toman || 500000));
           const max = Number(settings?.[0]?.max_topup_toman || 50000000);
-          if (!Number.isSafeInteger(value) || value < min || value > max) {
-            return reply({ error: { code: "INVALID_TOPUP_AMOUNT", message: "مبلغ شارژ خارج از محدوده مجاز است." } }, 400);
+          if (!Number.isSafeInteger(value) || ![500000, 1000000].includes(value) || value < min || value > max) {
+            return reply({ error: { code: "INVALID_TOPUP_AMOUNT", message: "فقط مبالغ ۵۰۰ هزار تومان یا یک میلیون تومان برای شارژ کیف پول مجاز است." } }, 400);
           }
           amount = value;
         } else {
