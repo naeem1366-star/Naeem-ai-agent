@@ -427,7 +427,7 @@ private fun MusicCreationPanel(modifier:Modifier=Modifier,gatewayUrl:String,acce
         if(accessToken.isNotBlank()){
             modelsLoading=true
             runCatching{api.musicModels()}.onSuccess{found->if(found.isNotEmpty()){models=found;if(model !in found)model=found.first()}}
-                .onFailure{status=it.message?: "فهرست مدل‌های NetArz دریافت نشد."}
+                .onFailure{status=it.message?: "فهرست مدل‌های موسیقی دریافت نشد."}
             modelsLoading=false
         }
     }
@@ -441,7 +441,7 @@ private fun MusicCreationPanel(modifier:Modifier=Modifier,gatewayUrl:String,acce
                     Text("استودیوی ساخت موسیقی هوش مصنوعی",color=Color.White,fontWeight=FontWeight.Bold)
                 }
                 Text("ساخت موسیقی و جلوه صوتی با API پولی نت‌ارز؛ مستقل از ویدیوساز رایگان.",color=Color(0xFFB9C2CE),style=MaterialTheme.typography.bodySmall)
-                Text(if(accessToken.isBlank())"برای ساخت موسیقی وارد حساب شو؛ کلید سرویس روی سرور نگهداری می‌شود." else "اتصال امن NetArz از طریق درگاه ایما فعال است.",color=if(accessToken.isBlank())Color(0xFFFFB4A9) else Color(0xFFB9E5C9),style=MaterialTheme.typography.labelSmall)
+                Text(if(accessToken.isBlank())"برای ساخت موسیقی وارد حساب شو؛ کلید سرویس روی سرور نگهداری می‌شود." else "اتصال امن سرویس موسیقی از طریق درگاه ایما فعال است.",color=if(accessToken.isBlank())Color(0xFFFFB4A9) else Color(0xFFB9E5C9),style=MaterialTheme.typography.labelSmall)
             }
         }
         if(accessToken.isBlank()) Text("برای ساخت موسیقی ابتدا وارد حساب ایما شو.",color=Color(0xFFFFB4A9),style=MaterialTheme.typography.bodySmall)
