@@ -338,8 +338,8 @@ Deno.serve(async (request: Request) => {
           { id: "gapgpt", configured: !!gapgpt, role: "fallback_2" },
           { id: "netarz", configured: !!netarz, role: "fallback_3" },
         ],
-        image: { primary: "GapGPT", fallback: "NetArz", configured: !!netarz || !!gapgpt },
-        vision: { primary: "Gemini", fallbacks: ["Groq", "GapGPT", "NetArz"], configured: !!gemini || !!groq || !!netarz || !!gapgpt },
+        image: { primary: "NetArz", fallback: null, configured: !!netarz },
+        vision: { primary: "NetArz", fallbacks: [], configured: !!netarz },
         speech: { primary: "GapGPT", fallback: "NetArz", configured: !!netarz || !!gapgpt },
         webSearch: { configured: !!Deno.env.get("EMA_SEARCH_API_KEY"), provider: Deno.env.get("EMA_SEARCH_PROVIDER") || "brave" },
         memory: { available: true, storage: "account_scoped" },
@@ -464,36 +464,67 @@ Deno.serve(async (request: Request) => {
       if (!imageData.startsWith("data:image/") || imageData.length > 5_500_000) {
         return reply({ error: { code: "INVALID_PRODUCT_IMAGE", message: "عکس معتبر نیست یا حجم آن زیاد است." } }, 400);
       }
-      const providers = aiProviderConfigs();
-      const visionPriority = ["GapGPT", "NetArz", "Gemini", "Groq"];
-      const available = providers.filter((provider) => provider.visionModel)
-        .sort((a, b) => visionPriority.indexOf(a.name) - visionPriority.indexOf(b.name));
-      if (!available.length) return reply({ error: { code: "VISION_NOT_CONFIGURED", message: "اتصال NetArz و مسیر پشتیبان تشخیص تصویر تنظیم نشده است." } }, 503);
-      const prompt = "Identify the main commercial product in this photo. Return concise Persian JSON only with keys product_name, brand, model, category, visual_description, search_query, confidence. Do not invent a brand or model; use empty string if uncertain. search_query should be a useful shopping search phrase in Persian and English.";
-      const result = await requestAiWithFallback("/chat/completions", available, (provider) => ({
-        model: provider.visionModel,
-        messages: [{ role: "user", content: [
-          { type: "text", text: prompt },
-          { type: "image_url", image_url: { url: imageData, detail: "high" } },
-        ] }],
-        max_tokens: 500,
-        temperature: 0.1,
-      }), 90000);
-      if (!result.response) {
-        console.error("EMA product vision providers unavailable", { reason: result.error });
-        return reply({ error: { code: "VISION_PROVIDER_UNAVAILABLE", message: "تشخیص تصویر با Gemini و موتورهای پشتیبان موقتاً در دسترس نیست." } }, 503);
+      let reservationId: string | null = null;
+      try {
+        const catalog = await getMediaCatalog("chat");
+        const models = Array.isArray(catalog?.data) ? catalog.data : [];
+        const configuredModel = Deno.env.get("NETARZ_VISION_MODEL") || Deno.env.get("CHAT_PRIMARY_VISION_MODEL") || "gpt-4o-mini";
+        const selected = models.find((item: any) => item?.id === configuredModel && item?.capabilities?.vision === true)
+          || models.find((item: any) => item?.capabilities?.vision === true);
+        if (!selected) throw new Error("NETARZ_VISION_MODEL_UNAVAILABLE");
+        const model = String(selected.id);
+        const pricing = selected.pricing || {};
+        const inputRate = Number(pricing.input_per_million || pricing.text_input_per_million || 0);
+        const outputRate = Number(pricing.output_per_million || 0);
+        if (!(inputRate > 0 || outputRate > 0)) throw new Error("NETARZ_VISION_PRICE_MISSING");
+        const estimateUsd = (5000 * inputRate + 700 * outputRate) / 1_000_000;
+        const access = await getMediaAccess("product_vision", model, estimateUsd);
+        reservationId = access.reservationId;
+        const prompt = "Identify the main commercial product in this photo. Return concise Persian JSON only with keys product_name, brand, model, category, visual_description, search_query, confidence. Do not invent a brand or model; use empty string if uncertain. search_query should be a useful shopping search phrase in Persian and English.";
+        const upstream = await mediaProviderFetch("/chat/completions", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            model,
+            messages: [{ role: "user", content: [
+              { type: "text", text: prompt },
+              { type: "image_url", image_url: { url: imageData, detail: "high" } },
+            ] }],
+            max_tokens: 500,
+            temperature: 0.1,
+          }),
+          signal: AbortSignal.timeout(90000),
+        });
+        const raw = await upstream.text();
+        if (!upstream.ok) {
+          if (reservationId) await serviceFetch("rpc/ema_release_credits", {
+            method: "POST", body: JSON.stringify({ p_reservation_id: reservationId, p_reason: `netarz_vision_http_${upstream.status}` }),
+          });
+          return reply({ error: { code: "VISION_PROVIDER_ERROR", message: "تشخیص تصویر با NetArz ناموفق بود (HTTP " + upstream.status + ")." } }, 502);
+        }
+        const data: any = JSON.parse(raw);
+        const identification = data?.choices?.[0]?.message?.content;
+        if (typeof identification !== "string" || !identification.trim()) throw new Error("VISION_EMPTY_RESULT");
+        const usage = data?.usage || {};
+        const inputTokens = Math.max(0, Number(usage.prompt_tokens || 5000));
+        const outputTokens = Math.max(0, Number(usage.completion_tokens || 500));
+        const actualUsd = Math.max(estimateUsd, (inputTokens * inputRate + outputTokens * outputRate) / 1_000_000);
+        await settleMediaReservation(reservationId, "product_vision", model, actualUsd, access.rate, access.markup,
+          access.isAdmin, access.hasSubscription, { input_tokens: inputTokens, output_tokens: outputTokens }, access.reserveCredits);
+        console.log("EMA product vision completed", { provider: "NetArz", model, user_id: userId });
+        return reply({ identification });
+      } catch (error) {
+        if (reservationId) await serviceFetch("rpc/ema_release_credits", {
+          method: "POST", body: JSON.stringify({ p_reservation_id: reservationId, p_reason: "netarz_vision_failed" }),
+        }).catch(() => null);
+        const code = error instanceof Error ? error.message : "NETARZ_VISION_FAILED";
+        const status = code === "PAID_ACCESS_REQUIRED" || code === "INSUFFICIENT_AI_CREDIT" ? 402 :
+          code === "ACCOUNT_NOT_ACTIVE" ? 403 : 503;
+        return reply({ error: { code, message: code === "PAID_ACCESS_REQUIRED" ? "برای شناسایی محصول باید کیف پولت را شارژ کنی." :
+          code === "INSUFFICIENT_AI_CREDIT" ? "اعتبار کافی برای شناسایی محصول وجود ندارد." :
+          code === "NETARZ_VISION_MODEL_UNAVAILABLE" ? "در فهرست زنده NetArz مدل دارای قابلیت بینایی پیدا نشد." :
+          "سرویس تشخیص تصویر یا قیمت زنده NetArz در دسترس نیست." } }, status);
       }
-      if (!result.response.ok) {
-        console.error("EMA product vision provider rejected request", { provider: result.provider?.name, status: result.response.status, detail: result.raw.slice(0, 160) });
-        return reply({ error: { code: "VISION_PROVIDER_ERROR", message: "تشخیص تصویر ناموفق بود (HTTP " + result.response.status + "). مدل بینایی و اعتبار سرویس را بررسی کن." } }, result.response.status);
-      }
-      const data: any = await result.response.json().catch(() => ({}));
-      const identification = data?.choices?.[0]?.message?.content;
-      if (typeof identification !== "string" || !identification.trim()) {
-        return reply({ error: { code: "VISION_EMPTY_RESULT", message: "مدل نتوانست محصول را تشخیص دهد." } }, 502);
-      }
-      console.log("EMA product vision completed", { provider: result.provider?.name, model: result.provider?.visionModel });
-      return reply({ identification });
     }
 
     if (request.method === "POST" && route === "/v1/images/generations") {
@@ -503,34 +534,92 @@ Deno.serve(async (request: Request) => {
       if (!prompt || prompt.length > 4000 || requestedModel.length > 120) {
         return reply({ error: { code: "INVALID_IMAGE_REQUEST", message: "توضیح تصویر خالی یا بیش از حد طولانی است." } }, 400);
       }
-      const providers = aiProviderConfigs();
-      const imagePriority = ["GapGPT", "NetArz"];
-      const available = providers.filter((provider) => provider.imageModel)
-        .sort((a, b) => imagePriority.indexOf(a.name) - imagePriority.indexOf(b.name));
-      if (!available.length) return reply({ error: { code: "FREE_IMAGE_NOT_CONFIGURED", message: "اتصال NetArz و مسیر پشتیبان ساخت تصویر تنظیم نشده است." } }, 503);
-      const result = await requestAiWithFallback("/images/generations", available, (provider) => {
-        // Each provider receives its own configured image model. A model ID selected for
-        // another provider must never be forwarded to the fallback provider.
-        const model = requestedModel && requestedModel === provider.imageModel
-          ? requestedModel
-          : provider.imageModel || requestedModel;
-        return { model, prompt, n: 1, size: "1024x1024", output_format: "png" };
-      }, 180000);
-      if (!result.response) {
-        console.error("EMA free image providers unavailable", { reason: result.error });
-        return reply({ error: { code: "FREE_IMAGE_PROVIDER_UNAVAILABLE", message: "ساخت تصویر با NetArz و مسیر پشتیبان موقتاً در دسترس نیست." } }, 503);
+      let reservationId: string | null = null;
+      try {
+        const catalog = await getMediaCatalog("image");
+        const models = Array.isArray(catalog?.data) ? catalog.data : [];
+        const preferredModel = Deno.env.get("NETARZ_IMAGE_MODEL") || "gpt-image-1-mini";
+        const selected = models.find((item: any) => item?.id === requestedModel)
+          || models.find((item: any) => item?.id === preferredModel)
+          || models[0];
+        if (!selected) throw new Error("NETARZ_IMAGE_MODEL_UNAVAILABLE");
+        const model = String(selected.id);
+        const capabilities = selected.capabilities || {};
+        const sizes = Array.isArray(capabilities.sizes) ? capabilities.sizes : [];
+        const qualities = Array.isArray(capabilities.qualities) ? capabilities.qualities : [];
+        const size = sizes.includes("1024x1024") ? "1024x1024" : String(sizes[0] || "1024x1024");
+        const quality = qualities.includes("medium") ? "medium" : String(qualities[0] || "low");
+        const pricing = selected.pricing || {};
+        const perImage = pricing.per_image || pricing.image_per_image || {};
+        const nestedPerImage = Number(
+          perImage?.[quality]?.[size] ?? perImage?.[size]?.[quality] ??
+          perImage?.[quality] ?? pricing.per_request ?? 0
+        );
+        const inputRate = Number(pricing.input_per_million || pricing.text_input_per_million || 0);
+        const outputRate = Number(pricing.output_per_million || pricing.image_output_per_million || 0);
+        const imageTokens = quality === "high" ? 4160 : quality === "medium" ? 1056 : 272;
+        const estimateUsd = nestedPerImage > 0
+          ? nestedPerImage
+          : (imageTokens * outputRate + 2000 * inputRate) / 1_000_000;
+        if (!(estimateUsd > 0) || !Number.isFinite(estimateUsd)) throw new Error("NETARZ_IMAGE_PRICE_MISSING");
+        const access = await getMediaAccess("image_generation", model, estimateUsd);
+        reservationId = access.reservationId;
+        const upstream = await mediaProviderFetch("/images/generations", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ model, prompt, n: 1, size, quality }),
+          signal: AbortSignal.timeout(180000),
+        });
+        const raw = await upstream.text();
+        if (!upstream.ok) {
+          if (reservationId) await serviceFetch("rpc/ema_release_credits", {
+            method: "POST", body: JSON.stringify({ p_reservation_id: reservationId, p_reason: `netarz_image_http_${upstream.status}` }),
+          });
+          console.error("EMA NetArz image generation rejected", { status: upstream.status, detail: raw.slice(0, 180) });
+          return reply({ error: { code: "NETARZ_IMAGE_ERROR", message: "ساخت تصویر با NetArz ناموفق بود (HTTP " + upstream.status + ")." } }, 502);
+        }
+        const data: any = JSON.parse(raw);
+        if (!Array.isArray(data?.data) || !data.data.length) throw new Error("NETARZ_IMAGE_EMPTY_RESULT");
+        let actualUsd = Number(data?.usd ?? data?.usage?.cost_usd ?? data?.usage?.usd ?? 0);
+        const requestId = String(data?.id || "");
+        if (!(actualUsd > 0) && requestId) {
+          try {
+            const costResponse = await mediaProviderFetch("/requests/" + encodeURIComponent(requestId), {
+              method: "GET", signal: AbortSignal.timeout(12000),
+            });
+            if (costResponse.ok) {
+              const costPayload = await costResponse.json();
+              const costData = costPayload?.data ?? costPayload;
+              actualUsd = Number(costData?.usd ?? costData?.cost_usd ?? costData?.usage?.cost_usd ?? 0);
+            }
+          } catch { /* use measured usage or the conservative live catalog estimate */ }
+        }
+        if (!(actualUsd > 0)) {
+          const usage = data?.usage || {};
+          const inputTokens = Number(usage.input_tokens || usage.prompt_tokens || 0);
+          const outputTokens = Number(usage.output_tokens || usage.completion_tokens || 0);
+          if (inputTokens + outputTokens > 0) {
+            actualUsd = (inputTokens * inputRate + outputTokens * outputRate) / 1_000_000;
+          }
+        }
+        if (!(actualUsd > 0)) actualUsd = estimateUsd;
+        await settleMediaReservation(reservationId, "image_generation", model, actualUsd, access.rate, access.markup,
+          access.isAdmin, access.hasSubscription, { request_id: requestId || null, quality, size, price_source: "NetArz" }, access.reserveCredits);
+        console.log("EMA image generated", { provider: "NetArz", model, request_id: requestId || null, cost_usd: actualUsd });
+        return reply(data);
+      } catch (error) {
+        if (reservationId) await serviceFetch("rpc/ema_release_credits", {
+          method: "POST", body: JSON.stringify({ p_reservation_id: reservationId, p_reason: "netarz_image_failed" }),
+        }).catch(() => null);
+        const code = error instanceof Error ? error.message : "NETARZ_IMAGE_FAILED";
+        const status = code === "PAID_ACCESS_REQUIRED" || code === "INSUFFICIENT_AI_CREDIT" ? 402 :
+          code === "ACCOUNT_NOT_ACTIVE" ? 403 : 503;
+        return reply({ error: { code, message: code === "PAID_ACCESS_REQUIRED" ? "برای ساخت تصویر باید کیف پولت را شارژ کنی." :
+          code === "INSUFFICIENT_AI_CREDIT" ? "اعتبار کافی برای ساخت تصویر وجود ندارد." :
+          code === "NETARZ_IMAGE_MODEL_UNAVAILABLE" ? "مدل تصویر فعالی در فهرست NetArz پیدا نشد." :
+          code === "NETARZ_IMAGE_PRICE_MISSING" ? "قیمت زنده مدل تصویر از NetArz دریافت نشد؛ برای جلوگیری از هزینه اشتباه، درخواست متوقف شد." :
+          "ساخت تصویر با NetArz یا دریافت قیمت زنده ناموفق بود." } }, status);
       }
-      const raw = result.response.ok ? await result.response.text() : result.raw;
-      if (!result.response.ok) {
-        console.error("EMA free image provider rejected request", { provider: result.provider?.name, status: result.response.status, detail: raw.slice(0, 160) });
-        return reply({ error: { code: "FREE_IMAGE_PROVIDER_ERROR", message: "ساخت تصویر ناموفق بود (HTTP " + result.response.status + "). مدل و اعتبار سرویس را بررسی کن." } }, result.response.status);
-      }
-      let data: any;
-      try { data = JSON.parse(raw); } catch {
-        return reply({ error: { code: "FREE_IMAGE_INVALID_RESPONSE", message: "پاسخ سرویس ساخت تصویر در قالب معتبر نبود." } }, 502);
-      }
-      console.log("EMA free image generated", { provider: result.provider?.name, model: data?.model || requestedModel });
-      return reply(data);
     }
 
     if (request.method === "POST" && route === "/v1/audio/speech") {
@@ -584,6 +673,51 @@ Deno.serve(async (request: Request) => {
         headers: { Authorization: `Bearer ${mediaNetarzKey}`, Accept: "application/json", ...(init.headers || {}) },
         signal: init.signal || AbortSignal.timeout(180000),
       });
+    };
+
+    // Read the current USD/IRT conversion from NetArz itself. Prefer its FX API
+    // when an FX key is configured; otherwise derive the live rate from /me's
+    // USD balance and Toman estimate. The last verified rate is retained on outage.
+    const getLiveUsdToToman = async (): Promise<number> => {
+      const settingsRows = await serviceFetch("ema_billing_settings?select=usd_to_toman&singleton=eq.true&limit=1");
+      const cachedRate = Number(settingsRows?.[0]?.usd_to_toman || 0);
+      let liveRate = 0;
+      const fxKey = Deno.env.get("NETARZ_FX_API_KEY") || "";
+      if (fxKey) {
+        try {
+          const fxResponse = await fetch("https://netarz.ir/api/fx/v1/rates/USD", {
+            headers: { Authorization: `Bearer ${fxKey}`, Accept: "application/json" },
+            signal: AbortSignal.timeout(10000),
+          });
+          if (fxResponse.ok) {
+            const fx = await fxResponse.json();
+            liveRate = Number(fx?.data?.mid || fx?.meta?.usd_irt || 0);
+          }
+        } catch { /* fall through to the AI account's live Toman estimate */ }
+      }
+      if (!(liveRate > 0)) {
+        try {
+          const accountResponse = await mediaProviderFetch("/me", { method: "GET", signal: AbortSignal.timeout(12000) });
+          if (accountResponse.ok) {
+            const payload = await accountResponse.json();
+            const account = payload?.data ?? payload?.account ?? payload;
+            const balance = account?.balance ?? account?.account?.balance ?? {};
+            const usd = Number(balance?.usd || 0);
+            const toman = Number(balance?.toman_estimate || 0);
+            if (usd > 0 && toman > 0) liveRate = toman / usd;
+          }
+        } catch { /* use the last successfully synced rate below */ }
+      }
+      if (liveRate > 0 && Number.isFinite(liveRate)) {
+        await serviceFetch("ema_billing_settings?singleton=eq.true", {
+          method: "PATCH",
+          headers: { Prefer: "return=minimal" },
+          body: JSON.stringify({ usd_to_toman: liveRate, updated_at: new Date().toISOString() }),
+        });
+        return liveRate;
+      }
+      if (cachedRate > 0) return cachedRate;
+      throw new Error("NETARZ_EXCHANGE_RATE_UNAVAILABLE");
     };
     const getMediaAccess = async (feature: string, model: string, estimateUsd: number) => {
       const profiles = await serviceFetch(`ema_profiles?select=status&user_id=eq.${userId}&limit=1`);
@@ -664,7 +798,7 @@ Deno.serve(async (request: Request) => {
         });
       }
     };
-    const getMediaCatalog = async (type: "video" | "music") => {
+    const getMediaCatalog = async (type: "chat" | "image" | "video" | "music") => {
       const response = await mediaProviderFetch(`/models?type=${type}`, { method: "GET" });
       const raw = await response.text();
       if (!response.ok) {
@@ -677,7 +811,7 @@ Deno.serve(async (request: Request) => {
 
     if (request.method === "GET" && route === "/v1/media/models") {
       const type = url.searchParams.get("type");
-      if (type !== "video" && type !== "music") return reply({ error: { code: "INVALID_MEDIA_TYPE", message: "نوع فهرست رسانه معتبر نیست." } }, 400);
+      if (type !== "chat" && type !== "image" && type !== "video" && type !== "music") return reply({ error: { code: "INVALID_MEDIA_TYPE", message: "نوع فهرست مدل معتبر نیست." } }, 400);
       try { return reply(await getMediaCatalog(type)); }
       catch (error) {
         const detail = error instanceof Error ? error.message : "unknown";
