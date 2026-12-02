@@ -212,7 +212,7 @@ fun AdminBillingScreen(client: BillingClient, accessToken: String, isEnglish: Bo
                                         enabled = working.isEmpty(), modifier = Modifier.weight(1f)
                                     ) { Text(if (isEnglish) "Reject" else "رد رسید") }
                                     Button(
-                                        onClick = { review(order.optString("id"), "approve", client, accessToken, scope, { working = it }, { error = it }, { refresh() }) },
+                                        onClick = { review(order.optString("id"), "approve", "", client, accessToken, scope, { working = it }, { error = it }, { refresh() }) },
                                         enabled = working.isEmpty(), modifier = Modifier.weight(1f)
                                     ) { Text(if (working == order.optString("id")) "…" else if (isEnglish) "Approve & credit" else "تأیید و اعمال اعتبار") }
                                 }
@@ -448,6 +448,7 @@ private fun AdminInfoCard(panel: Color, content: @Composable ColumnScope.() -> U
 private fun review(
     orderId: String,
     decision: String,
+    reason: String,
     client: BillingClient,
     accessToken: String,
     scope: kotlinx.coroutines.CoroutineScope,
