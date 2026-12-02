@@ -686,13 +686,13 @@ Deno.serve(async (request: Request) => {
       const fxKey = Deno.env.get("NETARZ_FX_API_KEY") || "";
       if (fxKey) {
         try {
-          const fxResponse = await fetch("https://netarz.ir/api/fx/v1/rates/USD", {
+          const fxResponse = await fetch("https://netarz.ir/api/fx/v1/status", {
             headers: { Authorization: `Bearer ${fxKey}`, Accept: "application/json" },
             signal: AbortSignal.timeout(10000),
           });
           if (fxResponse.ok) {
             const fx = await fxResponse.json();
-            liveRate = Number(fx?.data?.mid || fx?.meta?.usd_irt || 0);
+            liveRate = Number(fx?.data?.usd_irt || fx?.meta?.usd_irt || 0);
           }
         } catch { /* fall through to the AI account's live Toman estimate */ }
       }
