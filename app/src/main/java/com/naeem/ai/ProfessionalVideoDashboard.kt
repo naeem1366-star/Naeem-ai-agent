@@ -274,7 +274,7 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
         AlertDialog(
             onDismissRequest = { confirm = false },
             title = { Text("تأیید تولید") },
-            text = { Text("مدل: ${model.name}\nمدت: $seconds ثانیه\nاندازه: $size\nنسبت: $ratio\n\nهزینه بر اساس قیمت رسمی مدل NetArz محاسبه می‌شود و در صورت استفاده از کیف پول ایما، پیش از شروع رزرو و پس از مشخص‌شدن هزینه نهایی تسویه می‌شود. ادامه می‌دهی؟") },
+            text = { Text("مدل: ${model.name}\nمدت: $seconds ثانیه\nاندازه: $size\nنسبت: $ratio\n\nهزینه بر اساس قیمت زنده مدل محاسبه می‌شود و در صورت استفاده از کیف پول ایما، پیش از شروع رزرو و پس از مشخص‌شدن هزینه نهایی تسویه می‌شود. ادامه می‌دهی؟") },
             confirmButton = {
                 TextButton(onClick = {
                     confirm = false; running = true; progress = 0; error = ""; resultBytes = null; status = "در حال ارسال درخواست…"
