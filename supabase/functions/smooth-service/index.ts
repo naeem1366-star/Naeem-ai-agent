@@ -1325,13 +1325,11 @@ Deno.serve(async (request: Request) => {
             provider: "NetArz",
             type,
             exchange_rate_toman_per_usd: Math.round(rate * 100) / 100,
-            markup_bps: markupBps,
             models: (catalog?.data || []).map((item: any) => ({
               id: item.id,
               name: item.name || item.id,
               description: item.description || "",
               capabilities: item.capabilities || {},
-              provider_pricing_usd: item.pricing || {},
               customer_pricing_toman: retailize(item.pricing || {}),
             })),
             updated_at: new Date().toISOString(),
