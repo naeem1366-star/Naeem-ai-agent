@@ -1,8 +1,10 @@
 package com.naeem.ai
+
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.net.Uri
+import android.util.Base64
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -25,6 +27,8 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
@@ -35,104 +39,311 @@ import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.TimeUnit
 
+private data class ProductPrice(val amount: Double, val currency: String, val label: String)
+private data class ProductOffer(val finding: WebFinding, val price: ProductPrice?)
+
+private fun extractProductPrice(text: String): ProductPrice? {
+    val normalized = text
+        .replace('۰', '0').replace('۱', '1').replace('۲', '2').replace('۳', '3').replace('۴', '4')
+        .replace('۵', '5').replace('۶', '6').replace('۷', '7').replace('۸', '8').replace('۹', '9')
+        .replace('٠', '0').replace('١', '1').replace('٢', '2').replace('٣', '3').replace('٤', '4')
+        .replace('٥', '5').replace('٦', '6').replace('٧', '7').replace('٨', '8').replace('٩', '9')
+    val pattern = Regex(
+        """(?i)([0-9][0-9,٬. ]{1,15})\s*(تومان|تومن|ریال|rial|irr|usd|eur|دلار|\$|€)|(\$|€)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)"""
+    )
+    val match = pattern.find(normalized) ?: return null
+    val currencyRaw = (match.groups[2]?.value ?: match.groups[3]?.value).orEmpty().lowercase()
+    val numberRaw = (match.groups[1]?.value ?: match.groups[4]?.value).orEmpty().trim()
+    val currency = when {
+        currencyRaw.contains("ریال") || currencyRaw == "rial" || currencyRaw == "irr" -> "تومان"
+        currencyRaw.contains("تومان") || currencyRaw.contains("تومن") -> "تومان"
+        currencyRaw == "usd" || currencyRaw == "دلار" || currencyRaw == "$" -> "USD"
+        currencyRaw == "eur" || currencyRaw == "€" -> "EUR"
+        else -> return null
+    }
+    val compact = numberRaw.replace(",", "").replace("٬", "").replace(" ", "")
+    val numericText = if (currency == "تومان") compact.replace(".", "") else compact
+    var amount = numericText.toDoubleOrNull() ?: return null
+    if (currencyRaw.contains("ریال") || currencyRaw == "rial" || currencyRaw == "irr") amount /= 10.0
+    if (amount <= 0.0 || amount > 1.0e15) return null
+    val shown = if (currency == "تومان") "%,.0f تومان".format(java.util.Locale.US, amount)
+        else "%,.2f %s".format(java.util.Locale.US, amount, currency)
+    return ProductPrice(amount, currency, shown)
+}
+
+private fun productOffer(finding: WebFinding) =
+    ProductOffer(finding, extractProductPrice(finding.title + " " + finding.snippet))
+
 @Composable
 fun ProductLensDashboard(onClose: () -> Unit, gatewayUrl: String, accessToken: String) {
- val context=LocalContext.current
- val uriHandler=LocalUriHandler.current
- val scope= rememberCoroutineScope()
- var bitmap by remember { mutableStateOf<Bitmap?>(null) }
- var status by remember { mutableStateOf("از محصول عکس بگیر یا تصویرش را از گالری انتخاب کن.") }
- var loading by remember { mutableStateOf(false) }
- var productName by remember { mutableStateOf("") }
- var brand by remember { mutableStateOf("") }
- var category by remember { mutableStateOf("") }
- var description by remember { mutableStateOf("") }
- var searchQuery by remember { mutableStateOf("") }
- var findings by remember { mutableStateOf<List<WebFinding>>(emptyList()) }
- val client= remember { OkHttpClient.Builder().connectTimeout(25,TimeUnit.SECONDS).readTimeout(90,TimeUnit.SECONDS).build() }
- fun loadImage(uri:Uri) {
-  scope.launch {
-   runCatching { withContext(Dispatchers.IO) { decodeSampledImage(context, uri, 1600) } }
-    .onSuccess {
-     bitmap=it
-     findings=emptyList(); productName=""; brand=""; category=""; description=""
-     status=if(it==null) "خواندن تصویر ممکن نشد." else "تصویر آماده است؛ محصول را شناسایی کن."
+    val context = LocalContext.current
+    val uriHandler = LocalUriHandler.current
+    val scope = rememberCoroutineScope()
+    var bitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var status by remember { mutableStateOf("از محصول عکس بگیر یا تصویرش را از گالری انتخاب کن.") }
+    var loading by remember { mutableStateOf(false) }
+    var productName by remember { mutableStateOf("") }
+    var brand by remember { mutableStateOf("") }
+    var category by remember { mutableStateOf("") }
+    var description by remember { mutableStateOf("") }
+    var searchQuery by remember { mutableStateOf("") }
+    var iranOffers by remember { mutableStateOf<List<ProductOffer>>(emptyList()) }
+    var globalOffers by remember { mutableStateOf<List<ProductOffer>>(emptyList()) }
+    var marketTab by remember { mutableStateOf("ایران") }
+    var showCamera by remember { mutableStateOf(false) }
+    val client = remember {
+        OkHttpClient.Builder().connectTimeout(25, TimeUnit.SECONDS).readTimeout(90, TimeUnit.SECONDS)
+            .writeTimeout(60, TimeUnit.SECONDS).build()
     }
-    .onFailure { status=it.message ?: "باز کردن تصویر ناموفق بود." }
-  }
- }
- val gallery=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(::loadImage) }
- val camera=rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { image -> if(image!=null){bitmap=image;findings=emptyList();productName="";status="عکس گرفته شد؛ آماده شناسایی است."}else status="عکسی ثبت نشد." }
- fun identify() {
-  val photo=bitmap ?: return
-  if(accessToken.isBlank()){status="برای استفاده از جست‌وجوی هوشمند وارد حساب شو.";return}
-  loading=true;findings=emptyList();status="در حال تشخیص محصول از روی تصویر…"
-  scope.launch {
-   try {
-    val data=withContext(Dispatchers.IO) {
-     val scale=minOf(1f,1280f/maxOf(photo.width,photo.height))
-     val scaled=if(scale<1f) Bitmap.createScaledBitmap(photo,(photo.width*scale).toInt(),(photo.height*scale).toInt(),true) else photo
-     val out=ByteArrayOutputStream();scaled.compress(Bitmap.CompressFormat.JPEG,82,out)
-     "data:image/jpeg;base64,"+android.util.Base64.encodeToString(out.toByteArray(),android.util.Base64.NO_WRAP)
+    val searchClient = remember { DeepSearchClient() }
+
+    fun loadImage(uri: Uri) {
+        scope.launch {
+            runCatching { withContext(Dispatchers.IO) { decodeSampledImage(context, uri, 1600) } }
+                .onSuccess {
+                    bitmap = it
+                    iranOffers = emptyList()
+                    globalOffers = emptyList()
+                    productName = ""
+                    brand = ""
+                    category = ""
+                    description = ""
+                    status = if (it == null) "خواندن تصویر ممکن نشد." else "تصویر آماده است؛ شناسایی و مقایسه قیمت را بزن."
+                }
+                .onFailure { status = it.message ?: "باز کردن تصویر ناموفق بود." }
+        }
     }
-    val body=JSONObject().put("image",data).toString().toRequestBody("application/json; charset=utf-8".toMediaType())
-    val request=Request.Builder().url(gatewayUrl.trimEnd('/')+"/v1/vision/product").header("apikey",EmaSupabaseConfig.PUBLISHABLE_KEY).header("Authorization","Bearer "+accessToken).post(body).build()
-    val raw=withContext(Dispatchers.IO){client.newCall(request).execute().use { response ->
-     val text=response.body?.string().orEmpty()
-     if(!response.isSuccessful) throw IllegalStateException(runCatching{JSONObject(text).optJSONObject("error")?.optString("message")}.getOrNull() ?: "خطای سرور "+response.code)
-     JSONObject(text).optString("identification")
-    }}
-    val cleanRaw=raw.replace("```json","").replace("```","").trim()
-    val start=cleanRaw.indexOf('{');val end=cleanRaw.lastIndexOf('}')
-    if(start<0 || end<start) throw IllegalStateException("پاسخ مدل تصویر قابل‌خواندن نبود.")
-    val parsed=JSONObject(cleanRaw.substring(start,end+1))
-    productName=parsed.optString("product_name");brand=parsed.optString("brand");category=parsed.optString("category");description=parsed.optString("visual_description")
-    searchQuery=parsed.optString("search_query").ifBlank{listOf(brand,productName).filter{it.isNotBlank()}.joinToString(" ")}
-    if(productName.isBlank()) throw IllegalStateException("محصول دقیق تشخیص داده نشد؛ عکس واضح‌تری بگیر.")
-    status="محصول شناسایی شد؛ در حال جست‌وجوی نمونه‌ها و فروشگاه‌ها…"
-    findings=DeepSearchClient().search(searchQuery,8)
-    status=if(findings.isEmpty()) "محصول شناسایی شد، اما نتیجه وب پیدا نشد." else findings.size.toString()+" نتیجه وب پیدا شد؛ قیمت و مدل را بررسی کن."
-   }catch(e:Exception){status=e.message ?: "در شناسایی محصول خطایی رخ داد."}finally{loading=false}
-  }
- }
- Column(Modifier.fillMaxSize().background(Color(0xFF07111F)).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(16.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
-  Row(verticalAlignment=Alignment.CenterVertically){
-   IconButton(onClick=onClose){Icon(Icons.Default.ArrowBack,"بازگشت",tint=Color.White)}
-   Column(Modifier.weight(1f)){Text("جست‌وجوی تصویری ایما",color=Color.White,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleLarge);Text("مثل لنز؛ عکس بگیر و محصول را پیدا کن",color=Color(0xFF9EACBD),style=MaterialTheme.typography.labelSmall)}
-   Icon(Icons.Default.ImageSearch,null,tint=Color(0xFF9CB9F4),modifier=Modifier.size(28.dp))
-  }
-  Surface(color=Color(0xFF111D2C),shape=RoundedCornerShape(20.dp),modifier=Modifier.fillMaxWidth()){
-   Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
-    if(bitmap!=null) Image(bitmap!!.asImageBitmap(),null,Modifier.fillMaxWidth().heightIn(max=300.dp),contentScale=ContentScale.Fit)
-    else Box(Modifier.fillMaxWidth().height(210.dp).background(Color(0xFF172438),RoundedCornerShape(14.dp)),contentAlignment=Alignment.Center){Column(horizontalAlignment=Alignment.CenterHorizontally){Icon(Icons.Default.ImageSearch,null,tint=Color(0xFF9CB9F4),modifier=Modifier.size(48.dp));Text("عکس محصول را انتخاب کن",color=Color(0xFFB7C4D6))}}
-    Row(horizontalArrangement=Arrangement.spacedBy(8.dp),modifier=Modifier.fillMaxWidth()){
-     Button(onClick={
-      runCatching { camera.launch(null) }
-       .onFailure {
-        status="برنامه دوربین روی گوشی در دسترس نیست؛ گالری را انتخاب کن."
-        runCatching { gallery.launch(arrayOf("image/*")) }
-       }
-     },modifier=Modifier.weight(1f),enabled=!loading){Icon(Icons.Default.CameraAlt,null);Spacer(Modifier.width(5.dp));Text("عکس گرفتن")}
-     OutlinedButton(onClick={gallery.launch(arrayOf("image/*"))},modifier=Modifier.weight(1f),enabled=!loading){Icon(Icons.Default.PhotoLibrary,null);Spacer(Modifier.width(5.dp));Text("گالری")}
+
+    val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        uri?.let(::loadImage)
     }
-    Button(onClick=::identify,modifier=Modifier.fillMaxWidth(),enabled=bitmap!=null&&!loading){Icon(Icons.Default.Search,null);Spacer(Modifier.width(6.dp));Text("شناسایی و جست‌وجوی محصول")}
-    if(loading) LinearProgressIndicator(Modifier.fillMaxWidth())
-    Text(status,color=Color(0xFFB7C4D6),style=MaterialTheme.typography.bodySmall)
-   }
-  }
-  if(productName.isNotBlank()) Surface(color=Color(0xFF111D2C),shape=RoundedCornerShape(18.dp),modifier=Modifier.fillMaxWidth()){
-   Column(Modifier.padding(15.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
-    Text("محصول شناسایی‌شده",color=Color(0xFF9CB9F4),fontWeight=FontWeight.Bold);Text(productName,color=Color.White,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleMedium)
-    if(brand.isNotBlank())Text("برند: "+brand,color=Color(0xFFE0E7F0))
-    if(category.isNotBlank())Text("دسته‌بندی: "+category,color=Color(0xFFE0E7F0))
-    if(description.isNotBlank())Text(description,color=Color(0xFF9EACBD),style=MaterialTheme.typography.bodySmall)
-    Text("جست‌وجو: "+searchQuery,color=Color(0xFF9CB9F4),style=MaterialTheme.typography.labelSmall)
-   }
-  }
-  if(findings.isNotEmpty()){
-   Text("نتایج وب و فروشگاه‌ها",color=Color.White,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleMedium)
-   findings.forEach{item->Surface(color=Color(0xFF111D2C),shape=RoundedCornerShape(14.dp),modifier=Modifier.fillMaxWidth().clickable{runCatching{uriHandler.openUri(item.url)}}){Column(Modifier.padding(13.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){Text(item.title,color=Color(0xFFEAF1FC),fontWeight=FontWeight.SemiBold);if(item.snippet.isNotBlank())Text(item.snippet,color=Color(0xFF9EACBD),style=MaterialTheme.typography.bodySmall,maxLines=3);Text(item.url,color=Color(0xFF9CB9F4),style=MaterialTheme.typography.labelSmall,maxLines=1)}}}
-  }
-  Text("تشخیص برند و مدل ممکن است خطا داشته باشد؛ قیمت و موجودی را در سایت فروشنده بررسی کن.",color=Color(0xFF8191A6),style=MaterialTheme.typography.labelSmall)
- }
+
+    suspend fun searchMarket(query: String, market: String): List<ProductOffer> {
+        val phrase = if (market == "ایران") {
+            "$query قیمت خرید تومان ترب ایمالز دیجی‌کالا فروشگاه ایرانی"
+        } else {
+            "$query price buy USD EUR Amazon eBay Walmart official store"
+        }
+        return searchClient.search(phrase, 10, gatewayUrl, accessToken).map(::productOffer)
+    }
+
+    suspend fun compareMarkets(query: String) {
+        status = "در حال جست‌وجوی فروشگاه‌های ایرانی و خارجی…"
+        val (iran, global) = coroutineScope {
+            val iranTask = async { runCatching { searchMarket(query, "ایران") }.getOrDefault(emptyList()) }
+            val globalTask = async { runCatching { searchMarket(query, "خارجی") }.getOrDefault(emptyList()) }
+            iranTask.await() to globalTask.await()
+        }
+        iranOffers = iran
+        globalOffers = global
+        val count = iran.size + global.size
+        status = if (count == 0) {
+            "محصول شناسایی شد، اما موتور جست‌وجو نتیجه‌ای برنگرداند. اتصال وب یا عبارت جست‌وجو را بررسی کن."
+        } else "$count نتیجه از جست‌وجوی ایران و بازار خارجی دریافت شد."
+    }
+
+    fun identifyAndCompare() {
+        val photo = bitmap ?: return
+        if (accessToken.isBlank()) {
+            status = "برای استفاده از شناسایی تصویر و جست‌وجوی قیمت وارد حساب شو."
+            return
+        }
+        loading = true
+        iranOffers = emptyList()
+        globalOffers = emptyList()
+        status = "در حال شناسایی محصول با هوش مصنوعی…"
+        scope.launch {
+            try {
+                val data = withContext(Dispatchers.IO) {
+                    val scale = minOf(1f, 1280f / maxOf(photo.width, photo.height).toFloat())
+                    val scaled = if (scale < 1f) Bitmap.createScaledBitmap(
+                        photo, (photo.width * scale).toInt().coerceAtLeast(1),
+                        (photo.height * scale).toInt().coerceAtLeast(1), true
+                    ) else photo
+                    val out = ByteArrayOutputStream()
+                    check(scaled.compress(Bitmap.CompressFormat.JPEG, 82, out)) { "آماده‌سازی تصویر ناموفق بود." }
+                    "data:image/jpeg;base64," + Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
+                }
+                val body = JSONObject().put("image", data).toString()
+                    .toRequestBody("application/json; charset=utf-8".toMediaType())
+                val request = Request.Builder()
+                    .url(gatewayUrl.trimEnd('/') + "/v1/vision/product")
+                    .header("apikey", EmaSupabaseConfig.PUBLISHABLE_KEY)
+                    .header("Authorization", "Bearer $accessToken")
+                    .post(body).build()
+                val raw = withContext(Dispatchers.IO) {
+                    client.newCall(request).execute().use { response ->
+                        val text = response.body?.string().orEmpty()
+                        if (!response.isSuccessful) {
+                            val detail = runCatching {
+                                JSONObject(text).optJSONObject("error")?.optString("message")
+                            }.getOrNull().orEmpty()
+                            throw IllegalStateException(detail.ifBlank { "خطای سرور در شناسایی تصویر: ${response.code}" })
+                        }
+                        JSONObject(text).optString("identification")
+                    }
+                }
+                val cleanRaw = raw.replace(Regex("\\x60{3}json"), "").replace(Regex("\\x60{3}"), "").trim()
+                val start = cleanRaw.indexOf('{')
+                val end = cleanRaw.lastIndexOf('}')
+                if (start < 0 || end < start) throw IllegalStateException("پاسخ مدل تصویر قابل‌خواندن نبود.")
+                val parsed = JSONObject(cleanRaw.substring(start, end + 1))
+                productName = parsed.optString("product_name")
+                brand = parsed.optString("brand")
+                category = parsed.optString("category")
+                description = parsed.optString("visual_description")
+                searchQuery = parsed.optString("search_query")
+                    .ifBlank { listOf(brand, productName).filter { it.isNotBlank() }.joinToString(" ") }
+                if (productName.isBlank()) throw IllegalStateException("محصول دقیق تشخیص داده نشد؛ عکس واضح‌تری بگیر.")
+                compareMarkets(searchQuery.ifBlank { productName })
+            } catch (failure: Exception) {
+                status = failure.message ?: "در شناسایی محصول خطایی رخ داد."
+            } finally {
+                loading = false
+            }
+        }
+    }
+
+    val activeOffers = if (marketTab == "ایران") iranOffers else globalOffers
+    val bestOffer = activeOffers.filter { it.price != null }
+        .groupBy { it.price!!.currency }
+        .values.mapNotNull { group -> group.minByOrNull { it.price!!.amount } }
+        .minByOrNull { it.price!!.amount }
+
+    Column(
+        Modifier.fillMaxSize().background(Color(0xFF07111F)).verticalScroll(rememberScrollState())
+            .navigationBarsPadding().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onClose) { Icon(Icons.Default.ArrowBack, "بازگشت", tint = Color.White) }
+            Column(Modifier.weight(1f)) {
+                Text("Real Price | قیمت واقعی", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
+                Text("عکس محصول، شناسایی و مقایسه قیمت بازار ایران و جهان", color = Color(0xFF9EACBD), style = MaterialTheme.typography.labelSmall)
+            }
+            Icon(Icons.Default.PriceCheck, null, tint = Color(0xFF9CB9F4), modifier = Modifier.size(28.dp))
+        }
+
+        Surface(color = Color(0xFF111D2C), shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (bitmap != null) {
+                    Image(bitmap!!.asImageBitmap(), null, Modifier.fillMaxWidth().heightIn(max = 300.dp), contentScale = ContentScale.Fit)
+                } else {
+                    Box(Modifier.fillMaxWidth().height(190.dp).background(Color(0xFF172438), RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Icon(Icons.Default.PhotoCamera, null, tint = Color(0xFF9CB9F4), modifier = Modifier.size(48.dp))
+                            Text("از محصول عکس بگیر یا از گالری انتخاب کن", color = Color(0xFFB7C4D6))
+                        }
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    Button(onClick = { showCamera = true }, modifier = Modifier.weight(1f), enabled = !loading) {
+                        Icon(Icons.Default.CameraAlt, null); Spacer(Modifier.width(5.dp)); Text("عکس گرفتن")
+                    }
+                    OutlinedButton(
+                        onClick = { gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                        modifier = Modifier.weight(1f), enabled = !loading
+                    ) {
+                        Icon(Icons.Default.PhotoLibrary, null); Spacer(Modifier.width(5.dp)); Text("گالری")
+                    }
+                }
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text("نام محصول یا مدل برای جست‌وجو") },
+                    placeholder = { Text("مثلاً iPhone 16 Pro 256GB") }
+                )
+                Button(
+                    onClick = {
+                        if (productName.isNotBlank() && searchQuery.isNotBlank()) {
+                            loading = true
+                            scope.launch {
+                                try { compareMarkets(searchQuery) } finally { loading = false }
+                            }
+                        } else identifyAndCompare()
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = bitmap != null && !loading
+                ) {
+                    Icon(Icons.Default.Search, null); Spacer(Modifier.width(6.dp))
+                    Text(if (productName.isBlank()) "شناسایی و مقایسه قیمت" else "جست‌وجوی دوباره قیمت‌ها")
+                }
+                if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+                Text(status, color = Color(0xFFB7C4D6), style = MaterialTheme.typography.bodySmall)
+            }
+        }
+
+        if (productName.isNotBlank()) {
+            Surface(color = Color(0xFF111D2C), shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("محصول شناسایی‌شده", color = Color(0xFF9CB9F4), fontWeight = FontWeight.Bold)
+                    Text(productName, color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                    if (brand.isNotBlank()) Text("برند: $brand", color = Color(0xFFE0E7F0))
+                    if (category.isNotBlank()) Text("دسته‌بندی: $category", color = Color(0xFFE0E7F0))
+                    if (description.isNotBlank()) Text(description, color = Color(0xFF9EACBD), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+
+        if (iranOffers.isNotEmpty() || globalOffers.isNotEmpty()) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                listOf("ایران", "خارجی").forEach { tab ->
+                    FilterChip(
+                        selected = marketTab == tab,
+                        onClick = { marketTab = tab },
+                        label = { Text(if (tab == "ایران") "فروشگاه‌های ایرانی" else "بازار خارجی") }
+                    )
+                }
+            }
+            if (bestOffer != null) {
+                Surface(color = Color(0xFF15352F), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text("بهترین قیمت در نتایج پیدا شده", color = Color(0xFF8EE0BC), fontWeight = FontWeight.Bold)
+                        Text(bestOffer.price!!.label, color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                        Text(bestOffer.finding.title, color = Color(0xFFDCE7E5), style = MaterialTheme.typography.bodySmall)
+                        TextButton(onClick = { runCatching { uriHandler.openUri(bestOffer.finding.url) } }) {
+                            Text("مشاهده فروشنده و بررسی قیمت", color = Color(0xFF8EE0BC))
+                        }
+                    }
+                }
+            } else {
+                Text("در نتایج این بازار قیمت عددی قابل‌اعتماد استخراج نشد؛ لینک‌ها را باز کن و قیمت نهایی را بررسی کن.", color = Color(0xFFB7C4D6), style = MaterialTheme.typography.bodySmall)
+            }
+            Text(if (marketTab == "ایران") "نتایج بازار ایران" else "نتایج بازار خارجی", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+            if (activeOffers.isEmpty()) Text("برای این بازار نتیجه‌ای پیدا نشد.", color = Color(0xFFB7C4D6))
+            activeOffers.forEach { offer ->
+                Surface(
+                    color = Color(0xFF111D2C), shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth().clickable { runCatching { uriHandler.openUri(offer.finding.url) } }
+                ) {
+                    Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text(offer.finding.title, color = Color(0xFFEAF1FC), fontWeight = FontWeight.SemiBold)
+                        offer.price?.let { Text(it.label, color = Color(0xFF8EE0BC), fontWeight = FontWeight.Bold) }
+                        if (offer.finding.snippet.isNotBlank()) Text(offer.finding.snippet, color = Color(0xFF9EACBD), style = MaterialTheme.typography.bodySmall, maxLines = 4)
+                        Text(offer.finding.url, color = Color(0xFF9CB9F4), style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                    }
+                }
+            }
+            Text("قیمت‌ها از متن نتایج و صفحات وب استخراج می‌شوند و ممکن است قدیمی یا مربوط به نسخه دیگری از محصول باشند؛ پیش از خرید، موجودی، مدل و قیمت نهایی را در سایت فروشنده کنترل کن.", color = Color(0xFF8191A6), style = MaterialTheme.typography.labelSmall)
+        }
+    }
+
+    if (showCamera) {
+        CameraCaptureDialog(
+            onCaptured = { captured ->
+                showCamera = false
+                bitmap = captured
+                productName = ""
+                brand = ""
+                category = ""
+                description = ""
+                iranOffers = emptyList()
+                globalOffers = emptyList()
+                status = "عکس گرفته شد؛ شناسایی و مقایسه قیمت را بزن."
+            },
+            onDismiss = { showCamera = false }
+        )
+    }
 }
