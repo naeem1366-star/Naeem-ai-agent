@@ -2,6 +2,7 @@ package com.naeem.ai
 
 import android.content.Context
 import android.content.Intent
+import android.widget.Toast
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.Base64
@@ -14,6 +15,8 @@ import android.media.AudioTrack
 import android.os.Handler
 import android.os.Looper
 import androidx.fragment.app.FragmentActivity
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -862,6 +865,53 @@ fun NaeemApp(
     var showMemory by remember { mutableStateOf(false) }
     var showGeminiLive by remember { mutableStateOf(false) }
     var showDigitalTwin by remember { mutableStateOf(false) }
+
+    fun requestDnaAccess() {
+        val activity = context as? FragmentActivity
+        if (activity == null) {
+            Toast.makeText(context, "امکان تأیید هویت در این لحظه وجود ندارد.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val authenticators = BiometricManager.Authenticators.BIOMETRIC_STRONG or
+            BiometricManager.Authenticators.DEVICE_CREDENTIAL
+        val biometricManager = BiometricManager.from(context)
+        if (biometricManager.canAuthenticate(authenticators) != BiometricManager.BIOMETRIC_SUCCESS) {
+            Toast.makeText(
+                context,
+                "برای ورود امن به DNA، ابتدا اثر انگشت یا قفل صفحه گوشی را در تنظیمات فعال کن.",
+                Toast.LENGTH_LONG
+            ).show()
+            return
+        }
+        val mainExecutor = java.util.concurrent.Executor { command ->
+            Handler(Looper.getMainLooper()).post(command)
+        }
+        val prompt = BiometricPrompt(
+            activity,
+            mainExecutor,
+            object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                    super.onAuthenticationSucceeded(result)
+                    requestDnaAccess()
+                }
+
+                override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                    super.onAuthenticationError(errorCode, errString)
+                    if (errorCode != BiometricPrompt.ERROR_USER_CANCELED &&
+                        errorCode != BiometricPrompt.ERROR_CANCELED
+                    ) {
+                        Toast.makeText(context, "ورود به DNA انجام نشد: $errString", Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+        )
+        val promptInfo = BiometricPrompt.PromptInfo.Builder()
+            .setTitle("ورود امن به DNA شخصی")
+            .setSubtitle("برای مشاهده اطلاعات خصوصی، هویتت را تأیید کن.")
+            .setAllowedAuthenticators(authenticators)
+            .build()
+        prompt.authenticate(promptInfo)
+    }
     var showDailyPulse by remember { mutableStateOf(false) }
     var showAlbum by remember { mutableStateOf(false) }
     var showNews by remember { mutableStateOf(false) }
@@ -885,7 +935,7 @@ fun NaeemApp(
             "روزنگار من" -> showJournal = true
             "سلامت و تغذیه" -> showHealth = true
             "حافظه هوشمند" -> { showMemory = true; memories = dataStore.memories() }
-            "DNA من" -> showDigitalTwin = true
+            "DNA من" -> requestDnaAccess()
             "نبض روزانه" -> showDailyPulse = true
             "آلبوم تصاویر" -> { showAlbum = true; albumImages = dataStore.images() }
             "بازی‌ها" -> showGames = true
@@ -1621,7 +1671,7 @@ fun NaeemApp(
                         IconButton(onClick = { showGeminiLive = true }) {
                             Icon(Icons.Default.HeadsetMic, contentDescription = if (isEnglish) "IMA Live" else "ایما لایو", tint = Color(0xFF55E6A5))
                         }
-                        IconButton(onClick = { showDigitalTwin = true }) {
+                        IconButton(onClick = { requestDnaAccess() }) {
                             Icon(Icons.Default.Fingerprint, contentDescription = if (isEnglish) "My Digital DNA" else "DNA من", tint = Color(0xFF55E6A5))
                         }
                         IconButton(onClick = { showSettings = true }) {
@@ -2084,7 +2134,7 @@ fun NaeemApp(
                         onVideo = { showHub = false; showVideoCreator = true },
                         onFreeVideo = { showHub = false; showBeginnerVideo = true },
                         onMemory = { showHub = false; showMemory = true; memories = dataStore.memories() },
-                        onDigitalTwin = { showHub = false; showDigitalTwin = true },
+                        onDigitalTwin = { showHub = false; requestDnaAccess() },
                         onAlbum = { showHub = false; showAlbum = true; albumImages = dataStore.images() },
                         onSettings = { showHub = false; showSettings = true },
                         onTravel = { showHub = false; showTravel = true },
