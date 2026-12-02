@@ -10,6 +10,9 @@ import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -17,7 +20,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.text.NumberFormat
 import java.util.Locale
 import java.util.UUID
@@ -26,6 +31,7 @@ import java.util.UUID
 fun BillingScreen(accessToken:String,gatewayUrl:String,isEnglish:Boolean,onClose:()->Unit) {
     val client=remember(gatewayUrl) { BillingClient(gatewayUrl) }
     val scope= rememberCoroutineScope()
+    val context=LocalContext.current
     var snapshot by remember { mutableStateOf<BillingSnapshot?>(null) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf("") }
@@ -34,6 +40,32 @@ fun BillingScreen(accessToken:String,gatewayUrl:String,isEnglish:Boolean,onClose
     var workingOrder by remember { mutableStateOf("") }
     var retryKeys by remember { mutableStateOf<Map<String,String>>(emptyMap()) }
     var showAdminPanel by remember { mutableStateOf(false) }
+    var activeReceiptOrderId by remember { mutableStateOf("") }
+    var receiptImages by remember { mutableStateOf<Map<String,ByteArray>>(emptyMap()) }
+    var receiptMimeTypes by remember { mutableStateOf<Map<String,String>>(emptyMap()) }
+    var receiptFileNames by remember { mutableStateOf<Map<String,String>>(emptyMap()) }
+    val receiptPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val orderId = activeReceiptOrderId
+        if (uri != null && orderId.isNotBlank()) {
+            scope.launch {
+                try {
+                    val mime = context.contentResolver.getType(uri)?.lowercase() ?: "image/jpeg"
+                    require(mime in setOf("image/jpeg","image/png","image/webp")) { "فقط تصویر JPG، PNG یا WEBP قابل ارسال است." }
+                    val bytes = withContext(Dispatchers.IO) {
+                        context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                            ?: throw IllegalStateException("خواندن تصویر انتخاب‌شده ممکن نشد.")
+                    }
+                    require(bytes.isNotEmpty() && bytes.size <= 5 * 1024 * 1024) { "حجم تصویر باید کمتر از ۵ مگابایت باشد." }
+                    receiptImages = receiptImages + (orderId to bytes)
+                    receiptMimeTypes = receiptMimeTypes + (orderId to mime)
+                    receiptFileNames = receiptFileNames + (orderId to (uri.lastPathSegment?.substringAfterLast('/') ?: "receipt"))
+                    error = ""
+                } catch (e: Exception) {
+                    error = e.message ?: "انتخاب تصویر رسید ناموفق بود."
+                }
+            }
+        }
+    }
     fun money(value:Long)=NumberFormat.getNumberInstance(Locale.US).format(value)+(if(isEnglish) " toman" else " تومان")
     fun refresh() {
         scope.launch {
