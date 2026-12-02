@@ -19,6 +19,7 @@ data class BillingOrder(val id:String,val amountToman:Long,val purpose:String,va
 data class BillingCatalog(val balanceCredits:Long,val plans:List<BillingPlan>,val paymentInstructions:String,val creditPurchaseEnabled:Boolean,val minTopupToman:Long,val maxTopupToman:Long,val subscriptionName:String?,val isAdmin:Boolean)
 data class BillingAdminOrder(val id:String,val userId:String,val amountToman:Long,val purpose:String,val reference:String,val createdAt:String)
 data class BillingSnapshot(val catalog:BillingCatalog,val orders:List<BillingOrder>)
+data class BillingPaymentSettings(val instructions:String,val minTopupToman:Long,val maxTopupToman:Long)
 data class BillingAdminDashboard(val summary:JSONObject,val users:List<JSONObject>,val orders:List<JSONObject>,val subscriptions:List<JSONObject>,val providerCosts:List<JSONObject>,val paymentStatus:List<JSONObject>,val recentAudit:List<JSONObject>,val providerAccounts:List<JSONObject>)
 
 class BillingClient(private val gatewayUrl:String) {
@@ -141,6 +142,16 @@ class BillingClient(private val gatewayUrl:String) {
         call("/v1/billing/admin/orders/"+orderId+"/review",token,"POST",
             JSONObject().put("decision",decision).put("reason",reason))
     }
+    suspend fun adminPaymentSettings(token:String):BillingPaymentSettings {
+        val json=call("/v1/billing/admin/payment-settings",token)
+        val s=json.optJSONObject("settings") ?: JSONObject()
+        return BillingPaymentSettings(s.optString("instructions"),s.optLong("min_topup_toman",500000),s.optLong("max_topup_toman",50000000))
+    }
+
+    suspend fun savePaymentInstructions(token:String,instructions:String) {
+        call("/v1/billing/admin/payment-settings",token,"PATCH",JSONObject().put("instructions",instructions.trim()))
+    }
+
     suspend fun adminDashboard(token:String):BillingAdminDashboard {
         val json=call("/v1/billing/admin/dashboard",token)
         fun objects(key:String):List<JSONObject> {
