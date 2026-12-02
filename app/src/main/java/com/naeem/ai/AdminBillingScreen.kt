@@ -306,8 +306,8 @@ fun AdminBillingScreen(client: BillingClient, accessToken: String, isEnglish: Bo
 }
 
 @Composable
-private fun MetricCard(title: String, value: String, accent: Color, panel: Color) {
-    Card(colors = CardDefaults.cardColors(containerColor = panel), shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, accent.copy(alpha = .28f))) {
+private fun MetricCard(title: String, value: String, accent: Color, panel: Color, modifier: Modifier = Modifier) {
+    Card(modifier = modifier, colors = CardDefaults.cardColors(containerColor = panel), shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, accent.copy(alpha = .28f))) {
         Column(Modifier.fillMaxWidth().padding(15.dp), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(title, color = Color(0xFFB9C8D9), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.End)
             Text(value, color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.End)
