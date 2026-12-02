@@ -31,6 +31,13 @@ with check (
   )
 );
 
+drop policy if exists "EMA admins can read own admin row" on public.ema_admin_users;
+create policy "EMA admins can read own admin row"
+on public.ema_admin_users
+for select
+to authenticated
+using (user_id = (select auth.uid()));
+
 drop policy if exists "EMA owners and admins read payment receipts" on storage.objects;
 create policy "EMA owners and admins read payment receipts"
 on storage.objects
