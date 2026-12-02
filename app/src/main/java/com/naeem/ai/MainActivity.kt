@@ -1092,29 +1092,17 @@ fun NaeemApp(
             }
         }
     }
-    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) {
             scope.launch {
                 try {
-                    // OpenDocument grants a stable read permission from Android's system picker,
-                    // unlike some OEM GetContent gallery implementations.
-                    runCatching {
-                        context.contentResolver.takePersistableUriPermission(
-                            uri,
-                            android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
-                        )
-                    }
                     val source = withContext(Dispatchers.IO) { decodeSampledImage(context, uri, 1600) }
                         ?: throw IllegalStateException("خواندن تصویر انتخاب‌شده ممکن نشد.")
-                    if (source.width <= 0 || source.height <= 0) {
-                        throw IllegalStateException("فایل انتخاب‌شده تصویر معتبر نیست.")
-                    }
+                    if (source.width <= 0 || source.height <= 0) throw IllegalStateException("فایل انتخاب‌شده تصویر معتبر نیست.")
                     val scale = minOf(1f, 1280f / maxOf(source.width, source.height).toFloat())
                     val resized = if (scale < 1f) Bitmap.createScaledBitmap(source, (source.width * scale).toInt().coerceAtLeast(1), (source.height * scale).toInt().coerceAtLeast(1), true) else source
                     val output = ByteArrayOutputStream()
-                    if (!resized.compress(Bitmap.CompressFormat.JPEG, 82, output)) {
-                        throw IllegalStateException("آماده‌سازی تصویر ناموفق بود.")
-                    }
+                    if (!resized.compress(Bitmap.CompressFormat.JPEG, 82, output)) throw IllegalStateException("آماده‌سازی تصویر ناموفق بود.")
                     selectedImageBase64 = Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP)
                     selectedImage = resized.asImageBitmap()
                     imageMode = false
@@ -1127,20 +1115,7 @@ fun NaeemApp(
             }
         }
     }
-    val cameraPicker = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { captured ->
-        if (captured != null) {
-            runCatching {
-                val scale = minOf(1f, 1280f / maxOf(captured.width, captured.height).toFloat())
-                val resized = if (scale < 1f) Bitmap.createScaledBitmap(captured, (captured.width * scale).toInt(), (captured.height * scale).toInt(), true) else captured
-                val output = ByteArrayOutputStream()
-                resized.compress(Bitmap.CompressFormat.JPEG, 82, output)
-                selectedImageBase64 = Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP)
-                selectedImage = resized.asImageBitmap()
-                imageMode = false
-                error = ""
-            }.onFailure { error = it.message ?: "آماده‌سازی عکس دوربین ناموفق بود." }
-        }
-    }
+    var showCameraCapture by remember { mutableStateOf(false) }
     val audioClient = remember { AudioSpeechClient() }
     var mediaPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
     var speechPlaying by remember { mutableStateOf(false) }
@@ -1756,7 +1731,7 @@ fun NaeemApp(
                                     DropdownMenuItem(
                                         text = { Text("گرفتن عکس با دوربین") },
                                         leadingIcon = { Icon(Icons.Default.PhotoCamera, contentDescription = null) },
-                                        onClick = { showComposerMenu = false; cameraPicker.launch(null) }
+                                        onClick = { showComposerMenu = false; showCameraCapture = true }
                                     )
                                     DropdownMenuItem(
                                         text = { Text("پیوست فایل متنی") },
@@ -1781,7 +1756,7 @@ fun NaeemApp(
                                 }
                             }
                             IconButton(
-                                onClick = { imagePicker.launch(arrayOf("image/*")) },
+                                onClick = { imagePicker.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                                 enabled = !busy,
                                 modifier = Modifier.size(32.dp)
                              ) { Icon(Icons.Default.Image, contentDescription = "افزودن تصویر", tint = Gold, modifier = Modifier.size(20.dp)) }
@@ -2167,6 +2142,35 @@ fun NaeemApp(
                 }
             }
         }
+        if (showCameraCapture) {
+            CameraCaptureDialog(
+                onCaptured = { captured ->
+                    showCameraCapture = false
+                    scope.launch {
+                        try {
+                            val prepared = withContext(Dispatchers.IO) {
+                                val scale = minOf(1f, 1280f / maxOf(captured.width, captured.height).toFloat())
+                                val resized = if (scale < 1f) Bitmap.createScaledBitmap(
+                                    captured, (captured.width * scale).toInt().coerceAtLeast(1),
+                                    (captured.height * scale).toInt().coerceAtLeast(1), true
+                                ) else captured
+                                val output = ByteArrayOutputStream()
+                                check(resized.compress(Bitmap.CompressFormat.JPEG, 82, output)) { "آماده‌سازی تصویر ناموفق بود." }
+                                Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP) to resized
+                            }
+                            selectedImageBase64 = prepared.first
+                            selectedImage = prepared.second.asImageBitmap()
+                            imageMode = false
+                            error = ""
+                        } catch (failure: Exception) {
+                            error = failure.message ?: "آماده‌سازی عکس دوربین ناموفق بود."
+                        }
+                    }
+                },
+                onDismiss = { showCameraCapture = false }
+            )
+        }
+
         if (showProductLens) {
             Dialog(onDismissRequest = { showProductLens = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
                 Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF050B16)) {
