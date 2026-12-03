@@ -685,37 +685,97 @@ Deno.serve(async (request: Request) => {
       if (!input || input.length > 4096) {
         return reply({ error: { code: "INVALID_SPEECH_INPUT", message: "متن گفتار خالی یا بیش از حد طولانی است." } }, 400);
       }
-      const providers = aiProviderConfigs();
-      const available = providers.filter((provider) => provider.speechModel);
-      if (!available.length) return reply({ error: { code: "FREE_SPEECH_NOT_CONFIGURED", message: "اتصال NetArz و مسیر پشتیبان گفتار تنظیم نشده است." } }, 503);
-      const result = await requestAiWithFallback("/audio/speech", available, (provider) => ({
-        model: provider.name === "GapGPT"
-          ? (Deno.env.get("CHAT_SECONDARY_TTS_MODEL") || String(body?.model || provider.speechModel))
-          : (Deno.env.get("NETARZ_TTS_MODEL") || Deno.env.get("CHAT_PRIMARY_TTS_MODEL") || String(body?.model || provider.speechModel)),
-        voice: String(body?.voice || (provider.name === "GapGPT"
-          ? Deno.env.get("CHAT_SECONDARY_TTS_VOICE")
-          : Deno.env.get("NETARZ_TTS_VOICE")) || "nova"),
-        input,
-        instructions: String(body?.instructions || "Speak Persian (Farsi) naturally and clearly."),
-        response_format: "mp3",
-      }), 120000, true);
-      if (!result.response) {
-        console.error("EMA free speech providers unavailable", { reason: result.error });
-        return reply({ error: { code: "FREE_SPEECH_PROVIDER_UNAVAILABLE", message: "تبدیل متن به گفتار با NetArz و مسیر پشتیبان موقتاً در دسترس نیست." } }, 503);
+
+      // Speech synthesis is intentionally NetArz-only. Never silently spend GapGPT credits.
+      const netarz = aiProviderConfigs().find((provider) => provider.name === "NetArz" && provider.speechModel);
+      if (!netarz) {
+        return reply({ error: { code: "NETARZ_TTS_NOT_CONFIGURED", message: "اتصال گفتار NetArz روی سرور تنظیم نشده است." } }, 503);
       }
-      if (!result.response.ok) {
-        const detail = result.raw.slice(0, 180);
-        console.error("EMA free speech provider rejected request", { provider: result.provider?.name, status: result.response.status, detail });
-        return reply({ error: { code: "FREE_SPEECH_PROVIDER_ERROR", message: "ساخت صدای فارسی ناموفق بود (HTTP " + result.response.status + "). مدل و اعتبار سرویس را بررسی کن." } }, 503);
+
+      // Prefer the explicitly configured model. If the key is not permitted to use it,
+      // try the standard NetArz TTS catalog models with the SAME NetArz key only.
+      const modelCandidates = [
+        Deno.env.get("NETARZ_TTS_MODEL"),
+        Deno.env.get("CHAT_PRIMARY_TTS_MODEL"),
+        "tts-1",
+        "tts-1-hd",
+        "gpt-4o-mini-tts",
+      ].filter((model, index, all): model is string =>
+        typeof model === "string" && !!model.trim() && all.indexOf(model) === index
+      );
+
+      let speechResponse: Response | null = null;
+      let speechModel = "";
+      let speechError = "";
+      for (const model of modelCandidates) {
+        const payload: Record<string, unknown> = {
+          model,
+          voice: String(body?.voice || Deno.env.get("NETARZ_TTS_VOICE") || "nova"),
+          input,
+          response_format: "mp3",
+        };
+        // The instructions field is supported by GPT-4o mini TTS, not classic TTS-1.
+        if (model === "gpt-4o-mini-tts") {
+          payload.instructions = String(body?.instructions || "Speak Persian (Farsi) naturally and clearly.");
+        }
+
+        try {
+          const response = await fetch(netarz.base + "/audio/speech", {
+            method: "POST",
+            headers: {
+              Authorization: "Bearer " + netarz.key,
+              "Content-Type": "application/json",
+              Accept: "audio/mpeg, application/json",
+            },
+            body: JSON.stringify(payload),
+            signal: AbortSignal.timeout(120000),
+          });
+          if (response.ok) {
+            speechResponse = response;
+            speechModel = model;
+            break;
+          }
+
+          const raw = await response.text();
+          let errorCode = "";
+          try { errorCode = String(JSON.parse(raw)?.error?.code || ""); } catch { /* keep raw provider error */ }
+          speechError = "NetArz_" + response.status + (errorCode ? "_" + errorCode : "");
+          console.warn("EMA NetArz TTS model rejected", {
+            status: response.status, code: errorCode, model,
+            detail: raw.slice(0, 200),
+          });
+
+          // Only a model allowlist denial justifies trying another NetArz model.
+          // All attempts use the same NetArz account; no other provider is contacted.
+          if (response.status === 403 && errorCode === "model_not_allowed") continue;
+          break;
+        } catch (error) {
+          speechError = error instanceof Error ? error.message : "NETARZ_TTS_NETWORK_ERROR";
+          console.error("EMA NetArz TTS request failed", { model, reason: speechError });
+          break;
+        }
       }
-      const audio = await result.response.arrayBuffer();
-      if (!audio.byteLength) return reply({ error: { code: "FREE_SPEECH_EMPTY_RESPONSE", message: "سرویس صوتی فایل خالی برگرداند." } }, 502);
-      console.log("EMA free speech generated", { provider: result.provider?.name, model: result.provider?.speechModel });
+
+      if (!speechResponse) {
+        console.error("EMA NetArz-only speech synthesis unavailable", { reason: speechError });
+        return reply({
+          error: {
+            code: "NETARZ_TTS_FAILED",
+            message: speechError.includes("model_not_allowed")
+              ? "کلید NetArz اجازه استفاده از مدل‌های گفتار موجود را ندارد؛ دسترسی یکی از مدل‌های tts-1 یا tts-1-hd را در پنل همان کلید فعال کن."
+              : "ساخت صدای فارسی از طریق حساب NetArz ناموفق بود (" + (speechError || "unknown_error") + "). اعتبار، دسترسی مدل و تنظیمات کلید را بررسی کن.",
+          },
+        }, 503);
+      }
+
+      const audio = await speechResponse.arrayBuffer();
+      if (!audio.byteLength) return reply({ error: { code: "NETARZ_TTS_EMPTY_RESPONSE", message: "NetArz فایل صوتی خالی برگرداند." } }, 502);
+      console.log("EMA Persian speech generated", { provider: "NetArz", model: speechModel });
       return new Response(audio, {
         status: 200,
         headers: {
-          ...corsHeaders,
-          "Content-Type": result.response.headers.get("Content-Type") || "audio/mpeg",
+          "Content-Type": speechResponse.headers.get("content-type") || "audio/mpeg",
+          "Content-Length": String(audio.byteLength),
           "Cache-Control": "no-store",
         },
       });
