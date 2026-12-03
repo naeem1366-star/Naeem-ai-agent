@@ -722,19 +722,20 @@ Deno.serve(async (request: Request) => {
     // Keep NetArz media credentials isolated from generic chat-provider settings.
     const mediaNetarzKey = Deno.env.get("NETARZ_API_KEY") || Deno.env.get("Netarz") || Deno.env.get("CHAT_PRIMARY_API_KEY") || "";
     const mediaNetarzBase = (Deno.env.get("NETARZ_BASE_URL") || "https://netarz.ir/api/ai/v1").replace(/\/+$/, "");
-    const mediaProviderFetch = async (path: string, init: RequestInit = {}) => {
+    async function mediaProviderFetch (path: string, init: RequestInit = {}) {
       if (!mediaNetarzKey || !mediaNetarzBase.startsWith("https://")) throw new Error("NETARZ_NOT_CONFIGURED");
       return await fetch(mediaNetarzBase + path, {
         ...init,
         headers: { Authorization: `Bearer ${mediaNetarzKey}`, Accept: "application/json", ...(init.headers || {}) },
         signal: init.signal || AbortSignal.timeout(180000),
       });
-    };
+    
+
 
     // Read the current USD/IRT conversion from NetArz itself. Prefer its FX API
     // when an FX key is configured; otherwise derive the live rate from /me's
     // USD balance and Toman estimate. The last verified rate is retained on outage.
-    const getLiveUsdToToman = async (): Promise<number> => {
+    async function getLiveUsdToToman (): Promise<number> {
       const settingsRows = await serviceFetch("ema_billing_settings?select=usd_to_toman&singleton=eq.true&limit=1");
       const cachedRate = Number(settingsRows?.[0]?.usd_to_toman || 0);
       let liveRate = 0;
@@ -774,8 +775,9 @@ Deno.serve(async (request: Request) => {
       }
       if (cachedRate > 0) return cachedRate;
       throw new Error("NETARZ_EXCHANGE_RATE_UNAVAILABLE");
-    };
-    const getMediaAccess = async (feature: string, model: string, estimateUsd: number) => {
+    
+
+    async function getMediaAccess (feature: string, model: string, estimateUsd: number) {
       const profiles = await serviceFetch(`ema_profiles?select=status&user_id=eq.${userId}&limit=1`);
       if (!Array.isArray(profiles) || profiles.length === 0 || profiles[0].status !== "active") {
         throw new Error("ACCOUNT_NOT_ACTIVE");
@@ -818,13 +820,14 @@ Deno.serve(async (request: Request) => {
         }
       }
       return { isAdmin, hasSubscription, rate, markup, creditsPerToman, reservationId, reserveToman, reserveCredits };
-    };
-    const settleMediaReservation = async (
+    
+
+    async function settleMediaReservation (
       reservationId: string | null, feature: string, model: string, actualUsd: number,
       rate: number, markup: number, isAdmin: boolean, hasSubscription: boolean,
       metadata: Record<string, unknown> = {},
       reserveCredits: number = Number.MAX_SAFE_INTEGER,
-    ) => {
+    ) {
       const safeUsd = Math.max(0, Number.isFinite(actualUsd) ? actualUsd : 0);
       if (reservationId) {
         const actualToman = Math.max(0, Math.ceil(safeUsd * rate * (1 + markup / 10000)));
@@ -854,8 +857,9 @@ Deno.serve(async (request: Request) => {
           body: JSON.stringify({ user_id: userId, usage_event_id: eventId, provider: "NetArz", model, cost_usd: safeUsd }),
         });
       }
-    };
-    const getMediaCatalog = async (type: "chat" | "image" | "video" | "music") => {
+    
+
+    async function getMediaCatalog (type: "chat" | "image" | "video" | "music") {
       const response = await mediaProviderFetch(`/models?type=${type}`, { method: "GET" });
       const raw = await response.text();
       if (!response.ok) {
@@ -864,7 +868,8 @@ Deno.serve(async (request: Request) => {
         throw new Error("NETARZ_MODEL_CATALOG_HTTP_" + response.status + ":" + raw.slice(0, 240));
       }
       return JSON.parse(raw);
-    };
+    
+
 
     if (request.method === "GET" && route === "/v1/media/models") {
       const type = url.searchParams.get("type");
