@@ -1,18 +1,23 @@
 # EMA paid media routing and always-ready voice assistant
 
-## Paid media routing
+## Free-first media routing
 
-The Android app must call the authenticated Supabase Edge Function; it must never hold a NetArz API key.
+The Android app calls the authenticated Supabase Edge Function; it never holds an Experiential or NetArz API key.
 
-- `GET /v1/media/models?type=music|video` returns the live NetArz model catalog.
+- Image and video catalogs return callable Experiential `:free` models first, then NetArz models prefixed with `netarz:` as explicitly paid alternatives.
+- Image generation defaults to `auto-free`; only callable Experiential free-only model IDs are sent to `/v1/images/generations`. An exhausted free allowance stops the request and never falls through to a paid provider.
+- The in-app video creator uses Experiential `/v1/videos` jobs for free-only model IDs. The job id is namespaced internally so polling and MP4 download return through the authenticated EMA gateway.
+- NetArz image/video routes are used only when the user explicitly selects a `netarz:` model. The UI displays the paid provider and its live per-second price before confirmation.
+
+- `GET /v1/media/models?type=image|video` returns Experiential free-only models first and explicitly marked NetArz paid alternatives. `type=music` remains the live NetArz catalog.
 - `POST /v1/media/music` proxies music generation to NetArz `/audio/music`.
-- `POST /v1/media/videos` creates a professional video job through NetArz `/videos`.
-- `GET /v1/media/videos/{id}` polls a job owned by the authenticated EMA user.
+- `POST /v1/media/videos` creates a free-only Experiential `/videos` job for `:free` IDs, or a NetArz `/videos` job only for a `netarz:` ID.
+- `GET /v1/media/videos/{id}` polls a job owned by the authenticated EMA user through the provider that created it.
 - `GET /v1/media/videos/{id}/content` streams the completed MP4 through the gateway.
 
 The Edge Function reads `CHAT_PRIMARY_API_KEY` (legacy fallback `Netarz`) and `CHAT_PRIMARY_BASE_URL`. The NetArz catalog's live `pricing.per_request`, `pricing.per_minute`, and `pricing.per_second` values are used to estimate reservations. Wallet billing requires the existing EMA billing switch and USD-to-toman rate to be configured. Subscriptions and admins follow the existing paid-feature entitlement path. Asynchronous video reservations are settled after completion or released after failure.
 
-Apply `supabase/migrations/0006_ema_media_jobs.sql` before deploying the updated Edge Function. Keep the existing GapGPT free image, image-analysis, and speech routes separate. The free video creator is not changed.
+Apply `supabase/migrations/0006_ema_media_jobs.sql` before deploying the updated Edge Function. The PixVerse website remains an optional external-service introduction only; the primary free video workflow stays inside EMA. Groq STT and Gisoo/NetArz Persian TTS remain unchanged until a verified free replacement passes Persian quality tests.
 
 ## EMA Life Assistant — target behavior
 
