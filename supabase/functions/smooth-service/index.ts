@@ -638,10 +638,7 @@ Deno.serve(async (request: Request) => {
       try {
         const catalog = await getMediaCatalog("image");
         const models = Array.isArray(catalog?.data) ? catalog.data : [];
-        const preferredModel = Deno.env.get("NETARZ_IMAGE_MODEL") || "gpt-image-1-mini";
-        const selected = models.find((item: any) => item?.id === netarzRequestedModel)
-          || models.find((item: any) => item?.id === preferredModel)
-          || models[0];
+        const selected = models.find((item: any) => item?.id === netarzRequestedModel);
         if (!selected) throw new Error("NETARZ_IMAGE_MODEL_UNAVAILABLE");
         const model = String(selected.id);
         const capabilities = selected.capabilities || {};
