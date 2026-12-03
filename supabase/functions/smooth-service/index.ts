@@ -79,7 +79,7 @@ Deno.serve(async (request: Request) => {
     return rows[0].role as string;
   };
 
-  // Chat priority: Z.ai -> Groq -> Gemini -> GapGPT -> NetArz.
+  // Chat priority: Z.ai -> Groq -> Gemini -> NetArz -> GapGPT.
   // All provider credentials are read only from Supabase Edge Function secrets.
   const aiProviderConfigs = () => {
     const netarzKey = Deno.env.get("NETARZ_API_KEY") || Deno.env.get("CHAT_PRIMARY_API_KEY") || Deno.env.get("Netarz") || "";
@@ -110,18 +110,18 @@ Deno.serve(async (request: Request) => {
         imageModel: "", speechModel: "", gemini: true,
       },
       {
-        name: "GapGPT", key: gapKey, base: gapBase,
-        model: Deno.env.get("CHAT_SECONDARY_MODEL") || Deno.env.get("CHAT_FREE_MODEL") || "gpt-4o-mini",
-        visionModel: Deno.env.get("CHAT_SECONDARY_VISION_MODEL") || Deno.env.get("CHAT_FREE_MODEL") || "gpt-4o-mini",
-        imageModel: Deno.env.get("CHAT_SECONDARY_IMAGE_MODEL") || "gpt-image-2",
-        speechModel: Deno.env.get("CHAT_SECONDARY_TTS_MODEL") || "gpt-4o-mini-tts",
-      },
-      {
         name: "NetArz", key: netarzKey, base: netarzBase,
         model: Deno.env.get("NETARZ_CHAT_MODEL") || "gpt-6-luna",
         visionModel: Deno.env.get("NETARZ_VISION_MODEL") || Deno.env.get("CHAT_PRIMARY_VISION_MODEL") || Deno.env.get("CHAT_PRIMARY_MODEL") || "gpt-4o-mini",
         imageModel: Deno.env.get("NETARZ_IMAGE_MODEL") || "gpt-image-1-mini",
         speechModel: Deno.env.get("NETARZ_TTS_MODEL") || Deno.env.get("CHAT_PRIMARY_TTS_MODEL") || "gpt-4o-mini-tts",
+      },
+      {
+        name: "GapGPT", key: gapKey, base: gapBase,
+        model: Deno.env.get("CHAT_SECONDARY_MODEL") || Deno.env.get("CHAT_FREE_MODEL") || "gpt-4o-mini",
+        visionModel: Deno.env.get("CHAT_SECONDARY_VISION_MODEL") || Deno.env.get("CHAT_FREE_MODEL") || "gpt-4o-mini",
+        imageModel: Deno.env.get("CHAT_SECONDARY_IMAGE_MODEL") || "gpt-image-2",
+        speechModel: Deno.env.get("CHAT_SECONDARY_TTS_MODEL") || "gpt-4o-mini-tts",
       },
     ].filter((provider) => provider.key && provider.base.startsWith("https://"));
   };
