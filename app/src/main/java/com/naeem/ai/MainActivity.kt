@@ -1108,7 +1108,7 @@ fun NaeemApp(
                         uris.map { uri -> DocumentTextExtractor.extract(context, uri) }
                     }
                     val combined = extracted.joinToString("\n\n") { item ->
-                        "===== \${item.fileName} (\${item.format}) =====\n\${item.text}"
+                        "===== ${item.fileName} (${item.format}) =====\n${item.text}"
                     }
                     if (combined.isBlank()) throw IllegalStateException("از فایل‌ها متن قابل‌خواندنی استخراج نشد.")
                     if (combined.length > 120_000) throw IllegalStateException("مجموع متن فایل‌ها بیش از ۱۲۰ هزار نویسه است؛ لطفاً فایل‌های کوچک‌تری انتخاب کن.")
