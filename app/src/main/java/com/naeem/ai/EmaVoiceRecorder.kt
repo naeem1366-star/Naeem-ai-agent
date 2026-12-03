@@ -40,6 +40,9 @@ class EmaVoiceRecorder(context: Context) {
     }
 
     @Synchronized
+    fun currentAmplitude(): Int = runCatching { recorder?.maxAmplitude ?: 0 }.getOrDefault(0)
+
+    @Synchronized
     fun stop(): File {
         val active = recorder ?: throw IllegalStateException("ضبط صدا فعال نیست.")
         val target = output ?: throw IllegalStateException("فایل ضبط صدا پیدا نشد.")
