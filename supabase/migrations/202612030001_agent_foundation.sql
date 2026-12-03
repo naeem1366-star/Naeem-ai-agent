@@ -95,11 +95,12 @@ drop policy if exists "Users read own agent tasks" on public.agent_tasks;
 create policy "Users read own agent tasks" on public.agent_tasks
   for select to authenticated using (auth.uid() = user_id);
 drop policy if exists "Users create own agent tasks" on public.agent_tasks;
-create policy "Users create own agent tasks" on public.agent_tasks
-  for insert to authenticated with check (auth.uid() = user_id);
+create policy "Users create own queued agent tasks" on public.agent_tasks
+  for insert to authenticated
+  with check (auth.uid() = user_id and status = 'queued' and attempt_count = 0);
+-- Task state transitions are server-owned. Clients must not mark tasks complete,
+-- alter plans, or bypass the executor by updating task rows directly.
 drop policy if exists "Users update own agent tasks" on public.agent_tasks;
-create policy "Users update own agent tasks" on public.agent_tasks
-  for update to authenticated using (auth.uid() = user_id) with check (auth.uid() = user_id);
 
 drop policy if exists "Users read own agent steps" on public.agent_steps;
 create policy "Users read own agent steps" on public.agent_steps
