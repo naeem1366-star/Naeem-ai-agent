@@ -138,7 +138,7 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
             Icon(Icons.Default.AutoAwesome, null, tint = SupraGlass.Ice)
         }
 
-        if (accessToken.isBlank()) Text("برای استفاده از تولید ویدیوی حرفه‌ای ابتدا وارد حساب ایما شو.", color = Color(0xFFFFB2A8), style = MaterialTheme.typography.bodySmall)
+        if (accessToken.isBlank()) Text(if (freeOnly) "برای استفاده از ویدیوساز رایگان ابتدا وارد حساب ایما شو." else "برای استفاده از تولید ویدیوی حرفه‌ای ابتدا وارد حساب ایما شو.", color = Color(0xFFFFB2A8), style = MaterialTheme.typography.bodySmall)
 
         if (selected == null) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -150,7 +150,7 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
             }
             if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (models.isEmpty() && !loading) {
-                Text("فهرست مدل‌ها خالی است یا دریافت نشده؛ اتصال را بررسی و دوباره تلاش کن.", color = muted)
+                Text(if (freeOnly) "فعلاً مدل ویدیوساز رایگان قابل‌استفاده‌ای برای حساب پیدا نشد. مدل‌های حرفه‌ای پولی در بخش جداگانه باقی می‌مانند." else "مدل حرفه‌ای پولی NetArz دریافت نشد؛ اتصال را بررسی و دوباره تلاش کن.", color = muted)
             } else if (models.isNotEmpty()) {
                 OutlinedButton(
                     onClick = { showModelPicker = true },
