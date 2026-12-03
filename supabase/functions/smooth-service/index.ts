@@ -1078,16 +1078,29 @@ Deno.serve(async (request: Request) => {
       if (experientialKey) {
         try {
           const headers = { Authorization: "Bearer " + experientialKey, Accept: "application/json" };
-          const [callableResponse, catalogResponse] = await Promise.all([
-            fetch("https://api.experientiallabs.ai/v1/models", { headers, signal: AbortSignal.timeout(18000) }),
-            fetch("https://api.experientiallabs.ai/api/models?limit=500&sort=preferred", { headers, signal: AbortSignal.timeout(18000) }),
-          ]);
+          const callableResponse = await fetch("https://api.experientiallabs.ai/v1/models", {
+            headers, signal: AbortSignal.timeout(18000),
+          });
           if (!callableResponse.ok) throw new Error("EXPERIENTIAL_MODELS_HTTP_" + callableResponse.status);
           const callableJson: any = await callableResponse.json();
           const callableIds = (Array.isArray(callableJson?.data) ? callableJson.data : [])
             .map((item: any) => String(item?.id || "").trim()).filter(Boolean);
-          let catalogJson: any = {};
-          if (catalogResponse.ok) catalogJson = await catalogResponse.json();
+          let catalogJson: any = { models: [], providers: {}, total: 0 };
+          for (let offset = 0, page = 0; page < 4; offset += 500, page++) {
+            const catalogResponse = await fetch(
+              "https://api.experientiallabs.ai/api/models?limit=500&sort=preferred&offset=" + offset,
+              { headers, signal: AbortSignal.timeout(18000) },
+            );
+            if (!catalogResponse.ok) {
+              if (page === 0) throw new Error("EXPERIENTIAL_CATALOG_HTTP_" + catalogResponse.status);
+              break;
+            }
+            const pageJson: any = await catalogResponse.json();
+            catalogJson.models.push(...(Array.isArray(pageJson?.models) ? pageJson.models : []));
+            catalogJson.providers = { ...catalogJson.providers, ...(pageJson?.providers || {}) };
+            catalogJson.total = Number(pageJson?.total || catalogJson.total || 0);
+            if (!pageJson?.models?.length || catalogJson.models.length >= catalogJson.total) break;
+          }
           const modelRows = Array.isArray(catalogJson?.models) ? catalogJson.models : [];
           const bySlug = new Map<string, any>();
           for (const row of modelRows) {
@@ -1162,16 +1175,22 @@ Deno.serve(async (request: Request) => {
           catalogs: netarzCatalogs,
         },
         configuredProviders,
-        connectedFeatures: {
-          chat: true,
-          imageGeneration: !!(Deno.env.get("NETARZ_API_KEY") || Deno.env.get("CHAT_PRIMARY_API_KEY") || Deno.env.get("Netarz")),
-          videoGeneration: !!(Deno.env.get("NETARZ_API_KEY") || Deno.env.get("CHAT_PRIMARY_API_KEY") || Deno.env.get("Netarz")),
-          musicGeneration: !!(Deno.env.get("NETARZ_API_KEY") || Deno.env.get("CHAT_PRIMARY_API_KEY") || Deno.env.get("Netarz")),
-          persianSpeech: !!(Deno.env.get("NETARZ_API_KEY") || Deno.env.get("CHAT_PRIMARY_API_KEY") || Deno.env.get("Netarz")),
-          speechToText: !!Deno.env.get("GROQ_API_KEY"),
-          liveConversation: !!(Deno.env.get("NETARZ_API_KEY") || Deno.env.get("CHAT_PRIMARY_API_KEY") || Deno.env.get("Netarz")),
+        providerCatalogFeatures: {
           embeddings: netarzCatalogs.some((item: any) => item.type === "embedding" && item.available && item.total > 0),
           moderation: netarzCatalogs.some((item: any) => item.type === "moderation" && item.available && item.total > 0),
+          experientialImages: (experiential.models || []).some((item: any) => item.inputModalities.includes("image")),
+          experientialVideo: (experiential.models || []).some((item: any) => item.inputModalities.includes("video")),
+        },
+        connectedFeatures: {
+          chat: configuredProviders.length > 0,
+          imageGeneration: netarzCatalogs.some((item: any) => item.type === "image" && item.available && item.total > 0),
+          videoGeneration: netarzCatalogs.some((item: any) => item.type === "video" && item.available && item.total > 0),
+          musicGeneration: netarzCatalogs.some((item: any) => item.type === "music" && item.available && item.total > 0),
+          persianSpeech: netarzCatalogs.some((item: any) => item.type === "audio_tts" && item.available && item.total > 0),
+          speechToText: !!Deno.env.get("GROQ_API_KEY") && netarzCatalogs.some((item: any) => item.type === "audio_stt" && item.available && item.total > 0),
+          liveConversation: !!(Deno.env.get("NETARZ_API_KEY") || Deno.env.get("CHAT_PRIMARY_API_KEY") || Deno.env.get("Netarz")),
+          embeddings: false,
+          moderation: false,
           webSearch: !!Deno.env.get("EMA_SEARCH_API_KEY"),
           accountMemory: true,
         },
@@ -1899,7 +1918,7 @@ Deno.serve(async (request: Request) => {
           .join("\\n") || "";
         const capabilityContext = [
           "CURRENT EMA CAPABILITY REGISTRY (freshly queried from configured provider APIs; treat as authoritative for this answer):",
-          "EMA Android app version: " + (String(body.app_version || "56")),
+          "EMA Android app version: " + (String(body.app_version || "unknown")),
           "Actual chat priority: " + (providerSummary || "No configured chat providers were verified."),
           "Experiential Labs key configured: " + String(!!inventory.experiential?.configured) + "; live catalog reachable: " + String(!!inventory.experiential?.connected),
           "Experiential callable model count: " + String(inventory.experiential?.totalCallableModels || 0),
