@@ -94,12 +94,10 @@ alter table public.agent_approvals enable row level security;
 drop policy if exists "Users read own agent tasks" on public.agent_tasks;
 create policy "Users read own agent tasks" on public.agent_tasks
   for select to authenticated using (auth.uid() = user_id);
+-- All task writes go through the authenticated agent-core Edge Function.
+-- Clients may read their own tasks but cannot forge plans, results, events or states.
 drop policy if exists "Users create own agent tasks" on public.agent_tasks;
-create policy "Users create own queued agent tasks" on public.agent_tasks
-  for insert to authenticated
-  with check (auth.uid() = user_id and status = 'queued' and attempt_count = 0);
--- Task state transitions are server-owned. Clients must not mark tasks complete,
--- alter plans, or bypass the executor by updating task rows directly.
+drop policy if exists "Users create own queued agent tasks" on public.agent_tasks;
 drop policy if exists "Users update own agent tasks" on public.agent_tasks;
 
 drop policy if exists "Users read own agent steps" on public.agent_steps;
@@ -111,10 +109,10 @@ create policy "Users read own agent events" on public.agent_events
 drop policy if exists "Users read own agent approvals" on public.agent_approvals;
 create policy "Users read own agent approvals" on public.agent_approvals
   for select to authenticated using (auth.uid() = user_id);
+-- Approval decisions are also server-mediated so a client cannot alter the
+-- approved action payload or forge decision timestamps. A dedicated endpoint
+-- will validate ownership, expiry and risk before recording a decision.
 drop policy if exists "Users decide own agent approvals" on public.agent_approvals;
-create policy "Users decide own agent approvals" on public.agent_approvals
-  for update to authenticated using (auth.uid() = user_id and status = 'pending')
-  with check (auth.uid() = user_id and status in ('approved','rejected'));
 
 -- Keep updated_at server-maintained for task mutations.
 create or replace function public.agent_set_updated_at()
