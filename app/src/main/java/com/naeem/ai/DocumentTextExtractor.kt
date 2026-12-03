@@ -119,7 +119,7 @@ object DocumentTextExtractor {
             .sortedBy { it.substringAfter("slide").substringBefore(".").toIntOrNull() ?: 0 }
         if (slides.isEmpty()) throw IllegalStateException("در فایل پاورپوینت اسلایدی پیدا نشد.")
         return slides.mapIndexed { index, name ->
-            "اسلاید \${index + 1}\n" + collectXmlText(entries[name]!!)
+            "اسلاید ${index + 1}\n" + collectXmlText(entries[name]!!)
         }.joinToString("\n\n").take(MAX_TEXT_CHARS + 1)
     }
 
