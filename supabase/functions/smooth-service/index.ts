@@ -1196,7 +1196,7 @@ Deno.serve(async (request: Request) => {
         },
         notes: [
           "Only models returned by the authenticated callable-model endpoint are listed as accessible through this Experiential key.",
-          "Experiential chat is attempted only through a model slug ending in :free; it must not fall through to paid Experiential credits.",
+          "Experiential chat resolves the currently callable model IDs from GET /v1/models and attempts only an ID ending in :free. If the key has no callable free-only lane, EMA skips Experiential and uses Groq. It must never fall through to paid Experiential credits.",
           "Catalog presence does not mean every modality is already wired into the EMA user interface.",
         ],
         refreshedAt: new Date().toISOString(),
@@ -1961,6 +1961,24 @@ Deno.serve(async (request: Request) => {
       temperature: typeof body.temperature === "number" ? Math.min(1, Math.max(0, body.temperature)) : 0.65,
     });
 
+    const resolveExperientialFreeModel = async (provider: typeof candidates[number]) => {
+      const response = await fetch(provider.base + "/models", {
+        method: "GET",
+        headers: { Authorization: "Bearer " + provider.key, Accept: "application/json" },
+        signal: AbortSignal.timeout(12000),
+      });
+      if (!response.ok) throw new Error("Experiential_models_http_" + response.status);
+      const data: any = await response.json();
+      const ids = (Array.isArray(data?.data) ? data.data : [])
+        .map((item: any) => String(item?.id || "").trim())
+        .filter((id: string) => id.endsWith(":free"));
+      if (!ids.length) return "";
+      const preferred = String(provider.model || "");
+      if (ids.includes(preferred)) return preferred;
+      const preference = ["gpt-6-luna:free", "deepseek-v4.1-flash:free", "clef:free"];
+      return preference.find((id) => ids.includes(id)) || ids[0];
+    };
+
     let result: any = null;
     let usedProvider = "";
     let usedModel = "";
@@ -1968,6 +1986,15 @@ Deno.serve(async (request: Request) => {
     for (const provider of candidates) {
       const providerPayload = payloadFor(provider);
       try {
+        if (provider.experiential) {
+          const freeModel = await resolveExperientialFreeModel(provider);
+          if (!freeModel) {
+            lastFailure = "Experiential_no_callable_free_only_model";
+            console.info("EMA skipped Experiential because this key has no callable free-only model lane.");
+            continue;
+          }
+          providerPayload.model = freeModel;
+        }
         const upstream = await callChatProvider(provider, providerPayload, 45000);
         const providerText = await upstream.text();
         if (!upstream.ok) {
