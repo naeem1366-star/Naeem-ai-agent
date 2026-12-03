@@ -1144,6 +1144,7 @@ fun NaeemApp(
     var conversationMode by remember { mutableStateOf(false) }
     val currentConversationMode by rememberUpdatedState(conversationMode)
     var startVoiceCapture by remember { mutableStateOf<(() -> Unit)?>(null) }
+    var stopVoiceCapture by remember { mutableStateOf<(() -> Unit)?>(null) }
     var showVoiceHelp by remember { mutableStateOf(false) }
     var showComposerMenu by remember { mutableStateOf(false) }
 
@@ -1363,55 +1364,82 @@ fun NaeemApp(
         }
     }
 
-    val speechLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        listening = false
-        val spoken = result.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)
-            ?.firstOrNull().orEmpty()
-        // A tap on the microphone is a single-turn voice message, not a continuous session.
-        conversationMode = false
-        if (spoken.isNotBlank()) {
-            val question = spoken.trim()
-            prompt = ""
-            messages.add(ChatMessage(question, true))
-            // Voice and typed messages use the same immediate, local DNA capture.
-            if (twinStore.learnExplicitPreference(question) != null) {
-                messages[messages.lastIndex] = messages.last().copy(dnaSaved = true)
-            }
-            busy = true
-            error = ""
-            scope.launch {
-                try {
-                    val actionReply = routeAssistantIntent(question)
-                    if (actionReply != null) {
-                        messages.add(ChatMessage(actionReply, false))
-                        playAnswer(actionReply)
-                        return@launch
-                    }
-                    val answer = sendChat(question)
-                    learnDna(question, answer)
-                    messages.add(ChatMessage(answer, false))
-                    playAnswer(answer)
-                } catch (e: Exception) {
-                    error = e.message ?: "خطای نامشخص"
-                } finally { busy = false }
-            }
-        }    }
-
-    val beginListening = remember(speechLauncher) {
-        {
-            listening = true
-            val intent = Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, "fa-IR")
-                putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, "صحبت کن…")
-            }
-            try { speechLauncher.launch(intent) }
-            catch (_: Exception) { listening = false; conversationMode = false; error = "سرویس تشخیص گفتار روی گوشی در دسترس نیست." }
+    val groqVoiceRecorder = remember { EmaVoiceRecorder(context) }
+    val groqSpeechClient = remember { GroqSpeechClient() }
+    val microphonePermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) startVoiceCapture?.invoke()
+        else {
+            listening = false
+            conversationMode = false
+            error = "برای ضبط و تشخیص گفتار، اجازه دسترسی به میکروفون لازم است."
         }
     }
-    SideEffect { startVoiceCapture = beginListening }
+
+    val beginListening = remember {
+        {
+            if (context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                microphonePermissionLauncher.launch(android.Manifest.permission.RECORD_AUDIO)
+            } else {
+                try {
+                    groqVoiceRecorder.start()
+                    listening = true
+                    error = ""
+                } catch (e: Exception) {
+                    listening = false
+                    conversationMode = false
+                    error = e.message ?: "شروع ضبط صدا ممکن نشد."
+                }
+            }
+        }
+    }
+
+    val endListening = remember {
+        {
+            if (listening) {
+                listening = false
+                conversationMode = false
+                val recordedFile = runCatching { groqVoiceRecorder.stop() }.getOrElse {
+                    error = it.message ?: "ضبط صدا ناموفق بود."
+                    null
+                }
+                if (recordedFile != null) {
+                    busy = true
+                    error = ""
+                    scope.launch {
+                        try {
+                            val question = groqSpeechClient.transcribeViaGateway(
+                                BuildConfig.CHAT_GATEWAY_URL, chatAccessToken, recordedFile
+                            ).trim()
+                            if (question.isBlank()) throw IllegalStateException("صدایی برای تبدیل به متن پیدا نشد.")
+                            messages.add(ChatMessage(question, true))
+                            if (twinStore.learnExplicitPreference(question) != null) {
+                                messages[messages.lastIndex] = messages.last().copy(dnaSaved = true)
+                            }
+                            val actionReply = routeAssistantIntent(question)
+                            if (actionReply != null) {
+                                messages.add(ChatMessage(actionReply, false))
+                                playAnswer(actionReply)
+                            } else {
+                                val answer = sendChat(question)
+                                learnDna(question, answer)
+                                messages.add(ChatMessage(answer, false))
+                                playAnswer(answer)
+                            }
+                        } catch (e: Exception) {
+                            error = e.message ?: "تشخیص گفتار فارسی ناموفق بود."
+                        } finally {
+                            recordedFile.delete()
+                            busy = false
+                        }
+                    }
+                }
+            }
+        }
+    }
+    SideEffect {
+        startVoiceCapture = beginListening
+        stopVoiceCapture = endListening
+    }
 
     LaunchedEffect(Unit) {
         if (welcomeAudioEnabled && BuildConfig.CHAT_GATEWAY_URL.isNotBlank() && chatAccessToken.isNotBlank()) {
@@ -1776,9 +1804,12 @@ fun NaeemApp(
                              ) { Icon(Icons.Default.Image, contentDescription = "افزودن تصویر", tint = Gold, modifier = Modifier.size(20.dp)) }
                             IconButton(
                                 onClick = {
-                                    if (!busy && !listening) {
-                                        conversationMode = true
-                                        startVoiceCapture?.invoke()
+                                    if (!busy) {
+                                        if (listening) stopVoiceCapture?.invoke()
+                                        else {
+                                            conversationMode = true
+                                            startVoiceCapture?.invoke()
+                                        }
                                     }
                                 },
                                 enabled = !busy || conversationMode,
