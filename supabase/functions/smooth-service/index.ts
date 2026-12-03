@@ -79,21 +79,24 @@ Deno.serve(async (request: Request) => {
     return rows[0].role as string;
   };
 
-  // Chat priority: Z.ai -> Groq -> Gemini -> NetArz -> GapGPT.
+  // Chat priority: Experiential Labs (:free lane only) -> Groq -> Z.ai -> Gemini -> NetArz -> GapGPT.
   // All provider credentials are read only from Supabase Edge Function secrets.
   const aiProviderConfigs = () => {
+    const experientialKey = Deno.env.get("EXPLABS_API_KEY") || "";
+    const experientialFreeModel = (Deno.env.get("EXPLABS_FREE_CHAT_MODEL") || "gpt-6-luna").replace(/:free$/i, "") + ":free";
     const netarzKey = Deno.env.get("NETARZ_API_KEY") || Deno.env.get("CHAT_PRIMARY_API_KEY") || Deno.env.get("Netarz") || "";
     const netarzBase = (Deno.env.get("NETARZ_BASE_URL") || Deno.env.get("CHAT_PRIMARY_BASE_URL") || "https://netarz.ir/api/ai/v1").replace(/\/+$/, "");
     const gapKey = Deno.env.get("CHAT_SECONDARY_API_KEY") || Deno.env.get("CHAT_SECONDARY_APLIKEY") || "";
     const gapBase = (Deno.env.get("CHAT_SECONDARY_BASE_URL") || "https://api.gapgpt.app/v1").replace(/\/+$/, "");
     return [
-      // Z.ai standard API: adding ZAI_API_KEY activates this chat fallback.
-      // Disable explicitly with ZAI_CHAT_ENABLED=false. Model defaults to glm-5.4.
-      ...((Deno.env.get("ZAI_API_KEY") || "") && Deno.env.get("ZAI_CHAT_ENABLED") !== "false" ? [{
-        name: "Z.ai", key: Deno.env.get("ZAI_API_KEY") || "",
-        base: "https://api.z.ai/api/paas/v4",
-        model: Deno.env.get("ZAI_CHAT_MODEL") || "glm-5.4",
-        visionModel: "", imageModel: "", speechModel: "",
+      // Experiential is the first chat route, but ONLY its explicit :free lane is used.
+      // The :free suffix is fail-closed: it must never spill into paid credits.
+      ...(experientialKey ? [{
+        name: "Experiential Labs", key: experientialKey,
+        base: "https://api.experientiallabs.ai/v1",
+        model: experientialFreeModel,
+        visionModel: experientialFreeModel,
+        imageModel: "", speechModel: "", experiential: true,
       }] : []),
       {
         name: "Groq", key: Deno.env.get("GROQ_API_KEY") || "",
@@ -102,6 +105,13 @@ Deno.serve(async (request: Request) => {
         visionModel: Deno.env.get("GROQ_VISION_MODEL") || "",
         imageModel: "", speechModel: "",
       },
+      // Z.ai standard API remains available after the requested Experiential -> Groq order.
+      ...((Deno.env.get("ZAI_API_KEY") || "") && Deno.env.get("ZAI_CHAT_ENABLED") !== "false" ? [{
+        name: "Z.ai", key: Deno.env.get("ZAI_API_KEY") || "",
+        base: "https://api.z.ai/api/paas/v4",
+        model: Deno.env.get("ZAI_CHAT_MODEL") || "glm-5.4",
+        visionModel: "", imageModel: "", speechModel: "",
+      }] : []),
       {
         name: "Gemini", key: Deno.env.get("GEMINI_API_KEY") || "",
         base: "https://generativelanguage.googleapis.com/v1beta",
@@ -336,7 +346,7 @@ Deno.serve(async (request: Request) => {
 
     if (route === "/v1/ai/providers" && request.method === "GET") {
       const providers = aiProviderConfigs();
-      const chatOrder = providers.filter((provider) => ["Z.ai", "Groq", "Gemini", "NetArz", "GapGPT"].includes(provider.name));
+      const chatOrder = providers.filter((provider) => ["Experiential Labs", "Groq", "Z.ai", "Gemini", "NetArz", "GapGPT"].includes(provider.name));
       const roleFor = (index: number) => index === 0 ? "primary" : `fallback_${index}`;
       const byName = (name: string) => providers.find((provider) => provider.name === name);
       const netarz = byName("NetArz");
@@ -1055,6 +1065,134 @@ Deno.serve(async (request: Request) => {
       }
       return JSON.parse(raw);
     }
+    
+    async function getAiCapabilityInventory() {
+      const experientialKey = Deno.env.get("EXPLABS_API_KEY") || "";
+      const configuredProviders = aiProviderConfigs().map((provider, index) => ({
+        name: provider.name,
+        configured: true,
+        priority: index + 1,
+        defaultModel: provider.model,
+      }));
+      let experiential: any = { configured: !!experientialKey, connected: false, models: [], makers: [], freeOnlyModels: [], error: null };
+      if (experientialKey) {
+        try {
+          const headers = { Authorization: "Bearer " + experientialKey, Accept: "application/json" };
+          const [callableResponse, catalogResponse] = await Promise.all([
+            fetch("https://api.experientiallabs.ai/v1/models", { headers, signal: AbortSignal.timeout(18000) }),
+            fetch("https://api.experientiallabs.ai/api/models?limit=500&sort=preferred", { headers, signal: AbortSignal.timeout(18000) }),
+          ]);
+          if (!callableResponse.ok) throw new Error("EXPERIENTIAL_MODELS_HTTP_" + callableResponse.status);
+          const callableJson: any = await callableResponse.json();
+          const callableIds = (Array.isArray(callableJson?.data) ? callableJson.data : [])
+            .map((item: any) => String(item?.id || "").trim()).filter(Boolean);
+          let catalogJson: any = {};
+          if (catalogResponse.ok) catalogJson = await catalogResponse.json();
+          const modelRows = Array.isArray(catalogJson?.models) ? catalogJson.models : [];
+          const bySlug = new Map<string, any>();
+          for (const row of modelRows) {
+            const model = row?.model || row;
+            if (model?.slug) bySlug.set(String(model.slug), { model, providers: Array.isArray(row?.providers) ? row.providers : [] });
+          }
+          const models = callableIds.map((id: string) => {
+            const baseSlug = id.replace(/:free$/i, "");
+            const row = bySlug.get(baseSlug);
+            const model = row?.model || {};
+            const lanes = (row?.providers || []).filter((lane: any) => lane?.status !== "disabled" && lane?.routable !== false);
+            return {
+              id,
+              name: String(model?.display_name || model?.name || id),
+              maker: String(model?.maker || model?.owned_by || ""),
+              providers: [...new Set(lanes.map((lane: any) => String(lane?.provider || "")).filter(Boolean))],
+              inputModalities: Array.isArray(model?.input_modalities) ? model.input_modalities : [],
+              outputModalities: Array.isArray(model?.output_modalities) ? model.output_modalities : [],
+              supports: model?.supported_params || {},
+              freeOnly: id.endsWith(":free"),
+            };
+          });
+          const providerMap = catalogJson?.providers && typeof catalogJson.providers === "object" ? catalogJson.providers : {};
+          const makers = [...new Set([
+            ...Object.values(providerMap).map((value: any) => String(value?.display_name || "")).filter(Boolean),
+            ...models.map((model: any) => model.maker).filter(Boolean),
+          ])].sort();
+          experiential = {
+            configured: true,
+            connected: true,
+            totalCallableModels: callableIds.length,
+            makers,
+            models,
+            freeOnlyModels: callableIds.filter((id: string) => id.endsWith(":free")),
+            error: null,
+          };
+        } catch (error) {
+          experiential.error = error instanceof Error ? error.message : "EXPERIENTIAL_CATALOG_FAILED";
+        }
+      }
+
+      const netarzTypes = ["chat", "image", "video", "music", "embedding", "audio_stt", "audio_tts", "moderation"];
+      const netarzCatalogs = await Promise.all(netarzTypes.map(async (type) => {
+        try {
+          const catalog: any = await getMediaCatalog(type as any);
+          const entries = Array.isArray(catalog?.data) ? catalog.data : [];
+          return {
+            type,
+            available: true,
+            total: entries.length,
+            models: entries.map((item: any) => ({
+              id: String(item?.id || item?.model || ""),
+              name: String(item?.name || item?.display_name || item?.id || item?.model || ""),
+              capabilities: item?.capabilities || {},
+              pricing: item?.pricing || null,
+            })).filter((item: any) => item.id),
+          };
+        } catch {
+          return { type, available: false, total: 0, models: [] };
+        }
+      }));
+      const chatRoute = configuredProviders.filter((item) =>
+        ["Experiential Labs", "Groq", "Z.ai", "Gemini", "NetArz", "GapGPT"].includes(item.name)
+      );
+      return {
+        app: { name: "EMA", version: "56", identity: "EMA AI assistant and multi-provider gateway" },
+        chatPriority: chatRoute,
+        experiential,
+        netarz: {
+          configured: !!(Deno.env.get("NETARZ_API_KEY") || Deno.env.get("CHAT_PRIMARY_API_KEY") || Deno.env.get("Netarz")),
+          brand: "NetArz / Gisoo",
+          catalogs: netarzCatalogs,
+        },
+        configuredProviders,
+        connectedFeatures: {
+          chat: true,
+          imageGeneration: !!(Deno.env.get("NETARZ_API_KEY") || Deno.env.get("CHAT_PRIMARY_API_KEY") || Deno.env.get("Netarz")),
+          videoGeneration: !!(Deno.env.get("NETARZ_API_KEY") || Deno.env.get("CHAT_PRIMARY_API_KEY") || Deno.env.get("Netarz")),
+          musicGeneration: !!(Deno.env.get("NETARZ_API_KEY") || Deno.env.get("CHAT_PRIMARY_API_KEY") || Deno.env.get("Netarz")),
+          persianSpeech: !!(Deno.env.get("NETARZ_API_KEY") || Deno.env.get("CHAT_PRIMARY_API_KEY") || Deno.env.get("Netarz")),
+          speechToText: !!Deno.env.get("GROQ_API_KEY"),
+          liveConversation: !!(Deno.env.get("NETARZ_API_KEY") || Deno.env.get("CHAT_PRIMARY_API_KEY") || Deno.env.get("Netarz")),
+          embeddings: netarzCatalogs.some((item: any) => item.type === "embedding" && item.available && item.total > 0),
+          moderation: netarzCatalogs.some((item: any) => item.type === "moderation" && item.available && item.total > 0),
+          webSearch: !!Deno.env.get("EMA_SEARCH_API_KEY"),
+          accountMemory: true,
+        },
+        notes: [
+          "Only models returned by the authenticated callable-model endpoint are listed as accessible through this Experiential key.",
+          "Experiential chat is attempted only through a model slug ending in :free; it must not fall through to paid Experiential credits.",
+          "Catalog presence does not mean every modality is already wired into the EMA user interface.",
+        ],
+        refreshedAt: new Date().toISOString(),
+      };
+    }
+
+    if (request.method === "GET" && route === "/v1/ai/capabilities") {
+      try {
+        return reply(await getAiCapabilityInventory());
+      } catch (error) {
+        console.error("EMA AI capability inventory failed", error instanceof Error ? error.message : "unknown");
+        return reply({ error: { code: "AI_CAPABILITY_INVENTORY_FAILED", message: "دریافت فهرست قابلیت‌های هوش مصنوعی ناموفق بود." } }, 502);
+      }
+    }
+
 
     if (request.method === "GET" && route === "/v1/media/models") {
       const type = url.searchParams.get("type");
@@ -1734,7 +1872,7 @@ Deno.serve(async (request: Request) => {
       return reply({ error: { code: "NOT_FOUND", message: "مسیر پرداخت پیدا نشد." } }, 404);
     }
 
-    // Free chat priority is Z.ai -> Groq -> Gemini -> NetArz -> GapGPT.
+    // Free chat priority is Experiential Labs (:free only) -> Groq -> Z.ai -> Gemini -> NetArz -> GapGPT.
     if (request.method !== "POST" || !route.endsWith("/chat/completions")) return reply({ error: { code: "NOT_FOUND", message: "مسیر درخواست معتبر نیست." } }, 404);
     const raw = await request.text();
     if (new TextEncoder().encode(raw).length > 1_500_000) return reply({ error: { code: "REQUEST_TOO_LARGE", message: "حجم درخواست بیش از حد مجاز است." } }, 413);
@@ -1742,9 +1880,48 @@ Deno.serve(async (request: Request) => {
     try { body = JSON.parse(raw); } catch { return reply({ error: { code: "INVALID_JSON", message: "ساختار گفتگو معتبر نیست." } }, 400); }
     if (!Array.isArray(body?.messages) || body.messages.length < 1 || body.messages.length > 30) return reply({ error: { code: "INVALID_REQUEST", message: "ساختار گفتگو معتبر نیست." } }, 400);
 
+    const latestUserContent = [...body.messages].reverse().find((message: any) => message?.role === "user")?.content;
+    const latestUserText = typeof latestUserContent === "string"
+      ? latestUserContent
+      : Array.isArray(latestUserContent)
+        ? latestUserContent.map((part: any) => typeof part?.text === "string" ? part.text : "").join(" ")
+        : "";
+    const asksEmaCapabilities = /(چه\\s*(?:نسخه|ورژن|مدل|قابلیت|هوش|هوش[‌ ]مصنوعی)|نسخه.{0,12}ایما|ورژن.{0,12}ایما|چه مدل(?:هایی)?|چه هوش(?:های)?|قابلیت(?:های)?(?:ت|های)?|مدل(?:های)? در دسترس|لیست مدل|list (?:all )?(?:models|providers)|what (?:version|models|capabilities)|which (?:models|providers)|what ai)/i.test(latestUserText);
+    if (asksEmaCapabilities) {
+      try {
+        const inventory = await getAiCapabilityInventory();
+        const providerSummary = inventory.chatPriority.map((item: any) => item.name + " (" + item.defaultModel + ")").join(" -> ");
+        const expModels = inventory.experiential?.models || [];
+        const expMakers = inventory.experiential?.makers || [];
+        const expModelList = expModels.map((item: any) => item.name + " [" + item.id + "]").join("; ");
+        const netarzList = inventory.netarz?.catalogs
+          ?.map((group: any) => group.type + ": " + group.models.map((item: any) => item.name + " [" + item.id + "]").join(", "))
+          .join("\\n") || "";
+        const capabilityContext = [
+          "CURRENT EMA CAPABILITY REGISTRY (freshly queried from configured provider APIs; treat as authoritative for this answer):",
+          "EMA Android app version: " + (String(body.app_version || "56")),
+          "Actual chat priority: " + (providerSummary || "No configured chat providers were verified."),
+          "Experiential Labs key configured: " + String(!!inventory.experiential?.configured) + "; live catalog reachable: " + String(!!inventory.experiential?.connected),
+          "Experiential callable model count: " + String(inventory.experiential?.totalCallableModels || 0),
+          "Experiential maker/provider families actually present in this account catalog: " + expMakers.join(", "),
+          "Experiential callable model names and IDs: " + (expModelList || "No callable models returned."),
+          "Experiential free-only model IDs: " + (inventory.experiential?.freeOnlyModels || []).join(", "),
+          "NetArz/Gisoo model catalog by category (only entries returned by the connected NetArz API):\\n" + netarzList,
+          "EMA-connected features (true means configured/connected, not that every catalog model is supported by every screen): " + JSON.stringify(inventory.connectedFeatures),
+          "Other configured provider routes: " + inventory.configuredProviders.map((item: any) => item.name + " [" + item.defaultModel + "]").join(", "),
+          "Truthfulness rules: Never claim EMA has every AI in the world. Say it can use only models returned by these connected account catalogs and configured provider keys. Clearly distinguish providers/models that are actually callable, free-only lanes, and paid/credit-based routes. Do not call all listed models free. Explain that Experiential free-only :free models cannot spend paid credits; ordinary model slugs may incur charges. Do not claim a capability is live in EMA solely because Experiential's gateway API supports it; use connectedFeatures to describe what EMA currently connects.",
+          "When asked who you are, say you are EMA, an AI assistant using a multi-provider engine, not a single model. Name the app version and the actual providers/models above. If the user asks for all names, provide the maker/provider names and the returned model names rather than inventing additional brands."
+        ].join("\\n");
+        body.messages.unshift({ role: "system", content: capabilityContext });
+      } catch (error) {
+        console.warn("EMA capability context refresh failed", error instanceof Error ? error.message : "unknown");
+      }
+    }
+
     const containsImage = JSON.stringify(body.messages).includes("data:image/");
     const candidates = aiProviderConfigs().filter((provider) =>
-      provider.model && (!containsImage || !!provider.visionModel)
+      provider.model && (!containsImage || !!provider.visionModel) &&
+      (!provider.experiential || String(provider.model).endsWith(":free"))
     );
     if (!candidates.length) return reply({ error: { code: "FREE_CHAT_NOT_CONFIGURED", message: "کلیدهای سرویس گفت‌وگو روی سرور تنظیم نشده‌اند." } }, 503);
 
@@ -1777,11 +1954,14 @@ Deno.serve(async (request: Request) => {
         if (!upstream.ok) {
           const providerDetail = providerText.slice(0, 240);
           lastFailure = provider.name + "_http_" + upstream.status;
-          // Only transient upstream/rate-limit failures may use GapGPT as fallback.
+          // Experiential is pinned to a free-only model slug, so an unavailable free lane
+          // safely falls through to Groq without attempting a paid model. Other providers
+          // retain the existing transient-only fallback policy.
           // Invalid keys, model errors, permission failures and exhausted provider credit
           // must be surfaced instead of silently charging a different provider.
           const retryable = upstream.status === 408 || upstream.status === 425 ||
-            upstream.status === 429 || upstream.status >= 500;
+            upstream.status === 429 || upstream.status >= 500 ||
+            (provider.experiential && [400, 402, 403, 404].includes(upstream.status));
           console.warn(retryable
             ? "EMA chat provider transient failure; trying fallback"
             : "EMA chat provider rejected request; fallback blocked", {
