@@ -64,9 +64,16 @@ class SupabaseAuthClient(context: Context) {
     }
 
     private fun normalizePhone(value: String): String {
-        val digits = value.filter { it.isDigit() }
+        val ascii = value.map { ch -> when (ch) {
+            '۰' -> '0'; '۱' -> '1'; '۲' -> '2'; '۳' -> '3'; '۴' -> '4'
+            '۵' -> '5'; '۶' -> '6'; '۷' -> '7'; '۸' -> '8'; '۹' -> '9'
+            '٠' -> '0'; '١' -> '1'; '٢' -> '2'; '٣' -> '3'; '٤' -> '4'
+            '٥' -> '5'; '٦' -> '6'; '٧' -> '7'; '٨' -> '8'; '٩' -> '9'
+            else -> ch
+        } }.joinToString("")
+        val digits = ascii.filter { it in '0'..'9' }
         val normalized = when {
-            value.trim().startsWith("+") -> "+$digits"
+            ascii.trim().startsWith("+") -> "+$digits"
             digits.startsWith("00") -> "+\${digits.drop(2)}"
             digits.startsWith("0") -> "+98\${digits.drop(1)}"
             digits.startsWith("98") -> "+$digits"

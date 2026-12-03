@@ -2,11 +2,11 @@
 update public.ema_profiles
 set phone = case
   when phone is null or btrim(phone) = '' then null
-  when left(regexp_replace(phone, '[^0-9]', '', 'g'), 2) = '00'
-    then '+' || substring(regexp_replace(phone, '[^0-9]', '', 'g') from 3)
-  when left(regexp_replace(phone, '[^0-9]', '', 'g'), 1) = '0'
-    then '+98' || substring(regexp_replace(phone, '[^0-9]', '', 'g') from 2)
-  else '+' || regexp_replace(phone, '[^0-9]', '', 'g')
+  when left(regexp_replace(translate(phone, '۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩', '01234567890123456789'), '[^0-9]', '', 'g'), 2) = '00'
+    then '+' || substring(regexp_replace(translate(phone, '۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩', '01234567890123456789'), '[^0-9]', '', 'g') from 3)
+  when left(regexp_replace(translate(phone, '۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩', '01234567890123456789'), '[^0-9]', '', 'g'), 1) = '0'
+    then '+98' || substring(regexp_replace(translate(phone, '۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩', '01234567890123456789'), '[^0-9]', '', 'g') from 2)
+  else '+' || regexp_replace(translate(phone, '۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩', '01234567890123456789'), '[^0-9]', '', 'g')
 end
 where phone is not null and btrim(phone) <> '';
 

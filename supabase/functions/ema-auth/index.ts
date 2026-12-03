@@ -10,9 +10,12 @@ const reply = (data: unknown, status = 200) =>
   new Response(JSON.stringify(data), { status, headers: corsHeaders });
 
 const normalizePhone = (value: string): string => {
-  const digits = value.replace(/[^0-9]/g, "");
+  const ascii = value
+    .replace(/[۰-۹]/g, (digit) => String(digit.charCodeAt(0) - 0x06f0))
+    .replace(/[٠-٩]/g, (digit) => String(digit.charCodeAt(0) - 0x0660));
+  const digits = ascii.replace(/[^0-9]/g, "");
   if (digits.length < 8 || digits.length > 15) return "";
-  if (value.trim().startsWith("+")) return "+" + digits;
+  if (ascii.trim().startsWith("+")) return "+" + digits;
   if (digits.startsWith("00")) return "+" + digits.slice(2);
   if (digits.startsWith("0")) return "+98" + digits.slice(1);
   return "+" + digits;
@@ -34,14 +37,14 @@ Deno.serve(async (request: Request) => {
       return reply({ error: { message: "ایمیل یا شماره موبایل و رمز عبور معتبر وارد کن." } }, 400);
     }
     const lookup = await fetch(
-      \`\${supabaseUrl}/rest/v1/ema_profiles?select=email&phone=eq.\${encodeURIComponent(phone)}&limit=1\`,
-      { headers: { apikey: serviceKey, Authorization: \`Bearer \${serviceKey}\`, Accept: "application/json" }, signal: AbortSignal.timeout(10000) },
+      `${supabaseUrl}/rest/v1/ema_profiles?select=email&phone=eq.${encodeURIComponent(phone)}&limit=1`,
+      { headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}`, Accept: "application/json" }, signal: AbortSignal.timeout(10000) },
     );
     if (!lookup.ok) return reply({ error: { message: "ورود ناموفق بود؛ اطلاعات را بررسی کن." } }, 401);
     const rows = await lookup.json().catch(() => []);
     const email = Array.isArray(rows) ? String(rows[0]?.email || "") : "";
     if (!email) return reply({ error: { message: "ورود ناموفق بود؛ اطلاعات را بررسی کن." } }, 401);
-    const auth = await fetch(\`\${supabaseUrl}/auth/v1/token?grant_type=password\`, {
+    const auth = await fetch(`${supabaseUrl}/auth/v1/token?grant_type=password`, {
       method: "POST",
       headers: { apikey: anonKey, "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify({ email, password }),
