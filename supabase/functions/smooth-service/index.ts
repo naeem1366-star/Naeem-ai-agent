@@ -732,6 +732,8 @@ Deno.serve(async (request: Request) => {
     
 
 
+    }
+
     // Read the current USD/IRT conversion from NetArz itself. Prefer its FX API
     // when an FX key is configured; otherwise derive the live rate from /me's
     // USD balance and Toman estimate. The last verified rate is retained on outage.
@@ -776,6 +778,8 @@ Deno.serve(async (request: Request) => {
       if (cachedRate > 0) return cachedRate;
       throw new Error("NETARZ_EXCHANGE_RATE_UNAVAILABLE");
     
+
+    }
 
     async function getMediaAccess (feature: string, model: string, estimateUsd: number) {
       const profiles = await serviceFetch(`ema_profiles?select=status&user_id=eq.${userId}&limit=1`);
@@ -822,6 +826,8 @@ Deno.serve(async (request: Request) => {
       return { isAdmin, hasSubscription, rate, markup, creditsPerToman, reservationId, reserveToman, reserveCredits };
     
 
+    }
+
     async function settleMediaReservation (
       reservationId: string | null, feature: string, model: string, actualUsd: number,
       rate: number, markup: number, isAdmin: boolean, hasSubscription: boolean,
@@ -859,6 +865,8 @@ Deno.serve(async (request: Request) => {
       }
     
 
+    }
+
     async function getMediaCatalog (type: "chat" | "image" | "video" | "music") {
       const response = await mediaProviderFetch(`/models?type=${type}`, { method: "GET" });
       const raw = await response.text();
@@ -870,6 +878,8 @@ Deno.serve(async (request: Request) => {
       return JSON.parse(raw);
     
 
+
+    }
 
     if (request.method === "GET" && route === "/v1/media/models") {
       const type = url.searchParams.get("type");
