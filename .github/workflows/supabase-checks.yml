@@ -28,6 +28,8 @@ jobs:
         run: deno check --no-lock supabase/functions/smooth-service/index.ts
       - name: Type-check EMA phone login API
         run: deno check --no-lock supabase/functions/ema-auth/index.ts
+      - name: Type-check EMA Agent Core API
+        run: deno check --no-lock supabase/functions/agent-core/index.ts
       - name: Type-check EMA Social API
         run: deno check --no-lock supabase/functions/ema-social/index.ts
 
