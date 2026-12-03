@@ -1066,7 +1066,7 @@ Deno.serve(async (request: Request) => {
       return JSON.parse(raw);
     }
     
-    async function getAiCapabilityInventory() {
+    async function getAiCapabilityInventory(appVersion = "unknown") {
       const experientialKey = Deno.env.get("EXPLABS_API_KEY") || "";
       const configuredProviders = aiProviderConfigs().map((provider, index) => ({
         name: provider.name,
@@ -1166,7 +1166,7 @@ Deno.serve(async (request: Request) => {
         ["Experiential Labs", "Groq", "Z.ai", "Gemini", "NetArz", "GapGPT"].includes(item.name)
       );
       return {
-        app: { name: "EMA", version: "56", identity: "EMA AI assistant and multi-provider gateway" },
+        app: { name: "EMA", version: String(appVersion || "unknown"), identity: "EMA AI assistant and multi-provider gateway" },
         chatPriority: chatRoute,
         experiential,
         netarz: {
@@ -1905,10 +1905,10 @@ Deno.serve(async (request: Request) => {
       : Array.isArray(latestUserContent)
         ? latestUserContent.map((part: any) => typeof part?.text === "string" ? part.text : "").join(" ")
         : "";
-    const asksEmaCapabilities = /(چه\\s*(?:نسخه|ورژن|مدل|قابلیت|هوش|هوش[‌ ]مصنوعی)|نسخه.{0,12}ایما|ورژن.{0,12}ایما|چه مدل(?:هایی)?|چه هوش(?:های)?|قابلیت(?:های)?(?:ت|های)?|مدل(?:های)? در دسترس|لیست مدل|list (?:all )?(?:models|providers)|what (?:version|models|capabilities)|which (?:models|providers)|what ai)/i.test(latestUserText);
+    const asksEmaCapabilities = /(چه\s*(?:نسخه|ورژن|قابلیت|امکانات|هوش|مدل)|نسخه.{0,12}ایما|ورژن.{0,12}ایما|قابلیت(?:‌های|های)?\s*(?:ایما|تو|شما)?|اسم.{0,15}(?:هوش|مدل)|لیست.{0,15}(?:مدل|هوش|provider)|مدل(?:‌ها|ها)?\s*(?:در دسترس|داری|دارید)|هوش(?:‌های|های)?\s*مصنوعی|what (?:version|models|capabilities)|which (?:models|providers)|what ai|list (?:all )?(?:models|providers))/i.test(latestUserText);
     if (asksEmaCapabilities) {
       try {
-        const inventory = await getAiCapabilityInventory();
+        const inventory = await getAiCapabilityInventory(String(body.app_version || "unknown"));
         const providerSummary = inventory.chatPriority.map((item: any) => item.name + " (" + item.defaultModel + ")").join(" -> ");
         const expModels = inventory.experiential?.models || [];
         const expMakers = inventory.experiential?.makers || [];
