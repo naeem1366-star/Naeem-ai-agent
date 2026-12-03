@@ -350,6 +350,7 @@ Deno.serve(async (request: Request) => {
         image: { primary: "NetArz", fallback: null, configured: !!netarz },
         vision: { primary: "NetArz", fallbacks: [], configured: !!netarz },
         speech: { primary: "GapGPT", fallback: "NetArz", configured: !!netarz || !!gapgpt },
+        transcription: { primary: "Groq", model: "whisper-large-v3", configured: !!Deno.env.get("GROQ_API_KEY") },
         webSearch: { configured: !!Deno.env.get("EMA_SEARCH_API_KEY"), provider: Deno.env.get("EMA_SEARCH_PROVIDER") || "brave" },
         memory: { available: true, storage: "account_scoped" },
       });
