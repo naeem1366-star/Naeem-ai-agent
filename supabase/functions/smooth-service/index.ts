@@ -1217,7 +1217,7 @@ Deno.serve(async (request: Request) => {
         },
         notes: [
           "Only models returned by the authenticated callable-model endpoint are listed as accessible through this Experiential key.",
-          "Experiential chat resolves the currently callable model IDs from GET /v1/models and attempts only an ID ending in :free. If the key has no callable free-only lane, EMA skips Experiential and uses Groq. It must never fall through to paid Experiential credits.",
+          "EMA's primary chat brain is specifically OpenAI GPT-6 Luna through Experiential Labs, called only as gpt-6-luna:free. If that exact free-only model is not callable or its free quota is exhausted, EMA skips it and falls back to Groq; it must not silently substitute DeepSeek, Clef, or a paid model.",
           "Paid chat fallbacks (Z.ai, Gemini, NetArz, GapGPT) are disabled by default to avoid hidden provider charges. They are enabled only when the server secret EMA_CHAT_PAID_FALLBACK_ENABLED is exactly true.",
           "Catalog presence does not mean every modality is already wired into the EMA user interface.",
         ],
@@ -2004,13 +2004,11 @@ Deno.serve(async (request: Request) => {
       if (!response.ok) throw new Error("Experiential_models_http_" + response.status);
       const data: any = await response.json();
       const ids = (Array.isArray(data?.data) ? data.data : [])
-        .map((item: any) => String(item?.id || "").trim())
-        .filter((id: string) => id.endsWith(":free"));
-      if (!ids.length) return "";
-      const preferred = String(provider.model || "");
-      if (ids.includes(preferred)) return preferred;
-      const preference = ["gpt-6-luna:free", "deepseek-v4.1-flash:free", "clef:free"];
-      return preference.find((id) => ids.includes(id)) || ids[0];
+        .map((item: any) => String(item?.id || "").trim());
+      // EMA's default brain is specifically GPT-6 Luna, never a different model
+      // masquerading under the same priority. If its free-only lane is unavailable,
+      // return empty and let the existing Groq fallback handle the request.
+      return ids.includes("gpt-6-luna:free") ? "gpt-6-luna:free" : "";
     };
 
     let result: any = null;
