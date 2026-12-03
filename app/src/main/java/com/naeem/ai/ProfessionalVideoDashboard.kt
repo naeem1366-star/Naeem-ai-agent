@@ -31,7 +31,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessToken: String, initialPrompt: String = "") {
+fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessToken: String, initialPrompt: String = "", freeOnly: Boolean = false) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val api = remember(gatewayUrl, accessToken) { NetArzMediaGatewayClient(gatewayUrl, accessToken) }
@@ -59,18 +59,21 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
             loading = true
             error = ""
             runCatching { api.videoModelCatalog() }
-                .onSuccess {
-                    models = it
-                    val freeModel = it.firstOrNull { item -> item.id.endsWith(":free") }
-                    if (selected == null && freeModel != null) {
-                        selected = freeModel
-                        seconds = freeModel.seconds.firstOrNull() ?: 4
-                        size = freeModel.sizes.firstOrNull() ?: "720x1280"
-                        status = "مدل رایگان Experiential انتخاب شد؛ با پایان سهمیه، تولید متوقف می‌شود و هزینه‌ای به NetArz منتقل نمی‌شود."
-                    } else {
-                        status = if (it.isEmpty()) "در حال حاضر مدل قابل‌استفاده‌ای در فهرست نیست."
-                            else if (freeModel == null) "مدل رایگان ویدیویی برای حساب پیدا نشد؛ مدل‌های NetArz فقط به‌عنوان گزینه پولی پشتیبان نمایش داده می‌شوند."
-                            else "مدل‌های ویدیو به‌روز شدند."
+                .onSuccess { allModels ->
+                    models = if (freeOnly) allModels.filter { it.id.endsWith(":free") }
+                        else allModels.filter { it.id.startsWith("netarz:") }
+                    if (selected == null && models.isNotEmpty()) {
+                        selected = models.first()
+                        seconds = selected?.seconds?.firstOrNull() ?: 4
+                        size = selected?.sizes?.firstOrNull() ?: "720x1280"
+                    } else if (selected != null && models.none { it.id == selected?.id }) {
+                        selected = models.firstOrNull()
+                    }
+                    status = when {
+                        models.isNotEmpty() && freeOnly -> "فقط مدل‌های رایگان قابل‌فراخوانی Experiential نمایش داده می‌شوند؛ با پایان سهمیه، ساخت متوقف می‌شود."
+                        models.isNotEmpty() -> "مدل‌های حرفه‌ای پولی NetArz؛ قیمت هر مدل پیش از شروع نمایش داده می‌شود."
+                        freeOnly -> "در حال حاضر هیچ مدل ویدیوساز رایگان و قابل‌فراخوانی در حساب Experiential پیدا نشد. هیچ مدل پولی جایگزین نمی‌شود."
+                        else -> "مدل حرفه‌ای پولی NetArz در دسترس نیست؛ فهرست را دوباره بررسی کن."
                     }
                 }
                 .onFailure { error = it.message ?: "دریافت فهرست مدل‌ها ناموفق بود." }
@@ -231,7 +234,7 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
         TextButton(onClick = {
             runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://app.pixverse.ai/"))) }
                 .onFailure { error = "بازکردن معرفی PixVerse ممکن نشد." }
-        }) { Text("معرفی PixVerse (سرویس خارجی)") }
+        }) { Text("معرفی PixVerse (سرویس خارجی؛ ساخت داخل EMA نیست)") }
         if (error.isNotBlank()) Text(error, color = Color(0xFFFFB2A8), style = MaterialTheme.typography.bodySmall)
         if (resultBytes != null) Button(onClick = { savePicker.launch("Supra-Video-${System.currentTimeMillis()}.mp4") }, modifier = Modifier.fillMaxWidth()) {
             Icon(Icons.Default.CloudDownload, null); Spacer(Modifier.width(7.dp)); Text("ذخیره ویدیوی نهایی")
