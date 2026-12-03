@@ -422,13 +422,17 @@ Deno.serve(async (request: Request) => {
       let closed = false;
       let finishLifetime: (() => void) | null = null;
       const lifetime = new Promise<void>((resolve) => { finishLifetime = resolve; });
+      let sessionTimer: ReturnType<typeof setTimeout> | null = null;
       const closeBoth = (code = 1000, reason = "Live session ended") => {
         if (closed) return;
         closed = true;
+        if (sessionTimer) clearTimeout(sessionTimer);
         try { if (clientSocket.readyState < WebSocket.CLOSING) clientSocket.close(code, reason.slice(0, 120)); } catch { /* ignore */ }
         try { if (upstream.readyState < WebSocket.CLOSING) upstream.close(code, reason.slice(0, 120)); } catch { /* ignore */ }
         finishLifetime?.();
       };
+      // Enforce the advertised five-minute session limit on the server too.
+      sessionTimer = setTimeout(() => closeBoth(1000, "EMA Live five-minute limit reached"), 300000);
 
       clientSocket.onmessage = (event) => {
         if (upstream.readyState !== WebSocket.OPEN) return;
