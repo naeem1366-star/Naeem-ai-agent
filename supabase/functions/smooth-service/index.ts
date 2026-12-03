@@ -79,7 +79,7 @@ Deno.serve(async (request: Request) => {
     return rows[0].role as string;
   };
 
-  // Free chat priority: Gemini -> Groq -> GapGPT -> NetArz.
+  // Chat priority: Gemini -> Groq -> GapGPT -> NetArz -> Z.ai (only when explicitly enabled).
   // All provider credentials are read only from Supabase Edge Function secrets.
   const aiProviderConfigs = () => {
     const netarzKey = Deno.env.get("NETARZ_API_KEY") || Deno.env.get("CHAT_PRIMARY_API_KEY") || Deno.env.get("Netarz") || "";
@@ -115,6 +115,14 @@ Deno.serve(async (request: Request) => {
         imageModel: Deno.env.get("NETARZ_IMAGE_MODEL") || "gpt-image-1-mini",
         speechModel: Deno.env.get("NETARZ_TTS_MODEL") || Deno.env.get("CHAT_PRIMARY_TTS_MODEL") || "gpt-4o-mini-tts",
       },
+      // Z.ai uses the standard, billable OpenAI-compatible API. Keep it opt-in
+      // so enabling a credential alone never silently creates provider charges.
+      ...(Deno.env.get("ZAI_CHAT_ENABLED") === "true" ? [{
+        name: "Z.ai", key: Deno.env.get("ZAI_API_KEY") || "",
+        base: "https://api.z.ai/api/paas/v4",
+        model: Deno.env.get("ZAI_CHAT_MODEL") || "glm-5.4",
+        visionModel: "", imageModel: "", speechModel: "",
+      }] : []),
     ].filter((provider) => provider.key && provider.base.startsWith("https://"));
   };
 
@@ -1479,7 +1487,7 @@ Deno.serve(async (request: Request) => {
       return reply({ error: { code: "NOT_FOUND", message: "مسیر پرداخت پیدا نشد." } }, 404);
     }
 
-    // Free chat priority is Gemini -> Groq -> GapGPT -> NetArz.
+    // Chat priority is Gemini -> Groq -> GapGPT -> NetArz -> Z.ai (opt-in).
     if (request.method !== "POST" || !route.endsWith("/chat/completions")) return reply({ error: { code: "NOT_FOUND", message: "مسیر درخواست معتبر نیست." } }, 404);
     const raw = await request.text();
     if (new TextEncoder().encode(raw).length > 1_500_000) return reply({ error: { code: "REQUEST_TOO_LARGE", message: "حجم درخواست بیش از حد مجاز است." } }, 413);
@@ -1495,7 +1503,7 @@ Deno.serve(async (request: Request) => {
 
     // Ordinary text chat stays free and has no EMA-imposed daily message cap.
     // Provider-native free-tier rate limits still apply; transient failures are
-    // handled by the Gemini -> Groq -> GapGPT -> NetArz fallback chain.
+    // handled by the Gemini -> Groq -> GapGPT -> NetArz -> Z.ai fallback chain.
     const payloadFor = (provider: typeof candidates[number]) => ({
       model: containsImage
         ? provider.visionModel
