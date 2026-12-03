@@ -346,7 +346,11 @@ Deno.serve(async (request: Request) => {
 
     if (route === "/v1/ai/providers" && request.method === "GET") {
       const providers = aiProviderConfigs();
-      const chatOrder = providers.filter((provider) => ["Experiential Labs", "Groq", "Z.ai", "Gemini", "NetArz", "GapGPT"].includes(provider.name));
+      const paidChatFallbacksEnabled = Deno.env.get("EMA_CHAT_PAID_FALLBACK_ENABLED") === "true";
+      const chatOrder = providers.filter((provider) =>
+        ["Experiential Labs", "Groq"].includes(provider.name) ||
+        (paidChatFallbacksEnabled && ["Z.ai", "Gemini", "NetArz", "GapGPT"].includes(provider.name))
+      );
       const roleFor = (index: number) => index === 0 ? "primary" : `fallback_${index}`;
       const byName = (name: string) => providers.find((provider) => provider.name === name);
       const netarz = byName("NetArz");
@@ -1162,8 +1166,10 @@ Deno.serve(async (request: Request) => {
           return { type, available: false, total: 0, models: [] };
         }
       }));
+      const paidChatFallbacksEnabled = Deno.env.get("EMA_CHAT_PAID_FALLBACK_ENABLED") === "true";
       const chatRoute = configuredProviders.filter((item) =>
-        ["Experiential Labs", "Groq", "Z.ai", "Gemini", "NetArz", "GapGPT"].includes(item.name)
+        ["Experiential Labs", "Groq"].includes(item.name) ||
+        (paidChatFallbacksEnabled && ["Z.ai", "Gemini", "NetArz", "GapGPT"].includes(item.name))
       );
       return {
         app: { name: "EMA", version: String(appVersion || "unknown"), identity: "EMA AI assistant and multi-provider gateway" },
@@ -1197,6 +1203,7 @@ Deno.serve(async (request: Request) => {
         notes: [
           "Only models returned by the authenticated callable-model endpoint are listed as accessible through this Experiential key.",
           "Experiential chat resolves the currently callable model IDs from GET /v1/models and attempts only an ID ending in :free. If the key has no callable free-only lane, EMA skips Experiential and uses Groq. It must never fall through to paid Experiential credits.",
+          "Paid chat fallbacks (Z.ai, Gemini, NetArz, GapGPT) are disabled by default to avoid hidden provider charges. They are enabled only when the server secret EMA_CHAT_PAID_FALLBACK_ENABLED is exactly true.",
           "Catalog presence does not mean every modality is already wired into the EMA user interface.",
         ],
         refreshedAt: new Date().toISOString(),
@@ -1938,9 +1945,12 @@ Deno.serve(async (request: Request) => {
     }
 
     const containsImage = JSON.stringify(body.messages).includes("data:image/");
+    const paidChatFallbacksEnabled = Deno.env.get("EMA_CHAT_PAID_FALLBACK_ENABLED") === "true";
     const candidates = aiProviderConfigs().filter((provider) =>
       provider.model && (!containsImage || !!provider.visionModel) &&
-      (!provider.experiential || String(provider.model).endsWith(":free"))
+      (!provider.experiential || String(provider.model).endsWith(":free")) &&
+      (["Experiential Labs", "Groq"].includes(provider.name) ||
+        (paidChatFallbacksEnabled && ["Z.ai", "Gemini", "NetArz", "GapGPT"].includes(provider.name)))
     );
     if (!candidates.length) return reply({ error: { code: "FREE_CHAT_NOT_CONFIGURED", message: "کلیدهای سرویس گفت‌وگو روی سرور تنظیم نشده‌اند." } }, 503);
 
