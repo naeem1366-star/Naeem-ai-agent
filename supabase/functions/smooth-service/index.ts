@@ -81,7 +81,7 @@ Deno.serve(async (request: Request) => {
 
   // Chat priority: Experiential Labs (:free lane only) -> Groq -> Z.ai -> Gemini -> NetArz -> GapGPT.
   // All provider credentials are read only from Supabase Edge Function secrets.
-  const aiProviderConfigs = () => {
+  const aiProviderConfigs = (): any[] => {
     const experientialKey = Deno.env.get("EXPLABS_API_KEY") || "";
     const experientialFreeModel = (Deno.env.get("EXPLABS_FREE_CHAT_MODEL") || "gpt-6-luna").replace(/:free$/i, "") + ":free";
     const netarzKey = Deno.env.get("NETARZ_API_KEY") || Deno.env.get("CHAT_PRIMARY_API_KEY") || Deno.env.get("Netarz") || "";
