@@ -362,8 +362,8 @@ Deno.serve(async (request: Request) => {
           role: roleFor(index),
           model: provider.model,
         })),
-        image: { primary: "NetArz", fallback: null, configured: !!netarz },
-        vision: { primary: "NetArz", fallbacks: [], configured: !!netarz },
+        image: { primary: "Experiential Labs (free-only)", fallback: "NetArz (manual paid selection)", configured: !!experiential.connected || !!netarz },
+        vision: { primary: "Experiential Labs (free-only where available)", fallbacks: ["NetArz (paid; explicit selection only)"], configured: !!experiential.connected || !!netarz },
         speech: { primary: "Gisoo (NetArz)", fallback: null, configured: !!netarz },
         transcription: { primary: "Groq", model: "whisper-large-v3", configured: !!Deno.env.get("GROQ_API_KEY") },
         webSearch: { configured: !!Deno.env.get("EMA_SEARCH_API_KEY"), provider: Deno.env.get("EMA_SEARCH_PROVIDER") || "brave" },
@@ -522,7 +522,7 @@ Deno.serve(async (request: Request) => {
       return reply({ provider: "brave", searched_at: new Date().toISOString(), results });
     }
 
-    // Free AI media uses NetArz first. GapGPT is only a transient-outage fallback.
+    // Free media uses Experiential free-only lanes first. NetArz remains an explicit, paid fallback selected by the user.
     if (request.method === "POST" && route === "/v1/vision/product") {
       const body = await jsonBody(request);
       const imageData = String(body?.image || "");
@@ -1135,7 +1135,7 @@ Deno.serve(async (request: Request) => {
         if (!outputs.includes(modality)) return [];
         return [{
           id,
-          name: String(model.display_name || model.name || id),
+          name: "رایگان • Experiential • " + String(model.display_name || model.name || id),
           description: String(model.description || "مدل رایگان Experiential؛ سهمیه رایگان ارائه‌دهنده اعمال می‌شود."),
           capabilities: {
             seconds: [],
@@ -1285,8 +1285,8 @@ Deno.serve(async (request: Request) => {
         },
         connectedFeatures: {
           chat: configuredProviders.length > 0,
-          imageGeneration: netarzCatalogs.some((item: any) => item.type === "image" && item.available && item.total > 0),
-          videoGeneration: netarzCatalogs.some((item: any) => item.type === "video" && item.available && item.total > 0),
+          imageGeneration: (experiential.models || []).some((model: any) => model.freeOnly && model.outputModalities.includes("image")) || netarzCatalogs.some((item: any) => item.type === "image" && item.available && item.total > 0),
+          videoGeneration: (experiential.models || []).some((model: any) => model.freeOnly && model.outputModalities.includes("video")) || netarzCatalogs.some((item: any) => item.type === "video" && item.available && item.total > 0),
           musicGeneration: netarzCatalogs.some((item: any) => item.type === "music" && item.available && item.total > 0),
           persianSpeech: netarzCatalogs.some((item: any) => item.type === "audio_tts" && item.available && item.total > 0),
           speechToText: !!Deno.env.get("GROQ_API_KEY"),
@@ -1300,6 +1300,7 @@ Deno.serve(async (request: Request) => {
           "Only models returned by the authenticated callable-model endpoint are listed as accessible through this Experiential key.",
           "EMA's primary chat brain is specifically OpenAI GPT-6 Luna through Experiential Labs, called only as gpt-6-luna:free. If that exact free-only model is not callable or its free quota is exhausted, EMA skips it and falls back to Groq; it must not silently substitute DeepSeek, Clef, or a paid model.",
           "Paid chat fallbacks (Z.ai, Gemini, NetArz, GapGPT) are disabled by default to avoid hidden provider charges. They are enabled only when the server secret EMA_CHAT_PAID_FALLBACK_ENABLED is exactly true.",
+          "Image and video generation use Experiential :free model IDs first. NetArz media models are shown as paid alternatives and are never selected automatically.",
           "Catalog presence does not mean every modality is already wired into the EMA user interface.",
         ],
         refreshedAt: new Date().toISOString(),
