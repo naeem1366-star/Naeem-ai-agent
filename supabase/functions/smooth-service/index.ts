@@ -632,6 +632,51 @@ Deno.serve(async (request: Request) => {
       }
     }
 
+    if (request.method === "POST" && route === "/v1/audio/transcriptions") {
+      const groqKey = Deno.env.get("GROQ_API_KEY") || "";
+      if (!groqKey) return reply({ error: { code: "GROQ_STT_NOT_CONFIGURED", message: "سرویس تشخیص گفتار Groq روی سرور تنظیم نشده است." } }, 503);
+      const declaredLength = Number(request.headers.get("content-length") || 0);
+      if (declaredLength > 25 * 1024 * 1024) return reply({ error: { code: "AUDIO_TOO_LARGE", message: "حجم فایل صوتی بیش از ۲۵ مگابایت است." } }, 413);
+      let form: FormData;
+      try { form = await request.formData(); }
+      catch { return reply({ error: { code: "INVALID_AUDIO_FORM", message: "فایل صوتی معتبر دریافت نشد." } }, 400); }
+      const audio = form.get("file");
+      if (!(audio instanceof File) || audio.size < 1024 || audio.size > 24 * 1024 * 1024) {
+        return reply({ error: { code: "INVALID_AUDIO_FILE", message: "فایل صوتی خالی یا بیش از حد بزرگ است." } }, 400);
+      }
+      const upstreamForm = new FormData();
+      upstreamForm.set("file", audio, audio.name || "ema-voice.m4a");
+      upstreamForm.set("model", "whisper-large-v3");
+      upstreamForm.set("language", "fa");
+      upstreamForm.set("response_format", "json");
+      upstreamForm.set("temperature", "0");
+      upstreamForm.set("prompt", "گفتار فارسی محاوره‌ای ایران. نام ایما، EMA، ژورنال، دیجیتال DNA، سلامت، ورزش، سفر، امور مالی و نام‌های خاص را دقیق بنویس.");
+      const upstream = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${groqKey}` },
+        body: upstreamForm,
+        signal: AbortSignal.timeout(85000),
+      }).catch((error) => {
+        console.error("EMA Groq speech transcription network failure", error instanceof Error ? error.message : "network error");
+        return null;
+      });
+      if (!upstream) return reply({ error: { code: "GROQ_STT_UNAVAILABLE", message: "اتصال به سرویس تشخیص گفتار Groq برقرار نشد." } }, 503);
+      const raw = await upstream.text();
+      if (!upstream.ok) {
+        console.warn("EMA Groq speech transcription rejected", { status: upstream.status, detail: raw.slice(0, 240), user_id: userId });
+        const status = upstream.status === 401 || upstream.status === 403 ? 503 : upstream.status;
+        return reply({ error: { code: "GROQ_STT_PROVIDER_ERROR", message: status === 429
+          ? "محدودیت درخواست Groq برای تشخیص گفتار؛ کمی بعد دوباره تلاش کن."
+          : "سرویس تشخیص گفتار Groq موقتاً پاسخگو نیست." } }, status);
+      }
+      let result: any;
+      try { result = JSON.parse(raw); } catch { return reply({ error: { code: "GROQ_STT_INVALID_RESPONSE", message: "پاسخ سرویس تشخیص گفتار معتبر نیست." } }, 502); }
+      const transcript = String(result?.text || "").trim();
+      if (!transcript) return reply({ error: { code: "GROQ_STT_EMPTY_TRANSCRIPT", message: "گفتاری در فایل صوتی تشخیص داده نشد." } }, 422);
+      console.log("EMA Persian speech transcribed", { provider: "Groq", model: "whisper-large-v3", user_id: userId, audio_bytes: audio.size });
+      return reply({ text: transcript, ema_provider: { name: "Groq", model: "whisper-large-v3" } });
+    }
+
     if (request.method === "POST" && route === "/v1/audio/speech") {
       const body = await jsonBody(request);
       const input = String(body?.input || "").trim();
