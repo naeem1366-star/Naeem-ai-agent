@@ -208,6 +208,7 @@ Deno.serve(async (request: Request) => {
     providers: ReturnType<typeof aiProviderConfigs>,
     payloadFor: (provider: ReturnType<typeof aiProviderConfigs>[number]) => unknown,
     timeoutMs: number,
+    fallbackOnNonRetryable = false,
   ) => {
     let lastFailure = "provider_unavailable";
     for (const provider of providers) {
@@ -236,7 +237,7 @@ Deno.serve(async (request: Request) => {
         console.warn(retryable ? "EMA AI provider transient failure; trying fallback" : "EMA AI provider rejected request; fallback blocked", {
           provider: provider.name, status: response.status, detail: raw.slice(0, 240),
         });
-        if (!retryable) break;
+        if (!retryable && !fallbackOnNonRetryable) break;
         continue;
       } catch (error) {
         lastFailure = provider.name + "_" + (error instanceof Error ? error.message : "network_error");
@@ -349,7 +350,7 @@ Deno.serve(async (request: Request) => {
         })),
         image: { primary: "NetArz", fallback: null, configured: !!netarz },
         vision: { primary: "NetArz", fallbacks: [], configured: !!netarz },
-        speech: { primary: "GapGPT", fallback: "NetArz", configured: !!netarz || !!gapgpt },
+        speech: { primary: "NetArz", fallback: "GapGPT", configured: !!netarz || !!gapgpt },
         transcription: { primary: "Groq", model: "whisper-large-v3", configured: !!Deno.env.get("GROQ_API_KEY") },
         webSearch: { configured: !!Deno.env.get("EMA_SEARCH_API_KEY"), provider: Deno.env.get("EMA_SEARCH_PROVIDER") || "brave" },
         memory: { available: true, storage: "account_scoped" },
@@ -691,11 +692,13 @@ Deno.serve(async (request: Request) => {
         model: provider.name === "GapGPT"
           ? (Deno.env.get("CHAT_SECONDARY_TTS_MODEL") || String(body?.model || provider.speechModel))
           : (Deno.env.get("NETARZ_TTS_MODEL") || Deno.env.get("CHAT_PRIMARY_TTS_MODEL") || String(body?.model || provider.speechModel)),
-        voice: String(body?.voice || Deno.env.get("CHAT_SECONDARY_TTS_VOICE") || Deno.env.get("NETARZ_TTS_VOICE") || "nova"),
+        voice: String(body?.voice || (provider.name === "GapGPT"
+          ? Deno.env.get("CHAT_SECONDARY_TTS_VOICE")
+          : Deno.env.get("NETARZ_TTS_VOICE")) || "nova"),
         input,
         instructions: String(body?.instructions || "Speak Persian (Farsi) naturally and clearly."),
         response_format: "mp3",
-      }), 120000);
+      }), 120000, true);
       if (!result.response) {
         console.error("EMA free speech providers unavailable", { reason: result.error });
         return reply({ error: { code: "FREE_SPEECH_PROVIDER_UNAVAILABLE", message: "تبدیل متن به گفتار با NetArz و مسیر پشتیبان موقتاً در دسترس نیست." } }, 503);
