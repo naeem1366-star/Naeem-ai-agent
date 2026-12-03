@@ -884,7 +884,6 @@ fun NaeemApp(
     var showMarkets by remember { mutableStateOf(false) }
     var showWrapped by remember { mutableStateOf(false) }
     var showMemory by remember { mutableStateOf(false) }
-    var showGeminiLive by remember { mutableStateOf(false) }
     var showDigitalTwin by remember { mutableStateOf(false) }
 
     fun requestDnaAccess() {
@@ -1609,9 +1608,6 @@ fun NaeemApp(
                         NavigationDrawerItem(label = { Text(appText("فضاهای من و ابزارها", isEnglish)) }, selected = false,
                             icon = { Icon(Icons.Default.Apps, contentDescription = null) },
                             onClick = { scope.launch { drawerState.close(); showHub = true } })
-                        NavigationDrawerItem(label = { Text(appText("ایما لایو", isEnglish)) }, selected = false,
-                            icon = { Icon(Icons.Default.HeadsetMic, contentDescription = null, tint = Color(0xFF55E6A5)) },
-                            onClick = { scope.launch { drawerState.close(); showGeminiLive = true } })
                         NavigationDrawerItem(label = { Text(appText("شبکه اجتماعی ایما", isEnglish)) }, selected = false,
                             icon = { Icon(Icons.Default.Groups, contentDescription = null) },
                             onClick = { scope.launch { drawerState.close(); showEmaSocial = true } })
@@ -1664,9 +1660,6 @@ fun NaeemApp(
                         }
                     },
                     actions = {
-                        IconButton(onClick = { showGeminiLive = true }) {
-                            Icon(Icons.Default.HeadsetMic, contentDescription = if (isEnglish) "IMA Live" else "ایما لایو", tint = Color(0xFF55E6A5))
-                        }
                         IconButton(onClick = { requestDnaAccess() }) {
                             Icon(Icons.Default.Fingerprint, contentDescription = if (isEnglish) "My Digital DNA" else "DNA من", tint = Color(0xFF55E6A5))
                         }
@@ -2400,54 +2393,6 @@ fun NaeemApp(
             Dialog(onDismissRequest = { showDigitalTwin = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
                 Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF101116)) {
                     DigitalTwinScreen(store = twinStore, onClose = { showDigitalTwin = false })
-                }
-            }
-        }
-
-        if (showGeminiLive) {
-            Dialog(onDismissRequest = { showGeminiLive = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF07131C)) {
-                    Column(
-                        modifier = Modifier.fillMaxSize().background(Color(0xFF07131C)).padding(28.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        Icon(
-                            Icons.Default.HeadsetMic,
-                            contentDescription = null,
-                            tint = Color(0xFF55E6A5),
-                            modifier = Modifier.size(58.dp)
-                        )
-                        Spacer(Modifier.height(22.dp))
-                        Text(
-                            if (isEnglish) "EMA Live" else "ایما لایو",
-                            color = Color.White,
-                            fontWeight = FontWeight.Bold,
-                            style = MaterialTheme.typography.headlineSmall
-                        )
-                        Spacer(Modifier.height(14.dp))
-                        Text(
-                            if (isEnglish) "This section is under development." else "این بخش در حال توسعه است.",
-                            color = Color(0xFF55E6A5),
-                            fontWeight = FontWeight.SemiBold,
-                            style = MaterialTheme.typography.titleMedium,
-                            textAlign = TextAlign.Center
-                        )
-                        Spacer(Modifier.height(10.dp))
-                        Text(
-                            if (isEnglish) "We’re working to make the live voice experience ready. Please check back in a future update." else "در حال آماده‌سازی تجربه گفت‌وگوی صوتی زنده هستیم. لطفاً در نسخه‌های بعدی دوباره سر بزنید.",
-                            color = Color(0xFFB9C9D8),
-                            style = MaterialTheme.typography.bodyMedium,
-                            textAlign = TextAlign.Center
-                        )
-                        Spacer(Modifier.height(30.dp))
-                        Button(
-                            onClick = { showGeminiLive = false },
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF55E6A5), contentColor = Color(0xFF07131C))
-                        ) {
-                            Text(if (isEnglish) "Close" else "بستن")
-                        }
-                    }
                 }
             }
         }
