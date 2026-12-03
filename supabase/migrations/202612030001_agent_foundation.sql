@@ -13,7 +13,7 @@ create table if not exists public.agent_tasks (
   autonomy_mode text not null default 'autonomous'
     check (autonomy_mode in ('autonomous','supervised')),
   scope text not null default 'all',
-  plan jsonb not null default '[]'::jsonb,
+  plan jsonb not null default '[]'::jsonb check (jsonb_typeof(plan) = 'array'),
   result jsonb,
   error_code text,
   error_message text,
@@ -115,3 +115,20 @@ drop policy if exists "Users decide own agent approvals" on public.agent_approva
 create policy "Users decide own agent approvals" on public.agent_approvals
   for update to authenticated using (auth.uid() = user_id and status = 'pending')
   with check (auth.uid() = user_id and status in ('approved','rejected'));
+
+-- Keep updated_at server-maintained for task mutations.
+create or replace function public.agent_set_updated_at()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  new.updated_at = now();
+  return new;
+end;
+$$;
+
+drop trigger if exists agent_tasks_set_updated_at on public.agent_tasks;
+create trigger agent_tasks_set_updated_at
+before update on public.agent_tasks
+for each row execute function public.agent_set_updated_at();
