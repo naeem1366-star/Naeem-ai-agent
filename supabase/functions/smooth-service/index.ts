@@ -1930,7 +1930,7 @@ Deno.serve(async (request: Request) => {
     const asksEmaCapabilities = /(چه\s*(?:نسخه|ورژن|قابلیت|امکانات|هوش|مدل)|نسخه.{0,12}ایما|ورژن.{0,12}ایما|قابلیت(?:‌های|های)?\s*(?:ایما|تو|شما)?|اسم.{0,15}(?:هوش|مدل)|لیست.{0,15}(?:مدل|هوش|provider)|مدل(?:‌ها|ها)?\s*(?:در دسترس|داری|دارید)|هوش(?:‌های|های)?\s*مصنوعی|what (?:version|models|capabilities)|which (?:models|providers)|what ai|list (?:all )?(?:models|providers))/i.test(latestUserText);
     if (asksEmaCapabilities) {
       try {
-        const inventory = await getAiCapabilityInventory(String(body.app_version || "unknown"));
+        const inventory = await getAiCapabilityInventory(String(body.app_version || "56"));
         const providerSummary = inventory.chatPriority.map((item: any) => item.name + " (" + item.defaultModel + ")").join(" -> ");
         const expModels = inventory.experiential?.models || [];
         const expMakers = inventory.experiential?.makers || [];
@@ -1940,7 +1940,7 @@ Deno.serve(async (request: Request) => {
           .join("\n") || "";
         const capabilityContext = [
           "CURRENT EMA CAPABILITY REGISTRY (freshly queried from configured provider APIs; treat as authoritative for this answer):",
-          "EMA Android app version: " + (String(body.app_version || "unknown")),
+          "EMA Android app version: " + (String(body.app_version || "56")),
           "Actual chat priority: " + (providerSummary || "No configured chat providers were verified."),
           "Experiential Labs key configured: " + String(!!inventory.experiential?.configured) + "; live catalog reachable: " + String(!!inventory.experiential?.connected),
           "Experiential callable model count: " + String(inventory.experiential?.totalCallableModels || 0),
