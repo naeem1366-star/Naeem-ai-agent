@@ -149,8 +149,9 @@ fun SupportScreen(
                 Text(current.ticket.subject, color = Color.White, fontWeight = FontWeight.Bold)
                 Text("شماره تیکت: " + current.ticket.id.take(8) + "  ·  وضعیت: " + statusLabel(current.ticket.status), color = muted, fontSize = 12.sp)
                 if (isAdmin) {
-                    Text("ثبت‌کننده: " + current.ticket.displayName.ifBlank { current.ticket.email } +
-                        "  ·  " + current.ticket.email + "  ·  " + current.ticket.phone,
+                    Text("ثبت‌کننده: " + current.ticket.displayName.ifBlank { current.ticket.email.ifBlank { "کاربر " + current.ticket.userId.take(8) } } +
+                        "  ·  " + current.ticket.email + "  ·  " + current.ticket.phone +
+                        "  ·  شناسه: " + current.ticket.userId.take(8),
                         color = Color(0xFFB7D2FF), fontSize = 12.sp)
                 }
                 LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -215,8 +216,8 @@ fun SupportScreen(
                                     Text(item.subject, color = Color.White, fontWeight = FontWeight.Bold)
                                     Text("تیکت " + item.id.take(8) + " · " + statusLabel(item.status), color = gold, fontSize = 12.sp)
                                     if (isAdmin) {
-                                        Text("ثبت‌کننده: " + item.displayName.ifBlank { item.email }, color = muted, fontSize = 12.sp)
-                                        Text(item.email + "  ·  " + item.phone, color = muted, fontSize = 11.sp)
+                                        Text("ثبت‌کننده: " + item.displayName.ifBlank { item.email.ifBlank { "کاربر " + item.userId.take(8) } }, color = muted, fontSize = 12.sp)
+                                        Text(item.email + "  ·  " + item.phone + "  ·  شناسه: " + item.userId.take(8), color = muted, fontSize = 11.sp)
                                     }
                                     Text(item.updatedAt.take(16).replace("T", " "), color = muted, fontSize = 10.sp)
                                 }
