@@ -335,17 +335,18 @@ Deno.serve(async (request: Request) => {
 
     if (route === "/v1/ai/providers" && request.method === "GET") {
       const providers = aiProviderConfigs();
-      const gemini = providers.find((provider) => provider.name === "Gemini");
-      const groq = providers.find((provider) => provider.name === "Groq");
-      const gapgpt = providers.find((provider) => provider.name === "GapGPT");
-      const netarz = providers.find((provider) => provider.name === "NetArz");
+      const chatOrder = providers.filter((provider) => ["Z.ai", "Groq", "Gemini", "NetArz", "GapGPT"].includes(provider.name));
+      const roleFor = (index: number) => index === 0 ? "primary" : `fallback_${index}`;
+      const byName = (name: string) => providers.find((provider) => provider.name === name);
+      const netarz = byName("NetArz");
+      const gapgpt = byName("GapGPT");
       return reply({
-        chat: [
-          { id: "gemini", configured: !!gemini, role: "primary" },
-          { id: "groq", configured: !!groq, role: "fallback_1" },
-          { id: "gapgpt", configured: !!gapgpt, role: "fallback_2" },
-          { id: "netarz", configured: !!netarz, role: "fallback_3" },
-        ],
+        chat: chatOrder.map((provider, index) => ({
+          id: provider.name.toLowerCase().replace(/[^a-z0-9]+/g, ""),
+          configured: true,
+          role: roleFor(index),
+          model: provider.model,
+        })),
         image: { primary: "NetArz", fallback: null, configured: !!netarz },
         vision: { primary: "NetArz", fallbacks: [], configured: !!netarz },
         speech: { primary: "GapGPT", fallback: "NetArz", configured: !!netarz || !!gapgpt },
@@ -1496,7 +1497,7 @@ Deno.serve(async (request: Request) => {
       return reply({ error: { code: "NOT_FOUND", message: "مسیر پرداخت پیدا نشد." } }, 404);
     }
 
-    // Free chat priority is Gemini -> Groq -> GapGPT -> NetArz.
+    // Free chat priority is Z.ai -> Groq -> Gemini -> NetArz -> GapGPT.
     if (request.method !== "POST" || !route.endsWith("/chat/completions")) return reply({ error: { code: "NOT_FOUND", message: "مسیر درخواست معتبر نیست." } }, 404);
     const raw = await request.text();
     if (new TextEncoder().encode(raw).length > 1_500_000) return reply({ error: { code: "REQUEST_TOO_LARGE", message: "حجم درخواست بیش از حد مجاز است." } }, 413);
@@ -1512,7 +1513,7 @@ Deno.serve(async (request: Request) => {
 
     // Ordinary text chat stays free and has no EMA-imposed daily message cap.
     // Provider-native free-tier rate limits still apply; transient failures are
-    // handled by the Gemini -> Groq -> GapGPT -> NetArz fallback chain.
+    // handled by the Z.ai -> Groq -> Gemini -> NetArz -> GapGPT fallback chain.
     const payloadFor = (provider: typeof candidates[number]) => ({
       model: containsImage
         ? provider.visionModel
@@ -1579,7 +1580,10 @@ Deno.serve(async (request: Request) => {
       return reply({ error: { code: authFailure ? "CHAT_PROVIDER_AUTH_FAILED" : "CHAT_PROVIDERS_UNAVAILABLE", message: publicMessage } }, 503);
     }
     console.log("EMA free chat completed", { provider: usedProvider, model: usedModel, user_id: userId });
-    return reply(result);
+    return reply({
+      ...result,
+      ema_provider: { name: usedProvider, model: usedModel },
+    });
 
   } catch (error) {
     const code = error instanceof Error ? error.message : "INTERNAL_ERROR";
