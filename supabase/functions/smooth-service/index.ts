@@ -115,9 +115,9 @@ Deno.serve(async (request: Request) => {
         imageModel: Deno.env.get("NETARZ_IMAGE_MODEL") || "gpt-image-1-mini",
         speechModel: Deno.env.get("NETARZ_TTS_MODEL") || Deno.env.get("CHAT_PRIMARY_TTS_MODEL") || "gpt-4o-mini-tts",
       },
-      // Z.ai uses the standard, billable OpenAI-compatible API. Keep it opt-in
-      // so enabling a credential alone never silently creates provider charges.
-      ...(Deno.env.get("ZAI_CHAT_ENABLED") === "true" ? [{
+      // Adding ZAI_API_KEY is the explicit activation step for this billable fallback.
+      // Set ZAI_CHAT_ENABLED=false to disable it; model defaults to glm-5.4.
+      ...((Deno.env.get("ZAI_API_KEY") || "") && Deno.env.get("ZAI_CHAT_ENABLED") !== "false" ? [{
         name: "Z.ai", key: Deno.env.get("ZAI_API_KEY") || "",
         base: "https://api.z.ai/api/paas/v4",
         model: Deno.env.get("ZAI_CHAT_MODEL") || "glm-5.4",
