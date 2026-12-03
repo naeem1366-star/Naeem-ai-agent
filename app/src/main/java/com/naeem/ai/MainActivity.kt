@@ -868,6 +868,7 @@ fun NaeemApp(
     var showGisooStudio by remember { mutableStateOf(false) }
     var showWallet by remember { mutableStateOf(false) }
     var showSupport by remember { mutableStateOf(false) }
+    var showAgent by remember { mutableStateOf(false) }
     var showProductLens by remember { mutableStateOf(false) }
     var showHealth by remember { mutableStateOf(false) }
     var showJournal by remember { mutableStateOf(false) }
@@ -1099,20 +1100,27 @@ fun NaeemApp(
         }
     }
     val imageClient = remember { ImageGenerationClient() }
-    val textFilePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            try {
-                val text = context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
-                    ?: throw IllegalStateException("خواندن فایل انتخاب‌شده ممکن نشد.")
-                if (text.isBlank()) throw IllegalStateException("فایل انتخاب‌شده خالی است.")
-                if (text.length > 120_000) throw IllegalStateException("حجم متن فایل بیش از ۱۲۰ هزار نویسه است؛ لطفاً فایل کوچک‌تری انتخاب کن.")
-                selectedFileText = text
-                selectedFileName = uri.lastPathSegment?.substringAfterLast('/')?.take(90) ?: "فایل متنی"
-                error = ""
-            } catch (e: Exception) {
-                selectedFileText = null
-                selectedFileName = null
-                error = e.message ?: "خواندن فایل ناموفق بود."
+    val textFilePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isNotEmpty()) {
+            scope.launch {
+                try {
+                    if (uris.size > 5) throw IllegalStateException("در هر پیام حداکثر ۵ فایل می‌توانی پیوست کنی.")
+                    val extracted = withContext(Dispatchers.IO) {
+                        uris.map { uri -> DocumentTextExtractor.extract(context, uri) }
+                    }
+                    val combined = extracted.joinToString("\n\n") { item ->
+                        "===== ${item.fileName} (${item.format}) =====\n${item.text}"
+                    }
+                    if (combined.isBlank()) throw IllegalStateException("از فایل‌ها متن قابل‌خواندنی استخراج نشد.")
+                    if (combined.length > 120_000) throw IllegalStateException("مجموع متن فایل‌ها بیش از ۱۲۰ هزار نویسه است؛ لطفاً فایل‌های کوچک‌تری انتخاب کن.")
+                    selectedFileText = combined
+                    selectedFileName = extracted.joinToString(", ") { it.fileName }.take(160)
+                    error = ""
+                } catch (e: Exception) {
+                    selectedFileText = null
+                    selectedFileName = null
+                    error = e.message ?: "خواندن فایل ناموفق بود."
+                }
             }
         }
     }
@@ -1792,9 +1800,15 @@ fun NaeemApp(
                                         onClick = { showComposerMenu = false; showCameraCapture = true }
                                     )
                                     DropdownMenuItem(
-                                        text = { Text("پیوست فایل متنی") },
+                                        text = { Text("پیوست فایل (PDF، Word، Excel و متن)") },
                                         leadingIcon = { Icon(Icons.Default.AttachFile, contentDescription = null) },
-                                        onClick = { showComposerMenu = false; textFilePicker.launch(arrayOf("text/*", "application/json", "application/xml")) }
+                                        onClick = { showComposerMenu = false; textFilePicker.launch(arrayOf(
+                                            "application/pdf",
+                                            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                                            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                                            "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+                                            "text/*", "application/json", "application/xml"
+                                        )) }
                                     )
                                     DropdownMenuItem(
                                         text = { Text(if (imageMode) "خاموش‌کردن ساخت تصویر" else "ساخت تصویر") },
@@ -2336,6 +2350,26 @@ fun NaeemApp(
                             isEnglish = isEnglish,
                             onClose = { showSupport = false },
                             onRequestLogin = { showSupport = false; onRequestLogin() }
+                        )
+                    }
+                }
+            }
+        }
+
+        if (showAgent) {
+            Dialog(onDismissRequest = { showAgent = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+                Surface(
+                    modifier = Modifier.fillMaxSize().safeDrawingPadding(),
+                    shape = RoundedCornerShape(0.dp),
+                    color = Color(0xFF050B16)
+                ) {
+                    ModuleScreenBackdrop("hub") {
+                        AgentScreen(
+                            accessToken = chatAccessToken,
+                            accessTokenProvider = chatAccessTokenProvider,
+                            isEnglish = isEnglish,
+                            onClose = { showAgent = false },
+                            onRequestLogin = { showAgent = false; onRequestLogin() }
                         )
                     }
                 }
@@ -2892,6 +2926,17 @@ fun NaeemApp(
                             Icon(Icons.Default.SupportAgent, contentDescription = null)
                             Spacer(Modifier.width(8.dp))
                             Text(if (isEnglish) "Contact support / Tickets" else "تماس با پشتیبانی و ثبت تیکت")
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                showSettings = false
+                                if (chatAccessToken.isBlank()) onRequestLogin() else showAgent = true
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(Icons.Default.AutoAwesome, contentDescription = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text(if (isEnglish) "EMA Agent · Tasks" else "ایجنت هوشمند EMA · مأموریت‌ها")
                         }
                         Divider(color = Color(0xFF3A3D45), modifier = Modifier.padding(vertical = 5.dp))
                         Text(if (isEnglish) "Secure AI connection" else "اتصال امن هوش مصنوعی", color = Gold, fontWeight = FontWeight.SemiBold)

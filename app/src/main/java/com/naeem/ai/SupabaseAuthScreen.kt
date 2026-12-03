@@ -55,7 +55,7 @@ fun SupabaseAuthScreen(auth: SupabaseAuthClient, isEnglish: Boolean = false, onA
             Text("EMA ASI PLATFORM", color = Color(0xFFB9C5D5), fontSize = 11.sp, fontWeight = FontWeight.Medium)
             Text(if (isEnglish) when (mode) { "signup" -> "Create account"; "recovery" -> "Reset password"; else -> "Sign in" } else when (mode) { "signup" -> "ساخت حساب کاربری"; "recovery" -> "بازیابی رمز عبور"; else -> "ورود به حساب" },
                 color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-            Text(if (isEnglish) "Sign in to your personal space with your email and password" else "با ایمیل و رمز عبور وارد فضای شخصی خودت شو", color = Color(0xFFB9C5D5), fontSize = 13.sp)
+            Text(if (isEnglish) "Sign in with your email or mobile number and password" else "با ایمیل یا شماره موبایل و رمز عبور وارد حساب شو", color = Color(0xFFB9C5D5), fontSize = 13.sp)
             Spacer(Modifier.height(8.dp))
             val authFieldColors = OutlinedTextFieldDefaults.colors(
                 focusedTextColor = Color.White, unfocusedTextColor = Color(0xFFF1F4F8),
@@ -66,8 +66,9 @@ fun SupabaseAuthScreen(auth: SupabaseAuthClient, isEnglish: Boolean = false, onA
                 cursorColor = Color(0xFFB7D2FF)
             )
             OutlinedTextField(value = email, onValueChange = { email = it; message = "" }, modifier = Modifier.fillMaxWidth(),
-                singleLine = true, label = { Text(if (isEnglish) "Email" else "ایمیل") }, placeholder = { Text("name@example.com") },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email), shape = RoundedCornerShape(16.dp), colors = authFieldColors)
+                singleLine = true, label = { Text(if (isSignup || isRecovery) { if (isEnglish) "Email" else "ایمیل" } else { if (isEnglish) "Email or mobile number" else "ایمیل یا شماره موبایل" }) },
+                placeholder = { Text(if (isSignup || isRecovery) "name@example.com" else "name@example.com / +98912...") },
+                keyboardOptions = KeyboardOptions(keyboardType = if (isSignup || isRecovery) KeyboardType.Email else KeyboardType.Text), shape = RoundedCornerShape(16.dp), colors = authFieldColors)
             if (isSignup) OutlinedTextField(value = phone, onValueChange = { phone = it.filter { ch -> ch.isDigit() || ch == '+' || ch == ' ' || ch == '-' }; message = "" },
                 modifier = Modifier.fillMaxWidth(), singleLine = true,
                 label = { Text(if (isEnglish) "Mobile number" else "شماره موبایل") },
@@ -84,7 +85,8 @@ fun SupabaseAuthScreen(auth: SupabaseAuthClient, isEnglish: Boolean = false, onA
                 if (busy) return@Button
                 val cleanEmail = email.trim()
                 when {
-                    !android.util.Patterns.EMAIL_ADDRESS.matcher(cleanEmail).matches() -> { message = if (isEnglish) "Enter a valid email address." else "ایمیل معتبر وارد کن."; isError = true }
+                    (isSignup || isRecovery) && !android.util.Patterns.EMAIL_ADDRESS.matcher(cleanEmail).matches() -> { message = if (isEnglish) "Enter a valid email address." else "ایمیل معتبر وارد کن."; isError = true }
+                    !isSignup && !isRecovery && !android.util.Patterns.EMAIL_ADDRESS.matcher(cleanEmail).matches() && cleanEmail.filter { it.isDigit() }.length !in 8..15 -> { message = if (isEnglish) "Enter a valid email or mobile number." else "ایمیل یا شماره موبایل معتبر وارد کن."; isError = true }
                     isRecovery -> {
                         busy = true
                         scope.launch {

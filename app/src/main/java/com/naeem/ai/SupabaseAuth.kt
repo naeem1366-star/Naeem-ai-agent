@@ -51,11 +51,36 @@ class SupabaseAuthClient(context: Context) {
         context.getSharedPreferences("supabase_auth_session_fallback", Context.MODE_PRIVATE)
     }
 
-    suspend fun signIn(email: String, password: String): SupabaseAuthResult = withContext(Dispatchers.IO) {
-        val data = post("/auth/v1/token?grant_type=password", JSONObject().put("email", email.trim()).put("password", password))
+    suspend fun signIn(identifier: String, password: String): SupabaseAuthResult = withContext(Dispatchers.IO) {
+        val clean = identifier.trim()
+        val isEmail = android.util.Patterns.EMAIL_ADDRESS.matcher(clean).matches()
+        val payload = if (isEmail) JSONObject().put("email", clean).put("password", password)
+            else JSONObject().put("identifier", normalizePhone(clean)).put("password", password)
+        val endpoint = if (isEmail) "/auth/v1/token?grant_type=password" else "/functions/v1/ema-auth/sign-in"
+        val data = post(endpoint, payload)
         val session = parseSession(data) ?: throw IOException("ورود انجام شد اما نشست کاربر از سرور دریافت نشد.")
         save(session)
         SupabaseAuthResult(session = session)
+    }
+
+    private fun normalizePhone(value: String): String {
+        val ascii = value.map { ch -> when (ch) {
+            '۰' -> '0'; '۱' -> '1'; '۲' -> '2'; '۳' -> '3'; '۴' -> '4'
+            '۵' -> '5'; '۶' -> '6'; '۷' -> '7'; '۸' -> '8'; '۹' -> '9'
+            '٠' -> '0'; '١' -> '1'; '٢' -> '2'; '٣' -> '3'; '٤' -> '4'
+            '٥' -> '5'; '٦' -> '6'; '٧' -> '7'; '٨' -> '8'; '٩' -> '9'
+            else -> ch
+        } }.joinToString("")
+        val digits = ascii.filter { it in '0'..'9' }
+        val normalized = when {
+            ascii.trim().startsWith("+") -> "+$digits"
+            digits.startsWith("00") -> "+${digits.drop(2)}"
+            digits.startsWith("0") -> "+98${digits.drop(1)}"
+            digits.startsWith("98") -> "+$digits"
+            else -> "+$digits"
+        }
+        require(digits.length in 8..15 && normalized.length >= 9) { "شماره موبایل معتبر وارد کن." }
+        return normalized
     }
 
     suspend fun signInAnonymously(): SupabaseAuthResult = withContext(Dispatchers.IO) {
@@ -69,7 +94,7 @@ class SupabaseAuthClient(context: Context) {
     }
 
     suspend fun signUp(email: String, password: String, phone: String): SupabaseAuthResult = withContext(Dispatchers.IO) {
-        val metadata = JSONObject().put("phone_number", phone.trim())
+        val metadata = JSONObject().put("phone_number", normalizePhone(phone))
         val data = post("/auth/v1/signup", JSONObject().put("email", email.trim()).put("password", password).put("data", metadata))
         val session = parseSession(data)
         if (session != null) save(session)
