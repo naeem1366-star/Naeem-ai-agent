@@ -30,7 +30,8 @@ data class NetArzVideoModel(
     val sizes: List<String>,
     val imageInput: Boolean,
     val videoInput: Boolean,
-    val audio: Boolean
+    val audio: Boolean,
+    val pricePerSecond: Double = 0.0
 )
 
 data class NetArzMusicResult(

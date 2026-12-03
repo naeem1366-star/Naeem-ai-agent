@@ -1,5 +1,6 @@
 package com.naeem.ai
 
+import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -30,14 +31,14 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessToken: String) {
+fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessToken: String, initialPrompt: String = "", freeOnly: Boolean = false) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val api = remember(gatewayUrl, accessToken) { NetArzMediaGatewayClient(gatewayUrl, accessToken) }
     var models by remember { mutableStateOf<List<NetArzVideoModel>>(emptyList()) }
     var selected by remember { mutableStateOf<NetArzVideoModel?>(null) }
-    var prompt by remember { mutableStateOf("") }
-    var seconds by remember { mutableIntStateOf(8) }
+    var prompt by remember { mutableStateOf(initialPrompt) }
+    var seconds by remember { mutableIntStateOf(4) }
     var size by remember { mutableStateOf("720x1280") }
     var ratio by remember { mutableStateOf("9:16") }
     var imageUri by remember { mutableStateOf<Uri?>(null) }
@@ -58,7 +59,23 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
             loading = true
             error = ""
             runCatching { api.videoModelCatalog() }
-                .onSuccess { models = it; status = if (it.isEmpty()) "مدل فعالی در فهرست نیست." else "مدل موردنظرت را انتخاب کن." }
+                .onSuccess { allModels ->
+                    models = if (freeOnly) allModels.filter { it.id.endsWith(":free") }
+                        else allModels.filter { it.id.startsWith("netarz:") }
+                    if (selected == null && models.isNotEmpty()) {
+                        selected = models.first()
+                        seconds = selected?.seconds?.firstOrNull() ?: 4
+                        size = selected?.sizes?.firstOrNull() ?: "720x1280"
+                    } else if (selected != null && models.none { it.id == selected?.id }) {
+                        selected = models.firstOrNull()
+                    }
+                    status = when {
+                        models.isNotEmpty() && freeOnly -> "فقط مدل‌های رایگان قابل‌فراخوانی Experiential نمایش داده می‌شوند؛ با پایان سهمیه، ساخت متوقف می‌شود."
+                        models.isNotEmpty() -> "مدل‌های حرفه‌ای پولی NetArz؛ قیمت هر مدل پیش از شروع نمایش داده می‌شود."
+                        freeOnly -> "در حال حاضر هیچ مدل ویدیوساز رایگان و قابل‌فراخوانی در حساب Experiential پیدا نشد. هیچ مدل پولی جایگزین نمی‌شود."
+                        else -> "مدل حرفه‌ای پولی NetArz در دسترس نیست؛ فهرست را دوباره بررسی کن."
+                    }
+                }
                 .onFailure { error = it.message ?: "دریافت فهرست مدل‌ها ناموفق بود." }
             loading = false
         }
@@ -121,7 +138,7 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
             Icon(Icons.Default.AutoAwesome, null, tint = SupraGlass.Ice)
         }
 
-        if (accessToken.isBlank()) Text("برای استفاده از تولید ویدیوی حرفه‌ای ابتدا وارد حساب ایما شو.", color = Color(0xFFFFB2A8), style = MaterialTheme.typography.bodySmall)
+        if (accessToken.isBlank()) Text(if (freeOnly) "برای استفاده از ویدیوساز رایگان ابتدا وارد حساب ایما شو." else "برای استفاده از تولید ویدیوی حرفه‌ای ابتدا وارد حساب ایما شو.", color = Color(0xFFFFB2A8), style = MaterialTheme.typography.bodySmall)
 
         if (selected == null) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -133,7 +150,7 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
             }
             if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (models.isEmpty() && !loading) {
-                Text("فهرست مدل‌ها خالی است یا دریافت نشده؛ اتصال را بررسی و دوباره تلاش کن.", color = muted)
+                Text(if (freeOnly) "فعلاً مدل ویدیوساز رایگان قابل‌استفاده‌ای برای حساب پیدا نشد. مدل‌های حرفه‌ای پولی در بخش جداگانه باقی می‌مانند." else "مدل حرفه‌ای پولی NetArz دریافت نشد؛ اتصال را بررسی و دوباره تلاش کن.", color = muted)
             } else if (models.isNotEmpty()) {
                 OutlinedButton(
                     onClick = { showModelPicker = true },
@@ -199,6 +216,7 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
             Button(
                 onClick = { confirm = true },
                 enabled = !running && accessToken.isNotBlank() && prompt.isNotBlank() &&
+                    (!model.id.startsWith("netarz:") || model.pricePerSecond > 0) &&
                     (model.seconds.isEmpty() || seconds in model.seconds) &&
                     (model.sizes.isEmpty() || size in model.sizes) &&
                     (!model.imageInput || imageData != null) &&
@@ -213,6 +231,10 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
             Text("در حال تولید: $progress٪", color = Color.White)
         }
         if (status.isNotBlank()) Text(status, color = muted, style = MaterialTheme.typography.bodySmall)
+        TextButton(onClick = {
+            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://app.pixverse.ai/"))) }
+                .onFailure { error = "بازکردن معرفی PixVerse ممکن نشد." }
+        }) { Text("معرفی PixVerse (سرویس خارجی؛ ساخت داخل EMA نیست)") }
         if (error.isNotBlank()) Text(error, color = Color(0xFFFFB2A8), style = MaterialTheme.typography.bodySmall)
         if (resultBytes != null) Button(onClick = { savePicker.launch("Supra-Video-${System.currentTimeMillis()}.mp4") }, modifier = Modifier.fillMaxWidth()) {
             Icon(Icons.Default.CloudDownload, null); Spacer(Modifier.width(7.dp)); Text("ذخیره ویدیوی نهایی")
@@ -253,12 +275,16 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
                                 }
                                 Text(
                                     buildList {
+                                        if (item.id.endsWith(":free")) add("رایگان • Experiential")
+                                        else if (item.id.startsWith("netarz:")) add("پشتیبان پولی • NetArz")
                                         if (item.imageInput) add("ورودی تصویر")
                                         if (item.videoInput) add("ورودی ویدیو")
                                         if (item.audio) add("همراه صدا")
                                         if (item.seconds.isNotEmpty()) add(item.seconds.joinToString("، ") + " ثانیه")
+                                        if (item.id.startsWith("netarz:") && item.pricePerSecond > 0) add(String.format(java.util.Locale.US, "%.4f دلار/ثانیه", item.pricePerSecond))
                                     }.joinToString(" • ").ifBlank { "ساخت ویدیو از متن" },
-                                    color = Color(0xFFB7C7D9), style = MaterialTheme.typography.labelSmall
+                                    color = if (item.id.endsWith(":free")) Color(0xFFBCE4C5) else Color(0xFFB7C7D9),
+                                    style = MaterialTheme.typography.labelSmall
                                 )
                             }
                         }
@@ -274,14 +300,23 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
         AlertDialog(
             onDismissRequest = { confirm = false },
             title = { Text("تأیید تولید") },
-            text = { Text("مدل: ${model.name}\nمدت: $seconds ثانیه\nاندازه: $size\nنسبت: $ratio\n\nهزینه بر اساس قیمت زنده مدل محاسبه می‌شود و در صورت استفاده از کیف پول ایما، پیش از شروع رزرو و پس از مشخص‌شدن هزینه نهایی تسویه می‌شود. ادامه می‌دهی؟") },
+            text = {
+                val charge = if (model.id.endsWith(":free")) {
+                    "این مدل از سهمیه رایگان Experiential استفاده می‌کند. اگر سهمیه تمام شود، درخواست متوقف می‌شود و به مدل پولی منتقل نخواهد شد."
+                } else {
+                    val estimate = model.pricePerSecond * seconds
+                    if (estimate > 0) "برآورد اولیه هزینه: حدود ${String.format(java.util.Locale.US, "%.4f", estimate)} دلار؛ این مدل پولی NetArz است."
+                    else "قیمت این مدل مشخص نیست؛ برای جلوگیری از هزینه نامعلوم، امکان شروع تولید غیرفعال است."
+                }
+                Text("مدل: ${model.name}\nمدت: $seconds ثانیه\nاندازه: $size\nنسبت: $ratio\n\n$charge")
+            },
             confirmButton = {
                 TextButton(onClick = {
                     confirm = false; running = true; progress = 0; error = ""; resultBytes = null; status = "در حال ارسال درخواست…"
                     scope.launch {
                         try {
                             val job = api.createVideo(model.id, prompt, seconds, size, imageData, videoData)
-                            status = "درخواست پذیرفته شد؛ هزینه اعلام‌شده: ${job.estimatedUsd.ifBlank { "اعلام نشده" }} دلار."
+                            status = if (model.id.endsWith(":free")) "درخواست رایگان Experiential پذیرفته شد؛ در حال ساخت ویدیو…" else "درخواست پذیرفته شد؛ هزینه اعلام‌شده: ${job.estimatedUsd.ifBlank { "اعلام نشده" }} دلار."
                             val bytes = api.waitForVideo(job.id) { update ->
                                 withContext(Dispatchers.Main) {
                                     progress = update.progress

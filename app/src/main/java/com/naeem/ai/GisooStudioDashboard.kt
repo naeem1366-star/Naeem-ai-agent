@@ -62,7 +62,7 @@ private class GisooCatalogClient(private val gatewayUrl: String, private val tok
                 val pricing = item.optJSONObject("pricing") ?: JSONObject()
                 val caps = item.optJSONObject("capabilities") ?: JSONObject()
                 val priceText = pricing.keys().asSequence().take(3).map { key -> "$key: ${pricing.optString(key)}" }.joinToString(" · ")
-                val capText = caps.keys().asSequence().filter { caps.opt(key) !is JSONObject }.take(6)
+                val capText = caps.keys().asSequence().filter { key -> caps.opt(key) !is JSONObject }.take(6)
                     .map { key -> "$key: ${caps.optString(key)}" }.joinToString(" · ")
                 GisooCatalogModel(id, item.optString("name").ifBlank { id.substringAfterLast('/') },
                     item.optString("owned_by").ifBlank { "Gisoo" }, item.optString("description"),
