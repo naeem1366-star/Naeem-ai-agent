@@ -162,7 +162,7 @@ fun GisooStudioDashboard(
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
             items(categories) { category ->
                 val active = selectedType == category.first
-                Surface(onClick = { selectedType = category.first }, color = if (active) Color(0xFF294D4A) else Color(0xFF182333), shape = RoundedCornerShape(13.dp), border = androidx.compose.foundation.BorderStroke(1.dp, if (active) Color(0xFF75D9B6) else Color(0xFF29394B)) {
+                Surface(onClick = { selectedType = category.first }, color = if (active) Color(0xFF294D4A) else Color(0xFF182333), shape = RoundedCornerShape(13.dp), border = androidx.compose.foundation.BorderStroke(1.dp, if (active) Color(0xFF75D9B6) else Color(0xFF29394B))) {
                     Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(category.third, null, tint = if (active) Color(0xFF8DE6C3) else Color(0xFFB8C5D4))
                         Spacer(Modifier.width(10.dp))
