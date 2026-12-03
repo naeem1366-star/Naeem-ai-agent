@@ -358,83 +358,119 @@ Deno.serve(async (request: Request) => {
     }
 
     if (route === "/v1/live/token" && request.method === "POST") {
-      const geminiKey = Deno.env.get("GEMINI_API_KEY") || "";
-      if (!geminiKey) return reply({ error: { code: "LIVE_NOT_CONFIGURED", message: "قابلیت EMA Live هنوز روی سرور تنظیم نشده است." } }, 503);
+      // This endpoint reports quota only. The actual one-session claim happens
+      // atomically when the authenticated WebSocket is opened.
+      const gisooKey = aiProviderConfigs().find((provider) => provider.name === "NetArz")?.key || "";
+      if (!gisooKey) return reply({ error: { code: "LIVE_NOT_CONFIGURED", message: "اتصال Realtime گیسو روی سرور EMA تنظیم نشده است." } }, 503);
+      const rows = await serviceFetch("ema_live_daily_usage?select=sessions_used,usage_date&user_id=eq." + userId + "&limit=1");
+      const used = Number(rows?.[0]?.sessions_used || 0);
+      return reply({
+        model: Deno.env.get("GISOO_LIVE_MODEL") || "gemini-3.8-live",
+        session_limit_seconds: 300,
+        daily_limit_seconds: 600,
+        sessions_used_today: used,
+        sessions_remaining_today: Math.max(0, 2 - used),
+        quota_date: rows?.[0]?.usage_date || new Date().toISOString().slice(0, 10),
+        transport: "ema_secure_websocket_proxy",
+      });
+    }
+
+    if (route === "/v1/live/socket" && request.method === "GET") {
+      if ((request.headers.get("upgrade") || "").toLowerCase() !== "websocket") {
+        return reply({ error: { code: "LIVE_WEBSOCKET_REQUIRED", message: "برای مکالمه زنده باید اتصال WebSocket برقرار شود." } }, 426);
+      }
+      const gisooKey = aiProviderConfigs().find((provider) => provider.name === "NetArz")?.key || "";
+      if (!gisooKey) return reply({ error: { code: "LIVE_NOT_CONFIGURED", message: "کلید گیسو روی سرور EMA تنظیم نشده است." } }, 503);
 
       const claimResponse = await fetch(supabaseUrl + "/rest/v1/rpc/ema_consume_live_session", {
         method: "POST",
         headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey, "Content-Type": "application/json" },
         body: JSON.stringify({ p_user_id: userId, p_daily_limit: 2 }),
         signal: AbortSignal.timeout(12000),
-      }).catch((error) => { console.error("EMA Live quota check failed", error instanceof Error ? error.message : "network error"); return null; });
-      if (!claimResponse?.ok) return reply({ error: { code: "LIVE_QUOTA_UNAVAILABLE", message: "سرویس سهمیه مکالمه زنده آماده نیست." } }, 503);
-      const claimed = await claimResponse.json().catch(() => false);
-      if (claimed !== true) return reply({ error: { code: "LIVE_DAILY_LIMIT_REACHED", message: "سهمیه مکالمه زنده امروزت تمام شده؛ فردا دوباره می‌تونی استفاده کنی." }, daily_limit_minutes: 10, sessions_per_day: 2 }, 429);
-
-      const now = Date.now();
-      const iso = (ms: number) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z");
-      const liveModel = "gemini-3.8-live";
-      const tokenResponse = await fetch("https://generativelanguage.googleapis.com/v1alpha/authTokens", {
-        method: "POST",
-        headers: { "x-goog-api-key": geminiKey, "Content-Type": "application/json" },
-        body: JSON.stringify({
-          config: {
-            uses: 1,
-            expireTime: iso(now + 7 * 60 * 1000),
-            newSessionExpireTime: iso(now + 60 * 1000),
-            liveConnectConstraints: {
-              model: "models/" + liveModel,
-              config: {
-                responseModalities: ["AUDIO"],
-                inputAudioTranscription: {},
-                outputAudioTranscription: {},
-                sessionResumption: {},
-                systemInstruction: {
-                  parts: [{ text: "تو دستیار صوتی فارسی EMA هستی. با فارسی طبیعی، روشن و کوتاه صحبت کن. لحن دوستانه و آرام داشته باش. پاسخ‌ها را منظم و دقیق بده؛ حدس را به‌عنوان واقعیت بیان نکن. اگر چیزی را نمی‌دانی، صادقانه بگو. از تکرار بی‌دلیل، حرف‌های طولانی و پاسخ‌های نمایشی پرهیز کن. اگر کاربر انگلیسی صحبت کرد، به همان زبان پاسخ بده." }]
-                }
-              }
-            }
-          }
-        }),
-        signal: AbortSignal.timeout(15000),
       }).catch((error) => {
-        console.error("Gemini Live token request failed", error instanceof Error ? error.message : "network error");
+        console.error("EMA Gisoo Live quota check failed", error instanceof Error ? error.message : "network error");
         return null;
       });
+      if (!claimResponse?.ok) return reply({ error: { code: "LIVE_QUOTA_UNAVAILABLE", message: "سرویس سهمیه مکالمه زنده آماده نیست." } }, 503);
+      const claimed = await claimResponse.json().catch(() => false);
+      if (claimed !== true) return reply({ error: { code: "LIVE_DAILY_LIMIT_REACHED", message: "سهمیه مکالمه زنده امروزت تمام شده؛ فردا دوباره می‌تونی استفاده کنی." } }, 429);
 
-      if (!tokenResponse?.ok) {
-        await fetch(supabaseUrl + "/rest/v1/rpc/ema_refund_live_session", {
-          method: "POST",
-          headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey, "Content-Type": "application/json" },
-          body: JSON.stringify({ p_user_id: userId }),
+      const model = Deno.env.get("GISOO_LIVE_MODEL") || "gemini-3.8-live";
+      const realtimeBase = (Deno.env.get("GISOO_REALTIME_URL") || "wss://gisoo.pro/api/v1/realtime").replace(/\/+$/, "");
+      let upstream: WebSocket;
+      try {
+        const upstreamUrl = realtimeBase + "?model=" + encodeURIComponent(model) + "&codec=pcm16";
+        // Deno's server-side WebSocket client supports custom handshake headers.
+        upstream = new WebSocket(upstreamUrl, {
+          headers: { Authorization: "Bearer " + gisooKey },
+        } as any);
+        await new Promise<void>((resolve, reject) => {
+          const timeout = setTimeout(() => reject(new Error("GISOO_REALTIME_CONNECT_TIMEOUT")), 18000);
+          upstream.addEventListener("open", () => { clearTimeout(timeout); resolve(); }, { once: true });
+          upstream.addEventListener("error", () => { clearTimeout(timeout); reject(new Error("GISOO_REALTIME_UPSTREAM_REJECTED")); }, { once: true });
+          upstream.addEventListener("close", () => { clearTimeout(timeout); reject(new Error("GISOO_REALTIME_CLOSED_BEFORE_READY")); }, { once: true });
+        });
+      } catch (error) {
+        await serviceFetch("rpc/ema_refund_live_session", {
+          method: "POST", body: JSON.stringify({ p_user_id: userId }),
         }).catch(() => null);
-        const status = tokenResponse?.status || 502;
-        const providerError = tokenResponse ? await tokenResponse.text().catch(() => "") : "";
-        console.error("EMA Live token provider error", { status, detail: providerError.slice(0, 700) });
-        return reply({ error: { code: "LIVE_TOKEN_FAILED", message: "دریافت دسترسی مکالمه زنده از Gemini ناموفق بود؛ سهمیه این نوبت آزاد شد." } }, status >= 400 && status < 600 ? status : 502);
+        console.error("EMA Gisoo Realtime upstream connection failed", error instanceof Error ? error.message : "unknown");
+        return reply({ error: { code: "GISOO_REALTIME_CONNECT_FAILED", message: "اتصال زنده به گیسو برقرار نشد؛ دسترسی مدل Realtime و اعتبار حساب را بررسی کن. سهمیه این نوبت آزاد شد." } }, 502);
       }
 
-      const tokenData = await tokenResponse.json().catch(() => ({}));
-      if (typeof tokenData?.name !== "string" || !(tokenData.name.startsWith("auth_tokens/") || tokenData.name.startsWith("authTokens/"))) {
-        await fetch(supabaseUrl + "/rest/v1/rpc/ema_refund_live_session", {
-          method: "POST",
-          headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey, "Content-Type": "application/json" },
-          body: JSON.stringify({ p_user_id: userId }),
-        }).catch(() => null);
-        return reply({ error: { code: "LIVE_TOKEN_INVALID", message: "پاسخ احراز هویت Gemini معتبر نبود؛ سهمیه این نوبت آزاد شد." } }, 502);
-      }
+      const { socket: clientSocket, response } = Deno.upgradeWebSocket(request);
+      let closed = false;
+      let finishLifetime: (() => void) | null = null;
+      const lifetime = new Promise<void>((resolve) => { finishLifetime = resolve; });
+      const closeBoth = (code = 1000, reason = "Live session ended") => {
+        if (closed) return;
+        closed = true;
+        try { if (clientSocket.readyState < WebSocket.CLOSING) clientSocket.close(code, reason.slice(0, 120)); } catch { /* ignore */ }
+        try { if (upstream.readyState < WebSocket.CLOSING) upstream.close(code, reason.slice(0, 120)); } catch { /* ignore */ }
+        finishLifetime?.();
+      };
 
-      const rows = await serviceFetch("ema_live_daily_usage?select=sessions_used,usage_date&user_id=eq." + userId + "&limit=1");
-      const used = Number(rows?.[0]?.sessions_used || 1);
-      return reply({
-        token: tokenData.name,
-        model: liveModel,
-        session_limit_seconds: 300,
-        daily_limit_seconds: 600,
-        sessions_used_today: used,
-        sessions_remaining_today: Math.max(0, 2 - used),
-        quota_date: rows?.[0]?.usage_date || new Date().toISOString().slice(0, 10),
-      });
+      clientSocket.onmessage = (event) => {
+        if (upstream.readyState !== WebSocket.OPEN) return;
+        try {
+          if (typeof event.data === "string") upstream.send(event.data);
+          else if (event.data instanceof ArrayBuffer) upstream.send(event.data);
+          else if (event.data instanceof Blob) event.data.arrayBuffer().then((buffer) => {
+            if (upstream.readyState === WebSocket.OPEN) upstream.send(buffer);
+          });
+        } catch (error) {
+          console.warn("EMA Live client-to-Gisoo relay failed", error instanceof Error ? error.message : "unknown");
+          closeBoth(1011, "Realtime relay failed");
+        }
+      };
+      clientSocket.onclose = () => closeBoth(1000, "EMA client disconnected");
+      clientSocket.onerror = () => closeBoth(1011, "EMA client socket error");
+
+      upstream.onmessage = (event) => {
+        if (clientSocket.readyState !== WebSocket.OPEN) return;
+        try {
+          if (typeof event.data === "string") clientSocket.send(event.data);
+          else if (event.data instanceof ArrayBuffer) clientSocket.send(event.data);
+          else if (event.data instanceof Blob) event.data.arrayBuffer().then((buffer) => {
+            if (clientSocket.readyState === WebSocket.OPEN) clientSocket.send(buffer);
+          });
+        } catch (error) {
+          console.warn("EMA Gisoo-to-client relay failed", error instanceof Error ? error.message : "unknown");
+          closeBoth(1011, "Realtime relay failed");
+        }
+      };
+      upstream.onclose = (event) => closeBoth(event.code || 1000, event.reason || "Gisoo closed the session");
+      upstream.onerror = () => {
+        if (clientSocket.readyState === WebSocket.OPEN) {
+          try { clientSocket.send(JSON.stringify({ type: "error", error: { code: "GISOO_REALTIME_UPSTREAM_ERROR", message: "اتصال زنده گیسو دچار اختلال شد." } })); } catch { /* ignore */ }
+        }
+        closeBoth(1011, "Gisoo realtime error");
+      };
+
+      const edgeRuntime = (globalThis as any).EdgeRuntime;
+      if (edgeRuntime?.waitUntil) edgeRuntime.waitUntil(lifetime);
+      console.log("EMA Gisoo Realtime session connected", { user_id: userId, model });
+      return response;
     }
 
     if (route === "/v1/search/web" && request.method === "POST") {
