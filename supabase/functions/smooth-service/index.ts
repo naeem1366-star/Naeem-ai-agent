@@ -79,6 +79,105 @@ Deno.serve(async (request: Request) => {
     return rows[0].role as string;
   };
 
+
+  // EMA support desk: all access is mediated by this authenticated Edge Function.
+  const supportTicketSelect = "id,user_id,subject,category,status,created_at,updated_at,ema_profiles!ema_support_tickets_user_id_fkey(email,phone,display_name)";
+  if (route === "/v1/support/tickets" && request.method === "GET") {
+    const rows = await serviceFetch(
+      "ema_support_tickets?select=" + supportTicketSelect +
+      "&user_id=eq." + userId + "&order=updated_at.desc&limit=100"
+    );
+    return reply({ tickets: rows || [], isAdmin: false });
+  }
+
+  if (route === "/v1/support/admin/tickets" && request.method === "GET") {
+    await requireAdmin();
+    const rows = await serviceFetch(
+      "ema_support_tickets?select=" + supportTicketSelect +
+      "&order=updated_at.desc&limit=200"
+    );
+    return reply({ tickets: rows || [], isAdmin: true });
+  }
+
+  if (route === "/v1/support/tickets" && request.method === "POST") {
+    const body = await jsonBody(request);
+    const subject = String(body?.subject || "").trim().slice(0, 140);
+    const message = String(body?.message || "").trim().slice(0, 6000);
+    const allowedCategories = ["general", "account", "billing", "technical", "bug", "suggestion"];
+    const category = allowedCategories.includes(String(body?.category || "")) ? String(body.category) : "general";
+    if (subject.length < 3 || message.length < 1) {
+      return reply({ error: { code: "INVALID_TICKET", message: "موضوع و متن پیام را کامل وارد کن." } }, 400);
+    }
+    const created = await serviceFetch("ema_support_tickets?select=id,user_id,subject,category,status,created_at,updated_at", {
+      method: "POST",
+      headers: { Prefer: "return=representation" },
+      body: JSON.stringify({ user_id: userId, subject, category, status: "open" }),
+    });
+    const ticket = created?.[0];
+    if (!ticket?.id) throw new Error("SUPPORT_TICKET_CREATE_FAILED");
+    try {
+      await serviceFetch("ema_support_messages", {
+        method: "POST",
+        body: JSON.stringify({ ticket_id: ticket.id, sender_user_id: userId, sender_role: "user", body: message }),
+      });
+    } catch (error) {
+      await serviceFetch("ema_support_tickets?id=eq." + ticket.id, { method: "DELETE" }).catch(() => null);
+      throw error;
+    }
+    return reply({ ok: true, ticket }, 201);
+  }
+
+  const supportTicketMatch = route.match(/^\/v1\/support\/tickets\/([0-9a-f-]{36})$/i);
+  if (request.method === "GET" && supportTicketMatch) {
+    const ticketId = supportTicketMatch[1];
+    const rows = await serviceFetch(
+      "ema_support_tickets?select=" + supportTicketSelect + "&id=eq." + ticketId + "&limit=1"
+    );
+    const ticket = rows?.[0];
+    if (!ticket) return reply({ error: { code: "TICKET_NOT_FOUND", message: "تیکت پیدا نشد." } }, 404);
+    const isAdmin = await serviceFetch("ema_admin_users?select=user_id&user_id=eq." + userId + "&limit=1")
+      .then((items: any[]) => Array.isArray(items) && items.length > 0);
+    if (ticket.user_id !== userId && !isAdmin) {
+      return reply({ error: { code: "TICKET_FORBIDDEN", message: "به این تیکت دسترسی نداری." } }, 403);
+    }
+    const messages = await serviceFetch(
+      "ema_support_messages?select=id,ticket_id,sender_user_id,sender_role,body,created_at&ticket_id=eq." +
+      ticketId + "&order=created_at.asc&limit=300"
+    );
+    return reply({ ticket, messages: messages || [], isAdmin });
+  }
+
+  const supportMessageMatch = route.match(/^\/v1\/support\/tickets\/([0-9a-f-]{36})\/messages$/i);
+  if (request.method === "POST" && supportMessageMatch) {
+    const ticketId = supportMessageMatch[1];
+    const body = await jsonBody(request);
+    const message = String(body?.message || "").trim().slice(0, 6000);
+    if (!message) return reply({ error: { code: "EMPTY_MESSAGE", message: "متن پاسخ را وارد کن." } }, 400);
+    const rows = await serviceFetch(
+      "ema_support_tickets?select=id,user_id,status&id=eq." + ticketId + "&limit=1"
+    );
+    const ticket = rows?.[0];
+    if (!ticket) return reply({ error: { code: "TICKET_NOT_FOUND", message: "تیکت پیدا نشد." } }, 404);
+    const adminRows = await serviceFetch("ema_admin_users?select=user_id&user_id=eq." + userId + "&limit=1");
+    const isAdmin = Array.isArray(adminRows) && adminRows.length > 0;
+    if (ticket.user_id !== userId && !isAdmin) {
+      return reply({ error: { code: "TICKET_FORBIDDEN", message: "به این تیکت دسترسی نداری." } }, 403);
+    }
+    const inserted = await serviceFetch("ema_support_messages?select=id,ticket_id,sender_user_id,sender_role,body,created_at", {
+      method: "POST",
+      headers: { Prefer: "return=representation" },
+      body: JSON.stringify({
+        ticket_id: ticketId, sender_user_id: userId,
+        sender_role: isAdmin ? "support" : "user", body: message,
+      }),
+    });
+    await serviceFetch("ema_support_tickets?id=eq." + ticketId, {
+      method: "PATCH",
+      body: JSON.stringify({ status: isAdmin ? "answered" : "open", updated_at: new Date().toISOString() }),
+    });
+    return reply({ ok: true, message: inserted?.[0] || null });
+  }
+
   // Chat priority: Experiential Labs (:free lane only) -> Groq -> Z.ai -> Gemini -> NetArz -> GapGPT.
   // All provider credentials are read only from Supabase Edge Function secrets.
   const aiProviderConfigs = (): any[] => {
@@ -363,7 +462,7 @@ Deno.serve(async (request: Request) => {
           model: provider.model,
         })),
         image: { primary: "Experiential Labs (free-only)", fallback: "NetArz (manual paid selection)", configured: !!Deno.env.get("EXPLABS_API_KEY") || !!netarz },
-        vision: { primary: "Experiential Labs (free-only where available)", fallbacks: ["NetArz (paid; explicit selection only)"], configured: !!experiential.connected || !!netarz },
+        vision: { primary: "Experiential Labs (free-only where available)", fallbacks: ["NetArz (paid; explicit selection only)"], configured: !!Deno.env.get("EXPLABS_API_KEY") || !!netarz },
         speech: { primary: "Gisoo (NetArz)", fallback: null, configured: !!netarz },
         transcription: { primary: "Groq", model: "whisper-large-v3", configured: !!Deno.env.get("GROQ_API_KEY") },
         webSearch: { configured: !!Deno.env.get("EMA_SEARCH_API_KEY"), provider: Deno.env.get("EMA_SEARCH_PROVIDER") || "brave" },
