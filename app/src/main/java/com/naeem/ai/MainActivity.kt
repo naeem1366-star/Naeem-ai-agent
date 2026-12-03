@@ -868,6 +868,7 @@ fun NaeemApp(
     var showGisooStudio by remember { mutableStateOf(false) }
     var showWallet by remember { mutableStateOf(false) }
     var showSupport by remember { mutableStateOf(false) }
+    var showAgent by remember { mutableStateOf(false) }
     var showProductLens by remember { mutableStateOf(false) }
     var showHealth by remember { mutableStateOf(false) }
     var showJournal by remember { mutableStateOf(false) }
@@ -2355,6 +2356,26 @@ fun NaeemApp(
             }
         }
 
+        if (showAgent) {
+            Dialog(onDismissRequest = { showAgent = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+                Surface(
+                    modifier = Modifier.fillMaxSize().safeDrawingPadding(),
+                    shape = RoundedCornerShape(0.dp),
+                    color = Color(0xFF050B16)
+                ) {
+                    ModuleScreenBackdrop("hub") {
+                        AgentScreen(
+                            accessToken = chatAccessToken,
+                            accessTokenProvider = chatAccessTokenProvider,
+                            isEnglish = isEnglish,
+                            onClose = { showAgent = false },
+                            onRequestLogin = { showAgent = false; onRequestLogin() }
+                        )
+                    }
+                }
+            }
+        }
+
         if (showJournal) {
             Dialog(onDismissRequest = { showJournal = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
                 Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF050B16)) {
@@ -2905,6 +2926,17 @@ fun NaeemApp(
                             Icon(Icons.Default.SupportAgent, contentDescription = null)
                             Spacer(Modifier.width(8.dp))
                             Text(if (isEnglish) "Contact support / Tickets" else "تماس با پشتیبانی و ثبت تیکت")
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                showSettings = false
+                                if (chatAccessToken.isBlank()) onRequestLogin() else showAgent = true
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(Icons.Default.AutoAwesome, contentDescription = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text(if (isEnglish) "EMA Agent · Tasks" else "ایجنت هوشمند EMA · مأموریت‌ها")
                         }
                         Divider(color = Color(0xFF3A3D45), modifier = Modifier.padding(vertical = 5.dp))
                         Text(if (isEnglish) "Secure AI connection" else "اتصال امن هوش مصنوعی", color = Gold, fontWeight = FontWeight.SemiBold)
