@@ -1366,7 +1366,7 @@ Deno.serve(async (request: Request) => {
       let reservationId: string | null = null;
       try {
         const catalog = await getMediaCatalog("music");
-        const item = (catalog?.data || []).find((entry: any) => entry?.id === netarzRequestedModel);
+        const item = (catalog?.data || []).find((entry: any) => entry?.id === model);
         if (!item) return reply({ error: { code: "MEDIA_MODEL_NOT_ALLOWED", message: "مدل موسیقی در فهرست فعال NetArz نیست." } }, 400);
         const pricing = item?.pricing || {};
         const seconds = Number(body?.seconds || 0);
@@ -1477,7 +1477,7 @@ Deno.serve(async (request: Request) => {
       let reservationId: string | null = null;
       try {
         const catalog = await getMediaCatalog("video");
-        const item = (catalog?.data || []).find((entry: any) => entry?.id === model);
+        const item = (catalog?.data || []).find((entry: any) => entry?.id === netarzRequestedModel);
         if (!item) return reply({ error: { code: "MEDIA_MODEL_NOT_ALLOWED", message: "مدل ویدیو در فهرست فعال NetArz نیست." } }, 400);
         const pricing = item?.pricing || {};
         const caps = item?.capabilities || {};
