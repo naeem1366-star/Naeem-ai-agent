@@ -1956,6 +1956,12 @@ Deno.serve(async (request: Request) => {
           "Truthfulness rules: Never claim EMA has every AI in the world. Say it can use only models returned by these connected account catalogs and configured provider keys. Clearly distinguish providers/models that are actually callable, free-only lanes, and paid/credit-based routes. Do not call all listed models free. Explain that Experiential free-only :free models cannot spend paid credits; ordinary model slugs may incur charges. Do not claim a capability is live in EMA solely because Experiential's gateway API supports it; use connectedFeatures to describe what EMA currently connects.",
           "When asked who you are, say you are EMA, an AI assistant using a multi-provider engine, not a single model. Name the app version and the actual providers/models above. If the user asks for all names, provide the maker/provider names and the returned model names rather than inventing additional brands."
         ].join("\n");
+        // Remove the legacy client-side provider-priority prompt so it cannot contradict
+        // this freshly verified server-side inventory for older installed APKs.
+        body.messages = body.messages.filter((message: any) =>
+          !(message?.role === "system" && typeof message?.content === "string" &&
+            message.content.includes("routes chat through a secure server gateway"))
+        );
         body.messages.unshift({ role: "system", content: capabilityContext });
       } catch (error) {
         console.warn("EMA capability context refresh failed", error instanceof Error ? error.message : "unknown");
