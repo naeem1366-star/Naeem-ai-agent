@@ -600,12 +600,46 @@ Deno.serve(async (request: Request) => {
       if (!prompt || prompt.length > 4000 || requestedModel.length > 120) {
         return reply({ error: { code: "INVALID_IMAGE_REQUEST", message: "توضیح تصویر خالی یا بیش از حد طولانی است." } }, 400);
       }
+      if (!requestedModel.startsWith("netarz:")) {
+        try {
+          const freeModels = await getExperientialFreeMediaModels("image");
+          const selected = requestedModel.endsWith(":free")
+            ? freeModels.find((item: any) => item.id === requestedModel)
+            : freeModels[0];
+          if (!selected) {
+            return reply({ error: { code: "EXPERIENTIAL_FREE_IMAGE_UNAVAILABLE", message: "در حال حاضر مدل رایگان ساخت تصویر برای حساب Experiential در دسترس نیست. برای استفاده از NetArz، شناسه مدل را با پیشوند netarz: انتخاب کن." } }, 503);
+          }
+          const upstream = await fetch("https://api.experientiallabs.ai/v1/images/generations", {
+            method: "POST",
+            headers: { Authorization: "Bearer " + (Deno.env.get("EXPLABS_API_KEY") || ""), "Content-Type": "application/json", Accept: "application/json" },
+            body: JSON.stringify({ model: selected.id, prompt, n: 1, size: "1024x1024", quality: "medium", output_format: "png" }),
+            signal: AbortSignal.timeout(180000),
+          });
+          const raw = await upstream.text();
+          if (!upstream.ok) {
+            let providerCode = "";
+            try { providerCode = String(JSON.parse(raw)?.error?.code || ""); } catch { /* ignore */ }
+            const status = upstream.status === 429 ? 429 : upstream.status === 402 ? 402 : 502;
+            return reply({ error: { code: providerCode || "EXPERIENTIAL_FREE_IMAGE_ERROR", message: upstream.status === 429
+              ? "سهمیه رایگان ساخت تصویر فعلاً تمام شده است؛ بعداً دوباره امتحان کن یا مدل NetArz را به‌صورت دستی انتخاب کن."
+              : "ساخت تصویر با مدل رایگان Experiential انجام نشد (HTTP " + upstream.status + "). هیچ مسیر پولی به‌صورت خودکار فعال نشد." } }, status);
+          }
+          const data = JSON.parse(raw);
+          if (!Array.isArray(data?.data) || !data.data.length) throw new Error("EXPERIENTIAL_IMAGE_EMPTY_RESULT");
+          console.log("EMA free image generated", { provider: "Experiential Labs", model: selected.id, user_id: userId });
+          return reply(data);
+        } catch (error) {
+          console.error("EMA Experiential free image route failed", error instanceof Error ? error.message : "unknown");
+          return reply({ error: { code: "EXPERIENTIAL_FREE_IMAGE_UNAVAILABLE", message: "مدل رایگان ساخت تصویر در دسترس نیست؛ برای جلوگیری از هزینه ناخواسته، به NetArz پولی منتقل نشد." } }, 503);
+        }
+      }
+      const netarzRequestedModel = requestedModel.substring("netarz:".length);
       let reservationId: string | null = null;
       try {
         const catalog = await getMediaCatalog("image");
         const models = Array.isArray(catalog?.data) ? catalog.data : [];
         const preferredModel = Deno.env.get("NETARZ_IMAGE_MODEL") || "gpt-image-1-mini";
-        const selected = models.find((item: any) => item?.id === requestedModel)
+        const selected = models.find((item: any) => item?.id === netarzRequestedModel)
           || models.find((item: any) => item?.id === preferredModel)
           || models[0];
         if (!selected) throw new Error("NETARZ_IMAGE_MODEL_UNAVAILABLE");
@@ -1069,6 +1103,53 @@ Deno.serve(async (request: Request) => {
       }
       return JSON.parse(raw);
     }
+
+    // Discover only callable Experiential free-lane models for media. A :free model id
+    // is fail-closed by the provider: exhausted allowances return an error, never a charge.
+    async function getExperientialFreeMediaModels (modality: "image" | "video") {
+      const key = Deno.env.get("EXPLABS_API_KEY") || "";
+      if (!key) return [];
+      const headers = { Authorization: "Bearer " + key, Accept: "application/json" };
+      const [callableResponse, catalogResponse] = await Promise.all([
+        fetch("https://api.experientiallabs.ai/v1/models", { headers, signal: AbortSignal.timeout(18000) }),
+        fetch("https://api.experientiallabs.ai/api/models?limit=500&sort=preferred&offset=0", { headers, signal: AbortSignal.timeout(18000) }),
+      ]);
+      if (!callableResponse.ok || !catalogResponse.ok) {
+        throw new Error("EXPERIENTIAL_MEDIA_CATALOG_HTTP_" + (!callableResponse.ok ? callableResponse.status : catalogResponse.status));
+      }
+      const callableJson: any = await callableResponse.json();
+      const catalogJson: any = await catalogResponse.json();
+      const callableIds = (Array.isArray(callableJson?.data) ? callableJson.data : [])
+        .map((item: any) => String(item?.id || "").trim()).filter((id: string) => id.endsWith(":free"));
+      const rows = Array.isArray(catalogJson?.models) ? catalogJson.models : [];
+      const bySlug = new Map<string, any>();
+      for (const row of rows) {
+        const model = row?.model || row;
+        if (model?.slug) bySlug.set(String(model.slug), model);
+      }
+      return callableIds.flatMap((id: string) => {
+        const model = bySlug.get(id.replace(/:free$/i, ""));
+        if (!model) return [];
+        const inputs = Array.isArray(model.input_modalities) ? model.input_modalities : [];
+        const outputs = Array.isArray(model.output_modalities) ? model.output_modalities : [];
+        if (!outputs.includes(modality)) return [];
+        return [{
+          id,
+          name: String(model.display_name || model.name || id),
+          description: String(model.description || "مدل رایگان Experiential؛ سهمیه رایگان ارائه‌دهنده اعمال می‌شود."),
+          capabilities: {
+            seconds: [],
+            sizes: [],
+            image_input: inputs.includes("image"),
+            video_input: inputs.includes("video"),
+            audio: outputs.includes("audio"),
+          },
+          pricing: { per_second: 0, per_image: 0 },
+          provider: "Experiential Labs",
+          free: true,
+        }];
+      });
+    }
     
     async function getAiCapabilityInventory(appVersion = "unknown") {
       const experientialKey = Deno.env.get("EXPLABS_API_KEY") || "";
@@ -1239,6 +1320,25 @@ Deno.serve(async (request: Request) => {
       const type = url.searchParams.get("type");
       const supportedTypes = ["chat", "image", "video", "music", "embedding", "audio_stt", "audio_tts", "moderation"];
       if (!type || !supportedTypes.includes(type)) return reply({ error: { code: "INVALID_MEDIA_TYPE", message: "نوع فهرست مدل معتبر نیست." } }, 400);
+      if (type === "image" || type === "video") {
+        let freeModels: any[] = [];
+        let paidModels: any[] = [];
+        try { freeModels = await getExperientialFreeMediaModels(type as "image" | "video"); }
+        catch (error) { console.warn("EMA Experiential free media catalog unavailable", error instanceof Error ? error.message : "unknown"); }
+        try {
+          const paidCatalog = await getMediaCatalog(type as "image" | "video");
+          paidModels = (Array.isArray(paidCatalog?.data) ? paidCatalog.data : []).map((item: any) => ({
+            ...item,
+            id: "netarz:" + String(item?.id || ""),
+            name: "NetArz • " + String(item?.name || item?.display_name || item?.id || "مدل پولی"),
+            provider: "NetArz",
+            free: false,
+          })).filter((item: any) => item.id !== "netarz:");
+        } catch (error) {
+          console.warn("EMA NetArz media fallback catalog unavailable", error instanceof Error ? error.message : "unknown");
+        }
+        return reply({ object: "list", data: [...freeModels, ...paidModels], providers: { primary: "Experiential Labs", fallback: "NetArz" } });
+      }
       try { return reply(await getMediaCatalog(type as "chat" | "image" | "video" | "music" | "embedding" | "audio_stt" | "audio_tts" | "moderation")); }
       catch (error) {
         const detail = error instanceof Error ? error.message : "unknown";
@@ -1266,7 +1366,7 @@ Deno.serve(async (request: Request) => {
       let reservationId: string | null = null;
       try {
         const catalog = await getMediaCatalog("music");
-        const item = (catalog?.data || []).find((entry: any) => entry?.id === model);
+        const item = (catalog?.data || []).find((entry: any) => entry?.id === netarzRequestedModel);
         if (!item) return reply({ error: { code: "MEDIA_MODEL_NOT_ALLOWED", message: "مدل موسیقی در فهرست فعال NetArz نیست." } }, 400);
         const pricing = item?.pricing || {};
         const seconds = Number(body?.seconds || 0);
@@ -1323,6 +1423,57 @@ Deno.serve(async (request: Request) => {
           (!/^(\d{3,4})x(\d{3,4})$/.test(size) && size !== "auto")) {
         return reply({ error: { code: "INVALID_VIDEO_REQUEST", message: "مدل، توضیح یا ابعاد ویدیو معتبر نیست." } }, 400);
       }
+      if (model.endsWith(":free")) {
+        try {
+          const freeModels = await getExperientialFreeMediaModels("video");
+          const selected = freeModels.find((item: any) => item.id === model);
+          if (!selected) return reply({ error: { code: "EXPERIENTIAL_FREE_VIDEO_MODEL_UNAVAILABLE", message: "این مدل ویدیوی رایگان در فهرست قابل‌استفاده Experiential نیست." } }, 400);
+          if (typeof body?.video === "string" && body.video.length > 0) {
+            return reply({ error: { code: "EXPERIENTIAL_VIDEO_REFERENCE_UNSUPPORTED", message: "این مدل رایگان ورودی ویدیویی را پشتیبانی نمی‌کند؛ فقط ورودی تصویری مدل‌های سازگار فعال است." } }, 400);
+          }
+          const payload: Record<string, unknown> = { model, prompt, seconds: String(seconds), size: size === "auto" ? "720x1280" : size };
+          if (typeof body?.image === "string" && body.image.length <= 8_000_000) {
+            const image = body.image.startsWith("data:image/") ? body.image : "data:image/jpeg;base64," + body.image;
+            payload.input_reference = { image_url: image };
+          }
+          if (new TextEncoder().encode(JSON.stringify(payload)).length > 11_000_000) {
+            return reply({ error: { code: "MEDIA_PAYLOAD_TOO_LARGE", message: "حجم تصویر مرجع بیش از حد مجاز است." } }, 413);
+          }
+          const upstream = await fetch("https://api.experientiallabs.ai/v1/videos", {
+            method: "POST",
+            headers: { Authorization: "Bearer " + (Deno.env.get("EXPLABS_API_KEY") || ""), "Content-Type": "application/json", Accept: "application/json" },
+            body: JSON.stringify(payload),
+            signal: AbortSignal.timeout(120000),
+          });
+          const raw = await upstream.text();
+          if (!upstream.ok) {
+            return reply({ error: { code: "EXPERIENTIAL_FREE_VIDEO_ERROR", message: upstream.status === 429
+              ? "سهمیه رایگان ساخت ویدیو فعلاً تمام شده است؛ بعداً دوباره امتحان کن یا مدل NetArz را به‌صورت دستی انتخاب کن."
+              : "شروع ساخت ویدیو با Experiential ناموفق بود (HTTP " + upstream.status + "). هیچ هزینه پولی به‌صورت خودکار ایجاد نشد." } }, upstream.status === 429 ? 429 : 502);
+          }
+          const job = JSON.parse(raw);
+          const upstreamId = String(job?.id || "");
+          if (!upstreamId || !/^[A-Za-z0-9_-]{1,150}$/.test(upstreamId)) throw new Error("EXPERIENTIAL_INVALID_VIDEO_JOB");
+          const providerJobId = "xpl_" + upstreamId;
+          await serviceFetch("ema_media_jobs", {
+            method: "POST", headers: { Prefer: "return=minimal" },
+            body: JSON.stringify({
+              user_id: userId, provider_job_id: providerJobId, feature: "professional_video",
+              model, reservation_id: null, estimated_cost_usd: 0, size, seconds,
+              reserve_toman: 0, status: String(job?.status || "queued"), settled: false,
+            }),
+          });
+          console.log("EMA free video job created", { provider: "Experiential Labs", model, user_id: userId });
+          return reply({ ...job, id: providerJobId, model, usd: 0, provider: "Experiential Labs", free: true }, 202);
+        } catch (error) {
+          console.error("EMA Experiential free video create failed", error instanceof Error ? error.message : "unknown");
+          return reply({ error: { code: "EXPERIENTIAL_FREE_VIDEO_UNAVAILABLE", message: "ساخت ویدیو با مدل رایگان Experiential در دسترس نیست؛ مسیر پولی NetArz به‌صورت خودکار انتخاب نشد." } }, 503);
+        }
+      }
+      if (!model.startsWith("netarz:")) {
+        return reply({ error: { code: "PAID_MEDIA_REQUIRES_EXPLICIT_PROVIDER", message: "برای استفاده از مدل پولی NetArz باید آن را از فهرست پشتیبان انتخاب کنی." } }, 400);
+      }
+      const netarzRequestedModel = model.substring("netarz:".length);
       let reservationId: string | null = null;
       try {
         const catalog = await getMediaCatalog("video");
@@ -1334,9 +1485,9 @@ Deno.serve(async (request: Request) => {
         const perSecond = Number(pricing.per_second || 0);
         const estimateUsd = perSecond * seconds * multiplier;
         if (!(estimateUsd > 0)) return reply({ error: { code: "MEDIA_MODEL_PRICE_MISSING", message: "قیمت این مدل ویدیو از فهرست NetArz دریافت نشد؛ تولید متوقف شد." } }, 503);
-        const access = await getMediaAccess("professional_video", model, estimateUsd);
+        const access = await getMediaAccess("professional_video", netarzRequestedModel, estimateUsd);
         reservationId = access.reservationId;
-        const payload: Record<string, unknown> = { model, prompt, seconds: String(seconds), size };
+        const payload: Record<string, unknown> = { model: netarzRequestedModel, prompt, seconds: String(seconds), size };
         if (typeof body?.image === "string" && body.image.length <= 8_000_000) payload.image = body.image;
         if (typeof body?.video === "string" && body.video.length <= 18_000_000) payload.video = body.video;
         if (new TextEncoder().encode(JSON.stringify(payload)).length > 19_000_000) {
@@ -1363,7 +1514,7 @@ Deno.serve(async (request: Request) => {
           method: "POST", headers: { Prefer: "return=minimal" },
           body: JSON.stringify({
             user_id: userId, provider_job_id: providerJobId, feature: "professional_video",
-            model, reservation_id: reservationId, estimated_cost_usd: actualEstimate,
+            model: netarzRequestedModel, reservation_id: reservationId, estimated_cost_usd: actualEstimate,
             size, seconds, reserve_toman: access.reserveCredits, status: String(job?.status || "queued"),
           }),
         });
@@ -1385,26 +1536,43 @@ Deno.serve(async (request: Request) => {
     const mediaJobMatch = route.match(/^\/v1\/media\/videos\/([A-Za-z0-9_-]{1,160})(?:\/(content))?$/);
     if (request.method === "GET" && mediaJobMatch) {
       const providerJobId = mediaJobMatch[1];
+      const isExperientialJob = providerJobId.startsWith("xpl_");
+      const upstreamJobId = isExperientialJob ? providerJobId.substring(4) : providerJobId;
       const isContent = mediaJobMatch[2] === "content";
       const jobs = await serviceFetch(`ema_media_jobs?select=*&provider_job_id=eq.${encodeURIComponent(providerJobId)}&user_id=eq.${userId}&limit=1`);
       const savedJob = jobs?.[0];
       if (!savedJob) return reply({ error: { code: "MEDIA_JOB_NOT_FOUND", message: "درخواست ویدیو برای این حساب پیدا نشد." } }, 404);
       if (isContent) {
         if (savedJob.status !== "completed") return reply({ error: { code: "MEDIA_NOT_READY", message: "ویدیو هنوز آماده دانلود نیست." } }, 409);
-        const contentResponse = await mediaProviderFetch(`/videos/${providerJobId}/content`, {
-          method: "GET", headers: { Accept: "video/mp4, application/octet-stream, */*" },
-        });
+        const contentResponse = isExperientialJob
+          ? await fetch(`https://api.experientiallabs.ai/v1/videos/${upstreamJobId}/content`, {
+              method: "GET", headers: { Authorization: "Bearer " + (Deno.env.get("EXPLABS_API_KEY") || ""), Accept: "video/mp4, application/octet-stream, */*" },
+              signal: AbortSignal.timeout(180000),
+            })
+          : await mediaProviderFetch(`/videos/${upstreamJobId}/content`, {
+              method: "GET", headers: { Accept: "video/mp4, application/octet-stream, */*" },
+            });
         if (!contentResponse.ok) return reply({ error: { code: "NETARZ_VIDEO_DOWNLOAD_FAILED", message: "دریافت فایل ویدیوی نهایی ناموفق بود." } }, 502);
         return new Response(contentResponse.body, {
           status: 200, headers: { ...corsHeaders, "Content-Type": contentResponse.headers.get("Content-Type") || "video/mp4", "Cache-Control": "no-store" },
         });
       }
-      const statusResponse = await mediaProviderFetch(`/videos/${providerJobId}`, { method: "GET" });
+      const statusResponse = isExperientialJob
+        ? await fetch(`https://api.experientiallabs.ai/v1/videos/${upstreamJobId}`, {
+            method: "GET", headers: { Authorization: "Bearer " + (Deno.env.get("EXPLABS_API_KEY") || ""), Accept: "application/json" },
+            signal: AbortSignal.timeout(30000),
+          })
+        : await mediaProviderFetch(`/videos/${upstreamJobId}`, { method: "GET" });
       const raw = await statusResponse.text();
       if (!statusResponse.ok) return reply({ error: { code: "NETARZ_VIDEO_STATUS_FAILED", message: "دریافت وضعیت ویدیو از NetArz ناموفق بود." } }, 502);
       const job = JSON.parse(raw);
       const status = String(job?.status || "unknown");
-      if (!savedJob.settled && (status === "completed" || status === "failed" || status === "cancelled")) {
+      if (isExperientialJob && !savedJob.settled && (status === "completed" || status === "failed" || status === "cancelled")) {
+        await serviceFetch(`ema_media_jobs?id=eq.${savedJob.id}`, {
+          method: "PATCH", headers: { Prefer: "return=minimal" },
+          body: JSON.stringify({ status, settled: true, updated_at: new Date().toISOString() }),
+        });
+      } else if (!savedJob.settled && (status === "completed" || status === "failed" || status === "cancelled")) {
         const reservationId = savedJob.reservation_id ? String(savedJob.reservation_id) : null;
         if (status === "completed") {
           const reportedUsd = Number(job?.usd);
@@ -1432,7 +1600,7 @@ Deno.serve(async (request: Request) => {
           body: JSON.stringify({ status, updated_at: new Date().toISOString() }),
         });
       }
-      return reply({ ...job, id: providerJobId, status });
+      return reply({ ...job, id: providerJobId, status, provider: isExperientialJob ? "Experiential Labs" : "NetArz", free: isExperientialJob });
     }
 
     // Media billing uses live NetArz catalog pricing; do not hardcode model prices in the APK.
