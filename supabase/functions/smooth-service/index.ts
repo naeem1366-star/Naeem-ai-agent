@@ -83,12 +83,14 @@ Deno.serve(async (request: Request) => {
   // -> Groq -> Z.ai -> Gemini -> NetArz -> GapGPT. Provider keys stay in Edge Function secrets.
   const aiProviderConfigs = (): any[] => {
     const experientialKey = Deno.env.get("EXPLABS_API_KEY") || "";
-    // These are explicit free-only model IDs. The gateway verifies each ID against /v1/models
-    // before use; it never strips :free or silently switches to a billable model.
+    // Free Core model slugs omit :free. They are enabled only after an operator confirms
+    // paid continuation is disabled in the Experiential organization billing settings.
+    // Otherwise only explicit promotional :free IDs may be used.
     const experientialBase = "https://api.experientiallabs.ai/v1";
+    const freeCoreConfirmed = Deno.env.get("EXPLABS_FREE_CORE_CONFIRMED") === "true";
     const experientialModels = [
-      { model: Deno.env.get("EXPLABS_LUNA_FREE_MODEL") || "gpt-6-luna:free", label: "GPT-6 Luna" },
-      { model: Deno.env.get("EXPLABS_DEEPSEEK_FREE_MODEL") || "deepseek-v4.1-flash:free", label: "DeepSeek V4.1 Flash" },
+      { model: Deno.env.get("EXPLABS_LUNA_FREE_MODEL") || (freeCoreConfirmed ? "gpt-6-luna" : "gpt-6-luna:free"), label: "GPT-6 Luna" },
+      { model: Deno.env.get("EXPLABS_DEEPSEEK_FREE_MODEL") || (freeCoreConfirmed ? "deepseek-v4.1-flash" : "deepseek-v4.1-flash:free"), label: "DeepSeek V4.1 Flash" },
     ];
     const netarzKey = Deno.env.get("NETARZ_API_KEY") || Deno.env.get("CHAT_PRIMARY_API_KEY") || Deno.env.get("Netarz") || "";
     const netarzBase = (Deno.env.get("NETARZ_BASE_URL") || Deno.env.get("CHAT_PRIMARY_BASE_URL") || "https://netarz.ir/api/ai/v1").replace(/\/+$/, "");
@@ -1298,7 +1300,7 @@ Deno.serve(async (request: Request) => {
         },
         notes: [
           "Only models returned by the authenticated callable-model endpoint are listed as accessible through this Experiential key.",
-          "EMA chat order is GPT-6 Luna through Experiential Labs first, then DeepSeek V4.1 Flash through Experiential Labs, then Groq, followed by Z.ai, Gemini, NetArz and GapGPT only when EMA_CHAT_PAID_FALLBACK_ENABLED=true. Experiential entries are accepted only when their exact configured :free model IDs are present in the authenticated /v1/models list. No paid model substitution is allowed.",
+          "EMA chat order is GPT-6 Luna through Experiential Labs first, then DeepSeek V4.1 Flash through Experiential Labs, then Groq, followed by Z.ai, Gemini, NetArz and GapGPT only when EMA_CHAT_PAID_FALLBACK_ENABLED=true. Experiential models are accepted only when their exact IDs are present in the authenticated /v1/models list. Promotional :free IDs are always free-only; standard Free Core IDs require EXPLABS_FREE_CORE_CONFIRMED=true, which must be set only after paid continuation is disabled in the provider account. No paid model substitution is allowed.",
           "Paid chat fallbacks (Z.ai, Gemini, NetArz, GapGPT) are disabled by default to avoid hidden provider charges. They are enabled only when the server secret EMA_CHAT_PAID_FALLBACK_ENABLED is exactly true.",
           "Image and video generation use Experiential :free model IDs first. NetArz media models are shown as paid alternatives and are never selected automatically.",
           "Catalog presence does not mean every modality is already wired into the EMA user interface.",
@@ -2141,7 +2143,8 @@ Deno.serve(async (request: Request) => {
     const paidChatFallbacksEnabled = Deno.env.get("EMA_CHAT_PAID_FALLBACK_ENABLED") === "true";
     const candidates = aiProviderConfigs().filter((provider) =>
       provider.model && (!containsImage || !!provider.visionModel) &&
-      (!provider.experiential || String(provider.model).endsWith(":free")) &&
+      (!provider.experiential || String(provider.model).endsWith(":free") ||
+        Deno.env.get("EXPLABS_FREE_CORE_CONFIRMED") === "true") &&
       (provider.experiential || provider.name === "Groq" ||
         (paidChatFallbacksEnabled && ["Z.ai", "Gemini", "NetArz", "GapGPT"].includes(provider.name)))
     );
@@ -2173,9 +2176,11 @@ Deno.serve(async (request: Request) => {
       const data: any = await response.json();
       const ids = (Array.isArray(data?.data) ? data.data : [])
         .map((item: any) => String(item?.id || "").trim());
-      // Each Experiential model is verified independently. Preserve strict free-only
-      // behavior: no suffix rewriting and no attempt with a billable model ID.
-      return ids.includes(provider.model) ? provider.model : "";
+      // Use only an exact callable ID. Standard Free Core slugs are accepted only when
+      // the operator explicitly confirms paid continuation is disabled at the provider account.
+      const freeCoreConfirmed = Deno.env.get("EXPLABS_FREE_CORE_CONFIRMED") === "true";
+      const isExplicitFreeLane = String(provider.model).endsWith(":free");
+      return (isExplicitFreeLane || freeCoreConfirmed) && ids.includes(provider.model) ? provider.model : "";
     };
 
     let result: any = null;
