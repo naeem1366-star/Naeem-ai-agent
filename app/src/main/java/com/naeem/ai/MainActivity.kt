@@ -865,6 +865,7 @@ fun NaeemApp(
     var showHub by remember { mutableStateOf(false) }
     var showEmaSocial by remember { mutableStateOf(false) }
     var showLiveConversation by remember { mutableStateOf(false) }
+    var showGisooStudio by remember { mutableStateOf(false) }
     var showWallet by remember { mutableStateOf(false) }
     var showProductLens by remember { mutableStateOf(false) }
     var showHealth by remember { mutableStateOf(false) }
@@ -2158,6 +2159,25 @@ fun NaeemApp(
             }
         }
 
+        if (showGisooStudio) {
+            Dialog(onDismissRequest = { showGisooStudio = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF080D17)) {
+                    GisooStudioDashboard(
+                        gatewayUrl = BuildConfig.CHAT_GATEWAY_URL,
+                        accessToken = chatAccessToken,
+                        isEnglish = isEnglish,
+                        onClose = { showGisooStudio = false },
+                        onChat = { showGisooStudio = false },
+                        onImage = { showGisooStudio = false; imageMode = true; prompt = "" },
+                        onVideo = { showGisooStudio = false; showProfessionalVideo = true },
+                        onMusic = { showGisooStudio = false; musicCreationStart = true; showMusic = true },
+                        onLive = { showGisooStudio = false; showLiveConversation = true },
+                        onWallet = { showGisooStudio = false; showWallet = true }
+                    )
+                }
+            }
+        }
+
         if (showLiveConversation) {
             Dialog(onDismissRequest = { showLiveConversation = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
                 Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF050B16)) {
@@ -2207,7 +2227,8 @@ fun NaeemApp(
                          onProfessionalVideo = { showHub = false; showProfessionalVideo = true },
                          onPcControl = { showHub = false; showPcControl = true },
                          onWallet = { showHub = false; showWallet = true },
-                         onProductLens = { showHub = false; showProductLens = true }
+                         onProductLens = { showHub = false; showProductLens = true },
+                         onGisooStudio = { showHub = false; showGisooStudio = true }
                     ) }
                 }
                 }
