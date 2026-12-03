@@ -864,6 +864,7 @@ fun NaeemApp(
     var showFinance by remember { mutableStateOf(false) }
     var showHub by remember { mutableStateOf(false) }
     var showEmaSocial by remember { mutableStateOf(false) }
+    var showLiveConversation by remember { mutableStateOf(false) }
     var showWallet by remember { mutableStateOf(false) }
     var showProductLens by remember { mutableStateOf(false) }
     var showHealth by remember { mutableStateOf(false) }
@@ -972,6 +973,7 @@ fun NaeemApp(
             "اتصال به کامپیوتر" -> showPcControl = true
             "کیف پول و اشتراک" -> showWallet = true
             "شبکه اجتماعی ایما" -> showEmaSocial = true
+            "گفتگوی زنده" -> showLiveConversation = true
         }
     }
     var memoryDraft by remember { mutableStateOf("") }
@@ -1912,7 +1914,8 @@ fun NaeemApp(
                             style = MaterialTheme.typography.bodyMedium
                         )
                         Spacer(Modifier.height(34.dp))
-                        ThinkingOrb(diameter = 92.dp, active = true)
+                        Spacer(Modifier.height(12.dp))
+                        EmaLiveHomeCard(isEnglish = isEnglish, onClick = { showLiveConversation = true })
                         Spacer(Modifier.height(12.dp))
                         val captionWords = speechCaption.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
                         val visibleCaption = captionWords.take(speechCaptionVisibleWords).joinToString(" ")
@@ -2151,6 +2154,18 @@ fun NaeemApp(
                     ModuleScreenBackdrop("hub") {
                         EmaSocialScreen(accessToken = chatAccessToken, isEnglish = isEnglish, onClose = { showEmaSocial = false })
                     }
+                }
+            }
+        }
+
+        if (showLiveConversation) {
+            Dialog(onDismissRequest = { showLiveConversation = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF050B16)) {
+                    GeminiLiveScreen(
+                        gatewayUrl = BuildConfig.CHAT_GATEWAY_URL,
+                        accessTokenProvider = chatAccessTokenProvider,
+                        onClose = { showLiveConversation = false }
+                    )
                 }
             }
         }
