@@ -99,3 +99,27 @@ Gemini Live is explicitly deferred to a post-release milestone and is not part o
 4. Add planner/evaluator with strict schemas.
 5. Add read-only tools, then gated write tools.
 6. Add memory and specialist routing.
+
+
+## New workstream — EMA Connectors / Plugin Directory
+
+EMA should own its connector layer rather than depend on ChatGPT's private plugin ecosystem. Each integration is an adapter registered with a strict tool schema. The agent sees only the approved tools and scopes for the current user.
+
+Initial connector candidates (not yet connected):
+- Google Drive / Docs: search, read and summarize user-selected documents.
+- Google Calendar: read availability and create events only after confirmation.
+- Gmail: search and summarize mail; sending requires a confirmation preview.
+- GitHub: inspect repositories/issues and create branches or PRs with explicit authorization.
+- Canva: create and edit designs after the user connects a Canva account.
+
+Connector lifecycle:
+1. Discover the connector and review its permissions.
+2. Start OAuth 2.1 authorization with state + PKCE.
+3. Store access/refresh tokens encrypted on the server; never in the APK or logs.
+4. Bind the connection to one EMA user and list only its granted tools.
+5. The planner requests a tool; policy checks scope and risk.
+6. Read-only calls run after validation; write/public/financial actions require explicit confirmation.
+7. Record an audit event and return a typed result to the planner.
+8. Disconnect revokes or deletes the token and invalidates the connector session.
+
+No third-party connector is live until its OAuth client credentials, redirect URI, scopes, provider terms and end-to-end tests are configured.
