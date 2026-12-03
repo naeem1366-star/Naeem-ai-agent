@@ -2206,12 +2206,13 @@ Deno.serve(async (request: Request) => {
           lastFailure = provider.name + "_http_" + upstream.status;
           // Each Experiential entry is pinned to its exact free-only model slug, so an
           // unavailable model or exhausted quota safely falls through to the next candidate. Other providers
-          // retain the existing transient-only fallback policy.
+          // retain transient-only fallback unless paid fallbacks were explicitly enabled.
           // Invalid keys, model errors, permission failures and exhausted provider credit
           // must be surfaced instead of silently charging a different provider.
           const retryable = upstream.status === 408 || upstream.status === 425 ||
             upstream.status === 429 || upstream.status >= 500 ||
-            (provider.experiential && [400, 401, 402, 403, 404].includes(upstream.status));
+            (provider.experiential && [400, 401, 402, 403, 404].includes(upstream.status)) ||
+            (paidChatFallbacksEnabled && [400, 401, 402, 403, 404].includes(upstream.status));
           console.warn(retryable
             ? "EMA chat provider transient failure; trying fallback"
             : "EMA chat provider rejected request; fallback blocked", {
