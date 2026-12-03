@@ -73,7 +73,10 @@ class SecureConfigStore(context: Context) {
 
     fun apiKey(): String = prefs.getString("api_key", "") ?: ""
 
-    fun imageModel(): String = prefs.getString("image_model", "gpt-image-2") ?: "gpt-image-2"
+    fun imageModel(): String {
+        val saved = prefs.getString("image_model", null)?.trim().orEmpty()
+        return if (saved.isBlank() || saved == "gpt-image-2" || saved == "gpt-image-1-mini") "auto-free" else saved
+    }
 
     fun saveImageModel(model: String) {
         prefs.edit().putString("image_model", model.trim()).apply()
