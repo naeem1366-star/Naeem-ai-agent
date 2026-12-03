@@ -269,7 +269,7 @@ private fun isImageGenerationRequest(text: String): Boolean {
         .containsMatchIn(normalized)
 }
 
-data class ChatMessage(val text: String, val fromUser: Boolean, val image: androidx.compose.ui.graphics.ImageBitmap? = null, val dnaSaved: Boolean = false)
+data class ChatMessage(val text: String, val fromUser: Boolean, val image: androidx.compose.ui.graphics.ImageBitmap? = null, val dnaSaved: Boolean = false, val provider: String? = null)
 
 class MainActivity : FragmentActivity() {
     private val introCompleted = mutableStateOf(false)
@@ -1556,7 +1556,7 @@ fun NaeemApp(
                         sendChat(memoryAwarePrompt, imageToSend, featureForThisMessage)
                     }
                     learnDna(finalQuestion, answer)
-                    messages.add(ChatMessage(answer, false))
+                    messages.add(ChatMessage(answer, false, provider = client.lastProviderLabel.takeIf { it.isNotBlank() }))
                     if (speakAnswer) playAnswer(answer)
                 }
             } catch (e: Exception) {
@@ -1978,6 +1978,14 @@ fun NaeemApp(
                                     Text(if (msg.fromUser) "شما" else "ایما", color = Gold, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                                     Spacer(Modifier.height(5.dp))
                                     Text(msg.text, color = Color(0xFFE7ECF2), style = MaterialTheme.typography.bodyLarge)
+                                    if (!msg.fromUser && !msg.provider.isNullOrBlank()) {
+                                        Text(
+                                            "موتور پاسخ: ${msg.provider}",
+                                            color = Color(0xFF9EBBE5),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            modifier = Modifier.padding(top = 7.dp)
+                                        )
+                                    }
                                     if (msg.fromUser && msg.dnaSaved) {
                                         var showDnaBadge by remember(msg.text) { mutableStateOf(true) }
                                         val dnaBadgeAlpha by animateFloatAsState(
@@ -2758,8 +2766,8 @@ fun NaeemApp(
                         Divider(color = Color(0xFF3A3D45), modifier = Modifier.padding(vertical = 5.dp))
                         Text(if (isEnglish) "Secure AI connection" else "اتصال امن هوش مصنوعی", color = Gold, fontWeight = FontWeight.SemiBold)
                         Text(
-                            if (isEnglish) "EMA chat uses its secure server gateway. Gemini is the primary provider, followed by Groq, GapGPT, and NetArz when a provider is temporarily unavailable. Ordinary text chat is free with no EMA-imposed daily message cap; provider-native free-tier rate limits may still apply. IMA Live has a separate session policy; administrator accounts are exempt from EMA daily quota. Image generation, image analysis, and speech synthesis use separate routes. The microphone is active only when you tap it to record one message; background listening is disabled. Provider API keys stay on the secure server."
-                            else "چت ایما از درگاه امن سرور عبور می‌کند. Gemini موتور اصلی گفتگو است و در صورت اختلال موقت، Groq، GapGPT و NetArz به‌ترتیب پشتیبان هستند. گفت‌وگوی متنی برای همه کاربران رایگان است و سقف روزانه ۵۰ پیام در ایما ندارد؛ فقط محدودیت‌های رایگان خود ارائه‌دهنده ممکن است اعمال شود. ایما لایو سیاست سهمیه جداگانه دارد؛ حساب مدیر از محدودیت روزانه ایما مستثناست. ساخت تصویر، تحلیل تصویر و تبدیل متن به گفتار مسیرهای جداگانه دارند. میکروفون فقط با لمس تو فعال می‌شود و شنود پس‌زمینه غیرفعال است. کلیدهای API فقط روی سرور امن نگهداری می‌شوند.",
+                            if (isEnglish) "EMA chat uses its secure server gateway. Provider priority: Z.ai, Groq, Gemini, NetArz, then GapGPT when a provider is temporarily unavailable. Ordinary text chat is free with no EMA-imposed daily message cap; provider-native free-tier rate limits may still apply. IMA Live has a separate session policy; administrator accounts are exempt from EMA daily quota. Image generation, image analysis, and speech synthesis use separate routes. The microphone is active only when you tap it to record one message; background listening is disabled. Provider API keys stay on the secure server."
+                            else "چت ایما از درگاه امن سرور عبور می‌کند. اولویت موتورهای گفتگو: Z.ai، Groq، Gemini، NetArz و سپس GapGPT است. گفت‌وگوی متنی برای همه کاربران رایگان است و سقف روزانه ۵۰ پیام در ایما ندارد؛ فقط محدودیت‌های رایگان خود ارائه‌دهنده ممکن است اعمال شود. ایما لایو سیاست سهمیه جداگانه دارد؛ حساب مدیر از محدودیت روزانه ایما مستثناست. ساخت تصویر، تحلیل تصویر و تبدیل متن به گفتار مسیرهای جداگانه دارند. میکروفون فقط با لمس تو فعال می‌شود و شنود پس‌زمینه غیرفعال است. کلیدهای API فقط روی سرور امن نگهداری می‌شوند.",
                             color = Color(0xFFB9E5C9), style = MaterialTheme.typography.bodySmall
                         )
                         Text(appText("شناسه مدل ساخت تصویر", isEnglish))
