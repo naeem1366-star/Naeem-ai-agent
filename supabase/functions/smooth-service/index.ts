@@ -1045,8 +1045,8 @@ Deno.serve(async (request: Request) => {
 
     }
 
-    async function getMediaCatalog (type: "chat" | "image" | "video" | "music") {
-      const response = await mediaProviderFetch(`/models?type=${type}`, { method: "GET" });
+    async function getMediaCatalog (type: "chat" | "image" | "video" | "music" | "embedding" | "audio_stt" | "audio_tts" | "moderation") {
+      const response = await mediaProviderFetch(`/models?type=${encodeURIComponent(type)}`, { method: "GET" });
       const raw = await response.text();
       if (!response.ok) {
         // Keep the provider HTTP status in the gateway error so 401/403/404/429 can be
@@ -1054,15 +1054,13 @@ Deno.serve(async (request: Request) => {
         throw new Error("NETARZ_MODEL_CATALOG_HTTP_" + response.status + ":" + raw.slice(0, 240));
       }
       return JSON.parse(raw);
-    
-
-
     }
 
     if (request.method === "GET" && route === "/v1/media/models") {
       const type = url.searchParams.get("type");
-      if (type !== "chat" && type !== "image" && type !== "video" && type !== "music") return reply({ error: { code: "INVALID_MEDIA_TYPE", message: "نوع فهرست مدل معتبر نیست." } }, 400);
-      try { return reply(await getMediaCatalog(type)); }
+      const supportedTypes = ["chat", "image", "video", "music", "embedding", "audio_stt", "audio_tts", "moderation"];
+      if (!type || !supportedTypes.includes(type)) return reply({ error: { code: "INVALID_MEDIA_TYPE", message: "نوع فهرست مدل معتبر نیست." } }, 400);
+      try { return reply(await getMediaCatalog(type as "chat" | "image" | "video" | "music" | "embedding" | "audio_stt" | "audio_tts" | "moderation")); }
       catch (error) {
         const detail = error instanceof Error ? error.message : "unknown";
         const upstreamStatus = detail.match(/NETARZ_MODEL_CATALOG_HTTP_(\\d{3})/)?.[1] || "";
