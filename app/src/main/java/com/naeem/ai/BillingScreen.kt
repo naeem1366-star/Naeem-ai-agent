@@ -30,11 +30,12 @@ import org.json.JSONObject
 import org.json.JSONArray
 
 @Composable
-fun BillingScreen(accessToken:String,gatewayUrl:String,isEnglish:Boolean,onClose:()->Unit) {
+fun BillingScreen(accessToken:String,gatewayUrl:String,isEnglish:Boolean,onClose:()->Unit,accessTokenProvider:suspend ()->String={accessToken},accessTokenRefreshProvider:suspend ()->String=accessTokenProvider) {
     val client=remember(gatewayUrl) { BillingClient(gatewayUrl) }
     val scope= rememberCoroutineScope()
     val context=LocalContext.current
     var snapshot by remember { mutableStateOf<BillingSnapshot?>(null) }
+    var activeAccessToken by remember(accessToken) { mutableStateOf(accessToken) }
     var liveImagePricing by remember { mutableStateOf<JSONObject?>(null) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf("") }
@@ -74,8 +75,16 @@ fun BillingScreen(accessToken:String,gatewayUrl:String,isEnglish:Boolean,onClose
         scope.launch {
             loading=true; error=""
             try {
-                snapshot=client.load(accessToken)
-                liveImagePricing=runCatching { client.liveModelPrices(accessToken,"image") }.getOrNull()
+                val fresh = accessTokenProvider().ifBlank { accessToken }
+                activeAccessToken = fresh
+                snapshot=try { client.load(fresh) } catch (first: Exception) {
+                    if (!first.message.orEmpty().contains("401")) throw first
+                    val renewed = accessTokenRefreshProvider()
+                    check(renewed.isNotBlank()) { "نشست ورود منقضی شده؛ دوباره وارد حساب شو." }
+                    activeAccessToken = renewed
+                    client.load(renewed)
+                }
+                liveImagePricing=runCatching { client.liveModelPrices(activeAccessToken,"image") }.getOrNull()
             }
             catch(e:Exception) { error=e.message ?: if(isEnglish) "Could not load wallet." else "بارگذاری کیف پول ناموفق بود." }
             finally { loading=false }
@@ -89,7 +98,11 @@ fun BillingScreen(accessToken:String,gatewayUrl:String,isEnglish:Boolean,onClose
         scope.launch {
             workingOrder=planId ?: purpose; error=""
             try {
-                client.createOrder(accessToken,purpose,amount,planId,requestKey)
+                try { client.createOrder(activeAccessToken,purpose,amount,planId,requestKey) } catch (first: Exception) {
+                    if (!first.message.orEmpty().contains("401")) throw first
+                    activeAccessToken = accessTokenRefreshProvider()
+                    client.createOrder(activeAccessToken,purpose,amount,planId,requestKey)
+                }
                 retryKeys = retryKeys - actionKey
                 refresh()
             } catch(e:Exception) { error=e.message ?: "خطا در ساخت سفارش" }
@@ -100,7 +113,7 @@ fun BillingScreen(accessToken:String,gatewayUrl:String,isEnglish:Boolean,onClose
     val accent=Color(0xFF8CC4FF)
     var page by remember { mutableStateOf("home") }
     if (showAdminPanel) {
-        AdminBillingScreen(client,accessToken,isEnglish) { showAdminPanel=false }
+        AdminBillingScreen(client,activeAccessToken,isEnglish) { showAdminPanel=false }
     } else {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
@@ -174,8 +187,8 @@ fun BillingScreen(accessToken:String,gatewayUrl:String,isEnglish:Boolean,onClose
                                         workingOrder=order.id
                                         try {
                                             val bytes=receiptImages[order.id] ?: throw IllegalStateException("لطفاً تصویر فیش را انتخاب کن.")
-                                            val imagePath=client.uploadReceipt(accessToken,order.id,bytes,receiptMimeTypes[order.id] ?: "image/jpeg")
-                                            client.submitReceipt(accessToken,order.id,receiptDrafts[order.id].orEmpty(),imagePath)
+                                            val imagePath=client.uploadReceipt(activeAccessToken,order.id,bytes,receiptMimeTypes[order.id] ?: "image/jpeg")
+                                            client.submitReceipt(activeAccessToken,order.id,receiptDrafts[order.id].orEmpty(),imagePath)
                                             receiptDrafts=receiptDrafts-order.id;receiptImages=receiptImages-order.id;receiptMimeTypes=receiptMimeTypes-order.id;receiptFileNames=receiptFileNames-order.id
                                             refresh()
                                         } catch(e:Exception) { error=e.message ?: "ارسال رسید ناموفق بود." }

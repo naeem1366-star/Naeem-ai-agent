@@ -49,7 +49,6 @@ import java.util.concurrent.TimeUnit
 import kotlin.math.max
 
 private data class GeminiLiveGrant(
-    val token: String,
     val model: String,
     val sessionLimitSeconds: Int,
     val sessionsRemainingToday: Int
@@ -80,7 +79,6 @@ private class GeminiLiveClient(private val context: Context) {
             }
             val json = JSONObject(raw)
             GeminiLiveGrant(
-                token = json.getString("token"),
                 model = json.optString("model", "gemini-3.8-live"),
                 sessionLimitSeconds = json.optInt("session_limit_seconds", 300).coerceIn(30, 300),
                 sessionsRemainingToday = json.optInt("sessions_remaining_today", 0).coerceIn(0, 2)
@@ -89,7 +87,8 @@ private class GeminiLiveClient(private val context: Context) {
     }
 
     fun connect(
-        token: String,
+        gateway: String,
+        accessToken: String,
         model: String,
         onStatus: (String) -> Unit,
         onReady: () -> Unit,
@@ -97,81 +96,91 @@ private class GeminiLiveClient(private val context: Context) {
         onError: (String) -> Unit,
         onFinished: () -> Unit
     ) {
-        // Authenticate with the documented ephemeral-token HTTP scheme.
-        // This avoids query-string encoding/normalization of the auth_tokens/<id> resource name.
-        val url = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1alpha.GenerativeService.BidiGenerateContent"
+        val wsGateway = gateway.trimEnd('/')
+            .replaceFirst("https://", "wss://")
+            .replaceFirst("http://", "ws://") + "/v1/live/socket"
         val request = Request.Builder()
-            .url(url)
-            .header("Authorization", "Token $token")
+            .url(wsGateway)
+            .header("Authorization", "Bearer $accessToken")
             .build()
         socket = http.newWebSocket(request, object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
-                val setup = JSONObject().put("setup", JSONObject()
-                    .put("model", if (model.startsWith("models/")) model else "models/$model")
-                    .put("generationConfig", JSONObject()
-                        .put("responseModalities", org.json.JSONArray().put("AUDIO"))
-                        .put("speechConfig", JSONObject().put("voiceConfig", JSONObject()
-                            .put("prebuiltVoiceConfig", JSONObject().put("voiceName", "Aoede")))))
-                    .put("inputAudioTranscription", JSONObject())
-                    .put("outputAudioTranscription", JSONObject())
-                    .put("systemInstruction", JSONObject().put("parts", org.json.JSONArray().put(JSONObject().put("text", "تو دستیار صوتی فارسی ایما هستی. با فارسی طبیعی، روشن و کوتاه صحبت کن. لحن دوستانه و آرام داشته باش. پاسخ‌ها را دقیق بده و حدس را حقیقت قطعی بیان نکن. اگر چیزی را نمی‌دانی، صادقانه بگو."))))
-                    .put("realtimeInputConfig", JSONObject().put("automaticActivityDetection", JSONObject())))
-                if (!webSocket.send(setup.toString())) {
-                    onError("ارسال تنظیمات اولیه به Gemini انجام نشد.")
+                val session = JSONObject()
+                    .put("output_modalities", org.json.JSONArray().put("audio"))
+                    .put("instructions", "تو دستیار صوتی فارسی ایما هستی. با فارسی طبیعی، روشن، صمیمی و کوتاه صحبت کن. پاسخ‌ها را دقیق و کاربردی بده؛ حدس را حقیقت قطعی بیان نکن. اگر چیزی را نمی‌دانی، صادقانه بگو. از تکرار بی‌دلیل و پاسخ‌های نمایشی پرهیز کن. اگر کاربر انگلیسی صحبت کرد، به همان زبان پاسخ بده.")
+                    .put("audio", JSONObject()
+                        .put("input", JSONObject()
+                            .put("format", JSONObject().put("type", "audio/pcm").put("rate", 16000))
+                            .put("turn_detection", JSONObject()
+                                .put("type", "server_vad")
+                                .put("threshold", 0.5)
+                                .put("prefix_padding_ms", 300)
+                                .put("silence_duration_ms", 450)
+                                .put("create_response", true)
+                                .put("interrupt_response", true)))
+                        .put("output", JSONObject()
+                            .put("format", JSONObject().put("type", "audio/pcm").put("rate", 24000))
+                            .put("voice", "Charon")))
+                    .put("temperature", 0.7)
+                    .put("max_output_tokens", 1024)
+                    .put("reasoning", JSONObject().put("effort", "none"))
+                if (!webSocket.send(JSONObject().put("type", "session.update").put("session", session).toString())) {
+                    onError("ارسال تنظیمات اولیه به گیسو انجام نشد.")
                 } else {
-                    onStatus("در انتظار تأیید راه‌اندازی از Gemini…")
+                    onStatus("در حال آماده‌سازی مکالمه زنده گیسو…")
                 }
             }
 
             override fun onMessage(webSocket: WebSocket, text: String) {
                 runCatching {
                     val root = JSONObject(text)
-                    if (root.has("error")) {
+                    val eventType = root.optString("type")
+                    if (eventType == "error") {
                         val serverError = root.optJSONObject("error")
                         val message = serverError?.optString("message").orEmpty()
-                        val code = serverError?.optInt("code", 0) ?: 0
+                        val code = serverError?.optString("code").orEmpty()
                         ready = false
                         recording = false
-                        onError("Gemini خطا داد${if (code > 0) " ($code)" else ""}: ${message.ifBlank { "تنظیم نشست پذیرفته نشد." }}")
+                        onError("گیسو خطا داد${if (code.isNotBlank()) " ($code)" else ""}: ${message.ifBlank { "تنظیم نشست پذیرفته نشد." }}")
                         stopAudio()
                         return
                     }
-                    if (root.has("setupComplete")) {
-                        if (!ready) {
-                            ready = true
-                            onReady()
-                            startAudioCapture(webSocket, onError)
-                            onStatus("متصل شدی؛ صحبت کن")
-                        }
+                    if (eventType == "session.updated" && !ready) {
+                        ready = true
+                        onReady()
+                        startAudioCapture(webSocket, onError)
+                        onStatus("متصل شدی؛ صحبت کن")
                     }
-                    val serverContent = root.optJSONObject("serverContent")
-                    val inputText = serverContent?.optJSONObject("inputTranscription")?.optString("text").orEmpty()
+                    if (eventType == "input_audio_buffer.speech_started") {
+                        runCatching { player?.pause(); player?.flush(); player?.play() }
+                    }
+                    val inputText = when (eventType) {
+                        "conversation.item.input_audio_transcription.completed",
+                        "input_audio_transcription.completed" -> root.optString("transcript")
+                        else -> ""
+                    }
                     if (inputText.isNotBlank()) onTranscript(inputText, true)
-                    val outputText = serverContent?.optJSONObject("outputTranscription")?.optString("text").orEmpty()
-                    if (outputText.isNotBlank()) onTranscript(outputText, false)
-                    val parts = serverContent?.optJSONObject("modelTurn")?.optJSONArray("parts")
-                    if (parts != null) {
-                        for (i in 0 until parts.length()) {
-                            val inline = parts.optJSONObject(i)?.optJSONObject("inlineData") ?: continue
-                            val encodedAudio = inline.optString("data")
-                            if (encodedAudio.isNotBlank()) playAudio(Base64.decode(encodedAudio, Base64.DEFAULT))
-                        }
+                    val outputText = when (eventType) {
+                        "response.output_audio_transcript.delta",
+                        "response.output_audio_transcript.done" -> root.optString("delta").ifBlank { root.optString("transcript") }
+                        else -> ""
                     }
-                    if (serverContent?.optBoolean("turnComplete") == true) onStatus("گوش می‌دم…")
+                    if (outputText.isNotBlank()) onTranscript(outputText, false)
+                    if (eventType == "response.output_audio.delta") {
+                        val encodedAudio = root.optString("delta")
+                        if (encodedAudio.isNotBlank()) playAudio(Base64.decode(encodedAudio, Base64.DEFAULT))
+                    }
+                    if (eventType == "response.done") onStatus("گوش می‌دم…")
                 }.onFailure { onError(it.message ?: "دریافت پاسخ صوتی ناموفق بود.") }
             }
 
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
                 ready = false
-                val rootCause = generateSequence(t as Throwable?) { it.cause }.lastOrNull()
-                val detail = listOfNotNull(
-                    t.javaClass.simpleName,
-                    t.message?.takeIf { it.isNotBlank() },
-                    rootCause?.message?.takeIf { it.isNotBlank() && it != t.message }
-                ).distinct().joinToString(" → ")
-                val httpError = response?.let { " HTTP ${it.code}: ${it.message} · protocol=${it.protocol}" }.orEmpty()
+                recording = false
+                val detail = listOfNotNull(t.javaClass.simpleName, t.message?.takeIf { it.isNotBlank() }).distinct().joinToString(" → ")
+                val httpError = response?.let { " HTTP ${it.code}: ${it.message}" }.orEmpty()
                 val serverBody = response?.body?.string()?.take(700).orEmpty()
-                onError("اتصال صوتی قطع شد: ${detail.ifBlank { "خطای شبکه بدون جزئیات" }}$httpError${if (serverBody.isNotBlank()) " · $serverBody" else ""}")
+                onError("اتصال زنده گیسو قطع شد: ${detail.ifBlank { "خطای شبکه بدون جزئیات" }}$httpError${if (serverBody.isNotBlank()) " · $serverBody" else ""}")
                 stopAudio()
                 onFinished()
             }
@@ -179,7 +188,7 @@ private class GeminiLiveClient(private val context: Context) {
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
                 val wasReady = ready
                 ready = false
-                if (!wasReady) onError("Gemini پیش از آماده‌شدن نشست، اتصال را بست؛ کد $code · ${reason.ifBlank { "بدون توضیح سرور" }}")
+                if (!wasReady) onError("گیسو پیش از آماده‌شدن نشست، اتصال را بست؛ کد $code · ${reason.ifBlank { "بدون توضیح سرور" }}")
                 stopAudio()
                 onFinished()
             }
@@ -224,13 +233,13 @@ private class GeminiLiveClient(private val context: Context) {
                         bytes[i * 2] = (samples[i].toInt() and 0xff).toByte()
                         bytes[i * 2 + 1] = (samples[i].toInt() shr 8).toByte()
                     }
-                    val audio = JSONObject().put("realtimeInput", JSONObject().put("audio",
-                        JSONObject().put("mimeType", "audio/pcm;rate=16000")
-                            .put("data", Base64.encodeToString(bytes, Base64.NO_WRAP))))
+                    val audio = JSONObject()
+                        .put("type", "input_audio_buffer.append")
+                        .put("audio", Base64.encodeToString(bytes, Base64.NO_WRAP))
                     if (!webSocket.send(audio.toString())) break
                 }
             }
-        }, "EMA-GeminiLive-Mic").start()
+        }, "EMA-GisooLive-Mic").start()
     }
 
     private fun playAudio(bytes: ByteArray) {
@@ -270,7 +279,7 @@ fun GeminiLiveScreen(
     val client = remember { GeminiLiveClient(context.applicationContext) }
     var running by remember { mutableStateOf(false) }
     var connecting by remember { mutableStateOf(false) }
-    var status by remember { mutableStateOf("مکالمه زنده فارسی با Gemini") }
+    var status by remember { mutableStateOf("مکالمه زنده فارسی با گیسو") }
     var error by remember { mutableStateOf("") }
     var secondsLeft by remember { mutableIntStateOf(0) }
     var remainingSessions by remember { mutableIntStateOf(2) }
@@ -390,7 +399,7 @@ private fun startLiveSession(
             val grant = client.requestGrant(gatewayUrl, token)
             setSeconds(grant.sessionLimitSeconds)
             setRemaining(grant.sessionsRemainingToday)
-            client.connect(grant.token, grant.model,
+            client.connect(gatewayUrl, token, grant.model,
                 onStatus = { setStatus(it) },
                 onReady = {
                     setConnecting(false)

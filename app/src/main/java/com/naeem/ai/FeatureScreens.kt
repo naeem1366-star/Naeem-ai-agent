@@ -143,7 +143,7 @@ fun FeatureHub(
     onClose:()->Unit,onFinance:()->Unit,onHealth:()->Unit,onGames:()->Unit,
     onDiscover:()->Unit,onMusic:()->Unit,onPodcast:()->Unit,onVideo:()->Unit,onMemory:()->Unit,onAlbum:()->Unit,
     onSettings:()->Unit,onDigitalTwin:()->Unit = {},onTravel:()->Unit,onSport:()->Unit,onMarkets:()->Unit,onWrapped:()->Unit,onJournal:()->Unit,onTrail:()->Unit,onSocial:()->Unit,
-    onNews:()->Unit,onMedication:()->Unit,onPlanner:()->Unit,onThinkRoom:()->Unit,onFuture:()->Unit,onProfessionalVideo:()->Unit,onPcControl:()->Unit = {},onWallet:()->Unit = {},onProductLens:()->Unit = {},onMusicCreation:()->Unit = onMusic,onFreeVideo:()->Unit = onVideo
+    onNews:()->Unit,onMedication:()->Unit,onPlanner:()->Unit,onThinkRoom:()->Unit,onFuture:()->Unit,onProfessionalVideo:()->Unit,onPcControl:()->Unit = {},onWallet:()->Unit = {},onProductLens:()->Unit = {},onMusicCreation:()->Unit = onMusic,onFreeVideo:()->Unit = onVideo,onGisooStudio:()->Unit = onClose
 ){
     val context = androidx.compose.ui.platform.LocalContext.current
     var query by remember { mutableStateOf("") }
@@ -194,7 +194,8 @@ fun FeatureHub(
         Entry("تحلیل اینستاگرام","رشد و عملکرد پیج","اتصال حساب و تحلیل محتوا","آمار پیج را وارد کن تا مغز هوشمند نرخ تعامل، بازدید و عملکرد محتوا را بررسی و برای رشد پیشنهاد بدهد. تحلیل خودکار حساب پس از اتصال رسمی و دریافت مجوزهای Meta ممکن می‌شود.","تحلیل دستی: آماده؛ تحلیل هوشمند با NetArz؛ اتصال رسمی: نیازمند تنظیم Meta",Icons.Default.Insights,onSocial,"اینستاگرام شبکه اجتماعی تحلیل پیج رشد محتوا") ,
         Entry("تنظیمات","اتصال و حریم خصوصی","مدیریت اتصال و امنیت","از اینجا مدل هوش مصنوعی، نشانی سرویس و کلید API را تنظیم می‌کنی؛ این اتصال، مسیر ارتباط مغز هوشمند با گفتگو و ابزارهای برنامه است.","مرکز تنظیمات مغز هوشمند",Icons.Default.Settings,onSettings,"تنظیمات اتصال"),
         Entry("اتصال به کامپیوتر","کنترل رایانه از گوشی","اتصال امن به برنامه دسکتاپ ایما","برنامه Desktop Bridge را روی رایانه اجرا کن و از این بخش وضعیت اتصال را ببین و فرمان‌های مجاز را از گوشی ارسال کن.","نیازمند اجرای برنامه دسکتاپ روی رایانه",Icons.Default.Computer,onPcControl,"کامپیوتر رایانه دسکتاپ کنترل از راه دور اتصال PC desktop bridge"),
-        Entry("کیف پول و اشتراک","اعتبار AI و پلن حرفه‌ای","شارژ اعتبار مصرف هوش مصنوعی و مدیریت اشتراک EMA","موجودی اعتبار AI، سفارش شارژ، خرید اشتراک حرفه‌ای و پیگیری رسید پرداخت را از این بخش مدیریت کن. اعتبار AI و مدت اشتراک مستقل از هم هستند.","اتصال به کیف پول و سفارش‌های پرداخت سمت سرور",Icons.Default.AccountBalanceWallet,onWallet,"کیف پول اعتبار شارژ اشتراک پرداخت حساب AI")
+        Entry("کیف پول و اشتراک","اعتبار AI و پلن حرفه‌ای","شارژ اعتبار مصرف هوش مصنوعی و مدیریت اشتراک EMA","موجودی اعتبار AI، سفارش شارژ، خرید اشتراک حرفه‌ای و پیگیری رسید پرداخت را از این بخش مدیریت کن. اعتبار AI و مدت اشتراک مستقل از هم هستند.","اتصال به کیف پول و سفارش‌های پرداخت سمت سرور",Icons.Default.AccountBalanceWallet,onWallet,"کیف پول اعتبار شارژ اشتراک پرداخت حساب AI"),
+        Entry("استودیوی هوش مصنوعی گیسو","تصویر، ویدیو، صدا، موسیقی و کتابخانه مدل‌ها","مرکز یکپارچه ساخت محتوا با مدل‌های گیسو","مدل‌های فعال و قابلیت‌هایشان را مرور کن و از همین‌جا وارد استودیوی تصویر، ویدیو، موسیقی، گفتگوی زنده و ابزارهای صوتی شو.","اتصال امن از درگاه EMA؛ مصرف پولی از کیف پول",Icons.Default.AutoAwesome,onGisooStudio,"گیسو Gisoo استودیو هوش مصنوعی مدل‌ها تصویر ویدیو صدا موسیقی کتابخانه مدل"),
     )
     val englishNames = mapOf(
         "سفر و هم‌سفرها" to "Travel & companions", "برنامه‌ریزی سفر" to "Trip planning",

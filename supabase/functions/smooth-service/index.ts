@@ -208,6 +208,7 @@ Deno.serve(async (request: Request) => {
     providers: ReturnType<typeof aiProviderConfigs>,
     payloadFor: (provider: ReturnType<typeof aiProviderConfigs>[number]) => unknown,
     timeoutMs: number,
+    fallbackOnNonRetryable = false,
   ) => {
     let lastFailure = "provider_unavailable";
     for (const provider of providers) {
@@ -236,7 +237,7 @@ Deno.serve(async (request: Request) => {
         console.warn(retryable ? "EMA AI provider transient failure; trying fallback" : "EMA AI provider rejected request; fallback blocked", {
           provider: provider.name, status: response.status, detail: raw.slice(0, 240),
         });
-        if (!retryable) break;
+        if (!retryable && !fallbackOnNonRetryable) break;
         continue;
       } catch (error) {
         lastFailure = provider.name + "_" + (error instanceof Error ? error.message : "network_error");
@@ -349,90 +350,131 @@ Deno.serve(async (request: Request) => {
         })),
         image: { primary: "NetArz", fallback: null, configured: !!netarz },
         vision: { primary: "NetArz", fallbacks: [], configured: !!netarz },
-        speech: { primary: "GapGPT", fallback: "NetArz", configured: !!netarz || !!gapgpt },
+        speech: { primary: "Gisoo (NetArz)", fallback: null, configured: !!netarz },
+        transcription: { primary: "Groq", model: "whisper-large-v3", configured: !!Deno.env.get("GROQ_API_KEY") },
         webSearch: { configured: !!Deno.env.get("EMA_SEARCH_API_KEY"), provider: Deno.env.get("EMA_SEARCH_PROVIDER") || "brave" },
         memory: { available: true, storage: "account_scoped" },
       });
     }
 
     if (route === "/v1/live/token" && request.method === "POST") {
-      const geminiKey = Deno.env.get("GEMINI_API_KEY") || "";
-      if (!geminiKey) return reply({ error: { code: "LIVE_NOT_CONFIGURED", message: "قابلیت EMA Live هنوز روی سرور تنظیم نشده است." } }, 503);
+      // This endpoint reports quota only. The actual one-session claim happens
+      // atomically when the authenticated WebSocket is opened.
+      const gisooKey = aiProviderConfigs().find((provider) => provider.name === "NetArz")?.key || "";
+      if (!gisooKey) return reply({ error: { code: "LIVE_NOT_CONFIGURED", message: "اتصال Realtime گیسو روی سرور EMA تنظیم نشده است." } }, 503);
+      const rows = await serviceFetch("ema_live_daily_usage?select=sessions_used,usage_date&user_id=eq." + userId + "&limit=1");
+      const used = Number(rows?.[0]?.sessions_used || 0);
+      return reply({
+        model: Deno.env.get("GISOO_LIVE_MODEL") || "gemini-3.8-live",
+        session_limit_seconds: 300,
+        daily_limit_seconds: 600,
+        sessions_used_today: used,
+        sessions_remaining_today: Math.max(0, 2 - used),
+        quota_date: rows?.[0]?.usage_date || new Date().toISOString().slice(0, 10),
+        transport: "ema_secure_websocket_proxy",
+      });
+    }
+
+    if (route === "/v1/live/socket" && request.method === "GET") {
+      if ((request.headers.get("upgrade") || "").toLowerCase() !== "websocket") {
+        return reply({ error: { code: "LIVE_WEBSOCKET_REQUIRED", message: "برای مکالمه زنده باید اتصال WebSocket برقرار شود." } }, 426);
+      }
+      const gisooKey = aiProviderConfigs().find((provider) => provider.name === "NetArz")?.key || "";
+      if (!gisooKey) return reply({ error: { code: "LIVE_NOT_CONFIGURED", message: "کلید گیسو روی سرور EMA تنظیم نشده است." } }, 503);
 
       const claimResponse = await fetch(supabaseUrl + "/rest/v1/rpc/ema_consume_live_session", {
         method: "POST",
         headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey, "Content-Type": "application/json" },
         body: JSON.stringify({ p_user_id: userId, p_daily_limit: 2 }),
         signal: AbortSignal.timeout(12000),
-      }).catch((error) => { console.error("EMA Live quota check failed", error instanceof Error ? error.message : "network error"); return null; });
-      if (!claimResponse?.ok) return reply({ error: { code: "LIVE_QUOTA_UNAVAILABLE", message: "سرویس سهمیه مکالمه زنده آماده نیست." } }, 503);
-      const claimed = await claimResponse.json().catch(() => false);
-      if (claimed !== true) return reply({ error: { code: "LIVE_DAILY_LIMIT_REACHED", message: "سهمیه مکالمه زنده امروزت تمام شده؛ فردا دوباره می‌تونی استفاده کنی." }, daily_limit_minutes: 10, sessions_per_day: 2 }, 429);
-
-      const now = Date.now();
-      const iso = (ms: number) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z");
-      const liveModel = "gemini-3.8-live";
-      const tokenResponse = await fetch("https://generativelanguage.googleapis.com/v1alpha/authTokens", {
-        method: "POST",
-        headers: { "x-goog-api-key": geminiKey, "Content-Type": "application/json" },
-        body: JSON.stringify({
-          config: {
-            uses: 1,
-            expireTime: iso(now + 7 * 60 * 1000),
-            newSessionExpireTime: iso(now + 60 * 1000),
-            liveConnectConstraints: {
-              model: "models/" + liveModel,
-              config: {
-                responseModalities: ["AUDIO"],
-                inputAudioTranscription: {},
-                outputAudioTranscription: {},
-                sessionResumption: {},
-                systemInstruction: {
-                  parts: [{ text: "تو دستیار صوتی فارسی EMA هستی. با فارسی طبیعی، روشن و کوتاه صحبت کن. لحن دوستانه و آرام داشته باش. پاسخ‌ها را منظم و دقیق بده؛ حدس را به‌عنوان واقعیت بیان نکن. اگر چیزی را نمی‌دانی، صادقانه بگو. از تکرار بی‌دلیل، حرف‌های طولانی و پاسخ‌های نمایشی پرهیز کن. اگر کاربر انگلیسی صحبت کرد، به همان زبان پاسخ بده." }]
-                }
-              }
-            }
-          }
-        }),
-        signal: AbortSignal.timeout(15000),
       }).catch((error) => {
-        console.error("Gemini Live token request failed", error instanceof Error ? error.message : "network error");
+        console.error("EMA Gisoo Live quota check failed", error instanceof Error ? error.message : "network error");
         return null;
       });
+      if (!claimResponse?.ok) return reply({ error: { code: "LIVE_QUOTA_UNAVAILABLE", message: "سرویس سهمیه مکالمه زنده آماده نیست." } }, 503);
+      const claimed = await claimResponse.json().catch(() => false);
+      if (claimed !== true) return reply({ error: { code: "LIVE_DAILY_LIMIT_REACHED", message: "سهمیه مکالمه زنده امروزت تمام شده؛ فردا دوباره می‌تونی استفاده کنی." } }, 429);
 
-      if (!tokenResponse?.ok) {
-        await fetch(supabaseUrl + "/rest/v1/rpc/ema_refund_live_session", {
-          method: "POST",
-          headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey, "Content-Type": "application/json" },
-          body: JSON.stringify({ p_user_id: userId }),
+      const model = Deno.env.get("GISOO_LIVE_MODEL") || "gemini-3.8-live";
+      const realtimeBase = (Deno.env.get("GISOO_REALTIME_URL") || "wss://gisoo.pro/api/v1/realtime").replace(/\/+$/, "");
+      let upstream: WebSocket;
+      try {
+        const upstreamUrl = realtimeBase + "?model=" + encodeURIComponent(model) + "&codec=pcm16";
+        // Deno's server-side WebSocket client supports custom handshake headers.
+        upstream = new WebSocket(upstreamUrl, {
+          headers: { Authorization: "Bearer " + gisooKey },
+        } as any);
+        await new Promise<void>((resolve, reject) => {
+          const timeout = setTimeout(() => reject(new Error("GISOO_REALTIME_CONNECT_TIMEOUT")), 18000);
+          upstream.addEventListener("open", () => { clearTimeout(timeout); resolve(); }, { once: true });
+          upstream.addEventListener("error", () => { clearTimeout(timeout); reject(new Error("GISOO_REALTIME_UPSTREAM_REJECTED")); }, { once: true });
+          upstream.addEventListener("close", () => { clearTimeout(timeout); reject(new Error("GISOO_REALTIME_CLOSED_BEFORE_READY")); }, { once: true });
+        });
+      } catch (error) {
+        await serviceFetch("rpc/ema_refund_live_session", {
+          method: "POST", body: JSON.stringify({ p_user_id: userId }),
         }).catch(() => null);
-        const status = tokenResponse?.status || 502;
-        const providerError = tokenResponse ? await tokenResponse.text().catch(() => "") : "";
-        console.error("EMA Live token provider error", { status, detail: providerError.slice(0, 700) });
-        return reply({ error: { code: "LIVE_TOKEN_FAILED", message: "دریافت دسترسی مکالمه زنده از Gemini ناموفق بود؛ سهمیه این نوبت آزاد شد." } }, status >= 400 && status < 600 ? status : 502);
+        console.error("EMA Gisoo Realtime upstream connection failed", error instanceof Error ? error.message : "unknown");
+        return reply({ error: { code: "GISOO_REALTIME_CONNECT_FAILED", message: "اتصال زنده به گیسو برقرار نشد؛ دسترسی مدل Realtime و اعتبار حساب را بررسی کن. سهمیه این نوبت آزاد شد." } }, 502);
       }
 
-      const tokenData = await tokenResponse.json().catch(() => ({}));
-      if (typeof tokenData?.name !== "string" || !(tokenData.name.startsWith("auth_tokens/") || tokenData.name.startsWith("authTokens/"))) {
-        await fetch(supabaseUrl + "/rest/v1/rpc/ema_refund_live_session", {
-          method: "POST",
-          headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey, "Content-Type": "application/json" },
-          body: JSON.stringify({ p_user_id: userId }),
-        }).catch(() => null);
-        return reply({ error: { code: "LIVE_TOKEN_INVALID", message: "پاسخ احراز هویت Gemini معتبر نبود؛ سهمیه این نوبت آزاد شد." } }, 502);
-      }
+      const { socket: clientSocket, response } = Deno.upgradeWebSocket(request);
+      let closed = false;
+      let finishLifetime: (() => void) | null = null;
+      const lifetime = new Promise<void>((resolve) => { finishLifetime = resolve; });
+      let sessionTimer: ReturnType<typeof setTimeout> | null = null;
+      const closeBoth = (code = 1000, reason = "Live session ended") => {
+        if (closed) return;
+        closed = true;
+        if (sessionTimer) clearTimeout(sessionTimer);
+        try { if (clientSocket.readyState < WebSocket.CLOSING) clientSocket.close(code, reason.slice(0, 120)); } catch { /* ignore */ }
+        try { if (upstream.readyState < WebSocket.CLOSING) upstream.close(code, reason.slice(0, 120)); } catch { /* ignore */ }
+        finishLifetime?.();
+      };
+      // Enforce the advertised five-minute session limit on the server too.
+      sessionTimer = setTimeout(() => closeBoth(1000, "EMA Live five-minute limit reached"), 300000);
 
-      const rows = await serviceFetch("ema_live_daily_usage?select=sessions_used,usage_date&user_id=eq." + userId + "&limit=1");
-      const used = Number(rows?.[0]?.sessions_used || 1);
-      return reply({
-        token: tokenData.name,
-        model: liveModel,
-        session_limit_seconds: 300,
-        daily_limit_seconds: 600,
-        sessions_used_today: used,
-        sessions_remaining_today: Math.max(0, 2 - used),
-        quota_date: rows?.[0]?.usage_date || new Date().toISOString().slice(0, 10),
-      });
+      clientSocket.onmessage = (event) => {
+        if (upstream.readyState !== WebSocket.OPEN) return;
+        try {
+          if (typeof event.data === "string") upstream.send(event.data);
+          else if (event.data instanceof ArrayBuffer) upstream.send(event.data);
+          else if (event.data instanceof Blob) event.data.arrayBuffer().then((buffer) => {
+            if (upstream.readyState === WebSocket.OPEN) upstream.send(buffer);
+          });
+        } catch (error) {
+          console.warn("EMA Live client-to-Gisoo relay failed", error instanceof Error ? error.message : "unknown");
+          closeBoth(1011, "Realtime relay failed");
+        }
+      };
+      clientSocket.onclose = () => closeBoth(1000, "EMA client disconnected");
+      clientSocket.onerror = () => closeBoth(1011, "EMA client socket error");
+
+      upstream.onmessage = (event) => {
+        if (clientSocket.readyState !== WebSocket.OPEN) return;
+        try {
+          if (typeof event.data === "string") clientSocket.send(event.data);
+          else if (event.data instanceof ArrayBuffer) clientSocket.send(event.data);
+          else if (event.data instanceof Blob) event.data.arrayBuffer().then((buffer) => {
+            if (clientSocket.readyState === WebSocket.OPEN) clientSocket.send(buffer);
+          });
+        } catch (error) {
+          console.warn("EMA Gisoo-to-client relay failed", error instanceof Error ? error.message : "unknown");
+          closeBoth(1011, "Realtime relay failed");
+        }
+      };
+      upstream.onclose = (event) => closeBoth(event.code || 1000, event.reason || "Gisoo closed the session");
+      upstream.onerror = () => {
+        if (clientSocket.readyState === WebSocket.OPEN) {
+          try { clientSocket.send(JSON.stringify({ type: "error", error: { code: "GISOO_REALTIME_UPSTREAM_ERROR", message: "اتصال زنده گیسو دچار اختلال شد." } })); } catch { /* ignore */ }
+        }
+        closeBoth(1011, "Gisoo realtime error");
+      };
+
+      const edgeRuntime = (globalThis as any).EdgeRuntime;
+      if (edgeRuntime?.waitUntil) edgeRuntime.waitUntil(lifetime);
+      console.log("EMA Gisoo Realtime session connected", { user_id: userId, model });
+      return response;
     }
 
     if (route === "/v1/search/web" && request.method === "POST") {
@@ -632,63 +674,248 @@ Deno.serve(async (request: Request) => {
       }
     }
 
+    if (request.method === "POST" && route === "/v1/audio/transcriptions") {
+      const groqKey = Deno.env.get("GROQ_API_KEY") || "";
+      if (!groqKey) return reply({ error: { code: "GROQ_STT_NOT_CONFIGURED", message: "سرویس تشخیص گفتار Groq روی سرور تنظیم نشده است." } }, 503);
+      const declaredLength = Number(request.headers.get("content-length") || 0);
+      if (declaredLength > 25 * 1024 * 1024) return reply({ error: { code: "AUDIO_TOO_LARGE", message: "حجم فایل صوتی بیش از ۲۵ مگابایت است." } }, 413);
+      let form: FormData;
+      try { form = await request.formData(); }
+      catch { return reply({ error: { code: "INVALID_AUDIO_FORM", message: "فایل صوتی معتبر دریافت نشد." } }, 400); }
+      const audio = form.get("file");
+      if (!(audio instanceof File) || audio.size < 1024 || audio.size > 24 * 1024 * 1024) {
+        return reply({ error: { code: "INVALID_AUDIO_FILE", message: "فایل صوتی خالی یا بیش از حد بزرگ است." } }, 400);
+      }
+      const upstreamForm = new FormData();
+      upstreamForm.set("file", audio, audio.name || "ema-voice.m4a");
+      upstreamForm.set("model", "whisper-large-v3");
+      upstreamForm.set("language", "fa");
+      upstreamForm.set("response_format", "json");
+      upstreamForm.set("temperature", "0");
+      upstreamForm.set("prompt", "گفتار فارسی محاوره‌ای ایران. نام ایما، EMA، ژورنال، دیجیتال DNA، سلامت، ورزش، سفر، امور مالی و نام‌های خاص را دقیق بنویس.");
+      const upstream = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${groqKey}` },
+        body: upstreamForm,
+        signal: AbortSignal.timeout(85000),
+      }).catch((error) => {
+        console.error("EMA Groq speech transcription network failure", error instanceof Error ? error.message : "network error");
+        return null;
+      });
+      if (!upstream) return reply({ error: { code: "GROQ_STT_UNAVAILABLE", message: "اتصال به سرویس تشخیص گفتار Groq برقرار نشد." } }, 503);
+      const raw = await upstream.text();
+      if (!upstream.ok) {
+        console.warn("EMA Groq speech transcription rejected", { status: upstream.status, detail: raw.slice(0, 240), user_id: userId });
+        const status = upstream.status === 401 || upstream.status === 403 ? 503 : upstream.status;
+        return reply({ error: { code: "GROQ_STT_PROVIDER_ERROR", message: status === 429
+          ? "محدودیت درخواست Groq برای تشخیص گفتار؛ کمی بعد دوباره تلاش کن."
+          : "سرویس تشخیص گفتار Groq موقتاً پاسخگو نیست." } }, status);
+      }
+      let result: any;
+      try { result = JSON.parse(raw); } catch { return reply({ error: { code: "GROQ_STT_INVALID_RESPONSE", message: "پاسخ سرویس تشخیص گفتار معتبر نیست." } }, 502); }
+      const transcript = String(result?.text || "").trim();
+      if (!transcript) return reply({ error: { code: "GROQ_STT_EMPTY_TRANSCRIPT", message: "گفتاری در فایل صوتی تشخیص داده نشد." } }, 422);
+      console.log("EMA Persian speech transcribed", { provider: "Groq", model: "whisper-large-v3", user_id: userId, audio_bytes: audio.size });
+      return reply({ text: transcript, ema_provider: { name: "Groq", model: "whisper-large-v3" } });
+    }
+
     if (request.method === "POST" && route === "/v1/audio/speech") {
       const body = await jsonBody(request);
       const input = String(body?.input || "").trim();
       if (!input || input.length > 4096) {
         return reply({ error: { code: "INVALID_SPEECH_INPUT", message: "متن گفتار خالی یا بیش از حد طولانی است." } }, 400);
       }
-      const providers = aiProviderConfigs();
-      const available = providers.filter((provider) => provider.speechModel);
-      if (!available.length) return reply({ error: { code: "FREE_SPEECH_NOT_CONFIGURED", message: "اتصال NetArz و مسیر پشتیبان گفتار تنظیم نشده است." } }, 503);
-      const result = await requestAiWithFallback("/audio/speech", available, (provider) => ({
-        model: provider.name === "GapGPT"
-          ? (Deno.env.get("CHAT_SECONDARY_TTS_MODEL") || String(body?.model || provider.speechModel))
-          : (Deno.env.get("NETARZ_TTS_MODEL") || Deno.env.get("CHAT_PRIMARY_TTS_MODEL") || String(body?.model || provider.speechModel)),
-        voice: String(body?.voice || Deno.env.get("CHAT_SECONDARY_TTS_VOICE") || Deno.env.get("NETARZ_TTS_VOICE") || "nova"),
-        input,
-        instructions: String(body?.instructions || "Speak Persian (Farsi) naturally and clearly."),
-        response_format: "mp3",
-      }), 120000);
-      if (!result.response) {
-        console.error("EMA free speech providers unavailable", { reason: result.error });
-        return reply({ error: { code: "FREE_SPEECH_PROVIDER_UNAVAILABLE", message: "تبدیل متن به گفتار با NetArz و مسیر پشتیبان موقتاً در دسترس نیست." } }, 503);
+
+      // Gisoo is the NetArz API gateway documented at gisoo.pro.
+      // Use the existing NetArz key and never fall back to GapGPT for speech.
+      const netarz = aiProviderConfigs().find((provider) => provider.name === "NetArz");
+      const gisooKey = netarz?.key || Deno.env.get("NETARZ_API_KEY") || Deno.env.get("CHAT_PRIMARY_API_KEY") || "";
+      const gisooBase = (Deno.env.get("GISOO_BASE_URL") || "https://gisoo.pro/api/v1").replace(/\/+$/, "");
+      if (!gisooKey || !gisooBase.startsWith("https://")) {
+        return reply({ error: { code: "GISOO_TTS_NOT_CONFIGURED", message: "اتصال گفتار گیسو با کلید نِت‌اَرز روی سرور تنظیم نشده است." } }, 503);
       }
-      if (!result.response.ok) {
-        const detail = result.raw.slice(0, 180);
-        console.error("EMA free speech provider rejected request", { provider: result.provider?.name, status: result.response.status, detail });
-        return reply({ error: { code: "FREE_SPEECH_PROVIDER_ERROR", message: "ساخت صدای فارسی ناموفق بود (HTTP " + result.response.status + "). مدل و اعتبار سرویس را بررسی کن." } }, 503);
+
+      const gisooHeaders = { Authorization: "Bearer " + gisooKey, Accept: "application/json" };
+      try {
+        // Discover the live TTS catalog and Persian voices instead of guessing
+        // unsupported OpenAI TTS models such as tts-1 / tts-1-hd.
+        const [modelsResponse, voicesResponse] = await Promise.all([
+          fetch(gisooBase + "/models?type=audio_tts", {
+            method: "GET", headers: gisooHeaders, signal: AbortSignal.timeout(20000),
+          }),
+          fetch(gisooBase + "/audio/voices?language=fa&gender=male", {
+            method: "GET", headers: gisooHeaders, signal: AbortSignal.timeout(20000),
+          }),
+        ]);
+
+        if (!modelsResponse.ok) {
+          const detail = await modelsResponse.text();
+          console.warn("EMA Gisoo TTS catalog request failed", { status: modelsResponse.status, detail: detail.slice(0, 180) });
+          return reply({ error: { code: "GISOO_TTS_CATALOG_FAILED", message: "دریافت فهرست مدل‌های گفتار گیسو ناموفق بود؛ دسترسی کلید API را بررسی کن." } }, 502);
+        }
+        const modelCatalog: any = await modelsResponse.json();
+        const modelItems: any[] = Array.isArray(modelCatalog?.data) ? modelCatalog.data : [];
+        if (!modelItems.length) {
+          return reply({ error: { code: "GISOO_TTS_NO_MODELS", message: "در فهرست گیسو هیچ مدل تبدیل متن به گفتاری فعال نیست." } }, 503);
+        }
+
+        let voiceCatalog: any = {};
+        if (voicesResponse.ok) voiceCatalog = await voicesResponse.json().catch(() => ({}));
+        else {
+          const detail = await voicesResponse.text().catch(() => "");
+          console.warn("EMA Gisoo Persian voice catalog unavailable", { status: voicesResponse.status, detail: detail.slice(0, 180) });
+        }
+
+        const preferredModel = String(Deno.env.get("GISOO_TTS_MODEL") || Deno.env.get("NETARZ_TTS_MODEL") || "").trim();
+        const preferredIds = [preferredModel, "eleven-v4", "eleven-v3"].filter(Boolean);
+        const ttsModels = modelItems.filter((item: any) =>
+          item?.id && (item?.type === "audio_tts" || /eleven|tts/i.test(String(item.id)))
+        );
+        const orderedModels = [
+          ...preferredIds.map((id) => ttsModels.find((item: any) => item.id === id)).filter(Boolean),
+          ...ttsModels.filter((item: any) => /eleven-v4/i.test(String(item.id))),
+          ...ttsModels.filter((item: any) => /eleven-v3/i.test(String(item.id))),
+          ...ttsModels.filter((item: any) => !/eleven-v[34]/i.test(String(item.id))),
+        ].filter((item: any, index: number, all: any[]) => all.findIndex((other: any) => other.id === item.id) === index);
+
+        if (!orderedModels.length) {
+          return reply({ error: { code: "GISOO_TTS_NO_MODELS", message: "مدل گفتار فارسی در فهرست فعال گیسو پیدا نشد." } }, 503);
+        }
+
+        const voiceData: any[] = Array.isArray(voiceCatalog?.data) ? voiceCatalog.data : [];
+        const malePersianNames = ["arash", "arash-clear", "mr-o", "arman", "mahdi", "mammo", "danesh"];
+        const requestedVoice = String(body?.voice || Deno.env.get("GISOO_TTS_VOICE") || Deno.env.get("NETARZ_TTS_VOICE") || "").trim();
+        let speechResponse: Response | null = null;
+        let speechModel = "";
+        let speechVoice = "";
+        let lastErrorCode = "";
+        let lastErrorStatus = 0;
+
+        for (const modelItem of orderedModels) {
+          const model = String(modelItem.id);
+          const modelVoiceConfig = voiceCatalog?.models?.[model] || {};
+          const allowedVoices: string[] = Array.isArray(modelVoiceConfig.voices) ? modelVoiceConfig.voices : [];
+          const voicesFromData = voiceData
+            .filter((voice: any) => (!voice?.language || String(voice.language).toLowerCase().startsWith("fa")) &&
+              (!voice?.gender || String(voice.gender).toLowerCase() === "male"))
+            .flatMap((voice: any) => [voice.voice_id, voice.name].filter((v: any) => typeof v === "string"));
+          const candidateVoices = [
+            requestedVoice,
+            ...malePersianNames,
+            ...voicesFromData,
+            ...allowedVoices,
+          ].filter((voice, index, all) => !!voice && all.indexOf(voice) === index);
+          const voice = allowedVoices.length
+            ? (candidateVoices.find((candidate) => allowedVoices.includes(candidate)) || String(modelVoiceConfig.default_voice || allowedVoices[0]))
+            : (candidateVoices[0] || "arash");
+
+          const payload: Record<string, unknown> = {
+            model, input, voice, language_code: "fa", response_format: "mp3", speed: 1,
+          };
+          try {
+            const response = await fetch(gisooBase + "/audio/speech", {
+              method: "POST",
+              headers: { Authorization: "Bearer " + gisooKey, "Content-Type": "application/json", Accept: "audio/mpeg, application/json" },
+              body: JSON.stringify(payload),
+              signal: AbortSignal.timeout(120000),
+            });
+            if (response.ok) {
+              speechResponse = response;
+              speechModel = model;
+              speechVoice = voice;
+              break;
+            }
+            const raw = await response.text();
+            let errorCode = "";
+            try { errorCode = String(JSON.parse(raw)?.error?.code || ""); } catch { /* provider may return plain text */ }
+            lastErrorCode = errorCode;
+            lastErrorStatus = response.status;
+            console.warn("EMA Gisoo TTS model rejected", {
+              status: response.status, code: errorCode, model, voice, detail: raw.slice(0, 180),
+            });
+            // A model allowlist rejection may be retried against another catalog TTS model.
+            if (response.status === 403 && errorCode === "model_not_allowed") continue;
+            // A voice rejection may be retried with another Persian male voice.
+            if (response.status === 400 && ["voice_not_found", "voice_not_available"].includes(errorCode)) {
+              const alternatives = [...malePersianNames, ...allowedVoices].filter((v, i, all) => v && v !== voice && all.indexOf(v) === i);
+              let voiceSucceeded = false;
+              for (const alternative of alternatives) {
+                const retry = await fetch(gisooBase + "/audio/speech", {
+                  method: "POST",
+                  headers: { Authorization: "Bearer " + gisooKey, "Content-Type": "application/json", Accept: "audio/mpeg, application/json" },
+                  body: JSON.stringify({ ...payload, voice: alternative }),
+                  signal: AbortSignal.timeout(120000),
+                });
+                if (retry.ok) {
+                  speechResponse = retry;
+                  speechModel = model;
+                  speechVoice = alternative;
+                  voiceSucceeded = true;
+                  break;
+                }
+                const retryRaw = await retry.text();
+                try { lastErrorCode = String(JSON.parse(retryRaw)?.error?.code || lastErrorCode); } catch { /* ignore */ }
+                lastErrorStatus = retry.status;
+                if (retry.status !== 400) break;
+              }
+              if (voiceSucceeded) break;
+            }
+            break;
+          } catch (error) {
+            lastErrorCode = error instanceof Error ? error.message : "GISOO_TTS_NETWORK_ERROR";
+            lastErrorStatus = 0;
+            console.error("EMA Gisoo TTS request failed", { model, reason: lastErrorCode });
+            break;
+          }
+        }
+
+        if (!speechResponse) {
+          const permissionDenied = lastErrorStatus === 403 && lastErrorCode === "model_not_allowed";
+          const message = permissionDenied
+            ? "کلید گیسو اجازه استفاده از مدل‌های گفتار فارسی را ندارد؛ در پنل API، دسترسی مدل‌های ElevenLabs (eleven-v4 یا eleven-v3) را برای همین کلید فعال کن."
+            : lastErrorCode === "insufficient_credit"
+              ? "اعتبار حساب گیسو برای ساخت صدا کافی نیست."
+              : "ساخت صدای فارسی با گیسو ناموفق بود؛ مدل و صدای فارسی فعال برای این کلید را بررسی کن.";
+          return reply({ error: { code: "GISOO_TTS_FAILED", provider_status: lastErrorStatus || null, provider_code: lastErrorCode || null, message } }, 503);
+        }
+
+        const audio = await speechResponse.arrayBuffer();
+        if (!audio.byteLength) return reply({ error: { code: "GISOO_TTS_EMPTY_RESPONSE", message: "گیسو فایل صوتی خالی برگرداند." } }, 502);
+        console.log("EMA Persian speech generated", { provider: "Gisoo/NetArz", model: speechModel, voice: speechVoice });
+        return new Response(audio, {
+          status: 200,
+          headers: {
+            "Content-Type": speechResponse.headers.get("content-type") || "audio/mpeg",
+            "Content-Length": String(audio.byteLength),
+            "Cache-Control": "no-store",
+          },
+        });
+      } catch (error) {
+        console.error("EMA Gisoo TTS route failed", error instanceof Error ? error.message : "unknown");
+        return reply({ error: { code: "GISOO_TTS_UNAVAILABLE", message: "ارتباط با سرویس گفتار گیسو برقرار نشد؛ کمی بعد دوباره تلاش کن." } }, 503);
       }
-      const audio = await result.response.arrayBuffer();
-      if (!audio.byteLength) return reply({ error: { code: "FREE_SPEECH_EMPTY_RESPONSE", message: "سرویس صوتی فایل خالی برگرداند." } }, 502);
-      console.log("EMA free speech generated", { provider: result.provider?.name, model: result.provider?.speechModel });
-      return new Response(audio, {
-        status: 200,
-        headers: {
-          ...corsHeaders,
-          "Content-Type": result.response.headers.get("Content-Type") || "audio/mpeg",
-          "Cache-Control": "no-store",
-        },
-      });
     }
 
     // Paid media tools use NetArz only. Provider secrets never leave this function.
     // Keep NetArz media credentials isolated from generic chat-provider settings.
     const mediaNetarzKey = Deno.env.get("NETARZ_API_KEY") || Deno.env.get("Netarz") || Deno.env.get("CHAT_PRIMARY_API_KEY") || "";
     const mediaNetarzBase = (Deno.env.get("NETARZ_BASE_URL") || "https://netarz.ir/api/ai/v1").replace(/\/+$/, "");
-    const mediaProviderFetch = async (path: string, init: RequestInit = {}) => {
+    async function mediaProviderFetch (path: string, init: RequestInit = {}) {
       if (!mediaNetarzKey || !mediaNetarzBase.startsWith("https://")) throw new Error("NETARZ_NOT_CONFIGURED");
       return await fetch(mediaNetarzBase + path, {
         ...init,
         headers: { Authorization: `Bearer ${mediaNetarzKey}`, Accept: "application/json", ...(init.headers || {}) },
         signal: init.signal || AbortSignal.timeout(180000),
       });
-    };
+    
+
+
+    }
 
     // Read the current USD/IRT conversion from NetArz itself. Prefer its FX API
     // when an FX key is configured; otherwise derive the live rate from /me's
     // USD balance and Toman estimate. The last verified rate is retained on outage.
-    const getLiveUsdToToman = async (): Promise<number> => {
+    async function getLiveUsdToToman (): Promise<number> {
       const settingsRows = await serviceFetch("ema_billing_settings?select=usd_to_toman&singleton=eq.true&limit=1");
       const cachedRate = Number(settingsRows?.[0]?.usd_to_toman || 0);
       let liveRate = 0;
@@ -728,8 +955,11 @@ Deno.serve(async (request: Request) => {
       }
       if (cachedRate > 0) return cachedRate;
       throw new Error("NETARZ_EXCHANGE_RATE_UNAVAILABLE");
-    };
-    const getMediaAccess = async (feature: string, model: string, estimateUsd: number) => {
+    
+
+    }
+
+    async function getMediaAccess (feature: string, model: string, estimateUsd: number) {
       const profiles = await serviceFetch(`ema_profiles?select=status&user_id=eq.${userId}&limit=1`);
       if (!Array.isArray(profiles) || profiles.length === 0 || profiles[0].status !== "active") {
         throw new Error("ACCOUNT_NOT_ACTIVE");
@@ -772,13 +1002,16 @@ Deno.serve(async (request: Request) => {
         }
       }
       return { isAdmin, hasSubscription, rate, markup, creditsPerToman, reservationId, reserveToman, reserveCredits };
-    };
-    const settleMediaReservation = async (
+    
+
+    }
+
+    async function settleMediaReservation (
       reservationId: string | null, feature: string, model: string, actualUsd: number,
       rate: number, markup: number, isAdmin: boolean, hasSubscription: boolean,
       metadata: Record<string, unknown> = {},
       reserveCredits: number = Number.MAX_SAFE_INTEGER,
-    ) => {
+    ) {
       const safeUsd = Math.max(0, Number.isFinite(actualUsd) ? actualUsd : 0);
       if (reservationId) {
         const actualToman = Math.max(0, Math.ceil(safeUsd * rate * (1 + markup / 10000)));
@@ -808,9 +1041,12 @@ Deno.serve(async (request: Request) => {
           body: JSON.stringify({ user_id: userId, usage_event_id: eventId, provider: "NetArz", model, cost_usd: safeUsd }),
         });
       }
-    };
-    const getMediaCatalog = async (type: "chat" | "image" | "video" | "music") => {
-      const response = await mediaProviderFetch(`/models?type=${type}`, { method: "GET" });
+    
+
+    }
+
+    async function getMediaCatalog (type: "chat" | "image" | "video" | "music" | "embedding" | "audio_stt" | "audio_tts" | "moderation") {
+      const response = await mediaProviderFetch(`/models?type=${encodeURIComponent(type)}`, { method: "GET" });
       const raw = await response.text();
       if (!response.ok) {
         // Keep the provider HTTP status in the gateway error so 401/403/404/429 can be
@@ -818,12 +1054,13 @@ Deno.serve(async (request: Request) => {
         throw new Error("NETARZ_MODEL_CATALOG_HTTP_" + response.status + ":" + raw.slice(0, 240));
       }
       return JSON.parse(raw);
-    };
+    }
 
     if (request.method === "GET" && route === "/v1/media/models") {
       const type = url.searchParams.get("type");
-      if (type !== "chat" && type !== "image" && type !== "video" && type !== "music") return reply({ error: { code: "INVALID_MEDIA_TYPE", message: "نوع فهرست مدل معتبر نیست." } }, 400);
-      try { return reply(await getMediaCatalog(type)); }
+      const supportedTypes = ["chat", "image", "video", "music", "embedding", "audio_stt", "audio_tts", "moderation"];
+      if (!type || !supportedTypes.includes(type)) return reply({ error: { code: "INVALID_MEDIA_TYPE", message: "نوع فهرست مدل معتبر نیست." } }, 400);
+      try { return reply(await getMediaCatalog(type as "chat" | "image" | "video" | "music" | "embedding" | "audio_stt" | "audio_tts" | "moderation")); }
       catch (error) {
         const detail = error instanceof Error ? error.message : "unknown";
         const upstreamStatus = detail.match(/NETARZ_MODEL_CATALOG_HTTP_(\\d{3})/)?.[1] || "";
