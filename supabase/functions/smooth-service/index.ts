@@ -2041,7 +2041,7 @@ Deno.serve(async (request: Request) => {
           // must be surfaced instead of silently charging a different provider.
           const retryable = upstream.status === 408 || upstream.status === 425 ||
             upstream.status === 429 || upstream.status >= 500 ||
-            (provider.experiential && [400, 402, 403, 404].includes(upstream.status));
+            (provider.experiential && [400, 401, 402, 403, 404].includes(upstream.status));
           console.warn(retryable
             ? "EMA chat provider transient failure; trying fallback"
             : "EMA chat provider rejected request; fallback blocked", {
