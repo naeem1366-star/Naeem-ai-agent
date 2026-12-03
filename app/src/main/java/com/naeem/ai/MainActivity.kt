@@ -2248,7 +2248,12 @@ fun NaeemApp(
             Dialog(onDismissRequest = { showBeginnerVideo = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
                 Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF050B16)) {
                     ModuleScreenBackdrop("music") {
-                        VideoCreatorDashboard(onClose = { showBeginnerVideo = false }, initialPrompt = prompt)
+                        ProfessionalVideoDashboard(
+                            onClose = { showBeginnerVideo = false },
+                            gatewayUrl = BuildConfig.CHAT_GATEWAY_URL,
+                            accessToken = chatAccessToken,
+                            initialPrompt = prompt
+                        )
                     }
                 }
             }
