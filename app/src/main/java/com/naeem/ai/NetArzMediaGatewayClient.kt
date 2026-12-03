@@ -75,7 +75,8 @@ class NetArzMediaGatewayClient(
                     sizes = strings("sizes"),
                     imageInput = caps.optBoolean("image_input", false),
                     videoInput = caps.optBoolean("video_input", id.contains("higgsfield", true)),
-                    audio = caps.optBoolean("audio", false)
+                    audio = caps.optBoolean("audio", false),
+                    pricePerSecond = item.optJSONObject("pricing")?.optDouble("per_second", 0.0) ?: 0.0
                 )
             }
         }
