@@ -1181,6 +1181,7 @@ Deno.serve(async (request: Request) => {
           catalogs: netarzCatalogs,
         },
         configuredProviders,
+        paidChatFallbacksEnabled: Deno.env.get("EMA_CHAT_PAID_FALLBACK_ENABLED") === "true",
         experientialGatewayCapabilities: [
           "Chat Completions",
           "Responses API",
@@ -1946,8 +1947,11 @@ Deno.serve(async (request: Request) => {
           "Experiential maker/provider families actually present in this account catalog: " + expMakers.join(", "),
           "Experiential callable model names and IDs: " + (expModelList || "No callable models returned."),
           "Experiential free-only model IDs: " + (inventory.experiential?.freeOnlyModels || []).join(", "),
+          "Experiential gateway API capabilities (provider API support, not proof of EMA UI integration): " + (inventory.experientialGatewayCapabilities || []).join(", "),
+          "Provider catalog features not yet wired into EMA screens: " + JSON.stringify(inventory.providerCatalogFeatures),
           "NetArz/Gisoo model catalog by category (only entries returned by the connected NetArz API):\n" + netarzList,
           "EMA-connected features (true means configured/connected, not that every catalog model is supported by every screen): " + JSON.stringify(inventory.connectedFeatures),
+          "Automatic paid chat fallbacks enabled: " + String(!!inventory.paidChatFallbacksEnabled),
           "Other configured provider routes: " + inventory.configuredProviders.map((item: any) => item.name + " [" + item.defaultModel + "]").join(", "),
           "Truthfulness rules: Never claim EMA has every AI in the world. Say it can use only models returned by these connected account catalogs and configured provider keys. Clearly distinguish providers/models that are actually callable, free-only lanes, and paid/credit-based routes. Do not call all listed models free. Explain that Experiential free-only :free models cannot spend paid credits; ordinary model slugs may incur charges. Do not claim a capability is live in EMA solely because Experiential's gateway API supports it; use connectedFeatures to describe what EMA currently connects.",
           "When asked who you are, say you are EMA, an AI assistant using a multi-provider engine, not a single model. Name the app version and the actual providers/models above. If the user asks for all names, provide the maker/provider names and the returned model names rather than inventing additional brands."
