@@ -79,25 +79,27 @@ Deno.serve(async (request: Request) => {
     return rows[0].role as string;
   };
 
-  // Chat priority: Experiential Labs (:free lane only) -> Groq -> Z.ai -> Gemini -> NetArz -> GapGPT.
-  // All provider credentials are read only from Supabase Edge Function secrets.
+  // Chat priority: GPT-6 Luna (Experiential free-only) -> DeepSeek V4.1 Flash (Experiential free-only)
+  // -> Groq -> Z.ai -> Gemini -> NetArz -> GapGPT. Provider keys stay in Edge Function secrets.
   const aiProviderConfigs = (): any[] => {
     const experientialKey = Deno.env.get("EXPLABS_API_KEY") || "";
-    const experientialFreeModel = (Deno.env.get("EXPLABS_FREE_CHAT_MODEL") || "gpt-6-luna").replace(/:free$/i, "") + ":free";
+    // These are explicit free-only model IDs. The gateway verifies each ID against /v1/models
+    // before use; it never strips :free or silently switches to a billable model.
+    const experientialBase = "https://api.experientiallabs.ai/v1";
+    const experientialModels = [
+      { model: Deno.env.get("EXPLABS_LUNA_FREE_MODEL") || "gpt-6-luna:free", label: "GPT-6 Luna" },
+      { model: Deno.env.get("EXPLABS_DEEPSEEK_FREE_MODEL") || "deepseek-v4.1-flash:free", label: "DeepSeek V4.1 Flash" },
+    ];
     const netarzKey = Deno.env.get("NETARZ_API_KEY") || Deno.env.get("CHAT_PRIMARY_API_KEY") || Deno.env.get("Netarz") || "";
     const netarzBase = (Deno.env.get("NETARZ_BASE_URL") || Deno.env.get("CHAT_PRIMARY_BASE_URL") || "https://netarz.ir/api/ai/v1").replace(/\/+$/, "");
     const gapKey = Deno.env.get("CHAT_SECONDARY_API_KEY") || Deno.env.get("CHAT_SECONDARY_APLIKEY") || "";
     const gapBase = (Deno.env.get("CHAT_SECONDARY_BASE_URL") || "https://api.gapgpt.app/v1").replace(/\/+$/, "");
     return [
-      // Experiential is the first chat route, but ONLY its explicit :free lane is used.
-      // The :free suffix is fail-closed: it must never spill into paid credits.
-      ...(experientialKey ? [{
-        name: "Experiential Labs", key: experientialKey,
-        base: "https://api.experientiallabs.ai/v1",
-        model: experientialFreeModel,
-        visionModel: experientialFreeModel,
+      ...(experientialKey ? experientialModels.map((entry) => ({
+        name: "Experiential Labs", label: entry.label, key: experientialKey,
+        base: experientialBase, model: entry.model, visionModel: entry.model,
         imageModel: "", speechModel: "", experiential: true,
-      }] : []),
+      })) : []),
       {
         name: "Groq", key: Deno.env.get("GROQ_API_KEY") || "",
         base: "https://api.groq.com/openai/v1",
@@ -1152,6 +1154,7 @@ Deno.serve(async (request: Request) => {
       const experientialKey = Deno.env.get("EXPLABS_API_KEY") || "";
       const configuredProviders = aiProviderConfigs().map((provider, index) => ({
         name: provider.name,
+        label: provider.label || provider.name,
         configured: true,
         priority: index + 1,
         defaultModel: provider.model,
@@ -1295,7 +1298,7 @@ Deno.serve(async (request: Request) => {
         },
         notes: [
           "Only models returned by the authenticated callable-model endpoint are listed as accessible through this Experiential key.",
-          "EMA's primary chat brain is specifically OpenAI GPT-6 Luna through Experiential Labs, called only as gpt-6-luna:free. If that exact free-only model is not callable or its free quota is exhausted, EMA skips it and falls back to Groq; it must not silently substitute DeepSeek, Clef, or a paid model.",
+          "EMA chat order is GPT-6 Luna through Experiential Labs first, then DeepSeek V4.1 Flash through Experiential Labs, then Groq, followed by Z.ai, Gemini, NetArz and GapGPT only when EMA_CHAT_PAID_FALLBACK_ENABLED=true. Experiential entries are accepted only when their exact configured :free model IDs are present in the authenticated /v1/models list. No paid model substitution is allowed.",
           "Paid chat fallbacks (Z.ai, Gemini, NetArz, GapGPT) are disabled by default to avoid hidden provider charges. They are enabled only when the server secret EMA_CHAT_PAID_FALLBACK_ENABLED is exactly true.",
           "Image and video generation use Experiential :free model IDs first. NetArz media models are shown as paid alternatives and are never selected automatically.",
           "Catalog presence does not mean every modality is already wired into the EMA user interface.",
@@ -2079,7 +2082,7 @@ Deno.serve(async (request: Request) => {
       return reply({ error: { code: "NOT_FOUND", message: "مسیر پرداخت پیدا نشد." } }, 404);
     }
 
-    // Free chat priority is Experiential Labs (:free only) -> Groq -> Z.ai -> Gemini -> NetArz -> GapGPT.
+    // Free chat priority is GPT-6 Luna -> DeepSeek V4.1 Flash -> Groq -> Z.ai -> Gemini -> NetArz -> GapGPT.
     if (request.method !== "POST" || !route.endsWith("/chat/completions")) return reply({ error: { code: "NOT_FOUND", message: "مسیر درخواست معتبر نیست." } }, 404);
     const raw = await request.text();
     if (new TextEncoder().encode(raw).length > 1_500_000) return reply({ error: { code: "REQUEST_TOO_LARGE", message: "حجم درخواست بیش از حد مجاز است." } }, 413);
@@ -2139,14 +2142,13 @@ Deno.serve(async (request: Request) => {
     const candidates = aiProviderConfigs().filter((provider) =>
       provider.model && (!containsImage || !!provider.visionModel) &&
       (!provider.experiential || String(provider.model).endsWith(":free")) &&
-      (["Experiential Labs", "Groq"].includes(provider.name) ||
+      (provider.experiential || provider.name === "Groq" ||
         (paidChatFallbacksEnabled && ["Z.ai", "Gemini", "NetArz", "GapGPT"].includes(provider.name)))
     );
     if (!candidates.length) return reply({ error: { code: "FREE_CHAT_NOT_CONFIGURED", message: "کلیدهای سرویس گفت‌وگو روی سرور تنظیم نشده‌اند." } }, 503);
 
-    // Ordinary text chat stays free and has no EMA-imposed daily message cap.
-    // Provider-native free-tier rate limits still apply; transient failures are
-    // handled by the Z.ai -> Groq -> Gemini -> NetArz -> GapGPT fallback chain.
+    // Ordinary chat uses the ordered free routes first. Provider-native limits apply;
+    // paid providers are included only after explicit server-side opt-in.
     const payloadFor = (provider: typeof candidates[number]) => ({
       model: containsImage
         ? provider.visionModel
@@ -2171,10 +2173,9 @@ Deno.serve(async (request: Request) => {
       const data: any = await response.json();
       const ids = (Array.isArray(data?.data) ? data.data : [])
         .map((item: any) => String(item?.id || "").trim());
-      // EMA's default brain is specifically GPT-6 Luna, never a different model
-      // masquerading under the same priority. If its free-only lane is unavailable,
-      // return empty and let the existing Groq fallback handle the request.
-      return ids.includes("gpt-6-luna:free") ? "gpt-6-luna:free" : "";
+      // Each Experiential model is verified independently. Preserve strict free-only
+      // behavior: no suffix rewriting and no attempt with a billable model ID.
+      return ids.includes(provider.model) ? provider.model : "";
     };
 
     let result: any = null;
@@ -2198,8 +2199,8 @@ Deno.serve(async (request: Request) => {
         if (!upstream.ok) {
           const providerDetail = providerText.slice(0, 240);
           lastFailure = provider.name + "_http_" + upstream.status;
-          // Experiential is pinned to a free-only model slug, so an unavailable free lane
-          // safely falls through to Groq without attempting a paid model. Other providers
+          // Each Experiential entry is pinned to its exact free-only model slug, so an
+          // unavailable model or exhausted quota safely falls through to the next candidate. Other providers
           // retain the existing transient-only fallback policy.
           // Invalid keys, model errors, permission failures and exhausted provider credit
           // must be surfaced instead of silently charging a different provider.
