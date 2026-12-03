@@ -16,6 +16,8 @@ import java.net.UnknownHostException
 class ChatGatewayException(val statusCode: Int, message: String) : IllegalStateException(message)
 
 class ChatClient {
+    @Volatile var lastProviderLabel: String = ""
+        private set
     private val http = OkHttpClient.Builder()
         .connectTimeout(60, TimeUnit.SECONDS)
         .readTimeout(130, TimeUnit.SECONDS)
@@ -69,6 +71,7 @@ class ChatClient {
         imageBase64: String? = null,
         history: List<Pair<Boolean, String>> = emptyList()
     ): String = withContext(Dispatchers.IO) {
+        lastProviderLabel = ""
         val root = gatewayUrl.trim().trimEnd('/')
         require(root.startsWith("https://", ignoreCase = true)) { "نشانی درگاه امن چت تنظیم نشده است." }
         require(accessToken.isNotBlank() && accessToken.count { it == '.' } == 2 && accessToken.none { it.isWhitespace() }) {
@@ -88,7 +91,7 @@ class ChatClient {
         }
         val conversation = JSONArray()
         conversation.put(JSONObject().put("role", "system").put("content",
-            "You are EMA ASI Platform, not ChatGPT or GPT-4. Never claim to be GPT-4 or an OpenAI model. EMA uses a secure server gateway with Gemini as the primary chat provider, then Groq, GapGPT, and NetArz as fallbacks for temporary provider failures. Ordinary text chat is free with no EMA-imposed daily message cap; provider-native free-tier rate limits may still apply. Do not claim which provider handled this exact reply unless the server explicitly supplies it."))
+            "You are EMA ASI Platform, not ChatGPT or GPT-4. Never claim to be GPT-4 or an OpenAI model. EMA routes chat through a secure server gateway with this priority: Z.ai, Groq, Gemini, NetArz, then GapGPT. Ordinary text chat is free with no EMA-imposed daily message cap; provider-native free-tier rate limits may still apply. Do not claim which provider handled this exact reply unless the server explicitly supplies it."))
         history.takeLast(16).forEach { (fromUser, text) ->
             if (text.isNotBlank()) {
                 conversation.put(JSONObject()
@@ -128,7 +131,14 @@ class ChatClient {
                 }
                 throw ChatGatewayException(response.code, "خطای چت (HTTP ${response.code}): $detail ${hint}".trim())
             }
-            val content = JSONObject(raw).getJSONArray("choices").getJSONObject(0)
+            val responseJson = JSONObject(raw)
+            val providerInfo = responseJson.optJSONObject("ema_provider")
+            val providerName = providerInfo?.optString("name").orEmpty()
+            val providerModel = providerInfo?.optString("model").orEmpty()
+            lastProviderLabel = if (providerName.isNotBlank()) {
+                if (providerModel.isNotBlank()) "$providerName · $providerModel" else providerName
+            } else ""
+            val content = responseJson.getJSONArray("choices").getJSONObject(0)
                 .getJSONObject("message").opt("content")
             when (content) {
                 is String -> content
