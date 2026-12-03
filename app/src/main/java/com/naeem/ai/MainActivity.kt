@@ -1817,6 +1817,12 @@ fun NaeemApp(
                                 enabled = !busy,
                                 modifier = Modifier.size(32.dp)
                              ) { Icon(Icons.Default.Image, contentDescription = "افزودن تصویر", tint = Gold, modifier = Modifier.size(20.dp)) }
+                            if (listening) {
+                                RecordingWaveform(
+                                    recorder = groqVoiceRecorder,
+                                    isEnglish = isEnglish
+                                )
+                            }
                             IconButton(
                                 onClick = {
                                     if (!busy) {
@@ -1830,7 +1836,11 @@ fun NaeemApp(
                                 enabled = !busy || conversationMode,
                                 modifier = Modifier.size(34.dp).background(if (conversationMode || listening) Gold else Panel, CircleShape).onGloballyPositioned { micTargetBounds = it.boundsInWindow() }
                             ) {
-                                Icon(Icons.Default.Mic, contentDescription = "ضبط و ارسال پیام صوتی", tint = if (conversationMode || listening) Ink else Gold)
+                                Icon(
+                                    if (listening) Icons.Default.Stop else Icons.Default.Mic,
+                                    contentDescription = if (listening) "توقف ضبط و ارسال صدا" else "شروع ضبط پیام صوتی",
+                                    tint = if (listening) Color.White else Gold
+                                )
                             }
                             if (showVoiceHelp) {
                                 AlertDialog(
