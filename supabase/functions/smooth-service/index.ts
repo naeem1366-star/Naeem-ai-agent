@@ -350,7 +350,7 @@ Deno.serve(async (request: Request) => {
         })),
         image: { primary: "NetArz", fallback: null, configured: !!netarz },
         vision: { primary: "NetArz", fallbacks: [], configured: !!netarz },
-        speech: { primary: "NetArz", fallback: "GapGPT", configured: !!netarz || !!gapgpt },
+        speech: { primary: "Gisoo (NetArz)", fallback: null, configured: !!netarz },
         transcription: { primary: "Groq", model: "whisper-large-v3", configured: !!Deno.env.get("GROQ_API_KEY") },
         webSearch: { configured: !!Deno.env.get("EMA_SEARCH_API_KEY"), provider: Deno.env.get("EMA_SEARCH_PROVIDER") || "brave" },
         memory: { available: true, storage: "account_scoped" },
@@ -686,99 +686,174 @@ Deno.serve(async (request: Request) => {
         return reply({ error: { code: "INVALID_SPEECH_INPUT", message: "متن گفتار خالی یا بیش از حد طولانی است." } }, 400);
       }
 
-      // Speech synthesis is intentionally NetArz-only. Never silently spend GapGPT credits.
-      const netarz = aiProviderConfigs().find((provider) => provider.name === "NetArz" && provider.speechModel);
-      if (!netarz) {
-        return reply({ error: { code: "NETARZ_TTS_NOT_CONFIGURED", message: "اتصال گفتار NetArz روی سرور تنظیم نشده است." } }, 503);
+      // Gisoo is the NetArz API gateway documented at gisoo.pro.
+      // Use the existing NetArz key and never fall back to GapGPT for speech.
+      const netarz = aiProviderConfigs().find((provider) => provider.name === "NetArz");
+      const gisooKey = netarz?.key || Deno.env.get("NETARZ_API_KEY") || Deno.env.get("CHAT_PRIMARY_API_KEY") || "";
+      const gisooBase = (Deno.env.get("GISOO_BASE_URL") || "https://gisoo.pro/api/v1").replace(/\/+$/, "");
+      if (!gisooKey || !gisooBase.startsWith("https://")) {
+        return reply({ error: { code: "GISOO_TTS_NOT_CONFIGURED", message: "اتصال گفتار گیسو با کلید نِت‌اَرز روی سرور تنظیم نشده است." } }, 503);
       }
 
-      // Prefer the explicitly configured model. If the key is not permitted to use it,
-      // try the standard NetArz TTS catalog models with the SAME NetArz key only.
-      const modelCandidates = [
-        Deno.env.get("NETARZ_TTS_MODEL"),
-        Deno.env.get("CHAT_PRIMARY_TTS_MODEL"),
-        "tts-1",
-        "tts-1-hd",
-        "gpt-4o-mini-tts",
-      ].filter((model, index, all): model is string =>
-        typeof model === "string" && !!model.trim() && all.indexOf(model) === index
-      );
+      const gisooHeaders = { Authorization: "Bearer " + gisooKey, Accept: "application/json" };
+      try {
+        // Discover the live TTS catalog and Persian voices instead of guessing
+        // unsupported OpenAI TTS models such as tts-1 / tts-1-hd.
+        const [modelsResponse, voicesResponse] = await Promise.all([
+          fetch(gisooBase + "/models?type=audio_tts", {
+            method: "GET", headers: gisooHeaders, signal: AbortSignal.timeout(20000),
+          }),
+          fetch(gisooBase + "/audio/voices?language=fa&gender=male", {
+            method: "GET", headers: gisooHeaders, signal: AbortSignal.timeout(20000),
+          }),
+        ]);
 
-      let speechResponse: Response | null = null;
-      let speechModel = "";
-      let speechError = "";
-      for (const model of modelCandidates) {
-        const payload: Record<string, unknown> = {
-          model,
-          voice: String(body?.voice || Deno.env.get("NETARZ_TTS_VOICE") || "nova"),
-          input,
-          response_format: "mp3",
-        };
-        // The instructions field is supported by GPT-4o mini TTS, not classic TTS-1.
-        if (model === "gpt-4o-mini-tts") {
-          payload.instructions = String(body?.instructions || "Speak Persian (Farsi) naturally and clearly.");
+        if (!modelsResponse.ok) {
+          const detail = await modelsResponse.text();
+          console.warn("EMA Gisoo TTS catalog request failed", { status: modelsResponse.status, detail: detail.slice(0, 180) });
+          return reply({ error: { code: "GISOO_TTS_CATALOG_FAILED", message: "دریافت فهرست مدل‌های گفتار گیسو ناموفق بود؛ دسترسی کلید API را بررسی کن." } }, 502);
+        }
+        const modelCatalog: any = await modelsResponse.json();
+        const modelItems: any[] = Array.isArray(modelCatalog?.data) ? modelCatalog.data : [];
+        if (!modelItems.length) {
+          return reply({ error: { code: "GISOO_TTS_NO_MODELS", message: "در فهرست گیسو هیچ مدل تبدیل متن به گفتاری فعال نیست." } }, 503);
         }
 
-        try {
-          const response = await fetch(netarz.base + "/audio/speech", {
-            method: "POST",
-            headers: {
-              Authorization: "Bearer " + netarz.key,
-              "Content-Type": "application/json",
-              Accept: "audio/mpeg, application/json",
-            },
-            body: JSON.stringify(payload),
-            signal: AbortSignal.timeout(120000),
-          });
-          if (response.ok) {
-            speechResponse = response;
-            speechModel = model;
+        let voiceCatalog: any = {};
+        if (voicesResponse.ok) voiceCatalog = await voicesResponse.json().catch(() => ({}));
+        else {
+          const detail = await voicesResponse.text().catch(() => "");
+          console.warn("EMA Gisoo Persian voice catalog unavailable", { status: voicesResponse.status, detail: detail.slice(0, 180) });
+        }
+
+        const preferredModel = String(Deno.env.get("GISOO_TTS_MODEL") || Deno.env.get("NETARZ_TTS_MODEL") || "").trim();
+        const preferredIds = [preferredModel, "eleven-v4", "eleven-v3"].filter(Boolean);
+        const ttsModels = modelItems.filter((item: any) =>
+          item?.id && (item?.type === "audio_tts" || /eleven|tts/i.test(String(item.id)))
+        );
+        const orderedModels = [
+          ...preferredIds.map((id) => ttsModels.find((item: any) => item.id === id)).filter(Boolean),
+          ...ttsModels.filter((item: any) => /eleven-v4/i.test(String(item.id))),
+          ...ttsModels.filter((item: any) => /eleven-v3/i.test(String(item.id))),
+          ...ttsModels.filter((item: any) => !/eleven-v[34]/i.test(String(item.id))),
+        ].filter((item: any, index: number, all: any[]) => all.findIndex((other: any) => other.id === item.id) === index);
+
+        if (!orderedModels.length) {
+          return reply({ error: { code: "GISOO_TTS_NO_MODELS", message: "مدل گفتار فارسی در فهرست فعال گیسو پیدا نشد." } }, 503);
+        }
+
+        const voiceData: any[] = Array.isArray(voiceCatalog?.data) ? voiceCatalog.data : [];
+        const malePersianNames = ["arash", "arash-clear", "mr-o", "arman", "mahdi", "mammo", "danesh"];
+        const requestedVoice = String(body?.voice || Deno.env.get("GISOO_TTS_VOICE") || Deno.env.get("NETARZ_TTS_VOICE") || "").trim();
+        let speechResponse: Response | null = null;
+        let speechModel = "";
+        let speechVoice = "";
+        let lastErrorCode = "";
+        let lastErrorStatus = 0;
+
+        for (const modelItem of orderedModels) {
+          const model = String(modelItem.id);
+          const modelVoiceConfig = voiceCatalog?.models?.[model] || {};
+          const allowedVoices: string[] = Array.isArray(modelVoiceConfig.voices) ? modelVoiceConfig.voices : [];
+          const voicesFromData = voiceData
+            .filter((voice: any) => (!voice?.language || String(voice.language).toLowerCase().startsWith("fa")) &&
+              (!voice?.gender || String(voice.gender).toLowerCase() === "male"))
+            .flatMap((voice: any) => [voice.voice_id, voice.name].filter((v: any) => typeof v === "string"));
+          const candidateVoices = [
+            requestedVoice,
+            ...malePersianNames,
+            ...voicesFromData,
+            ...allowedVoices,
+          ].filter((voice, index, all) => !!voice && all.indexOf(voice) === index);
+          const voice = allowedVoices.length
+            ? (candidateVoices.find((candidate) => allowedVoices.includes(candidate)) || String(modelVoiceConfig.default_voice || allowedVoices[0]))
+            : (candidateVoices[0] || "arash");
+
+          const payload: Record<string, unknown> = {
+            model, input, voice, language_code: "fa", response_format: "mp3", speed: 1,
+          };
+          try {
+            const response = await fetch(gisooBase + "/audio/speech", {
+              method: "POST",
+              headers: { Authorization: "Bearer " + gisooKey, "Content-Type": "application/json", Accept: "audio/mpeg, application/json" },
+              body: JSON.stringify(payload),
+              signal: AbortSignal.timeout(120000),
+            });
+            if (response.ok) {
+              speechResponse = response;
+              speechModel = model;
+              speechVoice = voice;
+              break;
+            }
+            const raw = await response.text();
+            let errorCode = "";
+            try { errorCode = String(JSON.parse(raw)?.error?.code || ""); } catch { /* provider may return plain text */ }
+            lastErrorCode = errorCode;
+            lastErrorStatus = response.status;
+            console.warn("EMA Gisoo TTS model rejected", {
+              status: response.status, code: errorCode, model, voice, detail: raw.slice(0, 180),
+            });
+            // A model allowlist rejection may be retried against another catalog TTS model.
+            if (response.status === 403 && errorCode === "model_not_allowed") continue;
+            // A voice rejection may be retried with another Persian male voice.
+            if (response.status === 400 && ["voice_not_found", "voice_not_available"].includes(errorCode)) {
+              const alternatives = [...malePersianNames, ...allowedVoices].filter((v, i, all) => v && v !== voice && all.indexOf(v) === i);
+              let voiceSucceeded = false;
+              for (const alternative of alternatives) {
+                const retry = await fetch(gisooBase + "/audio/speech", {
+                  method: "POST",
+                  headers: { Authorization: "Bearer " + gisooKey, "Content-Type": "application/json", Accept: "audio/mpeg, application/json" },
+                  body: JSON.stringify({ ...payload, voice: alternative }),
+                  signal: AbortSignal.timeout(120000),
+                });
+                if (retry.ok) {
+                  speechResponse = retry;
+                  speechModel = model;
+                  speechVoice = alternative;
+                  voiceSucceeded = true;
+                  break;
+                }
+                const retryRaw = await retry.text();
+                try { lastErrorCode = String(JSON.parse(retryRaw)?.error?.code || lastErrorCode); } catch { /* ignore */ }
+                lastErrorStatus = retry.status;
+                if (retry.status !== 400) break;
+              }
+              if (voiceSucceeded) break;
+            }
+            break;
+          } catch (error) {
+            lastErrorCode = error instanceof Error ? error.message : "GISOO_TTS_NETWORK_ERROR";
+            lastErrorStatus = 0;
+            console.error("EMA Gisoo TTS request failed", { model, reason: lastErrorCode });
             break;
           }
-
-          const raw = await response.text();
-          let errorCode = "";
-          try { errorCode = String(JSON.parse(raw)?.error?.code || ""); } catch { /* keep raw provider error */ }
-          speechError = "NetArz_" + response.status + (errorCode ? "_" + errorCode : "");
-          console.warn("EMA NetArz TTS model rejected", {
-            status: response.status, code: errorCode, model,
-            detail: raw.slice(0, 200),
-          });
-
-          // Only a model allowlist denial justifies trying another NetArz model.
-          // All attempts use the same NetArz account; no other provider is contacted.
-          if (response.status === 403 && errorCode === "model_not_allowed") continue;
-          break;
-        } catch (error) {
-          speechError = error instanceof Error ? error.message : "NETARZ_TTS_NETWORK_ERROR";
-          console.error("EMA NetArz TTS request failed", { model, reason: speechError });
-          break;
         }
-      }
 
-      if (!speechResponse) {
-        console.error("EMA NetArz-only speech synthesis unavailable", { reason: speechError });
-        return reply({
-          error: {
-            code: "NETARZ_TTS_FAILED",
-            message: speechError.includes("model_not_allowed")
-              ? "کلید NetArz اجازه استفاده از مدل‌های گفتار موجود را ندارد؛ دسترسی یکی از مدل‌های tts-1 یا tts-1-hd را در پنل همان کلید فعال کن."
-              : "ساخت صدای فارسی از طریق حساب NetArz ناموفق بود (" + (speechError || "unknown_error") + "). اعتبار، دسترسی مدل و تنظیمات کلید را بررسی کن.",
+        if (!speechResponse) {
+          const permissionDenied = lastErrorStatus === 403 && lastErrorCode === "model_not_allowed";
+          const message = permissionDenied
+            ? "کلید گیسو اجازه استفاده از مدل‌های گفتار فارسی را ندارد؛ در پنل API، دسترسی مدل‌های ElevenLabs (eleven-v4 یا eleven-v3) را برای همین کلید فعال کن."
+            : lastErrorCode === "insufficient_credit"
+              ? "اعتبار حساب گیسو برای ساخت صدا کافی نیست."
+              : "ساخت صدای فارسی با گیسو ناموفق بود؛ مدل و صدای فارسی فعال برای این کلید را بررسی کن.";
+          return reply({ error: { code: "GISOO_TTS_FAILED", provider_status: lastErrorStatus || null, provider_code: lastErrorCode || null, message } }, 503);
+        }
+
+        const audio = await speechResponse.arrayBuffer();
+        if (!audio.byteLength) return reply({ error: { code: "GISOO_TTS_EMPTY_RESPONSE", message: "گیسو فایل صوتی خالی برگرداند." } }, 502);
+        console.log("EMA Persian speech generated", { provider: "Gisoo/NetArz", model: speechModel, voice: speechVoice });
+        return new Response(audio, {
+          status: 200,
+          headers: {
+            "Content-Type": speechResponse.headers.get("content-type") || "audio/mpeg",
+            "Content-Length": String(audio.byteLength),
+            "Cache-Control": "no-store",
           },
-        }, 503);
+        });
+      } catch (error) {
+        console.error("EMA Gisoo TTS route failed", error instanceof Error ? error.message : "unknown");
+        return reply({ error: { code: "GISOO_TTS_UNAVAILABLE", message: "ارتباط با سرویس گفتار گیسو برقرار نشد؛ کمی بعد دوباره تلاش کن." } }, 503);
       }
-
-      const audio = await speechResponse.arrayBuffer();
-      if (!audio.byteLength) return reply({ error: { code: "NETARZ_TTS_EMPTY_RESPONSE", message: "NetArz فایل صوتی خالی برگرداند." } }, 502);
-      console.log("EMA Persian speech generated", { provider: "NetArz", model: speechModel });
-      return new Response(audio, {
-        status: 200,
-        headers: {
-          "Content-Type": speechResponse.headers.get("content-type") || "audio/mpeg",
-          "Content-Length": String(audio.byteLength),
-          "Cache-Control": "no-store",
-        },
-      });
     }
 
     // Paid media tools use NetArz only. Provider secrets never leave this function.
