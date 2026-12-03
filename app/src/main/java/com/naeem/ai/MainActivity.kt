@@ -2868,6 +2868,7 @@ fun NaeemApp(
                         )
                         Text(appText("شناسه مدل ساخت تصویر", isEnglish))
                         OutlinedTextField(imageModel, { imageModel = it }, singleLine = true)
+                        Text(if (isEnglish) "Default: auto-free (Experiential free-only). To explicitly use a paid NetArz backup, enter netarz:<model-id>, e.g. netarz:gpt-image-1-mini. No paid fallback is selected automatically." else "پیش‌فرض auto-free است و فقط مدل رایگان Experiential را فراخوانی می‌کند. برای انتخاب دستی مدل پولی پشتیبان نت‌آرز، شناسه را با پیشوند netarz: وارد کن؛ مثلاً netarz:gpt-image-1-mini. هیچ مدل پولی خودکار انتخاب نمی‌شود.", color = Muted, style = MaterialTheme.typography.bodySmall)
                         Text(if (isEnglish) "The chat provider, credentials, and paid service routing are managed securely by EMA's server. No API key is required here." else "انتخاب سرویس چت، اعتبارنامه‌ها و مسیر سرویس‌های پولی از سمت سرور ایما مدیریت می‌شود؛ در این قسمت نیازی به واردکردن کلید API نیست.", color = Muted, style = MaterialTheme.typography.bodySmall)
                         Divider(color = Color(0xFF3A3D45), modifier = Modifier.padding(vertical = 5.dp))
                         Text(appText("پشتیبان‌گیری و بازیابی", isEnglish), color = Gold, fontWeight = FontWeight.SemiBold)
