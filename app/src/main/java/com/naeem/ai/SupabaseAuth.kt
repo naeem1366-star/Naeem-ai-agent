@@ -74,8 +74,8 @@ class SupabaseAuthClient(context: Context) {
         val digits = ascii.filter { it in '0'..'9' }
         val normalized = when {
             ascii.trim().startsWith("+") -> "+$digits"
-            digits.startsWith("00") -> "+\${digits.drop(2)}"
-            digits.startsWith("0") -> "+98\${digits.drop(1)}"
+            digits.startsWith("00") -> "+${digits.drop(2)}"
+            digits.startsWith("0") -> "+98${digits.drop(1)}"
             digits.startsWith("98") -> "+$digits"
             else -> "+$digits"
         }
