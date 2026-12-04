@@ -7,7 +7,7 @@ on:
       - "supabase/migrations/**"
       - ".github/workflows/supabase-checks.yml"
   pull_request:
-    branches: ["feature/ema-asi-platform", "feature/ema-provider-account-monitoring", "feature/ema-free-image-tools-gapgpt", "feature/ema-netarz-paid-ai-routing", "feature/ema-netarz-media-secure-routing", "feature/ema-autonomous-core-memory", "feature/ema-social-platform"]
+    branches: ["feature/gisoo-multimodal-catalog-20261204", "feature/ema-asi-platform", "feature/ema-provider-account-monitoring", "feature/ema-free-image-tools-gapgpt", "feature/ema-netarz-paid-ai-routing", "feature/ema-netarz-media-secure-routing", "feature/ema-autonomous-core-memory", "feature/ema-social-platform"]
     paths:
       - "supabase/functions/**"
       - "supabase/migrations/**"
