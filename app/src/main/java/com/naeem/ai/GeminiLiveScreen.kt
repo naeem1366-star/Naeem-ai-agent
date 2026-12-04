@@ -509,7 +509,7 @@ private fun startLiveSession(
     scope.launch {
         setError("")
         setConnecting(true)
-        setStatus("در حال دریافت دسترسی امن…")
+        setStatus("در حال دریافت دسترسی امن Gemini Live…")
         try {
             val token = accessTokenProvider()
             check(token.isNotBlank()) { "برای مکالمه زنده ابتدا وارد حساب EMA شو." }
@@ -567,7 +567,6 @@ private fun startLiveSession(
                 )
             }
             connectWithGrant(grant)
-            setStatus("در حال برقراری اتصال امن…")
         } catch (e: Exception) {
             setConnecting(false)
             setRunning(false)
