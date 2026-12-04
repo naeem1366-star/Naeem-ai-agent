@@ -2849,7 +2849,8 @@ Deno.serve(async (request: Request) => {
         const usage = data?.usage || {};
         const inputTokens = Number(usage.prompt_tokens || usage.input_tokens || 0);
         const outputTokens = Number(usage.completion_tokens || usage.output_tokens || 0);
-        const actualUsd = (inputTokens * inputRate + outputTokens * outputRate) / 1_000_000;
+        const measuredUsd = (inputTokens * inputRate + outputTokens * outputRate) / 1_000_000;
+        const actualUsd = measuredUsd > 0 ? measuredUsd : estimateUsd;
         if (!superAdmin && reservationId) {
           if (!(actualUsd > 0)) throw new Error("GISOO_USAGE_MISSING");
           const actualToman = Math.max(0, Math.ceil(actualUsd * usdToToman * (1 + markupBps / 10000)));
