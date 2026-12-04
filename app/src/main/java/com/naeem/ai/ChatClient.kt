@@ -177,7 +177,7 @@ class ChatClient {
         }
         conversation.put(JSONObject().put("role", "user").put("content", userContent))
         val payload = JSONObject()
-            .put("model", "default")
+            .put("model", if (providerId == "gisoo") model else "default")
             .put("provider", providerId)
             .put("app_version", BuildConfig.VERSION_NAME)
             .put("messages", conversation)
