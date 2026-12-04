@@ -2291,12 +2291,27 @@ Deno.serve(async (request: Request) => {
     }
 
     const containsImage = JSON.stringify(body.messages).includes("data:image/");
+    const requestedProvider = String(body?.provider || "auto").trim().toLowerCase();
+    const validProviderChoices = new Set(["auto", "experiential_luna", "experiential_deepseek", "groq", "gemini", "zai", "netarz", "gapgpt"]);
+    if (!validProviderChoices.has(requestedProvider)) {
+      return reply({ error: { code: "INVALID_PROVIDER_SELECTION", message: "موتور انتخاب‌شده معتبر نیست." } }, 400);
+    }
+    if (["gemini", "zai", "netarz", "gapgpt"].includes(requestedProvider)) {
+      return reply({ error: {
+        code: "PROVIDER_REQUIRES_PAID_BILLING",
+        message: "این موتور از مسیر پولی استفاده می‌کند. تا وقتی تعرفه و رزرو امن کیف پول برای انتخاب مستقیم آن فعال نشده، برای جلوگیری از هزینه ناخواسته اجرا نمی‌شود؛ لطفاً از مسیر رایگان استفاده کن یا کیف پول را پس از فعال‌شدن تعرفه شارژ کن."
+      } }, 402);
+    }
     const paidChatFallbacksEnabled = Deno.env.get("EMA_CHAT_PAID_FALLBACK_ENABLED") === "true";
     const candidates = aiProviderConfigs().filter((provider) =>
       provider.model && (!containsImage || !!provider.visionModel) &&
       (!provider.experiential || String(provider.model).endsWith(":free")) &&
-      (["Experiential Labs", "Groq"].includes(provider.name) ||
-        (paidChatFallbacksEnabled && ["Z.ai", "Gemini", "NetArz", "GapGPT"].includes(provider.name)))
+      (requestedProvider === "auto"
+        ? (["Experiential Labs", "Groq"].includes(provider.name) ||
+          (paidChatFallbacksEnabled && ["Z.ai", "Gemini", "NetArz", "GapGPT"].includes(provider.name)))
+        : requestedProvider.startsWith("experiential_")
+          ? provider.name === "Experiential Labs"
+          : requestedProvider === "groq" && provider.name === "Groq")
     );
     if (!candidates.length) return reply({ error: { code: "FREE_CHAT_NOT_CONFIGURED", message: "کلیدهای سرویس گفت‌وگو روی سرور تنظیم نشده‌اند." } }, 503);
 
@@ -2410,9 +2425,11 @@ Deno.serve(async (request: Request) => {
     for (const provider of candidates) {
       const providerPayload = payloadFor(provider);
       try {
-        const modelCandidates = provider.experiential
+        let modelCandidates = provider.experiential
           ? await resolveExperientialFreeModels(provider, containsImage)
           : [String(providerPayload.model || "")].filter(Boolean);
+        if (requestedProvider === "experiential_luna") modelCandidates = modelCandidates.filter((id) => /gpt-6-luna|luna/i.test(id));
+        if (requestedProvider === "experiential_deepseek") modelCandidates = modelCandidates.filter((id) => /deepseek/i.test(id));
         if (!modelCandidates.length) {
           lastFailure = containsImage
             ? "Experiential_no_callable_free_vision_model"
@@ -2458,7 +2475,7 @@ Deno.serve(async (request: Request) => {
           usedModel = modelCandidate;
           break;
         }
-        if (result || stopFallbacks) break;
+        if (result || stopFallbacks || requestedProvider !== "auto") break;
       } catch (error) {
         lastFailure = error instanceof Error ? error.message : "network_error";
         console.warn("EMA chat provider unavailable; trying next provider", {
@@ -2470,11 +2487,14 @@ Deno.serve(async (request: Request) => {
     if (!result) {
       console.error("All EMA chat providers failed", { reason: lastFailure, modality: containsImage ? "vision" : "text" });
       const authFailure = /_http_(401|403)$/.test(lastFailure);
+      const manualSelection = requestedProvider !== "auto";
       const publicMessage = containsImage
         ? "در حال حاضر مدل سازگار و رایگان برای تحلیل تصویر در دسترس نیست؛ هیچ هزینه‌ای از کیف پول ایما کسر نشده است."
-        : authFailure
-          ? "کلید دسترسی یکی از موتورهای هوش مصنوعی معتبر نیست یا مجوز لازم را ندارد؛ تنظیم کلید در سرور باید اصلاح شود."
-          : "موتورهای هوش مصنوعی ایما موقتاً پاسخگو نیستند؛ لطفاً کمی بعد دوباره تلاش کن.";
+        : manualSelection
+          ? "موتور انتخاب‌شده پاسخ نداد یا مدل رایگان آن در فهرست حساب در دسترس نیست؛ موتور دیگری را دستی انتخاب و دوباره آزمایش کن. هیچ موتور جایگزینی خودکار استفاده نشد."
+          : authFailure
+            ? "کلید دسترسی یکی از موتورهای هوش مصنوعی معتبر نیست یا مجوز لازم را ندارد؛ تنظیم کلید در سرور باید اصلاح شود."
+            : "موتورهای هوش مصنوعی ایما موقتاً پاسخگو نیستند؛ لطفاً کمی بعد دوباره تلاش کن.";
       const publicCode = containsImage ? "VISION_MODEL_NOT_AVAILABLE" : authFailure ? "CHAT_PROVIDER_AUTH_FAILED" : "CHAT_PROVIDERS_UNAVAILABLE";
       return reply({ error: { code: publicCode, message: publicMessage } }, 503);
     }
