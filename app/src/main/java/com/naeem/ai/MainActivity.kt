@@ -899,6 +899,7 @@ fun NaeemApp(
     var showVideoCreator by remember { mutableStateOf(false) }
     var showBeginnerVideo by remember { mutableStateOf(false) }
     var showProfessionalVideo by remember { mutableStateOf(false) }
+    var selectedProfessionalVideoModel by remember { mutableStateOf("") }
     var showTravel by remember { mutableStateOf(false) }
     var showSports by remember { mutableStateOf(false) }
     var showTrail by remember { mutableStateOf(false) }
@@ -2520,7 +2521,7 @@ fun NaeemApp(
                         onClose = { showGisooStudio = false },
                         onChat = { showGisooStudio = false },
                         onImage = { showGisooStudio = false; imageMode = true; prompt = "" },
-                        onVideo = { showGisooStudio = false; showProfessionalVideo = true },
+                        onVideo = { selectedProfessionalVideoModel = ""; showGisooStudio = false; showProfessionalVideo = true },
                         onMusic = { showGisooStudio = false; musicCreationStart = true; showMusic = true },
                         onLive = { showGisooStudio = false; showLiveConversation = true },
                         onWallet = { showGisooStudio = false; showWallet = true },
@@ -2555,6 +2556,12 @@ fun NaeemApp(
                             store.saveModelFor("audio_sts", selectedVoiceChangerModel)
                             showGisooStudio = false
                             showVoiceChanger = true
+                        },
+                        onUseVideoModel = { selectedVideoModel ->
+                            selectedProfessionalVideoModel = "gisoo:$selectedVideoModel"
+                            showGisooStudio = false
+                            showProfessionalVideo = true
+                            providerTestStatus = "مدل ویدیوی گیسو انتخاب شد: $selectedVideoModel"
                         },
                         onUseAppModel = { selectedAppModel ->
                             model = selectedAppModel
@@ -2878,7 +2885,7 @@ fun NaeemApp(
             Dialog(onDismissRequest = { showProfessionalVideo = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
                 Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF050B16)) {
                     ModuleScreenBackdrop("music") {
-                        ProfessionalVideoDashboard(onClose = { showProfessionalVideo = false }, gatewayUrl = BuildConfig.CHAT_GATEWAY_URL, accessToken = chatAccessToken, freeOnly = false)
+                        ProfessionalVideoDashboard(onClose = { showProfessionalVideo = false }, gatewayUrl = BuildConfig.CHAT_GATEWAY_URL, accessToken = chatAccessToken, freeOnly = false, initialModelId = selectedProfessionalVideoModel)
                     }
                 }
             }
