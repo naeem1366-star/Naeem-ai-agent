@@ -2307,7 +2307,7 @@ Deno.serve(async (request: Request) => {
       });
       if (!callableResponse.ok) throw new Error("Experiential_models_http_" + callableResponse.status);
       const callableJson: any = await callableResponse.json();
-      const callableIds = (Array.isArray(callableJson?.data) ? callableJson.data : [])
+      const callableIds: string[] = (Array.isArray(callableJson?.data) ? callableJson.data : [])
         .map((item: any) => String(item?.id || "").trim())
         .filter((id: string) => id.toLowerCase().endsWith(":free"));
 
@@ -2338,7 +2338,7 @@ Deno.serve(async (request: Request) => {
         }
       }
 
-      const models = callableIds
+      const models: Array<{ id: string; index: number }> = callableIds
         .filter((id: string) => !requiresVision || visionSlugs.has(id.replace(/:free$/i, "")))
         .map((id: string, index: number) => ({ id, index }));
       const rank = (id: string) => {
