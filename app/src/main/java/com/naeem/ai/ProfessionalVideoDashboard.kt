@@ -121,7 +121,7 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
                         models.isNotEmpty() && freeOnly -> "فقط مدل‌های رایگان قابل‌فراخوانی Experiential نمایش داده می‌شوند؛ با پایان سهمیه، ساخت متوقف می‌شود."
                         models.isNotEmpty() -> "مدل‌های حرفه‌ای پولی گیسو؛ قیمت هر مدل پیش از شروع نمایش داده می‌شود."
                         freeOnly -> "در حال حاضر هیچ مدل ویدیوساز رایگان و قابل‌فراخوانی در حساب Experiential پیدا نشد. هیچ مدل پولی جایگزین نمی‌شود."
-                        else -> "مدل حرفه‌ای پولی NetArz در دسترس نیست؛ فهرست را دوباره بررسی کن."
+                        else -> "مدل حرفه‌ای پولی گیسو در دسترس نیست؛ فهرست را دوباره بررسی کن."
                     }
                 }
                 .onFailure { error = it.message ?: "دریافت فهرست مدل‌ها ناموفق بود." }
@@ -252,7 +252,7 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
             }
             if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (models.isEmpty() && !loading) {
-                Text(if (freeOnly) "فعلاً مدل ویدیوساز رایگان قابل‌استفاده‌ای برای حساب پیدا نشد. مدل‌های حرفه‌ای پولی در بخش جداگانه باقی می‌مانند." else "مدل حرفه‌ای پولی NetArz دریافت نشد؛ اتصال را بررسی و دوباره تلاش کن.", color = muted)
+                Text(if (freeOnly) "فعلاً مدل ویدیوساز رایگان قابل‌استفاده‌ای برای حساب پیدا نشد. مدل‌های حرفه‌ای پولی در بخش جداگانه باقی می‌مانند." else "مدل حرفه‌ای پولی گیسو دریافت نشد؛ اتصال را بررسی و دوباره تلاش کن.", color = muted)
             } else if (models.isNotEmpty()) {
                 OutlinedButton(
                     onClick = { showModelPicker = true },
@@ -409,12 +409,12 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
                                 Text(
                                     buildList {
                                         if (item.id.endsWith(":free")) add("رایگان • Experiential")
-                                        else if (item.id.startsWith("netarz:")) add("پشتیبان پولی • NetArz")
+                                        else if (item.id.startsWith("gisoo:")) add("پشتیبان پولی • NetArz")
                                         if (item.imageInput) add("ورودی تصویر")
                                         if (item.videoInput) add("ورودی ویدیو")
                                         if (item.audio) add("همراه صدا")
                                         if (item.seconds.isNotEmpty()) add(item.seconds.joinToString("، ") + " ثانیه")
-                                        if (item.id.startsWith("netarz:") && item.pricePerSecond > 0) add(String.format(java.util.Locale.US, "%.4f دلار/ثانیه", item.pricePerSecond))
+                                        if (item.id.startsWith("gisoo:") && item.pricePerSecond > 0) add(String.format(java.util.Locale.US, "%.4f دلار/ثانیه", item.pricePerSecond))
                                     }.joinToString(" • ").ifBlank { "ساخت ویدیو از متن" },
                                     color = if (item.id.endsWith(":free")) Color(0xFFBCE4C5) else Color(0xFFB7C7D9),
                                     style = MaterialTheme.typography.labelSmall
@@ -438,7 +438,7 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
                     "این مدل از سهمیه رایگان Experiential استفاده می‌کند. اگر سهمیه تمام شود، درخواست متوقف می‌شود و به مدل پولی منتقل نخواهد شد."
                 } else {
                     val estimate = model.pricePerSecond * seconds
-                    if (estimate > 0) "برآورد اولیه هزینه: حدود ${String.format(java.util.Locale.US, "%.4f", estimate)} دلار؛ این مدل پولی NetArz است."
+                    if (estimate > 0) "برآورد اولیه هزینه: حدود ${String.format(java.util.Locale.US, "%.4f", estimate)} دلار؛ این مدل پولی گیسو است."
                     else "قیمت این مدل مشخص نیست؛ برای جلوگیری از هزینه نامعلوم، امکان شروع تولید غیرفعال است."
                 }
                 Text("مدل: ${model.name}\nمدت: $seconds ثانیه\nاندازه: $size\n\n$charge")
