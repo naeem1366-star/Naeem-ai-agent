@@ -811,6 +811,12 @@ fun NaeemApp(
         mutableStateOf(context.getSharedPreferences("ema_provider_preferences", Context.MODE_PRIVATE).getString("chat_provider", "auto") ?: "auto")
     }
     var showChatProviderMenu by remember { mutableStateOf(false) }
+    var showExperientialModelsDialog by remember { mutableStateOf(false) }
+    var experientialModels by remember { mutableStateOf<List<ChatModelOption>>(emptyList()) }
+    var loadingExperientialModels by remember { mutableStateOf(false) }
+    var experientialModelsError by remember { mutableStateOf("") }
+    var experientialModelSearch by remember { mutableStateOf("") }
+    var selectedModelInfo by remember { mutableStateOf<ChatModelOption?>(null) }
     var availableModels by remember { mutableStateOf<List<String>>(emptyList()) }
     var selectedModelType by remember { mutableStateOf("chat") }
     var testingProvider by remember { mutableStateOf(false) }
@@ -1811,15 +1817,18 @@ fun NaeemApp(
                                     modifier = Modifier.height(34.dp)
                                 ) {
                                     Text(
-                                        when (selectedChatProvider) {
-                                            "experiential_luna" -> "Luna 6"
-                                            "experiential_deepseek" -> "DeepSeek · رایگان"
-                                            "groq" -> "Groq"
-                                            "gemini" -> "Gemini · نیازمند اعتبار"
-                                            "zai" -> "Z.ai · نیازمند اعتبار"
-                                            "netarz" -> "NetArz · پولی"
-                                            "gapgpt" -> "GapGPT · پولی"
-                                            else -> "خودکار · رایگان"
+                                        when {
+                                            selectedChatProvider == "experiential_luna" -> "Luna 6"
+                                            selectedChatProvider == "experiential_deepseek" -> "DeepSeek"
+                                            selectedChatProvider == "groq" -> "ایما"
+                                            selectedChatProvider.startsWith("experiential_model:") ->
+                                                experientialModels.firstOrNull { it.id == selectedChatProvider.substringAfter("experiential_model:") }?.name
+                                                    ?: selectedChatProvider.substringAfter("experiential_model:").take(22)
+                                            selectedChatProvider == "gemini" -> "Gemini · نیازمند اعتبار"
+                                            selectedChatProvider == "zai" -> "Z.ai · نیازمند اعتبار"
+                                            selectedChatProvider == "netarz" -> "NetArz · پولی"
+                                            selectedChatProvider == "gapgpt" -> "GapGPT · پولی"
+                                            else -> "خودکار"
                                         },
                                         color = Color.White,
                                         style = MaterialTheme.typography.labelMedium
@@ -1832,10 +1841,10 @@ fun NaeemApp(
                                     containerColor = Panel
                                 ) {
                                     val providerChoices = listOf(
-                                        "auto" to "خودکار · مسیرهای رایگان",
-                                        "experiential_luna" to "Luna 6 · Experiential رایگان",
-                                        "experiential_deepseek" to "DeepSeek · Experiential رایگان",
-                                        "groq" to "Groq · رایگان",
+                                        "auto" to "خودکار · پیشنهاد EMA",
+                                        "experiential_luna" to "Luna 6 · Experiential",
+                                        "experiential_deepseek" to "DeepSeek V4.1 Flash · Experiential",
+                                        "groq" to "ایما · موتور داخلی (زیرساخت Groq)",
                                         "gemini" to "Gemini · نیازمند تعرفه/اعتبار",
                                         "zai" to "Z.ai · نیازمند تعرفه/اعتبار",
                                         "netarz" to "NetArz · پولی، نیازمند کیف پول",
@@ -1852,6 +1861,31 @@ fun NaeemApp(
                                             }
                                         )
                                     }
+                                    Divider(color = Muted.copy(alpha = 0.25f))
+                                    DropdownMenuItem(
+                                        text = { Text("فهرست کامل مدل‌های Experiential…", color = Gold) },
+                                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = Gold) },
+                                        onClick = {
+                                            showChatProviderMenu = false
+                                            showExperientialModelsDialog = true
+                                            if (experientialModels.isEmpty() && !loadingExperientialModels) {
+                                                scope.launch {
+                                                    loadingExperientialModels = true
+                                                    experientialModelsError = ""
+                                                    try {
+                                                        experientialModels = client.fetchExperientialModels(
+                                                            BuildConfig.CHAT_GATEWAY_URL,
+                                                            chatAccessTokenProvider()
+                                                        )
+                                                    } catch (failure: Exception) {
+                                                        experientialModelsError = failure.message ?: "دریافت فهرست مدل‌ها ناموفق بود."
+                                                    } finally {
+                                                        loadingExperientialModels = false
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    )
                                 }
                             }
                             Spacer(Modifier.weight(1f))
