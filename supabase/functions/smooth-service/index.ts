@@ -847,6 +847,59 @@ Deno.serve(async (request: Request) => {
       if (!prompt || prompt.length > 4000 || requestedModel.length > 120) {
         return reply({ error: { code: "INVALID_IMAGE_REQUEST", message: "توضیح تصویر خالی یا بیش از حد طولانی است." } }, 400);
       }
+      if (requestedModel.startsWith("gisoo:")) {
+        const gisooModel = requestedModel.substring("gisoo:".length);
+        let access: any = null;
+        try {
+          const catalog = await fetchGisooCatalog("image");
+          const item = (catalog.data || []).find((entry: any) => entry.id === gisooModel);
+          if (!item) return reply({ error: { code: "GISOO_IMAGE_MODEL_NOT_ALLOWED", message: "مدل تصویر در فهرست مجاز کلید گیسو نیست." } }, 403);
+          const pricing = item.pricing || {};
+          const nestedPrice = (value: any): number => {
+            if (typeof value === "number") return value;
+            if (value && typeof value === "object") return Object.values(value).map(nestedPrice).find((n) => n > 0) || 0;
+            return 0;
+          };
+          const perImage = nestedPrice(pricing.per_image || pricing.image_per_image);
+          const perRequest = Number(pricing.per_request || 0);
+          const outputRate = Number(pricing.output_per_million || pricing.image_output_per_million || 0);
+          const estimateUsd = perImage > 0 ? perImage : perRequest > 0 ? perRequest : outputRate > 0 ? outputRate * 1200 / 1_000_000 : 0;
+          if (!(estimateUsd > 0)) return reply({ error: { code: "GISOO_IMAGE_PRICE_MISSING", message: "قیمت مدل تصویر از گیسو دریافت نشد؛ برای جلوگیری از هزینه ناخواسته اجرا متوقف شد." } }, 503);
+          access = await getGisooMediaAccess("gisoo_image", gisooModel, estimateUsd);
+          const upstream = await fetch(gisooBase + "/images/generations", {
+            method: "POST",
+            headers: { Authorization: "Bearer " + gisooKey, "Content-Type": "application/json", Accept: "application/json" },
+            body: JSON.stringify({ model: gisooModel, prompt, n: 1, size: String(body?.size || "1024x1024"), quality: String(body?.quality || "medium"), output_format: "png" }),
+            signal: AbortSignal.timeout(180000),
+          });
+          const raw = await upstream.text();
+          if (!upstream.ok) {
+            if (access.reservationId) await serviceFetch("rpc/ema_release_credits", {
+              method: "POST", body: JSON.stringify({ p_reservation_id: access.reservationId, p_reason: "gisoo_image_http_" + upstream.status }),
+            }).catch(() => null);
+            access.reservationId = null;
+            return reply({ error: { code: "GISOO_IMAGE_FAILED", message: "ساخت تصویر با گیسو ناموفق بود؛ مدل و اعتبار حساب را بررسی کن.", upstream_status: upstream.status } }, upstream.status === 402 ? 402 : 502);
+          }
+          const result = JSON.parse(raw);
+          const usage = result?.usage || {};
+          const reportedUsd = Number(result?.usd || usage?.cost_usd || result?.cost_usd || 0);
+          const actualUsd = reportedUsd > 0 ? reportedUsd : estimateUsd;
+          await settleGisooReservation(access, "gisoo_image", gisooModel, actualUsd,
+            Number(usage?.input_tokens || 0), Number(usage?.output_tokens || 0), { prompt_chars: prompt.length });
+          console.log("EMA Gisoo image generated", { user_id: userId, model: gisooModel, provider: "Gisoo", cost_usd: actualUsd });
+          return reply({ ...result, ema_provider: { name: "Gisoo", model: gisooModel }, ema_billing: { provider_cost_usd: actualUsd, charged_by_ema_wallet: !access.superAdmin } });
+        } catch (error) {
+          if (access?.reservationId) await serviceFetch("rpc/ema_release_credits", {
+            method: "POST", body: JSON.stringify({ p_reservation_id: access.reservationId, p_reason: "gisoo_image_failed" }),
+          }).catch(() => null);
+          const code = error instanceof Error ? error.message : "GISOO_IMAGE_FAILED";
+          const status = code === "PAID_ACCESS_REQUIRED" || code === "INSUFFICIENT_AI_CREDIT" ? 402 :
+            code === "ACCOUNT_NOT_ACTIVE" ? 403 : 503;
+          return reply({ error: { code, message: code === "PAID_ACCESS_REQUIRED" ? "برای ساخت تصویر ابتدا کیف پول EMA را شارژ کن." :
+            code === "INSUFFICIENT_AI_CREDIT" ? "اعتبار کیف پول برای ساخت تصویر کافی نیست." :
+            "ساخت تصویر با گیسو ناموفق بود؛ قیمت و دسترسی مدل را بررسی کن." } }, status);
+        }
+      }
       if (!requestedModel.startsWith("netarz:")) {
         try {
           const freeModels = await getExperientialFreeMediaModels("image");
@@ -1798,6 +1851,58 @@ Deno.serve(async (request: Request) => {
       if (!model || model.length > 180 || !prompt || prompt.length > 4000) {
         return reply({ error: { code: "INVALID_MUSIC_REQUEST", message: "مدل یا توضیح موسیقی معتبر نیست." } }, 400);
       }
+      if (model.startsWith("gisoo:")) {
+        const gisooModel = model.substring("gisoo:".length);
+        let access: any = null;
+        try {
+          const catalog = await fetchGisooCatalog("music");
+          const item = (catalog.data || []).find((entry: any) => entry.id === gisooModel);
+          if (!item) return reply({ error: { code: "GISOO_MUSIC_MODEL_NOT_ALLOWED", message: "مدل موسیقی در فهرست مجاز کلید گیسو نیست." } }, 403);
+          const pricing = item.pricing || {};
+          const seconds = Number(body?.seconds || 0);
+          const perRequest = Number(pricing.per_request || 0);
+          const perMinute = Number(pricing.per_minute || 0);
+          const perSecond = Number(pricing.per_second || 0);
+          const estimateUsd = perRequest + (perMinute > 0 && seconds > 0 ? perMinute * seconds / 60 : 0) +
+            (perSecond > 0 && seconds > 0 ? perSecond * seconds : 0);
+          if (!(estimateUsd > 0)) return reply({ error: { code: "GISOO_MUSIC_PRICE_MISSING", message: "قیمت مدل موسیقی از گیسو دریافت نشد؛ اجرا متوقف شد." } }, 503);
+          access = await getGisooMediaAccess("gisoo_music", gisooModel, estimateUsd);
+          const payload: Record<string, unknown> = { model: gisooModel, prompt };
+          if (body?.seconds != null) payload.seconds = body.seconds;
+          if (body?.temperature != null) payload.temperature = body.temperature;
+          if (body?.seed != null) payload.seed = body.seed;
+          const upstream = await fetch(gisooBase + "/audio/music", {
+            method: "POST",
+            headers: { Authorization: "Bearer " + gisooKey, "Content-Type": "application/json", Accept: "application/json" },
+            body: JSON.stringify(payload), signal: AbortSignal.timeout(240000),
+          });
+          const raw = await upstream.text();
+          if (!upstream.ok) {
+            if (access.reservationId) await serviceFetch("rpc/ema_release_credits", {
+              method: "POST", body: JSON.stringify({ p_reservation_id: access.reservationId, p_reason: "gisoo_music_http_" + upstream.status }),
+            }).catch(() => null);
+            access.reservationId = null;
+            return reply({ error: { code: "GISOO_MUSIC_FAILED", message: "ساخت موسیقی با گیسو ناموفق بود.", upstream_status: upstream.status } }, upstream.status === 402 ? 402 : 502);
+          }
+          const result = JSON.parse(raw);
+          const reportedUsd = Number(result?.usd || result?.usage?.cost_usd || 0);
+          const actualUsd = reportedUsd > 0 ? reportedUsd : estimateUsd;
+          await settleGisooReservation(access, "gisoo_music", gisooModel, actualUsd, 0, 0, { request_id: result?.id || null, seconds });
+          console.log("EMA Gisoo music completed", { user_id: userId, model: gisooModel, cost_usd: actualUsd });
+          return reply({ ...result, ema_provider: { name: "Gisoo", model: gisooModel }, ema_billing: { provider_cost_usd: actualUsd, charged_by_ema_wallet: !access.superAdmin } });
+        } catch (error) {
+          if (access?.reservationId) await serviceFetch("rpc/ema_release_credits", {
+            method: "POST", body: JSON.stringify({ p_reservation_id: access.reservationId, p_reason: "gisoo_music_failed" }),
+          }).catch(() => null);
+          const code = error instanceof Error ? error.message : "GISOO_MUSIC_FAILED";
+          const status = code === "PAID_ACCESS_REQUIRED" || code === "INSUFFICIENT_AI_CREDIT" ? 402 :
+            code === "ACCOUNT_NOT_ACTIVE" ? 403 : 503;
+          return reply({ error: { code, message: code === "PAID_ACCESS_REQUIRED" ? "برای ساخت موسیقی ابتدا کیف پول EMA را شارژ کن." :
+            code === "INSUFFICIENT_AI_CREDIT" ? "اعتبار کیف پول برای ساخت موسیقی کافی نیست." :
+            "ساخت موسیقی با گیسو ناموفق بود؛ قیمت و دسترسی مدل را بررسی کن." } }, status);
+        }
+      }
+
       let reservationId: string | null = null;
       try {
         const catalog = await getMediaCatalog("music");
