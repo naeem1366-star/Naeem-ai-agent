@@ -3253,14 +3253,27 @@ Deno.serve(async (request: Request) => {
       console.error("All EMA chat providers failed", { reason: lastFailure, modality: containsImage ? "vision" : "text" });
       const authFailure = /_http_(401|403)$/.test(lastFailure);
       const manualSelection = requestedProvider !== "auto";
+      const experientialUnavailable = requestedProvider.startsWith("experiential_") && /Experiential.*_http_503|Experiential_models_http_503/.test(lastFailure);
+      const experientialRateLimited = requestedProvider.startsWith("experiential_") && /_http_429/.test(lastFailure);
+      const experientialNoCallableModel = lastFailure.includes("Experiential_no_callable_free_only_model");
       const publicMessage = containsImage
         ? "در حال حاضر مدل سازگار و رایگان برای تحلیل تصویر در دسترس نیست؛ هیچ هزینه‌ای از کیف پول ایما کسر نشده است."
-        : manualSelection
-          ? "موتور انتخاب‌شده پاسخ نداد یا مدل رایگان آن در فهرست حساب در دسترس نیست؛ موتور دیگری را دستی انتخاب و دوباره آزمایش کن. هیچ موتور جایگزینی خودکار استفاده نشد."
-          : authFailure
-            ? "کلید دسترسی یکی از موتورهای هوش مصنوعی معتبر نیست یا مجوز لازم را ندارد؛ تنظیم کلید در سرور باید اصلاح شود."
-            : "موتورهای هوش مصنوعی ایما موقتاً پاسخگو نیستند؛ لطفاً کمی بعد دوباره تلاش کن.";
-      const publicCode = containsImage ? "VISION_MODEL_NOT_AVAILABLE" : authFailure ? "CHAT_PROVIDER_AUTH_FAILED" : "CHAT_PROVIDERS_UNAVAILABLE";
+        : experientialUnavailable
+          ? "سرویس Experiential برای مدل انتخاب‌شده فعلاً خطای 503 می‌دهد؛ این خطا از سمت ارائه‌دهنده است، نه از انتخاب منو. کمی بعد دوباره امتحان کن."
+          : experientialRateLimited
+            ? "سهمیه درخواست مدل انتخاب‌شده در Experiential موقتاً به سقف رسیده است؛ کمی بعد دوباره امتحان کن."
+            : experientialNoCallableModel
+              ? "این مدل در فهرست قابل‌فراخوانی و رایگان حساب Experiential فعلاً موجود نیست؛ مدل دیگری را انتخاب کن. هیچ هزینه‌ای از کیف پول EMA کسر نشده است."
+              : manualSelection
+                ? "موتور انتخاب‌شده پاسخ نداد یا مدل رایگان آن در فهرست حساب در دسترس نیست؛ موتور دیگری را دستی انتخاب و دوباره آزمایش کن. هیچ موتور جایگزینی خودکار استفاده نشد."
+                : authFailure
+                  ? "کلید دسترسی یکی از موتورهای هوش مصنوعی معتبر نیست یا مجوز لازم را ندارد؛ تنظیم کلید در سرور باید اصلاح شود."
+                  : "موتورهای هوش مصنوعی ایما موقتاً پاسخگو نیستند؛ لطفاً کمی بعد دوباره تلاش کن.";
+      const publicCode = containsImage ? "VISION_MODEL_NOT_AVAILABLE"
+        : experientialUnavailable ? "EXPERIENTIAL_PROVIDER_UNAVAILABLE"
+        : experientialRateLimited ? "EXPERIENTIAL_RATE_LIMITED"
+        : experientialNoCallableModel ? "EXPERIENTIAL_MODEL_NOT_CALLABLE"
+        : authFailure ? "CHAT_PROVIDER_AUTH_FAILED" : "CHAT_PROVIDERS_UNAVAILABLE";
       return reply({ error: { code: publicCode, message: publicMessage } }, 503);
     }
     console.log("EMA free chat completed", { provider: usedProvider, model: usedModel, user_id: userId });
