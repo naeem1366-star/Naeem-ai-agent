@@ -84,7 +84,8 @@ fun GisooStudioDashboard(
     onMusic: () -> Unit,
     onLive: () -> Unit,
     onWallet: () -> Unit,
-    onUseChatModel: (String) -> Unit = {}
+    onUseChatModel: (String) -> Unit = {},
+    onUseTtsModel: (String) -> Unit = {}
 ) {
     val scope = rememberCoroutineScope()
     val client = remember(gatewayUrl, accessToken) { GisooCatalogClient(gatewayUrl, accessToken) }
@@ -223,6 +224,17 @@ fun GisooStudioDashboard(
                         } else {
                             if (isEnglish) "Use this chat model" else "استفاده از این مدل در گفت‌وگو"
                         }, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+            if (selectedType == "audio_tts" && selectedModel.isNotBlank()) {
+                item {
+                    Button(
+                        onClick = { onUseTtsModel(selectedModel) },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8DE6C3), contentColor = Color(0xFF09221D))
+                    ) {
+                        Text(if (isEnglish) "Use this voice model" else "انتخاب این مدل برای تبدیل متن به صدا", fontWeight = FontWeight.Bold)
                     }
                 }
             }
