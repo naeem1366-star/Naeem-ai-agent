@@ -53,7 +53,7 @@ Deno.serve(async (request: Request) => {
   const userId = identity.id as string;
 
     const gisooBase = (Deno.env.get("GISOO_BASE_URL") || "https://gisoo.pro/api/v1").replace(/\/+$/, "");
-    const gisooKey = Deno.env.get("GISOO_API_KEY") || "";
+    const gisooKey = Deno.env.get("GISOO_LIVE_API_KEY") || Deno.env.get("GISOO_API_KEY") || "";
     const gisooBaseUrl = (() => { try { return new URL(gisooBase); } catch { return null; } })();
     const gisooBaseAllowed = !!gisooBaseUrl && gisooBaseUrl.protocol === "https:" &&
       ["gisoo.pro", "ir.gisoo.pro"].includes(gisooBaseUrl.hostname.toLowerCase());
@@ -558,7 +558,7 @@ Deno.serve(async (request: Request) => {
           message: "گفت‌وگوی زندهٔ گیسو سرویس پولی است. برای جلوگیری از هزینهٔ ناخواسته، تا زمان تعیین تعرفه و فعال‌شدن رزرو اعتبار کیف پول، این قابلیت برای حساب‌های عادی فعال نیست."
         } }, 503);
       }
-      const gisooKey = Deno.env.get("GISOO_API_KEY") || "";
+      const gisooKey = Deno.env.get("GISOO_LIVE_API_KEY") || Deno.env.get("GISOO_API_KEY") || "";
       if (!gisooKey) return reply({ error: { code: "LIVE_NOT_CONFIGURED", message: "اتصال Realtime گیسو روی سرور EMA تنظیم نشده است." } }, 503);
       const rows = superAdmin ? [] : await serviceFetch("ema_live_daily_usage?select=sessions_used,usage_date&user_id=eq." + userId + "&limit=1");
       const used = Number(rows?.[0]?.sessions_used || 0);
@@ -590,7 +590,7 @@ Deno.serve(async (request: Request) => {
       if ((request.headers.get("upgrade") || "").toLowerCase() !== "websocket") {
         return reply({ error: { code: "LIVE_WEBSOCKET_REQUIRED", message: "برای مکالمه زنده باید اتصال WebSocket برقرار شود." } }, 426);
       }
-      const gisooKey = Deno.env.get("GISOO_API_KEY") || "";
+      const gisooKey = Deno.env.get("GISOO_LIVE_API_KEY") || Deno.env.get("GISOO_API_KEY") || "";
       if (!gisooKey) return reply({ error: { code: "LIVE_NOT_CONFIGURED", message: "کلید گیسو روی سرور EMA تنظیم نشده است." } }, 503);
 
       let quotaClaimed = false;
@@ -1093,7 +1093,7 @@ Deno.serve(async (request: Request) => {
       }
 
       // Dedicated Gisoo credentials only. Never borrow or forward a NetArz key.
-      const gisooTtsKey = Deno.env.get("GISOO_API_KEY") || "";
+      const gisooTtsKey = Deno.env.get("GISOO_LIVE_API_KEY") || Deno.env.get("GISOO_API_KEY") || "";
       const requestedTtsModel = String(body?.model || "").trim();
       if (!gisooTtsKey || !gisooBaseAllowed) {
         return reply({ error: { code: "GISOO_TTS_NOT_CONFIGURED", message: "کلید اختصاصی گیسو روی سرور EMA تنظیم نشده است." } }, 503);
@@ -2809,7 +2809,7 @@ Deno.serve(async (request: Request) => {
       if (!requestedModel || !/^[a-zA-Z0-9._:/-]{1,180}$/.test(requestedModel)) {
         return reply({ error: { code: "GISOO_MODEL_REQUIRED", message: "ابتدا یک مدل چت از فهرست گیسو انتخاب کن." } }, 400);
       }
-      const gisooApiKey = Deno.env.get("GISOO_API_KEY") || "";
+      const gisooApiKey = Deno.env.get("GISOO_LIVE_API_KEY") || Deno.env.get("GISOO_API_KEY") || "";
       if (!gisooApiKey || !gisooBaseAllowed) {
         return reply({ error: { code: "GISOO_NOT_CONFIGURED", message: "کلید اختصاصی گیسو روی سرور EMA تنظیم نشده است." } }, 503);
       }
