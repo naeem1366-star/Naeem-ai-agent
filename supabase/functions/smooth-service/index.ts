@@ -857,7 +857,7 @@ Deno.serve(async (request: Request) => {
           const pricing = item.pricing || {};
           const nestedPrice = (value: any): number => {
             if (typeof value === "number") return value;
-            if (value && typeof value === "object") return Object.values(value).map(nestedPrice).find((n) => n > 0) || 0;
+            if (value && typeof value === "object") return Math.max(0, ...Object.values(value).map(nestedPrice));
             return 0;
           };
           const perImage = nestedPrice(pricing.per_image || pricing.image_per_image);
@@ -1927,8 +1927,8 @@ Deno.serve(async (request: Request) => {
           const perRequest = Number(pricing.per_request || 0);
           const perMinute = Number(pricing.per_minute || 0);
           const perSecond = Number(pricing.per_second || 0);
-          const estimateUsd = perRequest + (perMinute > 0 && seconds > 0 ? perMinute * seconds / 60 : 0) +
-            (perSecond > 0 && seconds > 0 ? perSecond * seconds : 0);
+          const estimateUsd = perSecond > 0 && seconds > 0 ? perSecond * seconds :
+            perMinute > 0 && seconds > 0 ? perMinute * seconds / 60 : perRequest;
           if (!(estimateUsd > 0)) return reply({ error: { code: "GISOO_MUSIC_PRICE_MISSING", message: "قیمت مدل موسیقی از گیسو دریافت نشد؛ اجرا متوقف شد." } }, 503);
           access = await getGisooMediaAccess("gisoo_music", gisooModel, estimateUsd);
           const payload: Record<string, unknown> = { model: gisooModel, prompt };
@@ -2087,7 +2087,8 @@ Deno.serve(async (request: Request) => {
           const perSecond = Number(pricing.per_second || 0);
           const perMinute = Number(pricing.per_minute || 0);
           const perRequest = Number(pricing.per_request || 0);
-          const estimateUsd = (perSecond * seconds + perMinute * seconds / 60 + perRequest) * multiplier;
+          const estimateUsd = (perSecond > 0 ? perSecond * seconds :
+            perMinute > 0 ? perMinute * seconds / 60 : perRequest) * multiplier;
           if (!(estimateUsd > 0)) return reply({ error: { code: "GISOO_VIDEO_PRICE_MISSING", message: "قیمت مدل ویدیو از گیسو دریافت نشد؛ تولید متوقف شد." } }, 503);
           access = await getGisooMediaAccess("gisoo_video", gisooModel, estimateUsd);
           const payload: Record<string, unknown> = { model: gisooModel, prompt, seconds: String(seconds), size };
