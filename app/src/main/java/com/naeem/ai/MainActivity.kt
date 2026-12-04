@@ -1660,6 +1660,9 @@ fun NaeemApp(
                         NavigationDrawerItem(label = { Text(appText("فضاهای من و ابزارها", isEnglish)) }, selected = false,
                             icon = { Icon(Icons.Default.Apps, contentDescription = null) },
                             onClick = { scope.launch { drawerState.close(); showHub = true } })
+                        NavigationDrawerItem(label = { Text(appText("گفتگوی صوتی زنده", isEnglish)) }, selected = false,
+                            icon = { Icon(Icons.Default.GraphicEq, contentDescription = null, tint = Color(0xFF73E6BD)) },
+                            onClick = { scope.launch { drawerState.close(); showLiveConversation = true } })
                         NavigationDrawerItem(label = { Text(appText("شبکه اجتماعی ایما", isEnglish)) }, selected = false,
                             icon = { Icon(Icons.Default.Groups, contentDescription = null) },
                             onClick = { scope.launch { drawerState.close(); showEmaSocial = true } })
