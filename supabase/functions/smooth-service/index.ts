@@ -481,6 +481,65 @@ Deno.serve(async (request: Request) => {
       });
     }
 
+    if (route === "/v1/live/gemini/token" && request.method === "POST") {
+      const geminiKey = Deno.env.get("GEMINI_API_KEY") || "";
+      if (!geminiKey) return reply({ error: {
+        code: "GEMINI_LIVE_NOT_CONFIGURED",
+        message: "کلید Gemini روی سرور EMA تنظیم نشده است."
+      } }, 503);
+
+      const model = Deno.env.get("GEMINI_LIVE_MODEL") || "gemini-3.8-live";
+      const now = Date.now();
+      const tokenRequest = {
+        uses: 1,
+        expireTime: new Date(now + 20 * 60 * 1000).toISOString(),
+        newSessionExpireTime: new Date(now + 60 * 1000).toISOString(),
+        liveConnectConstraints: {
+          model: "models/" + model,
+          config: {
+            responseModalities: ["AUDIO"],
+            inputAudioTranscription: {},
+            outputAudioTranscription: {},
+            sessionResumption: {}
+          }
+        }
+      };
+      const tokenResponse = await fetch("https://generativelanguage.googleapis.com/v1beta/auth_tokens", {
+        method: "POST",
+        headers: { "x-goog-api-key": geminiKey, "Content-Type": "application/json" },
+        body: JSON.stringify(tokenRequest),
+        signal: AbortSignal.timeout(15000)
+      }).catch((error) => {
+        console.error("EMA Gemini Live token request failed", error instanceof Error ? error.message : "network error");
+        return null;
+      });
+      if (!tokenResponse?.ok) {
+        const detail = tokenResponse ? await tokenResponse.text().catch(() => "") : "";
+        console.warn("EMA Gemini Live token rejected", tokenResponse?.status || 0, detail.slice(0, 400));
+        return reply({ error: {
+          code: "GEMINI_LIVE_TOKEN_FAILED",
+          message: "گوگل توکن موقت Gemini Live را صادر نکرد؛ وضعیت کلید، دسترسی Live API و مدل را بررسی کن.",
+          upstream_status: tokenResponse?.status || 0
+        } }, 502);
+      }
+      const tokenData = await tokenResponse.json().catch(() => ({}));
+      if (typeof tokenData?.name !== "string" || !tokenData.name.startsWith("auth_tokens/")) {
+        console.error("EMA Gemini Live token response missing token name");
+        return reply({ error: {
+          code: "GEMINI_LIVE_TOKEN_INVALID",
+          message: "پاسخ احراز هویت Gemini معتبر نبود."
+        } }, 502);
+      }
+      return reply({
+        provider: "gemini",
+        token: tokenData.name,
+        model,
+        session_limit_seconds: 600,
+        sessions_remaining_today: 999,
+        unlimited: false
+      });
+    }
+
     if (route === "/v1/live/token" && request.method === "POST") {
       const superAdmin = await isSuperAdmin();
       // Paid Gisoo remains fail-closed for ordinary users until a tariff and
