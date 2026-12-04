@@ -6,7 +6,7 @@ values (
   'ema-media-references',
   false,
   52428800,
-  array['video/mp4', 'video/quicktime']::text[]
+  array['video/mp4', 'video/quicktime', 'audio/mpeg', 'audio/mp3', 'audio/wav', 'audio/x-wav', 'image/jpeg', 'image/png', 'image/webp']::text[]
 )
 on conflict (id) do update
 set
