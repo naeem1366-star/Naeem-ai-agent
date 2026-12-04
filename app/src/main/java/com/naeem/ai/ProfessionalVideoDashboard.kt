@@ -1,6 +1,8 @@
 package com.naeem.ai
 
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.util.Base64
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -30,6 +32,32 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
+
+private suspend fun encodeVideoStartFrame(context: android.content.Context, uri: Uri): String = withContext(Dispatchers.IO) {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+        ?: throw IllegalStateException("خواندن تصویر آغازین ناموفق بود.")
+    require(bounds.outWidth > 0 && bounds.outHeight > 0) { "فایل تصویر معتبر نیست." }
+    var sample = 1
+    while (bounds.outWidth / sample > 1600 || bounds.outHeight / sample > 1600) sample *= 2
+    val options = BitmapFactory.Options().apply { inSampleSize = sample }
+    val bitmap = context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+        ?: throw IllegalStateException("آماده‌سازی تصویر آغازین ناموفق بود.")
+    val scale = minOf(1f, 1600f / maxOf(bitmap.width, bitmap.height).toFloat())
+    val resized = if (scale < 1f) Bitmap.createScaledBitmap(bitmap, (bitmap.width * scale).toInt().coerceAtLeast(1), (bitmap.height * scale).toInt().coerceAtLeast(1), true) else bitmap
+    val output = ByteArrayOutputStream()
+    var quality = 84
+    do {
+        output.reset()
+        check(resized.compress(Bitmap.CompressFormat.JPEG, quality, output)) { "فشرده‌سازی تصویر آغازین ناموفق بود." }
+        quality -= 6
+    } while (output.size() > 3_000_000 && quality >= 60)
+    require(output.size() <= 3_000_000) { "حجم تصویر آغازین پس از فشرده‌سازی هنوز زیاد است." }
+    if (resized !== bitmap) bitmap.recycle()
+    resized.recycle()
+    Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP)
+}
 
 @Composable
 fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessToken: String, initialPrompt: String = "", freeOnly: Boolean = false) {
@@ -95,7 +123,7 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
             imageData = null
             error = ""
             scope.launch {
-                runCatching { NetArzApiClient.imageAsBase64(context, uri) }
+                runCatching { encodeVideoStartFrame(context, uri) }
                     .onSuccess { imageData = it; error = "" }
                     .onFailure { imageData = null; error = it.message ?: "خواندن تصویر ناموفق بود." }
             }
