@@ -81,14 +81,14 @@ Deno.serve(async (request: Request) => {
     return data;
   };
 
-  // Upload a private reference video for Gisoo Seedance. Only the authenticated owner
-  // can initiate the upload; the service role never leaves this Edge Function.
+  // Issue a short-lived signed upload URL. The media bytes go directly from the
+  // Android client to Storage, avoiding large request bodies through this Edge Function.
   if (route === "/v1/media/reference-upload" && request.method === "POST") {
     try {
-      const form = await request.formData();
-      const file = form.get("file");
-      if (!(file instanceof File)) return reply({ error: { code: "REFERENCE_FILE_REQUIRED", message: "فایل مرجع انتخاب نشده است." } }, 400);
-      const contentType = String(file.type || "").toLowerCase();
+      const body = await jsonBody(request);
+      const contentType = String(body?.content_type || "").toLowerCase();
+      const fileName = String(body?.file_name || "reference-media").split(/[\\\\/]/).pop() || "reference-media";
+      const fileSize = Number(body?.file_size || 0);
       const allowedTypes = new Set([
         "video/mp4", "video/quicktime",
         "audio/mpeg", "audio/mp3", "audio/wav", "audio/x-wav",
@@ -99,28 +99,53 @@ Deno.serve(async (request: Request) => {
       }
       const maxBytes = contentType.startsWith("video/") ? 50 * 1024 * 1024
         : contentType.startsWith("audio/") ? 15 * 1024 * 1024 : 16 * 1024 * 1024;
-      if (file.size < 1 || file.size > maxBytes) {
+      if (!Number.isSafeInteger(fileSize) || fileSize < 1 || fileSize > maxBytes) {
         return reply({ error: { code: "REFERENCE_MEDIA_SIZE_INVALID", message: "حجم فایل مرجع از سقف مجاز بیشتر است." } }, 413);
       }
-      const originalName = file.name.split(/[\\/]/).pop() || "reference-video";
-      const safeName = originalName.replace(/[^A-Za-z0-9._-]/g, "_").slice(0, 90) || "reference-video";
+      const safeName = fileName.replace(/[^A-Za-z0-9._-]/g, "_").slice(0, 90) || "reference-media";
       const objectPath = userId + "/" + crypto.randomUUID() + "-" + safeName;
-      const objectUrl = supabaseUrl + "/storage/v1/object/ema-media-references/" + objectPath;
-      const upload = await fetch(objectUrl, {
+      const signedUpload = await fetch(supabaseUrl + "/storage/v1/object/upload/sign/ema-media-references/" + objectPath, {
         method: "POST",
         headers: {
           apikey: serviceKey,
           Authorization: "Bearer " + serviceKey,
-          "Content-Type": contentType,
-          "x-upsert": "false",
+          "Content-Type": "application/json",
         },
-        body: file,
-        signal: AbortSignal.timeout(90000),
+        body: JSON.stringify({ upsert: false }),
+        signal: AbortSignal.timeout(20000),
       });
-      if (!upload.ok) {
-        const detail = (await upload.text()).slice(0, 240);
-        console.error("EMA reference video upload failed", upload.status, detail);
-        return reply({ error: { code: "REFERENCE_UPLOAD_FAILED", message: "بارگذاری امن فایل مرجع ناموفق بود." } }, 502);
+      const signedRaw = await signedUpload.text();
+      if (!signedUpload.ok) {
+        console.error("EMA signed reference upload creation failed", signedUpload.status, signedRaw.slice(0, 240));
+        return reply({ error: { code: "REFERENCE_UPLOAD_URL_FAILED", message: "ساخت نشانی بارگذاری امن فایل مرجع ناموفق بود." } }, 502);
+      }
+      const signedJson = JSON.parse(signedRaw || "{}");
+      const token = String(signedJson.token || "");
+      const returnedUrl = String(signedJson.url || signedJson.signedURL || "");
+      const uploadUrl = returnedUrl.startsWith("https://")
+        ? returnedUrl
+        : returnedUrl.startsWith("/storage/v1/")
+          ? supabaseUrl + returnedUrl
+          : returnedUrl.startsWith("/object/")
+            ? supabaseUrl + "/storage/v1" + returnedUrl
+            : token
+              ? supabaseUrl + "/storage/v1/object/upload/sign/ema-media-references/" + objectPath + "?token=" + encodeURIComponent(token)
+              : "";
+      if (!uploadUrl) throw new Error("REFERENCE_UPLOAD_URL_MISSING");
+      return reply({ upload_url: uploadUrl, path: objectPath, content_type: contentType, expires_in: 7200 });
+    } catch (error) {
+      console.error("EMA reference upload URL error", error instanceof Error ? error.message : "unknown");
+      return reply({ error: { code: "REFERENCE_UPLOAD_URL_FAILED", message: "ساخت نشانی بارگذاری فایل مرجع انجام نشد؛ دوباره تلاش کن." } }, 502);
+    }
+  }
+
+  // Convert an uploaded private object into a short-lived HTTPS URL that Gisoo can fetch.
+  if (route === "/v1/media/reference-url" && request.method === "POST") {
+    try {
+      const body = await jsonBody(request);
+      const objectPath = String(body?.path || "");
+      if (!objectPath.startsWith(userId + "/") || objectPath.includes("..") || objectPath.length > 240) {
+        return reply({ error: { code: "REFERENCE_MEDIA_PATH_INVALID", message: "مسیر فایل مرجع معتبر نیست." } }, 403);
       }
       const signed = await fetch(supabaseUrl + "/storage/v1/object/sign/ema-media-references/" + objectPath, {
         method: "POST",
@@ -134,9 +159,8 @@ Deno.serve(async (request: Request) => {
       });
       const signedRaw = await signed.text();
       if (!signed.ok) {
-        await fetch(objectUrl, { method: "DELETE", headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey } }).catch(() => null);
-        console.error("EMA reference video signing failed", signed.status, signedRaw.slice(0, 240));
-        return reply({ error: { code: "REFERENCE_SIGN_FAILED", message: "ساخت نشانی امن ویدیوی مرجع ناموفق بود." } }, 502);
+        console.error("EMA reference download signing failed", signed.status, signedRaw.slice(0, 240));
+        return reply({ error: { code: "REFERENCE_SIGN_FAILED", message: "ساخت نشانی امن فایل مرجع ناموفق بود." } }, 502);
       }
       const signedJson = JSON.parse(signedRaw || "{}");
       const signedPath = String(signedJson.signedURL || signedJson.signedUrl || "");
@@ -146,10 +170,10 @@ Deno.serve(async (request: Request) => {
         : signedPath.startsWith("/storage/v1/")
           ? supabaseUrl + signedPath
           : supabaseUrl + "/storage/v1" + (signedPath.startsWith("/") ? signedPath : "/" + signedPath);
-      return reply({ url: signedUrl, expires_in: 3600, file_name: safeName });
+      return reply({ url: signedUrl, expires_in: 3600 });
     } catch (error) {
-      console.error("EMA reference upload error", error instanceof Error ? error.message : "unknown");
-      return reply({ error: { code: "REFERENCE_UPLOAD_FAILED", message: "بارگذاری فایل مرجع انجام نشد؛ دوباره تلاش کن." } }, 502);
+      console.error("EMA reference URL signing error", error instanceof Error ? error.message : "unknown");
+      return reply({ error: { code: "REFERENCE_SIGN_FAILED", message: "ساخت نشانی امن فایل مرجع انجام نشد؛ دوباره تلاش کن." } }, 502);
     }
   }
 
