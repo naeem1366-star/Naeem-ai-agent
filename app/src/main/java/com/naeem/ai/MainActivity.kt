@@ -1829,92 +1829,12 @@ fun NaeemApp(
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp)
                             )
                         }
-                        Row(
-                            Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        IconButton(
+                            onClick = { showGisooStudio = true },
+                            enabled = !busy,
+                            modifier = Modifier.size(38.dp).align(Alignment.End)
                         ) {
-                            Text(if (isEnglish) "EMA AI capabilities" else "مرکز قابلیت‌های هوشمند EMA", color = Color(0xFF8DE6C3), style = MaterialTheme.typography.labelSmall)
-                            Box {
-                                OutlinedButton(
-                                    onClick = { showGisooStudio = true },
-                                    enabled = !busy,
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                    modifier = Modifier.height(34.dp)
-                                ) {
-                                    Text(
-                                        if (isEnglish) "Open EMA AI Studio" else "ورود به استودیوی EMA",
-                                        color = Color.White,
-                                        style = MaterialTheme.typography.labelMedium
-                                    )
-                                    Icon(Icons.Default.ArrowForward, contentDescription = null, tint = Color(0xFF8DE6C3))
-                                }
-                                DropdownMenu(
-                                    expanded = showChatProviderMenu,
-                                    onDismissRequest = { showChatProviderMenu = false },
-                                    containerColor = Panel
-                                ) {
-                                    val providerChoices = listOf(
-                                        "auto" to "خودکار · پیشنهاد EMA",
-                                        "experiential_luna" to "Luna 6 · Experiential",
-                                        "experiential_deepseek" to "DeepSeek V4.1 Flash · Experiential",
-                                        "groq" to "ایما · موتور داخلی (زیرساخت Groq)",
-                                        "gemini" to "Gemini · نیازمند تعرفه/اعتبار",
-                                        "zai" to "Z.ai · نیازمند تعرفه/اعتبار",
-                                        "netarz" to "NetArz · پولی، نیازمند کیف پول",
-                                        "gapgpt" to "GapGPT · پولی، نیازمند کیف پول"
-                                    )
-                                    providerChoices.forEach { (id, label) ->
-                                        DropdownMenuItem(
-                                            text = { Text(label, color = if (selectedChatProvider == id) Gold else Color.White) },
-                                            onClick = {
-                                                selectedChatProvider = id
-                                                context.getSharedPreferences("ema_provider_preferences", Context.MODE_PRIVATE)
-                                                    .edit().putString("chat_provider", id).apply()
-                                                selectedProviderInfo = id to when (id) {
-                                                    "auto" -> "ایما ابتدا موتورهای رایگان و در دسترس Experiential را امتحان می‌کند و در صورت نیاز به موتور رایگان داخلی ایما می‌رود. هیچ مسیر پولی بدون تأیید و رزرو کیف پول فعال نمی‌شود."
-                                                    "experiential_luna" -> "Luna برای گفتگوی عمومی، نگارش، تحلیل و کارهای چندمرحله‌ای گزینه اصلی خوبی است. دسترسی رایگان آن به سهمیه Free Core حساب بستگی دارد."
-                                                    "experiential_deepseek" -> "DeepSeek V4.1 Flash برای تحلیل، استدلال و حل مسئله‌های فنی گزینه مناسبی است. سهمیه رایگان حساب و محدودیت روزانه آن اعمال می‌شود."
-                                                    "groq" -> "موتور داخلی ایما برای پاسخ سریع و کارهای روزمره است. در حال حاضر زیرساخت اجرا از Groq استفاده می‌کند؛ نامی که در برنامه می‌بینی ایما است."
-                                                    "gemini" -> "این مسیر در نسخه فعلی هنوز به تعرفه و رزرو کیف پول ایما متصل نشده و فعلاً اجرا نمی‌شود."
-                                                    "zai" -> "این مسیر در نسخه فعلی هنوز به تعرفه و رزرو کیف پول ایما متصل نشده و فعلاً اجرا نمی‌شود."
-                                                    "netarz" -> "این مسیر پولی است و تا زمان تکمیل تعرفه و رزرو امن اعتبار، برای جلوگیری از هزینه ناخواسته اجرا نمی‌شود."
-                                                    "gapgpt" -> "این مسیر پولی است و تا زمان تکمیل تعرفه و رزرو امن اعتبار، برای جلوگیری از هزینه ناخواسته اجرا نمی‌شود."
-                                                    else -> "موتور انتخاب‌شده برای چت ایما."
-                                                }
-                                                showChatProviderMenu = false
-                                            }
-                                        )
-                                    }
-                                    Divider(color = Muted.copy(alpha = 0.25f))
-                                    DropdownMenuItem(
-                                        text = { Text("فهرست کامل مدل‌های Experiential…", color = Gold) },
-                                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = Gold) },
-                                        onClick = {
-                                            showChatProviderMenu = false
-                                            showExperientialModelsDialog = true
-                                            if (experientialModels.isEmpty() && !loadingExperientialModels) {
-                                                scope.launch {
-                                                    loadingExperientialModels = true
-                                                    experientialModelsError = ""
-                                                    try {
-                                                        experientialModels = client.fetchExperientialModels(
-                                                            BuildConfig.CHAT_GATEWAY_URL,
-                                                            chatAccessTokenProvider()
-                                                        )
-                                                    } catch (failure: Exception) {
-                                                        experientialModelsError = failure.message ?: "دریافت فهرست مدل‌ها ناموفق بود."
-                                                    } finally {
-                                                        loadingExperientialModels = false
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    )
-                                }
-                            }
-                            Spacer(Modifier.weight(1f))
-                            Text("انتخاب دستی = بدون جابه‌جایی خودکار", color = Muted, style = MaterialTheme.typography.labelSmall)
+                            Icon(Icons.Default.AutoAwesome, contentDescription = "EMA AI Studio", tint = Color(0xFF8DE6C3))
                         }
                         if (showExperientialModelsDialog) {
                             val filteredModels = experientialModels.filter { option ->
