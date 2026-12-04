@@ -1024,9 +1024,26 @@ Deno.serve(async (request: Request) => {
       if (!(audio instanceof File) || audio.size < 1024 || audio.size > 24 * 1024 * 1024) {
         return reply({ error: { code: "INVALID_AUDIO_FILE", message: "فایل صوتی خالی یا بیش از حد بزرگ است." } }, 400);
       }
-      const requestedSttModel = String(form.get("model") || "").trim();
+      let requestedSttModel = String(form.get("model") || "").trim();
+      // If the app has not persisted a speech model yet, choose the first live,
+      // priced transcription model from the authenticated catalog. This prevents
+      // the microphone from failing with a misleading 403 on a fresh install.
       if (!requestedSttModel.startsWith("gisoo:")) {
-        return reply({ error: { code: "GISOO_STT_MODEL_REQUIRED", message: "برای تبدیل گفتار به متن، ابتدا یک مدل گیسو را در استودیو انتخاب کن." } }, 403);
+        try {
+          const catalog = await fetchGisooCatalog("audio_stt");
+          const fallback = (catalog.data || []).find((entry: any) => {
+            const price = entry?.pricing || {};
+            return Number(price.per_minute || price.per_minute_usd || price.usd_per_minute || 0) > 0 ||
+              Number(price.per_second || 0) > 0 ||
+              Number(price.input_per_million || price.output_per_million || 0) > 0;
+          });
+          if (fallback?.id) requestedSttModel = "gisoo:" + String(fallback.id);
+        } catch (catalogError) {
+          console.warn("EMA speech model auto-selection failed", catalogError instanceof Error ? catalogError.message : "unknown");
+        }
+      }
+      if (!requestedSttModel.startsWith("gisoo:")) {
+        return reply({ error: { code: "EMA_STT_MODEL_UNAVAILABLE", message: "در حال حاضر مدل تشخیص گفتار فعالی در حساب EMA پیدا نشد. کمی بعد دوباره تلاش کن." } }, 503);
       }
       if (requestedSttModel.startsWith("gisoo:")) {
         const gisooModel = requestedSttModel.substring("gisoo:".length);
@@ -1061,7 +1078,7 @@ Deno.serve(async (request: Request) => {
               method: "POST", body: JSON.stringify({ p_reservation_id: access.reservationId, p_reason: "gisoo_stt_http_" + upstream.status }),
             }).catch(() => null);
             access.reservationId = null;
-            return reply({ error: { code: "GISOO_STT_FAILED", message: "تبدیل گفتار به متن با گیسو ناموفق بود؛ مدل و اعتبار را بررسی کن.", upstream_status: upstream.status } }, upstream.status === 402 ? 402 : 502);
+            return reply({ error: { code: "GISOO_STT_FAILED", message: "تبدیل گفتار به متن ناموفق بود؛ دسترسی مدل و اعتبار کیف پول را بررسی کن.", upstream_status: upstream.status } }, upstream.status === 402 ? 402 : 502);
           }
           const result = JSON.parse(raw);
           const transcript = String(result?.text || "").trim();
@@ -1087,7 +1104,7 @@ Deno.serve(async (request: Request) => {
             code === "ACCOUNT_NOT_ACTIVE" ? 403 : 503;
           return reply({ error: { code, message: code === "PAID_ACCESS_REQUIRED" ? "برای تبدیل گفتار با مدل گیسو ابتدا کیف پول EMA را شارژ کن." :
             code === "INSUFFICIENT_AI_CREDIT" ? "اعتبار کیف پول برای تبدیل گفتار کافی نیست." :
-            "تبدیل گفتار با گیسو ناموفق بود؛ قیمت و دسترسی مدل را بررسی کن." } }, status);
+            "تبدیل گفتار ناموفق بود؛ قیمت و دسترسی مدل را بررسی کن." } }, status);
         }
       }
 
