@@ -1145,12 +1145,17 @@ fun NaeemApp(
             }
         }
     }
-    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
+            // Keep a durable read grant so cloud-backed gallery providers remain readable
+            // while the image is decoded and prepared for the chat request.
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
             scope.launch {
                 try {
                     val source = withContext(Dispatchers.IO) { decodeSampledImage(context, uri, 1600) }
-                        ?: throw IllegalStateException("خواندن تصویر انتخاب‌شده ممکن نشد.")
+                        ?: throw IllegalStateException("خواندن تصویر انتخاب‌شده ممکن نشد؛ تصویر را از حافظه گوشی دوباره انتخاب کن.")
                     if (source.width <= 0 || source.height <= 0) throw IllegalStateException("فایل انتخاب‌شده تصویر معتبر نیست.")
                     val scale = minOf(1f, 1280f / maxOf(source.width, source.height).toFloat())
                     val resized = if (scale < 1f) Bitmap.createScaledBitmap(source, (source.width * scale).toInt().coerceAtLeast(1), (source.height * scale).toInt().coerceAtLeast(1), true) else source
@@ -2150,7 +2155,7 @@ fun NaeemApp(
                                 }
                             }
                             IconButton(
-                                onClick = { imagePicker.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                                onClick = { imagePicker.launch(arrayOf("image/jpeg", "image/png", "image/webp", "image/heic", "image/*")) },
                                 enabled = !busy,
                                 modifier = Modifier.size(32.dp)
                              ) { Icon(Icons.Default.Image, contentDescription = "افزودن تصویر", tint = Gold, modifier = Modifier.size(20.dp)) }
