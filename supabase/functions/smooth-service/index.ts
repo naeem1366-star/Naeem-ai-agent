@@ -1321,8 +1321,28 @@ Deno.serve(async (request: Request) => {
           });
           if (!callableResponse.ok) throw new Error("EXPERIENTIAL_MODELS_HTTP_" + callableResponse.status);
           const callableJson: any = await callableResponse.json();
-          const callableIds = (Array.isArray(callableJson?.data) ? callableJson.data : [])
-            .map((item: any) => String(item?.id || "").trim()).filter(Boolean);
+          const callableRows = Array.isArray(callableJson?.data) ? callableJson.data : [];
+          const callableIds = callableRows.map((item: any) => String(item?.id || "").trim()).filter(Boolean);
+          const callableById = new Map<string, any>(callableRows.map((item: any) => [String(item?.id || "").trim(), item]));
+          const freeCoreSlugs = new Set<string>();
+          try {
+            const creditsResponse = await fetch("https://api.experientiallabs.ai/api/v1/credits", {
+              headers, signal: AbortSignal.timeout(12000),
+            });
+            if (creditsResponse.ok) {
+              const creditsJson: any = await creditsResponse.json();
+              const freeCore = creditsJson?.data?.plan?.free_core;
+              // Only expose base slugs as safely free when the account pauses at the free limit.
+              if (freeCore && freeCore.continue_on_credits === false && Array.isArray(freeCore.models)) {
+                for (const entry of freeCore.models) {
+                  const slug = typeof entry === "string" ? entry : String(entry?.slug || entry?.id || "");
+                  if (slug.trim()) freeCoreSlugs.add(slug.trim());
+                }
+              }
+            }
+          } catch (error) {
+            console.warn("Experiential free-core inventory unavailable; only explicit :free aliases will be marked free.");
+          }
           let catalogJson: any = { models: [], providers: {}, total: 0 };
           for (let offset = 0, page = 0; page < 4; offset += 500, page++) {
             const catalogResponse = await fetch(
@@ -1350,15 +1370,33 @@ Deno.serve(async (request: Request) => {
             const row = bySlug.get(baseSlug);
             const model = row?.model || {};
             const lanes = (row?.providers || []).filter((lane: any) => lane?.status !== "disabled" && lane?.routable !== false);
+            const callable = callableById.get(id) || {};
+            const pricing = callable?.pricing || {};
+            const baseSlug = id.replace(/:free$/i, "");
+            const freeCore = freeCoreSlugs.has(baseSlug);
+            const freeOnly = id.toLowerCase().endsWith(":free") || freeCore;
+            const inputPrice = callable?.input_cost_per_million_tokens_usd ??
+              (Number.isFinite(Number(pricing?.input_nano_usd_per_million_tokens))
+                ? Number(pricing.input_nano_usd_per_million_tokens) / 1_000_000_000 : null);
+            const outputPrice = callable?.output_cost_per_million_tokens_usd ??
+              (Number.isFinite(Number(pricing?.output_nano_usd_per_million_tokens))
+                ? Number(pricing.output_nano_usd_per_million_tokens) / 1_000_000_000 : null);
             return {
               id,
               name: String(model?.display_name || model?.name || id),
               maker: String(model?.maker || model?.owned_by || ""),
+              description: String(model?.description || model?.summary || ""),
               providers: [...new Set(lanes.map((lane: any) => String(lane?.provider || "")).filter(Boolean))],
               inputModalities: Array.isArray(model?.input_modalities) ? model.input_modalities : [],
               outputModalities: Array.isArray(model?.output_modalities) ? model.output_modalities : [],
               supports: model?.supported_params || {},
-              freeOnly: id.endsWith(":free"),
+              supportsTools: callable?.supports_tools === true || model?.supported_params?.tools === true,
+              supportsReasoning: callable?.supports_reasoning === true || model?.supported_params?.reasoning === true,
+              contextWindow: Number(callable?.context_window_tokens || model?.context_window || 0),
+              inputPriceUsdPerMillion: inputPrice,
+              outputPriceUsdPerMillion: outputPrice,
+              freeOnly,
+              freeCore,
             };
           });
           const providerMap = catalogJson?.providers && typeof catalogJson.providers === "object" ? catalogJson.providers : {};
@@ -1372,7 +1410,8 @@ Deno.serve(async (request: Request) => {
             totalCallableModels: callableIds.length,
             makers,
             models,
-            freeOnlyModels: callableIds.filter((id: string) => id.endsWith(":free")),
+            freeOnlyModels: models.filter((model: any) => model.freeOnly).map((model: any) => model.id),
+            freeCoreModels: models.filter((model: any) => model.freeCore).map((model: any) => model.id),
             error: null,
           };
         } catch (error) {
