@@ -34,7 +34,7 @@ import kotlinx.coroutines.withContext
 fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessToken: String, initialPrompt: String = "", freeOnly: Boolean = false) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val api = remember(gatewayUrl, accessToken) { GisooMediaGatewayClient(gatewayUrl, accessToken) }
+    val api = remember(gatewayUrl, accessToken) { NetArzMediaGatewayClient(gatewayUrl, accessToken) }
     var models by remember { mutableStateOf<List<NetArzVideoModel>>(emptyList()) }
     var selected by remember { mutableStateOf<NetArzVideoModel?>(null) }
     var prompt by remember { mutableStateOf(initialPrompt) }
