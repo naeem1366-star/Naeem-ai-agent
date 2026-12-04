@@ -129,8 +129,14 @@ fun GisooStudioDashboard(
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     var selectedModel by remember { mutableStateOf("") }
+    var modelSearch by remember { mutableStateOf("") }
     val selectedModelsByCategory = remember { mutableStateMapOf<String, String>() }
-    val visibleModels = models
+    val visibleModels = models.filter { model ->
+        val query = modelSearch.trim()
+        query.isBlank() || model.name.contains(query, ignoreCase = true) ||
+            model.id.contains(query, ignoreCase = true) || model.provider.contains(query, ignoreCase = true) ||
+            model.description.contains(query, ignoreCase = true) || model.capabilities.contains(query, ignoreCase = true)
+    }
     val categoryGroups = listOf(
         (if (isEnglish) "Create" else "خلق محتوا") to listOf("image", "video", "music"),
         (if (isEnglish) "Conversation & voice" else "مکالمه و صدا") to listOf("chat", "audio_tts", "audio_stt", "audio_sts", "realtime"),
@@ -292,6 +298,21 @@ fun GisooStudioDashboard(
                         }
                     }
                 } else {
+                    item {
+                        OutlinedTextField(
+                            value = modelSearch,
+                            onValueChange = { modelSearch = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            placeholder = { Text(if (isEnglish) "Search model name, ID or capability" else "جست‌وجو در نام مدل، شناسه و قابلیت‌ها") },
+                            leadingIcon = { Icon(Icons.Default.Search, null, tint = Color(0xFF8DE6C3)) },
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedTextColor = Color.White, unfocusedTextColor = Color.White,
+                                focusedBorderColor = Color(0xFF8DE6C3), unfocusedBorderColor = Color(0xFF42536A),
+                                cursorColor = Color(0xFF8DE6C3)
+                            )
+                        )
+                    }
                     item {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
