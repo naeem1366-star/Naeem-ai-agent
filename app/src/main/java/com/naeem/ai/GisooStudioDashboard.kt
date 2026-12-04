@@ -46,7 +46,7 @@ private class GisooCatalogClient(private val gatewayUrl: String, private val tok
     suspend fun models(type: String): List<GisooCatalogModel> = withContext(Dispatchers.IO) {
         val root = gatewayUrl.trim().trimEnd('/')
         require(root.startsWith("https://") && token.isNotBlank()) { "برای دیدن فهرست مدل‌ها وارد حساب EMA شو." }
-        val request = Request.Builder().url("$root/v1/media/models?type=$type")
+        val request = Request.Builder().url("$root/v1/gisoo/models?type=${if (type == "app") "chat" else type}")
             .header("apikey", EmaSupabaseConfig.PUBLISHABLE_KEY)
             .header("Authorization", "Bearer $token").get().build()
         http.newCall(request).execute().use { response ->
@@ -83,12 +83,14 @@ fun GisooStudioDashboard(
     onVideo: () -> Unit,
     onMusic: () -> Unit,
     onLive: () -> Unit,
-    onWallet: () -> Unit
+    onWallet: () -> Unit,
+    onUseChatModel: (String) -> Unit = {}
 ) {
     val scope = rememberCoroutineScope()
     val client = remember(gatewayUrl, accessToken) { GisooCatalogClient(gatewayUrl, accessToken) }
     val categories = listOf(
         Triple("chat", if (isEnglish) "Text & chat" else "متن و گفت‌وگو", Icons.Default.TextFields),
+        Triple("app", if (isEnglish) "Build an app" else "ساخت اپلیکیشن", Icons.Default.Settings),
         Triple("image", if (isEnglish) "Image studio" else "استودیوی تصویر", Icons.Default.Image),
         Triple("video", if (isEnglish) "Video studio" else "استودیوی ویدیو", Icons.Default.Movie),
         Triple("music", if (isEnglish) "Music studio" else "استودیوی موسیقی", Icons.Default.GraphicEq),
@@ -97,7 +99,7 @@ fun GisooStudioDashboard(
         Triple("embedding", if (isEnglish) "Semantic search" else "جست‌وجوی معنایی", Icons.Default.Search),
         Triple("moderation", if (isEnglish) "Content moderation" else "بررسی محتوا", Icons.Default.Settings)
     )
-    var selectedType by remember { mutableStateOf("video") }
+    var selectedType by remember { mutableStateOf("chat") }
     var models by remember { mutableStateOf<List<GisooCatalogModel>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
@@ -187,18 +189,40 @@ fun GisooStudioDashboard(
                 Text(if (isEnglish) "No models returned for this category." else "برای این دسته مدلی از گیسو دریافت نشد.", color = Color(0xFFADB8C6), style = MaterialTheme.typography.bodySmall)
             }
             items(models) { model ->
-                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF172334)), shape = RoundedCornerShape(14.dp)) {
+                val isSelected = selectedModel == model.id
+                Surface(
+                    onClick = { selectedModel = model.id },
+                    color = if (isSelected) Color(0xFF23443F) else Color(0xFF172334),
+                    shape = RoundedCornerShape(14.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, if (isSelected) Color(0xFF8DE6C3) else Color(0xFF29394B))
+                ) {
                     Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(model.name, color = Color.White, fontWeight = FontWeight.Bold)
                                 Text(model.id, color = Color(0xFF8DE6C3), style = MaterialTheme.typography.labelSmall)
                             }
-                            Text(model.provider, color = Color(0xFFAAB8C8), style = MaterialTheme.typography.labelSmall)
+                            Text(if (isSelected) (if (isEnglish) "Selected" else "انتخاب‌شده") else model.provider,
+                                color = Color(0xFFAAB8C8), style = MaterialTheme.typography.labelSmall)
                         }
                         if (model.description.isNotBlank()) Text(model.description, color = Color(0xFFB8C5D4), style = MaterialTheme.typography.bodySmall, maxLines = 3)
                         if (model.capabilities.isNotBlank()) Text(model.capabilities, color = Color(0xFF93A6B9), style = MaterialTheme.typography.labelSmall, maxLines = 2)
                         if (model.price.isNotBlank()) Text(model.price, color = Color(0xFFE4D4A8), style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+            }
+            if ((selectedType == "chat" || selectedType == "app") && selectedModel.isNotBlank()) {
+                item {
+                    Button(
+                        onClick = { onUseChatModel(selectedModel) },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8DE6C3), contentColor = Color(0xFF09221D))
+                    ) {
+                        Text(if (selectedType == "app") {
+                            if (isEnglish) "Use this model to build an app" else "استفاده از این مدل برای ساخت اپلیکیشن"
+                        } else {
+                            if (isEnglish) "Use this chat model" else "استفاده از این مدل در گفت‌وگو"
+                        }, fontWeight = FontWeight.Bold)
                     }
                 }
             }
