@@ -900,39 +900,7 @@ Deno.serve(async (request: Request) => {
             "ساخت تصویر با گیسو ناموفق بود؛ قیمت و دسترسی مدل را بررسی کن." } }, status);
         }
       }
-      if (!requestedModel.startsWith("netarz:")) {
-        try {
-          const freeModels = await getExperientialFreeMediaModels("image");
-          const selected = requestedModel.endsWith(":free")
-            ? freeModels.find((item: any) => item.id === requestedModel)
-            : freeModels[0];
-          if (!selected) {
-            return reply({ error: { code: "EXPERIENTIAL_FREE_IMAGE_UNAVAILABLE", message: "در حال حاضر مدل رایگان ساخت تصویر برای حساب Experiential در دسترس نیست. برای استفاده از NetArz، شناسه مدل را با پیشوند netarz: انتخاب کن." } }, 503);
-          }
-          const upstream = await fetch("https://api.experientiallabs.ai/v1/images/generations", {
-            method: "POST",
-            headers: { Authorization: "Bearer " + (Deno.env.get("EXPLABS_API_KEY") || ""), "Content-Type": "application/json", Accept: "application/json" },
-            body: JSON.stringify({ model: selected.id, prompt, n: 1, size: "1024x1024", quality: "medium", output_format: "png" }),
-            signal: AbortSignal.timeout(180000),
-          });
-          const raw = await upstream.text();
-          if (!upstream.ok) {
-            let providerCode = "";
-            try { providerCode = String(JSON.parse(raw)?.error?.code || ""); } catch { /* ignore */ }
-            const status = upstream.status === 429 ? 429 : upstream.status === 402 ? 402 : 502;
-            return reply({ error: { code: providerCode || "EXPERIENTIAL_FREE_IMAGE_ERROR", message: upstream.status === 429
-              ? "سهمیه رایگان ساخت تصویر فعلاً تمام شده است؛ بعداً دوباره امتحان کن یا مدل NetArz را به‌صورت دستی انتخاب کن."
-              : "ساخت تصویر با مدل رایگان Experiential انجام نشد (HTTP " + upstream.status + "). هیچ مسیر پولی به‌صورت خودکار فعال نشد." } }, status);
-          }
-          const data = JSON.parse(raw);
-          if (!Array.isArray(data?.data) || !data.data.length) throw new Error("EXPERIENTIAL_IMAGE_EMPTY_RESULT");
-          console.log("EMA free image generated", { provider: "Experiential Labs", model: selected.id, user_id: userId });
-          return reply(data);
-        } catch (error) {
-          console.error("EMA Experiential free image route failed", error instanceof Error ? error.message : "unknown");
-          return reply({ error: { code: "EXPERIENTIAL_FREE_IMAGE_UNAVAILABLE", message: "مدل رایگان ساخت تصویر در دسترس نیست؛ برای جلوگیری از هزینه ناخواسته، به NetArz پولی منتقل نشد." } }, 503);
-        }
-      }
+      return reply({ error: { code: "GISOO_IMAGE_MODEL_REQUIRED", message: "برای ساخت تصویر باید از کتابخانه گیسو یک مدل انتخاب کنی؛ مدل‌های دیگر در این بخش غیرفعال‌اند." } }, 403);
       const netarzRequestedModel = requestedModel.substring("netarz:".length);
       let reservationId: string | null = null;
       try {
@@ -1030,6 +998,9 @@ Deno.serve(async (request: Request) => {
         return reply({ error: { code: "INVALID_AUDIO_FILE", message: "فایل صوتی خالی یا بیش از حد بزرگ است." } }, 400);
       }
       const requestedSttModel = String(form.get("model") || "").trim();
+      if (!requestedSttModel.startsWith("gisoo:")) {
+        return reply({ error: { code: "GISOO_STT_MODEL_REQUIRED", message: "برای تبدیل گفتار به متن، ابتدا یک مدل گیسو را در استودیو انتخاب کن." } }, 403);
+      }
       if (requestedSttModel.startsWith("gisoo:")) {
         const gisooModel = requestedSttModel.substring("gisoo:".length);
         let access: any = null;
@@ -1915,6 +1886,7 @@ Deno.serve(async (request: Request) => {
       if (!model || model.length > 180 || !prompt || prompt.length > 4000) {
         return reply({ error: { code: "INVALID_MUSIC_REQUEST", message: "مدل یا توضیح موسیقی معتبر نیست." } }, 400);
       }
+      if (!model.startsWith("gisoo:")) return reply({ error: { code: "GISOO_MUSIC_MODEL_REQUIRED", message: "برای ساخت موسیقی باید یک مدل از فهرست گیسو انتخاب کنی." } }, 403);
       if (model.startsWith("gisoo:")) {
         const gisooModel = model.substring("gisoo:".length);
         let access: any = null;
@@ -2027,6 +1999,7 @@ Deno.serve(async (request: Request) => {
           (!/^(\d{3,4})x(\d{3,4})$/.test(size) && size !== "auto")) {
         return reply({ error: { code: "INVALID_VIDEO_REQUEST", message: "مدل، توضیح یا ابعاد ویدیو معتبر نیست." } }, 400);
       }
+      if (!model.startsWith("gisoo:")) return reply({ error: { code: "GISOO_VIDEO_MODEL_REQUIRED", message: "برای ساخت ویدیو باید یک مدل از فهرست گیسو انتخاب کنی." } }, 403);
       if (model.endsWith(":free")) {
         try {
           const freeModels = await getExperientialFreeMediaModels("video");
