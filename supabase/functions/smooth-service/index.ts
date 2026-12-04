@@ -52,6 +52,12 @@ Deno.serve(async (request: Request) => {
   }
   const userId = identity.id as string;
 
+    const gisooBase = (Deno.env.get("GISOO_BASE_URL") || "https://gisoo.pro/api/v1").replace(/\\/+$/, "");
+    const gisooKey = Deno.env.get("GISOO_API_KEY") || "";
+    const gisooBaseUrl = (() => { try { return new URL(gisooBase); } catch { return null; } })();
+    const gisooBaseAllowed = !!gisooBaseUrl && gisooBaseUrl.protocol === "https:" &&
+      ["gisoo.pro", "ir.gisoo.pro"].includes(gisooBaseUrl.hostname.toLowerCase());
+
   const serviceFetch = async (path: string, init: RequestInit = {}) => {
     const response = await fetch(`${supabaseUrl}/rest/v1/${path}`, {
       ...init,
@@ -1595,11 +1601,6 @@ Deno.serve(async (request: Request) => {
 
     // Gisoo is the sole catalogue source for EMA's paid model library.
     // The provider key stays server-side; this authenticated proxy returns only model metadata.
-    const gisooBase = (Deno.env.get("GISOO_BASE_URL") || "https://gisoo.pro/api/v1").replace(/\\/+$/, "");
-    const gisooKey = Deno.env.get("GISOO_API_KEY") || "";
-    const gisooBaseUrl = (() => { try { return new URL(gisooBase); } catch { return null; } })();
-    const gisooBaseAllowed = !!gisooBaseUrl && gisooBaseUrl.protocol === "https:" &&
-      ["gisoo.pro", "ir.gisoo.pro"].includes(gisooBaseUrl.hostname.toLowerCase());
     async function fetchGisooCatalog(type: string) {
       if (!gisooBaseAllowed) throw new Error("GISOO_BASE_URL_INVALID");
       if (!gisooKey) throw new Error("GISOO_API_KEY_MISSING");
