@@ -291,10 +291,7 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
                     (!model.id.startsWith("netarz:") || model.pricePerSecond > 0) &&
                     (model.seconds.isEmpty() || seconds in model.seconds) &&
                     (model.sizes.isEmpty() || size in model.sizes) &&
-                    (!model.imageInput || imageData != null) &&
-                    (!model.referenceImages || referenceImagesData.isNotEmpty()) &&
-                    (!model.referenceVideo || referenceVideoUrl != null) &&
-                    (!model.referenceAudio || referenceAudioData.isEmpty() || (referenceImagesData.isNotEmpty() || referenceVideoUrl != null)) && !videoUploading,
+                    (referenceAudioData.isEmpty() || imageData != null || referenceImagesData.isNotEmpty() || referenceVideoUrl != null) && !videoUploading,
                 modifier = Modifier.fillMaxWidth().height(51.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = silver, contentColor = Color(0xFF111722))
             ) { Text("بررسی نهایی و شروع تولید") }
