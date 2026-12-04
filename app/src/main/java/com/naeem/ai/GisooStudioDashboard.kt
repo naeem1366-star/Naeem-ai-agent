@@ -87,7 +87,8 @@ fun GisooStudioDashboard(
     onUseChatModel: (String) -> Unit = {},
     onUseTtsModel: (String) -> Unit = {},
     onUseImageModel: (String) -> Unit = {},
-    onUseSttModel: (String) -> Unit = {}
+    onUseSttModel: (String) -> Unit = {},
+    onUseVoiceChangerModel: (String) -> Unit = {}
 ) {
     val scope = rememberCoroutineScope()
     val client = remember(gatewayUrl, accessToken) { GisooCatalogClient(gatewayUrl, accessToken) }
@@ -260,6 +261,17 @@ fun GisooStudioDashboard(
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8DE6C3), contentColor = Color(0xFF09221D))
                     ) {
                         Text(if (isEnglish) "Use this transcription model" else "انتخاب این مدل برای تبدیل گفتار به متن", fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+            if (selectedType == "audio_sts" && selectedModel.isNotBlank()) {
+                item {
+                    Button(
+                        onClick = { onUseVoiceChangerModel(selectedModel) },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8DE6C3), contentColor = Color(0xFF09221D))
+                    ) {
+                        Text(if (isEnglish) "Open voice changer" else "باز کردن استودیوی تغییر صدا", fontWeight = FontWeight.Bold)
                     }
                 }
             }
