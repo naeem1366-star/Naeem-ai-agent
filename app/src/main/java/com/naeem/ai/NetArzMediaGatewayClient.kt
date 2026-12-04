@@ -77,7 +77,7 @@ class NetArzMediaGatewayClient(
                     description = item.optString("description"),
                     seconds = strings("seconds").mapNotNull { it.toIntOrNull() },
                     sizes = strings("sizes"),
-                    imageInput = caps.optBoolean("image_input", id.contains("veo", true)),
+                    imageInput = !seedance && caps.optBoolean("image_input", id.contains("veo", true)),
                     videoInput = caps.optBoolean("video_input", seedance),
                     audio = caps.optBoolean("audio", false),
                     pricePerSecond = item.optJSONObject("pricing")?.optDouble("per_second", 0.0) ?: 0.0,
