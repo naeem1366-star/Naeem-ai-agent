@@ -88,7 +88,8 @@ fun GisooStudioDashboard(
     onUseTtsModel: (String) -> Unit = {},
     onUseImageModel: (String) -> Unit = {},
     onUseSttModel: (String) -> Unit = {},
-    onUseVoiceChangerModel: (String) -> Unit = {}
+    onUseVoiceChangerModel: (String) -> Unit = {},
+    onUseAppModel: (String) -> Unit = {}
 ) {
     val scope = rememberCoroutineScope()
     val client = remember(gatewayUrl, accessToken) { GisooCatalogClient(gatewayUrl, accessToken) }
@@ -219,7 +220,7 @@ fun GisooStudioDashboard(
             if ((selectedType == "chat" || selectedType == "app") && selectedModel.isNotBlank()) {
                 item {
                     Button(
-                        onClick = { onUseChatModel(selectedModel) },
+                        onClick = { if (selectedType == "app") onUseAppModel(selectedModel) else onUseChatModel(selectedModel) },
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8DE6C3), contentColor = Color(0xFF09221D))
                     ) {
