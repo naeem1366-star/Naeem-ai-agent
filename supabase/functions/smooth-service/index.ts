@@ -111,7 +111,6 @@ Deno.serve(async (request: Request) => {
           Authorization: "Bearer " + serviceKey,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ upsert: false }),
         signal: AbortSignal.timeout(20000),
       });
       const signedRaw = await signedUpload.text();
