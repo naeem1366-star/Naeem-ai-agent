@@ -1829,32 +1829,20 @@ fun NaeemApp(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text("موتور پاسخ", color = Muted, style = MaterialTheme.typography.labelSmall)
+                            Text(if (isEnglish) "Gisoo capabilities" else "مرکز قابلیت‌های گیسو", color = Color(0xFF8DE6C3), style = MaterialTheme.typography.labelSmall)
                             Box {
                                 OutlinedButton(
-                                    onClick = { showChatProviderMenu = true },
+                                    onClick = { showGisooStudio = true },
                                     enabled = !busy,
                                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                                     modifier = Modifier.height(34.dp)
                                 ) {
                                     Text(
-                                        when {
-                                            selectedChatProvider == "experiential_luna" -> "Luna 6"
-                                            selectedChatProvider == "experiential_deepseek" -> "DeepSeek"
-                                            selectedChatProvider == "groq" -> "ایما"
-                                            selectedChatProvider.startsWith("experiential_model:") ->
-                                                experientialModels.firstOrNull { it.id == selectedChatProvider.substringAfter("experiential_model:") }?.name
-                                                    ?: selectedChatProvider.substringAfter("experiential_model:").take(22)
-                                            selectedChatProvider == "gemini" -> "Gemini · نیازمند اعتبار"
-                                            selectedChatProvider == "zai" -> "Z.ai · نیازمند اعتبار"
-                                            selectedChatProvider == "netarz" -> "NetArz · پولی"
-                                            selectedChatProvider == "gapgpt" -> "GapGPT · پولی"
-                                            else -> "خودکار"
-                                        },
+                                        if (isEnglish) "Open Gisoo AI Studio" else "ورود به مرکز گیسو",
                                         color = Color.White,
                                         style = MaterialTheme.typography.labelMedium
                                     )
-                                    Icon(Icons.Default.ExpandMore, contentDescription = null, tint = Gold)
+                                    Icon(Icons.Default.ArrowForward, contentDescription = null, tint = Color(0xFF8DE6C3))
                                 }
                                 DropdownMenu(
                                     expanded = showChatProviderMenu,
