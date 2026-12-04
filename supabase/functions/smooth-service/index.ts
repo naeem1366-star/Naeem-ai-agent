@@ -552,7 +552,7 @@ Deno.serve(async (request: Request) => {
           message: "گفت‌وگوی زندهٔ گیسو سرویس پولی است. برای جلوگیری از هزینهٔ ناخواسته، تا زمان تعیین تعرفه و فعال‌شدن رزرو اعتبار کیف پول، این قابلیت برای حساب‌های عادی فعال نیست."
         } }, 503);
       }
-      const gisooKey = aiProviderConfigs().find((provider) => provider.name === "NetArz")?.key || "";
+      const gisooKey = Deno.env.get("GISOO_API_KEY") || "";
       if (!gisooKey) return reply({ error: { code: "LIVE_NOT_CONFIGURED", message: "اتصال Realtime گیسو روی سرور EMA تنظیم نشده است." } }, 503);
       const rows = superAdmin ? [] : await serviceFetch("ema_live_daily_usage?select=sessions_used,usage_date&user_id=eq." + userId + "&limit=1");
       const used = Number(rows?.[0]?.sessions_used || 0);
@@ -584,7 +584,7 @@ Deno.serve(async (request: Request) => {
       if ((request.headers.get("upgrade") || "").toLowerCase() !== "websocket") {
         return reply({ error: { code: "LIVE_WEBSOCKET_REQUIRED", message: "برای مکالمه زنده باید اتصال WebSocket برقرار شود." } }, 426);
       }
-      const gisooKey = aiProviderConfigs().find((provider) => provider.name === "NetArz")?.key || "";
+      const gisooKey = Deno.env.get("GISOO_API_KEY") || "";
       if (!gisooKey) return reply({ error: { code: "LIVE_NOT_CONFIGURED", message: "کلید گیسو روی سرور EMA تنظیم نشده است." } }, 503);
 
       let quotaClaimed = false;
