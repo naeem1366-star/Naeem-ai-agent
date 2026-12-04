@@ -142,8 +142,12 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
             }
         }
     }
-    val videoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+    val videoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
+            // OpenDocument grants a durable read permission for cloud and local document providers.
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
             videoUri = uri
             referenceVideoUrl = null
             error = ""
@@ -151,12 +155,27 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
                 videoUploading = true
                 runCatching {
                     val duration = withContext(Dispatchers.IO) { referenceMediaDurationMs(context, uri) }
-                    require(duration in 2_000L..15_000L) { "مدت ویدیوی مرجع Seedance باید بین ۲ تا ۱۵ ثانیه باشد." }
+                    require(duration in 2_000L..15_000L) { "مدت ویدیوی مرجع باید بین ۲ تا ۱۵ ثانیه باشد." }
                     val bytes = withContext(Dispatchers.IO) {
-                        context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                            ?: throw IllegalStateException("خواندن فایل ویدیوی مرجع ناموفق بود.")
+                        context.contentResolver.openInputStream(uri)?.use { input ->
+                            val output = ByteArrayOutputStream()
+                            val buffer = ByteArray(64 * 1024)
+                            var total = 0L
+                            while (true) {
+                                val count = input.read(buffer)
+                                if (count < 0) break
+                                total += count
+                                require(total <= 50L * 1024L * 1024L) { "حجم ویدیوی مرجع نباید بیشتر از ۵۰ مگابایت باشد." }
+                                output.write(buffer, 0, count)
+                            }
+                            output.toByteArray()
+                        } ?: throw IllegalStateException("فایل ویدیوی انتخاب‌شده قابل خواندن نیست؛ از حافظه گوشی دوباره انتخابش کن.")
                     }
-                    val name = uri.lastPathSegment?.substringAfterLast('/') ?: "reference-video.mp4"
+                    val name = runCatching {
+                        context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                            if (cursor.moveToFirst()) cursor.getString(0) else null
+                        }
+                    }.getOrNull()?.takeIf { it.isNotBlank() } ?: "reference-video.mp4"
                     val detectedMime = context.contentResolver.getType(uri)?.lowercase().orEmpty()
                     val mime = when {
                         detectedMime == "video/mp4" || detectedMime == "video/quicktime" -> detectedMime
@@ -164,7 +183,7 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
                         else -> "video/mp4"
                     }
                     api.uploadReferenceVideo(name, mime, bytes)
-                }.onSuccess { referenceVideoUrl = it; error = ""; status = "ویدیوی مرجع به‌صورت امن بارگذاری شد." }
+                }.onSuccess { referenceVideoUrl = it; error = ""; status = "ویدیوی مرجع با موفقیت بارگذاری شد و آماده ارسال است." }
                     .onFailure { videoUri = null; referenceVideoUrl = null; error = it.message ?: "بارگذاری ویدیوی مرجع ناموفق بود." }
                 videoUploading = false
             }
@@ -311,7 +330,7 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
             }
             if (model.referenceVideo) {
                 Text("ویدیوی مرجع (یک فایل)", color = Color.White, fontWeight = FontWeight.Bold)
-                OutlinedButton(onClick = { videoPicker.launch("video/*") }, enabled = !running && !videoUploading, modifier = Modifier.fillMaxWidth()) {
+                OutlinedButton(onClick = { videoPicker.launch(arrayOf("video/mp4", "video/quicktime", "video/*")) }, enabled = !running && !videoUploading, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Default.CloudDownload, null); Spacer(Modifier.width(7.dp))
                     Text(if (videoUri == null) "انتخاب ویدیوی مرجع" else "تعویض ویدیوی مرجع")
                 }
