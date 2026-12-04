@@ -52,7 +52,7 @@ Deno.serve(async (request: Request) => {
   }
   const userId = identity.id as string;
 
-    const gisooBase = (Deno.env.get("GISOO_BASE_URL") || "https://gisoo.pro/api/v1").replace(/\\/+$/, "");
+    const gisooBase = (Deno.env.get("GISOO_BASE_URL") || "https://gisoo.pro/api/v1").replace(/\/+$/, "");
     const gisooKey = Deno.env.get("GISOO_API_KEY") || "";
     const gisooBaseUrl = (() => { try { return new URL(gisooBase); } catch { return null; } })();
     const gisooBaseAllowed = !!gisooBaseUrl && gisooBaseUrl.protocol === "https:" &&
