@@ -2416,12 +2416,15 @@ Deno.serve(async (request: Request) => {
     }
 
     if (!result) {
-      console.error("All EMA chat providers failed", { reason: lastFailure });
+      console.error("All EMA chat providers failed", { reason: lastFailure, modality: containsImage ? "vision" : "text" });
       const authFailure = /_http_(401|403)$/.test(lastFailure);
-      const publicMessage = authFailure
-        ? "کلید دسترسی یکی از موتورهای هوش مصنوعی معتبر نیست یا مجوز لازم را ندارد؛ تنظیم کلید در سرور باید اصلاح شود."
-        : "موتورهای هوش مصنوعی ایما موقتاً پاسخگو نیستند؛ لطفاً کمی بعد دوباره تلاش کن.";
-      return reply({ error: { code: authFailure ? "CHAT_PROVIDER_AUTH_FAILED" : "CHAT_PROVIDERS_UNAVAILABLE", message: publicMessage } }, 503);
+      const publicMessage = containsImage
+        ? "در حال حاضر مدل سازگار و رایگان برای تحلیل تصویر در دسترس نیست؛ هیچ هزینه‌ای از کیف پول ایما کسر نشده است."
+        : authFailure
+          ? "کلید دسترسی یکی از موتورهای هوش مصنوعی معتبر نیست یا مجوز لازم را ندارد؛ تنظیم کلید در سرور باید اصلاح شود."
+          : "موتورهای هوش مصنوعی ایما موقتاً پاسخگو نیستند؛ لطفاً کمی بعد دوباره تلاش کن.";
+      const publicCode = containsImage ? "VISION_MODEL_NOT_AVAILABLE" : authFailure ? "CHAT_PROVIDER_AUTH_FAILED" : "CHAT_PROVIDERS_UNAVAILABLE";
+      return reply({ error: { code: publicCode, message: publicMessage } }, 503);
     }
     console.log("EMA free chat completed", { provider: usedProvider, model: usedModel, user_id: userId });
     return reply({
