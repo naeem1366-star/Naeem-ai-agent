@@ -89,11 +89,18 @@ Deno.serve(async (request: Request) => {
       const file = form.get("file");
       if (!(file instanceof File)) return reply({ error: { code: "REFERENCE_FILE_REQUIRED", message: "فایل ویدیوی مرجع انتخاب نشده است." } }, 400);
       const contentType = String(file.type || "").toLowerCase();
-      if (!["video/mp4", "video/quicktime"].includes(contentType)) {
-        return reply({ error: { code: "REFERENCE_VIDEO_TYPE_INVALID", message: "فرمت ویدیوی مرجع باید MP4 یا MOV باشد." } }, 415);
+      const allowedTypes = new Set([
+        "video/mp4", "video/quicktime",
+        "audio/mpeg", "audio/mp3", "audio/wav", "audio/x-wav",
+        "image/jpeg", "image/png", "image/webp",
+      ]);
+      if (!allowedTypes.has(contentType)) {
+        return reply({ error: { code: "REFERENCE_MEDIA_TYPE_INVALID", message: "فرمت فایل مرجع پشتیبانی نمی‌شود." } }, 415);
       }
-      if (file.size < 1 || file.size > 50 * 1024 * 1024) {
-        return reply({ error: { code: "REFERENCE_VIDEO_SIZE_INVALID", message: "حجم ویدیوی مرجع باید کمتر از ۵۰ مگابایت باشد." } }, 413);
+      const maxBytes = contentType.startsWith("video/") ? 50 * 1024 * 1024
+        : contentType.startsWith("audio/") ? 15 * 1024 * 1024 : 16 * 1024 * 1024;
+      if (file.size < 1 || file.size > maxBytes) {
+        return reply({ error: { code: "REFERENCE_MEDIA_SIZE_INVALID", message: "حجم فایل مرجع از سقف مجاز بیشتر است." } }, 413);
       }
       const originalName = file.name.split(/[\\/]/).pop() || "reference-video";
       const safeName = originalName.replace(/[^A-Za-z0-9._-]/g, "_").slice(0, 90) || "reference-video";
