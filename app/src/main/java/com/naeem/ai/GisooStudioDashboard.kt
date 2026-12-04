@@ -281,7 +281,7 @@ fun GisooStudioDashboard(
                             Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(if (isEnglish) "Realtime is a separate streaming connection" else "Realtime با مدل‌های چت معمولی فرق دارد", color = Color(0xFFFFD89B), fontWeight = FontWeight.Bold)
                                 Text(if (isEnglish) "EMA must open a persistent WebSocket session for two-way audio. The normal chat model list cannot provide this by itself." else "برای مکالمه زنده باید نشست WebSocket پایدار و صوت دوطرفه برقرار شود؛ انتخاب یک مدل از فهرست چت به‌تنهایی این قابلیت را ایجاد نمی‌کند.", color = Color(0xFFE7D8C2), style = MaterialTheme.typography.bodySmall)
-                                Text("gemini-3.8-live · gpt-realtime-2.1 · qwen3.8-omni-flash-realtime", color = Color(0xFF8DE6C3), style = MaterialTheme.typography.labelSmall)
+                                Text("gpt-realtime-2.1 · gpt-realtime-2.1-mini · gemini-3.8-live · qwen3.8-omni-flash-realtime", color = Color(0xFF8DE6C3), style = MaterialTheme.typography.labelSmall)
                                 Button(onClick = onLive, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8DE6C3), contentColor = Color(0xFF09221D))) {
                                     Text(if (isEnglish) "Open Live conversation" else "باز کردن مکالمه زنده")
                                 }
