@@ -387,11 +387,12 @@ fun GeminiLiveScreen(
     var secondsLeft by remember { mutableIntStateOf(0) }
     var remainingSessions by remember { mutableIntStateOf(2) }
     var unlimitedAccess by remember { mutableStateOf(false) }
+    var activeProvider by remember { mutableStateOf("gemini") }
     var transcript by remember { mutableStateOf("") }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) startLiveSession(context, client, scope, gatewayUrl, accessTokenProvider,
             { connecting = it }, { running = it }, { status = it }, { error = it },
-            { secondsLeft = it }, { remainingSessions = it }, { transcript = it }, { unlimitedAccess = it })
+            { secondsLeft = it }, { remainingSessions = it }, { transcript = it }, { unlimitedAccess = it }, { activeProvider = it })
         else error = "برای مکالمه زنده باید اجازه استفاده از میکروفون را بدهی."
     }
     DisposableEffect(Unit) { onDispose { client.stop() } }
@@ -436,14 +437,16 @@ fun GeminiLiveScreen(
         Spacer(Modifier.height(22.dp))
         Surface(color = Color(0x332D6558), shape = RoundedCornerShape(18.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x4457D6A8))) {
             Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                Text(if (unlimitedAccess) "دسترسی مدیر کل" else "سهمیه روزانه", color = Color.White, fontWeight = FontWeight.SemiBold)
+                Text(if (unlimitedAccess) "دسترسی مدیر کل" else if (activeProvider == "gemini") "اتصال مستقیم Gemini Live" else "مسیر جایگزین گیسو", color = Color.White, fontWeight = FontWeight.SemiBold)
                 Text(
                     if (unlimitedAccess) "دسترسی نامحدود · بدون کسر اعتبار کیف پول EMA"
+                    else if (activeProvider == "gemini") "مسیر اولویت‌دار گوگل · محدودیت تابع سهمیه حساب Gemini"
                     else "حداکثر ۱۰ دقیقه در روز · دو نوبت ۵ دقیقه‌ای",
                     color = Color(0xFFB7C9C8), style = MaterialTheme.typography.bodySmall
                 )
                 Text(
                     if (unlimitedAccess) "مخصوص حساب Super Admin"
+                    else if (activeProvider == "gemini") "اگر Gemini وصل نشود، گیسو امتحان می‌شود."
                     else "نوبت باقی‌مانده امروز: $remainingSessions",
                     color = Color(0xFFB6FFE1), style = MaterialTheme.typography.labelMedium
                 )
@@ -470,7 +473,7 @@ fun GeminiLiveScreen(
                 } else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
                     startLiveSession(context, client, scope, gatewayUrl, accessTokenProvider,
                         { connecting = it }, { running = it }, { status = it }, { error = it },
-                        { secondsLeft = it }, { remainingSessions = it }, { transcript = it }, { unlimitedAccess = it })
+                        { secondsLeft = it }, { remainingSessions = it }, { transcript = it }, { unlimitedAccess = it }, { activeProvider = it })
                 } else permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
             },
             enabled = !connecting || running,
@@ -500,7 +503,8 @@ private fun startLiveSession(
     setSeconds: (Int) -> Unit,
     setRemaining: (Int) -> Unit,
     setTranscript: (String) -> Unit,
-    setUnlimited: (Boolean) -> Unit
+    setUnlimited: (Boolean) -> Unit,
+    setProvider: (String) -> Unit
 ) {
     scope.launch {
         setError("")
@@ -513,6 +517,7 @@ private fun startLiveSession(
             setSeconds(grant.sessionLimitSeconds)
             setRemaining(grant.sessionsRemainingToday)
             setUnlimited(grant.unlimited)
+            setProvider(grant.provider)
             if (grant.provider == "gemini") setStatus("اولویت اتصال: Gemini Live مستقیم")
             else setStatus("Gemini در دسترس نبود؛ مسیر جایگزین گیسو فعال شد. " + grant.fallbackReason.take(140))
             var fallbackAttempted = false
@@ -538,6 +543,7 @@ private fun startLiveSession(
                                         setSeconds(fallback.sessionLimitSeconds)
                                         setRemaining(fallback.sessionsRemainingToday)
                                         setUnlimited(fallback.unlimited)
+                                        setProvider(fallback.provider)
                                         connectWithGrant(fallback)
                                     } catch (fallbackError: Exception) {
                                         setConnecting(false)
