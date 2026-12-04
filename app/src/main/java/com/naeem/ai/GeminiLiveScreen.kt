@@ -8,6 +8,7 @@ import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.AudioTrack
 import android.media.MediaRecorder
+import android.net.Uri
 import android.util.Base64
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -52,7 +53,10 @@ private data class GeminiLiveGrant(
     val model: String,
     val sessionLimitSeconds: Int,
     val sessionsRemainingToday: Int,
-    val unlimited: Boolean
+    val unlimited: Boolean,
+    val provider: String,
+    val ephemeralToken: String = "",
+    val fallbackReason: String = ""
 )
 
 private class GeminiLiveClient(private val context: Context) {
@@ -66,7 +70,42 @@ private class GeminiLiveClient(private val context: Context) {
     @Volatile private var recording = false
     @Volatile private var ready = false
 
-    suspend fun requestGrant(gateway: String, accessToken: String): GeminiLiveGrant = withContext(Dispatchers.IO) {
+    suspend fun requestGrant(gateway: String, accessToken: String): GeminiLiveGrant {
+        return try {
+            requestGeminiGrant(gateway, accessToken)
+        } catch (geminiError: Exception) {
+            val reason = geminiError.message ?: "Gemini Live unavailable"
+            requestGisooGrant(gateway, accessToken, reason)
+        }
+    }
+
+    private suspend fun requestGeminiGrant(gateway: String, accessToken: String): GeminiLiveGrant = withContext(Dispatchers.IO) {
+        val request = Request.Builder()
+            .url(gateway.trimEnd('/') + "/v1/live/gemini/token")
+            .header("Authorization", "Bearer $accessToken")
+            .post("{}".toRequestBody("application/json".toMediaType()))
+            .build()
+        http.newCall(request).execute().use { response ->
+            val raw = response.body?.string().orEmpty()
+            if (!response.isSuccessful) {
+                val message = runCatching { JSONObject(raw).optJSONObject("error")?.optString("message") }.getOrNull()
+                throw IllegalStateException(message?.takeIf { it.isNotBlank() } ?: "صدور توکن Gemini Live ناموفق بود.")
+            }
+            val json = JSONObject(raw)
+            val token = json.optString("token")
+            check(token.startsWith("auth_tokens/")) { "توکن موقت Gemini معتبر نیست." }
+            GeminiLiveGrant(
+                model = json.optString("model", "gemini-3.8-live"),
+                sessionLimitSeconds = json.optInt("session_limit_seconds", 600).coerceIn(30, 3600),
+                sessionsRemainingToday = json.optInt("sessions_remaining_today", 999).coerceIn(0, 999),
+                unlimited = false,
+                provider = "gemini",
+                ephemeralToken = token
+            )
+        }
+    }
+
+    suspend fun requestGisooGrant(gateway: String, accessToken: String, fallbackReason: String = ""): GeminiLiveGrant = withContext(Dispatchers.IO) {
         val request = Request.Builder()
             .url(gateway.trimEnd('/') + "/v1/live/token")
             .header("Authorization", "Bearer $accessToken")
@@ -83,7 +122,9 @@ private class GeminiLiveClient(private val context: Context) {
                 model = json.optString("model", "gemini-3.8-live"),
                 sessionLimitSeconds = json.optInt("session_limit_seconds", 300).coerceIn(30, 86400),
                 sessionsRemainingToday = json.optInt("sessions_remaining_today", 0).coerceIn(0, 999),
-                unlimited = json.optBoolean("unlimited", false)
+                unlimited = json.optBoolean("unlimited", false),
+                provider = "gisoo",
+                fallbackReason = fallbackReason
             )
         }
     }
@@ -91,22 +132,47 @@ private class GeminiLiveClient(private val context: Context) {
     fun connect(
         gateway: String,
         accessToken: String,
-        model: String,
+        grant: GeminiLiveGrant,
         onStatus: (String) -> Unit,
         onReady: () -> Unit,
         onTranscript: (String, Boolean) -> Unit,
         onError: (String) -> Unit,
         onFinished: () -> Unit
     ) {
-        val wsGateway = gateway.trimEnd('/')
-            .replaceFirst("https://", "wss://")
-            .replaceFirst("http://", "ws://") + "/v1/live/socket"
-        val request = Request.Builder()
-            .url(wsGateway)
-            .header("Authorization", "Bearer $accessToken")
-            .build()
+        val request = if (grant.provider == "gemini") {
+            val token = Uri.encode(grant.ephemeralToken)
+            Request.Builder()
+                .url("wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained?access_token=$token")
+                .build()
+        } else {
+            val wsGateway = gateway.trimEnd('/')
+                .replaceFirst("https://", "wss://")
+                .replaceFirst("http://", "ws://") + "/v1/live/socket"
+            Request.Builder()
+                .url(wsGateway)
+                .header("Authorization", "Bearer $accessToken")
+                .build()
+        }
         socket = http.newWebSocket(request, object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
+                if (grant.provider == "gemini") {
+                    val setup = JSONObject()
+                        .put("model", "models/" + grant.model)
+                        .put("responseModalities", org.json.JSONArray().put("AUDIO"))
+                        .put("inputAudioTranscription", JSONObject())
+                        .put("outputAudioTranscription", JSONObject())
+                        .put("systemInstruction", JSONObject().put("parts", org.json.JSONArray().put(JSONObject().put(
+                            "text", "تو دستیار صوتی فارسی ایما هستی. با فارسی طبیعی، روشن، صمیمی و کوتاه صحبت کن. پاسخ‌ها را دقیق و کاربردی بده؛ حدس را حقیقت قطعی بیان نکن. اگر چیزی را نمی‌دانی، صادقانه بگو. از تکرار بی‌دلیل پرهیز کن. اگر کاربر انگلیسی صحبت کرد، به همان زبان پاسخ بده."
+                        ))))
+                        .put("realtimeInputConfig", JSONObject().put("automaticActivityDetection",
+                            JSONObject().put("disabled", false).put("silenceDurationMs", 450).put("prefixPaddingMs", 300)))
+                    if (!webSocket.send(JSONObject().put("setup", setup).toString())) {
+                        onError("ارسال تنظیمات اولیه به Gemini Live انجام نشد.")
+                    } else {
+                        onStatus("در حال آماده‌سازی اتصال مستقیم Gemini Live…")
+                    }
+                    return
+                }
                 val session = JSONObject()
                     .put("output_modalities", org.json.JSONArray().put("audio"))
                     .put("instructions", "تو دستیار صوتی فارسی ایما هستی. با فارسی طبیعی، روشن، صمیمی و کوتاه صحبت کن. پاسخ‌ها را دقیق و کاربردی بده؛ حدس را حقیقت قطعی بیان نکن. اگر چیزی را نمی‌دانی، صادقانه بگو. از تکرار بی‌دلیل و پاسخ‌های نمایشی پرهیز کن. اگر کاربر انگلیسی صحبت کرد، به همان زبان پاسخ بده.")
@@ -147,11 +213,42 @@ private class GeminiLiveClient(private val context: Context) {
                         stopAudio()
                         return
                     }
+                    if (grant.provider == "gemini") {
+                        if (root.has("setupComplete") && !ready) {
+                            ready = true
+                            onReady()
+                            startAudioCapture(webSocket, onError, true)
+                            onStatus("به Gemini Live وصل شدی؛ صحبت کن")
+                        }
+                        val content = root.optJSONObject("serverContent")
+                        val inputText = content?.optJSONObject("inputTranscription")?.optString("text").orEmpty()
+                        if (inputText.isNotBlank()) onTranscript(inputText, true)
+                        val outputText = content?.optJSONObject("outputTranscription")?.optString("text").orEmpty()
+                        if (outputText.isNotBlank()) onTranscript(outputText, false)
+                        val parts = content?.optJSONObject("modelTurn")?.optJSONArray("parts")
+                        if (parts != null) {
+                            for (i in 0 until parts.length()) {
+                                val inlineData = parts.optJSONObject(i)?.optJSONObject("inlineData")
+                                val encoded = inlineData?.optString("data").orEmpty()
+                                if (encoded.isNotBlank()) playAudio(Base64.decode(encoded, Base64.DEFAULT))
+                            }
+                        }
+                        if (content?.optBoolean("turnComplete", false) == true) onStatus("گوش می‌دم…")
+                        val serverError = root.optJSONObject("error")
+                        if (serverError != null) {
+                            ready = false
+                            recording = false
+                            onError("Gemini Live خطا داد: " + serverError.optString("message", "تنظیم نشست پذیرفته نشد."))
+                            stopAudio()
+                            webSocket.close(1011, "Gemini Live error")
+                        }
+                        return
+                    }
                     if (eventType == "session.updated" && !ready) {
                         ready = true
                         onReady()
-                        startAudioCapture(webSocket, onError)
-                        onStatus("متصل شدی؛ صحبت کن")
+                        startAudioCapture(webSocket, onError, false)
+                        onStatus("به گیسو وصل شدی؛ صحبت کن")
                     }
                     if (eventType == "input_audio_buffer.speech_started") {
                         runCatching { player?.pause(); player?.flush(); player?.play() }
@@ -197,7 +294,7 @@ private class GeminiLiveClient(private val context: Context) {
         })
     }
 
-    private fun startAudioCapture(webSocket: WebSocket, onFailure: (String) -> Unit) {
+    private fun startAudioCapture(webSocket: WebSocket, onFailure: (String) -> Unit, gemini: Boolean) {
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             onFailure("دسترسی میکروفون داده نشده است.")
             return
@@ -235,9 +332,13 @@ private class GeminiLiveClient(private val context: Context) {
                         bytes[i * 2] = (samples[i].toInt() and 0xff).toByte()
                         bytes[i * 2 + 1] = (samples[i].toInt() shr 8).toByte()
                     }
-                    val audio = JSONObject()
-                        .put("type", "input_audio_buffer.append")
-                        .put("audio", Base64.encodeToString(bytes, Base64.NO_WRAP))
+                    val encoded = Base64.encodeToString(bytes, Base64.NO_WRAP)
+                    val audio = if (gemini) {
+                        JSONObject().put("realtimeInput", JSONObject().put("audio",
+                            JSONObject().put("data", encoded).put("mimeType", "audio/pcm;rate=16000")))
+                    } else {
+                        JSONObject().put("type", "input_audio_buffer.append").put("audio", encoded)
+                    }
                     if (!webSocket.send(audio.toString())) break
                 }
             }
@@ -412,17 +513,52 @@ private fun startLiveSession(
             setSeconds(grant.sessionLimitSeconds)
             setRemaining(grant.sessionsRemainingToday)
             setUnlimited(grant.unlimited)
-            client.connect(gatewayUrl, token, grant.model,
-                onStatus = { setStatus(it) },
-                onReady = {
-                    setConnecting(false)
-                    setRunning(true)
-                    setStatus("متصل شدی؛ صحبت کن")
-                },
-                onTranscript = { text, isUser -> setTranscript((if (isUser) "تو: " else "EMA: ") + text) },
-                onError = { setError(it); setConnecting(false); setRunning(false) },
-                onFinished = { setRunning(false); setConnecting(false) }
-            )
+            if (grant.provider == "gemini") setStatus("اولویت اتصال: Gemini Live مستقیم")
+            else setStatus("Gemini در دسترس نبود؛ مسیر جایگزین گیسو فعال شد. " + grant.fallbackReason.take(140))
+            var fallbackAttempted = false
+            fun connectWithGrant(activeGrant: GeminiLiveGrant) {
+                client.connect(gatewayUrl, token, activeGrant,
+                    onStatus = { setStatus(it) },
+                    onReady = {
+                        setConnecting(false)
+                        setRunning(true)
+                        setStatus(if (activeGrant.provider == "gemini") "متصل به Gemini Live؛ صحبت کن" else "متصل به گیسو؛ صحبت کن")
+                    },
+                    onTranscript = { spoken, isUser -> setTranscript((if (isUser) "تو: " else "EMA: ") + spoken) },
+                    onError = { message ->
+                        if (activeGrant.provider == "gemini" && !fallbackAttempted) {
+                            fallbackAttempted = true
+                            scope.launch {
+                                setConnecting(true)
+                                setRunning(false)
+                                setStatus("اتصال Gemini برقرار نشد؛ در حال امتحان مسیر جایگزین گیسو…")
+                                try {
+                                    val fallback = client.requestGisooGrant(gatewayUrl, token, message)
+                                    setSeconds(fallback.sessionLimitSeconds)
+                                    setRemaining(fallback.sessionsRemainingToday)
+                                    setUnlimited(fallback.unlimited)
+                                    connectWithGrant(fallback)
+                                } catch (fallbackError: Exception) {
+                                    setConnecting(false)
+                                    setRunning(false)
+                                    setError("Gemini Live: $message\nمسیر جایگزین گیسو: " + (fallbackError.message ?: "در دسترس نیست"))
+                                }
+                            }
+                        } else {
+                            setError(message)
+                            setConnecting(false)
+                            setRunning(false)
+                        }
+                    },
+                    onFinished = {
+                        if (activeGrant.provider != "gemini" || !fallbackAttempted) {
+                            setRunning(false)
+                            setConnecting(false)
+                        }
+                    }
+                )
+            }
+            connectWithGrant(grant)
             setStatus("در حال برقراری اتصال امن…")
         } catch (e: Exception) {
             setConnecting(false)
