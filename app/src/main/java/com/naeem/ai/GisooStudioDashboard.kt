@@ -168,6 +168,8 @@ fun GisooStudioDashboard(
         if (accessToken.isBlank()) return@LaunchedEffect
         loading = true
         error = ""
+        models = emptyList()
+        selectedModel = ""
         runCatching { client.models(selectedType) }
             .onSuccess {
                 models = it
