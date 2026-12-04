@@ -778,7 +778,7 @@ fun NaeemApp(
     val userAbout = remember { profilePrefs.getString("user_about", "").orEmpty() }
     val responseStyle = remember { profilePrefs.getString("response_style", "صمیمی و طبیعی").orEmpty() }
     val onboardingPrefs = remember { context.getSharedPreferences("naeem_onboarding", Context.MODE_PRIVATE) }
-    var tutorialStep by remember { mutableStateOf(if (onboardingPrefs.getBoolean("guided_tour_completed", false)) -1 else 0) }
+    var tutorialStep by remember { mutableStateOf(-1) }
     var micTargetBounds by remember { mutableStateOf(Rect.Zero) }
     var inputTargetBounds by remember { mutableStateOf(Rect.Zero) }
     var sendTargetBounds by remember { mutableStateOf(Rect.Zero) }
@@ -1721,6 +1721,9 @@ fun NaeemApp(
                         IconButton(onClick = { showHub = true }) {
                             Icon(Icons.Default.Apps, contentDescription = "فضاهای من و ابزارها", tint = Gold)
                         }
+                        IconButton(onClick = { showLiveConversation = true }) {
+                            Icon(Icons.Default.GraphicEq, contentDescription = if (isEnglish) "Live voice conversation" else "گفتگوی صوتی زنده", tint = Color(0xFF73E6BD))
+                        }
                         IconButton(onClick = {
                             conversationStore.save(activeConversationId, messages)
                             activeConversationId = conversationStore.create()
@@ -1779,6 +1782,13 @@ fun NaeemApp(
                                 }
                             }
                         }
+                        if (listening) {
+                            RecordingWaveform(
+                                recorder = groqVoiceRecorder,
+                                isEnglish = isEnglish,
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp)
+                            )
+                        }
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(3.dp)
@@ -1832,12 +1842,6 @@ fun NaeemApp(
                                 enabled = !busy,
                                 modifier = Modifier.size(32.dp)
                              ) { Icon(Icons.Default.Image, contentDescription = "افزودن تصویر", tint = Gold, modifier = Modifier.size(20.dp)) }
-                            if (listening) {
-                                RecordingWaveform(
-                                    recorder = groqVoiceRecorder,
-                                    isEnglish = isEnglish
-                                )
-                            }
                             IconButton(
                                 onClick = {
                                     if (!busy) {
@@ -1940,8 +1944,7 @@ fun NaeemApp(
                             style = MaterialTheme.typography.bodyMedium
                         )
                         Spacer(Modifier.height(34.dp))
-                        Spacer(Modifier.height(12.dp))
-                        EmaLiveHomeCard(isEnglish = isEnglish, onClick = { showLiveConversation = true })
+                        ThinkingOrb(diameter = 92.dp, active = true)
                         Spacer(Modifier.height(12.dp))
                         val captionWords = speechCaption.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
                         val visibleCaption = captionWords.take(speechCaptionVisibleWords).joinToString(" ")
