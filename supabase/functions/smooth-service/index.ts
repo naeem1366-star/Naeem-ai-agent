@@ -2543,7 +2543,7 @@ Deno.serve(async (request: Request) => {
     console.log("EMA free chat completed", { provider: usedProvider, model: usedModel, user_id: userId });
     return reply({
       ...result,
-      ema_provider: { name: usedProvider, model: usedModel },
+      ema_provider: { name: usedProvider === "Groq" ? "ایما" : usedProvider, model: usedModel },
     });
 
   } catch (error) {
