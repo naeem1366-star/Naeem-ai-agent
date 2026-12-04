@@ -1829,7 +1829,7 @@ fun NaeemApp(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text(if (isEnglish) "Gisoo capabilities" else "مرکز قابلیت‌های گیسو", color = Color(0xFF8DE6C3), style = MaterialTheme.typography.labelSmall)
+                            Text(if (isEnglish) "EMA AI capabilities" else "مرکز قابلیت‌های هوشمند EMA", color = Color(0xFF8DE6C3), style = MaterialTheme.typography.labelSmall)
                             Box {
                                 OutlinedButton(
                                     onClick = { showGisooStudio = true },
@@ -1838,7 +1838,7 @@ fun NaeemApp(
                                     modifier = Modifier.height(34.dp)
                                 ) {
                                     Text(
-                                        if (isEnglish) "Open Gisoo AI Studio" else "ورود به مرکز گیسو",
+                                        if (isEnglish) "Open EMA AI Studio" else "ورود به استودیوی EMA",
                                         color = Color.White,
                                         style = MaterialTheme.typography.labelMedium
                                     )
@@ -2519,12 +2519,12 @@ fun NaeemApp(
                             context.getSharedPreferences("ema_provider_preferences", Context.MODE_PRIVATE)
                                 .edit().putString("chat_provider", "gisoo").apply()
                             showGisooStudio = false
-                            providerTestStatus = "مدل گیسو انتخاب شد: $selectedModelId · اجرای مدل پولی از کیف پول EMA محاسبه می‌شود."
+                            providerTestStatus = "مدل EMA انتخاب شد: $selectedModelId · هزینه از کیف پول EMA محاسبه می‌شود."
                         },
                         onUseTtsModel = { selectedTtsModel ->
                             store.saveModelFor("audio_tts", selectedTtsModel)
                             showGisooStudio = false
-                            providerTestStatus = "مدل گفتار گیسو انتخاب شد: $selectedTtsModel"
+                            providerTestStatus = "مدل گفتار EMA انتخاب شد: $selectedTtsModel"
                         },
                         onUseImageModel = { selectedImageModel ->
                             imageModel = "gisoo:$selectedImageModel"
@@ -2532,12 +2532,12 @@ fun NaeemApp(
                             showGisooStudio = false
                             imageMode = true
                             prompt = ""
-                            providerTestStatus = "مدل تصویر گیسو انتخاب شد: $selectedImageModel"
+                            providerTestStatus = "مدل تصویر EMA انتخاب شد: $selectedImageModel"
                         },
                         onUseSttModel = { selectedSttModel ->
                             store.saveModelFor("audio_stt", "gisoo:$selectedSttModel")
                             showGisooStudio = false
-                            providerTestStatus = "مدل تبدیل گفتار به متن گیسو انتخاب شد: $selectedSttModel"
+                            providerTestStatus = "مدل تشخیص گفتار EMA انتخاب شد: $selectedSttModel"
                         },
                         onUseVoiceChangerModel = { selectedVoiceModel ->
                             selectedVoiceChangerModel = "gisoo:$selectedVoiceModel"
@@ -2549,7 +2549,7 @@ fun NaeemApp(
                             selectedProfessionalVideoModel = "gisoo:$selectedVideoModel"
                             showGisooStudio = false
                             showProfessionalVideo = true
-                            providerTestStatus = "مدل ویدیوی گیسو انتخاب شد: $selectedVideoModel"
+                            providerTestStatus = "مدل ویدیوی EMA انتخاب شد: $selectedVideoModel"
                         },
                         onUseAppModel = { selectedAppModel ->
                             model = selectedAppModel
