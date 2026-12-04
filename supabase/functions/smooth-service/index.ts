@@ -2329,7 +2329,39 @@ Deno.serve(async (request: Request) => {
       const callableJson: any = await callableResponse.json();
       const callableIds: string[] = (Array.isArray(callableJson?.data) ? callableJson.data : [])
         .map((item: any) => String(item?.id || "").trim())
-        .filter((id: string) => id.toLowerCase().endsWith(":free"));
+        .filter(Boolean);
+
+      // Experiential has two distinct zero-cost lanes:
+      // 1) promotional models explicitly exposed as <slug>:free;
+      // 2) Free-core models listed in /api/v1/credits. A base slug is safe
+      //    only when the account explicitly has continue_on_credits=false.
+      // Never send a base slug if the account can continue onto paid credits.
+      const freeCoreSlugs = new Set<string>();
+      try {
+        const creditsResponse = await fetch("https://api.experientiallabs.ai/api/v1/credits", {
+          method: "GET", headers, signal: AbortSignal.timeout(12000),
+        });
+        if (creditsResponse.ok) {
+          const creditsJson: any = await creditsResponse.json();
+          const freeCore = creditsJson?.data?.plan?.free_core;
+          if (freeCore && freeCore.continue_on_credits === false && Array.isArray(freeCore.models)) {
+            for (const entry of freeCore.models) {
+              const slug = typeof entry === "string" ? entry : String(entry?.slug || entry?.id || "");
+              if (slug.trim()) freeCoreSlugs.add(slug.trim());
+            }
+          }
+        } else {
+          console.warn("Experiential free-core status unavailable; using explicit :free aliases only.", {
+            status: creditsResponse.status,
+          });
+        }
+      } catch {
+        console.warn("Experiential free-core status check failed; using explicit :free aliases only.");
+      }
+
+      const safeFreeIds = callableIds.filter((id: string) =>
+        id.toLowerCase().endsWith(":free") || freeCoreSlugs.has(id)
+      );
 
       let visionSlugs = new Set<string>();
       if (requiresVision) {
@@ -2358,7 +2390,7 @@ Deno.serve(async (request: Request) => {
         }
       }
 
-      const models: Array<{ id: string; index: number }> = callableIds
+      const models: Array<{ id: string; index: number }> = safeFreeIds
         .filter((id: string) => !requiresVision || visionSlugs.has(id.replace(/:free$/i, "")))
         .map((id: string, index: number) => ({ id, index }));
       const rank = (id: string) => {
