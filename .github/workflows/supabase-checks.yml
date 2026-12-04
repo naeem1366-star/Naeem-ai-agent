@@ -1,7 +1,7 @@
 name: Supabase Edge Function checks
 on:
   push:
-    branches: ["fix/ema-free-chat-gapgpt", "feature/ema-asi-platform", "feature/ema-provider-account-monitoring", "feature/ema-free-image-tools-gapgpt", "feature/ema-netarz-paid-ai-routing", "feature/ema-netarz-media-secure-routing", "feature/ema-autonomous-core-memory", "feature/ema-social-platform", "feature/ema-groq-persian-stt-20261203", "feature/ema-experiential-core-intelligence-20261203", "feature/ema-support-tickets-phone-profile-20261204", "feature/ema-phone-login-documents-agent-tools-20261204", "fix/ema-ui-voice-vision-provider-20261204"]
+    branches: ["fix/ema-free-chat-gapgpt", "feature/ema-asi-platform", "feature/ema-provider-account-monitoring", "feature/ema-free-image-tools-gapgpt", "feature/ema-netarz-paid-ai-routing", "feature/ema-netarz-media-secure-routing", "feature/ema-autonomous-core-memory", "feature/ema-social-platform", "feature/ema-groq-persian-stt-20261203", "feature/ema-experiential-core-intelligence-20261203", "feature/ema-support-tickets-phone-profile-20261204", "feature/ema-phone-login-documents-agent-tools-20261204", "fix/ema-ui-voice-vision-provider-20261204", "feature/gisoo-multimodal-catalog-20261204"]
     paths:
       - "supabase/functions/**"
       - "supabase/migrations/**"
