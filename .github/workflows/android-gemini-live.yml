@@ -1,8 +1,9 @@
-name: EMA Gemini Live Android Build
+name: EMA NetArz Live Android Build
 on:
   push:
     branches:
       - feature/gemini-live-first-20261204
+      - fix/ema-live-netarz-only-20261204
   workflow_dispatch:
 
 permissions:
@@ -28,6 +29,6 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: EMA-Gemini-Live-test
+          name: EMA-NetArz-Live-test
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
