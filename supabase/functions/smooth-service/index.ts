@@ -2127,9 +2127,45 @@ Deno.serve(async (request: Request) => {
           if (!(estimateUsd > 0)) return reply({ error: { code: "GISOO_VIDEO_PRICE_MISSING", message: "قیمت مدل ویدیو از گیسو دریافت نشد؛ تولید متوقف شد." } }, 503);
           access = await getGisooMediaAccess("gisoo_video", gisooModel, estimateUsd);
           const payload: Record<string, unknown> = { model: gisooModel, prompt, seconds: String(seconds), size };
-          if (typeof body?.image === "string" && body.image.length <= 8_000_000) payload.image = body.image;
-          if (typeof body?.video === "string" && body.video.length <= 18_000_000) payload.video = body.video;
-          if (new TextEncoder().encode(JSON.stringify(payload)).length > 19_000_000) {
+          const image = typeof body?.image === "string" ? body.image.trim() : "";
+          const referenceImages = Array.isArray(body?.reference_images)
+            ? body.reference_images.filter((value: unknown) => typeof value === "string" && String(value).trim().length > 0).slice(0, 3) as string[]
+            : [];
+          const referenceVideo = typeof body?.reference_video === "string" ? body.reference_video.trim() : "";
+          const referenceAudio = Array.isArray(body?.reference_audio)
+            ? body.reference_audio.filter((value: unknown) => typeof value === "string" && String(value).trim().length > 0).slice(0, 3) as string[]
+            : [];
+          if (image && (referenceImages.length || referenceVideo || referenceAudio.length)) {
+            if (access.reservationId) await serviceFetch("rpc/ema_release_credits", {
+              method: "POST", body: JSON.stringify({ p_reservation_id: access.reservationId, p_reason: "gisoo_video_reference_conflict" }),
+            }).catch(() => null);
+            access.reservationId = null;
+            return reply({ error: { code: "REFERENCES_CONFLICT", message: "تصویر آغازین و فایل‌های مرجع Seedance را هم‌زمان نمی‌توان فرستاد؛ یکی از دو روش را انتخاب کن." } }, 400);
+          }
+          if (image) {
+            if (image.length > 8_000_000) return reply({ error: { code: "MEDIA_PAYLOAD_TOO_LARGE", message: "حجم تصویر آغازین بیش از حد مجاز است." } }, 413);
+            payload.image = image.startsWith("data:image/") ? image : "data:image/jpeg;base64," + image;
+          }
+          if (referenceImages.length) {
+            if (referenceImages.some((value) => value.length > 22_000_000)) return reply({ error: { code: "REFERENCE_IMAGES_TOO_LARGE", message: "حجم یکی از تصاویر مرجع بیش از حد مجاز است." } }, 413);
+            payload.reference_images = referenceImages.map((value) => value.startsWith("https://") || value.startsWith("data:image/") ? value : "data:image/jpeg;base64," + value);
+          }
+          if (referenceVideo) {
+            if (!referenceVideo.startsWith("https://") || referenceVideo.length > 4096) return reply({ error: { code: "REFERENCE_VIDEO_URL_INVALID", message: "ویدیوی مرجع باید یک نشانی HTTPS معتبر باشد." } }, 400);
+            payload.reference_video = referenceVideo;
+          }
+          if (referenceAudio.length) {
+            if (referenceAudio.some((value) => !(value.startsWith("https://") || value.startsWith("data:audio/")) || value.length > 4096)) {
+              return reply({ error: { code: "REFERENCE_AUDIO_URL_INVALID", message: "فایل صوت مرجع باید نشانی HTTPS یا data URI معتبر داشته باشد." } }, 400);
+            }
+            if (!referenceImages.length && !referenceVideo) {
+              return reply({ error: { code: "REFERENCE_AUDIO_ALONE", message: "برای استفاده از صدای مرجع، دست‌کم یک تصویر یا ویدیوی مرجع هم انتخاب کن." } }, 400);
+            }
+            payload.reference_audio = referenceAudio;
+          }
+          const negativePrompt = typeof body?.negative_prompt === "string" ? body.negative_prompt.trim().slice(0, 2000) : "";
+          if (negativePrompt) payload.negative_prompt = negativePrompt;
+          if (new TextEncoder().encode(JSON.stringify(payload)).length > 4_000_000) {
             if (access.reservationId) await serviceFetch("rpc/ema_release_credits", {
               method: "POST", body: JSON.stringify({ p_reservation_id: access.reservationId, p_reason: "gisoo_video_payload_too_large" }),
             });
