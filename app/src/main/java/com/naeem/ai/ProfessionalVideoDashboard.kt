@@ -331,6 +331,7 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
             }
             if (referenceVideoUrl != null || referenceImagesData.isNotEmpty() || referenceAudioData.isNotEmpty()) {
                 Text("برچسب فایل‌های مرجع مثل [Video 1] و [Image 1] و [Audio 1] به‌صورت خودکار به توضیح اضافه می‌شوند تا مدل بداند هر فایل چه نقشی دارد.", color = Color(0xFF9BD2A9), style = MaterialTheme.typography.labelSmall)
+                Text("فایل‌ها در فضای خصوصی EMA ذخیره می‌شوند و برای پردازش گیسو فقط لینک HTTPS زمان‌دار دریافت می‌کنند.", color = muted, style = MaterialTheme.typography.labelSmall)
             }
             Text("پرامپت منفی (اختیاری)", color = Color.White, fontWeight = FontWeight.Bold)
             OutlinedTextField(negativePrompt, { negativePrompt = it.take(2000) }, modifier = Modifier.fillMaxWidth(), minLines = 2, placeholder = { Text("مواردی که نباید در خروجی دیده شوند؛ مثلاً متن، واترمارک…") }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedBorderColor = silver, unfocusedBorderColor = Color(0xFF46515F)))
