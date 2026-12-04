@@ -180,8 +180,8 @@ Deno.serve(async (request: Request) => {
     return reply({ ok: true, message: inserted?.[0] || null });
   }
 
-  // Chat priority: Experiential Labs (:free lane only) -> Groq -> Z.ai -> Gemini -> NetArz -> GapGPT.
-  // All provider credentials are read only from Supabase Edge Function secrets.
+  // Provider registry. Automatic chat is restricted to verified free routes (Experiential Labs -> Groq).
+  // Paid providers are never used by automatic chat; their credentials stay in Edge Function secrets.
   const aiProviderConfigs = (): any[] => {
     const experientialKey = Deno.env.get("EXPLABS_API_KEY") || "";
     const experientialFreeModel = (Deno.env.get("EXPLABS_FREE_CHAT_MODEL") || "gpt-6-luna").replace(/:free$/i, "") + ":free";
@@ -2235,7 +2235,7 @@ Deno.serve(async (request: Request) => {
       return reply({ error: { code: "NOT_FOUND", message: "مسیر پرداخت پیدا نشد." } }, 404);
     }
 
-    // Free chat priority is Experiential Labs (:free only) -> Groq -> Z.ai -> Gemini -> NetArz -> GapGPT.
+    // Automatic chat uses only Experiential Labs free-only models and Groq; paid routes require a separate wallet-authorized flow.
     if (request.method !== "POST" || !route.endsWith("/chat/completions")) return reply({ error: { code: "NOT_FOUND", message: "مسیر درخواست معتبر نیست." } }, 404);
     const raw = await request.text();
     if (new TextEncoder().encode(raw).length > 1_500_000) return reply({ error: { code: "REQUEST_TOO_LARGE", message: "حجم درخواست بیش از حد مجاز است." } }, 413);
@@ -2315,7 +2315,7 @@ Deno.serve(async (request: Request) => {
 
     // Ordinary text chat stays free and has no EMA-imposed daily message cap.
     // Provider-native free-tier rate limits still apply; transient failures are
-    // handled by the Z.ai -> Groq -> Gemini -> NetArz -> GapGPT fallback chain.
+    // handled by the Experiential Labs -> Groq free-only fallback chain.
     const payloadFor = (provider: typeof candidates[number]) => ({
       model: containsImage
         ? provider.visionModel
