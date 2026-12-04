@@ -98,6 +98,7 @@ fun GisooStudioDashboard(
         Triple("video", if (isEnglish) "Video studio" else "استودیوی ویدیو", Icons.Default.Movie),
         Triple("music", if (isEnglish) "Music studio" else "استودیوی موسیقی", Icons.Default.GraphicEq),
         Triple("audio_stt", if (isEnglish) "Speech to text" else "گفتار به متن", Icons.Default.Mic),
+        Triple("audio_sts", if (isEnglish) "Voice changer" else "تغییر و تبدیل صدا", Icons.Default.GraphicEq),
         Triple("audio_tts", if (isEnglish) "Text to speech" else "متن به گفتار", Icons.Default.GraphicEq),
         Triple("embedding", if (isEnglish) "Semantic search" else "جست‌وجوی معنایی", Icons.Default.Search),
         Triple("moderation", if (isEnglish) "Content moderation" else "بررسی محتوا", Icons.Default.Settings)
