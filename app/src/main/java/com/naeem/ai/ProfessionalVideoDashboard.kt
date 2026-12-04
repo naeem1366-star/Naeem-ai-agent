@@ -60,7 +60,7 @@ private suspend fun encodeVideoStartFrame(context: android.content.Context, uri:
 }
 
 @Composable
-fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessToken: String, initialPrompt: String = "", freeOnly: Boolean = false) {
+fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessToken: String, initialPrompt: String = "", freeOnly: Boolean = false, initialModelId: String = "") {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val api = remember(gatewayUrl, accessToken) { NetArzMediaGatewayClient(gatewayUrl, accessToken) }
@@ -98,7 +98,7 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
                     models = if (freeOnly) allModels.filter { it.id.endsWith(":free") }
                         else allModels.filter { it.id.startsWith("gisoo:") }
                     if (selected == null && models.isNotEmpty()) {
-                        selected = models.first()
+                        selected = models.firstOrNull { it.id == initialModelId || it.id == "gisoo:$initialModelId" } ?: models.first()
                         seconds = selected?.seconds?.firstOrNull() ?: 4
                         size = selected?.sizes?.firstOrNull() ?: "720x1280"
                     } else if (selected != null && models.none { it.id == selected?.id }) {
