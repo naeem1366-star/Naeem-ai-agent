@@ -1,3 +1,5 @@
+import GisooWebSocket from "npm:ws@8.18.0";
+
 // EMA secure gateway: chat + card-to-card billing.
 // Provider keys and the Supabase service-role key stay in Edge Function secrets.
 const corsHeaders = {
@@ -510,24 +512,49 @@ Deno.serve(async (request: Request) => {
 
       const model = Deno.env.get("GISOO_LIVE_MODEL") || "gemini-3.8-live";
       const realtimeBase = (Deno.env.get("GISOO_REALTIME_URL") || "wss://gisoo.pro/api/v1/realtime").replace(/\/+$/, "");
-      let upstream: WebSocket;
+      let upstream: InstanceType<typeof GisooWebSocket>;
       try {
         const upstreamUrl = realtimeBase + "?model=" + encodeURIComponent(model) + "&codec=pcm16";
-        // Deno's server-side WebSocket client supports custom handshake headers.
-        upstream = new WebSocket(upstreamUrl, {
+        // Supabase's Deno 2.1 Edge Runtime does not accept the non-standard
+        // WebSocket constructor options bag for outbound headers. Use ws,
+        // which supports authenticated outbound handshakes.
+        upstream = new GisooWebSocket(upstreamUrl, {
           headers: { Authorization: "Bearer " + gisooKey },
-        } as any);
+          handshakeTimeout: 18000,
+        });
         await new Promise<void>((resolve, reject) => {
-          const timeout = setTimeout(() => reject(new Error("GISOO_REALTIME_CONNECT_TIMEOUT")), 18000);
-          upstream.addEventListener("open", () => { clearTimeout(timeout); resolve(); }, { once: true });
-          upstream.addEventListener("error", () => { clearTimeout(timeout); reject(new Error("GISOO_REALTIME_UPSTREAM_REJECTED")); }, { once: true });
-          upstream.addEventListener("close", () => { clearTimeout(timeout); reject(new Error("GISOO_REALTIME_CLOSED_BEFORE_READY")); }, { once: true });
+          const timeout = setTimeout(() => {
+            upstream.terminate();
+            reject(new Error("GISOO_REALTIME_CONNECT_TIMEOUT"));
+          }, 18000);
+          const onOpen = () => {
+            clearTimeout(timeout);
+            upstream.off("error", onError);
+            resolve();
+          };
+          const onError = (error: Error) => {
+            clearTimeout(timeout);
+            reject(error);
+          };
+          upstream.once("open", onOpen);
+          upstream.once("error", onError);
+          upstream.once("unexpected-response", (_request: unknown, response: any) => {
+            clearTimeout(timeout);
+            const status = Number(response?.statusCode || 0);
+            response?.resume?.();
+            reject(new Error("GISOO_REALTIME_HTTP_" + status));
+          });
+          upstream.once("close", (code: number) => {
+            clearTimeout(timeout);
+            reject(new Error("GISOO_REALTIME_CLOSED_BEFORE_READY_" + code));
+          });
         });
       } catch (error) {
         await serviceFetch("rpc/ema_refund_live_session", {
           method: "POST", body: JSON.stringify({ p_user_id: userId }),
         }).catch(() => null);
-        console.error("EMA Gisoo Realtime upstream connection failed", error instanceof Error ? error.message : "unknown");
+        const detail = error instanceof Error ? error.message : "unknown";
+        console.error("EMA Gisoo Realtime upstream connection failed", detail);
         return reply({ error: { code: "GISOO_REALTIME_CONNECT_FAILED", message: "اتصال زنده به گیسو برقرار نشد؛ دسترسی مدل Realtime و اعتبار حساب را بررسی کن. سهمیه این نوبت آزاد شد." } }, 502);
       }
 
@@ -541,20 +568,17 @@ Deno.serve(async (request: Request) => {
         closed = true;
         if (sessionTimer) clearTimeout(sessionTimer);
         try { if (clientSocket.readyState < WebSocket.CLOSING) clientSocket.close(code, reason.slice(0, 120)); } catch { /* ignore */ }
-        try { if (upstream.readyState < WebSocket.CLOSING) upstream.close(code, reason.slice(0, 120)); } catch { /* ignore */ }
+        try { if (upstream.readyState < GisooWebSocket.CLOSING) upstream.close(code, reason.slice(0, 120)); } catch { /* ignore */ }
         finishLifetime?.();
       };
       // Enforce the advertised five-minute session limit on the server too.
       sessionTimer = setTimeout(() => closeBoth(1000, "EMA Live five-minute limit reached"), 300000);
 
       clientSocket.onmessage = (event) => {
-        if (upstream.readyState !== WebSocket.OPEN) return;
+        if (upstream.readyState !== GisooWebSocket.OPEN) return;
         try {
           if (typeof event.data === "string") upstream.send(event.data);
-          else if (event.data instanceof ArrayBuffer) upstream.send(event.data);
-          else if (event.data instanceof Blob) event.data.arrayBuffer().then((buffer) => {
-            if (upstream.readyState === WebSocket.OPEN) upstream.send(buffer);
-          });
+          else if (event.data instanceof ArrayBuffer || event.data instanceof Blob) upstream.send(event.data);
         } catch (error) {
           console.warn("EMA Live client-to-Gisoo relay failed", error instanceof Error ? error.message : "unknown");
           closeBoth(1011, "Realtime relay failed");
@@ -563,26 +587,39 @@ Deno.serve(async (request: Request) => {
       clientSocket.onclose = () => closeBoth(1000, "EMA client disconnected");
       clientSocket.onerror = () => closeBoth(1011, "EMA client socket error");
 
-      upstream.onmessage = (event) => {
+      upstream.on("message", (data: any) => {
         if (clientSocket.readyState !== WebSocket.OPEN) return;
         try {
-          if (typeof event.data === "string") clientSocket.send(event.data);
-          else if (event.data instanceof ArrayBuffer) clientSocket.send(event.data);
-          else if (event.data instanceof Blob) event.data.arrayBuffer().then((buffer) => {
-            if (clientSocket.readyState === WebSocket.OPEN) clientSocket.send(buffer);
-          });
+          if (typeof data === "string") {
+            clientSocket.send(data);
+          } else if (data instanceof ArrayBuffer || ArrayBuffer.isView(data)) {
+            clientSocket.send(data);
+          } else if (Array.isArray(data)) {
+            const chunks = data.map((part: any) => part instanceof Uint8Array ? part : new Uint8Array(part));
+            const total = chunks.reduce((sum: number, part: Uint8Array) => sum + part.byteLength, 0);
+            const merged = new Uint8Array(total);
+            let offset = 0;
+            for (const part of chunks) { merged.set(part, offset); offset += part.byteLength; }
+            clientSocket.send(merged);
+          } else if (data instanceof Blob) {
+            data.arrayBuffer().then((buffer) => {
+              if (clientSocket.readyState === WebSocket.OPEN) clientSocket.send(buffer);
+            });
+          }
         } catch (error) {
           console.warn("EMA Gisoo-to-client relay failed", error instanceof Error ? error.message : "unknown");
           closeBoth(1011, "Realtime relay failed");
         }
-      };
-      upstream.onclose = (event) => closeBoth(event.code || 1000, event.reason || "Gisoo closed the session");
-      upstream.onerror = () => {
+      });
+      upstream.on("close", (code: number, reason: Uint8Array) =>
+        closeBoth(code || 1000, reason?.toString() || "Gisoo closed the session"));
+      upstream.on("error", (error: Error) => {
         if (clientSocket.readyState === WebSocket.OPEN) {
           try { clientSocket.send(JSON.stringify({ type: "error", error: { code: "GISOO_REALTIME_UPSTREAM_ERROR", message: "اتصال زنده گیسو دچار اختلال شد." } })); } catch { /* ignore */ }
         }
+        console.warn("EMA Gisoo Realtime socket error", error.message);
         closeBoth(1011, "Gisoo realtime error");
-      };
+      });
 
       const edgeRuntime = (globalThis as any).EdgeRuntime;
       if (edgeRuntime?.waitUntil) edgeRuntime.waitUntil(lifetime);
@@ -2260,74 +2297,121 @@ Deno.serve(async (request: Request) => {
       temperature: typeof body.temperature === "number" ? Math.min(1, Math.max(0, body.temperature)) : 0.65,
     });
 
-    const resolveExperientialFreeModel = async (provider: typeof candidates[number]) => {
-      const response = await fetch(provider.base + "/models", {
-        method: "GET",
-        headers: { Authorization: "Bearer " + provider.key, Accept: "application/json" },
-        signal: AbortSignal.timeout(12000),
+    const resolveExperientialFreeModels = async (
+      provider: typeof candidates[number],
+      requiresVision: boolean,
+    ): Promise<string[]> => {
+      const headers = { Authorization: "Bearer " + provider.key, Accept: "application/json" };
+      const callableResponse = await fetch(provider.base + "/models", {
+        method: "GET", headers, signal: AbortSignal.timeout(12000),
       });
-      if (!response.ok) throw new Error("Experiential_models_http_" + response.status);
-      const data: any = await response.json();
-      const ids = (Array.isArray(data?.data) ? data.data : [])
-        .map((item: any) => String(item?.id || "").trim());
-      // EMA's default brain is specifically GPT-6 Luna, never a different model
-      // masquerading under the same priority. If its free-only lane is unavailable,
-      // return empty and let the existing Groq fallback handle the request.
-      return ids.includes("gpt-6-luna:free") ? "gpt-6-luna:free" : "";
+      if (!callableResponse.ok) throw new Error("Experiential_models_http_" + callableResponse.status);
+      const callableJson: any = await callableResponse.json();
+      const callableIds = (Array.isArray(callableJson?.data) ? callableJson.data : [])
+        .map((item: any) => String(item?.id || "").trim())
+        .filter((id: string) => id.toLowerCase().endsWith(":free"));
+
+      let visionSlugs = new Set<string>();
+      if (requiresVision) {
+        const catalogRows: any[] = [];
+        for (let offset = 0, page = 0; page < 4; offset += 500, page++) {
+          const catalogResponse = await fetch(
+            "https://api.experientiallabs.ai/api/models?limit=500&sort=preferred&offset=" + offset,
+            { headers, signal: AbortSignal.timeout(15000) },
+          );
+          if (!catalogResponse.ok) {
+            if (page === 0) throw new Error("Experiential_vision_catalog_http_" + catalogResponse.status);
+            break;
+          }
+          const catalogJson: any = await catalogResponse.json();
+          const rows = Array.isArray(catalogJson?.models) ? catalogJson.models : [];
+          catalogRows.push(...rows);
+          if (!rows.length || catalogRows.length >= Number(catalogJson?.total || 0)) break;
+        }
+        for (const row of catalogRows) {
+          const model = row?.model || row;
+          const slug = String(model?.slug || "").trim();
+          const modalities = Array.isArray(model?.input_modalities)
+            ? model.input_modalities.map((item: unknown) => String(item).toLowerCase())
+            : [];
+          if (slug && modalities.includes("image")) visionSlugs.add(slug);
+        }
+      }
+
+      const models = callableIds
+        .filter((id: string) => !requiresVision || visionSlugs.has(id.replace(/:free$/i, "")))
+        .map((id: string, index: number) => ({ id, index }));
+      const rank = (id: string) => {
+        if (/gpt-6-luna|luna/i.test(id)) return 0;
+        if (/deepseek/i.test(id)) return 1;
+        return 2;
+      };
+      models.sort((a, b) => rank(a.id) - rank(b.id) || a.index - b.index);
+      return models.map((item) => item.id);
     };
 
     let result: any = null;
     let usedProvider = "";
     let usedModel = "";
     let lastFailure = "provider_unavailable";
+    let stopFallbacks = false;
     for (const provider of candidates) {
       const providerPayload = payloadFor(provider);
       try {
-        if (provider.experiential) {
-          const freeModel = await resolveExperientialFreeModel(provider);
-          if (!freeModel) {
-            lastFailure = "Experiential_no_callable_free_only_model";
-            console.info("EMA skipped Experiential because this key has no callable free-only model lane.");
-            continue;
+        const modelCandidates = provider.experiential
+          ? await resolveExperientialFreeModels(provider, containsImage)
+          : [String(providerPayload.model || "")].filter(Boolean);
+        if (!modelCandidates.length) {
+          lastFailure = containsImage
+            ? "Experiential_no_callable_free_vision_model"
+            : "Experiential_no_callable_free_only_model";
+          console.info("EMA skipped Experiential because no compatible free-only model was returned.", {
+            modality: containsImage ? "vision" : "text",
+          });
+          continue;
+        }
+
+        for (const modelCandidate of modelCandidates) {
+          providerPayload.model = modelCandidate;
+          const upstream = await callChatProvider(provider, providerPayload, 45000);
+          const providerText = await upstream.text();
+          if (!upstream.ok) {
+            const providerDetail = providerText.slice(0, 240);
+            lastFailure = provider.name + "_http_" + upstream.status;
+            const retryable = upstream.status === 408 || upstream.status === 425 ||
+              upstream.status === 429 || upstream.status >= 500 ||
+              (provider.experiential && [400, 401, 402, 403, 404].includes(upstream.status));
+            console.warn(retryable
+              ? "EMA chat provider/model failed; trying the next safe route"
+              : "EMA chat provider rejected request; paid fallback blocked", {
+                provider: provider.name, model: modelCandidate,
+                status: upstream.status, detail: providerDetail,
+              });
+            if (provider.experiential && retryable) continue;
+            if (!retryable) stopFallbacks = true;
+            break;
           }
-          providerPayload.model = freeModel;
+          try { result = JSON.parse(providerText); } catch {
+            lastFailure = "invalid_json";
+            console.warn("EMA chat provider returned invalid JSON", { provider: provider.name, model: modelCandidate });
+            if (provider.experiential) continue;
+            break;
+          }
+          if (!Array.isArray(result?.choices) || !result.choices.length) {
+            lastFailure = "empty_choices";
+            if (provider.experiential) continue;
+            break;
+          }
+          usedProvider = provider.name;
+          usedModel = modelCandidate;
+          break;
         }
-        const upstream = await callChatProvider(provider, providerPayload, 45000);
-        const providerText = await upstream.text();
-        if (!upstream.ok) {
-          const providerDetail = providerText.slice(0, 240);
-          lastFailure = provider.name + "_http_" + upstream.status;
-          // Experiential is pinned to a free-only model slug, so an unavailable free lane
-          // safely falls through to Groq without attempting a paid model. Other providers
-          // retain the existing transient-only fallback policy.
-          // Invalid keys, model errors, permission failures and exhausted provider credit
-          // must be surfaced instead of silently charging a different provider.
-          const retryable = upstream.status === 408 || upstream.status === 425 ||
-            upstream.status === 429 || upstream.status >= 500 ||
-            (provider.experiential && [400, 401, 402, 403, 404].includes(upstream.status));
-          console.warn(retryable
-            ? "EMA chat provider transient failure; trying fallback"
-            : "EMA chat provider rejected request; fallback blocked", {
-              provider: provider.name, status: upstream.status, detail: providerDetail,
-            });
-          if (!retryable) break;
-          continue;
-        }
-        try { result = JSON.parse(providerText); } catch {
-          lastFailure = "invalid_json";
-          console.warn("EMA chat provider returned invalid JSON", { provider: provider.name });
-          continue;
-        }
-        if (!Array.isArray(result?.choices) || !result.choices.length) {
-          lastFailure = "empty_choices";
-          continue;
-        }
-        usedProvider = provider.name;
-        usedModel = providerPayload.model;
-        break;
+        if (result || stopFallbacks) break;
       } catch (error) {
         lastFailure = error instanceof Error ? error.message : "network_error";
-        console.warn("EMA chat provider unavailable; trying next provider", { provider: provider.name });
+        console.warn("EMA chat provider unavailable; trying next provider", {
+          provider: provider.name, reason: lastFailure,
+        });
       }
     }
 
