@@ -119,9 +119,9 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
                     }
                     status = when {
                         models.isNotEmpty() && freeOnly -> "فقط مدل‌های رایگان قابل‌فراخوانی Experiential نمایش داده می‌شوند؛ با پایان سهمیه، ساخت متوقف می‌شود."
-                        models.isNotEmpty() -> "مدل‌های حرفه‌ای پولی گیسو؛ قیمت هر مدل پیش از شروع نمایش داده می‌شود."
+                        models.isNotEmpty() -> "مدل‌های حرفه‌ای پولی EMA؛ برآورد هزینه پیش از شروع نمایش داده می‌شود."
                         freeOnly -> "در حال حاضر هیچ مدل ویدیوساز رایگان و قابل‌فراخوانی در حساب Experiential پیدا نشد. هیچ مدل پولی جایگزین نمی‌شود."
-                        else -> "مدل حرفه‌ای پولی گیسو در دسترس نیست؛ فهرست را دوباره بررسی کن."
+                        else -> "مدل حرفه‌ای پولی در دسترس نیست؛ فهرست را دوباره بررسی کن."
                     }
                 }
                 .onFailure { error = it.message ?: "دریافت فهرست مدل‌ها ناموفق بود." }
@@ -285,7 +285,7 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
             }
             if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (models.isEmpty() && !loading) {
-                Text(if (freeOnly) "فعلاً مدل ویدیوساز رایگان قابل‌استفاده‌ای برای حساب پیدا نشد. مدل‌های حرفه‌ای پولی در بخش جداگانه باقی می‌مانند." else "مدل حرفه‌ای پولی گیسو دریافت نشد؛ اتصال را بررسی و دوباره تلاش کن.", color = muted)
+                Text(if (freeOnly) "فعلاً مدل ویدیوساز رایگان قابل‌استفاده‌ای برای حساب پیدا نشد. مدل‌های حرفه‌ای پولی در بخش جداگانه باقی می‌مانند." else "فهرست مدل‌های ویدیویی دریافت نشد؛ اتصال را بررسی و دوباره تلاش کن.", color = muted)
             } else if (models.isNotEmpty()) {
                 OutlinedButton(
                     onClick = { showModelPicker = true },
@@ -339,7 +339,7 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
                     Text("ویدیو بارگذاری و آماده ارسال است.", color = Color(0xFF9BD2A9), style = MaterialTheme.typography.labelSmall)
                     TextButton(onClick = { videoUri = null; referenceVideoUrl = null }) { Text("حذف ویدیو") }
                 }
-                Text("طبق مستندات فعلی گیسو: یک ویدیوی مرجع MP4/MOV، مدت ۲ تا ۱۵ ثانیه و حداکثر ۵۰ مگابایت؛ فقط برای Seedance.", color = muted, style = MaterialTheme.typography.labelSmall)
+                Text("برای این مدل: یک ویدیوی مرجع MP4/MOV، مدت ۲ تا ۱۵ ثانیه و حداکثر ۵۰ مگابایت.", color = muted, style = MaterialTheme.typography.labelSmall)
             }
             if (model.referenceAudio) {
                 Text("صدای مرجع (حداکثر ${model.maxReferenceAudio} فایل)", color = Color.White, fontWeight = FontWeight.Bold)
@@ -354,7 +354,7 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
             }
             if (referenceVideoUrl != null || referenceImagesData.isNotEmpty() || referenceAudioData.isNotEmpty()) {
                 Text("برچسب فایل‌های مرجع مثل [Video 1] و [Image 1] و [Audio 1] به‌صورت خودکار به توضیح اضافه می‌شوند تا مدل بداند هر فایل چه نقشی دارد.", color = Color(0xFF9BD2A9), style = MaterialTheme.typography.labelSmall)
-                Text("فایل‌ها در فضای خصوصی EMA ذخیره می‌شوند و برای پردازش گیسو فقط لینک HTTPS زمان‌دار دریافت می‌کنند.", color = muted, style = MaterialTheme.typography.labelSmall)
+                Text("فایل‌ها در فضای خصوصی EMA ذخیره می‌شوند و فقط لینک HTTPS زمان‌دار برای پردازش دریافت می‌کنند.", color = muted, style = MaterialTheme.typography.labelSmall)
             }
             Text("پرامپت منفی (اختیاری)", color = Color.White, fontWeight = FontWeight.Bold)
             OutlinedTextField(negativePrompt, { negativePrompt = it.take(2000) }, modifier = Modifier.fillMaxWidth(), minLines = 2, placeholder = { Text("مواردی که نباید در خروجی دیده شوند؛ مثلاً متن، واترمارک…") }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedBorderColor = silver, unfocusedBorderColor = Color(0xFF46515F)))
@@ -446,7 +446,7 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
                                 Text(
                                     buildList {
                                         if (item.id.endsWith(":free")) add("رایگان • Experiential")
-                                        else if (item.id.startsWith("gisoo:")) add("پشتیبان پولی • NetArz")
+                                        else if (item.id.startsWith("gisoo:")) add("مدل پولی EMA")
                                         if (item.imageInput) add("ورودی تصویر")
                                         if (item.videoInput) add("ورودی ویدیو")
                                         if (item.audio) add("همراه صدا")
