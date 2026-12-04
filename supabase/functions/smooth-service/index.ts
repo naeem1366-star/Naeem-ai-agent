@@ -1852,7 +1852,7 @@ Deno.serve(async (request: Request) => {
 
     if (request.method === "GET" && route === "/v1/gisoo/models") {
       const type = String(url.searchParams.get("type") || "").trim();
-      const supportedTypes = ["chat", "image", "video", "music", "audio_stt", "audio_tts", "embedding", "moderation"];
+      const supportedTypes = ["chat", "image", "video", "music", "audio_stt", "audio_tts", "audio_sts", "embedding", "moderation"];
       if (!supportedTypes.includes(type)) return reply({ error: { code: "INVALID_GISOO_MODEL_TYPE", message: "دسته مدل معتبر نیست." } }, 400);
       try {
         return reply(await fetchGisooCatalog(type));
