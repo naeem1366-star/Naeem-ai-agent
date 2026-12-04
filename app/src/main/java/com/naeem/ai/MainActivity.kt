@@ -883,6 +883,8 @@ fun NaeemApp(
     var showEmaSocial by remember { mutableStateOf(false) }
     var showLiveConversation by remember { mutableStateOf(false) }
     var showGisooStudio by remember { mutableStateOf(false) }
+    var showVoiceChanger by remember { mutableStateOf(false) }
+    var selectedVoiceChangerModel by remember { mutableStateOf("gisoo:eleven-multilingual-sts-v2") }
     var showWallet by remember { mutableStateOf(false) }
     var showSupport by remember { mutableStateOf(false) }
     var showAgent by remember { mutableStateOf(false) }
@@ -2547,7 +2549,27 @@ fun NaeemApp(
                             store.saveModelFor("audio_stt", "gisoo:$selectedSttModel")
                             showGisooStudio = false
                             providerTestStatus = "مدل تبدیل گفتار به متن گیسو انتخاب شد: $selectedSttModel"
+                        },
+                        onUseVoiceChangerModel = { selectedVoiceModel ->
+                            selectedVoiceChangerModel = "gisoo:$selectedVoiceModel"
+                            store.saveModelFor("audio_sts", selectedVoiceChangerModel)
+                            showGisooStudio = false
+                            showVoiceChanger = true
                         }
+                    )
+                }
+            }
+        }
+
+        if (showVoiceChanger) {
+            Dialog(onDismissRequest = { showVoiceChanger = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF080D17)) {
+                    GisooVoiceChangerScreen(
+                        gatewayUrl = BuildConfig.CHAT_GATEWAY_URL,
+                        accessToken = chatAccessToken,
+                        selectedModel = selectedVoiceChangerModel,
+                        isEnglish = isEnglish,
+                        onClose = { showVoiceChanger = false }
                     )
                 }
             }
