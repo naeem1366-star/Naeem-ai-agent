@@ -1153,7 +1153,9 @@ Deno.serve(async (request: Request) => {
         const ttsPricing = orderedModels[0].pricing || {};
         const ttsInputRate = Number(ttsPricing.input_per_million || ttsPricing.input_usd_per_million || 0);
         const ttsOutputRate = Number(ttsPricing.output_per_million || ttsPricing.output_usd_per_million || 0);
-        const ttsCharacterRate = Number(ttsPricing.per_million_characters || ttsPricing.per_million_chars || ttsPricing.characters_per_million || 0);
+        const ttsCharacterRate = Number(ttsPricing.per_million_characters || ttsPricing.per_million_chars ||
+          ttsPricing.characters_per_million || (Number(ttsPricing.per_character || 0) * 1_000_000) ||
+          (Number(ttsPricing.per_1k_characters || ttsPricing.per_1k_chars || 0) * 1000) || 0);
         gisooEstimatedUsd = ttsCharacterRate > 0
           ? (input.length * ttsCharacterRate) / 1_000_000
           : ((Math.ceil(input.length / 4) * ttsInputRate) + (Math.ceil(input.length / 3) * ttsOutputRate)) / 1_000_000;
@@ -1175,22 +1177,25 @@ Deno.serve(async (request: Request) => {
           const model = String(modelItem.id);
           const modelVoiceConfig = voiceCatalog?.models?.[model] || {};
           const allowedVoices: string[] = Array.isArray(modelVoiceConfig.voices) ? modelVoiceConfig.voices : [];
+          const isGeminiTts = /^gemini-3\\.8-flash-tts/i.test(model);
+          const geminiMaleVoices = ["Achird", "Algenib", "Algieba", "Alnilam", "Charon", "Enceladus", "Fenrir", "Iapetus", "Orus", "Puck", "Rasalgethi", "Schedar", "Umbriel"];
           const voicesFromData = voiceData
             .filter((voice: any) => (!voice?.language || String(voice.language).toLowerCase().startsWith("fa")) &&
               (!voice?.gender || String(voice.gender).toLowerCase() === "male"))
             .flatMap((voice: any) => [voice.voice_id, voice.name].filter((v: any) => typeof v === "string"));
           const candidateVoices = [
-            requestedVoice,
-            ...malePersianNames,
+            isGeminiTts ? "" : requestedVoice,
+            ...(isGeminiTts ? geminiMaleVoices : malePersianNames),
             ...voicesFromData,
             ...allowedVoices,
           ].filter((voice, index, all) => !!voice && all.indexOf(voice) === index);
           const voice = allowedVoices.length
             ? (candidateVoices.find((candidate) => allowedVoices.includes(candidate)) || String(modelVoiceConfig.default_voice || allowedVoices[0]))
-            : (candidateVoices[0] || "arash");
+            : (candidateVoices[0] || (isGeminiTts ? "Achird" : "arash"));
 
           const payload: Record<string, unknown> = {
             model, input, voice, language_code: "fa", response_format: "mp3", speed: 1,
+            instructions: String(body?.instructions || "Speak naturally in fluent Iranian Persian, with a warm conversational tone."),
           };
           try {
             const response = await fetch(gisooBase + "/audio/speech", {
