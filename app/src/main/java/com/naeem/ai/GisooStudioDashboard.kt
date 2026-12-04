@@ -200,32 +200,26 @@ fun GisooStudioDashboard(
             IconButton(onClick = onClose) { Text("✕", color = Color.White, fontSize = 20.sp) }
         }
 
-        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF183C3B)), shape = RoundedCornerShape(22.dp)) {
-            Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.AutoAwesome, null, tint = Color(0xFF8DE6C3))
-                    Spacer(Modifier.width(8.dp))
-                    Text(if (isEnglish) "Create with EMA" else "با هوش مصنوعی EMA خلق کن", color = Color.White, fontWeight = FontWeight.Bold)
-                }
-                Text(if (isEnglish) "Video, image, music, voice and model library — connected through EMA's secure gateway." else "تصویر، ویدیو، موسیقی، صدا و کتابخانه مدل‌ها؛ با اتصال امن EMA و محاسبه هزینه از کیف پول.", color = Color(0xFFC7D8D6), style = MaterialTheme.typography.bodySmall)
-                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    listOf(
-                        (if (isEnglish) "Image" else "تصویر") to onImage,
-                        (if (isEnglish) "Video" else "ویدیو") to onVideo,
-                        (if (isEnglish) "Music" else "موسیقی") to onMusic
-                    ).forEach { (label, action) ->
-                        Button(onClick = action, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8DE6C3), contentColor = Color(0xFF09221D)), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 9.dp)) {
-                            Text(label, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                        }
-                    }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    OutlinedButton(onClick = onLive, modifier = Modifier.weight(1f), colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)) {
-                        Icon(Icons.Default.Mic, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(5.dp)); Text(if (isEnglish) "Live voice" else "گفتگوی زنده")
-                    }
-                    OutlinedButton(onClick = onChat, modifier = Modifier.weight(1f), colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)) {
-                        Icon(Icons.Default.TextFields, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(5.dp)); Text(if (isEnglish) "Chat" else "گفت‌وگو")
-                    }
+        Surface(
+            color = Color(0xFF142A35),
+            shape = RoundedCornerShape(14.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF294653))
+        ) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Default.AutoAwesome, null, tint = Color(0xFF8DE6C3), modifier = Modifier.size(19.dp))
+                Spacer(Modifier.width(9.dp))
+                Text(
+                    if (isEnglish) "One workspace for every AI capability" else "همه ابزارهای هوشمند، در یک فضای یکپارچه",
+                    color = Color(0xFFD8E8E7),
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier.weight(1f)
+                )
+                TextButton(onClick = onWallet, contentPadding = PaddingValues(horizontal = 7.dp, vertical = 2.dp)) {
+                    Text(if (isEnglish) "Wallet" else "کیف پول", color = Color(0xFF8DE6C3), style = MaterialTheme.typography.labelMedium)
                 }
             }
         }
@@ -238,29 +232,38 @@ fun GisooStudioDashboard(
                 }
                 categoryGroups.forEach { group ->
                     item(key = group.first) {
-                        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF142235)), shape = RoundedCornerShape(18.dp)) {
-                            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(group.first, color = Color(0xFF8DE6C3), fontWeight = FontWeight.Bold)
-                                group.second.forEach { categoryId ->
-                                    val category = categories.firstOrNull { it.first == categoryId }
-                                    if (category != null) {
-                                        Surface(
-                                            onClick = { selectedType = categoryId; selectedModel = "" },
-                                            color = Color(0xFF1A2B40),
-                                            shape = RoundedCornerShape(13.dp),
-                                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF2C4056))
-                                        ) {
-                                            Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                                Icon(category.third, null, tint = Color(0xFF8DE6C3), modifier = Modifier.size(23.dp))
-                                                Spacer(Modifier.width(11.dp))
-                                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                                    Text(category.second, color = Color.White, fontWeight = FontWeight.SemiBold)
-                                                    Text(categoryDescription(categoryId), color = Color(0xFF9EADBD), style = MaterialTheme.typography.bodySmall)
+                        Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                            Text(group.first, color = Color(0xFF8DE6C3), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
+                            group.second.chunked(2).forEach { rowCategories ->
+                                Row(horizontalArrangement = Arrangement.spacedBy(9.dp), modifier = Modifier.fillMaxWidth()) {
+                                    rowCategories.forEach { categoryId ->
+                                        val category = categories.firstOrNull { it.first == categoryId }
+                                        if (category != null) {
+                                            Surface(
+                                                onClick = { selectedType = categoryId; selectedModel = "" },
+                                                modifier = Modifier.weight(1f).heightIn(min = 82.dp),
+                                                color = Color(0xFF172638),
+                                                shape = RoundedCornerShape(15.dp),
+                                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF2A3D50))
+                                            ) {
+                                                Column(
+                                                    Modifier.fillMaxWidth().padding(11.dp),
+                                                    verticalArrangement = Arrangement.spacedBy(7.dp)
+                                                ) {
+                                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                                        Surface(color = Color(0xFF24423F), shape = RoundedCornerShape(9.dp)) {
+                                                            Icon(category.third, null, tint = Color(0xFF8DE6C3), modifier = Modifier.padding(7.dp).size(18.dp))
+                                                        }
+                                                        Spacer(Modifier.weight(1f))
+                                                        Icon(Icons.Default.ArrowForward, null, tint = Color(0xFF71899B), modifier = Modifier.size(15.dp))
+                                                    }
+                                                    Text(category.second, color = Color.White, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+                                                    Text(categoryDescription(categoryId), color = Color(0xFF9EADBD), style = MaterialTheme.typography.labelSmall, maxLines = 2)
                                                 }
-                                                Icon(Icons.Default.Search, null, tint = Color(0xFF71869B))
                                             }
                                         }
                                     }
+                                    if (rowCategories.size == 1) Spacer(Modifier.weight(1f))
                                 }
                             }
                         }
