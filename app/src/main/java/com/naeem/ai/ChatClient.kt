@@ -15,6 +15,22 @@ import java.net.UnknownHostException
 
 class ChatGatewayException(val statusCode: Int, message: String) : IllegalStateException(message)
 
+data class ChatModelOption(
+    val id: String,
+    val name: String,
+    val maker: String,
+    val description: String,
+    val inputModalities: List<String>,
+    val outputModalities: List<String>,
+    val supportsTools: Boolean,
+    val supportsReasoning: Boolean,
+    val contextWindow: Int,
+    val inputPriceUsdPerMillion: Double?,
+    val outputPriceUsdPerMillion: Double?,
+    val freeOnly: Boolean,
+    val freeCore: Boolean
+)
+
 class ChatClient {
     @Volatile var lastProviderLabel: String = ""
         private set
@@ -62,6 +78,65 @@ class ChatClient {
         }
     }
 
+
+    suspend fun fetchExperientialModels(gatewayUrl: String, accessToken: String): List<ChatModelOption> = withContext(Dispatchers.IO) {
+        val root = gatewayUrl.trim().trimEnd('/')
+        require(root.startsWith("https://", ignoreCase = true)) { "نشانی درگاه امن چت تنظیم نشده است." }
+        require(accessToken.isNotBlank()) { "برای دریافت فهرست مدل‌ها باید وارد حساب شوی." }
+        val request = Request.Builder()
+            .url("$root/v1/ai/capabilities")
+            .header("apikey", EmaSupabaseConfig.PUBLISHABLE_KEY)
+            .header("Authorization", "Bearer $accessToken")
+            .header("Accept", "application/json")
+            .get()
+            .build()
+        http.newCall(request).execute().use { response ->
+            val raw = response.body?.string().orEmpty()
+            if (!response.isSuccessful) {
+                val detail = runCatching {
+                    JSONObject(raw).optJSONObject("error")?.optString("message").orEmpty()
+                }.getOrDefault("")
+                throw ChatGatewayException(response.code, detail.ifBlank { "دریافت فهرست مدل‌های Experiential ناموفق بود." })
+            }
+            val exp = JSONObject(raw).optJSONObject("experiential")
+                ?: throw IllegalStateException("فهرست Experiential در پاسخ سرور وجود ندارد.")
+            if (!exp.optBoolean("connected")) {
+                throw IllegalStateException(exp.optString("error").ifBlank { "اتصال به فهرست مدل‌های Experiential برقرار نشد." })
+            }
+            val data = exp.optJSONArray("models") ?: JSONArray()
+            (0 until data.length()).mapNotNull { index ->
+                val item = data.optJSONObject(index) ?: return@mapNotNull null
+                val id = item.optString("id").trim()
+                if (id.isBlank()) return@mapNotNull null
+                fun optionalPrice(key: String): Double? {
+                    if (item.isNull(key) || !item.has(key)) return null
+                    val value = item.optDouble(key, Double.NaN)
+                    return value.takeIf { it.isFinite() && it >= 0.0 }
+                }
+                fun stringList(key: String): List<String> {
+                    val array = item.optJSONArray(key) ?: return emptyList()
+                    return (0 until array.length()).mapNotNull { i ->
+                        array.optString(i).takeIf { it.isNotBlank() }
+                    }
+                }
+                ChatModelOption(
+                    id = id,
+                    name = item.optString("name").ifBlank { id },
+                    maker = item.optString("maker"),
+                    description = item.optString("description"),
+                    inputModalities = stringList("inputModalities"),
+                    outputModalities = stringList("outputModalities"),
+                    supportsTools = item.optBoolean("supportsTools"),
+                    supportsReasoning = item.optBoolean("supportsReasoning"),
+                    contextWindow = item.optInt("contextWindow"),
+                    inputPriceUsdPerMillion = optionalPrice("inputPriceUsdPerMillion"),
+                    outputPriceUsdPerMillion = optionalPrice("outputPriceUsdPerMillion"),
+                    freeOnly = item.optBoolean("freeOnly"),
+                    freeCore = item.optBoolean("freeCore")
+                )
+            }.sortedWith(compareByDescending<ChatModelOption> { it.freeOnly }.thenBy { it.name.lowercase() })
+        }
+    }
 
     suspend fun sendViaGateway(
         gatewayUrl: String,
