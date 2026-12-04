@@ -87,7 +87,7 @@ Deno.serve(async (request: Request) => {
     try {
       const form = await request.formData();
       const file = form.get("file");
-      if (!(file instanceof File)) return reply({ error: { code: "REFERENCE_FILE_REQUIRED", message: "فایل ویدیوی مرجع انتخاب نشده است." } }, 400);
+      if (!(file instanceof File)) return reply({ error: { code: "REFERENCE_FILE_REQUIRED", message: "فایل مرجع انتخاب نشده است." } }, 400);
       const contentType = String(file.type || "").toLowerCase();
       const allowedTypes = new Set([
         "video/mp4", "video/quicktime",
@@ -120,7 +120,7 @@ Deno.serve(async (request: Request) => {
       if (!upload.ok) {
         const detail = (await upload.text()).slice(0, 240);
         console.error("EMA reference video upload failed", upload.status, detail);
-        return reply({ error: { code: "REFERENCE_UPLOAD_FAILED", message: "بارگذاری امن ویدیوی مرجع ناموفق بود." } }, 502);
+        return reply({ error: { code: "REFERENCE_UPLOAD_FAILED", message: "بارگذاری امن فایل مرجع ناموفق بود." } }, 502);
       }
       const signed = await fetch(supabaseUrl + "/storage/v1/object/sign/ema-media-references/" + objectPath, {
         method: "POST",
@@ -149,7 +149,7 @@ Deno.serve(async (request: Request) => {
       return reply({ url: signedUrl, expires_in: 3600, file_name: safeName });
     } catch (error) {
       console.error("EMA reference upload error", error instanceof Error ? error.message : "unknown");
-      return reply({ error: { code: "REFERENCE_UPLOAD_FAILED", message: "بارگذاری ویدیوی مرجع انجام نشد؛ دوباره تلاش کن." } }, 502);
+      return reply({ error: { code: "REFERENCE_UPLOAD_FAILED", message: "بارگذاری فایل مرجع انجام نشد؛ دوباره تلاش کن." } }, 502);
     }
   }
 
