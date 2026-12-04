@@ -1372,7 +1372,6 @@ Deno.serve(async (request: Request) => {
             const lanes = (row?.providers || []).filter((lane: any) => lane?.status !== "disabled" && lane?.routable !== false);
             const callable = callableById.get(id) || {};
             const pricing = callable?.pricing || {};
-            const baseSlug = id.replace(/:free$/i, "");
             const freeCore = freeCoreSlugs.has(baseSlug);
             const freeOnly = id.toLowerCase().endsWith(":free") || freeCore;
             const inputNano = pricing?.input_nano_usd_per_million_tokens;
