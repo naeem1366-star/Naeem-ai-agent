@@ -187,9 +187,9 @@ private class GeminiLiveClient(private val context: Context) {
                     .put("max_output_tokens", 1024)
                     .put("reasoning", JSONObject().put("effort", "none"))
                 if (!webSocket.send(JSONObject().put("type", "session.update").put("session", session).toString())) {
-                    onError("ارسال تنظیمات اولیه به گیسو انجام نشد.")
+                    onError("ارسال تنظیمات اولیه مکالمه زنده انجام نشد.")
                 } else {
-                    onStatus("در حال آماده‌سازی مکالمه زنده گیسو…")
+                    onStatus("در حال آماده‌سازی مکالمه زنده EMA…")
                 }
             }
 
@@ -203,7 +203,7 @@ private class GeminiLiveClient(private val context: Context) {
                         val code = serverError?.optString("code").orEmpty()
                         ready = false
                         recording = false
-                        onError("گیسو خطا داد${if (code.isNotBlank()) " ($code)" else ""}: ${message.ifBlank { "تنظیم نشست پذیرفته نشد." }}")
+                        onError("سرویس مکالمه زنده خطا داد${if (code.isNotBlank()) " ($code)" else ""}: ${message.ifBlank { "تنظیم نشست پذیرفته نشد." }}")
                         stopAudio()
                         return
                     }
@@ -242,7 +242,7 @@ private class GeminiLiveClient(private val context: Context) {
                         ready = true
                         onReady()
                         startAudioCapture(webSocket, onError, false)
-                        onStatus("به گیسو وصل شدی؛ صحبت کن")
+                        onStatus("به EMA وصل شدی؛ صحبت کن")
                     }
                     if (eventType == "input_audio_buffer.speech_started") {
                         runCatching { player?.pause(); player?.flush(); player?.play() }
@@ -273,7 +273,7 @@ private class GeminiLiveClient(private val context: Context) {
                 val detail = listOfNotNull(t.javaClass.simpleName, t.message?.takeIf { it.isNotBlank() }).distinct().joinToString(" → ")
                 val httpError = response?.let { " HTTP ${it.code}: ${it.message}" }.orEmpty()
                 val serverBody = response?.body?.string()?.take(700).orEmpty()
-                onError("اتصال زنده گیسو قطع شد: ${detail.ifBlank { "خطای شبکه بدون جزئیات" }}$httpError${if (serverBody.isNotBlank()) " · $serverBody" else ""}")
+                onError("اتصال مکالمه زنده قطع شد: ${detail.ifBlank { "خطای شبکه بدون جزئیات" }}$httpError${if (serverBody.isNotBlank()) " · $serverBody" else ""}")
                 stopAudio()
                 onFinished()
             }
@@ -281,7 +281,7 @@ private class GeminiLiveClient(private val context: Context) {
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
                 val wasReady = ready
                 ready = false
-                if (!wasReady) onError("گیسو پیش از آماده‌شدن نشست، اتصال را بست؛ کد $code · ${reason.ifBlank { "بدون توضیح سرور" }}")
+                if (!wasReady) onError("اتصال پیش از آماده‌شدن نشست بسته شد؛ کد $code · ${reason.ifBlank { "بدون توضیح سرور" }}")
                 stopAudio()
                 onFinished()
             }
@@ -436,7 +436,7 @@ fun GeminiLiveScreen(
                 }
             }
         }
-        Text("مدل‌های Realtime گیسو؛ مدل انتخابی باید در مجوز کلید API فعال باشد.", color = Color(0xFF839D9C), style = MaterialTheme.typography.labelSmall)
+        Text("مدل‌های مکالمه زنده EMA؛ مدل انتخابی باید برای حساب فعال باشد.", color = Color(0xFF839D9C), style = MaterialTheme.typography.labelSmall)
         Spacer(Modifier.height(24.dp))
         Box(Modifier.size(220.dp).scale(if (running || connecting) scale else 1f)
             .background(Brush.radialGradient(listOf(Color(0xAA54F0B0), Color(0x5545BFA2), Color(0x0020A080))), CircleShape),
@@ -458,7 +458,7 @@ fun GeminiLiveScreen(
         Spacer(Modifier.height(22.dp))
         Surface(color = Color(0x332D6558), shape = RoundedCornerShape(18.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x4457D6A8))) {
             Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                Text(if (unlimitedAccess) "دسترسی مدیر کل" else "اتصال مستقیم گیسو لایو", color = Color.White, fontWeight = FontWeight.SemiBold)
+                Text(if (unlimitedAccess) "دسترسی مدیر کل" else "اتصال زنده EMA", color = Color.White, fontWeight = FontWeight.SemiBold)
                 Text(
                     if (unlimitedAccess) "دسترسی نامحدود · بدون کسر اعتبار کیف پول EMA"
                     else "حداکثر ۱۰ دقیقه در روز · دو نوبت ۵ دقیقه‌ای",
@@ -529,7 +529,7 @@ private fun startLiveSession(
     scope.launch {
         setError("")
         setConnecting(true)
-        setStatus("در حال دریافت دسترسی امن گیسو لایو…")
+        setStatus("در حال دریافت دسترسی امن مکالمه زنده…")
         try {
             val token = accessTokenProvider()
             check(token.isNotBlank()) { "برای مکالمه زنده ابتدا وارد حساب EMA شو." }
@@ -538,13 +538,13 @@ private fun startLiveSession(
             setRemaining(grant.sessionsRemainingToday)
             setUnlimited(grant.unlimited)
             setProvider(grant.provider)
-            setStatus("در حال اتصال مستقیم به گیسو Realtime…")
+            setStatus("در حال اتصال به مکالمه زنده EMA…")
             client.connect(gatewayUrl, token, grant,
                 onStatus = { setStatus(it) },
                 onReady = {
                     setConnecting(false)
                     setRunning(true)
-                    setStatus("به گیسو لایو وصل شدی؛ صحبت کن")
+                    setStatus("به EMA وصل شدی؛ صحبت کن")
                 },
                 onTranscript = { spoken, isUser ->
                     setTranscript((if (isUser) "تو: " else "EMA: ") + spoken)
