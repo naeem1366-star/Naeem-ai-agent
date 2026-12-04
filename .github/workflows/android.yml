@@ -1,4 +1,4 @@
-# EMA 55: release-preparation validation build
+# EMA 59: capability hub validation build
 name: Android APK
 on:
   workflow_dispatch:
