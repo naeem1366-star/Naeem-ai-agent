@@ -156,8 +156,13 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
                         context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
                             ?: throw IllegalStateException("خواندن فایل ویدیوی مرجع ناموفق بود.")
                     }
-                    val mime = context.contentResolver.getType(uri) ?: "video/mp4"
                     val name = uri.lastPathSegment?.substringAfterLast('/') ?: "reference-video.mp4"
+                    val detectedMime = context.contentResolver.getType(uri)?.lowercase().orEmpty()
+                    val mime = when {
+                        detectedMime == "video/mp4" || detectedMime == "video/quicktime" -> detectedMime
+                        name.endsWith(".mov", ignoreCase = true) -> "video/quicktime"
+                        else -> "video/mp4"
+                    }
                     api.uploadReferenceVideo(name, mime, bytes)
                 }.onSuccess { referenceVideoUrl = it; error = ""; status = "ویدیوی مرجع به‌صورت امن بارگذاری شد." }
                     .onFailure { videoUri = null; referenceVideoUrl = null; error = it.message ?: "بارگذاری ویدیوی مرجع ناموفق بود." }
@@ -170,15 +175,18 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
             val chosen = uris.take(3)
             runCatching {
                 chosen.map { uri ->
-                    val mime = context.contentResolver.getType(uri)?.lowercase() ?: "image/jpeg"
-                    require(mime == "image/jpeg" || mime == "image/png" || mime == "image/webp") {
-                        "تصویر مرجع باید JPEG، PNG یا WebP باشد."
+                    val name = uri.lastPathSegment?.substringAfterLast('/') ?: "reference-image.jpg"
+                    val detectedMime = context.contentResolver.getType(uri)?.lowercase().orEmpty()
+                    val mime = when {
+                        detectedMime == "image/jpeg" || detectedMime == "image/png" || detectedMime == "image/webp" -> detectedMime
+                        name.endsWith(".png", ignoreCase = true) -> "image/png"
+                        name.endsWith(".webp", ignoreCase = true) -> "image/webp"
+                        else -> "image/jpeg"
                     }
                     val bytes = withContext(Dispatchers.IO) {
                         context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
                             ?: throw IllegalStateException("خواندن تصویر مرجع ناموفق بود.")
                     }
-                    val name = uri.lastPathSegment?.substringAfterLast('/') ?: "reference-image"
                     api.uploadReferenceMedia(name, mime, bytes)
                 }
             }.onSuccess { referenceImageUris = chosen; referenceImagesData = it; error = "" }
@@ -190,9 +198,12 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
             val chosen = uris.take(3)
             runCatching {
                 chosen.map { uri ->
-                    val mime = context.contentResolver.getType(uri)?.lowercase() ?: "audio/mpeg"
-                    require(mime == "audio/mpeg" || mime == "audio/mp3" || mime == "audio/wav" || mime == "audio/x-wav") {
-                        "فایل صوت مرجع باید MP3 یا WAV باشد."
+                    val name = uri.lastPathSegment?.substringAfterLast('/') ?: "reference-audio.mp3"
+                    val detectedMime = context.contentResolver.getType(uri)?.lowercase().orEmpty()
+                    val mime = when {
+                        detectedMime in setOf("audio/mpeg", "audio/mp3", "audio/wav", "audio/x-wav") -> detectedMime
+                        name.endsWith(".wav", ignoreCase = true) -> "audio/wav"
+                        else -> "audio/mpeg"
                     }
                     val duration = withContext(Dispatchers.IO) { referenceMediaDurationMs(context, uri) }
                     require(duration in 2_000L..15_000L) { "مدت هر فایل صوت مرجع باید بین ۲ تا ۱۵ ثانیه باشد." }
@@ -201,7 +212,6 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
                             ?: throw IllegalStateException("خواندن فایل صوت مرجع ناموفق بود.")
                     }
                     val normalizedMime = if (mime.contains("wav")) "audio/wav" else "audio/mpeg"
-                    val name = uri.lastPathSegment?.substringAfterLast('/') ?: "reference-audio"
                     api.uploadReferenceMedia(name, normalizedMime, bytes)
                 }
             }.onSuccess { referenceAudioUris = chosen; referenceAudioData = it; error = "" }
