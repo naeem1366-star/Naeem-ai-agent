@@ -808,7 +808,13 @@ fun NaeemApp(
     var error by remember { mutableStateOf("") }
     var providerTestStatus by remember { mutableStateOf("") }
     var selectedChatProvider by remember {
-        mutableStateOf(context.getSharedPreferences("ema_provider_preferences", Context.MODE_PRIVATE).getString("chat_provider", "auto") ?: "auto")
+        val prefs = context.getSharedPreferences("ema_provider_preferences", Context.MODE_PRIVATE)
+        val initialProvider = if (!prefs.getBoolean("chat_provider_auto_default_v1", false)) {
+            prefs.edit().putString("chat_provider", "auto")
+                .putBoolean("chat_provider_auto_default_v1", true).apply()
+            "auto"
+        } else prefs.getString("chat_provider", "auto") ?: "auto"
+        mutableStateOf(initialProvider)
     }
     var showChatProviderMenu by remember { mutableStateOf(false) }
     var showExperientialModelsDialog by remember { mutableStateOf(false) }
@@ -1987,6 +1993,23 @@ fun NaeemApp(
                                 if (option.inputModalities.any { it.equals("audio", true) }) add("ورودی صوتی دارد.")
                                 if (option.contextWindow > 0) add("پنجره زمینه: ${option.contextWindow} توکن.")
                             }
+                            val modelIdLower = option.id.lowercase()
+                            val bestFor = buildList {
+                                if (option.supportsReasoning || listOf("reason", "r1", "o1", "o3", "deepseek").any { modelIdLower.contains(it) }) {
+                                    add("استدلال، تحلیل عمیق و حل مسئله‌های چندمرحله‌ای")
+                                }
+                                if (listOf("code", "coder", "codestral", "devstral").any { modelIdLower.contains(it) }) {
+                                    add("برنامه‌نویسی، دیباگ و بررسی کد")
+                                }
+                                if (option.inputModalities.any { it.equals("image", true) }) {
+                                    add("درک و تحلیل تصویر")
+                                }
+                                if (option.supportsTools) add("اجرای وظایف عامل هوشمند و استفاده از ابزارها")
+                                if (listOf("flash", "mini", "fast", "small").any { modelIdLower.contains(it) }) {
+                                    add("پاسخ سریع و کارهای روزمره")
+                                }
+                                if (isEmpty()) add("گفتگوی عمومی، پرسش و پاسخ و تولید متن")
+                            }
                             val modelDescription = option.description.ifBlank {
                                 capabilityHints.joinToString("\n").ifBlank { "اطلاعات تخصصی بیشتری از کاتالوگ این مدل منتشر نشده است." }
                             }
@@ -1999,8 +2022,16 @@ fun NaeemApp(
                                         Text(option.id, color = Muted, style = MaterialTheme.typography.labelSmall)
                                         if (option.maker.isNotBlank()) Text("سازنده: ${option.maker}", color = Color.White)
                                         Text(modelDescription, color = Color.White)
+                                        Text("بهترین کاربردها: " + bestFor.joinToString("، "), color = Color.White)
                                         if (capabilityHints.isNotEmpty() && option.description.isNotBlank()) {
                                             Text(capabilityHints.joinToString("\n"), color = Muted, style = MaterialTheme.typography.bodySmall)
+                                        }
+                                        if (option.inputPriceUsdPerMillion != null || option.outputPriceUsdPerMillion != null) {
+                                            Text(
+                                                "قیمت اعلام‌شده به‌ازای یک میلیون توکن — ورودی: ${option.inputPriceUsdPerMillion?.let { "%.4f".format(it) } ?: "نامشخص"} دلار؛ خروجی: ${option.outputPriceUsdPerMillion?.let { "%.4f".format(it) } ?: "نامشخص"} دلار",
+                                                color = Muted,
+                                                style = MaterialTheme.typography.bodySmall
+                                            )
                                         }
                                         Text(
                                             if (option.freeOnly) "وضعیت: رایگان و قابل انتخاب" else "وضعیت: پولی یا بدون مسیر رایگان تأییدشده",
@@ -3185,8 +3216,8 @@ fun NaeemApp(
                         Divider(color = Color(0xFF3A3D45), modifier = Modifier.padding(vertical = 5.dp))
                         Text(if (isEnglish) "Secure AI connection" else "اتصال امن هوش مصنوعی", color = Gold, fontWeight = FontWeight.SemiBold)
                         Text(
-                            if (isEnglish) "EMA chat uses its secure server gateway. Automatic mode uses only free routes: Experiential Labs, then Groq. You can manually select a free engine; paid engines are shown separately and remain blocked until wallet pricing and reservation are enabled. Provider-native free-tier rate limits may apply. IMA Live, image generation, image analysis, and speech synthesis use separate routes. Provider API keys stay on the secure server."
-                            else "چت ایما از درگاه امن سرور عبور می‌کند. حالت خودکار فقط از مسیرهای رایگان و تأییدشده استفاده می‌کند: ابتدا Experiential Labs و سپس Groq. می‌توانی موتور رایگان را دستی انتخاب کنی؛ موتورهای پولی جدا نمایش داده می‌شوند و تا زمان فعال‌شدن تعرفه و رزرو امن کیف پول اجرا نمی‌شوند. محدودیت‌های رایگان خود ارائه‌دهنده ممکن است اعمال شود. گفت‌وگوی زنده، ساخت تصویر، تحلیل تصویر و تبدیل متن به گفتار مسیرهای جداگانه دارند. کلیدهای API فقط روی سرور امن نگهداری می‌شوند.",
+                            if (isEnglish) "EMA chat uses its secure server gateway. Automatic mode uses only free routes: Experiential Labs, then EMA's internal engine (currently powered by Groq). You can manually select a free engine; paid engines are shown separately and remain blocked until wallet pricing and reservation are enabled. Provider-native free-tier rate limits may apply. IMA Live, image generation, image analysis, and speech synthesis use separate routes. Provider API keys stay on the secure server."
+                            else "چت ایما از درگاه امن سرور عبور می‌کند. حالت خودکار فقط از مسیرهای رایگان و تأییدشده استفاده می‌کند: ابتدا Experiential Labs و سپس موتور داخلی ایما (فعلاً با زیرساخت Groq). می‌توانی موتور رایگان را دستی انتخاب کنی؛ موتورهای پولی جدا نمایش داده می‌شوند و تا زمان فعال‌شدن تعرفه و رزرو امن کیف پول اجرا نمی‌شوند. محدودیت‌های رایگان خود ارائه‌دهنده ممکن است اعمال شود. گفت‌وگوی زنده، ساخت تصویر، تحلیل تصویر و تبدیل متن به گفتار مسیرهای جداگانه دارند. کلیدهای API فقط روی سرور امن نگهداری می‌شوند.",
                             color = Color(0xFFB9E5C9), style = MaterialTheme.typography.bodySmall
                         )
                         Text(appText("شناسه مدل ساخت تصویر", isEnglish))
