@@ -91,23 +91,30 @@ class NetArzMediaGatewayClient(
         }
     }
 
-    suspend fun uploadReferenceVideo(fileName: String, mimeType: String, bytes: ByteArray): String = withContext(Dispatchers.IO) {
-        require(bytes.isNotEmpty()) { "فایل ویدیوی مرجع خالی است." }
-        require(bytes.size <= 50L * 1024L * 1024L) { "حجم ویدیوی مرجع نباید بیشتر از ۵۰ مگابایت باشد." }
-        require(mimeType == "video/mp4" || mimeType == "video/quicktime") { "فرمت ویدیوی مرجع باید MP4 یا MOV باشد." }
-        val safeName = fileName.substringAfterLast('/').substringAfterLast('\\').replace(Regex("[^A-Za-z0-9._-]"), "_").take(100).ifBlank { "reference.mp4" }
+    suspend fun uploadReferenceMedia(fileName: String, mimeType: String, bytes: ByteArray): String = withContext(Dispatchers.IO) {
+        val normalizedType = mimeType.lowercase()
+        val limit = when {
+            normalizedType == "video/mp4" || normalizedType == "video/quicktime" -> 50L * 1024L * 1024L
+            normalizedType == "audio/mpeg" || normalizedType == "audio/mp3" || normalizedType == "audio/wav" || normalizedType == "audio/x-wav" -> 15L * 1024L * 1024L
+            normalizedType == "image/jpeg" || normalizedType == "image/png" || normalizedType == "image/webp" -> 16L * 1024L * 1024L
+            else -> throw IllegalArgumentException("فرمت فایل مرجع پشتیبانی نمی‌شود.")
+        }
+        require(bytes.isNotEmpty() && bytes.size.toLong() <= limit) { "حجم فایل مرجع از سقف مجاز بیشتر است." }
+        val safeName = fileName.substringAfterLast('/').substringAfterLast('\\\\').replace(Regex("[^A-Za-z0-9._-]"), "_").take(100).ifBlank { "reference-media" }
         val body = MultipartBody.Builder().setType(MultipartBody.FORM)
-            .addFormDataPart("file", safeName, bytes.toRequestBody(mimeType.toMediaType()))
+            .addFormDataPart("file", safeName, bytes.toRequestBody(normalizedType.toMediaType()))
             .build()
         val req = request("/v1/media/reference-upload").post(body).build()
         http.newCall(req).execute().use { response ->
             val raw = response.body?.string().orEmpty()
             if (!response.isSuccessful) throw IllegalStateException(errorMessage(response.code, raw))
-            val url = JSONObject(raw).optString("url").takeIf { it.startsWith("https://") }
-                ?: throw IllegalStateException("نشانی امن ویدیوی مرجع از سرور دریافت نشد.")
-            url
+            JSONObject(raw).optString("url").takeIf { it.startsWith("https://") }
+                ?: throw IllegalStateException("نشانی امن فایل مرجع از سرور دریافت نشد.")
         }
     }
+
+    suspend fun uploadReferenceVideo(fileName: String, mimeType: String, bytes: ByteArray): String =
+        uploadReferenceMedia(fileName, mimeType, bytes)
 
     suspend fun musicModels(): List<String> = withContext(Dispatchers.IO) {
         http.newCall(request("/v1/gisoo/models?type=music").get().build()).execute().use { response ->
