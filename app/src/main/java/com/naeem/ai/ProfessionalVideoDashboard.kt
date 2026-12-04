@@ -155,10 +155,16 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
             val chosen = uris.take(3)
             runCatching {
                 chosen.map { uri ->
-                    val encoded = NetArzApiClient.imageAsBase64(context, uri)
-                    val bytes = Base64.decode(encoded, Base64.DEFAULT)
-                    val name = uri.lastPathSegment?.substringAfterLast('/') ?: "reference-image.jpg"
-                    api.uploadReferenceMedia(name, "image/jpeg", bytes)
+                    val mime = context.contentResolver.getType(uri)?.lowercase() ?: "image/jpeg"
+                    require(mime == "image/jpeg" || mime == "image/png" || mime == "image/webp") {
+                        "تصویر مرجع باید JPEG، PNG یا WebP باشد."
+                    }
+                    val bytes = withContext(Dispatchers.IO) {
+                        context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                            ?: throw IllegalStateException("خواندن تصویر مرجع ناموفق بود.")
+                    }
+                    val name = uri.lastPathSegment?.substringAfterLast('/') ?: "reference-image"
+                    api.uploadReferenceMedia(name, mime, bytes)
                 }
             }.onSuccess { referenceImageUris = chosen; referenceImagesData = it; error = "" }
                 .onFailure { referenceImageUris = emptyList(); referenceImagesData = emptyList(); error = it.message ?: "بارگذاری تصاویر مرجع ناموفق بود." }
