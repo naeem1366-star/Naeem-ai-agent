@@ -85,7 +85,7 @@ fun GisooVoiceChangerScreen(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("EMA · GISOO VOICE LAB", color = Color(0xFF8DE6C3), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                Text("EMA · VOICE LAB", color = Color(0xFF8DE6C3), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                 Text(if (isEnglish) "Voice changer" else "استودیوی تغییر صدا", color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 Text(selectedModel, color = Color(0xFFB7C7D8), style = MaterialTheme.typography.labelSmall)
             }
@@ -94,7 +94,7 @@ fun GisooVoiceChangerScreen(
 
         Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF183C3B)), shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(if (isEnglish) "Transform a recording with Gisoo" else "یک فایل صوتی بده و صدای خروجی را با مدل گیسو تغییر بده", color = Color.White, fontWeight = FontWeight.Bold)
+                Text(if (isEnglish) "Transform a recording with EMA" else "یک فایل صوتی بده و صدای خروجی را با هوش مصنوعی EMA تغییر بده", color = Color.White, fontWeight = FontWeight.Bold)
                 Text(if (isEnglish) "The selected model and actual provider usage are billed through your EMA wallet. Super Admin bypasses EMA wallet charges." else "هزینه بر اساس مدل و مصرف واقعی محاسبه و از کیف پول EMA کسر می‌شود؛ مدیر کل از کسر کیف پول EMA مستثناست.", color = Color(0xFFC7D8D6), style = MaterialTheme.typography.bodySmall)
             }
         }
@@ -119,7 +119,7 @@ fun GisooVoiceChangerScreen(
                 scope.launch {
                     loading = true
                     error = ""
-                    status = if (isEnglish) "Sending to Gisoo…" else "در حال ارسال فایل به گیسو…"
+                    status = if (isEnglish) "Sending audio to EMA…" else "در حال پردازش فایل صوتی…"
                     runCatching {
                         val output = client.convert(gatewayUrl, accessToken, selectedModel, voice, fileName, mimeType, bytes, removeNoise)
                         val file = File(context.cacheDir, "ema_voice_changed_${System.currentTimeMillis()}.mp3")
