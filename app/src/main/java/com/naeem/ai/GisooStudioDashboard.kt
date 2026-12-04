@@ -76,7 +76,7 @@ private class GisooCatalogClient(private val gatewayUrl: String, private val tok
                             val capText = caps.keys().asSequence().filter { key -> caps.opt(key) !is JSONObject }.take(6)
                                 .map { key -> "$key: ${caps.optString(key)}" }.joinToString(" · ")
                             GisooCatalogModel(id, item.optString("name").ifBlank { id.substringAfterLast('/') },
-                                item.optString("owned_by").ifBlank { "Gisoo" }, item.optString("description"),
+                                item.optString("owned_by").ifBlank { "EMA AI" }, item.optString("description"),
                                 priceText, item.optString("pricing_unit"), capText)
                         }
                     }
@@ -193,9 +193,9 @@ fun GisooStudioDashboard(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("EMA · GISOO AI STUDIO", color = Color(0xFF8DE6C3), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
+                Text("EMA · AI STUDIO", color = Color(0xFF8DE6C3), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
                 Text(if (isEnglish) "AI Creation Studio" else "استودیوی هوش مصنوعی", color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                Text(if (isEnglish) "Explore models and open creative workspaces" else "مدل‌ها و ابزارهای تولید محتوا در یک فضای یکپارچه", color = Color(0xFFABB9C8), style = MaterialTheme.typography.bodySmall)
+                Text(if (isEnglish) "Explore models and open creative workspaces" else "مرکز یکپارچه مدل‌ها و ابزارهای هوشمند EMA", color = Color(0xFFABB9C8), style = MaterialTheme.typography.bodySmall)
             }
             IconButton(onClick = onClose) { Text("✕", color = Color.White, fontSize = 20.sp) }
         }
@@ -205,7 +205,7 @@ fun GisooStudioDashboard(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.AutoAwesome, null, tint = Color(0xFF8DE6C3))
                     Spacer(Modifier.width(8.dp))
-                    Text(if (isEnglish) "Create with Gisoo" else "با قدرت مدل‌های گیسو خلق کن", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text(if (isEnglish) "Create with EMA" else "با هوش مصنوعی EMA خلق کن", color = Color.White, fontWeight = FontWeight.Bold)
                 }
                 Text(if (isEnglish) "Video, image, music, voice and model library — connected through EMA's secure gateway." else "تصویر، ویدیو، موسیقی، صدا و کتابخانه مدل‌ها؛ با اتصال امن EMA و محاسبه هزینه از کیف پول.", color = Color(0xFFC7D8D6), style = MaterialTheme.typography.bodySmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -317,7 +317,7 @@ fun GisooStudioDashboard(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(if (isEnglish) "Models for this capability" else "مدل‌های این قابلیت", color = Color.White, fontWeight = FontWeight.Bold)
-                                Text(if (isEnglish) "${visibleModels.size} models available" else "${visibleModels.size} مدل دریافت‌شده از گیسو", color = Color(0xFF91A2B5), style = MaterialTheme.typography.labelSmall)
+                                Text(if (isEnglish) "${visibleModels.size} models available" else "${visibleModels.size} مدل در دسترس", color = Color(0xFF91A2B5), style = MaterialTheme.typography.labelSmall)
                             }
                             IconButton(onClick = {
                                 scope.launch {
@@ -342,7 +342,7 @@ fun GisooStudioDashboard(
                         }) { Text(if (isEnglish) "Retry" else "تلاش دوباره") }
                     }
                     if (!loading && error.isBlank() && models.isEmpty()) item {
-                        Text(if (isEnglish) "No models returned for this capability." else "برای این قابلیت مدلی از گیسو دریافت نشد.", color = Color(0xFFADB8C6), style = MaterialTheme.typography.bodySmall)
+                        Text(if (isEnglish) "No models returned for this capability." else "برای این قابلیت مدلی در دسترس نیست.", color = Color(0xFFADB8C6), style = MaterialTheme.typography.bodySmall)
                     }
                     items(visibleModels, key = { it.id }) { model ->
                         val isSelected = selectedModel == model.id
@@ -387,7 +387,7 @@ fun GisooStudioDashboard(
                                         "audio_tts" -> Button(onClick = { onUseTtsModel(activeModel.id) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8DE6C3), contentColor = Color(0xFF09221D))) { Text(if (isEnglish) "Use this voice model" else "انتخاب مدل گفتار") }
                                         "audio_stt" -> Button(onClick = { onUseSttModel(activeModel.id) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8DE6C3), contentColor = Color(0xFF09221D))) { Text(if (isEnglish) "Use this transcription model" else "انتخاب مدل تبدیل گفتار به متن") }
                                         "audio_sts" -> Button(onClick = { onUseVoiceChangerModel(activeModel.id) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8DE6C3), contentColor = Color(0xFF09221D))) { Text(if (isEnglish) "Open voice changer" else "باز کردن استودیوی تغییر صدا") }
-                                        else -> Text(if (isEnglish) "This catalogue entry is not yet connected to an EMA workspace." else "این قابلیت هنوز به یک صفحه اجرایی اختصاصی در EMA متصل نشده است.", color = Color(0xFFFFD89B), style = MaterialTheme.typography.bodySmall)
+                                        else -> Text(if (isEnglish) "This catalogue entry is not yet connected to an EMA workspace." else "این قابلیت هنوز در فضای اجرایی EMA فعال نشده است.", color = Color(0xFFFFD89B), style = MaterialTheme.typography.bodySmall)
                                     }
                                 }
                             }
@@ -396,6 +396,6 @@ fun GisooStudioDashboard(
                 }
             }
         }
-        Text(if (isEnglish) "Provider prices are indicative. Final EMA credit usage is calculated server-side from actual usage and the current billing rules." else "قیمت‌ها از فهرست گیسو دریافت می‌شوند؛ مبلغ نهایی مصرف کردیت باید در سرور EMA بر اساس هزینه واقعی محاسبه شود.", color = Color(0xFF7F90A3), style = MaterialTheme.typography.labelSmall)
+        Text(if (isEnglish) "Provider prices are indicative. Final EMA credit usage is calculated server-side from actual usage and the current billing rules." else "هزینه نهایی مصرف اعتبار در سرور EMA بر اساس تعرفه و میزان استفاده محاسبه می‌شود.", color = Color(0xFF7F90A3), style = MaterialTheme.typography.labelSmall)
     }
 }
