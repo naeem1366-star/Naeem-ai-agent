@@ -1891,6 +1891,145 @@ fun NaeemApp(
                             Spacer(Modifier.weight(1f))
                             Text("انتخاب دستی = بدون جابه‌جایی خودکار", color = Muted, style = MaterialTheme.typography.labelSmall)
                         }
+                        if (showExperientialModelsDialog) {
+                            val filteredModels = experientialModels.filter { option ->
+                                val query = experientialModelSearch.trim()
+                                query.isBlank() || option.name.contains(query, ignoreCase = true) ||
+                                    option.id.contains(query, ignoreCase = true) || option.maker.contains(query, ignoreCase = true)
+                            }
+                            AlertDialog(
+                                onDismissRequest = { showExperientialModelsDialog = false },
+                                containerColor = Panel,
+                                title = { Text("مدل‌های قابل دسترس Experiential", color = Gold) },
+                                text = {
+                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Text(
+                                            "فهرست از API حساب ایما دریافت می‌شود. مدل‌های رایگان قابل انتخاب‌اند؛ مدل‌های پولی فقط برای مشاهده‌اند تا تعرفه و کیف پول ایما آماده شود.",
+                                            color = Muted,
+                                            style = MaterialTheme.typography.bodySmall
+                                        )
+                                        OutlinedTextField(
+                                            value = experientialModelSearch,
+                                            onValueChange = { experientialModelSearch = it },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            singleLine = true,
+                                            label = { Text("جست‌وجوی نام، سازنده یا شناسه مدل") }
+                                        )
+                                        when {
+                                            loadingExperientialModels -> Row(
+                                                Modifier.fillMaxWidth().padding(16.dp),
+                                                horizontalArrangement = Arrangement.Center,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                CircularProgressIndicator(color = Gold, modifier = Modifier.size(22.dp))
+                                                Spacer(Modifier.width(10.dp))
+                                                Text("در حال دریافت فهرست زنده مدل‌ها…", color = Color.White)
+                                            }
+                                            experientialModelsError.isNotBlank() -> Text(experientialModelsError, color = Color(0xFFFF8A80))
+                                            experientialModels.isEmpty() -> Text("مدلی از حساب دریافت نشد.", color = Muted)
+                                            filteredModels.isEmpty() -> Text("مدلی با این جست‌وجو پیدا نشد.", color = Muted)
+                                            else -> LazyColumn(
+                                                modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp),
+                                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                                            ) {
+                                                items(filteredModels, key = { it.id }) { option ->
+                                                    Row(
+                                                        Modifier.fillMaxWidth()
+                                                            .background(Color.White.copy(alpha = 0.035f), RoundedCornerShape(10.dp))
+                                                            .padding(start = 10.dp, end = 4.dp, top = 7.dp, bottom = 7.dp),
+                                                        verticalAlignment = Alignment.CenterVertically
+                                                    ) {
+                                                        Column(
+                                                            Modifier.weight(1f).clickable { selectedModelInfo = option }
+                                                                .padding(vertical = 3.dp)
+                                                        ) {
+                                                            Text(option.name, color = Color.White, fontWeight = FontWeight.SemiBold)
+                                                            Text(option.id, color = Muted, style = MaterialTheme.typography.labelSmall)
+                                                            Text(
+                                                                when {
+                                                                    option.freeOnly -> "رایگان · بدون برداشت از اعتبار"
+                                                                    option.inputPriceUsdPerMillion != null ->
+                                                                        "پولی · ورودی ${"%.4f".format(option.inputPriceUsdPerMillion)} دلار به‌ازای یک میلیون توکن"
+                                                                    else -> "قیمت نامشخص · فعلاً غیرقابل انتخاب"
+                                                                },
+                                                                color = if (option.freeOnly) Color(0xFF80CBC4) else Color(0xFFFFCC80),
+                                                                style = MaterialTheme.typography.labelSmall
+                                                            )
+                                                        }
+                                                        IconButton(onClick = { selectedModelInfo = option }) {
+                                                            Icon(Icons.Default.Info, contentDescription = "توضیحات مدل", tint = Gold)
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        if (experientialModels.isNotEmpty()) {
+                                            Text(
+                                                "${experientialModels.size} مدل در فهرست این حساب",
+                                                color = Muted,
+                                                style = MaterialTheme.typography.labelSmall
+                                            )
+                                        }
+                                    }
+                                },
+                                confirmButton = {
+                                    TextButton(onClick = { showExperientialModelsDialog = false }) {
+                                        Text("بستن", color = Gold)
+                                    }
+                                }
+                            )
+                        }
+                        selectedModelInfo?.let { option ->
+                            val capabilityHints = buildList {
+                                if (option.supportsReasoning) add("برای استدلال و تحلیل چندمرحله‌ای مناسب است.")
+                                if (option.supportsTools) add("از فراخوانی ابزارها و گردش‌کارهای عامل پشتیبانی می‌کند.")
+                                if (option.inputModalities.any { it.equals("image", true) }) add("ورودی تصویر دارد و می‌تواند برای تحلیل تصویر استفاده شود.")
+                                if (option.inputModalities.any { it.equals("audio", true) }) add("ورودی صوتی دارد.")
+                                if (option.contextWindow > 0) add("پنجره زمینه: ${option.contextWindow} توکن.")
+                            }
+                            val modelDescription = option.description.ifBlank {
+                                capabilityHints.joinToString("\n").ifBlank { "اطلاعات تخصصی بیشتری از کاتالوگ این مدل منتشر نشده است." }
+                            }
+                            AlertDialog(
+                                onDismissRequest = { selectedModelInfo = null },
+                                containerColor = Panel,
+                                title = { Text(option.name, color = Gold) },
+                                text = {
+                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Text(option.id, color = Muted, style = MaterialTheme.typography.labelSmall)
+                                        if (option.maker.isNotBlank()) Text("سازنده: ${option.maker}", color = Color.White)
+                                        Text(modelDescription, color = Color.White)
+                                        if (capabilityHints.isNotEmpty() && option.description.isNotBlank()) {
+                                            Text(capabilityHints.joinToString("\n"), color = Muted, style = MaterialTheme.typography.bodySmall)
+                                        }
+                                        Text(
+                                            if (option.freeOnly) "وضعیت: رایگان و قابل انتخاب" else "وضعیت: پولی یا بدون مسیر رایگان تأییدشده",
+                                            color = if (option.freeOnly) Color(0xFF80CBC4) else Color(0xFFFFCC80)
+                                        )
+                                        if (!option.freeOnly) {
+                                            Text("برای جلوگیری از هزینه ناخواسته، این مدل تا فعال‌شدن تعرفه و رزرو کیف پول در ایما قابل اجرا نیست.", color = Muted)
+                                        }
+                                    }
+                                },
+                                confirmButton = {
+                                    if (option.freeOnly) {
+                                        TextButton(onClick = {
+                                            val providerId = "experiential_model:${option.id}"
+                                            selectedChatProvider = providerId
+                                            context.getSharedPreferences("ema_provider_preferences", Context.MODE_PRIVATE)
+                                                .edit().putString("chat_provider", providerId).apply()
+                                            selectedModelInfo = null
+                                            showExperientialModelsDialog = false
+                                        }) { Text("انتخاب این مدل", color = Gold) }
+                                    } else {
+                                        TextButton(onClick = { selectedModelInfo = null }) { Text("متوجه شدم", color = Gold) }
+                                    }
+                                },
+                                dismissButton = {
+                                    TextButton(onClick = { selectedModelInfo = null }) { Text("بستن", color = Muted) }
+                                }
+                            )
+                        }
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(3.dp)
