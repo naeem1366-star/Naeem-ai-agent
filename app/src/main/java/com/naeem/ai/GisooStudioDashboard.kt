@@ -123,20 +123,40 @@ fun GisooStudioDashboard(
         Triple("embedding", if (isEnglish) "Semantic search" else "جست‌وجوی معنایی", Icons.Default.Search),
         Triple("moderation", if (isEnglish) "Content moderation" else "بررسی محتوا", Icons.Default.Settings)
     )
-    var selectedType by remember { mutableStateOf("chat") }
+    var selectedType by remember { mutableStateOf("home") }
     var models by remember { mutableStateOf<List<GisooCatalogModel>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     var selectedModel by remember { mutableStateOf("") }
     val selectedModelsByCategory = remember { mutableStateMapOf<String, String>() }
-    var searchQuery by remember { mutableStateOf("") }
-    val visibleModels = models.filter { model ->
-        searchQuery.isBlank() || listOf(model.name, model.id, model.provider, model.description, model.capabilities)
-            .any { it.contains(searchQuery.trim(), ignoreCase = true) }
+    val visibleModels = models
+    val categoryGroups = listOf(
+        (if (isEnglish) "Create" else "خلق محتوا") to listOf("image", "video", "music"),
+        (if (isEnglish) "Conversation & voice" else "مکالمه و صدا") to listOf("chat", "audio_tts", "audio_stt", "audio_sts", "realtime"),
+        (if (isEnglish) "Intelligence tools" else "ابزارهای هوشمندی") to listOf("app", "embedding", "moderation")
+    )
+    fun categoryDescription(id: String) = when (id) {
+        "chat" -> if (isEnglish) "Choose a conversational model for EMA chat." else "انتخاب موتور گفت‌وگو و مدل اصلی پاسخ‌گویی EMA."
+        "app" -> if (isEnglish) "Choose a model for app planning and code generation." else "مدل مناسب برای طراحی، برنامه‌ریزی و ساخت اپلیکیشن."
+        "image" -> if (isEnglish) "Generate and edit images with model-specific controls." else "ساخت و ویرایش تصویر با تنظیمات اختصاصی هر مدل."
+        "video" -> if (isEnglish) "Text-to-video, image-to-video and supported reference media." else "تبدیل متن و تصویر به ویدئو و ورودی‌های مرجع پشتیبانی‌شده."
+        "music" -> if (isEnglish) "Create music and audio tracks from a prompt." else "ساخت موسیقی و قطعه صوتی از توضیحات متنی."
+        "audio_stt" -> if (isEnglish) "Transcribe audio into text." else "تبدیل فایل صوتی و گفتار به متن."
+        "audio_tts" -> if (isEnglish) "Generate speech from text and select a voice." else "تبدیل متن به گفتار و انتخاب صدا."
+        "audio_sts" -> if (isEnglish) "Transform or convert a voice recording." else "تغییر و تبدیل صدای ضبط‌شده."
+        "realtime" -> if (isEnglish) "Continuous two-way voice conversation." else "مکالمه صوتی دوطرفه و پیوسته با EMA."
+        "embedding" -> if (isEnglish) "Semantic vectors for retrieval and RAG." else "بردارسازی متن برای جست‌وجوی معنایی و RAG."
+        else -> if (isEnglish) "Inspect content safety capabilities." else "بررسی و کنترل محتوای ورودی و خروجی."
     }
 
     LaunchedEffect(selectedType, accessToken, gatewayUrl) {
-        searchQuery = ""
+        if (selectedType == "home") {
+            models = emptyList()
+            selectedModel = ""
+            error = ""
+            loading = false
+            return@LaunchedEffect
+        }
         if (selectedType == "realtime") {
             models = emptyList()
             selectedModel = ""
@@ -201,156 +221,153 @@ fun GisooStudioDashboard(
             }
         }
 
-        Text(if (isEnglish) "Model library" else "کتابخانه زنده مدل‌های گیسو", color = Color.White, fontWeight = FontWeight.Bold)
-        Text(if (isEnglish) "Choose a category to inspect available models, capabilities and provider prices." else "دسته را انتخاب کن تا مدل‌های فعال، قابلیت‌ها و قیمت‌های اعلام‌شده توسط گیسو را ببینی.", color = Color(0xFF9EADBD), style = MaterialTheme.typography.bodySmall)
-        OutlinedTextField(
-            value = searchQuery,
-            onValueChange = { searchQuery = it },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = Color(0xFF8DE6C3)) },
-            placeholder = { Text(if (isEnglish) "Search model name or ID…" else "جست‌وجوی نام یا شناسه مدل…", color = Color(0xFF8998A9)) },
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedTextColor = Color.White, unfocusedTextColor = Color.White,
-                focusedBorderColor = Color(0xFF8DE6C3), unfocusedBorderColor = Color(0xFF34465A),
-                cursorColor = Color(0xFF8DE6C3)
-            )
-        )
-        Row(
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            categories.forEach { category ->
-                val active = selectedType == category.first
-                FilterChip(
-                    selected = active,
-                    onClick = { selectedType = category.first },
-                    label = { Text(category.second, maxLines = 1) },
-                    leadingIcon = { Icon(category.third, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = Color(0xFF294D4A),
-                        selectedLabelColor = Color(0xFF8DE6C3),
-                        selectedLeadingIconColor = Color(0xFF8DE6C3),
-                        labelColor = Color(0xFFB8C5D4),
-                        iconColor = Color(0xFFB8C5D4)
-                    )
-                )
-            }
-        }
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
-            item {
-                Spacer(Modifier.height(3.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(if (isEnglish) "Available models" else "مدل‌های در دسترس", color = Color.White, fontWeight = FontWeight.Bold)
-                        Text(if (isEnglish) "${visibleModels.size} shown · ${models.size} total" else "${visibleModels.size} مدل از ${models.size} مدل", color = Color(0xFF91A2B5), style = MaterialTheme.typography.labelSmall)
-                    }
-                    TextButton(onClick = onWallet) { Text(if (isEnglish) "Wallet" else "کیف پول") }
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
+            if (selectedType == "home") {
+                item {
+                    Text(if (isEnglish) "Choose a capability" else "قابلیت موردنظرت را انتخاب کن", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                    Text(if (isEnglish) "Each capability opens its own workspace and model library." else "هر قابلیت صفحه اختصاصی، فهرست مدل‌ها و تنظیمات مخصوص خودش را دارد.", color = Color(0xFF9EADBD), style = MaterialTheme.typography.bodySmall)
                 }
-            }
-            if (loading) item { LinearProgressIndicator(Modifier.fillMaxWidth(), color = Color(0xFF8DE6C3)) }
-            if (error.isNotBlank()) item {
-                Text(error, color = Color(0xFFFFB4AB), style = MaterialTheme.typography.bodySmall)
-                OutlinedButton(onClick = { scope.launch { loading = true; runCatching { client.models(selectedType) }.onSuccess { models = it }.onFailure { error = it.message ?: "خطا" }; loading = false } }) { Text(if (isEnglish) "Retry" else "تلاش دوباره") }
-            }
-            if (selectedType == "realtime") item {
-                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF3A2D20)), shape = RoundedCornerShape(14.dp)) {
-                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                        Text(if (isEnglish) "Realtime models are separate from the regular model catalogue." else "مدل‌های مکالمه زنده در کاتالوگ عادی گیسو نمایش داده نمی‌شوند.", color = Color(0xFFFFD89B), fontWeight = FontWeight.Bold)
-                        Text(if (isEnglish) "The current EMA Live connection uses gemini-3.8-live, but Gisoo rejected the current key with model_not_allowed. Ask Gisoo to allow this model for GISOO_LIVE_API_KEY before using Live." else "اتصال زنده فعلی EMA از gemini-3.8-live استفاده می‌کند؛ اما گیسو دسترسی این مدل را برای کلید فعلی رد کرده است. ابتدا باید پشتیبانی گیسو این شناسه را برای GISOO_LIVE_API_KEY مجاز کند.", color = Color(0xFFE7D8C2), style = MaterialTheme.typography.bodySmall)
-                        Text("gemini-3.8-live", color = Color(0xFF8DE6C3), style = MaterialTheme.typography.labelMedium)
-                        Text("gpt-realtime-2.1-mini · qwen3.8-omni-flash-realtime", color = Color(0xFFB8C5D4), style = MaterialTheme.typography.labelSmall)
-                        OutlinedButton(onClick = onLive, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)) {
-                            Text(if (isEnglish) "Open Live voice" else "رفتن به گفت‌وگوی زنده")
+                categoryGroups.forEach { group ->
+                    item(key = group.first) {
+                        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF142235)), shape = RoundedCornerShape(18.dp)) {
+                            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(group.first, color = Color(0xFF8DE6C3), fontWeight = FontWeight.Bold)
+                                group.second.forEach { categoryId ->
+                                    val category = categories.firstOrNull { it.first == categoryId }
+                                    if (category != null) {
+                                        Surface(
+                                            onClick = { selectedType = categoryId; selectedModel = "" },
+                                            color = Color(0xFF1A2B40),
+                                            shape = RoundedCornerShape(13.dp),
+                                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF2C4056))
+                                        ) {
+                                            Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                Icon(category.third, null, tint = Color(0xFF8DE6C3), modifier = Modifier.size(23.dp))
+                                                Spacer(Modifier.width(11.dp))
+                                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                    Text(category.second, color = Color.White, fontWeight = FontWeight.SemiBold)
+                                                    Text(categoryDescription(categoryId), color = Color(0xFF9EADBD), style = MaterialTheme.typography.bodySmall)
+                                                }
+                                                Icon(Icons.Default.Search, null, tint = Color(0xFF71869B))
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
-            }
-            if (!loading && error.isBlank() && models.isEmpty() && selectedType != "realtime") item {
-                Text(if (isEnglish) "No models returned for this category." else "برای این دسته مدلی از گیسو دریافت نشد.", color = Color(0xFFADB8C6), style = MaterialTheme.typography.bodySmall)
-            }
-            if (!loading && error.isBlank() && models.isNotEmpty() && visibleModels.isEmpty()) item {
-                Text(if (isEnglish) "No models match your search." else "مدلی با این عبارت پیدا نشد.", color = Color(0xFFADB8C6), style = MaterialTheme.typography.bodySmall)
-            }
-            items(visibleModels) { model ->
-                val isSelected = selectedModel == model.id
-                Surface(
-                    onClick = { selectedModel = model.id; selectedModelsByCategory[selectedType] = model.id },
-                    color = if (isSelected) Color(0xFF23443F) else Color(0xFF172334),
-                    shape = RoundedCornerShape(14.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, if (isSelected) Color(0xFF8DE6C3) else Color(0xFF29394B))
-                ) {
-                    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                item {
+                    OutlinedButton(onClick = onWallet, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)) {
+                        Text(if (isEnglish) "Open wallet and usage" else "کیف پول و گزارش مصرف")
+                    }
+                }
+            } else {
+                item {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedButton(onClick = { selectedType = "home"; selectedModel = ""; error = "" }, colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF8DE6C3))) {
+                            Text(if (isEnglish) "All capabilities" else "همه قابلیت‌ها")
+                        }
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(categories.firstOrNull { it.first == selectedType }?.second ?: selectedType, color = Color.White, fontWeight = FontWeight.Bold)
+                            Text(categoryDescription(selectedType), color = Color(0xFF9EADBD), style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+                if (selectedType == "realtime") {
+                    item {
+                        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF3A2D20)), shape = RoundedCornerShape(16.dp)) {
+                            Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(if (isEnglish) "Realtime is a separate streaming connection" else "Realtime با مدل‌های چت معمولی فرق دارد", color = Color(0xFFFFD89B), fontWeight = FontWeight.Bold)
+                                Text(if (isEnglish) "EMA must open a persistent WebSocket session for two-way audio. The normal chat model list cannot provide this by itself." else "برای مکالمه زنده باید نشست WebSocket پایدار و صوت دوطرفه برقرار شود؛ انتخاب یک مدل از فهرست چت به‌تنهایی این قابلیت را ایجاد نمی‌کند.", color = Color(0xFFE7D8C2), style = MaterialTheme.typography.bodySmall)
+                                Text("gemini-3.8-live · gpt-realtime-2.1 · qwen3.8-omni-flash-realtime", color = Color(0xFF8DE6C3), style = MaterialTheme.typography.labelSmall)
+                                Button(onClick = onLive, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8DE6C3), contentColor = Color(0xFF09221D))) {
+                                    Text(if (isEnglish) "Open Live conversation" else "باز کردن مکالمه زنده")
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    item {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text(model.name, color = Color.White, fontWeight = FontWeight.Bold)
-                                Text(model.id, color = Color(0xFF8DE6C3), style = MaterialTheme.typography.labelSmall)
+                                Text(if (isEnglish) "Models for this capability" else "مدل‌های این قابلیت", color = Color.White, fontWeight = FontWeight.Bold)
+                                Text(if (isEnglish) "${visibleModels.size} models available" else "${visibleModels.size} مدل دریافت‌شده از گیسو", color = Color(0xFF91A2B5), style = MaterialTheme.typography.labelSmall)
                             }
-                            Text(if (isSelected) (if (isEnglish) "Selected" else "انتخاب‌شده") else model.provider,
-                                color = Color(0xFFAAB8C8), style = MaterialTheme.typography.labelSmall)
+                            IconButton(onClick = {
+                                scope.launch {
+                                    loading = true; error = ""
+                                    runCatching { client.models(selectedType) }
+                                        .onSuccess { models = it; selectedModel = selectedModelsByCategory[selectedType]?.takeIf { id -> it.any { model -> model.id == id } } ?: it.firstOrNull()?.id.orEmpty() }
+                                        .onFailure { error = it.message ?: "خطا در دریافت مدل‌ها" }
+                                    loading = false
+                                }
+                            }, enabled = !loading) { Icon(Icons.Default.Search, if (isEnglish) "Refresh" else "به‌روزرسانی", tint = Color(0xFF8DE6C3)) }
                         }
-                        if (model.description.isNotBlank()) Text(model.description, color = Color(0xFFB8C5D4), style = MaterialTheme.typography.bodySmall, maxLines = 3)
-                        if (model.capabilities.isNotBlank()) Text(model.capabilities, color = Color(0xFF93A6B9), style = MaterialTheme.typography.labelSmall, maxLines = 2)
-                        if (model.price.isNotBlank()) Text(model.price, color = Color(0xFFE4D4A8), style = MaterialTheme.typography.labelSmall)
                     }
-                }
-            }
-            if ((selectedType == "chat" || selectedType == "app") && selectedModel.isNotBlank()) {
-                item {
-                    Button(
-                        onClick = { if (selectedType == "app") onUseAppModel(selectedModel) else onUseChatModel(selectedModel) },
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8DE6C3), contentColor = Color(0xFF09221D))
-                    ) {
-                        Text(if (selectedType == "app") {
-                            if (isEnglish) "Use this model to build an app" else "استفاده از این مدل برای ساخت اپلیکیشن"
-                        } else {
-                            if (isEnglish) "Use this chat model" else "استفاده از این مدل در گفت‌وگو"
-                        }, fontWeight = FontWeight.Bold)
+                    if (loading) item { LinearProgressIndicator(Modifier.fillMaxWidth(), color = Color(0xFF8DE6C3)) }
+                    if (error.isNotBlank()) item {
+                        Text(error, color = Color(0xFFFFB4AB), style = MaterialTheme.typography.bodySmall)
+                        OutlinedButton(onClick = {
+                            scope.launch {
+                                loading = true
+                                runCatching { client.models(selectedType) }.onSuccess { models = it }.onFailure { error = it.message ?: "خطا" }
+                                loading = false
+                            }
+                        }) { Text(if (isEnglish) "Retry" else "تلاش دوباره") }
                     }
-                }
-            }
-            if (selectedType == "audio_tts" && selectedModel.isNotBlank()) {
-                item {
-                    Button(
-                        onClick = { onUseTtsModel(selectedModel) },
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8DE6C3), contentColor = Color(0xFF09221D))
-                    ) {
-                        Text(if (isEnglish) "Use this voice model" else "انتخاب این مدل برای تبدیل متن به صدا", fontWeight = FontWeight.Bold)
+                    if (!loading && error.isBlank() && models.isEmpty()) item {
+                        Text(if (isEnglish) "No models returned for this capability." else "برای این قابلیت مدلی از گیسو دریافت نشد.", color = Color(0xFFADB8C6), style = MaterialTheme.typography.bodySmall)
                     }
-                }
-            }
-            if (selectedType == "image" && selectedModel.isNotBlank()) {
-                item {
-                    Button(
-                        onClick = { onUseImageModel(selectedModel) },
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8DE6C3), contentColor = Color(0xFF09221D))
-                    ) {
-                        Text(if (isEnglish) "Use this image model" else "انتخاب این مدل برای ساخت تصویر", fontWeight = FontWeight.Bold)
+                    items(visibleModels, key = { it.id }) { model ->
+                        val isSelected = selectedModel == model.id
+                        Surface(
+                            onClick = { selectedModel = model.id; selectedModelsByCategory[selectedType] = model.id },
+                            color = if (isSelected) Color(0xFF23443F) else Color(0xFF172334),
+                            shape = RoundedCornerShape(15.dp),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, if (isSelected) Color(0xFF8DE6C3) else Color(0xFF29394B))
+                        ) {
+                            Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(model.name, color = Color.White, fontWeight = FontWeight.Bold)
+                                        Text(model.id, color = Color(0xFF8DE6C3), style = MaterialTheme.typography.labelSmall)
+                                    }
+                                    if (isSelected) Text(if (isEnglish) "Selected" else "انتخاب‌شده", color = Color(0xFF8DE6C3), style = MaterialTheme.typography.labelSmall)
+                                }
+                                if (model.description.isNotBlank()) Text(model.description, color = Color(0xFFB8C5D4), style = MaterialTheme.typography.bodySmall, maxLines = 3)
+                                if (model.capabilities.isNotBlank()) Text(model.capabilities, color = Color(0xFF93A6B9), style = MaterialTheme.typography.labelSmall, maxLines = 3)
+                                if (model.price.isNotBlank()) Text(model.price, color = Color(0xFFE4D4A8), style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
                     }
-                }
-            }
-            if (selectedType == "audio_stt" && selectedModel.isNotBlank()) {
-                item {
-                    Button(
-                        onClick = { onUseSttModel(selectedModel) },
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8DE6C3), contentColor = Color(0xFF09221D))
-                    ) {
-                        Text(if (isEnglish) "Use this transcription model" else "انتخاب این مدل برای تبدیل گفتار به متن", fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
-            if (selectedType == "audio_sts" && selectedModel.isNotBlank()) {
-                item {
-                    Button(
-                        onClick = { onUseVoiceChangerModel(selectedModel) },
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8DE6C3), contentColor = Color(0xFF09221D))
-                    ) {
-                        Text(if (isEnglish) "Open voice changer" else "باز کردن استودیوی تغییر صدا", fontWeight = FontWeight.Bold)
+                    val activeModel = models.firstOrNull { it.id == selectedModel }
+                    if (activeModel != null) {
+                        item {
+                            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF183C3B)), shape = RoundedCornerShape(17.dp)) {
+                                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                    Text(if (isEnglish) "Selected model details" else "جزئیات مدل انتخاب‌شده", color = Color(0xFF8DE6C3), fontWeight = FontWeight.Bold)
+                                    Text(activeModel.name, color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                                    Text(activeModel.id, color = Color(0xFF8DE6C3), style = MaterialTheme.typography.labelSmall)
+                                    Text(activeModel.description.ifBlank { if (isEnglish) "No detailed description was supplied by the provider." else "توضیحات تکمیلی از سمت ارائه‌دهنده برای این مدل ثبت نشده است." }, color = Color(0xFFD0DDD9), style = MaterialTheme.typography.bodySmall)
+                                    if (activeModel.capabilities.isNotBlank()) Text((if (isEnglish) "Capabilities: " else "قابلیت‌ها: ") + activeModel.capabilities, color = Color(0xFFB8C5D4), style = MaterialTheme.typography.bodySmall)
+                                    if (activeModel.price.isNotBlank()) Text((if (isEnglish) "Pricing: " else "قیمت اعلام‌شده: ") + activeModel.price + " " + activeModel.pricingUnit, color = Color(0xFFE4D4A8), style = MaterialTheme.typography.bodySmall)
+                                    when (selectedType) {
+                                        "chat", "app" -> Button(onClick = { if (selectedType == "app") onUseAppModel(activeModel.id) else onUseChatModel(activeModel.id) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8DE6C3), contentColor = Color(0xFF09221D))) {
+                                            Text(if (selectedType == "app") (if (isEnglish) "Use for app building" else "انتخاب برای ساخت اپلیکیشن") else (if (isEnglish) "Use for EMA chat" else "انتخاب برای گفت‌وگوی EMA"), fontWeight = FontWeight.Bold)
+                                        }
+                                        "image" -> Button(onClick = { onUseImageModel(activeModel.id) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8DE6C3), contentColor = Color(0xFF09221D))) { Text(if (isEnglish) "Open image studio with this model" else "باز کردن استودیوی تصویر با این مدل") }
+                                        "video" -> Button(onClick = onVideo, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8DE6C3), contentColor = Color(0xFF09221D))) { Text(if (isEnglish) "Open video studio" else "باز کردن استودیوی ویدئو") }
+                                        "music" -> Button(onClick = onMusic, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8DE6C3), contentColor = Color(0xFF09221D))) { Text(if (isEnglish) "Open music studio" else "باز کردن استودیوی موسیقی") }
+                                        "audio_tts" -> Button(onClick = { onUseTtsModel(activeModel.id) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8DE6C3), contentColor = Color(0xFF09221D))) { Text(if (isEnglish) "Use this voice model" else "انتخاب مدل گفتار") }
+                                        "audio_stt" -> Button(onClick = { onUseSttModel(activeModel.id) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8DE6C3), contentColor = Color(0xFF09221D))) { Text(if (isEnglish) "Use this transcription model" else "انتخاب مدل تبدیل گفتار به متن") }
+                                        "audio_sts" -> Button(onClick = { onUseVoiceChangerModel(activeModel.id) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8DE6C3), contentColor = Color(0xFF09221D))) { Text(if (isEnglish) "Open voice changer" else "باز کردن استودیوی تغییر صدا") }
+                                        else -> Text(if (isEnglish) "This catalogue entry is not yet connected to an EMA workspace." else "این قابلیت هنوز به یک صفحه اجرایی اختصاصی در EMA متصل نشده است.", color = Color(0xFFFFD89B), style = MaterialTheme.typography.bodySmall)
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
