@@ -901,6 +901,8 @@ Deno.serve(async (request: Request) => {
         }
       }
       return reply({ error: { code: "GISOO_IMAGE_MODEL_REQUIRED", message: "برای ساخت تصویر باید از کتابخانه گیسو یک مدل انتخاب کنی؛ مدل‌های دیگر در این بخش غیرفعال‌اند." } }, 403);
+    }
+
     if (request.method === "POST" && route === "/v1/audio/transcriptions") {
       const declaredLength = Number(request.headers.get("content-length") || 0);
       if (declaredLength > 25 * 1024 * 1024) return reply({ error: { code: "AUDIO_TOO_LARGE", message: "حجم فایل صوتی بیش از ۲۵ مگابایت است." } }, 413);
