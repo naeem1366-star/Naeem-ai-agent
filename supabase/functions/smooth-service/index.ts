@@ -2177,8 +2177,11 @@ Deno.serve(async (request: Request) => {
             payload.image = image.startsWith("data:image/") ? image : "data:image/jpeg;base64," + image;
           }
           if (referenceImages.length) {
+            if (referenceImages.some((value) => !(value.startsWith("https://") || value.startsWith("data:image/")))) {
+              return await rejectVideoInput("REFERENCE_IMAGE_URL_INVALID", "تصاویر مرجع باید URL امن یا data URI معتبر باشند.", 400);
+            }
             if (referenceImages.some((value) => value.length > 22_000_000)) return await rejectVideoInput("REFERENCE_IMAGES_TOO_LARGE", "حجم یکی از تصاویر مرجع بیش از حد مجاز است.", 413);
-            payload.reference_images = referenceImages.map((value) => value.startsWith("https://") || value.startsWith("data:image/") ? value : "data:image/jpeg;base64," + value);
+            payload.reference_images = referenceImages;
           }
           if (referenceVideo) {
             if (!referenceVideo.startsWith("https://") || referenceVideo.length > 4096) return await rejectVideoInput("REFERENCE_VIDEO_URL_INVALID", "ویدیوی مرجع باید یک نشانی HTTPS معتبر باشد.", 400);
