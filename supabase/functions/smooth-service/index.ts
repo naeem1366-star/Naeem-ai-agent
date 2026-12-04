@@ -1375,12 +1375,14 @@ Deno.serve(async (request: Request) => {
             const baseSlug = id.replace(/:free$/i, "");
             const freeCore = freeCoreSlugs.has(baseSlug);
             const freeOnly = id.toLowerCase().endsWith(":free") || freeCore;
+            const inputNano = pricing?.input_nano_usd_per_million_tokens;
+            const outputNano = pricing?.output_nano_usd_per_million_tokens;
             const inputPrice = callable?.input_cost_per_million_tokens_usd ??
-              (Number.isFinite(Number(pricing?.input_nano_usd_per_million_tokens))
-                ? Number(pricing.input_nano_usd_per_million_tokens) / 1_000_000_000 : null);
+              (inputNano !== null && inputNano !== undefined && Number.isFinite(Number(inputNano))
+                ? Number(inputNano) / 1_000_000_000 : null);
             const outputPrice = callable?.output_cost_per_million_tokens_usd ??
-              (Number.isFinite(Number(pricing?.output_nano_usd_per_million_tokens))
-                ? Number(pricing.output_nano_usd_per_million_tokens) / 1_000_000_000 : null);
+              (outputNano !== null && outputNano !== undefined && Number.isFinite(Number(outputNano))
+                ? Number(outputNano) / 1_000_000_000 : null);
             return {
               id,
               name: String(model?.display_name || model?.name || id),
