@@ -1012,16 +1012,14 @@ Deno.serve(async (request: Request) => {
         return reply({ error: { code: "INVALID_SPEECH_INPUT", message: "متن گفتار خالی یا بیش از حد طولانی است." } }, 400);
       }
 
-      // Gisoo is the NetArz API gateway documented at gisoo.pro.
-      // Use the existing NetArz key and never fall back to GapGPT for speech.
-      const netarz = aiProviderConfigs().find((provider) => provider.name === "NetArz");
-      const gisooKey = netarz?.key || Deno.env.get("NETARZ_API_KEY") || Deno.env.get("CHAT_PRIMARY_API_KEY") || "";
-      const gisooBase = (Deno.env.get("GISOO_BASE_URL") || "https://gisoo.pro/api/v1").replace(/\/+$/, "");
-      if (!gisooKey || !gisooBase.startsWith("https://")) {
-        return reply({ error: { code: "GISOO_TTS_NOT_CONFIGURED", message: "اتصال گفتار گیسو با کلید نِت‌اَرز روی سرور تنظیم نشده است." } }, 503);
+      // Dedicated Gisoo credentials only. Never borrow or forward a NetArz key.
+      const gisooTtsKey = Deno.env.get("GISOO_API_KEY") || "";
+      const requestedTtsModel = String(body?.model || "").trim();
+      if (!gisooTtsKey || !gisooBaseAllowed) {
+        return reply({ error: { code: "GISOO_TTS_NOT_CONFIGURED", message: "کلید اختصاصی گیسو روی سرور EMA تنظیم نشده است." } }, 503);
       }
 
-      const gisooHeaders = { Authorization: "Bearer " + gisooKey, Accept: "application/json" };
+      const gisooHeaders = { Authorization: "Bearer " + gisooTtsKey, Accept: "application/json" };
       try {
         // Discover the live TTS catalog and Persian voices instead of guessing
         // unsupported OpenAI TTS models such as tts-1 / tts-1-hd.
@@ -1052,7 +1050,7 @@ Deno.serve(async (request: Request) => {
           console.warn("EMA Gisoo Persian voice catalog unavailable", { status: voicesResponse.status, detail: detail.slice(0, 180) });
         }
 
-        const preferredModel = String(Deno.env.get("GISOO_TTS_MODEL") || Deno.env.get("NETARZ_TTS_MODEL") || "").trim();
+        const preferredModel = requestedTtsModel || String(Deno.env.get("GISOO_TTS_MODEL") || "").trim();
         const preferredIds = [preferredModel, "eleven-v4", "eleven-v3"].filter(Boolean);
         const ttsModels = modelItems.filter((item: any) =>
           item?.id && (item?.type === "audio_tts" || /eleven|tts/i.test(String(item.id)))
@@ -1101,7 +1099,7 @@ Deno.serve(async (request: Request) => {
           try {
             const response = await fetch(gisooBase + "/audio/speech", {
               method: "POST",
-              headers: { Authorization: "Bearer " + gisooKey, "Content-Type": "application/json", Accept: "audio/mpeg, application/json" },
+              headers: { Authorization: "Bearer " + gisooTtsKey, "Content-Type": "application/json", Accept: "audio/mpeg, application/json" },
               body: JSON.stringify(payload),
               signal: AbortSignal.timeout(120000),
             });
@@ -1167,7 +1165,7 @@ Deno.serve(async (request: Request) => {
 
         const audio = await speechResponse.arrayBuffer();
         if (!audio.byteLength) return reply({ error: { code: "GISOO_TTS_EMPTY_RESPONSE", message: "گیسو فایل صوتی خالی برگرداند." } }, 502);
-        console.log("EMA Persian speech generated", { provider: "Gisoo/NetArz", model: speechModel, voice: speechVoice });
+        console.log("EMA Persian speech generated", { provider: "Gisoo", model: speechModel, voice: speechVoice });
         return new Response(audio, {
           status: 200,
           headers: {
@@ -1594,6 +1592,58 @@ Deno.serve(async (request: Request) => {
       }
     }
 
+
+    // Gisoo is the sole catalogue source for EMA's paid model library.
+    // The provider key stays server-side; this authenticated proxy returns only model metadata.
+    const gisooBase = (Deno.env.get("GISOO_BASE_URL") || "https://gisoo.pro/api/v1").replace(/\\/+$/, "");
+    const gisooKey = Deno.env.get("GISOO_API_KEY") || "";
+    const gisooBaseUrl = (() => { try { return new URL(gisooBase); } catch { return null; } })();
+    const gisooBaseAllowed = !!gisooBaseUrl && gisooBaseUrl.protocol === "https:" &&
+      ["gisoo.pro", "ir.gisoo.pro"].includes(gisooBaseUrl.hostname.toLowerCase());
+    async function fetchGisooCatalog(type: string) {
+      if (!gisooBaseAllowed) throw new Error("GISOO_BASE_URL_INVALID");
+      if (!gisooKey) throw new Error("GISOO_API_KEY_MISSING");
+      const response = await fetch(gisooBase + "/models?type=" + encodeURIComponent(type), {
+        method: "GET",
+        headers: { Authorization: "Bearer " + gisooKey, Accept: "application/json" },
+        signal: AbortSignal.timeout(25000),
+      });
+      const raw = await response.text();
+      if (!response.ok) throw new Error("GISOO_CATALOG_HTTP_" + response.status + ":" + raw.slice(0, 180));
+      const data = JSON.parse(raw);
+      const rows = Array.isArray(data?.data) ? data.data : [];
+      return {
+        object: "list", provider: "Gisoo", type,
+        data: rows.filter((item: any) => typeof item?.id === "string" && item.id.trim()).map((item: any) => ({
+          id: String(item.id), name: String(item.name || item.display_name || item.id),
+          owned_by: String(item.owned_by || item.provider || "Gisoo"),
+          description: String(item.description || ""), type: String(item.type || type),
+          pricing: item.pricing && typeof item.pricing === "object" ? item.pricing : {},
+          pricing_unit: String(item.pricing_unit || ""),
+          capabilities: item.capabilities && typeof item.capabilities === "object" ? item.capabilities : {},
+          context_length: Number(item.context_length || item.context_window || 0),
+        })),
+        refreshedAt: new Date().toISOString(),
+      };
+    }
+
+    if (request.method === "GET" && route === "/v1/gisoo/models") {
+      const type = String(url.searchParams.get("type") || "").trim();
+      const supportedTypes = ["chat", "image", "video", "music", "audio_stt", "audio_tts", "embedding", "moderation"];
+      if (!supportedTypes.includes(type)) return reply({ error: { code: "INVALID_GISOO_MODEL_TYPE", message: "دسته مدل معتبر نیست." } }, 400);
+      try {
+        return reply(await fetchGisooCatalog(type));
+      } catch (error) {
+        const detail = error instanceof Error ? error.message : "GISOO_CATALOG_FAILED";
+        console.error("EMA Gisoo model catalogue failed", detail.slice(0, 220));
+        return reply({ error: {
+          code: detail === "GISOO_API_KEY_MISSING" ? "GISOO_NOT_CONFIGURED" : "GISOO_CATALOG_FAILED",
+          message: detail === "GISOO_API_KEY_MISSING"
+            ? "کلید اختصاصی گیسو روی سرور EMA تنظیم نشده است."
+            : "دریافت فهرست زنده مدل‌های مجاز گیسو ناموفق بود؛ اتصال و دسترسی کلید را بررسی کن.",
+        } }, detail === "GISOO_API_KEY_MISSING" ? 503 : 502);
+      }
+    }
 
     if (request.method === "GET" && route === "/v1/media/models") {
       const type = url.searchParams.get("type");
