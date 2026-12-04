@@ -1720,11 +1720,22 @@ fun NaeemApp(
             topBar = {
                 TopAppBar(
                     title = {
-                        Image(
-                            painter = painterResource(id = R.drawable.ic_brain_mark),
-                            contentDescription = "لوگوی ایما",
-                            modifier = Modifier.size(58.dp)
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(7.dp)
+                        ) {
+                            Image(
+                                painter = painterResource(id = R.drawable.ic_brain_mark),
+                                contentDescription = "لوگوی ایما",
+                                modifier = Modifier.size(46.dp)
+                            )
+                            Text(
+                                text = if (isEnglish) "v" + BuildConfig.VERSION_NAME else "نسخه " + BuildConfig.VERSION_NAME,
+                                color = Color(0xFF9EADBF),
+                                style = MaterialTheme.typography.labelSmall,
+                                maxLines = 1
+                            )
+                        }
                     },
                     navigationIcon = {
                         IconButton(onClick = { scope.launch { drawerState.open() } },
