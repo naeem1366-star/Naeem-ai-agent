@@ -807,6 +807,10 @@ fun NaeemApp(
     var listening by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     var providerTestStatus by remember { mutableStateOf("") }
+    var selectedChatProvider by remember {
+        mutableStateOf(context.getSharedPreferences("ema_provider_preferences", Context.MODE_PRIVATE).getString("chat_provider", "auto") ?: "auto")
+    }
+    var showChatProviderMenu by remember { mutableStateOf(false) }
     var availableModels by remember { mutableStateOf<List<String>>(emptyList()) }
     var selectedModelType by remember { mutableStateOf("chat") }
     var testingProvider by remember { mutableStateOf(false) }
@@ -1077,7 +1081,8 @@ fun NaeemApp(
         } else {
             client.sendViaGateway(
                 gateway, token, model, text, image,
-                history = messages.dropLast(1).takeLast(16).map { it.fromUser to it.text }
+                history = messages.dropLast(1).takeLast(16).map { it.fromUser to it.text },
+                providerId = selectedChatProvider
             )
         }
         val currentAccessToken = chatAccessTokenProvider()
@@ -1791,6 +1796,66 @@ fun NaeemApp(
                                 isEnglish = isEnglish,
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp)
                             )
+                        }
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text("موتور پاسخ", color = Muted, style = MaterialTheme.typography.labelSmall)
+                            Box {
+                                OutlinedButton(
+                                    onClick = { showChatProviderMenu = true },
+                                    enabled = !busy,
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                    modifier = Modifier.height(34.dp)
+                                ) {
+                                    Text(
+                                        when (selectedChatProvider) {
+                                            "experiential_luna" -> "Luna 6"
+                                            "experiential_deepseek" -> "DeepSeek · رایگان"
+                                            "groq" -> "Groq"
+                                            "gemini" -> "Gemini · نیازمند اعتبار"
+                                            "zai" -> "Z.ai · نیازمند اعتبار"
+                                            "netarz" -> "NetArz · پولی"
+                                            "gapgpt" -> "GapGPT · پولی"
+                                            else -> "خودکار · رایگان"
+                                        },
+                                        color = Color.White,
+                                        style = MaterialTheme.typography.labelMedium
+                                    )
+                                    Icon(Icons.Default.ExpandMore, contentDescription = null, tint = Gold)
+                                }
+                                DropdownMenu(
+                                    expanded = showChatProviderMenu,
+                                    onDismissRequest = { showChatProviderMenu = false },
+                                    containerColor = Panel
+                                ) {
+                                    val providerChoices = listOf(
+                                        "auto" to "خودکار · مسیرهای رایگان",
+                                        "experiential_luna" to "Luna 6 · Experiential رایگان",
+                                        "experiential_deepseek" to "DeepSeek · Experiential رایگان",
+                                        "groq" to "Groq · رایگان",
+                                        "gemini" to "Gemini · نیازمند تعرفه/اعتبار",
+                                        "zai" to "Z.ai · نیازمند تعرفه/اعتبار",
+                                        "netarz" to "NetArz · پولی، نیازمند کیف پول",
+                                        "gapgpt" to "GapGPT · پولی، نیازمند کیف پول"
+                                    )
+                                    providerChoices.forEach { (id, label) ->
+                                        DropdownMenuItem(
+                                            text = { Text(label, color = if (selectedChatProvider == id) Gold else Color.White) },
+                                            onClick = {
+                                                selectedChatProvider = id
+                                                context.getSharedPreferences("ema_provider_preferences", Context.MODE_PRIVATE)
+                                                    .edit().putString("chat_provider", id).apply()
+                                                showChatProviderMenu = false
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                            Spacer(Modifier.weight(1f))
+                            Text("انتخاب دستی = بدون جابه‌جایی خودکار", color = Muted, style = MaterialTheme.typography.labelSmall)
                         }
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
