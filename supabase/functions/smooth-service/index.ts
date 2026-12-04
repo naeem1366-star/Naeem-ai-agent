@@ -2332,7 +2332,10 @@ Deno.serve(async (request: Request) => {
     const containsImage = JSON.stringify(body.messages).includes("data:image/");
     const requestedProvider = String(body?.provider || "auto").trim().toLowerCase();
     const validProviderChoices = new Set(["auto", "experiential_luna", "experiential_deepseek", "groq", "gemini", "zai", "netarz", "gapgpt"]);
-    if (!validProviderChoices.has(requestedProvider)) {
+    const requestedModelId = requestedProvider.startsWith("experiential_model:")
+      ? requestedProvider.slice("experiential_model:".length) : "";
+    if (!validProviderChoices.has(requestedProvider) &&
+        !(requestedModelId && /^[a-zA-Z0-9._:/-]{1,180}$/.test(requestedModelId))) {
       return reply({ error: { code: "INVALID_PROVIDER_SELECTION", message: "موتور انتخاب‌شده معتبر نیست." } }, 400);
     }
     if (["gemini", "zai", "netarz", "gapgpt"].includes(requestedProvider)) {
@@ -2467,6 +2470,7 @@ Deno.serve(async (request: Request) => {
           : [String(providerPayload.model || "")].filter(Boolean);
         if (requestedProvider === "experiential_luna") modelCandidates = modelCandidates.filter((id) => /gpt-6-luna|luna/i.test(id));
         if (requestedProvider === "experiential_deepseek") modelCandidates = modelCandidates.filter((id) => /deepseek/i.test(id));
+        if (requestedModelId) modelCandidates = modelCandidates.filter((id) => id === requestedModelId);
         if (!modelCandidates.length) {
           lastFailure = containsImage
             ? "Experiential_no_callable_free_vision_model"
