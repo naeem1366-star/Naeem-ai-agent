@@ -1,6 +1,8 @@
 package com.naeem.ai
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -126,6 +128,7 @@ fun GisooStudioDashboard(
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     var selectedModel by remember { mutableStateOf("") }
+    val selectedModelsByCategory = remember { mutableStateMapOf<String, String>() }
     var searchQuery by remember { mutableStateOf("") }
     val visibleModels = models.filter { model ->
         searchQuery.isBlank() || listOf(model.name, model.id, model.provider, model.description, model.capabilities)
@@ -145,7 +148,11 @@ fun GisooStudioDashboard(
         loading = true
         error = ""
         runCatching { client.models(selectedType) }
-            .onSuccess { models = it; selectedModel = it.firstOrNull()?.id.orEmpty() }
+            .onSuccess {
+                models = it
+                val saved = selectedModelsByCategory[selectedType]
+                selectedModel = saved?.takeIf { id -> it.any { model -> model.id == id } } ?: it.firstOrNull()?.id.orEmpty()
+            }
             .onFailure { models = emptyList(); error = it.message ?: "خطا در دریافت مدل‌ها" }
         loading = false
     }
@@ -209,18 +216,28 @@ fun GisooStudioDashboard(
                 cursorColor = Color(0xFF8DE6C3)
             )
         )
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
-            items(categories) { category ->
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            categories.forEach { category ->
                 val active = selectedType == category.first
-                Surface(onClick = { selectedType = category.first }, color = if (active) Color(0xFF294D4A) else Color(0xFF182333), shape = RoundedCornerShape(13.dp), border = androidx.compose.foundation.BorderStroke(1.dp, if (active) Color(0xFF75D9B6) else Color(0xFF29394B))) {
-                    Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(category.third, null, tint = if (active) Color(0xFF8DE6C3) else Color(0xFFB8C5D4))
-                        Spacer(Modifier.width(10.dp))
-                        Text(category.second, color = Color.White, modifier = Modifier.weight(1f), fontWeight = if (active) FontWeight.Bold else FontWeight.Medium)
-                        Text(if (active) "●" else "›", color = Color(0xFF8DE6C3))
-                    }
-                }
+                FilterChip(
+                    selected = active,
+                    onClick = { selectedType = category.first },
+                    label = { Text(category.second, maxLines = 1) },
+                    leadingIcon = { Icon(category.third, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = Color(0xFF294D4A),
+                        selectedLabelColor = Color(0xFF8DE6C3),
+                        selectedLeadingIconColor = Color(0xFF8DE6C3),
+                        labelColor = Color(0xFFB8C5D4),
+                        iconColor = Color(0xFFB8C5D4)
+                    )
+                )
             }
+        }
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
             item {
                 Spacer(Modifier.height(3.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -258,7 +275,7 @@ fun GisooStudioDashboard(
             items(visibleModels) { model ->
                 val isSelected = selectedModel == model.id
                 Surface(
-                    onClick = { selectedModel = model.id },
+                    onClick = { selectedModel = model.id; selectedModelsByCategory[selectedType] = model.id },
                     color = if (isSelected) Color(0xFF23443F) else Color(0xFF172334),
                     shape = RoundedCornerShape(14.dp),
                     border = androidx.compose.foundation.BorderStroke(1.dp, if (isSelected) Color(0xFF8DE6C3) else Color(0xFF29394B))
