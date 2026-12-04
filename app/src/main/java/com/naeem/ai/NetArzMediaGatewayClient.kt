@@ -176,7 +176,7 @@ class NetArzMediaGatewayClient(
             .put("seconds", seconds.toString()).put("size", size)
         if (!imageBase64.isNullOrBlank()) payload.put("image", "data:image/jpeg;base64,$imageBase64")
         if (referenceImages.isNotEmpty()) payload.put("reference_images", JSONArray().apply {
-            referenceImages.forEach { put("data:image/jpeg;base64,$it") }
+            referenceImages.forEach { put(if (it.startsWith("https://") || it.startsWith("data:image/")) it else "data:image/jpeg;base64,$it") }
         })
         if (!referenceVideoUrl.isNullOrBlank()) payload.put("reference_video", referenceVideoUrl)
         if (referenceAudio.isNotEmpty()) payload.put("reference_audio", JSONArray().apply {
