@@ -2555,6 +2555,15 @@ fun NaeemApp(
                             store.saveModelFor("audio_sts", selectedVoiceChangerModel)
                             showGisooStudio = false
                             showVoiceChanger = true
+                        },
+                        onUseAppModel = { selectedAppModel ->
+                            model = selectedAppModel
+                            selectedChatProvider = "gisoo"
+                            context.getSharedPreferences("ema_provider_preferences", Context.MODE_PRIVATE)
+                                .edit().putString("chat_provider", "gisoo").apply()
+                            prompt = "می‌خواهم با کمک تو و مدل $selectedAppModel یک اپلیکیشن بسازم. ابتدا نیازمندی‌ها را روشن کن، سپس معماری، رابط کاربری، کد کامل و مراحل ساخت نسخه قابل نصب را مرحله‌به‌مرحله آماده کن."
+                            imageMode = false
+                            showGisooStudio = false
                         }
                     )
                 }
