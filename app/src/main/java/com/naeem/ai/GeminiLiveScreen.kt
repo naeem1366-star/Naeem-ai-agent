@@ -382,7 +382,7 @@ fun GeminiLiveScreen(
     val client = remember { GeminiLiveClient(context.applicationContext) }
     var running by remember { mutableStateOf(false) }
     var connecting by remember { mutableStateOf(false) }
-    var status by remember { mutableStateOf("مکالمه زنده فارسی با گیسو") }
+    var status by remember { mutableStateOf("اول Gemini Live؛ در صورت عدم دسترسی، گیسو") }
     var error by remember { mutableStateOf("") }
     var secondsLeft by remember { mutableIntStateOf(0) }
     var remainingSessions by remember { mutableIntStateOf(2) }
@@ -526,22 +526,24 @@ private fun startLiveSession(
                     },
                     onTranscript = { spoken, isUser -> setTranscript((if (isUser) "تو: " else "EMA: ") + spoken) },
                     onError = { message ->
-                        if (activeGrant.provider == "gemini" && !fallbackAttempted) {
-                            fallbackAttempted = true
-                            scope.launch {
-                                setConnecting(true)
-                                setRunning(false)
-                                setStatus("اتصال Gemini برقرار نشد؛ در حال امتحان مسیر جایگزین گیسو…")
-                                try {
-                                    val fallback = client.requestGisooGrant(gatewayUrl, token, message)
-                                    setSeconds(fallback.sessionLimitSeconds)
-                                    setRemaining(fallback.sessionsRemainingToday)
-                                    setUnlimited(fallback.unlimited)
-                                    connectWithGrant(fallback)
-                                } catch (fallbackError: Exception) {
-                                    setConnecting(false)
+                        if (activeGrant.provider == "gemini") {
+                            if (!fallbackAttempted) {
+                                fallbackAttempted = true
+                                scope.launch {
+                                    setConnecting(true)
                                     setRunning(false)
-                                    setError("Gemini Live: $message\nمسیر جایگزین گیسو: " + (fallbackError.message ?: "در دسترس نیست"))
+                                    setStatus("اتصال Gemini برقرار نشد؛ در حال امتحان مسیر جایگزین گیسو…")
+                                    try {
+                                        val fallback = client.requestGisooGrant(gatewayUrl, token, message)
+                                        setSeconds(fallback.sessionLimitSeconds)
+                                        setRemaining(fallback.sessionsRemainingToday)
+                                        setUnlimited(fallback.unlimited)
+                                        connectWithGrant(fallback)
+                                    } catch (fallbackError: Exception) {
+                                        setConnecting(false)
+                                        setRunning(false)
+                                        setError("Gemini Live: $message\nمسیر جایگزین گیسو: " + (fallbackError.message ?: "در دسترس نیست"))
+                                    }
                                 }
                             }
                         } else {
