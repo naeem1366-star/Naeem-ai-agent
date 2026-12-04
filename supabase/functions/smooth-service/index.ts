@@ -2302,13 +2302,11 @@ Deno.serve(async (request: Request) => {
         message: "این موتور از مسیر پولی استفاده می‌کند. تا وقتی تعرفه و رزرو امن کیف پول برای انتخاب مستقیم آن فعال نشده، برای جلوگیری از هزینه ناخواسته اجرا نمی‌شود؛ لطفاً از مسیر رایگان استفاده کن یا کیف پول را پس از فعال‌شدن تعرفه شارژ کن."
       } }, 402);
     }
-    const paidChatFallbacksEnabled = Deno.env.get("EMA_CHAT_PAID_FALLBACK_ENABLED") === "true";
     const candidates = aiProviderConfigs().filter((provider) =>
       provider.model && (!containsImage || !!provider.visionModel) &&
       (!provider.experiential || String(provider.model).endsWith(":free")) &&
       (requestedProvider === "auto"
-        ? (["Experiential Labs", "Groq"].includes(provider.name) ||
-          (paidChatFallbacksEnabled && ["Z.ai", "Gemini", "NetArz", "GapGPT"].includes(provider.name)))
+        ? ["Experiential Labs", "Groq"].includes(provider.name)
         : requestedProvider.startsWith("experiential_")
           ? provider.name === "Experiential Labs"
           : requestedProvider === "groq" && provider.name === "Groq")
