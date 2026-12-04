@@ -2010,6 +2010,72 @@ Deno.serve(async (request: Request) => {
           return reply({ error: { code: "EXPERIENTIAL_FREE_VIDEO_UNAVAILABLE", message: "ساخت ویدیو با مدل رایگان Experiential در دسترس نیست؛ مسیر پولی NetArz به‌صورت خودکار انتخاب نشد." } }, 503);
         }
       }
+      if (model.startsWith("gisoo:")) {
+        const gisooModel = model.substring("gisoo:".length);
+        let access: any = null;
+        try {
+          const catalog = await fetchGisooCatalog("video");
+          const item = (catalog.data || []).find((entry: any) => entry.id === gisooModel);
+          if (!item) return reply({ error: { code: "GISOO_VIDEO_MODEL_NOT_ALLOWED", message: "مدل ویدیو در فهرست مجاز کلید گیسو نیست." } }, 403);
+          const pricing = item.pricing || {};
+          const caps = item.capabilities || {};
+          const multiplier = Number(caps.size_multipliers?.[size] || 1);
+          const perSecond = Number(pricing.per_second || 0);
+          const perMinute = Number(pricing.per_minute || 0);
+          const perRequest = Number(pricing.per_request || 0);
+          const estimateUsd = (perSecond * seconds + perMinute * seconds / 60 + perRequest) * multiplier;
+          if (!(estimateUsd > 0)) return reply({ error: { code: "GISOO_VIDEO_PRICE_MISSING", message: "قیمت مدل ویدیو از گیسو دریافت نشد؛ تولید متوقف شد." } }, 503);
+          access = await getGisooMediaAccess("gisoo_video", gisooModel, estimateUsd);
+          const payload: Record<string, unknown> = { model: gisooModel, prompt, seconds: String(seconds), size };
+          if (typeof body?.image === "string" && body.image.length <= 8_000_000) payload.image = body.image;
+          if (typeof body?.video === "string" && body.video.length <= 18_000_000) payload.video = body.video;
+          if (new TextEncoder().encode(JSON.stringify(payload)).length > 19_000_000) {
+            if (access.reservationId) await serviceFetch("rpc/ema_release_credits", {
+              method: "POST", body: JSON.stringify({ p_reservation_id: access.reservationId, p_reason: "gisoo_video_payload_too_large" }),
+            });
+            access.reservationId = null;
+            return reply({ error: { code: "MEDIA_PAYLOAD_TOO_LARGE", message: "حجم فایل مرجع بیش از حد مجاز است." } }, 413);
+          }
+          const upstream = await fetch(gisooBase + "/videos", {
+            method: "POST",
+            headers: { Authorization: "Bearer " + gisooKey, "Content-Type": "application/json", Accept: "application/json" },
+            body: JSON.stringify(payload), signal: AbortSignal.timeout(120000),
+          });
+          const raw = await upstream.text();
+          if (!upstream.ok) {
+            if (access.reservationId) await serviceFetch("rpc/ema_release_credits", {
+              method: "POST", body: JSON.stringify({ p_reservation_id: access.reservationId, p_reason: "gisoo_video_http_" + upstream.status }),
+            }).catch(() => null);
+            access.reservationId = null;
+            return reply({ error: { code: "GISOO_VIDEO_CREATE_FAILED", message: "شروع ساخت ویدیو در گیسو ناموفق بود.", upstream_status: upstream.status } }, upstream.status === 402 ? 402 : 502);
+          }
+          const job = JSON.parse(raw);
+          const upstreamId = String(job?.id || job?.data?.id || "");
+          if (!upstreamId || !/^[A-Za-z0-9_-]{1,150}$/.test(upstreamId)) throw new Error("GISOO_INVALID_VIDEO_JOB");
+          const providerJobId = "gisoo_" + upstreamId;
+          await serviceFetch("ema_media_jobs", {
+            method: "POST", headers: { Prefer: "return=minimal" },
+            body: JSON.stringify({
+              user_id: userId, provider_job_id: providerJobId, feature: "professional_video",
+              model: gisooModel, reservation_id: access.reservationId, estimated_cost_usd: estimateUsd,
+              size, seconds, reserve_toman: access.reserveCredits, status: String(job?.status || "queued"),
+              settled: false,
+            }),
+          });
+          return reply({ ...job, id: providerJobId, model: gisooModel, usd: estimateUsd, provider: "Gisoo", ema_job_id: providerJobId }, 202);
+        } catch (error) {
+          if (access?.reservationId) await serviceFetch("rpc/ema_release_credits", {
+            method: "POST", body: JSON.stringify({ p_reservation_id: access.reservationId, p_reason: "gisoo_video_create_failed" }),
+          }).catch(() => null);
+          const code = error instanceof Error ? error.message : "GISOO_VIDEO_FAILED";
+          const status = code === "PAID_ACCESS_REQUIRED" || code === "INSUFFICIENT_AI_CREDIT" ? 402 :
+            code === "ACCOUNT_NOT_ACTIVE" ? 403 : 503;
+          return reply({ error: { code, message: code === "PAID_ACCESS_REQUIRED" ? "برای ساخت ویدیو ابتدا کیف پول EMA را شارژ کن." :
+            code === "INSUFFICIENT_AI_CREDIT" ? "اعتبار کیف پول برای ساخت ویدیو کافی نیست." :
+            "ساخت ویدیو با گیسو ناموفق بود؛ قیمت و دسترسی مدل را بررسی کن." } }, status);
+        }
+      }
+
       if (!model.startsWith("netarz:")) {
         return reply({ error: { code: "PAID_MEDIA_REQUIRES_EXPLICIT_PROVIDER", message: "برای استفاده از مدل پولی NetArz باید آن را از فهرست پشتیبان انتخاب کنی." } }, 400);
       }
@@ -2077,14 +2143,20 @@ Deno.serve(async (request: Request) => {
     if (request.method === "GET" && mediaJobMatch) {
       const providerJobId = mediaJobMatch[1];
       const isExperientialJob = providerJobId.startsWith("xpl_");
-      const upstreamJobId = isExperientialJob ? providerJobId.substring(4) : providerJobId;
+      const isGisooJob = providerJobId.startsWith("gisoo_");
+      const upstreamJobId = isExperientialJob ? providerJobId.substring(4) : isGisooJob ? providerJobId.substring(6) : providerJobId;
       const isContent = mediaJobMatch[2] === "content";
       const jobs = await serviceFetch(`ema_media_jobs?select=*&provider_job_id=eq.${encodeURIComponent(providerJobId)}&user_id=eq.${userId}&limit=1`);
       const savedJob = jobs?.[0];
       if (!savedJob) return reply({ error: { code: "MEDIA_JOB_NOT_FOUND", message: "درخواست ویدیو برای این حساب پیدا نشد." } }, 404);
       if (isContent) {
         if (savedJob.status !== "completed") return reply({ error: { code: "MEDIA_NOT_READY", message: "ویدیو هنوز آماده دانلود نیست." } }, 409);
-        const contentResponse = isExperientialJob
+        const contentResponse = isGisooJob
+          ? await fetch(gisooBase + `/videos/${upstreamJobId}/content`, {
+              method: "GET", headers: { Authorization: "Bearer " + gisooKey, Accept: "video/mp4, application/octet-stream, */*" },
+              signal: AbortSignal.timeout(180000),
+            })
+          : isExperientialJob
           ? await fetch(`https://api.experientiallabs.ai/v1/videos/${upstreamJobId}/content`, {
               method: "GET", headers: { Authorization: "Bearer " + (Deno.env.get("EXPLABS_API_KEY") || ""), Accept: "video/mp4, application/octet-stream, */*" },
               signal: AbortSignal.timeout(180000),
@@ -2097,7 +2169,12 @@ Deno.serve(async (request: Request) => {
           status: 200, headers: { ...corsHeaders, "Content-Type": contentResponse.headers.get("Content-Type") || "video/mp4", "Cache-Control": "no-store" },
         });
       }
-      const statusResponse = isExperientialJob
+      const statusResponse = isGisooJob
+        ? await fetch(gisooBase + `/videos/${upstreamJobId}`, {
+            method: "GET", headers: { Authorization: "Bearer " + gisooKey, Accept: "application/json" },
+            signal: AbortSignal.timeout(30000),
+          })
+        : isExperientialJob
         ? await fetch(`https://api.experientiallabs.ai/v1/videos/${upstreamJobId}`, {
             method: "GET", headers: { Authorization: "Bearer " + (Deno.env.get("EXPLABS_API_KEY") || ""), Accept: "application/json" },
             signal: AbortSignal.timeout(30000),
@@ -2114,7 +2191,20 @@ Deno.serve(async (request: Request) => {
         });
       } else if (!savedJob.settled && (status === "completed" || status === "failed" || status === "cancelled")) {
         const reservationId = savedJob.reservation_id ? String(savedJob.reservation_id) : null;
-        if (status === "completed") {
+        if (status === "completed" && isGisooJob) {
+          const reportedUsd = Number(job?.usd || job?.usage?.cost_usd || 0);
+          const cost = Number.isFinite(reportedUsd) && reportedUsd > 0 ? reportedUsd : Number(savedJob.estimated_cost_usd || 0);
+          const billingRows = await serviceFetch("ema_billing_settings?select=usd_to_toman,markup_bps,credits_per_toman&singleton=eq.true&limit=1");
+          const billing = billingRows?.[0] || {};
+          const access = {
+            reservationId, rate: Number(billing.usd_to_toman || 0),
+            markup: Math.max(0, Number(billing.markup_bps || 0)),
+            creditsPerToman: Number(billing.credits_per_toman || 0),
+            reserveCredits: Number(savedJob.reserve_toman || Number.MAX_SAFE_INTEGER),
+          };
+          await settleGisooReservation(access, "gisoo_video", savedJob.model, cost, 0, 0,
+            { provider_job_id: providerJobId, seconds: savedJob.seconds, size: savedJob.size });
+        } else if (status === "completed") {
           const reportedUsd = Number(job?.usd);
           const cost = Number.isFinite(reportedUsd) && reportedUsd > 0 ? reportedUsd : Number(savedJob.estimated_cost_usd || 0);
           const billingRows = await serviceFetch("ema_billing_settings?select=usd_to_toman,markup_bps,credits_per_toman&singleton=eq.true&limit=1");
@@ -2140,7 +2230,7 @@ Deno.serve(async (request: Request) => {
           body: JSON.stringify({ status, updated_at: new Date().toISOString() }),
         });
       }
-      return reply({ ...job, id: providerJobId, status, provider: isExperientialJob ? "Experiential Labs" : "NetArz", free: isExperientialJob });
+      return reply({ ...job, id: providerJobId, status, provider: isGisooJob ? "Gisoo" : isExperientialJob ? "Experiential Labs" : "NetArz", free: isExperientialJob });
     }
 
     // Media billing uses live NetArz catalog pricing; do not hardcode model prices in the APK.
