@@ -475,7 +475,7 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
                     "این مدل از سهمیه رایگان Experiential استفاده می‌کند. اگر سهمیه تمام شود، درخواست متوقف می‌شود و به مدل پولی منتقل نخواهد شد."
                 } else {
                     val estimate = model.pricePerSecond * seconds
-                    if (estimate > 0) "برآورد اولیه هزینه: حدود ${String.format(java.util.Locale.US, "%.4f", estimate)} دلار؛ این مدل پولی گیسو است."
+                    if (estimate > 0) "برآورد اولیه هزینه: حدود ${String.format(java.util.Locale.US, "%.4f", estimate)} دلار؛ این مدل از اعتبار پولی EMA استفاده می‌کند."
                     else "قیمت این مدل مشخص نیست؛ برای جلوگیری از هزینه نامعلوم، امکان شروع تولید غیرفعال است."
                 }
                 Text("مدل: ${model.name}\nمدت: $seconds ثانیه\nاندازه: $size\n\n$charge")
