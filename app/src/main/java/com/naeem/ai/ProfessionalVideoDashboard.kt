@@ -319,6 +319,9 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
                 }
                 Text("تا سه فایل صوتی مرجع؛ هرکدام ۲ تا ۱۵ ثانیه و حداکثر ۱۵ مگابایت. همراه صدا باید تصویر یا ویدیوی مرجع هم ارسال شود.", color = muted, style = MaterialTheme.typography.labelSmall)
             }
+            if (referenceVideoUrl != null || referenceImagesData.isNotEmpty() || referenceAudioData.isNotEmpty()) {
+                Text("برچسب فایل‌های مرجع مثل [Video 1] و [Image 1] و [Audio 1] به‌صورت خودکار به توضیح اضافه می‌شوند تا مدل بداند هر فایل چه نقشی دارد.", color = Color(0xFF9BD2A9), style = MaterialTheme.typography.labelSmall)
+            }
             Text("پرامپت منفی (اختیاری)", color = Color.White, fontWeight = FontWeight.Bold)
             OutlinedTextField(negativePrompt, { negativePrompt = it.take(2000) }, modifier = Modifier.fillMaxWidth(), minLines = 2, placeholder = { Text("مواردی که نباید در خروجی دیده شوند؛ مثلاً متن، واترمارک…") }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedBorderColor = silver, unfocusedBorderColor = Color(0xFF46515F)))
 
@@ -448,8 +451,14 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
                     confirm = false; running = true; progress = 0; error = ""; resultBytes = null; status = "در حال ارسال درخواست…"
                     scope.launch {
                         try {
+                            val referenceInstructions = buildList {
+                                if (referenceVideoUrl != null) add("Use [Video 1] as the motion and camera reference.")
+                                referenceImagesData.indices.forEach { index -> add("Use [Image ${index + 1}] as a visual reference.") }
+                                referenceAudioData.indices.forEach { index -> add("Use [Audio ${index + 1}] as an audio reference; follow its intended role described in the prompt.") }
+                            }.joinToString(" ")
+                            val finalPrompt = if (referenceInstructions.isBlank()) prompt else prompt.trim() + "\n\n" + referenceInstructions
                             val job = api.createVideo(
-                                model.id, prompt, seconds, size, imageData,
+                                model.id, finalPrompt, seconds, size, imageData,
                                 referenceImagesData, referenceVideoUrl, referenceAudioData, negativePrompt
                             )
                             status = if (model.id.endsWith(":free")) "درخواست رایگان Experiential پذیرفته شد؛ در حال ساخت ویدیو…" else "درخواست پذیرفته شد؛ هزینه اعلام‌شده: ${job.estimatedUsd.ifBlank { "اعلام نشده" }} دلار."
