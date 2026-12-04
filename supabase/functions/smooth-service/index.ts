@@ -1431,7 +1431,7 @@ Deno.serve(async (request: Request) => {
         },
         notes: [
           "Only models returned by the authenticated callable-model endpoint are listed as accessible through this Experiential key.",
-          "EMA's primary chat brain is specifically OpenAI GPT-6 Luna through Experiential Labs, called only as gpt-6-luna:free. If that exact free-only model is not callable or its free quota is exhausted, EMA skips it and falls back to Groq; it must not silently substitute DeepSeek, Clef, or a paid model.",
+          "EMA tries only callable Experiential Labs model IDs ending in :free, in this order: GPT-6 Luna, DeepSeek, then the remaining free-only models returned by the live catalog. For image analysis it additionally requires image input modality. If no compatible free model is callable, EMA falls back to Groq for text only and never silently uses a paid model.",
           "Paid chat fallbacks (Z.ai, Gemini, NetArz, GapGPT) are disabled by default to avoid hidden provider charges. They are enabled only when the server secret EMA_CHAT_PAID_FALLBACK_ENABLED is exactly true.",
           "Image and video generation use Experiential :free model IDs first. NetArz media models are shown as paid alternatives and are never selected automatically.",
           "Catalog presence does not mean every modality is already wired into the EMA user interface.",
