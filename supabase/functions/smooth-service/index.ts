@@ -81,6 +81,71 @@ Deno.serve(async (request: Request) => {
     return data;
   };
 
+  // Upload a private reference video for Gisoo Seedance. Only the authenticated owner
+  // can initiate the upload; the service role never leaves this Edge Function.
+  if (route === "/v1/media/reference-upload" && request.method === "POST") {
+    try {
+      const form = await request.formData();
+      const file = form.get("file");
+      if (!(file instanceof File)) return reply({ error: { code: "REFERENCE_FILE_REQUIRED", message: "فایل ویدیوی مرجع انتخاب نشده است." } }, 400);
+      const contentType = String(file.type || "").toLowerCase();
+      if (!["video/mp4", "video/quicktime"].includes(contentType)) {
+        return reply({ error: { code: "REFERENCE_VIDEO_TYPE_INVALID", message: "فرمت ویدیوی مرجع باید MP4 یا MOV باشد." } }, 415);
+      }
+      if (file.size < 1 || file.size > 50 * 1024 * 1024) {
+        return reply({ error: { code: "REFERENCE_VIDEO_SIZE_INVALID", message: "حجم ویدیوی مرجع باید کمتر از ۵۰ مگابایت باشد." } }, 413);
+      }
+      const originalName = file.name.split(/[\\/]/).pop() || "reference-video";
+      const safeName = originalName.replace(/[^A-Za-z0-9._-]/g, "_").slice(0, 90) || "reference-video";
+      const objectPath = userId + "/" + crypto.randomUUID() + "-" + safeName;
+      const objectUrl = supabaseUrl + "/storage/v1/object/ema-media-references/" + objectPath;
+      const upload = await fetch(objectUrl, {
+        method: "POST",
+        headers: {
+          apikey: serviceKey,
+          Authorization: "Bearer " + serviceKey,
+          "Content-Type": contentType,
+          "x-upsert": "false",
+        },
+        body: file,
+        signal: AbortSignal.timeout(90000),
+      });
+      if (!upload.ok) {
+        const detail = (await upload.text()).slice(0, 240);
+        console.error("EMA reference video upload failed", upload.status, detail);
+        return reply({ error: { code: "REFERENCE_UPLOAD_FAILED", message: "بارگذاری امن ویدیوی مرجع ناموفق بود." } }, 502);
+      }
+      const signed = await fetch(supabaseUrl + "/storage/v1/object/sign/ema-media-references/" + objectPath, {
+        method: "POST",
+        headers: {
+          apikey: serviceKey,
+          Authorization: "Bearer " + serviceKey,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ expiresIn: 3600 }),
+        signal: AbortSignal.timeout(20000),
+      });
+      const signedRaw = await signed.text();
+      if (!signed.ok) {
+        await fetch(objectUrl, { method: "DELETE", headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey } }).catch(() => null);
+        console.error("EMA reference video signing failed", signed.status, signedRaw.slice(0, 240));
+        return reply({ error: { code: "REFERENCE_SIGN_FAILED", message: "ساخت نشانی امن ویدیوی مرجع ناموفق بود." } }, 502);
+      }
+      const signedJson = JSON.parse(signedRaw || "{}");
+      const signedPath = String(signedJson.signedURL || signedJson.signedUrl || "");
+      if (!signedPath) throw new Error("REFERENCE_SIGNED_URL_MISSING");
+      const signedUrl = signedPath.startsWith("https://")
+        ? signedPath
+        : signedPath.startsWith("/storage/v1/")
+          ? supabaseUrl + signedPath
+          : supabaseUrl + "/storage/v1" + (signedPath.startsWith("/") ? signedPath : "/" + signedPath);
+      return reply({ url: signedUrl, expires_in: 3600, file_name: safeName });
+    } catch (error) {
+      console.error("EMA reference upload error", error instanceof Error ? error.message : "unknown");
+      return reply({ error: { code: "REFERENCE_UPLOAD_FAILED", message: "بارگذاری ویدیوی مرجع انجام نشد؛ دوباره تلاش کن." } }, 502);
+    }
+  }
+
   // Super Admin access is derived only from the server-side admin table.
   // Never trust a client-supplied role or admin flag.
   const isSuperAdmin = async (): Promise<boolean> => {
