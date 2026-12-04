@@ -2534,6 +2534,14 @@ fun NaeemApp(
                             store.saveModelFor("audio_tts", selectedTtsModel)
                             showGisooStudio = false
                             providerTestStatus = "مدل گفتار گیسو انتخاب شد: $selectedTtsModel"
+                        },
+                        onUseImageModel = { selectedImageModel ->
+                            imageModel = "gisoo:$selectedImageModel"
+                            store.saveImageModel(imageModel)
+                            showGisooStudio = false
+                            imageMode = true
+                            prompt = ""
+                            providerTestStatus = "مدل تصویر گیسو انتخاب شد: $selectedImageModel"
                         }
                     )
                 }
