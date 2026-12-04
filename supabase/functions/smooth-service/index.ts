@@ -52,6 +52,12 @@ Deno.serve(async (request: Request) => {
   }
   const userId = identity.id as string;
 
+    const gisooBase = (Deno.env.get("GISOO_BASE_URL") || "https://gisoo.pro/api/v1").replace(/\/+$/, "");
+    const gisooKey = Deno.env.get("GISOO_LIVE_API_KEY") || Deno.env.get("GISOO_API_KEY") || "";
+    const gisooBaseUrl = (() => { try { return new URL(gisooBase); } catch { return null; } })();
+    const gisooBaseAllowed = !!gisooBaseUrl && gisooBaseUrl.protocol === "https:" &&
+      ["gisoo.pro", "ir.gisoo.pro"].includes(gisooBaseUrl.hostname.toLowerCase());
+
   const serviceFetch = async (path: string, init: RequestInit = {}) => {
     const response = await fetch(`${supabaseUrl}/rest/v1/${path}`, {
       ...init,
@@ -552,7 +558,7 @@ Deno.serve(async (request: Request) => {
           message: "گفت‌وگوی زندهٔ گیسو سرویس پولی است. برای جلوگیری از هزینهٔ ناخواسته، تا زمان تعیین تعرفه و فعال‌شدن رزرو اعتبار کیف پول، این قابلیت برای حساب‌های عادی فعال نیست."
         } }, 503);
       }
-      const gisooKey = Deno.env.get("GISOO_API_KEY") || "";
+      const gisooKey = Deno.env.get("GISOO_LIVE_API_KEY") || Deno.env.get("GISOO_API_KEY") || "";
       if (!gisooKey) return reply({ error: { code: "LIVE_NOT_CONFIGURED", message: "اتصال Realtime گیسو روی سرور EMA تنظیم نشده است." } }, 503);
       const rows = superAdmin ? [] : await serviceFetch("ema_live_daily_usage?select=sessions_used,usage_date&user_id=eq." + userId + "&limit=1");
       const used = Number(rows?.[0]?.sessions_used || 0);
@@ -584,7 +590,7 @@ Deno.serve(async (request: Request) => {
       if ((request.headers.get("upgrade") || "").toLowerCase() !== "websocket") {
         return reply({ error: { code: "LIVE_WEBSOCKET_REQUIRED", message: "برای مکالمه زنده باید اتصال WebSocket برقرار شود." } }, 426);
       }
-      const gisooKey = Deno.env.get("GISOO_API_KEY") || "";
+      const gisooKey = Deno.env.get("GISOO_LIVE_API_KEY") || Deno.env.get("GISOO_API_KEY") || "";
       if (!gisooKey) return reply({ error: { code: "LIVE_NOT_CONFIGURED", message: "کلید گیسو روی سرور EMA تنظیم نشده است." } }, 503);
 
       let quotaClaimed = false;
@@ -841,128 +847,63 @@ Deno.serve(async (request: Request) => {
       if (!prompt || prompt.length > 4000 || requestedModel.length > 120) {
         return reply({ error: { code: "INVALID_IMAGE_REQUEST", message: "توضیح تصویر خالی یا بیش از حد طولانی است." } }, 400);
       }
-      if (!requestedModel.startsWith("netarz:")) {
+      if (requestedModel.startsWith("gisoo:")) {
+        const gisooModel = requestedModel.substring("gisoo:".length);
+        let access: any = null;
         try {
-          const freeModels = await getExperientialFreeMediaModels("image");
-          const selected = requestedModel.endsWith(":free")
-            ? freeModels.find((item: any) => item.id === requestedModel)
-            : freeModels[0];
-          if (!selected) {
-            return reply({ error: { code: "EXPERIENTIAL_FREE_IMAGE_UNAVAILABLE", message: "در حال حاضر مدل رایگان ساخت تصویر برای حساب Experiential در دسترس نیست. برای استفاده از NetArz، شناسه مدل را با پیشوند netarz: انتخاب کن." } }, 503);
-          }
-          const upstream = await fetch("https://api.experientiallabs.ai/v1/images/generations", {
+          const catalog = await fetchGisooCatalog("image");
+          const item = (catalog.data || []).find((entry: any) => entry.id === gisooModel);
+          if (!item) return reply({ error: { code: "GISOO_IMAGE_MODEL_NOT_ALLOWED", message: "مدل تصویر در فهرست مجاز کلید گیسو نیست." } }, 403);
+          const pricing = item.pricing || {};
+          const nestedPrice = (value: any): number => {
+            if (typeof value === "number") return value;
+            if (value && typeof value === "object") return Math.max(0, ...Object.values(value).map(nestedPrice));
+            return 0;
+          };
+          const perImage = nestedPrice(pricing.per_image || pricing.image_per_image);
+          const perRequest = Number(pricing.per_request || 0);
+          const outputRate = Number(pricing.output_per_million || pricing.image_output_per_million || 0);
+          const estimateUsd = perImage > 0 ? perImage : perRequest > 0 ? perRequest : outputRate > 0 ? outputRate * 1200 / 1_000_000 : 0;
+          if (!(estimateUsd > 0)) return reply({ error: { code: "GISOO_IMAGE_PRICE_MISSING", message: "قیمت مدل تصویر از گیسو دریافت نشد؛ برای جلوگیری از هزینه ناخواسته اجرا متوقف شد." } }, 503);
+          access = await getGisooMediaAccess("gisoo_image", gisooModel, estimateUsd);
+          const upstream = await fetch(gisooBase + "/images/generations", {
             method: "POST",
-            headers: { Authorization: "Bearer " + (Deno.env.get("EXPLABS_API_KEY") || ""), "Content-Type": "application/json", Accept: "application/json" },
-            body: JSON.stringify({ model: selected.id, prompt, n: 1, size: "1024x1024", quality: "medium", output_format: "png" }),
+            headers: { Authorization: "Bearer " + gisooKey, "Content-Type": "application/json", Accept: "application/json" },
+            body: JSON.stringify({ model: gisooModel, prompt, n: 1, size: String(body?.size || "1024x1024"), quality: String(body?.quality || "medium"), output_format: "png" }),
             signal: AbortSignal.timeout(180000),
           });
           const raw = await upstream.text();
           if (!upstream.ok) {
-            let providerCode = "";
-            try { providerCode = String(JSON.parse(raw)?.error?.code || ""); } catch { /* ignore */ }
-            const status = upstream.status === 429 ? 429 : upstream.status === 402 ? 402 : 502;
-            return reply({ error: { code: providerCode || "EXPERIENTIAL_FREE_IMAGE_ERROR", message: upstream.status === 429
-              ? "سهمیه رایگان ساخت تصویر فعلاً تمام شده است؛ بعداً دوباره امتحان کن یا مدل NetArz را به‌صورت دستی انتخاب کن."
-              : "ساخت تصویر با مدل رایگان Experiential انجام نشد (HTTP " + upstream.status + "). هیچ مسیر پولی به‌صورت خودکار فعال نشد." } }, status);
+            if (access.reservationId) await serviceFetch("rpc/ema_release_credits", {
+              method: "POST", body: JSON.stringify({ p_reservation_id: access.reservationId, p_reason: "gisoo_image_http_" + upstream.status }),
+            }).catch(() => null);
+            access.reservationId = null;
+            return reply({ error: { code: "GISOO_IMAGE_FAILED", message: "ساخت تصویر با گیسو ناموفق بود؛ مدل و اعتبار حساب را بررسی کن.", upstream_status: upstream.status } }, upstream.status === 402 ? 402 : 502);
           }
-          const data = JSON.parse(raw);
-          if (!Array.isArray(data?.data) || !data.data.length) throw new Error("EXPERIENTIAL_IMAGE_EMPTY_RESULT");
-          console.log("EMA free image generated", { provider: "Experiential Labs", model: selected.id, user_id: userId });
-          return reply(data);
+          const result = JSON.parse(raw);
+          const usage = result?.usage || {};
+          const reportedUsd = Number(result?.usd || usage?.cost_usd || result?.cost_usd || 0);
+          const actualUsd = reportedUsd > 0 ? reportedUsd : estimateUsd;
+          await settleGisooReservation(access, "gisoo_image", gisooModel, actualUsd,
+            Number(usage?.input_tokens || 0), Number(usage?.output_tokens || 0), { prompt_chars: prompt.length });
+          console.log("EMA Gisoo image generated", { user_id: userId, model: gisooModel, provider: "Gisoo", cost_usd: actualUsd });
+          return reply({ ...result, ema_provider: { name: "Gisoo", model: gisooModel }, ema_billing: { provider_cost_usd: actualUsd, charged_by_ema_wallet: !access.superAdmin } });
         } catch (error) {
-          console.error("EMA Experiential free image route failed", error instanceof Error ? error.message : "unknown");
-          return reply({ error: { code: "EXPERIENTIAL_FREE_IMAGE_UNAVAILABLE", message: "مدل رایگان ساخت تصویر در دسترس نیست؛ برای جلوگیری از هزینه ناخواسته، به NetArz پولی منتقل نشد." } }, 503);
+          if (access?.reservationId) await serviceFetch("rpc/ema_release_credits", {
+            method: "POST", body: JSON.stringify({ p_reservation_id: access.reservationId, p_reason: "gisoo_image_failed" }),
+          }).catch(() => null);
+          const code = error instanceof Error ? error.message : "GISOO_IMAGE_FAILED";
+          const status = code === "PAID_ACCESS_REQUIRED" || code === "INSUFFICIENT_AI_CREDIT" ? 402 :
+            code === "ACCOUNT_NOT_ACTIVE" ? 403 : 503;
+          return reply({ error: { code, message: code === "PAID_ACCESS_REQUIRED" ? "برای ساخت تصویر ابتدا کیف پول EMA را شارژ کن." :
+            code === "INSUFFICIENT_AI_CREDIT" ? "اعتبار کیف پول برای ساخت تصویر کافی نیست." :
+            "ساخت تصویر با گیسو ناموفق بود؛ قیمت و دسترسی مدل را بررسی کن." } }, status);
         }
       }
-      const netarzRequestedModel = requestedModel.substring("netarz:".length);
-      let reservationId: string | null = null;
-      try {
-        const catalog = await getMediaCatalog("image");
-        const models = Array.isArray(catalog?.data) ? catalog.data : [];
-        const selected = models.find((item: any) => item?.id === netarzRequestedModel);
-        if (!selected) throw new Error("NETARZ_IMAGE_MODEL_UNAVAILABLE");
-        const model = String(selected.id);
-        const capabilities = selected.capabilities || {};
-        const sizes = Array.isArray(capabilities.sizes) ? capabilities.sizes : [];
-        const qualities = Array.isArray(capabilities.qualities) ? capabilities.qualities : [];
-        const size = sizes.includes("1024x1024") ? "1024x1024" : String(sizes[0] || "1024x1024");
-        const quality = qualities.includes("medium") ? "medium" : String(qualities[0] || "low");
-        const pricing = selected.pricing || {};
-        const perImage = pricing.per_image || pricing.image_per_image || {};
-        const nestedPerImage = Number(
-          perImage?.[quality]?.[size] ?? perImage?.[size]?.[quality] ??
-          perImage?.[quality] ?? pricing.per_request ?? 0
-        );
-        const inputRate = Number(pricing.input_per_million || pricing.text_input_per_million || 0);
-        const outputRate = Number(pricing.output_per_million || pricing.image_output_per_million || 0);
-        const imageTokens = quality === "high" ? 4160 : quality === "medium" ? 1056 : 272;
-        const estimateUsd = nestedPerImage > 0
-          ? nestedPerImage
-          : (imageTokens * outputRate + 2000 * inputRate) / 1_000_000;
-        if (!(estimateUsd > 0) || !Number.isFinite(estimateUsd)) throw new Error("NETARZ_IMAGE_PRICE_MISSING");
-        const access = await getMediaAccess("image_generation", model, estimateUsd);
-        reservationId = access.reservationId;
-        const upstream = await mediaProviderFetch("/images/generations", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ model, prompt, n: 1, size, quality }),
-          signal: AbortSignal.timeout(180000),
-        });
-        const raw = await upstream.text();
-        if (!upstream.ok) {
-          if (reservationId) await serviceFetch("rpc/ema_release_credits", {
-            method: "POST", body: JSON.stringify({ p_reservation_id: reservationId, p_reason: `netarz_image_http_${upstream.status}` }),
-          });
-          console.error("EMA NetArz image generation rejected", { status: upstream.status, detail: raw.slice(0, 180) });
-          return reply({ error: { code: "NETARZ_IMAGE_ERROR", message: "ساخت تصویر با NetArz ناموفق بود (HTTP " + upstream.status + ")." } }, 502);
-        }
-        const data: any = JSON.parse(raw);
-        if (!Array.isArray(data?.data) || !data.data.length) throw new Error("NETARZ_IMAGE_EMPTY_RESULT");
-        let actualUsd = Number(data?.usd ?? data?.usage?.cost_usd ?? data?.usage?.usd ?? 0);
-        const requestId = String(data?.id || "");
-        if (!(actualUsd > 0) && requestId) {
-          try {
-            const costResponse = await mediaProviderFetch("/requests/" + encodeURIComponent(requestId), {
-              method: "GET", signal: AbortSignal.timeout(12000),
-            });
-            if (costResponse.ok) {
-              const costPayload = await costResponse.json();
-              const costData = costPayload?.data ?? costPayload;
-              actualUsd = Number(costData?.usd ?? costData?.cost_usd ?? costData?.usage?.cost_usd ?? 0);
-            }
-          } catch { /* use measured usage or the conservative live catalog estimate */ }
-        }
-        if (!(actualUsd > 0)) {
-          const usage = data?.usage || {};
-          const inputTokens = Number(usage.input_tokens || usage.prompt_tokens || 0);
-          const outputTokens = Number(usage.output_tokens || usage.completion_tokens || 0);
-          if (inputTokens + outputTokens > 0) {
-            actualUsd = (inputTokens * inputRate + outputTokens * outputRate) / 1_000_000;
-          }
-        }
-        if (!(actualUsd > 0)) actualUsd = estimateUsd;
-        await settleMediaReservation(reservationId, "image_generation", model, actualUsd, access.rate, access.markup,
-          access.isAdmin, access.hasSubscription, { request_id: requestId || null, quality, size, price_source: "NetArz" }, access.reserveCredits);
-        console.log("EMA image generated", { provider: "NetArz", model, request_id: requestId || null, cost_usd: actualUsd });
-        return reply(data);
-      } catch (error) {
-        if (reservationId) await serviceFetch("rpc/ema_release_credits", {
-          method: "POST", body: JSON.stringify({ p_reservation_id: reservationId, p_reason: "netarz_image_failed" }),
-        }).catch(() => null);
-        const code = error instanceof Error ? error.message : "NETARZ_IMAGE_FAILED";
-        const status = code === "PAID_ACCESS_REQUIRED" || code === "INSUFFICIENT_AI_CREDIT" ? 402 :
-          code === "ACCOUNT_NOT_ACTIVE" ? 403 : 503;
-        return reply({ error: { code, message: code === "PAID_ACCESS_REQUIRED" ? "برای ساخت تصویر باید کیف پولت را شارژ کنی." :
-          code === "INSUFFICIENT_AI_CREDIT" ? "اعتبار کافی برای ساخت تصویر وجود ندارد." :
-          code === "NETARZ_IMAGE_MODEL_UNAVAILABLE" ? "مدل تصویر فعالی در فهرست NetArz پیدا نشد." :
-          code === "NETARZ_IMAGE_PRICE_MISSING" ? "قیمت زنده مدل تصویر از NetArz دریافت نشد؛ برای جلوگیری از هزینه اشتباه، درخواست متوقف شد." :
-          "ساخت تصویر با NetArz یا دریافت قیمت زنده ناموفق بود." } }, status);
-      }
+      return reply({ error: { code: "GISOO_IMAGE_MODEL_REQUIRED", message: "برای ساخت تصویر باید از کتابخانه گیسو یک مدل انتخاب کنی؛ مدل‌های دیگر در این بخش غیرفعال‌اند." } }, 403);
     }
 
     if (request.method === "POST" && route === "/v1/audio/transcriptions") {
-      const groqKey = Deno.env.get("GROQ_API_KEY") || "";
-      if (!groqKey) return reply({ error: { code: "GROQ_STT_NOT_CONFIGURED", message: "سرویس تشخیص گفتار Groq روی سرور تنظیم نشده است." } }, 503);
       const declaredLength = Number(request.headers.get("content-length") || 0);
       if (declaredLength > 25 * 1024 * 1024) return reply({ error: { code: "AUDIO_TOO_LARGE", message: "حجم فایل صوتی بیش از ۲۵ مگابایت است." } }, 413);
       let form: FormData;
@@ -972,6 +913,75 @@ Deno.serve(async (request: Request) => {
       if (!(audio instanceof File) || audio.size < 1024 || audio.size > 24 * 1024 * 1024) {
         return reply({ error: { code: "INVALID_AUDIO_FILE", message: "فایل صوتی خالی یا بیش از حد بزرگ است." } }, 400);
       }
+      const requestedSttModel = String(form.get("model") || "").trim();
+      if (!requestedSttModel.startsWith("gisoo:")) {
+        return reply({ error: { code: "GISOO_STT_MODEL_REQUIRED", message: "برای تبدیل گفتار به متن، ابتدا یک مدل گیسو را در استودیو انتخاب کن." } }, 403);
+      }
+      if (requestedSttModel.startsWith("gisoo:")) {
+        const gisooModel = requestedSttModel.substring("gisoo:".length);
+        let access: any = null;
+        try {
+          const catalog = await fetchGisooCatalog("audio_stt");
+          const item = (catalog.data || []).find((entry: any) => entry.id === gisooModel);
+          if (!item) return reply({ error: { code: "GISOO_STT_MODEL_NOT_ALLOWED", message: "مدل تبدیل گفتار به متن در فهرست مجاز کلید گیسو نیست." } }, 403);
+          const pricing = item.pricing || {};
+          const perMinute = Number(pricing.per_minute || pricing.per_minute_usd || pricing.usd_per_minute || 0);
+          const perSecond = Number(pricing.per_second || 0);
+          const perMillion = Number(pricing.input_per_million || pricing.output_per_million || 0);
+          const estimatedMinutes = Math.max(1, Math.ceil(audio.size / 480000));
+          const estimateUsd = perMinute > 0 ? perMinute * estimatedMinutes : perSecond > 0 ? perSecond * estimatedMinutes * 60 : perMillion > 0 ? perMillion * 500 * estimatedMinutes / 1_000_000 : 0;
+          if (!(estimateUsd > 0)) return reply({ error: { code: "GISOO_STT_PRICE_MISSING", message: "قیمت مدل تشخیص گفتار از گیسو دریافت نشد؛ اجرا متوقف شد." } }, 503);
+          access = await getGisooMediaAccess("gisoo_stt", gisooModel, estimateUsd);
+          const upstreamForm = new FormData();
+          upstreamForm.set("file", audio, audio.name || "ema-voice.m4a");
+          upstreamForm.set("model", gisooModel);
+          upstreamForm.set("language", "fa");
+          upstreamForm.set("response_format", "json");
+          upstreamForm.set("temperature", "0");
+          upstreamForm.set("prompt", "گفتار فارسی محاوره‌ای ایران. نام ایما، EMA، ژورنال، دیجیتال DNA، سلامت، ورزش، سفر و امور مالی را دقیق بنویس.");
+          const upstream = await fetch(gisooBase + "/audio/transcriptions", {
+            method: "POST",
+            headers: { Authorization: "Bearer " + gisooKey, Accept: "application/json" },
+            body: upstreamForm, signal: AbortSignal.timeout(100000),
+          });
+          const raw = await upstream.text();
+          if (!upstream.ok) {
+            if (access.reservationId) await serviceFetch("rpc/ema_release_credits", {
+              method: "POST", body: JSON.stringify({ p_reservation_id: access.reservationId, p_reason: "gisoo_stt_http_" + upstream.status }),
+            }).catch(() => null);
+            access.reservationId = null;
+            return reply({ error: { code: "GISOO_STT_FAILED", message: "تبدیل گفتار به متن با گیسو ناموفق بود؛ مدل و اعتبار را بررسی کن.", upstream_status: upstream.status } }, upstream.status === 402 ? 402 : 502);
+          }
+          const result = JSON.parse(raw);
+          const transcript = String(result?.text || "").trim();
+          if (!transcript) {
+            if (access.reservationId) await serviceFetch("rpc/ema_release_credits", {
+              method: "POST", body: JSON.stringify({ p_reservation_id: access.reservationId, p_reason: "gisoo_stt_empty_transcript" }),
+            }).catch(() => null);
+            access.reservationId = null;
+            return reply({ error: { code: "GISOO_STT_EMPTY_TRANSCRIPT", message: "گفتاری در فایل صوتی تشخیص داده نشد." } }, 422);
+          }
+          const reportedUsd = Number(result?.usd || result?.usage?.cost_usd || 0);
+          const actualUsd = reportedUsd > 0 ? reportedUsd : estimateUsd;
+          await settleGisooReservation(access, "gisoo_stt", gisooModel, actualUsd, 0, 0, { audio_bytes: audio.size });
+          console.log("EMA Persian speech transcribed", { provider: "Gisoo", model: gisooModel, user_id: userId, audio_bytes: audio.size });
+          return reply({ text: transcript, ema_provider: { name: "Gisoo", model: gisooModel },
+            ema_billing: { provider_cost_usd: actualUsd, charged_by_ema_wallet: !access.superAdmin } });
+        } catch (error) {
+          if (access?.reservationId) await serviceFetch("rpc/ema_release_credits", {
+            method: "POST", body: JSON.stringify({ p_reservation_id: access.reservationId, p_reason: "gisoo_stt_failed" }),
+          }).catch(() => null);
+          const code = error instanceof Error ? error.message : "GISOO_STT_FAILED";
+          const status = code === "PAID_ACCESS_REQUIRED" || code === "INSUFFICIENT_AI_CREDIT" ? 402 :
+            code === "ACCOUNT_NOT_ACTIVE" ? 403 : 503;
+          return reply({ error: { code, message: code === "PAID_ACCESS_REQUIRED" ? "برای تبدیل گفتار با مدل گیسو ابتدا کیف پول EMA را شارژ کن." :
+            code === "INSUFFICIENT_AI_CREDIT" ? "اعتبار کیف پول برای تبدیل گفتار کافی نیست." :
+            "تبدیل گفتار با گیسو ناموفق بود؛ قیمت و دسترسی مدل را بررسی کن." } }, status);
+        }
+      }
+
+      const groqKey = Deno.env.get("GROQ_API_KEY") || "";
+      if (!groqKey) return reply({ error: { code: "GROQ_STT_NOT_CONFIGURED", message: "سرویس تشخیص گفتار Groq روی سرور تنظیم نشده است." } }, 503);
       const upstreamForm = new FormData();
       upstreamForm.set("file", audio, audio.name || "ema-voice.m4a");
       upstreamForm.set("model", "whisper-large-v3");
@@ -1005,6 +1015,76 @@ Deno.serve(async (request: Request) => {
       return reply({ text: transcript, ema_provider: { name: "Groq", model: "whisper-large-v3" } });
     }
 
+    if (request.method === "POST" && route === "/v1/audio/voice-change") {
+      const declaredLength = Number(request.headers.get("content-length") || 0);
+      if (declaredLength > 25 * 1024 * 1024) return reply({ error: { code: "AUDIO_TOO_LARGE", message: "حجم فایل صوتی بیش از ۲۵ مگابایت است." } }, 413);
+      let form: FormData;
+      try { form = await request.formData(); }
+      catch { return reply({ error: { code: "INVALID_AUDIO_FORM", message: "فایل صوتی معتبر دریافت نشد." } }, 400); }
+      const audio = form.get("file");
+      if (!(audio instanceof File) || audio.size < 1024 || audio.size > 24 * 1024 * 1024) {
+        return reply({ error: { code: "INVALID_AUDIO_FILE", message: "فایل صوتی خالی یا بیش از حد بزرگ است." } }, 400);
+      }
+      const requestedModel = String(form.get("model") || "").trim();
+      if (!requestedModel.startsWith("gisoo:")) {
+        return reply({ error: { code: "GISOO_VOICE_MODEL_REQUIRED", message: "برای تغییر صدا یک مدل گیسو را از کتابخانه انتخاب کن." } }, 403);
+      }
+      const model = requestedModel.substring("gisoo:".length);
+      let access: any = null;
+      try {
+        const catalog = await fetchGisooCatalog("audio_sts");
+        const item = (catalog.data || []).find((entry: any) => entry.id === model);
+        if (!item) return reply({ error: { code: "GISOO_VOICE_MODEL_NOT_ALLOWED", message: "مدل تغییر صدا در فهرست مجاز کلید گیسو نیست." } }, 403);
+        const pricing = item.pricing || {};
+        const minutes = Math.max(1, Math.ceil(audio.size / 480000));
+        const perMinute = Number(pricing.per_minute || pricing.per_minute_usd || pricing.usd_per_minute || 0);
+        const perSecond = Number(pricing.per_second || 0);
+        const perMillion = Number(pricing.input_per_million || pricing.output_per_million || 0);
+        const estimateUsd = perMinute > 0 ? perMinute * minutes :
+          perSecond > 0 ? perSecond * minutes * 60 : perMillion > 0 ? perMillion * 500 * minutes / 1_000_000 : 0;
+        if (!(estimateUsd > 0)) return reply({ error: { code: "GISOO_VOICE_PRICE_MISSING", message: "قیمت مدل تغییر صدا از گیسو دریافت نشد؛ اجرا متوقف شد." } }, 503);
+        access = await getGisooMediaAccess("gisoo_voice_change", model, estimateUsd);
+        const upstreamForm = new FormData();
+        upstreamForm.set("file", audio, audio.name || "ema-voice-input.mp3");
+        upstreamForm.set("model", model);
+        upstreamForm.set("voice", String(form.get("voice") || "george"));
+        upstreamForm.set("remove_background_noise", String(form.get("remove_background_noise") || "false"));
+        const upstream = await fetch(gisooBase + "/audio/voice-change", {
+          method: "POST",
+          headers: { Authorization: "Bearer " + gisooKey, Accept: "audio/mpeg, application/octet-stream, application/json" },
+          body: upstreamForm, signal: AbortSignal.timeout(180000),
+        });
+        if (!upstream.ok) {
+          const detail = await upstream.text();
+          if (access.reservationId) await serviceFetch("rpc/ema_release_credits", {
+            method: "POST", body: JSON.stringify({ p_reservation_id: access.reservationId, p_reason: "gisoo_voice_change_http_" + upstream.status }),
+          }).catch(() => null);
+          access.reservationId = null;
+          return reply({ error: { code: "GISOO_VOICE_CHANGE_FAILED", message: "تبدیل صدا با گیسو ناموفق بود؛ مدل و اعتبار را بررسی کن.", upstream_status: upstream.status } }, upstream.status === 402 ? 402 : 502);
+        }
+        const audioBytes = await upstream.arrayBuffer();
+        if (!audioBytes.byteLength) throw new Error("GISOO_VOICE_CHANGE_EMPTY");
+        const reportedUsd = Number(upstream.headers.get("x-gisoo-cost-usd") || upstream.headers.get("x-request-cost-usd") || 0);
+        const actualUsd = reportedUsd > 0 ? reportedUsd : estimateUsd;
+        await settleGisooReservation(access, "gisoo_voice_change", model, actualUsd, 0, 0,
+          { voice: String(form.get("voice") || "george"), audio_bytes: audio.size });
+        return new Response(audioBytes, {
+          status: 200,
+          headers: { ...corsHeaders, "Content-Type": upstream.headers.get("content-type") || "audio/mpeg", "Cache-Control": "no-store" },
+        });
+      } catch (error) {
+        if (access?.reservationId) await serviceFetch("rpc/ema_release_credits", {
+          method: "POST", body: JSON.stringify({ p_reservation_id: access.reservationId, p_reason: "gisoo_voice_change_failed" }),
+        }).catch(() => null);
+        const code = error instanceof Error ? error.message : "GISOO_VOICE_CHANGE_FAILED";
+        const status = code === "PAID_ACCESS_REQUIRED" || code === "INSUFFICIENT_AI_CREDIT" ? 402 :
+          code === "ACCOUNT_NOT_ACTIVE" ? 403 : 503;
+        return reply({ error: { code, message: code === "PAID_ACCESS_REQUIRED" ? "برای تغییر صدا ابتدا کیف پول EMA را شارژ کن." :
+          code === "INSUFFICIENT_AI_CREDIT" ? "اعتبار کیف پول برای تغییر صدا کافی نیست." :
+          "تبدیل صدا با گیسو ناموفق بود؛ قیمت و دسترسی مدل را بررسی کن." } }, status);
+      }
+    }
+
     if (request.method === "POST" && route === "/v1/audio/speech") {
       const body = await jsonBody(request);
       const input = String(body?.input || "").trim();
@@ -1012,16 +1092,17 @@ Deno.serve(async (request: Request) => {
         return reply({ error: { code: "INVALID_SPEECH_INPUT", message: "متن گفتار خالی یا بیش از حد طولانی است." } }, 400);
       }
 
-      // Gisoo is the NetArz API gateway documented at gisoo.pro.
-      // Use the existing NetArz key and never fall back to GapGPT for speech.
-      const netarz = aiProviderConfigs().find((provider) => provider.name === "NetArz");
-      const gisooKey = netarz?.key || Deno.env.get("NETARZ_API_KEY") || Deno.env.get("CHAT_PRIMARY_API_KEY") || "";
-      const gisooBase = (Deno.env.get("GISOO_BASE_URL") || "https://gisoo.pro/api/v1").replace(/\/+$/, "");
-      if (!gisooKey || !gisooBase.startsWith("https://")) {
-        return reply({ error: { code: "GISOO_TTS_NOT_CONFIGURED", message: "اتصال گفتار گیسو با کلید نِت‌اَرز روی سرور تنظیم نشده است." } }, 503);
+      // Dedicated Gisoo credentials only. Never borrow or forward a NetArz key.
+      const gisooTtsKey = Deno.env.get("GISOO_LIVE_API_KEY") || Deno.env.get("GISOO_API_KEY") || "";
+      const requestedTtsModel = String(body?.model || "").trim();
+      if (!gisooTtsKey || !gisooBaseAllowed) {
+        return reply({ error: { code: "GISOO_TTS_NOT_CONFIGURED", message: "کلید اختصاصی گیسو روی سرور EMA تنظیم نشده است." } }, 503);
       }
 
-      const gisooHeaders = { Authorization: "Bearer " + gisooKey, Accept: "application/json" };
+      const gisooHeaders = { Authorization: "Bearer " + gisooTtsKey, Accept: "application/json" };
+      let gisooBilling: any = null;
+      let gisooBillingModel = "";
+      let gisooEstimatedUsd = 0;
       try {
         // Discover the live TTS catalog and Persian voices instead of guessing
         // unsupported OpenAI TTS models such as tts-1 / tts-1-hd.
@@ -1052,10 +1133,11 @@ Deno.serve(async (request: Request) => {
           console.warn("EMA Gisoo Persian voice catalog unavailable", { status: voicesResponse.status, detail: detail.slice(0, 180) });
         }
 
-        const preferredModel = String(Deno.env.get("GISOO_TTS_MODEL") || Deno.env.get("NETARZ_TTS_MODEL") || "").trim();
+        const preferredModel = requestedTtsModel || String(Deno.env.get("GISOO_TTS_MODEL") || "").trim();
         const preferredIds = [preferredModel, "eleven-v4", "eleven-v3"].filter(Boolean);
         const ttsModels = modelItems.filter((item: any) =>
-          item?.id && (item?.type === "audio_tts" || /eleven|tts/i.test(String(item.id)))
+          item?.id && (item?.type === "audio_tts" || /eleven|tts/i.test(String(item.id))) &&
+          (!requestedTtsModel || String(item.id) === requestedTtsModel)
         );
         const orderedModels = [
           ...preferredIds.map((id) => ttsModels.find((item: any) => item.id === id)).filter(Boolean),
@@ -1065,8 +1147,22 @@ Deno.serve(async (request: Request) => {
         ].filter((item: any, index: number, all: any[]) => all.findIndex((other: any) => other.id === item.id) === index);
 
         if (!orderedModels.length) {
-          return reply({ error: { code: "GISOO_TTS_NO_MODELS", message: "مدل گفتار فارسی در فهرست فعال گیسو پیدا نشد." } }, 503);
+          return reply({ error: { code: "GISOO_TTS_MODEL_NOT_ALLOWED", message: "مدل گفتار انتخاب‌شده در فهرست مجاز کلید گیسو نیست." } }, 403);
         }
+        gisooBillingModel = String(orderedModels[0].id);
+        const ttsPricing = orderedModels[0].pricing || {};
+        const ttsInputRate = Number(ttsPricing.input_per_million || ttsPricing.input_usd_per_million || 0);
+        const ttsOutputRate = Number(ttsPricing.output_per_million || ttsPricing.output_usd_per_million || 0);
+        const ttsCharacterRate = Number(ttsPricing.per_million_characters || ttsPricing.per_million_chars ||
+          ttsPricing.characters_per_million || (Number(ttsPricing.per_character || 0) * 1_000_000) ||
+          (Number(ttsPricing.per_1k_characters || ttsPricing.per_1k_chars || 0) * 1000) || 0);
+        gisooEstimatedUsd = ttsCharacterRate > 0
+          ? (input.length * ttsCharacterRate) / 1_000_000
+          : ((Math.ceil(input.length / 4) * ttsInputRate) + (Math.ceil(input.length / 3) * ttsOutputRate)) / 1_000_000;
+        if (!(gisooEstimatedUsd > 0)) {
+          return reply({ error: { code: "GISOO_TTS_PRICE_MISSING", message: "قیمت مدل گفتار از کاتالوگ گیسو دریافت نشد؛ برای جلوگیری از هزینه ناخواسته اجرا متوقف شد." } }, 503);
+        }
+        gisooBilling = await getGisooMediaAccess("gisoo_tts", gisooBillingModel, gisooEstimatedUsd);
 
         const voiceData: any[] = Array.isArray(voiceCatalog?.data) ? voiceCatalog.data : [];
         const malePersianNames = ["arash", "arash-clear", "mr-o", "arman", "mahdi", "mammo", "danesh"];
@@ -1081,27 +1177,30 @@ Deno.serve(async (request: Request) => {
           const model = String(modelItem.id);
           const modelVoiceConfig = voiceCatalog?.models?.[model] || {};
           const allowedVoices: string[] = Array.isArray(modelVoiceConfig.voices) ? modelVoiceConfig.voices : [];
+          const isGeminiTts = /^gemini-3\.8-flash-tts/i.test(model);
+          const geminiMaleVoices = ["Achird", "Algenib", "Algieba", "Alnilam", "Charon", "Enceladus", "Fenrir", "Iapetus", "Orus", "Puck", "Rasalgethi", "Schedar", "Umbriel"];
           const voicesFromData = voiceData
             .filter((voice: any) => (!voice?.language || String(voice.language).toLowerCase().startsWith("fa")) &&
               (!voice?.gender || String(voice.gender).toLowerCase() === "male"))
             .flatMap((voice: any) => [voice.voice_id, voice.name].filter((v: any) => typeof v === "string"));
           const candidateVoices = [
-            requestedVoice,
-            ...malePersianNames,
+            isGeminiTts ? "" : requestedVoice,
+            ...(isGeminiTts ? geminiMaleVoices : malePersianNames),
             ...voicesFromData,
             ...allowedVoices,
           ].filter((voice, index, all) => !!voice && all.indexOf(voice) === index);
           const voice = allowedVoices.length
             ? (candidateVoices.find((candidate) => allowedVoices.includes(candidate)) || String(modelVoiceConfig.default_voice || allowedVoices[0]))
-            : (candidateVoices[0] || "arash");
+            : (candidateVoices[0] || (isGeminiTts ? "Achird" : "arash"));
 
           const payload: Record<string, unknown> = {
             model, input, voice, language_code: "fa", response_format: "mp3", speed: 1,
+            instructions: String(body?.instructions || "Speak naturally in fluent Iranian Persian, with a warm conversational tone."),
           };
           try {
             const response = await fetch(gisooBase + "/audio/speech", {
               method: "POST",
-              headers: { Authorization: "Bearer " + gisooKey, "Content-Type": "application/json", Accept: "audio/mpeg, application/json" },
+              headers: { Authorization: "Bearer " + gisooTtsKey, "Content-Type": "application/json", Accept: "audio/mpeg, application/json" },
               body: JSON.stringify(payload),
               signal: AbortSignal.timeout(120000),
             });
@@ -1166,8 +1265,17 @@ Deno.serve(async (request: Request) => {
         }
 
         const audio = await speechResponse.arrayBuffer();
-        if (!audio.byteLength) return reply({ error: { code: "GISOO_TTS_EMPTY_RESPONSE", message: "گیسو فایل صوتی خالی برگرداند." } }, 502);
-        console.log("EMA Persian speech generated", { provider: "Gisoo/NetArz", model: speechModel, voice: speechVoice });
+        if (!audio.byteLength) {
+          if (gisooBilling?.reservationId) await serviceFetch("rpc/ema_release_credits", {
+            method: "POST", body: JSON.stringify({ p_reservation_id: gisooBilling.reservationId, p_reason: "gisoo_tts_empty_response" }),
+          }).catch(() => null);
+          return reply({ error: { code: "GISOO_TTS_EMPTY_RESPONSE", message: "گیسو فایل صوتی خالی برگرداند." } }, 502);
+        }
+        const reportedUsd = Number(speechResponse.headers.get("x-gisoo-cost-usd") || speechResponse.headers.get("x-request-cost-usd") || 0);
+        const actualTtsUsd = reportedUsd > 0 ? reportedUsd : gisooEstimatedUsd;
+        await settleGisooReservation(gisooBilling, "gisoo_tts", speechModel, actualTtsUsd,
+          Math.ceil(input.length / 4), Math.ceil(input.length / 3), { voice: speechVoice, audio_bytes: audio.byteLength });
+        console.log("EMA Persian speech generated", { provider: "Gisoo", model: speechModel, voice: speechVoice });
         return new Response(audio, {
           status: 200,
           headers: {
@@ -1177,8 +1285,18 @@ Deno.serve(async (request: Request) => {
           },
         });
       } catch (error) {
-        console.error("EMA Gisoo TTS route failed", error instanceof Error ? error.message : "unknown");
-        return reply({ error: { code: "GISOO_TTS_UNAVAILABLE", message: "ارتباط با سرویس گفتار گیسو برقرار نشد؛ کمی بعد دوباره تلاش کن." } }, 503);
+        if (gisooBilling?.reservationId) await serviceFetch("rpc/ema_release_credits", {
+          method: "POST", body: JSON.stringify({ p_reservation_id: gisooBilling.reservationId, p_reason: "gisoo_tts_failed" }),
+        }).catch(() => null);
+        const detail = error instanceof Error ? error.message : "unknown";
+        console.error("EMA Gisoo TTS route failed", detail.slice(0, 220));
+        const status = detail === "PAID_ACCESS_REQUIRED" || detail === "INSUFFICIENT_AI_CREDIT" ? 402 :
+          detail === "ACCOUNT_NOT_ACTIVE" ? 403 : 503;
+        return reply({ error: { code: detail, message: detail === "PAID_ACCESS_REQUIRED"
+          ? "برای ساخت صدا ابتدا کیف پول EMA را شارژ کن."
+          : detail === "INSUFFICIENT_AI_CREDIT"
+            ? "اعتبار کیف پول برای ساخت صدا کافی نیست."
+            : "ساخت صدای گیسو ناموفق بود؛ اعتبار و تنظیمات مدل را بررسی کن." } }, status);
       }
     }
 
@@ -1290,6 +1408,76 @@ Deno.serve(async (request: Request) => {
       return { isAdmin, hasSubscription, rate, markup, creditsPerToman, reservationId, reserveToman, reserveCredits };
     
 
+    }
+
+    async function getGisooMediaAccess(feature: string, model: string, estimateUsd: number) {
+      const profiles = await serviceFetch("ema_profiles?select=status&user_id=eq." + userId + "&limit=1");
+      if (!Array.isArray(profiles) || profiles.length === 0 || profiles[0].status !== "active") {
+        throw new Error("ACCOUNT_NOT_ACTIVE");
+      }
+      const superAdmin = await isSuperAdmin();
+      const [wallets, settings] = await Promise.all([
+        serviceFetch("ema_credit_wallets?select=balance_credits&user_id=eq." + userId + "&limit=1"),
+        serviceFetch("ema_billing_settings?select=ai_billing_enabled,usd_to_toman,markup_bps,credits_per_toman&singleton=eq.true&limit=1"),
+      ]);
+      const walletBalance = Number(wallets?.[0]?.balance_credits || 0);
+      const billing = settings?.[0] || {};
+      const rate = Number(billing.usd_to_toman || 0);
+      const markup = Math.max(0, Number(billing.markup_bps || 0));
+      const creditsPerToman = Number(billing.credits_per_toman || 0);
+      const billingReady = billing.ai_billing_enabled === true && rate > 0 && creditsPerToman > 0;
+      if (!superAdmin && walletBalance <= 0) throw new Error("PAID_ACCESS_REQUIRED");
+      if (!superAdmin && !billingReady) throw new Error("AI_BILLING_NOT_ENABLED");
+      if (!(estimateUsd > 0) || !Number.isFinite(estimateUsd)) throw new Error("GISOO_MODEL_PRICE_MISSING");
+      let reservationId: string | null = null;
+      let reserveCredits = 0;
+      if (!superAdmin) {
+        const reserveToman = Math.max(1, Math.ceil(estimateUsd * rate * (1 + markup / 10000)));
+        reserveCredits = Math.max(1, Math.ceil(reserveToman * creditsPerToman));
+        if (walletBalance < reserveCredits) throw new Error("INSUFFICIENT_AI_CREDIT");
+        const reserved = await serviceFetch("rpc/ema_reserve_credits", {
+          method: "POST",
+          body: JSON.stringify({ p_user_id: userId, p_amount_credits: reserveCredits,
+            p_reference: crypto.randomUUID(), p_feature: feature, p_model: model }),
+        });
+        if (!reserved?.ok || !reserved?.reservation_id) throw new Error("INSUFFICIENT_AI_CREDIT");
+        reservationId = String(reserved.reservation_id);
+      }
+      return { superAdmin, rate, markup, creditsPerToman, reservationId, reserveCredits };
+    }
+
+    async function settleGisooReservation(
+      access: any, feature: string, model: string, actualUsd: number,
+      inputTokens = 0, outputTokens = 0, metadata: Record<string, unknown> = {},
+    ) {
+      const safeUsd = Math.max(0, Number.isFinite(actualUsd) ? actualUsd : 0);
+      if (access?.reservationId) {
+        const actualToman = Math.max(0, Math.ceil(safeUsd * access.rate * (1 + access.markup / 10000)));
+        const actualCredits = Math.min(access.reserveCredits, Math.ceil(actualToman * access.creditsPerToman));
+        await serviceFetch("rpc/ema_settle_credits", {
+          method: "POST",
+          body: JSON.stringify({
+            p_reservation_id: access.reservationId, p_actual_credits: actualCredits,
+            p_charged_toman: actualToman, p_provider: "Gisoo",
+            p_input_tokens: inputTokens, p_output_tokens: outputTokens, p_provider_cost_usd: safeUsd,
+          }),
+        });
+        access.reservationId = null;
+      } else {
+        const events = await serviceFetch("ema_usage_events?select=id", {
+          method: "POST", headers: { Prefer: "return=representation" },
+          body: JSON.stringify({
+            user_id: userId, reservation_id: null, feature, provider: "Gisoo", model,
+            input_tokens: inputTokens, output_tokens: outputTokens, provider_cost_usd: safeUsd,
+            charged_toman: 0, metadata: { access: "super_admin", ...metadata },
+          }),
+        });
+        const eventId = events?.[0]?.id;
+        if (eventId) await serviceFetch("ema_provider_cost_ledger", {
+          method: "POST", headers: { Prefer: "return=minimal" },
+          body: JSON.stringify({ user_id: userId, usage_event_id: eventId, provider: "Gisoo", model, cost_usd: safeUsd }),
+        });
+      }
     }
 
     async function settleMediaReservation (
@@ -1595,6 +1783,59 @@ Deno.serve(async (request: Request) => {
     }
 
 
+    // Gisoo is the sole catalogue source for EMA's paid model library.
+    // The provider key stays server-side; this authenticated proxy returns only model metadata.
+    async function fetchGisooCatalog(type: string) {
+      if (!gisooBaseAllowed) throw new Error("GISOO_BASE_URL_INVALID");
+      if (!gisooKey) throw new Error("GISOO_API_KEY_MISSING");
+      const catalogPath = type === "audio_sts" ? "/models" : "/models?type=" + encodeURIComponent(type);
+      const response = await fetch(gisooBase + catalogPath, {
+        method: "GET",
+        headers: { Authorization: "Bearer " + gisooKey, Accept: "application/json" },
+        signal: AbortSignal.timeout(25000),
+      });
+      const raw = await response.text();
+      if (!response.ok) throw new Error("GISOO_CATALOG_HTTP_" + response.status + ":" + raw.slice(0, 180));
+      const data = JSON.parse(raw);
+      const allRows = Array.isArray(data?.data) ? data.data : [];
+      const rows = type === "audio_sts"
+        ? allRows.filter((item: any) => /sts|voice.change|speech.to.speech/i.test(
+            [item?.id, item?.type, item?.name, item?.description].map((value) => String(value || "")).join(" ")
+          ))
+        : allRows;
+      return {
+        object: "list", provider: "Gisoo", type,
+        data: rows.filter((item: any) => typeof item?.id === "string" && item.id.trim()).map((item: any) => ({
+          id: String(item.id), name: String(item.name || item.display_name || item.id),
+          owned_by: String(item.owned_by || item.provider || "Gisoo"),
+          description: String(item.description || ""), type: String(item.type || type),
+          pricing: item.pricing && typeof item.pricing === "object" ? item.pricing : {},
+          pricing_unit: String(item.pricing_unit || ""),
+          capabilities: item.capabilities && typeof item.capabilities === "object" ? item.capabilities : {},
+          context_length: Number(item.context_length || item.context_window || 0),
+        })),
+        refreshedAt: new Date().toISOString(),
+      };
+    }
+
+    if (request.method === "GET" && route === "/v1/gisoo/models") {
+      const type = String(url.searchParams.get("type") || "").trim();
+      const supportedTypes = ["chat", "image", "video", "music", "audio_stt", "audio_tts", "audio_sts", "embedding", "moderation"];
+      if (!supportedTypes.includes(type)) return reply({ error: { code: "INVALID_GISOO_MODEL_TYPE", message: "دسته مدل معتبر نیست." } }, 400);
+      try {
+        return reply(await fetchGisooCatalog(type));
+      } catch (error) {
+        const detail = error instanceof Error ? error.message : "GISOO_CATALOG_FAILED";
+        console.error("EMA Gisoo model catalogue failed", detail.slice(0, 220));
+        return reply({ error: {
+          code: detail === "GISOO_API_KEY_MISSING" ? "GISOO_NOT_CONFIGURED" : "GISOO_CATALOG_FAILED",
+          message: detail === "GISOO_API_KEY_MISSING"
+            ? "کلید اختصاصی گیسو روی سرور EMA تنظیم نشده است."
+            : "دریافت فهرست زنده مدل‌های مجاز گیسو ناموفق بود؛ اتصال و دسترسی کلید را بررسی کن.",
+        } }, detail === "GISOO_API_KEY_MISSING" ? 503 : 502);
+      }
+    }
+
     if (request.method === "GET" && route === "/v1/media/models") {
       const type = url.searchParams.get("type");
       const supportedTypes = ["chat", "image", "video", "music", "embedding", "audio_stt", "audio_tts", "moderation"];
@@ -1642,6 +1883,59 @@ Deno.serve(async (request: Request) => {
       if (!model || model.length > 180 || !prompt || prompt.length > 4000) {
         return reply({ error: { code: "INVALID_MUSIC_REQUEST", message: "مدل یا توضیح موسیقی معتبر نیست." } }, 400);
       }
+      if (!model.startsWith("gisoo:")) return reply({ error: { code: "GISOO_MUSIC_MODEL_REQUIRED", message: "برای ساخت موسیقی باید یک مدل از فهرست گیسو انتخاب کنی." } }, 403);
+      if (model.startsWith("gisoo:")) {
+        const gisooModel = model.substring("gisoo:".length);
+        let access: any = null;
+        try {
+          const catalog = await fetchGisooCatalog("music");
+          const item = (catalog.data || []).find((entry: any) => entry.id === gisooModel);
+          if (!item) return reply({ error: { code: "GISOO_MUSIC_MODEL_NOT_ALLOWED", message: "مدل موسیقی در فهرست مجاز کلید گیسو نیست." } }, 403);
+          const pricing = item.pricing || {};
+          const seconds = Number(body?.seconds || 0);
+          const perRequest = Number(pricing.per_request || 0);
+          const perMinute = Number(pricing.per_minute || 0);
+          const perSecond = Number(pricing.per_second || 0);
+          const estimateUsd = perSecond > 0 && seconds > 0 ? perSecond * seconds :
+            perMinute > 0 && seconds > 0 ? perMinute * seconds / 60 : perRequest;
+          if (!(estimateUsd > 0)) return reply({ error: { code: "GISOO_MUSIC_PRICE_MISSING", message: "قیمت مدل موسیقی از گیسو دریافت نشد؛ اجرا متوقف شد." } }, 503);
+          access = await getGisooMediaAccess("gisoo_music", gisooModel, estimateUsd);
+          const payload: Record<string, unknown> = { model: gisooModel, prompt };
+          if (body?.seconds != null) payload.seconds = body.seconds;
+          if (body?.temperature != null) payload.temperature = body.temperature;
+          if (body?.seed != null) payload.seed = body.seed;
+          const upstream = await fetch(gisooBase + "/audio/music", {
+            method: "POST",
+            headers: { Authorization: "Bearer " + gisooKey, "Content-Type": "application/json", Accept: "application/json" },
+            body: JSON.stringify(payload), signal: AbortSignal.timeout(240000),
+          });
+          const raw = await upstream.text();
+          if (!upstream.ok) {
+            if (access.reservationId) await serviceFetch("rpc/ema_release_credits", {
+              method: "POST", body: JSON.stringify({ p_reservation_id: access.reservationId, p_reason: "gisoo_music_http_" + upstream.status }),
+            }).catch(() => null);
+            access.reservationId = null;
+            return reply({ error: { code: "GISOO_MUSIC_FAILED", message: "ساخت موسیقی با گیسو ناموفق بود.", upstream_status: upstream.status } }, upstream.status === 402 ? 402 : 502);
+          }
+          const result = JSON.parse(raw);
+          const reportedUsd = Number(result?.usd || result?.usage?.cost_usd || 0);
+          const actualUsd = reportedUsd > 0 ? reportedUsd : estimateUsd;
+          await settleGisooReservation(access, "gisoo_music", gisooModel, actualUsd, 0, 0, { request_id: result?.id || null, seconds });
+          console.log("EMA Gisoo music completed", { user_id: userId, model: gisooModel, cost_usd: actualUsd });
+          return reply({ ...result, ema_provider: { name: "Gisoo", model: gisooModel }, ema_billing: { provider_cost_usd: actualUsd, charged_by_ema_wallet: !access.superAdmin } });
+        } catch (error) {
+          if (access?.reservationId) await serviceFetch("rpc/ema_release_credits", {
+            method: "POST", body: JSON.stringify({ p_reservation_id: access.reservationId, p_reason: "gisoo_music_failed" }),
+          }).catch(() => null);
+          const code = error instanceof Error ? error.message : "GISOO_MUSIC_FAILED";
+          const status = code === "PAID_ACCESS_REQUIRED" || code === "INSUFFICIENT_AI_CREDIT" ? 402 :
+            code === "ACCOUNT_NOT_ACTIVE" ? 403 : 503;
+          return reply({ error: { code, message: code === "PAID_ACCESS_REQUIRED" ? "برای ساخت موسیقی ابتدا کیف پول EMA را شارژ کن." :
+            code === "INSUFFICIENT_AI_CREDIT" ? "اعتبار کیف پول برای ساخت موسیقی کافی نیست." :
+            "ساخت موسیقی با گیسو ناموفق بود؛ قیمت و دسترسی مدل را بررسی کن." } }, status);
+        }
+      }
+
       let reservationId: string | null = null;
       try {
         const catalog = await getMediaCatalog("music");
@@ -1702,6 +1996,7 @@ Deno.serve(async (request: Request) => {
           (!/^(\d{3,4})x(\d{3,4})$/.test(size) && size !== "auto")) {
         return reply({ error: { code: "INVALID_VIDEO_REQUEST", message: "مدل، توضیح یا ابعاد ویدیو معتبر نیست." } }, 400);
       }
+      if (!model.startsWith("gisoo:")) return reply({ error: { code: "GISOO_VIDEO_MODEL_REQUIRED", message: "برای ساخت ویدیو باید یک مدل از فهرست گیسو انتخاب کنی." } }, 403);
       if (model.endsWith(":free")) {
         try {
           const freeModels = await getExperientialFreeMediaModels("video");
@@ -1749,6 +2044,73 @@ Deno.serve(async (request: Request) => {
           return reply({ error: { code: "EXPERIENTIAL_FREE_VIDEO_UNAVAILABLE", message: "ساخت ویدیو با مدل رایگان Experiential در دسترس نیست؛ مسیر پولی NetArz به‌صورت خودکار انتخاب نشد." } }, 503);
         }
       }
+      if (model.startsWith("gisoo:")) {
+        const gisooModel = model.substring("gisoo:".length);
+        let access: any = null;
+        try {
+          const catalog = await fetchGisooCatalog("video");
+          const item = (catalog.data || []).find((entry: any) => entry.id === gisooModel);
+          if (!item) return reply({ error: { code: "GISOO_VIDEO_MODEL_NOT_ALLOWED", message: "مدل ویدیو در فهرست مجاز کلید گیسو نیست." } }, 403);
+          const pricing = item.pricing || {};
+          const caps = item.capabilities || {};
+          const multiplier = Number(caps.size_multipliers?.[size] || 1);
+          const perSecond = Number(pricing.per_second || 0);
+          const perMinute = Number(pricing.per_minute || 0);
+          const perRequest = Number(pricing.per_request || 0);
+          const estimateUsd = (perSecond > 0 ? perSecond * seconds :
+            perMinute > 0 ? perMinute * seconds / 60 : perRequest) * multiplier;
+          if (!(estimateUsd > 0)) return reply({ error: { code: "GISOO_VIDEO_PRICE_MISSING", message: "قیمت مدل ویدیو از گیسو دریافت نشد؛ تولید متوقف شد." } }, 503);
+          access = await getGisooMediaAccess("gisoo_video", gisooModel, estimateUsd);
+          const payload: Record<string, unknown> = { model: gisooModel, prompt, seconds: String(seconds), size };
+          if (typeof body?.image === "string" && body.image.length <= 8_000_000) payload.image = body.image;
+          if (typeof body?.video === "string" && body.video.length <= 18_000_000) payload.video = body.video;
+          if (new TextEncoder().encode(JSON.stringify(payload)).length > 19_000_000) {
+            if (access.reservationId) await serviceFetch("rpc/ema_release_credits", {
+              method: "POST", body: JSON.stringify({ p_reservation_id: access.reservationId, p_reason: "gisoo_video_payload_too_large" }),
+            });
+            access.reservationId = null;
+            return reply({ error: { code: "MEDIA_PAYLOAD_TOO_LARGE", message: "حجم فایل مرجع بیش از حد مجاز است." } }, 413);
+          }
+          const upstream = await fetch(gisooBase + "/videos", {
+            method: "POST",
+            headers: { Authorization: "Bearer " + gisooKey, "Content-Type": "application/json", Accept: "application/json" },
+            body: JSON.stringify(payload), signal: AbortSignal.timeout(120000),
+          });
+          const raw = await upstream.text();
+          if (!upstream.ok) {
+            if (access.reservationId) await serviceFetch("rpc/ema_release_credits", {
+              method: "POST", body: JSON.stringify({ p_reservation_id: access.reservationId, p_reason: "gisoo_video_http_" + upstream.status }),
+            }).catch(() => null);
+            access.reservationId = null;
+            return reply({ error: { code: "GISOO_VIDEO_CREATE_FAILED", message: "شروع ساخت ویدیو در گیسو ناموفق بود.", upstream_status: upstream.status } }, upstream.status === 402 ? 402 : 502);
+          }
+          const job = JSON.parse(raw);
+          const upstreamId = String(job?.id || job?.data?.id || "");
+          if (!upstreamId || !/^[A-Za-z0-9_-]{1,150}$/.test(upstreamId)) throw new Error("GISOO_INVALID_VIDEO_JOB");
+          const providerJobId = "gisoo_" + upstreamId;
+          await serviceFetch("ema_media_jobs", {
+            method: "POST", headers: { Prefer: "return=minimal" },
+            body: JSON.stringify({
+              user_id: userId, provider_job_id: providerJobId, feature: "professional_video",
+              model: gisooModel, reservation_id: access.reservationId, estimated_cost_usd: estimateUsd,
+              size, seconds, reserve_toman: access.reserveCredits, status: String(job?.status || "queued"),
+              settled: false,
+            }),
+          });
+          return reply({ ...job, id: providerJobId, model: gisooModel, usd: estimateUsd, provider: "Gisoo", ema_job_id: providerJobId }, 202);
+        } catch (error) {
+          if (access?.reservationId) await serviceFetch("rpc/ema_release_credits", {
+            method: "POST", body: JSON.stringify({ p_reservation_id: access.reservationId, p_reason: "gisoo_video_create_failed" }),
+          }).catch(() => null);
+          const code = error instanceof Error ? error.message : "GISOO_VIDEO_FAILED";
+          const status = code === "PAID_ACCESS_REQUIRED" || code === "INSUFFICIENT_AI_CREDIT" ? 402 :
+            code === "ACCOUNT_NOT_ACTIVE" ? 403 : 503;
+          return reply({ error: { code, message: code === "PAID_ACCESS_REQUIRED" ? "برای ساخت ویدیو ابتدا کیف پول EMA را شارژ کن." :
+            code === "INSUFFICIENT_AI_CREDIT" ? "اعتبار کیف پول برای ساخت ویدیو کافی نیست." :
+            "ساخت ویدیو با گیسو ناموفق بود؛ قیمت و دسترسی مدل را بررسی کن." } }, status);
+        }
+      }
+
       if (!model.startsWith("netarz:")) {
         return reply({ error: { code: "PAID_MEDIA_REQUIRES_EXPLICIT_PROVIDER", message: "برای استفاده از مدل پولی NetArz باید آن را از فهرست پشتیبان انتخاب کنی." } }, 400);
       }
@@ -1816,14 +2178,20 @@ Deno.serve(async (request: Request) => {
     if (request.method === "GET" && mediaJobMatch) {
       const providerJobId = mediaJobMatch[1];
       const isExperientialJob = providerJobId.startsWith("xpl_");
-      const upstreamJobId = isExperientialJob ? providerJobId.substring(4) : providerJobId;
+      const isGisooJob = providerJobId.startsWith("gisoo_");
+      const upstreamJobId = isExperientialJob ? providerJobId.substring(4) : isGisooJob ? providerJobId.substring(6) : providerJobId;
       const isContent = mediaJobMatch[2] === "content";
       const jobs = await serviceFetch(`ema_media_jobs?select=*&provider_job_id=eq.${encodeURIComponent(providerJobId)}&user_id=eq.${userId}&limit=1`);
       const savedJob = jobs?.[0];
       if (!savedJob) return reply({ error: { code: "MEDIA_JOB_NOT_FOUND", message: "درخواست ویدیو برای این حساب پیدا نشد." } }, 404);
       if (isContent) {
         if (savedJob.status !== "completed") return reply({ error: { code: "MEDIA_NOT_READY", message: "ویدیو هنوز آماده دانلود نیست." } }, 409);
-        const contentResponse = isExperientialJob
+        const contentResponse = isGisooJob
+          ? await fetch(gisooBase + `/videos/${upstreamJobId}/content`, {
+              method: "GET", headers: { Authorization: "Bearer " + gisooKey, Accept: "video/mp4, application/octet-stream, */*" },
+              signal: AbortSignal.timeout(180000),
+            })
+          : isExperientialJob
           ? await fetch(`https://api.experientiallabs.ai/v1/videos/${upstreamJobId}/content`, {
               method: "GET", headers: { Authorization: "Bearer " + (Deno.env.get("EXPLABS_API_KEY") || ""), Accept: "video/mp4, application/octet-stream, */*" },
               signal: AbortSignal.timeout(180000),
@@ -1836,7 +2204,12 @@ Deno.serve(async (request: Request) => {
           status: 200, headers: { ...corsHeaders, "Content-Type": contentResponse.headers.get("Content-Type") || "video/mp4", "Cache-Control": "no-store" },
         });
       }
-      const statusResponse = isExperientialJob
+      const statusResponse = isGisooJob
+        ? await fetch(gisooBase + `/videos/${upstreamJobId}`, {
+            method: "GET", headers: { Authorization: "Bearer " + gisooKey, Accept: "application/json" },
+            signal: AbortSignal.timeout(30000),
+          })
+        : isExperientialJob
         ? await fetch(`https://api.experientiallabs.ai/v1/videos/${upstreamJobId}`, {
             method: "GET", headers: { Authorization: "Bearer " + (Deno.env.get("EXPLABS_API_KEY") || ""), Accept: "application/json" },
             signal: AbortSignal.timeout(30000),
@@ -1853,7 +2226,20 @@ Deno.serve(async (request: Request) => {
         });
       } else if (!savedJob.settled && (status === "completed" || status === "failed" || status === "cancelled")) {
         const reservationId = savedJob.reservation_id ? String(savedJob.reservation_id) : null;
-        if (status === "completed") {
+        if (status === "completed" && isGisooJob) {
+          const reportedUsd = Number(job?.usd || job?.usage?.cost_usd || 0);
+          const cost = Number.isFinite(reportedUsd) && reportedUsd > 0 ? reportedUsd : Number(savedJob.estimated_cost_usd || 0);
+          const billingRows = await serviceFetch("ema_billing_settings?select=usd_to_toman,markup_bps,credits_per_toman&singleton=eq.true&limit=1");
+          const billing = billingRows?.[0] || {};
+          const access = {
+            reservationId, rate: Number(billing.usd_to_toman || 0),
+            markup: Math.max(0, Number(billing.markup_bps || 0)),
+            creditsPerToman: Number(billing.credits_per_toman || 0),
+            reserveCredits: Number(savedJob.reserve_toman || Number.MAX_SAFE_INTEGER),
+          };
+          await settleGisooReservation(access, "gisoo_video", savedJob.model, cost, 0, 0,
+            { provider_job_id: providerJobId, seconds: savedJob.seconds, size: savedJob.size });
+        } else if (status === "completed") {
           const reportedUsd = Number(job?.usd);
           const cost = Number.isFinite(reportedUsd) && reportedUsd > 0 ? reportedUsd : Number(savedJob.estimated_cost_usd || 0);
           const billingRows = await serviceFetch("ema_billing_settings?select=usd_to_toman,markup_bps,credits_per_toman&singleton=eq.true&limit=1");
@@ -1879,7 +2265,7 @@ Deno.serve(async (request: Request) => {
           body: JSON.stringify({ status, updated_at: new Date().toISOString() }),
         });
       }
-      return reply({ ...job, id: providerJobId, status, provider: isExperientialJob ? "Experiential Labs" : "NetArz", free: isExperientialJob });
+      return reply({ ...job, id: providerJobId, status, provider: isGisooJob ? "Gisoo" : isExperientialJob ? "Experiential Labs" : "NetArz", free: isExperientialJob });
     }
 
     // Media billing uses live NetArz catalog pricing; do not hardcode model prices in the APK.
@@ -2417,7 +2803,117 @@ Deno.serve(async (request: Request) => {
 
     const containsImage = JSON.stringify(body.messages).includes("data:image/");
     const requestedProvider = String(body?.provider || "auto").trim().toLowerCase();
-    const validProviderChoices = new Set(["auto", "experiential_luna", "experiential_deepseek", "groq", "gemini", "zai", "netarz", "gapgpt"]);
+    const validProviderChoices = new Set(["auto", "experiential_luna", "experiential_deepseek", "groq", "gemini", "zai", "netarz", "gapgpt", "gisoo"]);
+    if (requestedProvider === "gisoo") {
+      const requestedModel = String(body?.model || "").trim();
+      if (!requestedModel || !/^[a-zA-Z0-9._:/-]{1,180}$/.test(requestedModel)) {
+        return reply({ error: { code: "GISOO_MODEL_REQUIRED", message: "ابتدا یک مدل چت از فهرست گیسو انتخاب کن." } }, 400);
+      }
+      const gisooApiKey = Deno.env.get("GISOO_LIVE_API_KEY") || Deno.env.get("GISOO_API_KEY") || "";
+      if (!gisooApiKey || !gisooBaseAllowed) {
+        return reply({ error: { code: "GISOO_NOT_CONFIGURED", message: "کلید اختصاصی گیسو روی سرور EMA تنظیم نشده است." } }, 503);
+      }
+      let reservationId: string | null = null;
+      let reserveCredits = 0;
+      try {
+        const catalog = await fetchGisooCatalog("chat");
+        const selected = (catalog.data || []).find((item: any) => item.id === requestedModel);
+        if (!selected) return reply({ error: { code: "GISOO_MODEL_NOT_ALLOWED", message: "این مدل در فهرست مجاز کلید گیسو نیست." } }, 403);
+        const pricing = selected.pricing || {};
+        const inputRate = Number(pricing.input_per_million || pricing.input_usd_per_million || pricing.prompt_per_million || 0);
+        const outputRate = Number(pricing.output_per_million || pricing.output_usd_per_million || pricing.completion_per_million || 0);
+        if (!(inputRate > 0 || outputRate > 0)) {
+          return reply({ error: { code: "GISOO_MODEL_PRICE_MISSING", message: "قیمت ورودی و خروجی این مدل از کاتالوگ گیسو دریافت نشد؛ اجرا متوقف شد." } }, 503);
+        }
+        const profileRows = await serviceFetch("ema_profiles?select=status&user_id=eq." + userId + "&limit=1");
+        if (!Array.isArray(profileRows) || profileRows.length === 0 || profileRows[0].status !== "active") {
+          return reply({ error: { code: "ACCOUNT_NOT_ACTIVE", message: "حساب کاربری برای استفاده از مدل پولی فعال نیست." } }, 403);
+        }
+        const superAdmin = await isSuperAdmin();
+        const [walletRows, billingRows] = await Promise.all([
+          serviceFetch("ema_credit_wallets?select=balance_credits&user_id=eq." + userId + "&limit=1"),
+          serviceFetch("ema_billing_settings?select=ai_billing_enabled,usd_to_toman,markup_bps,credits_per_toman&singleton=eq.true&limit=1"),
+        ]);
+        const walletBalance = Number(walletRows?.[0]?.balance_credits || 0);
+        const billing = billingRows?.[0] || {};
+        const usdToToman = Number(billing.usd_to_toman || 0);
+        const creditsPerToman = Number(billing.credits_per_toman || 0);
+        const markupBps = Math.max(0, Number(billing.markup_bps || 0));
+        if (!superAdmin && walletBalance <= 0) {
+          return reply({ error: { code: "PAID_ACCESS_REQUIRED", message: "برای استفاده از مدل‌های پولی گیسو ابتدا کیف پول EMA را شارژ کن." } }, 402);
+        }
+        if (!superAdmin && (billing.ai_billing_enabled !== true || !(usdToToman > 0) || !(creditsPerToman > 0))) {
+          return reply({ error: { code: "AI_BILLING_NOT_ENABLED", message: "تعرفه و تبدیل دلار به کردیت هنوز در تنظیمات کیف پول فعال نشده است." } }, 503);
+        }
+        const maxTokens = Math.max(1, Math.min(4096, Number(body?.max_tokens) || 2400));
+        const messageJson = JSON.stringify(body.messages);
+        const estimatedInputTokens = Math.max(1, Math.ceil(messageJson.length / 3) + 64);
+        const estimateUsd = ((estimatedInputTokens * inputRate) + (maxTokens * outputRate)) / 1_000_000;
+        if (!superAdmin) {
+          reserveCredits = Math.max(1, Math.ceil(estimateUsd * usdToToman * (1 + markupBps / 10000) * creditsPerToman));
+          if (walletBalance < reserveCredits) {
+            return reply({ error: { code: "INSUFFICIENT_AI_CREDIT", message: "اعتبار کیف پول برای اجرای این مدل کافی نیست.", balance_credits: walletBalance, required_credits: reserveCredits } }, 402);
+          }
+          const reserved = await serviceFetch("rpc/ema_reserve_credits", {
+            method: "POST",
+            body: JSON.stringify({ p_user_id: userId, p_amount_credits: reserveCredits, p_reference: crypto.randomUUID(), p_feature: "gisoo_chat", p_model: requestedModel }),
+          });
+          if (!reserved?.ok || !reserved?.reservation_id) {
+            return reply({ error: { code: reserved?.code || "AI_RESERVATION_FAILED", message: "رزرو اعتبار کیف پول انجام نشد." } }, 402);
+          }
+          reservationId = String(reserved.reservation_id);
+        }
+        const upstream = await fetch(gisooBase + "/chat/completions", {
+          method: "POST",
+          headers: { Authorization: "Bearer " + gisooApiKey, "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify({
+            model: requestedModel, messages: body.messages, stream: false,
+            max_tokens: maxTokens,
+            temperature: typeof body.temperature === "number" ? Math.min(1, Math.max(0, body.temperature)) : 0.65,
+          }),
+          signal: AbortSignal.timeout(120000),
+        });
+        const raw = await upstream.text();
+        if (!upstream.ok) {
+          if (reservationId) await serviceFetch("rpc/ema_release_credits", {
+            method: "POST", body: JSON.stringify({ p_reservation_id: reservationId, p_reason: "gisoo_chat_http_" + upstream.status }),
+          }).catch(() => null);
+          return reply({ error: { code: "GISOO_CHAT_UPSTREAM_FAILED", message: "گیسو درخواست چت را نپذیرفت؛ مدل یا اعتبار کلید را بررسی کن.", upstream_status: upstream.status } }, upstream.status === 402 ? 402 : 502);
+        }
+        const data = JSON.parse(raw);
+        const usage = data?.usage || {};
+        const inputTokens = Number(usage.prompt_tokens || usage.input_tokens || 0);
+        const outputTokens = Number(usage.completion_tokens || usage.output_tokens || 0);
+        const measuredUsd = (inputTokens * inputRate + outputTokens * outputRate) / 1_000_000;
+        const actualUsd = measuredUsd > 0 ? measuredUsd : estimateUsd;
+        if (!superAdmin && reservationId) {
+          if (!(actualUsd > 0)) throw new Error("GISOO_USAGE_MISSING");
+          const actualToman = Math.max(0, Math.ceil(actualUsd * usdToToman * (1 + markupBps / 10000)));
+          const actualCredits = Math.min(reserveCredits, Math.ceil(actualToman * creditsPerToman));
+          await serviceFetch("rpc/ema_settle_credits", {
+            method: "POST",
+            body: JSON.stringify({
+              p_reservation_id: reservationId, p_actual_credits: actualCredits, p_charged_toman: actualToman,
+              p_provider: "Gisoo", p_input_tokens: inputTokens, p_output_tokens: outputTokens, p_provider_cost_usd: actualUsd,
+            }),
+          });
+          reservationId = null;
+        }
+        return reply({ ...data, ema_provider: { name: "Gisoo", model: requestedModel }, ema_billing: {
+          provider_cost_usd: actualUsd, input_tokens: inputTokens, output_tokens: outputTokens,
+          charged_by_ema_wallet: !superAdmin, super_admin_bypass: superAdmin,
+        } });
+      } catch (error) {
+        if (reservationId) await serviceFetch("rpc/ema_release_credits", {
+          method: "POST", body: JSON.stringify({ p_reservation_id: reservationId, p_reason: "gisoo_chat_failed" }),
+        }).catch(() => null);
+        const detail = error instanceof Error ? error.message : "GISOO_CHAT_FAILED";
+        console.error("EMA Gisoo chat failed", detail.slice(0, 220));
+        return reply({ error: { code: detail === "GISOO_USAGE_MISSING" ? detail : "GISOO_CHAT_FAILED",
+          message: "اجرای مدل چت گیسو ناموفق بود؛ اعتبار و تنظیمات کیف پول را بررسی کن." } }, 502);
+      }
+    }
+
     const requestedModelId = requestedProvider.startsWith("experiential_model:")
       ? requestedProvider.slice("experiential_model:".length) : "";
     if (!validProviderChoices.has(requestedProvider) &&

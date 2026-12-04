@@ -61,7 +61,7 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
             runCatching { api.videoModelCatalog() }
                 .onSuccess { allModels ->
                     models = if (freeOnly) allModels.filter { it.id.endsWith(":free") }
-                        else allModels.filter { it.id.startsWith("netarz:") }
+                        else allModels.filter { it.id.startsWith("gisoo:") }
                     if (selected == null && models.isNotEmpty()) {
                         selected = models.first()
                         seconds = selected?.seconds?.firstOrNull() ?: 4
@@ -71,7 +71,7 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
                     }
                     status = when {
                         models.isNotEmpty() && freeOnly -> "فقط مدل‌های رایگان قابل‌فراخوانی Experiential نمایش داده می‌شوند؛ با پایان سهمیه، ساخت متوقف می‌شود."
-                        models.isNotEmpty() -> "مدل‌های حرفه‌ای پولی NetArz؛ قیمت هر مدل پیش از شروع نمایش داده می‌شود."
+                        models.isNotEmpty() -> "مدل‌های حرفه‌ای پولی گیسو؛ قیمت هر مدل پیش از شروع نمایش داده می‌شود."
                         freeOnly -> "در حال حاضر هیچ مدل ویدیوساز رایگان و قابل‌فراخوانی در حساب Experiential پیدا نشد. هیچ مدل پولی جایگزین نمی‌شود."
                         else -> "مدل حرفه‌ای پولی NetArz در دسترس نیست؛ فهرست را دوباره بررسی کن."
                     }

@@ -883,6 +883,8 @@ fun NaeemApp(
     var showEmaSocial by remember { mutableStateOf(false) }
     var showLiveConversation by remember { mutableStateOf(false) }
     var showGisooStudio by remember { mutableStateOf(false) }
+    var showVoiceChanger by remember { mutableStateOf(false) }
+    var selectedVoiceChangerModel by remember { mutableStateOf("gisoo:eleven-multilingual-sts-v2") }
     var showWallet by remember { mutableStateOf(false) }
     var showSupport by remember { mutableStateOf(false) }
     var showAgent by remember { mutableStateOf(false) }
@@ -1442,14 +1444,14 @@ fun NaeemApp(
                         try {
                             val question = try {
                                 groqSpeechClient.transcribeViaGateway(
-                                    BuildConfig.CHAT_GATEWAY_URL, chatAccessTokenProvider(), recordedFile
+                                    BuildConfig.CHAT_GATEWAY_URL, chatAccessTokenProvider(), recordedFile, store.modelFor("audio_stt")
                                 ).trim()
                             } catch (first: Exception) {
                                 if (!first.message.orEmpty().contains("HTTP 401")) throw first
                                 val refreshedToken = chatAccessTokenRefreshProvider()
                                 check(refreshedToken.isNotBlank()) { "نشست ورود منقضی شده؛ دوباره وارد حساب شو." }
                                 groqSpeechClient.transcribeViaGateway(
-                                    BuildConfig.CHAT_GATEWAY_URL, refreshedToken, recordedFile
+                                    BuildConfig.CHAT_GATEWAY_URL, refreshedToken, recordedFile, store.modelFor("audio_stt")
                                 ).trim()
                             }
                             if (question.isBlank()) throw IllegalStateException("صدایی برای تبدیل به متن پیدا نشد.")
@@ -2521,7 +2523,62 @@ fun NaeemApp(
                         onVideo = { showGisooStudio = false; showProfessionalVideo = true },
                         onMusic = { showGisooStudio = false; musicCreationStart = true; showMusic = true },
                         onLive = { showGisooStudio = false; showLiveConversation = true },
-                        onWallet = { showGisooStudio = false; showWallet = true }
+                        onWallet = { showGisooStudio = false; showWallet = true },
+                        onUseChatModel = { selectedModelId ->
+                            model = selectedModelId
+                            selectedChatProvider = "gisoo"
+                            context.getSharedPreferences("ema_provider_preferences", Context.MODE_PRIVATE)
+                                .edit().putString("chat_provider", "gisoo").apply()
+                            showGisooStudio = false
+                            providerTestStatus = "مدل گیسو انتخاب شد: $selectedModelId · اجرای مدل پولی از کیف پول EMA محاسبه می‌شود."
+                        },
+                        onUseTtsModel = { selectedTtsModel ->
+                            store.saveModelFor("audio_tts", selectedTtsModel)
+                            showGisooStudio = false
+                            providerTestStatus = "مدل گفتار گیسو انتخاب شد: $selectedTtsModel"
+                        },
+                        onUseImageModel = { selectedImageModel ->
+                            imageModel = "gisoo:$selectedImageModel"
+                            store.saveImageModel(imageModel)
+                            showGisooStudio = false
+                            imageMode = true
+                            prompt = ""
+                            providerTestStatus = "مدل تصویر گیسو انتخاب شد: $selectedImageModel"
+                        },
+                        onUseSttModel = { selectedSttModel ->
+                            store.saveModelFor("audio_stt", "gisoo:$selectedSttModel")
+                            showGisooStudio = false
+                            providerTestStatus = "مدل تبدیل گفتار به متن گیسو انتخاب شد: $selectedSttModel"
+                        },
+                        onUseVoiceChangerModel = { selectedVoiceModel ->
+                            selectedVoiceChangerModel = "gisoo:$selectedVoiceModel"
+                            store.saveModelFor("audio_sts", selectedVoiceChangerModel)
+                            showGisooStudio = false
+                            showVoiceChanger = true
+                        },
+                        onUseAppModel = { selectedAppModel ->
+                            model = selectedAppModel
+                            selectedChatProvider = "gisoo"
+                            context.getSharedPreferences("ema_provider_preferences", Context.MODE_PRIVATE)
+                                .edit().putString("chat_provider", "gisoo").apply()
+                            prompt = "می‌خواهم با کمک تو و مدل $selectedAppModel یک اپلیکیشن بسازم. ابتدا نیازمندی‌ها را روشن کن، سپس معماری، رابط کاربری، کد کامل و مراحل ساخت نسخه قابل نصب را مرحله‌به‌مرحله آماده کن."
+                            imageMode = false
+                            showGisooStudio = false
+                        }
+                    )
+                }
+            }
+        }
+
+        if (showVoiceChanger) {
+            Dialog(onDismissRequest = { showVoiceChanger = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF080D17)) {
+                    GisooVoiceChangerScreen(
+                        gatewayUrl = BuildConfig.CHAT_GATEWAY_URL,
+                        accessToken = chatAccessToken,
+                        selectedModel = selectedVoiceChangerModel,
+                        isEnglish = isEnglish,
+                        onClose = { showVoiceChanger = false }
                     )
                 }
             }

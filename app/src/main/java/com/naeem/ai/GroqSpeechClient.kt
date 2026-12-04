@@ -19,7 +19,7 @@ class GroqSpeechClient {
         .writeTimeout(45, TimeUnit.SECONDS)
         .build()
 
-    suspend fun transcribeViaGateway(gatewayUrl: String, accessToken: String, audioFile: File): String =
+    suspend fun transcribeViaGateway(gatewayUrl: String, accessToken: String, audioFile: File, model: String = ""): String =
         withContext(Dispatchers.IO) {
             val root = gatewayUrl.trim().trimEnd('/')
             require(root.startsWith("https://", ignoreCase = true)) { "نشانی درگاه امن تشخیص گفتار تنظیم نشده است." }
@@ -30,6 +30,7 @@ class GroqSpeechClient {
             val body = MultipartBody.Builder()
                 .setType(MultipartBody.FORM)
                 .addFormDataPart("file", audioFile.name, audioFile.asRequestBody("audio/mp4".toMediaType()))
+                .apply { if (model.isNotBlank()) addFormDataPart("model", model.trim()) }
                 .build()
             val request = Request.Builder()
                 .url("$root/v1/audio/transcriptions")

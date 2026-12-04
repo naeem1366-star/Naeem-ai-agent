@@ -13,7 +13,7 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Paid media requests go through the authenticated EMA Edge Function.
- * NetArz credentials are never sent to or stored by the Android client.
+ * Gisoo credentials are never sent to or stored by the Android client.
  */
 class NetArzMediaGatewayClient(
     private val gatewayUrl: String,
@@ -56,7 +56,7 @@ class NetArzMediaGatewayClient(
     )
 
     suspend fun videoModelCatalog(): List<NetArzVideoModel> = withContext(Dispatchers.IO) {
-        http.newCall(request("/v1/media/models?type=video").get().build()).execute().use { response ->
+        http.newCall(request("/v1/gisoo/models?type=video").get().build()).execute().use { response ->
             val body = response.body?.string().orEmpty()
             if (!response.isSuccessful) throw IllegalStateException(errorMessage(response.code, body))
             val data = JSONObject(body).optJSONArray("data") ?: return@withContext emptyList()
@@ -68,7 +68,7 @@ class NetArzMediaGatewayClient(
                     (0 until array.length()).mapNotNull { array.optString(it).takeIf(String::isNotBlank) }
                 }.orEmpty()
                 NetArzVideoModel(
-                    id = id,
+                    id = "gisoo:" + id,
                     name = item.optString("name").ifBlank { id.substringAfterLast('/') },
                     description = item.optString("description"),
                     seconds = strings("seconds").mapNotNull { it.toIntOrNull() },
@@ -83,11 +83,11 @@ class NetArzMediaGatewayClient(
     }
 
     suspend fun musicModels(): List<String> = withContext(Dispatchers.IO) {
-        http.newCall(request("/v1/media/models?type=music").get().build()).execute().use { response ->
+        http.newCall(request("/v1/gisoo/models?type=music").get().build()).execute().use { response ->
             val body = response.body?.string().orEmpty()
             if (!response.isSuccessful) throw IllegalStateException(errorMessage(response.code, body))
             val data = JSONObject(body).optJSONArray("data") ?: return@withContext emptyList()
-            (0 until data.length()).mapNotNull { data.optJSONObject(it)?.optString("id")?.takeIf(String::isNotBlank) }.distinct()
+            (0 until data.length()).mapNotNull { data.optJSONObject(it)?.optString("id")?.takeIf(String::isNotBlank)?.let { id -> "gisoo:$id" } }.distinct()
         }
     }
 
