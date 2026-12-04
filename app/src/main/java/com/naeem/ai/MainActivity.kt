@@ -2529,6 +2529,11 @@ fun NaeemApp(
                                 .edit().putString("chat_provider", "gisoo").apply()
                             showGisooStudio = false
                             providerTestStatus = "مدل گیسو انتخاب شد: $selectedModelId · اجرای مدل پولی از کیف پول EMA محاسبه می‌شود."
+                        },
+                        onUseTtsModel = { selectedTtsModel ->
+                            store.saveModelFor("audio_tts", selectedTtsModel)
+                            showGisooStudio = false
+                            providerTestStatus = "مدل گفتار گیسو انتخاب شد: $selectedTtsModel"
                         }
                     )
                 }
