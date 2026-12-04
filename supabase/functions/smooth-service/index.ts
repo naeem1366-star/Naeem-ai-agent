@@ -2133,6 +2133,13 @@ Deno.serve(async (request: Request) => {
             perMinute > 0 ? perMinute * seconds / 60 : perRequest) * multiplier;
           if (!(estimateUsd > 0)) return reply({ error: { code: "GISOO_VIDEO_PRICE_MISSING", message: "قیمت مدل ویدیو از گیسو دریافت نشد؛ تولید متوقف شد." } }, 503);
           access = await getGisooMediaAccess("gisoo_video", gisooModel, estimateUsd);
+          const rejectVideoInput = async (code: string, message: string, status = 400) => {
+            if (access?.reservationId) await serviceFetch("rpc/ema_release_credits", {
+              method: "POST", body: JSON.stringify({ p_reservation_id: access.reservationId, p_reason: "gisoo_video_invalid_reference" }),
+            }).catch(() => null);
+            if (access) access.reservationId = null;
+            return reply({ error: { code, message } }, status);
+          };
           const payload: Record<string, unknown> = { model: gisooModel, prompt, seconds: String(seconds), size };
           const image = typeof body?.image === "string" ? body.image.trim() : "";
           const referenceImages = Array.isArray(body?.reference_images)
@@ -2150,23 +2157,23 @@ Deno.serve(async (request: Request) => {
             return reply({ error: { code: "REFERENCES_CONFLICT", message: "تصویر آغازین و فایل‌های مرجع Seedance را هم‌زمان نمی‌توان فرستاد؛ یکی از دو روش را انتخاب کن." } }, 400);
           }
           if (image) {
-            if (image.length > 8_000_000) return reply({ error: { code: "MEDIA_PAYLOAD_TOO_LARGE", message: "حجم تصویر آغازین بیش از حد مجاز است." } }, 413);
+            if (image.length > 8_000_000) return await rejectVideoInput("MEDIA_PAYLOAD_TOO_LARGE", "حجم تصویر آغازین بیش از حد مجاز است.", 413);
             payload.image = image.startsWith("data:image/") ? image : "data:image/jpeg;base64," + image;
           }
           if (referenceImages.length) {
-            if (referenceImages.some((value) => value.length > 22_000_000)) return reply({ error: { code: "REFERENCE_IMAGES_TOO_LARGE", message: "حجم یکی از تصاویر مرجع بیش از حد مجاز است." } }, 413);
+            if (referenceImages.some((value) => value.length > 22_000_000)) return await rejectVideoInput("REFERENCE_IMAGES_TOO_LARGE", "حجم یکی از تصاویر مرجع بیش از حد مجاز است.", 413);
             payload.reference_images = referenceImages.map((value) => value.startsWith("https://") || value.startsWith("data:image/") ? value : "data:image/jpeg;base64," + value);
           }
           if (referenceVideo) {
-            if (!referenceVideo.startsWith("https://") || referenceVideo.length > 4096) return reply({ error: { code: "REFERENCE_VIDEO_URL_INVALID", message: "ویدیوی مرجع باید یک نشانی HTTPS معتبر باشد." } }, 400);
+            if (!referenceVideo.startsWith("https://") || referenceVideo.length > 4096) return await rejectVideoInput("REFERENCE_VIDEO_URL_INVALID", "ویدیوی مرجع باید یک نشانی HTTPS معتبر باشد.", 400);
             payload.reference_video = referenceVideo;
           }
           if (referenceAudio.length) {
             if (referenceAudio.some((value) => !(value.startsWith("https://") || value.startsWith("data:audio/")) || value.length > 4096)) {
-              return reply({ error: { code: "REFERENCE_AUDIO_URL_INVALID", message: "فایل صوت مرجع باید نشانی HTTPS یا data URI معتبر داشته باشد." } }, 400);
+              return await rejectVideoInput("REFERENCE_AUDIO_URL_INVALID", "فایل صوت مرجع باید نشانی HTTPS یا data URI معتبر داشته باشد.", 400);
             }
             if (!referenceImages.length && !referenceVideo) {
-              return reply({ error: { code: "REFERENCE_AUDIO_ALONE", message: "برای استفاده از صدای مرجع، دست‌کم یک تصویر یا ویدیوی مرجع هم انتخاب کن." } }, 400);
+              return await rejectVideoInput("REFERENCE_AUDIO_ALONE", "برای استفاده از صدای مرجع، دست‌کم یک تصویر یا ویدیوی مرجع هم انتخاب کن.", 400);
             }
             payload.reference_audio = referenceAudio;
           }
