@@ -105,7 +105,8 @@ fun GisooStudioDashboard(
     onUseImageModel: (String) -> Unit = {},
     onUseSttModel: (String) -> Unit = {},
     onUseVoiceChangerModel: (String) -> Unit = {},
-    onUseAppModel: (String) -> Unit = {}
+    onUseAppModel: (String) -> Unit = {},
+    onUseVideoModel: (String) -> Unit = { onVideo() }
 ) {
     val scope = rememberCoroutineScope()
     val client = remember(gatewayUrl, accessToken) { GisooCatalogClient(gatewayUrl, accessToken) }
@@ -358,7 +359,7 @@ fun GisooStudioDashboard(
                                             Text(if (selectedType == "app") (if (isEnglish) "Use for app building" else "انتخاب برای ساخت اپلیکیشن") else (if (isEnglish) "Use for EMA chat" else "انتخاب برای گفت‌وگوی EMA"), fontWeight = FontWeight.Bold)
                                         }
                                         "image" -> Button(onClick = { onUseImageModel(activeModel.id) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8DE6C3), contentColor = Color(0xFF09221D))) { Text(if (isEnglish) "Open image studio with this model" else "باز کردن استودیوی تصویر با این مدل") }
-                                        "video" -> Button(onClick = onVideo, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8DE6C3), contentColor = Color(0xFF09221D))) { Text(if (isEnglish) "Open video studio" else "باز کردن استودیوی ویدئو") }
+                                        "video" -> Button(onClick = { onUseVideoModel(activeModel.id) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8DE6C3), contentColor = Color(0xFF09221D))) { Text(if (isEnglish) "Open video studio with this model" else "باز کردن استودیوی ویدئو با این مدل") }
                                         "music" -> Button(onClick = onMusic, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8DE6C3), contentColor = Color(0xFF09221D))) { Text(if (isEnglish) "Open music studio" else "باز کردن استودیوی موسیقی") }
                                         "audio_tts" -> Button(onClick = { onUseTtsModel(activeModel.id) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8DE6C3), contentColor = Color(0xFF09221D))) { Text(if (isEnglish) "Use this voice model" else "انتخاب مدل گفتار") }
                                         "audio_stt" -> Button(onClick = { onUseSttModel(activeModel.id) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8DE6C3), contentColor = Color(0xFF09221D))) { Text(if (isEnglish) "Use this transcription model" else "انتخاب مدل تبدیل گفتار به متن") }
