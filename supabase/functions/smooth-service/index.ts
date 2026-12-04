@@ -1020,8 +1020,6 @@ Deno.serve(async (request: Request) => {
     }
 
     if (request.method === "POST" && route === "/v1/audio/transcriptions") {
-      const groqKey = Deno.env.get("GROQ_API_KEY") || "";
-      if (!groqKey) return reply({ error: { code: "GROQ_STT_NOT_CONFIGURED", message: "سرویس تشخیص گفتار Groq روی سرور تنظیم نشده است." } }, 503);
       const declaredLength = Number(request.headers.get("content-length") || 0);
       if (declaredLength > 25 * 1024 * 1024) return reply({ error: { code: "AUDIO_TOO_LARGE", message: "حجم فایل صوتی بیش از ۲۵ مگابایت است." } }, 413);
       let form: FormData;
@@ -1031,6 +1029,65 @@ Deno.serve(async (request: Request) => {
       if (!(audio instanceof File) || audio.size < 1024 || audio.size > 24 * 1024 * 1024) {
         return reply({ error: { code: "INVALID_AUDIO_FILE", message: "فایل صوتی خالی یا بیش از حد بزرگ است." } }, 400);
       }
+      const requestedSttModel = String(form.get("model") || "").trim();
+      if (requestedSttModel.startsWith("gisoo:")) {
+        const gisooModel = requestedSttModel.substring("gisoo:".length);
+        let access: any = null;
+        try {
+          const catalog = await fetchGisooCatalog("audio_stt");
+          const item = (catalog.data || []).find((entry: any) => entry.id === gisooModel);
+          if (!item) return reply({ error: { code: "GISOO_STT_MODEL_NOT_ALLOWED", message: "مدل تبدیل گفتار به متن در فهرست مجاز کلید گیسو نیست." } }, 403);
+          const pricing = item.pricing || {};
+          const perMinute = Number(pricing.per_minute || pricing.per_minute_usd || pricing.usd_per_minute || 0);
+          const perSecond = Number(pricing.per_second || 0);
+          const perMillion = Number(pricing.input_per_million || pricing.output_per_million || 0);
+          const estimateUsd = perMinute > 0 ? perMinute : perSecond > 0 ? perSecond * 60 : perMillion > 0 ? perMillion * 500 / 1_000_000 : 0;
+          if (!(estimateUsd > 0)) return reply({ error: { code: "GISOO_STT_PRICE_MISSING", message: "قیمت مدل تشخیص گفتار از گیسو دریافت نشد؛ اجرا متوقف شد." } }, 503);
+          access = await getGisooMediaAccess("gisoo_stt", gisooModel, estimateUsd);
+          const upstreamForm = new FormData();
+          upstreamForm.set("file", audio, audio.name || "ema-voice.m4a");
+          upstreamForm.set("model", gisooModel);
+          upstreamForm.set("language", "fa");
+          upstreamForm.set("response_format", "json");
+          upstreamForm.set("temperature", "0");
+          upstreamForm.set("prompt", "گفتار فارسی محاوره‌ای ایران. نام ایما، EMA، ژورنال، دیجیتال DNA، سلامت، ورزش، سفر و امور مالی را دقیق بنویس.");
+          const upstream = await fetch(gisooBase + "/audio/transcriptions", {
+            method: "POST",
+            headers: { Authorization: "Bearer " + gisooKey, Accept: "application/json" },
+            body: upstreamForm, signal: AbortSignal.timeout(100000),
+          });
+          const raw = await upstream.text();
+          if (!upstream.ok) {
+            if (access.reservationId) await serviceFetch("rpc/ema_release_credits", {
+              method: "POST", body: JSON.stringify({ p_reservation_id: access.reservationId, p_reason: "gisoo_stt_http_" + upstream.status }),
+            }).catch(() => null);
+            access.reservationId = null;
+            return reply({ error: { code: "GISOO_STT_FAILED", message: "تبدیل گفتار به متن با گیسو ناموفق بود؛ مدل و اعتبار را بررسی کن.", upstream_status: upstream.status } }, upstream.status === 402 ? 402 : 502);
+          }
+          const result = JSON.parse(raw);
+          const transcript = String(result?.text || "").trim();
+          if (!transcript) return reply({ error: { code: "GISOO_STT_EMPTY_TRANSCRIPT", message: "گفتاری در فایل صوتی تشخیص داده نشد." } }, 422);
+          const reportedUsd = Number(result?.usd || result?.usage?.cost_usd || 0);
+          const actualUsd = reportedUsd > 0 ? reportedUsd : estimateUsd;
+          await settleGisooReservation(access, "gisoo_stt", gisooModel, actualUsd, 0, 0, { audio_bytes: audio.size });
+          console.log("EMA Persian speech transcribed", { provider: "Gisoo", model: gisooModel, user_id: userId, audio_bytes: audio.size });
+          return reply({ text: transcript, ema_provider: { name: "Gisoo", model: gisooModel },
+            ema_billing: { provider_cost_usd: actualUsd, charged_by_ema_wallet: !access.superAdmin } });
+        } catch (error) {
+          if (access?.reservationId) await serviceFetch("rpc/ema_release_credits", {
+            method: "POST", body: JSON.stringify({ p_reservation_id: access.reservationId, p_reason: "gisoo_stt_failed" }),
+          }).catch(() => null);
+          const code = error instanceof Error ? error.message : "GISOO_STT_FAILED";
+          const status = code === "PAID_ACCESS_REQUIRED" || code === "INSUFFICIENT_AI_CREDIT" ? 402 :
+            code === "ACCOUNT_NOT_ACTIVE" ? 403 : 503;
+          return reply({ error: { code, message: code === "PAID_ACCESS_REQUIRED" ? "برای تبدیل گفتار با مدل گیسو ابتدا کیف پول EMA را شارژ کن." :
+            code === "INSUFFICIENT_AI_CREDIT" ? "اعتبار کیف پول برای تبدیل گفتار کافی نیست." :
+            "تبدیل گفتار با گیسو ناموفق بود؛ قیمت و دسترسی مدل را بررسی کن." } }, status);
+        }
+      }
+
+      const groqKey = Deno.env.get("GROQ_API_KEY") || "";
+      if (!groqKey) return reply({ error: { code: "GROQ_STT_NOT_CONFIGURED", message: "سرویس تشخیص گفتار Groq روی سرور تنظیم نشده است." } }, 503);
       const upstreamForm = new FormData();
       upstreamForm.set("file", audio, audio.name || "ema-voice.m4a");
       upstreamForm.set("model", "whisper-large-v3");
