@@ -3,6 +3,7 @@ package com.naeem.ai
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.util.Base64
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -58,6 +59,16 @@ private suspend fun encodeVideoStartFrame(context: android.content.Context, uri:
     if (resized !== bitmap) bitmap.recycle()
     resized.recycle()
     Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP)
+}
+
+private fun referenceMediaDurationMs(context: android.content.Context, uri: Uri): Long {
+    val retriever = MediaMetadataRetriever()
+    return try {
+        retriever.setDataSource(context, uri)
+        retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+    } finally {
+        runCatching { retriever.release() }
+    }
 }
 
 @Composable
@@ -138,6 +149,8 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
             scope.launch {
                 videoUploading = true
                 runCatching {
+                    val duration = withContext(Dispatchers.IO) { referenceMediaDurationMs(context, uri) }
+                    require(duration in 2_000L..15_000L) { "مدت ویدیوی مرجع Seedance باید بین ۲ تا ۱۵ ثانیه باشد." }
                     val bytes = withContext(Dispatchers.IO) {
                         context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
                             ?: throw IllegalStateException("خواندن فایل ویدیوی مرجع ناموفق بود.")
@@ -180,6 +193,8 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
                     require(mime == "audio/mpeg" || mime == "audio/mp3" || mime == "audio/wav" || mime == "audio/x-wav") {
                         "فایل صوت مرجع باید MP3 یا WAV باشد."
                     }
+                    val duration = withContext(Dispatchers.IO) { referenceMediaDurationMs(context, uri) }
+                    require(duration in 2_000L..15_000L) { "مدت هر فایل صوت مرجع باید بین ۲ تا ۱۵ ثانیه باشد." }
                     val bytes = withContext(Dispatchers.IO) {
                         context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
                             ?: throw IllegalStateException("خواندن فایل صوت مرجع ناموفق بود.")
