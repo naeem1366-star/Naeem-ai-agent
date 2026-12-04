@@ -473,6 +473,16 @@ Deno.serve(async (request: Request) => {
     }
 
     if (route === "/v1/live/token" && request.method === "POST") {
+      // Gisoo Realtime is paid. Keep it fail-closed until a per-minute tariff
+      // and the EMA wallet reservation/settlement flow are configured together.
+      const livePricePerMinute = Number(Deno.env.get("EMA_LIVE_PRICE_PER_MINUTE_TOMAN") || 0);
+      const liveWalletBillingReady = Deno.env.get("EMA_LIVE_WALLET_BILLING_READY") === "true";
+      if (!Number.isFinite(livePricePerMinute) || livePricePerMinute <= 0 || !liveWalletBillingReady) {
+        return reply({ error: {
+          code: "LIVE_PRICE_NOT_CONFIGURED",
+          message: "گفت‌وگوی زندهٔ گیسو سرویس پولی است. برای جلوگیری از هزینهٔ ناخواسته، تا زمان تعیین تعرفهٔ هر دقیقه و فعال‌شدن رزرو اعتبار کیف پول، این قابلیت فعال نمی‌شود."
+        } }, 503);
+      }
       // This endpoint reports quota only. The actual one-session claim happens
       // atomically when the authenticated WebSocket is opened.
       const gisooKey = aiProviderConfigs().find((provider) => provider.name === "NetArz")?.key || "";
@@ -491,6 +501,16 @@ Deno.serve(async (request: Request) => {
     }
 
     if (route === "/v1/live/socket" && request.method === "GET") {
+      // Repeat the billing gate at the socket boundary; clients cannot bypass
+      // the token/preflight route and open a paid upstream connection directly.
+      const livePricePerMinute = Number(Deno.env.get("EMA_LIVE_PRICE_PER_MINUTE_TOMAN") || 0);
+      const liveWalletBillingReady = Deno.env.get("EMA_LIVE_WALLET_BILLING_READY") === "true";
+      if (!Number.isFinite(livePricePerMinute) || livePricePerMinute <= 0 || !liveWalletBillingReady) {
+        return reply({ error: {
+          code: "LIVE_PRICE_NOT_CONFIGURED",
+          message: "گفت‌وگوی زندهٔ گیسو سرویس پولی است. برای جلوگیری از هزینهٔ ناخواسته، تا زمان تعیین تعرفهٔ هر دقیقه و فعال‌شدن رزرو اعتبار کیف پول، این قابلیت فعال نمی‌شود."
+        } }, 503);
+      }
       if ((request.headers.get("upgrade") || "").toLowerCase() !== "websocket") {
         return reply({ error: { code: "LIVE_WEBSOCKET_REQUIRED", message: "برای مکالمه زنده باید اتصال WebSocket برقرار شود." } }, 426);
       }
