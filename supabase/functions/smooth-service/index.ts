@@ -1015,6 +1015,76 @@ Deno.serve(async (request: Request) => {
       return reply({ text: transcript, ema_provider: { name: "Groq", model: "whisper-large-v3" } });
     }
 
+    if (request.method === "POST" && route === "/v1/audio/voice-change") {
+      const declaredLength = Number(request.headers.get("content-length") || 0);
+      if (declaredLength > 25 * 1024 * 1024) return reply({ error: { code: "AUDIO_TOO_LARGE", message: "حجم فایل صوتی بیش از ۲۵ مگابایت است." } }, 413);
+      let form: FormData;
+      try { form = await request.formData(); }
+      catch { return reply({ error: { code: "INVALID_AUDIO_FORM", message: "فایل صوتی معتبر دریافت نشد." } }, 400); }
+      const audio = form.get("file");
+      if (!(audio instanceof File) || audio.size < 1024 || audio.size > 24 * 1024 * 1024) {
+        return reply({ error: { code: "INVALID_AUDIO_FILE", message: "فایل صوتی خالی یا بیش از حد بزرگ است." } }, 400);
+      }
+      const requestedModel = String(form.get("model") || "").trim();
+      if (!requestedModel.startsWith("gisoo:")) {
+        return reply({ error: { code: "GISOO_VOICE_MODEL_REQUIRED", message: "برای تغییر صدا یک مدل گیسو را از کتابخانه انتخاب کن." } }, 403);
+      }
+      const model = requestedModel.substring("gisoo:".length);
+      let access: any = null;
+      try {
+        const catalog = await fetchGisooCatalog("audio_sts");
+        const item = (catalog.data || []).find((entry: any) => entry.id === model);
+        if (!item) return reply({ error: { code: "GISOO_VOICE_MODEL_NOT_ALLOWED", message: "مدل تغییر صدا در فهرست مجاز کلید گیسو نیست." } }, 403);
+        const pricing = item.pricing || {};
+        const minutes = Math.max(1, Math.ceil(audio.size / 480000));
+        const perMinute = Number(pricing.per_minute || pricing.per_minute_usd || pricing.usd_per_minute || 0);
+        const perSecond = Number(pricing.per_second || 0);
+        const perMillion = Number(pricing.input_per_million || pricing.output_per_million || 0);
+        const estimateUsd = perMinute > 0 ? perMinute * minutes :
+          perSecond > 0 ? perSecond * minutes * 60 : perMillion > 0 ? perMillion * 500 * minutes / 1_000_000 : 0;
+        if (!(estimateUsd > 0)) return reply({ error: { code: "GISOO_VOICE_PRICE_MISSING", message: "قیمت مدل تغییر صدا از گیسو دریافت نشد؛ اجرا متوقف شد." } }, 503);
+        access = await getGisooMediaAccess("gisoo_voice_change", model, estimateUsd);
+        const upstreamForm = new FormData();
+        upstreamForm.set("file", audio, audio.name || "ema-voice-input.mp3");
+        upstreamForm.set("model", model);
+        upstreamForm.set("voice", String(form.get("voice") || "george"));
+        upstreamForm.set("remove_background_noise", String(form.get("remove_background_noise") || "false"));
+        const upstream = await fetch(gisooBase + "/audio/voice-change", {
+          method: "POST",
+          headers: { Authorization: "Bearer " + gisooKey, Accept: "audio/mpeg, application/octet-stream, application/json" },
+          body: upstreamForm, signal: AbortSignal.timeout(180000),
+        });
+        if (!upstream.ok) {
+          const detail = await upstream.text();
+          if (access.reservationId) await serviceFetch("rpc/ema_release_credits", {
+            method: "POST", body: JSON.stringify({ p_reservation_id: access.reservationId, p_reason: "gisoo_voice_change_http_" + upstream.status }),
+          }).catch(() => null);
+          access.reservationId = null;
+          return reply({ error: { code: "GISOO_VOICE_CHANGE_FAILED", message: "تبدیل صدا با گیسو ناموفق بود؛ مدل و اعتبار را بررسی کن.", upstream_status: upstream.status } }, upstream.status === 402 ? 402 : 502);
+        }
+        const audioBytes = await upstream.arrayBuffer();
+        if (!audioBytes.byteLength) throw new Error("GISOO_VOICE_CHANGE_EMPTY");
+        const reportedUsd = Number(upstream.headers.get("x-gisoo-cost-usd") || upstream.headers.get("x-request-cost-usd") || 0);
+        const actualUsd = reportedUsd > 0 ? reportedUsd : estimateUsd;
+        await settleGisooReservation(access, "gisoo_voice_change", model, actualUsd, 0, 0,
+          { voice: String(form.get("voice") || "george"), audio_bytes: audio.size });
+        return new Response(audioBytes, {
+          status: 200,
+          headers: { ...corsHeaders, "Content-Type": upstream.headers.get("content-type") || "audio/mpeg", "Cache-Control": "no-store" },
+        });
+      } catch (error) {
+        if (access?.reservationId) await serviceFetch("rpc/ema_release_credits", {
+          method: "POST", body: JSON.stringify({ p_reservation_id: access.reservationId, p_reason: "gisoo_voice_change_failed" }),
+        }).catch(() => null);
+        const code = error instanceof Error ? error.message : "GISOO_VOICE_CHANGE_FAILED";
+        const status = code === "PAID_ACCESS_REQUIRED" || code === "INSUFFICIENT_AI_CREDIT" ? 402 :
+          code === "ACCOUNT_NOT_ACTIVE" ? 403 : 503;
+        return reply({ error: { code, message: code === "PAID_ACCESS_REQUIRED" ? "برای تغییر صدا ابتدا کیف پول EMA را شارژ کن." :
+          code === "INSUFFICIENT_AI_CREDIT" ? "اعتبار کیف پول برای تغییر صدا کافی نیست." :
+          "تبدیل صدا با گیسو ناموفق بود؛ قیمت و دسترسی مدل را بررسی کن." } }, status);
+      }
+    }
+
     if (request.method === "POST" && route === "/v1/audio/speech") {
       const body = await jsonBody(request);
       const input = String(body?.input || "").trim();
