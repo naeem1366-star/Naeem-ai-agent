@@ -174,7 +174,8 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
         if (uris.isNotEmpty()) scope.launch {
             val chosen = uris.take(3)
             runCatching {
-                chosen.map { uri ->
+                val uploaded = mutableListOf<String>()
+                for (uri in chosen) {
                     val name = uri.lastPathSegment?.substringAfterLast('/') ?: "reference-image.jpg"
                     val detectedMime = context.contentResolver.getType(uri)?.lowercase().orEmpty()
                     val mime = when {
@@ -187,8 +188,9 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
                         context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
                             ?: throw IllegalStateException("خواندن تصویر مرجع ناموفق بود.")
                     }
-                    api.uploadReferenceMedia(name, mime, bytes)
+                    uploaded += api.uploadReferenceMedia(name, mime, bytes)
                 }
+                uploaded
             }.onSuccess { referenceImageUris = chosen; referenceImagesData = it; error = "" }
                 .onFailure { referenceImageUris = emptyList(); referenceImagesData = emptyList(); error = it.message ?: "بارگذاری تصاویر مرجع ناموفق بود." }
         }
@@ -197,7 +199,8 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
         if (uris.isNotEmpty()) scope.launch {
             val chosen = uris.take(3)
             runCatching {
-                chosen.map { uri ->
+                val uploaded = mutableListOf<String>()
+                for (uri in chosen) {
                     val name = uri.lastPathSegment?.substringAfterLast('/') ?: "reference-audio.mp3"
                     val detectedMime = context.contentResolver.getType(uri)?.lowercase().orEmpty()
                     val mime = when {
@@ -212,8 +215,9 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
                             ?: throw IllegalStateException("خواندن فایل صوت مرجع ناموفق بود.")
                     }
                     val normalizedMime = if (mime.contains("wav")) "audio/wav" else "audio/mpeg"
-                    api.uploadReferenceMedia(name, normalizedMime, bytes)
+                    uploaded += api.uploadReferenceMedia(name, normalizedMime, bytes)
                 }
+                uploaded
             }.onSuccess { referenceAudioUris = chosen; referenceAudioData = it; error = "" }
                 .onFailure { referenceAudioUris = emptyList(); referenceAudioData = emptyList(); error = it.message ?: "بارگذاری فایل‌های صوت مرجع ناموفق بود." }
         }
