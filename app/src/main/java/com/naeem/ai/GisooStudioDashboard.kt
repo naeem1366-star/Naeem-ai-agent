@@ -85,7 +85,8 @@ fun GisooStudioDashboard(
     onLive: () -> Unit,
     onWallet: () -> Unit,
     onUseChatModel: (String) -> Unit = {},
-    onUseTtsModel: (String) -> Unit = {}
+    onUseTtsModel: (String) -> Unit = {},
+    onUseImageModel: (String) -> Unit = {}
 ) {
     val scope = rememberCoroutineScope()
     val client = remember(gatewayUrl, accessToken) { GisooCatalogClient(gatewayUrl, accessToken) }
@@ -235,6 +236,17 @@ fun GisooStudioDashboard(
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8DE6C3), contentColor = Color(0xFF09221D))
                     ) {
                         Text(if (isEnglish) "Use this voice model" else "انتخاب این مدل برای تبدیل متن به صدا", fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+            if (selectedType == "image" && selectedModel.isNotBlank()) {
+                item {
+                    Button(
+                        onClick = { onUseImageModel(selectedModel) },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8DE6C3), contentColor = Color(0xFF09221D))
+                    ) {
+                        Text(if (isEnglish) "Use this image model" else "انتخاب این مدل برای ساخت تصویر", fontWeight = FontWeight.Bold)
                     }
                 }
             }
