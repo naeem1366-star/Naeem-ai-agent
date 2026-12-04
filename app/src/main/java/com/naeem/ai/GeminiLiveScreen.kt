@@ -70,14 +70,8 @@ private class GeminiLiveClient(private val context: Context) {
     @Volatile private var recording = false
     @Volatile private var ready = false
 
-    suspend fun requestGrant(gateway: String, accessToken: String): GeminiLiveGrant {
-        return try {
-            requestGeminiGrant(gateway, accessToken)
-        } catch (geminiError: Exception) {
-            val reason = geminiError.message ?: "Gemini Live unavailable"
-            requestGisooGrant(gateway, accessToken, reason)
-        }
-    }
+    suspend fun requestGrant(gateway: String, accessToken: String): GeminiLiveGrant =
+        requestGisooGrant(gateway, accessToken)
 
     private suspend fun requestGeminiGrant(gateway: String, accessToken: String): GeminiLiveGrant = withContext(Dispatchers.IO) {
         val request = Request.Builder()
@@ -387,7 +381,7 @@ fun GeminiLiveScreen(
     var secondsLeft by remember { mutableIntStateOf(0) }
     var remainingSessions by remember { mutableIntStateOf(2) }
     var unlimitedAccess by remember { mutableStateOf(false) }
-    var activeProvider by remember { mutableStateOf("gemini") }
+    var activeProvider by remember { mutableStateOf("gisoo") }
     var transcript by remember { mutableStateOf("") }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) startLiveSession(context, client, scope, gatewayUrl, accessTokenProvider,
@@ -437,16 +431,14 @@ fun GeminiLiveScreen(
         Spacer(Modifier.height(22.dp))
         Surface(color = Color(0x332D6558), shape = RoundedCornerShape(18.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x4457D6A8))) {
             Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                Text(if (unlimitedAccess) "دسترسی مدیر کل" else if (activeProvider == "gemini") "اتصال مستقیم Gemini Live" else "مسیر جایگزین گیسو", color = Color.White, fontWeight = FontWeight.SemiBold)
+                Text(if (unlimitedAccess) "دسترسی مدیر کل" else "اتصال مستقیم گیسو لایو", color = Color.White, fontWeight = FontWeight.SemiBold)
                 Text(
                     if (unlimitedAccess) "دسترسی نامحدود · بدون کسر اعتبار کیف پول EMA"
-                    else if (activeProvider == "gemini") "مسیر اولویت‌دار گوگل · محدودیت تابع سهمیه حساب Gemini"
                     else "حداکثر ۱۰ دقیقه در روز · دو نوبت ۵ دقیقه‌ای",
                     color = Color(0xFFB7C9C8), style = MaterialTheme.typography.bodySmall
                 )
                 Text(
                     if (unlimitedAccess) "مخصوص حساب Super Admin"
-                    else if (activeProvider == "gemini") "اگر Gemini وصل نشود، گیسو امتحان می‌شود."
                     else "نوبت باقی‌مانده امروز: $remainingSessions",
                     color = Color(0xFFB6FFE1), style = MaterialTheme.typography.labelMedium
                 )
@@ -509,7 +501,7 @@ private fun startLiveSession(
     scope.launch {
         setError("")
         setConnecting(true)
-        setStatus("در حال دریافت دسترسی امن Gemini Live…")
+        setStatus("در حال دریافت دسترسی امن گیسو لایو…")
         try {
             val token = accessTokenProvider()
             check(token.isNotBlank()) { "برای مکالمه زنده ابتدا وارد حساب EMA شو." }
@@ -518,55 +510,28 @@ private fun startLiveSession(
             setRemaining(grant.sessionsRemainingToday)
             setUnlimited(grant.unlimited)
             setProvider(grant.provider)
-            if (grant.provider == "gemini") setStatus("اولویت اتصال: Gemini Live مستقیم")
-            else setStatus("Gemini در دسترس نبود؛ مسیر جایگزین گیسو فعال شد. " + grant.fallbackReason.take(140))
-            var fallbackAttempted = false
-            fun connectWithGrant(activeGrant: GeminiLiveGrant) {
-                client.connect(gatewayUrl, token, activeGrant,
-                    onStatus = { setStatus(it) },
-                    onReady = {
-                        setConnecting(false)
-                        setRunning(true)
-                        setStatus(if (activeGrant.provider == "gemini") "متصل به Gemini Live؛ صحبت کن" else "متصل به گیسو؛ صحبت کن")
-                    },
-                    onTranscript = { spoken, isUser -> setTranscript((if (isUser) "تو: " else "EMA: ") + spoken) },
-                    onError = { message ->
-                        if (activeGrant.provider == "gemini") {
-                            if (!fallbackAttempted) {
-                                fallbackAttempted = true
-                                scope.launch {
-                                    setConnecting(true)
-                                    setRunning(false)
-                                    setStatus("اتصال Gemini برقرار نشد؛ در حال امتحان مسیر جایگزین گیسو…")
-                                    try {
-                                        val fallback = client.requestGisooGrant(gatewayUrl, token, message)
-                                        setSeconds(fallback.sessionLimitSeconds)
-                                        setRemaining(fallback.sessionsRemainingToday)
-                                        setUnlimited(fallback.unlimited)
-                                        setProvider(fallback.provider)
-                                        connectWithGrant(fallback)
-                                    } catch (fallbackError: Exception) {
-                                        setConnecting(false)
-                                        setRunning(false)
-                                        setError("Gemini Live: $message\nمسیر جایگزین گیسو: " + (fallbackError.message ?: "در دسترس نیست"))
-                                    }
-                                }
-                            }
-                        } else {
-                            setError(message)
-                            setConnecting(false)
-                            setRunning(false)
-                        }
-                    },
-                    onFinished = {
-                        if (activeGrant.provider != "gemini" || !fallbackAttempted) {
-                            setRunning(false)
-                            setConnecting(false)
-                        }
-                    }
-                )
-            }
-            connectWithGrant(grant)
+            setStatus("در حال اتصال مستقیم به گیسو Realtime…")
+            client.connect(gatewayUrl, token, grant,
+                onStatus = { setStatus(it) },
+                onReady = {
+                    setConnecting(false)
+                    setRunning(true)
+                    setStatus("به گیسو لایو وصل شدی؛ صحبت کن")
+                },
+                onTranscript = { spoken, isUser ->
+                    setTranscript((if (isUser) "تو: " else "EMA: ") + spoken)
+                },
+                onError = { message ->
+                    setError(message)
+                    setConnecting(false)
+                    setRunning(false)
+                },
+                onFinished = {
+                    setRunning(false)
+                    setConnecting(false)
+                }
+            )
+
         } catch (e: Exception) {
             setConnecting(false)
             setRunning(false)
