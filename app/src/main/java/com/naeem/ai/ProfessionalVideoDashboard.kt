@@ -61,6 +61,7 @@ private suspend fun encodeVideoStartFrame(context: android.content.Context, uri:
     Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP)
 }
 
+// Reference-media controls are enabled only for the selected model's documented capabilities.
 private fun referenceMediaDurationMs(context: android.content.Context, uri: Uri): Long {
     val retriever = MediaMetadataRetriever()
     return try {
