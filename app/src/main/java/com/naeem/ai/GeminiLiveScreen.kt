@@ -51,7 +51,8 @@ import kotlin.math.max
 private data class GeminiLiveGrant(
     val model: String,
     val sessionLimitSeconds: Int,
-    val sessionsRemainingToday: Int
+    val sessionsRemainingToday: Int,
+    val unlimited: Boolean
 )
 
 private class GeminiLiveClient(private val context: Context) {
@@ -80,8 +81,9 @@ private class GeminiLiveClient(private val context: Context) {
             val json = JSONObject(raw)
             GeminiLiveGrant(
                 model = json.optString("model", "gemini-3.8-live"),
-                sessionLimitSeconds = json.optInt("session_limit_seconds", 300).coerceIn(30, 300),
-                sessionsRemainingToday = json.optInt("sessions_remaining_today", 0).coerceIn(0, 2)
+                sessionLimitSeconds = json.optInt("session_limit_seconds", 300).coerceIn(30, 86400),
+                sessionsRemainingToday = json.optInt("sessions_remaining_today", 0).coerceIn(0, 999),
+                unlimited = json.optBoolean("unlimited", false)
             )
         }
     }
@@ -283,17 +285,18 @@ fun GeminiLiveScreen(
     var error by remember { mutableStateOf("") }
     var secondsLeft by remember { mutableIntStateOf(0) }
     var remainingSessions by remember { mutableIntStateOf(2) }
+    var unlimitedAccess by remember { mutableStateOf(false) }
     var transcript by remember { mutableStateOf("") }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) startLiveSession(context, client, scope, gatewayUrl, accessTokenProvider,
             { connecting = it }, { running = it }, { status = it }, { error = it },
-            { secondsLeft = it }, { remainingSessions = it }, { transcript = it })
+            { secondsLeft = it }, { remainingSessions = it }, { transcript = it }, { unlimitedAccess = it })
         else error = "برای مکالمه زنده باید اجازه استفاده از میکروفون را بدهی."
     }
     DisposableEffect(Unit) { onDispose { client.stop() } }
-    LaunchedEffect(running) {
-        while (running && secondsLeft > 0) { delay(1000); secondsLeft-- }
-        if (running && secondsLeft <= 0) {
+    LaunchedEffect(running, unlimitedAccess) {
+        while (running && !unlimitedAccess && secondsLeft > 0) { delay(1000); secondsLeft-- }
+        if (running && !unlimitedAccess && secondsLeft <= 0) {
             client.stop()
             running = false
             status = "زمان این نوبت تمام شد."
@@ -332,9 +335,17 @@ fun GeminiLiveScreen(
         Spacer(Modifier.height(22.dp))
         Surface(color = Color(0x332D6558), shape = RoundedCornerShape(18.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x4457D6A8))) {
             Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                Text("سهمیه روزانه", color = Color.White, fontWeight = FontWeight.SemiBold)
-                Text("حداکثر ۱۰ دقیقه در روز · دو نوبت ۵ دقیقه‌ای", color = Color(0xFFB7C9C8), style = MaterialTheme.typography.bodySmall)
-                Text("نوبت باقی‌مانده امروز: $remainingSessions", color = Color(0xFFB6FFE1), style = MaterialTheme.typography.labelMedium)
+                Text(if (unlimitedAccess) "دسترسی مدیر کل" else "سهمیه روزانه", color = Color.White, fontWeight = FontWeight.SemiBold)
+                Text(
+                    if (unlimitedAccess) "دسترسی نامحدود · بدون کسر اعتبار کیف پول EMA"
+                    else "حداکثر ۱۰ دقیقه در روز · دو نوبت ۵ دقیقه‌ای",
+                    color = Color(0xFFB7C9C8), style = MaterialTheme.typography.bodySmall
+                )
+                Text(
+                    if (unlimitedAccess) "مخصوص حساب Super Admin"
+                    else "نوبت باقی‌مانده امروز: $remainingSessions",
+                    color = Color(0xFFB6FFE1), style = MaterialTheme.typography.labelMedium
+                )
             }
         }
         Spacer(Modifier.height(18.dp))
@@ -387,7 +398,8 @@ private fun startLiveSession(
     setError: (String) -> Unit,
     setSeconds: (Int) -> Unit,
     setRemaining: (Int) -> Unit,
-    setTranscript: (String) -> Unit
+    setTranscript: (String) -> Unit,
+    setUnlimited: (Boolean) -> Unit
 ) {
     scope.launch {
         setError("")
@@ -399,6 +411,7 @@ private fun startLiveSession(
             val grant = client.requestGrant(gatewayUrl, token)
             setSeconds(grant.sessionLimitSeconds)
             setRemaining(grant.sessionsRemainingToday)
+            setUnlimited(grant.unlimited)
             client.connect(gatewayUrl, token, grant.model,
                 onStatus = { setStatus(it) },
                 onReady = {
