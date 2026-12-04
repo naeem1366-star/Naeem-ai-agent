@@ -69,7 +69,8 @@ class ChatClient {
         model: String,
         prompt: String,
         imageBase64: String? = null,
-        history: List<Pair<Boolean, String>> = emptyList()
+        history: List<Pair<Boolean, String>> = emptyList(),
+        providerId: String = "auto"
     ): String = withContext(Dispatchers.IO) {
         lastProviderLabel = ""
         val root = gatewayUrl.trim().trimEnd('/')
@@ -102,6 +103,7 @@ class ChatClient {
         conversation.put(JSONObject().put("role", "user").put("content", userContent))
         val payload = JSONObject()
             .put("model", "default")
+            .put("provider", providerId)
             .put("app_version", BuildConfig.VERSION_NAME)
             .put("messages", conversation)
             .put("max_tokens", 3000)
