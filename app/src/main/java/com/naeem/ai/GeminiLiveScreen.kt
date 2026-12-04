@@ -434,13 +434,11 @@ fun GeminiLiveScreen(
                 Text(if (unlimitedAccess) "دسترسی مدیر کل" else "اتصال مستقیم گیسو لایو", color = Color.White, fontWeight = FontWeight.SemiBold)
                 Text(
                     if (unlimitedAccess) "دسترسی نامحدود · بدون کسر اعتبار کیف پول EMA"
-                    else "ارائه‌دهندهٔ مکالمه زنده: گیسو"
                     else "حداکثر ۱۰ دقیقه در روز · دو نوبت ۵ دقیقه‌ای",
                     color = Color(0xFFB7C9C8), style = MaterialTheme.typography.bodySmall
                 )
                 Text(
                     if (unlimitedAccess) "مخصوص حساب Super Admin"
-                    else "اتصال مستقیم به سرویس Realtime گیسو"
                     else "نوبت باقی‌مانده امروز: $remainingSessions",
                     color = Color(0xFFB6FFE1), style = MaterialTheme.typography.labelMedium
                 )
