@@ -328,7 +328,7 @@ fun GeminiLiveScreen(
             color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(8.dp))
         Text(status, color = Color(0xFFB7C9C8), style = MaterialTheme.typography.bodyMedium)
-        if (running) {
+        if (running && !unlimitedAccess) {
             Spacer(Modifier.height(12.dp))
             Text("%02d:%02d".format(secondsLeft / 60, secondsLeft % 60), color = Color(0xFFB6FFE1), fontSize = 30.sp, fontWeight = FontWeight.Light)
         }
@@ -369,7 +369,7 @@ fun GeminiLiveScreen(
                 } else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
                     startLiveSession(context, client, scope, gatewayUrl, accessTokenProvider,
                         { connecting = it }, { running = it }, { status = it }, { error = it },
-                        { secondsLeft = it }, { remainingSessions = it }, { transcript = it })
+                        { secondsLeft = it }, { remainingSessions = it }, { transcript = it }, { unlimitedAccess = it })
                 } else permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
             },
             enabled = !connecting || running,
