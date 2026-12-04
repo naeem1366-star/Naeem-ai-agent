@@ -2544,7 +2544,7 @@ fun NaeemApp(
                             providerTestStatus = "مدل تصویر گیسو انتخاب شد: $selectedImageModel"
                         },
                         onUseSttModel = { selectedSttModel ->
-                            store.saveModelFor("audio_stt", selectedSttModel)
+                            store.saveModelFor("audio_stt", "gisoo:$selectedSttModel")
                             showGisooStudio = false
                             providerTestStatus = "مدل تبدیل گفتار به متن گیسو انتخاب شد: $selectedSttModel"
                         }
