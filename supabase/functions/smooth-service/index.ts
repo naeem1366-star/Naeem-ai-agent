@@ -1296,6 +1296,76 @@ Deno.serve(async (request: Request) => {
 
     }
 
+    async function getGisooMediaAccess(feature: string, model: string, estimateUsd: number) {
+      const profiles = await serviceFetch("ema_profiles?select=status&user_id=eq." + userId + "&limit=1");
+      if (!Array.isArray(profiles) || profiles.length === 0 || profiles[0].status !== "active") {
+        throw new Error("ACCOUNT_NOT_ACTIVE");
+      }
+      const superAdmin = await isSuperAdmin();
+      const [wallets, settings] = await Promise.all([
+        serviceFetch("ema_credit_wallets?select=balance_credits&user_id=eq." + userId + "&limit=1"),
+        serviceFetch("ema_billing_settings?select=ai_billing_enabled,usd_to_toman,markup_bps,credits_per_toman&singleton=eq.true&limit=1"),
+      ]);
+      const walletBalance = Number(wallets?.[0]?.balance_credits || 0);
+      const billing = settings?.[0] || {};
+      const rate = Number(billing.usd_to_toman || 0);
+      const markup = Math.max(0, Number(billing.markup_bps || 0));
+      const creditsPerToman = Number(billing.credits_per_toman || 0);
+      const billingReady = billing.ai_billing_enabled === true && rate > 0 && creditsPerToman > 0;
+      if (!superAdmin && walletBalance <= 0) throw new Error("PAID_ACCESS_REQUIRED");
+      if (!superAdmin && !billingReady) throw new Error("AI_BILLING_NOT_ENABLED");
+      if (!(estimateUsd > 0) || !Number.isFinite(estimateUsd)) throw new Error("GISOO_MODEL_PRICE_MISSING");
+      let reservationId: string | null = null;
+      let reserveCredits = 0;
+      if (!superAdmin) {
+        const reserveToman = Math.max(1, Math.ceil(estimateUsd * rate * (1 + markup / 10000)));
+        reserveCredits = Math.max(1, Math.ceil(reserveToman * creditsPerToman));
+        if (walletBalance < reserveCredits) throw new Error("INSUFFICIENT_AI_CREDIT");
+        const reserved = await serviceFetch("rpc/ema_reserve_credits", {
+          method: "POST",
+          body: JSON.stringify({ p_user_id: userId, p_amount_credits: reserveCredits,
+            p_reference: crypto.randomUUID(), p_feature: feature, p_model: model }),
+        });
+        if (!reserved?.ok || !reserved?.reservation_id) throw new Error("INSUFFICIENT_AI_CREDIT");
+        reservationId = String(reserved.reservation_id);
+      }
+      return { superAdmin, rate, markup, creditsPerToman, reservationId, reserveCredits };
+    }
+
+    async function settleGisooReservation(
+      access: any, feature: string, model: string, actualUsd: number,
+      inputTokens = 0, outputTokens = 0, metadata: Record<string, unknown> = {},
+    ) {
+      const safeUsd = Math.max(0, Number.isFinite(actualUsd) ? actualUsd : 0);
+      if (access?.reservationId) {
+        const actualToman = Math.max(0, Math.ceil(safeUsd * access.rate * (1 + access.markup / 10000)));
+        const actualCredits = Math.min(access.reserveCredits, Math.ceil(actualToman * access.creditsPerToman));
+        await serviceFetch("rpc/ema_settle_credits", {
+          method: "POST",
+          body: JSON.stringify({
+            p_reservation_id: access.reservationId, p_actual_credits: actualCredits,
+            p_charged_toman: actualToman, p_provider: "Gisoo",
+            p_input_tokens: inputTokens, p_output_tokens: outputTokens, p_provider_cost_usd: safeUsd,
+          }),
+        });
+        access.reservationId = null;
+      } else {
+        const events = await serviceFetch("ema_usage_events?select=id", {
+          method: "POST", headers: { Prefer: "return=representation" },
+          body: JSON.stringify({
+            user_id: userId, reservation_id: null, feature, provider: "Gisoo", model,
+            input_tokens: inputTokens, output_tokens: outputTokens, provider_cost_usd: safeUsd,
+            charged_toman: 0, metadata: { access: "super_admin", ...metadata },
+          }),
+        });
+        const eventId = events?.[0]?.id;
+        if (eventId) await serviceFetch("ema_provider_cost_ledger", {
+          method: "POST", headers: { Prefer: "return=minimal" },
+          body: JSON.stringify({ user_id: userId, usage_event_id: eventId, provider: "Gisoo", model, cost_usd: safeUsd }),
+        });
+      }
+    }
+
     async function settleMediaReservation (
       reservationId: string | null, feature: string, model: string, actualUsd: number,
       rate: number, markup: number, isAdmin: boolean, hasSubscription: boolean,
