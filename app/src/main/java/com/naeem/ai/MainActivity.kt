@@ -2521,7 +2521,15 @@ fun NaeemApp(
                         onVideo = { showGisooStudio = false; showProfessionalVideo = true },
                         onMusic = { showGisooStudio = false; musicCreationStart = true; showMusic = true },
                         onLive = { showGisooStudio = false; showLiveConversation = true },
-                        onWallet = { showGisooStudio = false; showWallet = true }
+                        onWallet = { showGisooStudio = false; showWallet = true },
+                        onUseChatModel = { selectedModelId ->
+                            model = selectedModelId
+                            selectedChatProvider = "gisoo"
+                            context.getSharedPreferences("ema_provider_preferences", Context.MODE_PRIVATE)
+                                .edit().putString("chat_provider", "gisoo").apply()
+                            showGisooStudio = false
+                            providerTestStatus = "مدل گیسو انتخاب شد: $selectedModelId · اجرای مدل پولی از کیف پول EMA محاسبه می‌شود."
+                        }
                     )
                 }
             }
