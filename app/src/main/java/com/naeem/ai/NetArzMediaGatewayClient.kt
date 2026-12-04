@@ -6,9 +6,12 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
+import org.json.JSONArray
 import java.util.concurrent.TimeUnit
 
 /**
@@ -67,18 +70,42 @@ class NetArzMediaGatewayClient(
                 fun strings(key: String) = caps.optJSONArray(key)?.let { array ->
                     (0 until array.length()).mapNotNull { array.optString(it).takeIf(String::isNotBlank) }
                 }.orEmpty()
+                val seedance = id.contains("seedance-2", ignoreCase = true)
                 NetArzVideoModel(
                     id = "gisoo:" + id,
                     name = item.optString("name").ifBlank { id.substringAfterLast('/') },
                     description = item.optString("description"),
                     seconds = strings("seconds").mapNotNull { it.toIntOrNull() },
                     sizes = strings("sizes"),
-                    imageInput = caps.optBoolean("image_input", false),
-                    videoInput = caps.optBoolean("video_input", id.contains("higgsfield", true)),
+                    imageInput = caps.optBoolean("image_input", id.contains("veo", true)),
+                    videoInput = caps.optBoolean("video_input", seedance),
                     audio = caps.optBoolean("audio", false),
-                    pricePerSecond = item.optJSONObject("pricing")?.optDouble("per_second", 0.0) ?: 0.0
+                    pricePerSecond = item.optJSONObject("pricing")?.optDouble("per_second", 0.0) ?: 0.0,
+                    referenceImages = seedance,
+                    referenceVideo = seedance,
+                    referenceAudio = seedance,
+                    maxReferenceImages = if (seedance) 3 else 0,
+                    maxReferenceAudio = if (seedance) 3 else 0
                 )
             }
+        }
+    }
+
+    suspend fun uploadReferenceVideo(fileName: String, mimeType: String, bytes: ByteArray): String = withContext(Dispatchers.IO) {
+        require(bytes.isNotEmpty()) { "فایل ویدیوی مرجع خالی است." }
+        require(bytes.size <= 50L * 1024L * 1024L) { "حجم ویدیوی مرجع نباید بیشتر از ۵۰ مگابایت باشد." }
+        require(mimeType == "video/mp4" || mimeType == "video/quicktime") { "فرمت ویدیوی مرجع باید MP4 یا MOV باشد." }
+        val safeName = fileName.substringAfterLast('/').substringAfterLast('\\').replace(Regex("[^A-Za-z0-9._-]"), "_").take(100).ifBlank { "reference.mp4" }
+        val body = MultipartBody.Builder().setType(MultipartBody.FORM)
+            .addFormDataPart("file", safeName, bytes.toRequestBody(mimeType.toMediaType()))
+            .build()
+        val req = request("/v1/media/reference-upload").post(body).build()
+        http.newCall(req).execute().use { response ->
+            val raw = response.body?.string().orEmpty()
+            if (!response.isSuccessful) throw IllegalStateException(errorMessage(response.code, raw))
+            val url = JSONObject(raw).optString("url").takeIf { it.startsWith("https://") }
+                ?: throw IllegalStateException("نشانی امن ویدیوی مرجع از سرور دریافت نشد.")
+            url
         }
     }
 
@@ -128,14 +155,27 @@ class NetArzMediaGatewayClient(
         seconds: Int,
         size: String,
         imageBase64: String? = null,
-        videoBase64: String? = null
+        referenceImages: List<String> = emptyList(),
+        referenceVideoUrl: String? = null,
+        referenceAudio: List<String> = emptyList(),
+        negativePrompt: String = ""
     ): NetArzVideoJob = withContext(Dispatchers.IO) {
         require(prompt.isNotBlank()) { "توضیح ویدیو را بنویس." }
         require(prompt.length <= 4000) { "توضیح ویدیو نباید بیشتر از ۴۰۰۰ نویسه باشد." }
+        require(referenceImages.size <= 3) { "حداکثر سه تصویر مرجع مجاز است." }
+        require(referenceAudio.size <= 3) { "حداکثر سه فایل صوتی مرجع مجاز است." }
+        require(referenceVideoUrl.isNullOrBlank() || referenceVideoUrl.startsWith("https://")) { "ویدیوی مرجع باید نشانی HTTPS معتبر داشته باشد." }
         val payload = JSONObject().put("model", model).put("prompt", prompt.trim())
             .put("seconds", seconds.toString()).put("size", size)
-        if (!imageBase64.isNullOrBlank()) payload.put("image", imageBase64)
-        if (!videoBase64.isNullOrBlank()) payload.put("video", videoBase64)
+        if (!imageBase64.isNullOrBlank()) payload.put("image", "data:image/jpeg;base64,$imageBase64")
+        if (referenceImages.isNotEmpty()) payload.put("reference_images", JSONArray().apply {
+            referenceImages.forEach { put("data:image/jpeg;base64,$it") }
+        })
+        if (!referenceVideoUrl.isNullOrBlank()) payload.put("reference_video", referenceVideoUrl)
+        if (referenceAudio.isNotEmpty()) payload.put("reference_audio", JSONArray().apply {
+            referenceAudio.forEach { put(it) }
+        })
+        if (negativePrompt.isNotBlank()) payload.put("negative_prompt", negativePrompt.trim().take(2000))
         val req = request("/v1/media/videos").header("Content-Type", "application/json")
             .post(payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType())).build()
         http.newCall(req).execute().use { response ->
