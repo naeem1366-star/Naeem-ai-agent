@@ -823,6 +823,7 @@ fun NaeemApp(
     var experientialModelsError by remember { mutableStateOf("") }
     var experientialModelSearch by remember { mutableStateOf("") }
     var selectedModelInfo by remember { mutableStateOf<ChatModelOption?>(null) }
+    var selectedProviderInfo by remember { mutableStateOf<Pair<String, String>?>(null) }
     var availableModels by remember { mutableStateOf<List<String>>(emptyList()) }
     var selectedModelType by remember { mutableStateOf("chat") }
     var testingProvider by remember { mutableStateOf(false) }
@@ -1863,6 +1864,17 @@ fun NaeemApp(
                                                 selectedChatProvider = id
                                                 context.getSharedPreferences("ema_provider_preferences", Context.MODE_PRIVATE)
                                                     .edit().putString("chat_provider", id).apply()
+                                                selectedProviderInfo = id to when (id) {
+                                                    "auto" -> "ایما ابتدا موتورهای رایگان و در دسترس Experiential را امتحان می‌کند و در صورت نیاز به موتور رایگان داخلی ایما می‌رود. هیچ مسیر پولی بدون تأیید و رزرو کیف پول فعال نمی‌شود."
+                                                    "experiential_luna" -> "Luna برای گفتگوی عمومی، نگارش، تحلیل و کارهای چندمرحله‌ای گزینه اصلی خوبی است. دسترسی رایگان آن به سهمیه Free Core حساب بستگی دارد."
+                                                    "experiential_deepseek" -> "DeepSeek V4.1 Flash برای تحلیل، استدلال و حل مسئله‌های فنی گزینه مناسبی است. سهمیه رایگان حساب و محدودیت روزانه آن اعمال می‌شود."
+                                                    "groq" -> "موتور داخلی ایما برای پاسخ سریع و کارهای روزمره است. در حال حاضر زیرساخت اجرا از Groq استفاده می‌کند؛ نامی که در برنامه می‌بینی ایما است."
+                                                    "gemini" -> "این مسیر در نسخه فعلی هنوز به تعرفه و رزرو کیف پول ایما متصل نشده و فعلاً اجرا نمی‌شود."
+                                                    "zai" -> "این مسیر در نسخه فعلی هنوز به تعرفه و رزرو کیف پول ایما متصل نشده و فعلاً اجرا نمی‌شود."
+                                                    "netarz" -> "این مسیر پولی است و تا زمان تکمیل تعرفه و رزرو امن اعتبار، برای جلوگیری از هزینه ناخواسته اجرا نمی‌شود."
+                                                    "gapgpt" -> "این مسیر پولی است و تا زمان تکمیل تعرفه و رزرو امن اعتبار، برای جلوگیری از هزینه ناخواسته اجرا نمی‌شود."
+                                                    else -> "موتور انتخاب‌شده برای چت ایما."
+                                                }
                                                 showChatProviderMenu = false
                                             }
                                         )
@@ -1981,6 +1993,32 @@ fun NaeemApp(
                                 confirmButton = {
                                     TextButton(onClick = { showExperientialModelsDialog = false }) {
                                         Text("بستن", color = Gold)
+                                    }
+                                }
+                            )
+                        }
+                        selectedProviderInfo?.let { info ->
+                            AlertDialog(
+                                onDismissRequest = { selectedProviderInfo = null },
+                                containerColor = Panel,
+                                title = { Text(
+                                    when (info.first) {
+                                        "auto" -> "حالت خودکار ایما"
+                                        "experiential_luna" -> "Luna · Experiential"
+                                        "experiential_deepseek" -> "DeepSeek · Experiential"
+                                        "groq" -> "موتور داخلی ایما"
+                                        "gemini" -> "Gemini"
+                                        "zai" -> "Z.ai"
+                                        "netarz" -> "NetArz"
+                                        "gapgpt" -> "GapGPT"
+                                        else -> "موتور پاسخ"
+                                    },
+                                    color = Gold
+                                ) },
+                                text = { Text(info.second, color = Color.White) },
+                                confirmButton = {
+                                    TextButton(onClick = { selectedProviderInfo = null }) {
+                                        Text("متوجه شدم", color = Gold)
                                     }
                                 }
                             )
