@@ -1041,7 +1041,8 @@ Deno.serve(async (request: Request) => {
           const perMinute = Number(pricing.per_minute || pricing.per_minute_usd || pricing.usd_per_minute || 0);
           const perSecond = Number(pricing.per_second || 0);
           const perMillion = Number(pricing.input_per_million || pricing.output_per_million || 0);
-          const estimateUsd = perMinute > 0 ? perMinute : perSecond > 0 ? perSecond * 60 : perMillion > 0 ? perMillion * 500 / 1_000_000 : 0;
+          const estimatedMinutes = Math.max(1, Math.ceil(audio.size / 480000));
+          const estimateUsd = perMinute > 0 ? perMinute * estimatedMinutes : perSecond > 0 ? perSecond * estimatedMinutes * 60 : perMillion > 0 ? perMillion * 500 * estimatedMinutes / 1_000_000 : 0;
           if (!(estimateUsd > 0)) return reply({ error: { code: "GISOO_STT_PRICE_MISSING", message: "قیمت مدل تشخیص گفتار از گیسو دریافت نشد؛ اجرا متوقف شد." } }, 503);
           access = await getGisooMediaAccess("gisoo_stt", gisooModel, estimateUsd);
           const upstreamForm = new FormData();
@@ -1066,7 +1067,13 @@ Deno.serve(async (request: Request) => {
           }
           const result = JSON.parse(raw);
           const transcript = String(result?.text || "").trim();
-          if (!transcript) return reply({ error: { code: "GISOO_STT_EMPTY_TRANSCRIPT", message: "گفتاری در فایل صوتی تشخیص داده نشد." } }, 422);
+          if (!transcript) {
+            if (access.reservationId) await serviceFetch("rpc/ema_release_credits", {
+              method: "POST", body: JSON.stringify({ p_reservation_id: access.reservationId, p_reason: "gisoo_stt_empty_transcript" }),
+            }).catch(() => null);
+            access.reservationId = null;
+            return reply({ error: { code: "GISOO_STT_EMPTY_TRANSCRIPT", message: "گفتاری در فایل صوتی تشخیص داده نشد." } }, 422);
+          }
           const reportedUsd = Number(result?.usd || result?.usage?.cost_usd || 0);
           const actualUsd = reportedUsd > 0 ? reportedUsd : estimateUsd;
           await settleGisooReservation(access, "gisoo_stt", gisooModel, actualUsd, 0, 0, { audio_bytes: audio.size });
