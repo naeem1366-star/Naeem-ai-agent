@@ -431,16 +431,16 @@ fun GeminiLiveScreen(
         Spacer(Modifier.height(22.dp))
         Surface(color = Color(0x332D6558), shape = RoundedCornerShape(18.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x4457D6A8))) {
             Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                Text(if (unlimitedAccess) "دسترسی مدیر کل" else if (activeProvider == "gemini") "اتصال مستقیم Gemini Live" else "مسیر جایگزین نت‌ارز", color = Color.White, fontWeight = FontWeight.SemiBold)
+                Text(if (unlimitedAccess) "دسترسی مدیر کل" else "اتصال مستقیم NetArz Live", color = Color.White, fontWeight = FontWeight.SemiBold)
                 Text(
                     if (unlimitedAccess) "دسترسی نامحدود · بدون کسر اعتبار کیف پول EMA"
-                    else if (activeProvider == "gemini") "مسیر اولویت‌دار گوگل · محدودیت تابع سهمیه حساب Gemini"
+                    else "اتصال با کلید و اعتبار حساب NetArz"
                     else "حداکثر ۱۰ دقیقه در روز · دو نوبت ۵ دقیقه‌ای",
                     color = Color(0xFFB7C9C8), style = MaterialTheme.typography.bodySmall
                 )
                 Text(
                     if (unlimitedAccess) "مخصوص حساب Super Admin"
-                    else if (activeProvider == "gemini") "اگر Gemini وصل نشود، نت‌ارز امتحان می‌شود."
+                    else "ارائه‌دهندهٔ مکالمه زنده: NetArz"
                     else "نوبت باقی‌مانده امروز: $remainingSessions",
                     color = Color(0xFFB6FFE1), style = MaterialTheme.typography.labelMedium
                 )
