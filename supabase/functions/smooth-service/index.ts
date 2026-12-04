@@ -1788,7 +1788,8 @@ Deno.serve(async (request: Request) => {
     async function fetchGisooCatalog(type: string) {
       if (!gisooBaseAllowed) throw new Error("GISOO_BASE_URL_INVALID");
       if (!gisooKey) throw new Error("GISOO_API_KEY_MISSING");
-      const response = await fetch(gisooBase + "/models?type=" + encodeURIComponent(type), {
+      const catalogPath = type === "audio_sts" ? "/models" : "/models?type=" + encodeURIComponent(type);
+      const response = await fetch(gisooBase + catalogPath, {
         method: "GET",
         headers: { Authorization: "Bearer " + gisooKey, Accept: "application/json" },
         signal: AbortSignal.timeout(25000),
@@ -1796,7 +1797,12 @@ Deno.serve(async (request: Request) => {
       const raw = await response.text();
       if (!response.ok) throw new Error("GISOO_CATALOG_HTTP_" + response.status + ":" + raw.slice(0, 180));
       const data = JSON.parse(raw);
-      const rows = Array.isArray(data?.data) ? data.data : [];
+      const allRows = Array.isArray(data?.data) ? data.data : [];
+      const rows = type === "audio_sts"
+        ? allRows.filter((item: any) => /sts|voice.change|speech.to.speech/i.test(
+            [item?.id, item?.type, item?.name, item?.description].map((value) => String(value || "")).join(" ")
+          ))
+        : allRows;
       return {
         object: "list", provider: "Gisoo", type,
         data: rows.filter((item: any) => typeof item?.id === "string" && item.id.trim()).map((item: any) => ({
