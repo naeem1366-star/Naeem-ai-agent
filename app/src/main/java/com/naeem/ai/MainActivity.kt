@@ -1442,14 +1442,14 @@ fun NaeemApp(
                         try {
                             val question = try {
                                 groqSpeechClient.transcribeViaGateway(
-                                    BuildConfig.CHAT_GATEWAY_URL, chatAccessTokenProvider(), recordedFile
+                                    BuildConfig.CHAT_GATEWAY_URL, chatAccessTokenProvider(), recordedFile, store.modelFor("audio_stt")
                                 ).trim()
                             } catch (first: Exception) {
                                 if (!first.message.orEmpty().contains("HTTP 401")) throw first
                                 val refreshedToken = chatAccessTokenRefreshProvider()
                                 check(refreshedToken.isNotBlank()) { "نشست ورود منقضی شده؛ دوباره وارد حساب شو." }
                                 groqSpeechClient.transcribeViaGateway(
-                                    BuildConfig.CHAT_GATEWAY_URL, refreshedToken, recordedFile
+                                    BuildConfig.CHAT_GATEWAY_URL, refreshedToken, recordedFile, store.modelFor("audio_stt")
                                 ).trim()
                             }
                             if (question.isBlank()) throw IllegalStateException("صدایی برای تبدیل به متن پیدا نشد.")
