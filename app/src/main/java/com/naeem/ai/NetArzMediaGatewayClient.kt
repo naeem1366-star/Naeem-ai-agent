@@ -6,7 +6,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
-import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -101,11 +100,39 @@ class NetArzMediaGatewayClient(
         }
         require(bytes.isNotEmpty() && bytes.size.toLong() <= limit) { "حجم فایل مرجع از سقف مجاز بیشتر است." }
         val safeName = fileName.substringAfterLast('/').substringAfterLast('\\\\').replace(Regex("[^A-Za-z0-9._-]"), "_").take(100).ifBlank { "reference-media" }
-        val body = MultipartBody.Builder().setType(MultipartBody.FORM)
-            .addFormDataPart("file", safeName, bytes.toRequestBody(normalizedType.toMediaType()))
+        val initBody = JSONObject()
+            .put("file_name", safeName)
+            .put("content_type", normalizedType)
+            .put("file_size", bytes.size)
+        val initRequest = request("/v1/media/reference-upload")
+            .header("Content-Type", "application/json")
+            .post(initBody.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
             .build()
-        val req = request("/v1/media/reference-upload").post(body).build()
-        http.newCall(req).execute().use { response ->
+        val uploadInfo = http.newCall(initRequest).execute().use { response ->
+            val raw = response.body?.string().orEmpty()
+            if (!response.isSuccessful) throw IllegalStateException(errorMessage(response.code, raw))
+            JSONObject(raw)
+        }
+        val uploadUrl = uploadInfo.optString("upload_url").takeIf { it.startsWith("https://") }
+            ?: throw IllegalStateException("نشانی بارگذاری امن از سرور دریافت نشد.")
+        val objectPath = uploadInfo.optString("path").takeIf { it.isNotBlank() }
+            ?: throw IllegalStateException("مسیر فایل مرجع از سرور دریافت نشد.")
+        val uploadRequest = Request.Builder()
+            .url(uploadUrl)
+            .header("Content-Type", normalizedType)
+            .header("x-upsert", "false")
+            .put(bytes.toRequestBody(normalizedType.toMediaType()))
+            .build()
+        http.newCall(uploadRequest).execute().use { response ->
+            val raw = response.body?.string().orEmpty()
+            if (!response.isSuccessful) throw IllegalStateException(errorMessage(response.code, raw))
+        }
+        val signBody = JSONObject().put("path", objectPath)
+        val signRequest = request("/v1/media/reference-url")
+            .header("Content-Type", "application/json")
+            .post(signBody.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
+            .build()
+        http.newCall(signRequest).execute().use { response ->
             val raw = response.body?.string().orEmpty()
             if (!response.isSuccessful) throw IllegalStateException(errorMessage(response.code, raw))
             JSONObject(raw).optString("url").takeIf { it.startsWith("https://") }
