@@ -2467,7 +2467,116 @@ Deno.serve(async (request: Request) => {
 
     const containsImage = JSON.stringify(body.messages).includes("data:image/");
     const requestedProvider = String(body?.provider || "auto").trim().toLowerCase();
-    const validProviderChoices = new Set(["auto", "experiential_luna", "experiential_deepseek", "groq", "gemini", "zai", "netarz", "gapgpt"]);
+    const validProviderChoices = new Set(["auto", "experiential_luna", "experiential_deepseek", "groq", "gemini", "zai", "netarz", "gapgpt", "gisoo"]);
+    if (requestedProvider === "gisoo") {
+      const requestedModel = String(body?.model || "").trim();
+      if (!requestedModel || !/^[a-zA-Z0-9._:/-]{1,180}$/.test(requestedModel)) {
+        return reply({ error: { code: "GISOO_MODEL_REQUIRED", message: "ابتدا یک مدل چت از فهرست گیسو انتخاب کن." } }, 400);
+      }
+      const gisooApiKey = Deno.env.get("GISOO_API_KEY") || "";
+      if (!gisooApiKey || !gisooBaseAllowed) {
+        return reply({ error: { code: "GISOO_NOT_CONFIGURED", message: "کلید اختصاصی گیسو روی سرور EMA تنظیم نشده است." } }, 503);
+      }
+      let reservationId: string | null = null;
+      let reserveCredits = 0;
+      try {
+        const catalog = await fetchGisooCatalog("chat");
+        const selected = (catalog.data || []).find((item: any) => item.id === requestedModel);
+        if (!selected) return reply({ error: { code: "GISOO_MODEL_NOT_ALLOWED", message: "این مدل در فهرست مجاز کلید گیسو نیست." } }, 403);
+        const pricing = selected.pricing || {};
+        const inputRate = Number(pricing.input_per_million || pricing.input_usd_per_million || pricing.prompt_per_million || 0);
+        const outputRate = Number(pricing.output_per_million || pricing.output_usd_per_million || pricing.completion_per_million || 0);
+        if (!(inputRate > 0 || outputRate > 0)) {
+          return reply({ error: { code: "GISOO_MODEL_PRICE_MISSING", message: "قیمت ورودی و خروجی این مدل از کاتالوگ گیسو دریافت نشد؛ اجرا متوقف شد." } }, 503);
+        }
+        const profileRows = await serviceFetch("ema_profiles?select=status&user_id=eq." + userId + "&limit=1");
+        if (!Array.isArray(profileRows) || profileRows.length === 0 || profileRows[0].status !== "active") {
+          return reply({ error: { code: "ACCOUNT_NOT_ACTIVE", message: "حساب کاربری برای استفاده از مدل پولی فعال نیست." } }, 403);
+        }
+        const superAdmin = await isSuperAdmin();
+        const [walletRows, billingRows] = await Promise.all([
+          serviceFetch("ema_credit_wallets?select=balance_credits&user_id=eq." + userId + "&limit=1"),
+          serviceFetch("ema_billing_settings?select=ai_billing_enabled,usd_to_toman,markup_bps,credits_per_toman&singleton=eq.true&limit=1"),
+        ]);
+        const walletBalance = Number(walletRows?.[0]?.balance_credits || 0);
+        const billing = billingRows?.[0] || {};
+        const usdToToman = Number(billing.usd_to_toman || 0);
+        const creditsPerToman = Number(billing.credits_per_toman || 0);
+        const markupBps = Math.max(0, Number(billing.markup_bps || 0));
+        if (!superAdmin && walletBalance <= 0) {
+          return reply({ error: { code: "PAID_ACCESS_REQUIRED", message: "برای استفاده از مدل‌های پولی گیسو ابتدا کیف پول EMA را شارژ کن." } }, 402);
+        }
+        if (!superAdmin && (billing.ai_billing_enabled !== true || !(usdToToman > 0) || !(creditsPerToman > 0))) {
+          return reply({ error: { code: "AI_BILLING_NOT_ENABLED", message: "تعرفه و تبدیل دلار به کردیت هنوز در تنظیمات کیف پول فعال نشده است." } }, 503);
+        }
+        const maxTokens = Math.max(1, Math.min(4096, Number(body?.max_tokens) || 2400));
+        const messageJson = JSON.stringify(body.messages);
+        const estimatedInputTokens = Math.max(1, Math.ceil(messageJson.length / 3) + 64);
+        const estimateUsd = ((estimatedInputTokens * inputRate) + (maxTokens * outputRate)) / 1_000_000;
+        if (!superAdmin) {
+          reserveCredits = Math.max(1, Math.ceil(estimateUsd * usdToToman * (1 + markupBps / 10000) * creditsPerToman));
+          if (walletBalance < reserveCredits) {
+            return reply({ error: { code: "INSUFFICIENT_AI_CREDIT", message: "اعتبار کیف پول برای اجرای این مدل کافی نیست.", balance_credits: walletBalance, required_credits: reserveCredits } }, 402);
+          }
+          const reserved = await serviceFetch("rpc/ema_reserve_credits", {
+            method: "POST",
+            body: JSON.stringify({ p_user_id: userId, p_amount_credits: reserveCredits, p_reference: crypto.randomUUID(), p_feature: "gisoo_chat", p_model: requestedModel }),
+          });
+          if (!reserved?.ok || !reserved?.reservation_id) {
+            return reply({ error: { code: reserved?.code || "AI_RESERVATION_FAILED", message: "رزرو اعتبار کیف پول انجام نشد." } }, 402);
+          }
+          reservationId = String(reserved.reservation_id);
+        }
+        const upstream = await fetch(gisooBase + "/chat/completions", {
+          method: "POST",
+          headers: { Authorization: "Bearer " + gisooApiKey, "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify({
+            model: requestedModel, messages: body.messages, stream: false,
+            max_tokens: maxTokens,
+            temperature: typeof body.temperature === "number" ? Math.min(1, Math.max(0, body.temperature)) : 0.65,
+          }),
+          signal: AbortSignal.timeout(120000),
+        });
+        const raw = await upstream.text();
+        if (!upstream.ok) {
+          if (reservationId) await serviceFetch("rpc/ema_release_credits", {
+            method: "POST", body: JSON.stringify({ p_reservation_id: reservationId, p_reason: "gisoo_chat_http_" + upstream.status }),
+          }).catch(() => null);
+          return reply({ error: { code: "GISOO_CHAT_UPSTREAM_FAILED", message: "گیسو درخواست چت را نپذیرفت؛ مدل یا اعتبار کلید را بررسی کن.", upstream_status: upstream.status } }, upstream.status === 402 ? 402 : 502);
+        }
+        const data = JSON.parse(raw);
+        const usage = data?.usage || {};
+        const inputTokens = Number(usage.prompt_tokens || usage.input_tokens || 0);
+        const outputTokens = Number(usage.completion_tokens || usage.output_tokens || 0);
+        const actualUsd = (inputTokens * inputRate + outputTokens * outputRate) / 1_000_000;
+        if (!superAdmin && reservationId) {
+          if (!(actualUsd > 0)) throw new Error("GISOO_USAGE_MISSING");
+          const actualToman = Math.max(0, Math.ceil(actualUsd * usdToToman * (1 + markupBps / 10000)));
+          const actualCredits = Math.min(reserveCredits, Math.ceil(actualToman * creditsPerToman));
+          await serviceFetch("rpc/ema_settle_credits", {
+            method: "POST",
+            body: JSON.stringify({
+              p_reservation_id: reservationId, p_actual_credits: actualCredits, p_charged_toman: actualToman,
+              p_provider: "Gisoo", p_input_tokens: inputTokens, p_output_tokens: outputTokens, p_provider_cost_usd: actualUsd,
+            }),
+          });
+          reservationId = null;
+        }
+        return reply({ ...data, ema_provider: { name: "Gisoo", model: requestedModel }, ema_billing: {
+          provider_cost_usd: actualUsd, input_tokens: inputTokens, output_tokens: outputTokens,
+          charged_by_ema_wallet: !superAdmin, super_admin_bypass: superAdmin,
+        } });
+      } catch (error) {
+        if (reservationId) await serviceFetch("rpc/ema_release_credits", {
+          method: "POST", body: JSON.stringify({ p_reservation_id: reservationId, p_reason: "gisoo_chat_failed" }),
+        }).catch(() => null);
+        const detail = error instanceof Error ? error.message : "GISOO_CHAT_FAILED";
+        console.error("EMA Gisoo chat failed", detail.slice(0, 220));
+        return reply({ error: { code: detail === "GISOO_USAGE_MISSING" ? detail : "GISOO_CHAT_FAILED",
+          message: "اجرای مدل چت گیسو ناموفق بود؛ اعتبار و تنظیمات کیف پول را بررسی کن." } }, 502);
+      }
+    }
+
     const requestedModelId = requestedProvider.startsWith("experiential_model:")
       ? requestedProvider.slice("experiential_model:".length) : "";
     if (!validProviderChoices.has(requestedProvider) &&
