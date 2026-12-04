@@ -619,6 +619,15 @@ Deno.serve(async (request: Request) => {
     }
 
     if (route === "/v1/live/token" && request.method === "POST") {
+      const liveBody = await jsonBody(request);
+      const allowedLiveModels = new Set([
+        "gpt-realtime-2.1", "gpt-realtime-2.1-mini",
+        "gemini-3.8-live", "qwen3.8-omni-flash-realtime",
+      ]);
+      const model = String(liveBody?.model || "gemini-3.8-live").trim();
+      if (!allowedLiveModels.has(model)) {
+        return reply({ error: { code: "LIVE_MODEL_NOT_ALLOWED", message: "مدل انتخاب‌شده در فهرست مدل‌های Realtime گیسو نیست." } }, 400);
+      }
       const superAdmin = await isSuperAdmin();
       // Paid Gisoo remains fail-closed for ordinary users until a tariff and
       // wallet reservation flow are configured. Super Admin is exempt.
@@ -635,7 +644,7 @@ Deno.serve(async (request: Request) => {
       const rows = superAdmin ? [] : await serviceFetch("ema_live_daily_usage?select=sessions_used,usage_date&user_id=eq." + userId + "&limit=1");
       const used = Number(rows?.[0]?.sessions_used || 0);
       return reply({
-        model: Deno.env.get("GISOO_LIVE_MODEL") || "gemini-3.8-live",
+        model,
         session_limit_seconds: superAdmin ? 86400 : 300,
         daily_limit_seconds: superAdmin ? 0 : 600,
         sessions_used_today: used,
@@ -648,6 +657,14 @@ Deno.serve(async (request: Request) => {
     }
 
     if (route === "/v1/live/socket" && request.method === "GET") {
+      const allowedLiveModels = new Set([
+        "gpt-realtime-2.1", "gpt-realtime-2.1-mini",
+        "gemini-3.8-live", "qwen3.8-omni-flash-realtime",
+      ]);
+      const model = String(new URL(request.url).searchParams.get("model") || "gemini-3.8-live").trim();
+      if (!allowedLiveModels.has(model)) {
+        return reply({ error: { code: "LIVE_MODEL_NOT_ALLOWED", message: "مدل انتخاب‌شده برای اتصال زنده مجاز نیست." } }, 400);
+      }
       const superAdmin = await isSuperAdmin();
       // Repeat the paid-route gate at the socket boundary; only server-verified
       // Super Admin accounts bypass tariff/wallet checks.
@@ -682,7 +699,6 @@ Deno.serve(async (request: Request) => {
         quotaClaimed = true;
       }
 
-      const model = Deno.env.get("GISOO_LIVE_MODEL") || "gemini-3.8-live";
       const realtimeBase = (Deno.env.get("GISOO_REALTIME_URL") || "wss://gisoo.pro/api/v1/realtime").replace(/\/+$/, "");
       let upstream: InstanceType<typeof GisooWebSocket>;
       try {
