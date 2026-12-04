@@ -97,7 +97,7 @@ class NetArzMediaGatewayClient(
             else -> throw IllegalArgumentException("فرمت فایل مرجع پشتیبانی نمی‌شود.")
         }
         require(bytes.isNotEmpty() && bytes.size.toLong() <= limit) { "حجم فایل مرجع از سقف مجاز بیشتر است." }
-        val safeName = fileName.substringAfterLast('/').substringAfterLast('\\\\').replace(Regex("[^A-Za-z0-9._-]"), "_").take(100).ifBlank { "reference-media" }
+        val safeName = fileName.substringAfterLast('/').substringAfterLast('\\').replace(Regex("[^A-Za-z0-9._-]"), "_").take(100).ifBlank { "reference-media" }
         val initBody = JSONObject()
             .put("file_name", safeName)
             .put("content_type", normalizedType)
