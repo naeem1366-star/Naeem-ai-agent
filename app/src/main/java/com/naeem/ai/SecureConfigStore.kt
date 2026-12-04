@@ -54,7 +54,7 @@ class SecureConfigStore(context: Context) {
         if (type.isNotBlank() && model.isNotBlank()) prefs.edit().putString("model_$type", model.trim()).apply()
     }
 
-    fun speechModel(): String = modelFor("audio_tts").ifBlank { "gpt-4o-mini-tts" }
+    fun speechModel(): String = modelFor("audio_tts").ifBlank { "gemini-3.8-flash-tts" }
 
     fun baseUrl(): String {
         val saved = prefs.getString("base_url", null)?.trim()?.trimEnd('/')
