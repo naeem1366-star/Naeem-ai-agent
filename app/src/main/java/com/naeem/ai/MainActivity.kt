@@ -1764,9 +1764,6 @@ fun NaeemApp(
                         IconButton(onClick = { showSettings = true }) {
                             Icon(Icons.Default.Settings, contentDescription = if (isEnglish) "Settings" else "تنظیمات", tint = Gold)
                         }
-                        IconButton(onClick = { showHub = true }) {
-                            Icon(Icons.Default.Apps, contentDescription = "فضاهای من و ابزارها", tint = Gold)
-                        }
                         IconButton(onClick = { showLiveConversation = true }) {
                             Icon(Icons.Default.GraphicEq, contentDescription = if (isEnglish) "Live voice conversation" else "گفتگوی صوتی زنده", tint = Color(0xFF73E6BD))
                         }
@@ -1871,12 +1868,21 @@ fun NaeemApp(
                                 }
                             }
                             Spacer(Modifier.weight(1f))
-                            IconButton(
-                                onClick = { showGisooStudio = true },
-                                enabled = !busy,
-                                modifier = Modifier.size(38.dp)
-                            ) {
-                                Icon(Icons.Default.AutoAwesome, contentDescription = "EMA Plus", tint = Color(0xFF8DE6C3))
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                IconButton(
+                                    onClick = { showHub = true },
+                                    enabled = !busy,
+                                    modifier = Modifier.size(38.dp)
+                                ) {
+                                    Icon(Icons.Default.Apps, contentDescription = if (isEnglish) "My spaces and tools" else "فضاهای من و مرکز فرماندهی امکانات", tint = Color(0xFF8DE6C3))
+                                }
+                                IconButton(
+                                    onClick = { showGisooStudio = true },
+                                    enabled = !busy,
+                                    modifier = Modifier.size(38.dp)
+                                ) {
+                                    Icon(Icons.Default.AutoAwesome, contentDescription = "EMA Plus", tint = Color(0xFF8DE6C3))
+                                }
                             }
                         }
                         if (showEmaChatModelPicker) {
