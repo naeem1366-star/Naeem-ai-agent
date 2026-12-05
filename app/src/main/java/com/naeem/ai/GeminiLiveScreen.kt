@@ -8,7 +8,6 @@ import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.AudioTrack
 import android.media.MediaRecorder
-import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.util.Base64
