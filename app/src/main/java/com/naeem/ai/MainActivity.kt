@@ -2654,45 +2654,50 @@ fun NaeemApp(
 
         if (showHub) {
             Dialog(onDismissRequest = { showHub = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-                Box(Modifier.fillMaxSize()) {
-                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF050B16)) {
-                    ModuleScreenBackdrop("hub") { FeatureHub(
+                Surface(
+                    modifier = Modifier.fillMaxSize().safeDrawingPadding(),
+                    shape = RoundedCornerShape(0.dp),
+                    color = Color(0xFF050B16)
+                ) {
+                    EmaPlusUnifiedHub(
                         isEnglish = isEnglish,
-                        accessToken = chatAccessToken,
-                        gatewayUrl = BuildConfig.CHAT_GATEWAY_URL,
                         onClose = { showHub = false },
-                        onFinance = { showHub = false; showFinance = true; ledgerEntries = ledgerStore.entries() },
-                        onHealth = { showHub = false; showHealth = true },
-                        onGames = { showHub = false; showGames = true },
-                        onDiscover = { showHub = false; showDiscover = true },
-                        onMusic = { showHub = false; musicCreationStart = false; showMusic = true },
-                        onMusicCreation = { showHub = false; musicCreationStart = true; showMusic = true },
-                        onPodcast = { showHub = false; showPodcast = true },
-                        onVideo = { showHub = false; showVideoCreator = true },
-                        onFreeVideo = { showHub = false; showBeginnerVideo = true },
-                        onMemory = { showHub = false; showMemory = true; memories = dataStore.memories() },
-                        onDigitalTwin = { showHub = false; requestDnaAccess() },
-                        onAlbum = { showHub = false; showAlbum = true; albumImages = dataStore.images() },
-                        onSettings = { showHub = false; showSettings = true },
-                        onTravel = { showHub = false; showTravel = true },
-                        onSport = { showHub = false; showSports = true },
-                        onMarkets = { showHub = false; showMarkets = true },
-                        onWrapped = { showHub = false; showWrapped = true },
-                        onJournal = { showHub = false; showJournal = true },
-                        onTrail = { showHub = false; showTrail = true },
-                        onSocial = { showHub = false; showSocialAnalytics = true },
-                        onNews = { showHub = false; showNews = true },
-                        onMedication = { showHub = false; showMedication = true },
-                        onPlanner = { showHub = false; showPlanner = true },
-                        onThinkRoom = { showHub = false; showThinkRoom = true },
-                        onFuture = { showHub = false; showFutureGateway = true },
-                         onProfessionalVideo = { showHub = false; showProfessionalVideo = true },
-                         onPcControl = { showHub = false; showPcControl = true },
-                         onWallet = { showHub = false; showWallet = true },
-                         onProductLens = { showHub = false; showProductLens = true },
-                         onGisooStudio = { showHub = false; showGisooStudio = true }
-                    ) }
-                }
+                        onWallet = { showHub = false; showWallet = true },
+                        onOpenTool = { tool ->
+                            showHub = false
+                            when (tool) {
+                                "chat" -> Unit
+                                "image" -> { imageMode = true; prompt = "" }
+                                "professionalvideo" -> { selectedProfessionalVideoModel = ""; showProfessionalVideo = true }
+                                "video" -> showVideoCreator = true
+                                "musiccreation" -> { musicCreationStart = true; showMusic = true }
+                                "album" -> { showAlbum = true; albumImages = dataStore.images() }
+                                "podcast" -> showPodcast = true
+                                "live" -> showLiveConversation = true
+                                "stt", "tts", "voicechanger", "research" -> showGisooStudio = true
+                                "finance" -> { showFinance = true; ledgerEntries = ledgerStore.entries() }
+                                "health" -> showHealth = true
+                                "medication" -> showMedication = true
+                                "sport" -> showSports = true
+                                "travel" -> showTravel = true
+                                "trail" -> showTrail = true
+                                "journal" -> showJournal = true
+                                "memory" -> { showMemory = true; memories = dataStore.memories() }
+                                "social" -> showSocialAnalytics = true
+                                "wrapped" -> showWrapped = true
+                                "games" -> showGames = true
+                                "discover" -> showDiscover = true
+                                "markets" -> showMarkets = true
+                                "thinkroom" -> showThinkRoom = true
+                                "future" -> showFutureGateway = true
+                                "news" -> showNews = true
+                                "planner" -> showPlanner = true
+                                "pccontrol" -> showPcControl = true
+                                "productlens" -> showProductLens = true
+                                else -> showGisooStudio = true
+                            }
+                        }
+                    )
                 }
             }
         }
