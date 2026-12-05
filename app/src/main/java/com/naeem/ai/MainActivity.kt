@@ -809,11 +809,10 @@ fun NaeemApp(
     var providerTestStatus by remember { mutableStateOf("") }
     var selectedChatProvider by remember {
         val prefs = context.getSharedPreferences("ema_provider_preferences", Context.MODE_PRIVATE)
-        val initialProvider = if (!prefs.getBoolean("chat_provider_auto_default_v1", false)) {
-            prefs.edit().putString("chat_provider", "auto")
-                .putBoolean("chat_provider_auto_default_v1", true).apply()
-            "auto"
-        } else prefs.getString("chat_provider", "auto") ?: "auto"
+        val savedProvider = prefs.getString("chat_provider", null)
+        val initialProvider = if (savedProvider.isNullOrBlank() || savedProvider == "auto") "gisoo" else savedProvider
+        prefs.edit().putString("chat_provider", initialProvider)
+            .putBoolean("chat_provider_auto_default_v1", true).apply()
         mutableStateOf(initialProvider)
     }
     var showChatProviderMenu by remember { mutableStateOf(false) }
