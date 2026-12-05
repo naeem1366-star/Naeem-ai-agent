@@ -39,6 +39,9 @@ fun EmaPlusUnifiedHub(
         listOf(
             EmaPlusDomain("smart","هوشمندی و ابزارهای فکری","Smart tools & intelligence","تحقیق، تحلیل، برنامه‌ریزی و تصمیم‌سازی","Research, analysis, planning and decisions", listOf(
                 EmaPlusTool("thinkroom","اتاق فکر","Think room","ایده‌پردازی و بررسی چندجانبه","Brainstorm and challenge ideas", true),
+                EmaPlusTool("appbuilder","ساخت اپلیکیشن","App builder","ساخت اپ با ابزارهای هوشمند","Build apps with AI tools"),
+                EmaPlusTool("semantic","جست‌وجوی معنایی","Semantic search","بازیابی هوشمند اطلاعات","Intelligent information retrieval"),
+                EmaPlusTool("safety","بررسی ایمنی محتوا","Content safety","ارزیابی و پالایش محتوا","Evaluate and moderate content"),
                 EmaPlusTool("markets","نبض بازار","Market pulse","تحلیل بازار و دارایی‌ها","Market and asset analysis", true),
                 EmaPlusTool("finance","دفتر مالی","Finance","ثبت و مدیریت امور مالی","Personal finance workspace"),
                 EmaPlusTool("instagram","تحلیل اینستاگرام","Instagram analytics","تحلیل عملکرد پیج و محتوا","Analyze account and content performance", true),
