@@ -1028,7 +1028,7 @@ Deno.serve(async (request: Request) => {
       // If the app has not persisted a speech model yet, choose the first live,
       // priced transcription model from the authenticated catalog. This prevents
       // the microphone from failing with a misleading 403 on a fresh install.
-      if (!requestedSttModel.startsWith("gisoo:")) {
+      if (!requestedSttModel.startsWith("gisoo:") && !requestedSttModel.startsWith("groq:")) {
         try {
           const catalog = await fetchGisooCatalog("audio_stt");
           const fallback = (catalog.data || []).find((entry: any) => {
@@ -1112,7 +1112,10 @@ Deno.serve(async (request: Request) => {
       if (!groqKey) return reply({ error: { code: "GROQ_STT_NOT_CONFIGURED", message: "سرویس تشخیص گفتار Groq روی سرور تنظیم نشده است." } }, 503);
       const upstreamForm = new FormData();
       upstreamForm.set("file", audio, audio.name || "ema-voice.m4a");
-      upstreamForm.set("model", "whisper-large-v3");
+      const groqModel = requestedSttModel.startsWith("groq:") ? requestedSttModel.substring("groq:".length) : "whisper-large-v3";
+      const allowedGroqSttModels = new Set(["whisper-large-v3", "whisper-large-v3-turbo"]);
+      if (!allowedGroqSttModels.has(groqModel)) return reply({ error: { code: "GROQ_STT_MODEL_NOT_ALLOWED", message: "مدل رایگان تشخیص گفتار معتبر نیست." } }, 400);
+      upstreamForm.set("model", groqModel);
       upstreamForm.set("language", "fa");
       upstreamForm.set("response_format", "json");
       upstreamForm.set("temperature", "0");
@@ -1139,8 +1142,8 @@ Deno.serve(async (request: Request) => {
       try { result = JSON.parse(raw); } catch { return reply({ error: { code: "GROQ_STT_INVALID_RESPONSE", message: "پاسخ سرویس تشخیص گفتار معتبر نیست." } }, 502); }
       const transcript = String(result?.text || "").trim();
       if (!transcript) return reply({ error: { code: "GROQ_STT_EMPTY_TRANSCRIPT", message: "گفتاری در فایل صوتی تشخیص داده نشد." } }, 422);
-      console.log("EMA Persian speech transcribed", { provider: "Groq", model: "whisper-large-v3", user_id: userId, audio_bytes: audio.size });
-      return reply({ text: transcript, ema_provider: { name: "Groq", model: "whisper-large-v3" } });
+      console.log("EMA Persian speech transcribed", { provider: "Groq", model: groqModel, user_id: userId, audio_bytes: audio.size });
+      return reply({ text: transcript, ema_provider: { name: "Groq", model: groqModel }, ema_billing: { charged_by_ema_wallet: false } });
     }
 
     if (request.method === "POST" && route === "/v1/audio/voice-change") {
