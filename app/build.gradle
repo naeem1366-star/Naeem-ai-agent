@@ -132,3 +132,4 @@ tasks.register("downloadModuleBackdropImages") {
     }
 }
 tasks.named("preBuild").configure { dependsOn("downloadModuleBackdropImages") }
+// Rebuild trigger for EMA-63 Gemini Live auth-header correction.
