@@ -13,6 +13,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -22,7 +23,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private data class EmaPlusTool(val id: String, val fa: String, val en: String, val hintFa: String, val hintEn: String)
+private data class EmaPlusTool(val id: String, val fa: String, val en: String, val hintFa: String, val hintEn: String, val paid: Boolean = false)
 private data class EmaPlusDomain(val id: String, val fa: String, val en: String, val hintFa: String, val hintEn: String, val tools: List<EmaPlusTool>)
 
 @Composable
@@ -30,27 +31,34 @@ fun EmaPlusUnifiedHub(
     isEnglish: Boolean,
     onClose: () -> Unit,
     onWallet: () -> Unit,
+    accessToken: String,
+    gatewayUrl: String,
     onOpenTool: (String) -> Unit
 ) {
     val domains = remember {
         listOf(
             EmaPlusDomain("smart","هوشمندی و ابزارهای فکری","Smart tools & intelligence","تحقیق، تحلیل، برنامه‌ریزی و تصمیم‌سازی","Research, analysis, planning and decisions", listOf(
-                EmaPlusTool("chat","گفت‌وگو با EMA","Chat with EMA","دستیار هوشمند و انتخاب مدل","AI assistant and model selection"),
-                EmaPlusTool("research","تحقیق و جست‌وجوی عمیق","Deep research","تحلیل چندمنبعی و پاسخ مستند","Multi-source research and cited answers"),
+                EmaPlusTool("thinkroom","اتاق فکر","Think room","ایده‌پردازی و بررسی چندجانبه","Brainstorm and challenge ideas", true),
                 EmaPlusTool("thinkroom","اتاق فکر","Think room","ایده‌پردازی و بررسی چندجانبه","Brainstorm and challenge ideas"),
-                EmaPlusTool("markets","نبض بازار","Market pulse","تحلیل بازار و دارایی‌ها","Market and asset analysis"),
+                EmaPlusTool("markets","نبض بازار","Market pulse","تحلیل بازار و دارایی‌ها","Market and asset analysis", true),
                 EmaPlusTool("finance","دفتر مالی","Finance","ثبت و مدیریت امور مالی","Personal finance workspace"),
+                EmaPlusTool("social","تحلیل اینستاگرام","Instagram analytics","تحلیل عملکرد شبکه اجتماعی","Social account analytics", true),
                 EmaPlusTool("news","اخبار مهم","Important news","پیگیری خبرهای اثرگذار","Follow important news"),
+                EmaPlusTool("settings","تنظیمات EMA","EMA settings","اتصال، مدل و حریم خصوصی","Connections, models and privacy"),
+                EmaPlusTool("dna","DNA من","My digital identity","هویت دیجیتال با تأیید امن","Secure digital identity"),
                 EmaPlusTool("planner","برنامه‌ریز","Planner","برنامه‌ها و کارهای روزانه","Plans and daily tasks"),
-                EmaPlusTool("future","آزمایشگاه آینده","Future lab","تجربه‌های فکری و سناریوها","Thought experiments and scenarios"),
+                EmaPlusTool("future","آزمایشگاه آینده","Future lab","تجربه‌های فکری و سناریوها","Thought experiments and scenarios", true),
                 EmaPlusTool("productlens","لنز محصول","Product lens","شناخت و بررسی محصولات","Product discovery and analysis"),
                 EmaPlusTool("pccontrol","کنترل کامپیوتر","PC control","ابزارهای کنترل رایانه","Computer control tools")
             )),
             EmaPlusDomain("create","خلق و رسانه","Create & media","تصویر، ویدئو، موسیقی و پروژه‌های خلاق","Images, video, music and creative projects", listOf(
                 EmaPlusTool("image","استودیوی تصویر","Image studio","ساخت و ویرایش تصویر","Create and edit images"),
-                EmaPlusTool("professionalvideo","استودیوی ویدئو","Video studio","ساخت ویدئو و کلیپ","Create videos and clips"),
+                EmaPlusTool("professionalvideo","استودیوی ویدئو پیشرفته","Advanced video studio","ساخت ویدئو با مدل‌های حرفه‌ای","Create videos with advanced models", true),
+                EmaPlusTool("freevideo","ویدئوساز رایگان","Free video maker","ساخت ویدئوی ساده","Basic video creation"),
                 EmaPlusTool("video","ویدئوساز سریع","Quick video","ساخت ویدئوی ساده","Quick video creation"),
-                EmaPlusTool("musiccreation","استودیوی موسیقی","Music studio","خلق موسیقی و صدا","Create music and audio"),
+                EmaPlusTool("musiccreation","ساخت موسیقی با هوش مصنوعی","AI music creation","خلق موسیقی و صدا","Create music and audio", true),
+                EmaPlusTool("music","موسیقی","Music","جست‌وجو و کشف موسیقی","Discover music"),
+                EmaPlusTool("cinema","سینما","Cinema","تماشای فیلم و سریال","Watch films and series"),
                 EmaPlusTool("album","آلبوم من","My album","آرشیو تصاویر و آثار","Your image and media collection"),
                 EmaPlusTool("podcast","پادکست","Podcast","ساخت و مدیریت پادکست","Create and manage podcasts")
             )),
@@ -79,8 +87,19 @@ fun EmaPlusUnifiedHub(
     var tier by remember { mutableStateOf<String?>(null) }
     var domainId by remember { mutableStateOf<String?>(null) }
     var query by remember { mutableStateOf("") }
+    var paidAccess by remember { mutableStateOf(false) }
+    var accessChecked by remember { mutableStateOf(false) }
+    LaunchedEffect(accessToken, gatewayUrl) {
+        paidAccess = false
+        accessChecked = false
+        if (accessToken.isNotBlank() && gatewayUrl.isNotBlank()) {
+            paidAccess = runCatching { BillingClient(gatewayUrl).hasPaidAccess(accessToken) }.getOrDefault(false)
+        }
+        accessChecked = true
+    }
     val domain = domains.firstOrNull { it.id == domainId }
     val allTools = domains.flatMap { d -> d.tools.map { d to it } }
+    val tierTools = if (tier == "paid") allTools.filter { it.second.paid } else allTools.filter { !it.second.paid }
     val searchResults = allTools.filter { (d,t) ->
         val q = query.trim()
         q.isNotEmpty() && listOf(t.fa,t.en,t.hintFa,t.hintEn,d.fa,d.en).any { it.contains(q, true) }
@@ -120,7 +139,7 @@ fun EmaPlusUnifiedHub(
             if (query.isNotBlank()) {
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
                     items(searchResults) { (d,t) ->
-                        ToolTile(t, isEnglish, if (isEnglish) d.en else d.fa) { query = ""; onOpenTool(t.id) }
+                        ToolTile(t, isEnglish, if (isEnglish) d.en else d.fa, locked = t.paid && !paidAccess) { query = ""; if (t.paid && !paidAccess) onWallet() else onOpenTool(t.id) }
                     }
                     if (searchResults.isEmpty()) item { Text(if (isEnglish) "No matching tools" else "ابزاری پیدا نشد", color = Color(0xFF9FB5C8)) }
                 }
@@ -158,7 +177,7 @@ fun EmaPlusUnifiedHub(
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(if (isEnglish) domain.en else domain.fa, color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
                             LazyColumn(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                                items(domain.tools) { tool -> ToolTile(tool, isEnglish) { onOpenTool(tool.id) } }
+                                items(domain.tools.filter { if (tier == "paid") it.paid else !it.paid }) { tool -> ToolTile(tool, isEnglish, locked = tool.paid && !paidAccess) { if (tool.paid && !paidAccess) onWallet() else onOpenTool(tool.id) } }
                             }
                         }
                     }
@@ -188,16 +207,16 @@ private fun TierTile(id: String, title: String, subtitle: String, icon: androidx
 }
 
 @Composable
-private fun ToolTile(tool: EmaPlusTool, isEnglish: Boolean, group: String? = null, onClick: () -> Unit) {
+private fun ToolTile(tool: EmaPlusTool, isEnglish: Boolean, group: String? = null, locked: Boolean = false, onClick: () -> Unit) {
     Surface(onClick = onClick, modifier = Modifier.fillMaxWidth().heightIn(min = 66.dp), color = Color(0xB8172A3D), shape = RoundedCornerShape(15.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x223D7082))) {
         Row(Modifier.padding(horizontal = 13.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Default.AutoAwesome, null, tint = Color(0xFF83DCCD), modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(11.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(if (isEnglish) tool.en else tool.fa, color = Color.White, fontWeight = FontWeight.SemiBold)
-                Text(group ?: if (isEnglish) tool.hintEn else tool.hintFa, color = Color(0xFF9FB3C5), style = MaterialTheme.typography.labelSmall)
+                Text(if (locked) if (isEnglish) "Paid · unlock with wallet access" else "پولی · برای استفاده کیف پول یا اشتراک لازم است" else group ?: if (isEnglish) tool.hintEn else tool.hintFa, color = if (locked) Color(0xFFFFC875) else Color(0xFF9FB3C5), style = MaterialTheme.typography.labelSmall)
             }
-            Icon(Icons.Default.ArrowForward, null, tint = Color(0xFF759EB1), modifier = Modifier.size(17.dp))
+            Icon(if (locked) Icons.Default.Lock else Icons.Default.ArrowForward, null, tint = if (locked) Color(0xFFFFC875) else Color(0xFF759EB1), modifier = Modifier.size(17.dp))
         }
     }
 }
