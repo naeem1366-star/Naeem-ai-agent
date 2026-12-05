@@ -37,7 +37,7 @@ import okhttp3.Request
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
-private data class GisooCatalogModel(
+internal data class GisooCatalogModel(
     val id: String,
     val name: String,
     val provider: String,
@@ -47,7 +47,7 @@ private data class GisooCatalogModel(
     val capabilities: String
 )
 
-private class GisooCatalogClient(private val gatewayUrl: String, private val token: String) {
+internal class GisooCatalogClient(private val gatewayUrl: String, private val token: String) {
     private val http = OkHttpClient.Builder().connectTimeout(20, TimeUnit.SECONDS).readTimeout(45, TimeUnit.SECONDS).build()
     suspend fun models(type: String): List<GisooCatalogModel> = withContext(Dispatchers.IO) {
         val root = gatewayUrl.trim().trimEnd('/')
