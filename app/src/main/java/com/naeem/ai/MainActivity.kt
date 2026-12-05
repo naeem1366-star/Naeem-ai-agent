@@ -1834,7 +1834,7 @@ fun NaeemApp(
                             enabled = !busy,
                             modifier = Modifier.size(38.dp).align(Alignment.End)
                         ) {
-                            Icon(Icons.Default.AutoAwesome, contentDescription = "EMA AI Studio", tint = Color(0xFF8DE6C3))
+                            Icon(Icons.Default.AutoAwesome, contentDescription = "EMA Plus", tint = Color(0xFF8DE6C3))
                         }
                         if (showExperientialModelsDialog) {
                             val filteredModels = experientialModels.filter { option ->
