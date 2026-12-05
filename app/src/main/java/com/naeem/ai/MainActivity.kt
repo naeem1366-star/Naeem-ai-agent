@@ -889,6 +889,7 @@ fun NaeemApp(
     var showEmaSocial by remember { mutableStateOf(false) }
     var showLiveConversation by remember { mutableStateOf(false) }
     var showGisooStudio by remember { mutableStateOf(false) }
+    var gisooInitialCategory by remember { mutableStateOf("home") }
     var showVoiceChanger by remember { mutableStateOf(false) }
     var selectedVoiceChangerModel by remember { mutableStateOf("gisoo:eleven-multilingual-sts-v2") }
     var showWallet by remember { mutableStateOf(false) }
@@ -1832,6 +1833,18 @@ fun NaeemApp(
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp)
                             )
                         }
+                        if (imageMode) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                TextButton(onClick = {
+                                    gisooInitialCategory = "image"
+                                    showGisooStudio = true
+                                }, enabled = !busy) {
+                                    Icon(Icons.Default.Image, contentDescription = null, tint = Color(0xFF8DE6C3))
+                                    Spacer(Modifier.width(5.dp))
+                                    Text("تغییر مدل تصویر", color = Color(0xFF8DE6C3))
+                                }
+                            }
+                        }
                         Row(
                             Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
@@ -2345,7 +2358,22 @@ fun NaeemApp(
                 }
                 if (error.isNotBlank()) {
                     Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF3A2425)), modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-                        Text(error, color = Color(0xFFFFC4C4), modifier = Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall)
+                        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(error, color = Color(0xFFFFC4C4), style = MaterialTheme.typography.bodySmall)
+                            if (error.contains("403") || error.contains("مدل گیسو") || error.contains("تشخیص گفتار")) {
+                                OutlinedButton(
+                                    onClick = {
+                                        gisooInitialCategory = "audio_stt"
+                                        showGisooStudio = true
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Icon(Icons.Default.Mic, contentDescription = null)
+                                    Spacer(Modifier.width(7.dp))
+                                    Text("انتخاب مدل تشخیص گفتار فارسی")
+                                }
+                            }
+                        }
                     }
                 }
                 if ((conversationMode || listening || speechPlaying || busy) && messages.isNotEmpty()) {
@@ -2571,6 +2599,7 @@ fun NaeemApp(
                 Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF080D17)) {
                     GisooStudioDashboard(
                         gatewayUrl = BuildConfig.CHAT_GATEWAY_URL,
+                        initialCategory = gisooInitialCategory,
                         accessToken = chatAccessToken,
                         isEnglish = isEnglish,
                         onClose = { showGisooStudio = false },
