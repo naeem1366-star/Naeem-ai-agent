@@ -1,6 +1,7 @@
 package com.naeem.ai
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
@@ -169,6 +170,7 @@ fun GisooStudioDashboard(
         if (selectedType == "realtime") {
             models = emptyList()
             selectedModel = ""
+            expandedModelId = ""
             error = ""
             loading = false
             return@LaunchedEffect
@@ -242,7 +244,7 @@ fun GisooStudioDashboard(
                                         val category = categories.firstOrNull { it.first == categoryId }
                                         if (category != null) {
                                             Surface(
-                                                onClick = { selectedType = categoryId; selectedModel = "" },
+                                                onClick = { selectedType = categoryId; selectedModel = ""; expandedModelId = "" },
                                                 modifier = Modifier.weight(1f).heightIn(min = 82.dp),
                                                 color = Color(0xFF172638),
                                                 shape = RoundedCornerShape(15.dp),
