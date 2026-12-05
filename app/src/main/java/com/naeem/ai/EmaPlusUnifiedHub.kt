@@ -69,7 +69,6 @@ fun EmaPlusUnifiedHub(isEnglish:Boolean,onClose:()->Unit,onWallet:()->Unit,acces
                 EmaPlusTool("emasocial","شبکه اجتماعی EMA","EMA social network","شناخت علایق و مهارت‌ها و پیشنهاد ارتباط و همکاری با رضایت کاربران","Match people for connection and collaboration"),
                 EmaPlusTool("wrapped","روایت هفته و ماه","Weekly & monthly recap","گزارش هفتگی و ماهانه از داده‌های مالی، ورزشی و روزنگار","Weekly and monthly summaries from saved data"),
                 EmaPlusTool("games","بازی‌ها و سرگرمی","Games & entertainment","پانتومیم و سرگرمی تعاملی؛ بازی‌های داستانی بیشتر در حال توسعه","Charades and interactive fun; more games in progress"),
-                EmaPlusTool("discover","کشف فیلم و سرگرمی","Discover & entertainment","کشف محتوای تازه و دسترسی به بخش سینما و سرگرمی","Discover content, cinema and entertainment")
             ))
         )
     }
