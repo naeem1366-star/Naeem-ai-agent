@@ -2692,6 +2692,8 @@ fun NaeemApp(
                                 "journal" -> showJournal = true
                                 "memory" -> { showMemory = true; memories = dataStore.memories() }
                                 "social" -> showSocialAnalytics = true
+                                "instagram" -> showSocialAnalytics = true
+                                "emasocial" -> showEmaSocial = true
                                 "wrapped" -> showWrapped = true
                                 "games" -> showGames = true
                                 "discover" -> showDiscover = true
