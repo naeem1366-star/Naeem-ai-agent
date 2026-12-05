@@ -591,23 +591,13 @@ Deno.serve(async (request: Request) => {
 
       const model = Deno.env.get("GEMINI_LIVE_MODEL") || "gemini-3.8-live";
       const now = Date.now();
-      // Gemini ephemeral auth tokens are currently supported on v1alpha.
-      // The REST CreateAuthToken request wraps the token fields in authToken.
+      // The v1alpha REST endpoint accepts AuthToken fields at the top level.
+      // Leave Live setup unlocked: the Android client sends model + audio config
+      // in BidiGenerateContentSetup after opening the constrained WebSocket.
       const tokenRequest = {
-        authToken: {
-          uses: 1,
-          expireTime: new Date(now + 20 * 60 * 1000).toISOString(),
-          newSessionExpireTime: new Date(now + 60 * 1000).toISOString(),
-          liveConnectConstraints: {
-            model: model,
-            config: {
-              responseModalities: ["AUDIO"],
-              inputAudioTranscription: {},
-              outputAudioTranscription: {},
-              sessionResumption: {}
-            }
-          }
-        }
+        uses: 1,
+        expireTime: new Date(now + 20 * 60 * 1000).toISOString(),
+        newSessionExpireTime: new Date(now + 60 * 1000).toISOString()
       };
       const tokenResponse = await fetch("https://generativelanguage.googleapis.com/v1alpha/auth_tokens", {
         method: "POST",
@@ -726,6 +716,51 @@ Deno.serve(async (request: Request) => {
         quotaClaimed = true;
       }
 
+      // Gisoo Realtime is a paid service. Reserve the maximum five-minute
+      // session cost before opening the provider socket; settle by actual time.
+      let liveReservationId: string | null = null;
+      let liveReserveCredits = 0;
+      let liveRate = 0;
+      let liveCreditsPerToman = 0;
+      if (!superAdmin) {
+        const [walletRows, billingRows] = await Promise.all([
+          serviceFetch("ema_credit_wallets?select=balance_credits&user_id=eq." + userId + "&limit=1"),
+          serviceFetch("ema_billing_settings?select=ai_billing_enabled,usd_to_toman,credits_per_toman&singleton=eq.true&limit=1"),
+        ]);
+        const billing = billingRows?.[0] || {};
+        liveRate = Number(billing.usd_to_toman || 0);
+        liveCreditsPerToman = Number(billing.credits_per_toman || 0);
+        if (billing.ai_billing_enabled !== true || !(liveRate > 0) || !(liveCreditsPerToman > 0)) {
+          if (quotaClaimed) await serviceFetch("rpc/ema_refund_live_session", {
+            method: "POST", body: JSON.stringify({ p_user_id: userId }),
+          }).catch(() => null);
+          return reply({ error: { code: "LIVE_BILLING_NOT_READY", message: "تعرفه و تنظیمات کیف پول مکالمه زنده کامل نیست." } }, 503);
+        }
+        const reserveToman = Math.max(1, Math.ceil(livePricePerMinute * 5));
+        liveReserveCredits = Math.max(1, Math.ceil(reserveToman * liveCreditsPerToman));
+        const walletBalance = Number(walletRows?.[0]?.balance_credits || 0);
+        if (walletBalance < liveReserveCredits) {
+          if (quotaClaimed) await serviceFetch("rpc/ema_refund_live_session", {
+            method: "POST", body: JSON.stringify({ p_user_id: userId }),
+          }).catch(() => null);
+          return reply({ error: { code: "INSUFFICIENT_AI_CREDIT", message: "برای شروع مکالمه زنده، اعتبار کافی برای حداکثر پنج دقیقه لازم است." } }, 402);
+        }
+        const reserved = await serviceFetch("rpc/ema_reserve_credits", {
+          method: "POST",
+          body: JSON.stringify({
+            p_user_id: userId, p_amount_credits: liveReserveCredits,
+            p_reference: crypto.randomUUID(), p_feature: "gisoo_live", p_model: model,
+          }),
+        });
+        if (!reserved?.ok || !reserved?.reservation_id) {
+          if (quotaClaimed) await serviceFetch("rpc/ema_refund_live_session", {
+            method: "POST", body: JSON.stringify({ p_user_id: userId }),
+          }).catch(() => null);
+          return reply({ error: { code: "INSUFFICIENT_AI_CREDIT", message: "رزرو اعتبار مکالمه زنده انجام نشد." } }, 402);
+        }
+        liveReservationId = String(reserved.reservation_id);
+      }
+
       const realtimeBase = (Deno.env.get("GISOO_REALTIME_URL") || "wss://gisoo.pro/api/v1/realtime").replace(/\/+$/, "");
       let upstream: InstanceType<typeof GisooWebSocket>;
       try {
@@ -765,6 +800,12 @@ Deno.serve(async (request: Request) => {
           });
         });
       } catch (error) {
+        if (liveReservationId) {
+          await serviceFetch("rpc/ema_release_credits", {
+            method: "POST", body: JSON.stringify({ p_reservation_id: liveReservationId, p_reason: "gisoo_live_connect_failed" }),
+          }).catch(() => null);
+          liveReservationId = null;
+        }
         if (quotaClaimed) {
           await serviceFetch("rpc/ema_refund_live_session", {
             method: "POST", body: JSON.stringify({ p_user_id: userId }),
@@ -785,15 +826,34 @@ Deno.serve(async (request: Request) => {
         if (closed) return;
         closed = true;
         if (sessionTimer) clearTimeout(sessionTimer);
-        if (superAdmin) {
-          console.log("EMA SUPERADMIN GISOO LIVE SESSION AUDIT", {
-            user_id: userId, model, duration_seconds: Math.max(0, Math.round((Date.now() - sessionStartedAt) / 1000)),
-            ended_at: new Date().toISOString(), reason: reason.slice(0, 120), wallet_charged: false,
-          });
-        }
+        const durationSeconds = Math.max(1, Math.ceil((Date.now() - sessionStartedAt) / 1000));
         try { if (clientSocket.readyState < WebSocket.CLOSING) clientSocket.close(code, reason.slice(0, 120)); } catch { /* ignore */ }
         try { if (upstream.readyState < GisooWebSocket.CLOSING) upstream.close(code, reason.slice(0, 120)); } catch { /* ignore */ }
-        finishLifetime?.();
+        void (async () => {
+          try {
+            if (liveReservationId && liveRate > 0 && liveCreditsPerToman > 0) {
+              const actualToman = Math.max(1, Math.ceil(livePricePerMinute * durationSeconds / 60));
+              const actualUsd = actualToman / liveRate;
+              await settleGisooReservation({
+                reservationId: liveReservationId, rate: liveRate, markup: 0,
+                creditsPerToman: liveCreditsPerToman, reserveCredits: liveReserveCredits,
+              }, "gisoo_live", model, actualUsd, 0, 0, {
+                duration_seconds: durationSeconds, ended_at: new Date().toISOString(), reason: reason.slice(0, 120),
+              });
+              liveReservationId = null;
+            }
+            if (superAdmin) {
+              console.log("EMA SUPERADMIN GISOO LIVE SESSION AUDIT", {
+                user_id: userId, model, duration_seconds: durationSeconds,
+                ended_at: new Date().toISOString(), reason: reason.slice(0, 120), wallet_charged: false,
+              });
+            }
+          } catch (error) {
+            console.error("EMA Gisoo Live billing settlement failed", error instanceof Error ? error.message : "unknown");
+          } finally {
+            finishLifetime?.();
+          }
+        })();
       };
       // Ordinary users are limited to five minutes; Super Admin is unlimited.
       if (!superAdmin) sessionTimer = setTimeout(() => closeBoth(1000, "EMA Live five-minute limit reached"), 300000);
