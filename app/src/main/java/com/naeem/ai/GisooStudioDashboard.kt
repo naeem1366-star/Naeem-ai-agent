@@ -98,6 +98,7 @@ fun GisooStudioDashboard(
     accessToken: String,
     isEnglish: Boolean,
     onClose: () -> Unit,
+    initialCategory: String = "home",
     onChat: () -> Unit,
     onImage: () -> Unit,
     onVideo: () -> Unit,
@@ -128,7 +129,7 @@ fun GisooStudioDashboard(
         Triple("embedding", if (isEnglish) "Semantic search" else "جست‌وجوی معنایی", Icons.Default.Search),
         Triple("moderation", if (isEnglish) "Content moderation" else "بررسی محتوا", Icons.Default.Settings)
     )
-    var selectedType by remember { mutableStateOf("home") }
+    var selectedType by remember(initialCategory) { mutableStateOf(initialCategory) }
     var models by remember { mutableStateOf<List<GisooCatalogModel>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
