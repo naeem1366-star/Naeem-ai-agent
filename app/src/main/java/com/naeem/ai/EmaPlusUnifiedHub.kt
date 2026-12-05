@@ -18,6 +18,59 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 private data class EmaPlusTool(val id:String,val fa:String,val en:String,val hintFa:String,val hintEn:String,val paid:Boolean=false)
+
+private fun domainColor(id:String):Color = when(id) {
+    "smart" -> Color(0xFFB69CFF)
+    "create" -> Color(0xFFFF9DAD)
+    "voice" -> Color(0xFF75C9FF)
+    else -> Color(0xFF65D99A)
+}
+private fun domainIcon(id:String) = when(id) {
+    "smart" -> Icons.Default.Psychology
+    "create" -> Icons.Default.Palette
+    "voice" -> Icons.Default.GraphicEq
+    else -> Icons.Default.Favorite
+}
+private fun toolIcon(id:String) = when(id) {
+    "thinkroom" -> Icons.Default.Lightbulb
+    "appbuilder" -> Icons.Default.Build
+    "semantic" -> Icons.Default.Search
+    "safety" -> Icons.Default.Security
+    "markets" -> Icons.Default.TrendingUp
+    "finance" -> Icons.Default.AccountBalanceWallet
+    "instagram" -> Icons.Default.CameraAlt
+    "news" -> Icons.Default.Newspaper
+    "settings" -> Icons.Default.Settings
+    "dna" -> Icons.Default.Fingerprint
+    "planner" -> Icons.Default.EventNote
+    "future" -> Icons.Default.AutoAwesome
+    "productlens" -> Icons.Default.ShoppingBag
+    "pccontrol" -> Icons.Default.Computer
+    "image" -> Icons.Default.Image
+    "professionalvideo","freevideo" -> Icons.Default.Videocam
+    "video" -> Icons.Default.Movie
+    "musiccreation" -> Icons.Default.MusicNote
+    "music" -> Icons.Default.Headphones
+    "cinema" -> Icons.Default.LocalMovies
+    "album" -> Icons.Default.PhotoLibrary
+    "podcast" -> Icons.Default.Podcasts
+    "chat" -> Icons.Default.Chat
+    "live" -> Icons.Default.Mic
+    "stt" -> Icons.Default.RecordVoiceOver
+    "tts" -> Icons.Default.TextFields
+    "voicechanger" -> Icons.Default.GraphicEq
+    "health" -> Icons.Default.Favorite
+    "medication" -> Icons.Default.Medication
+    "sport" -> Icons.Default.FitnessCenter
+    "travel" -> Icons.Default.Flight
+    "trail" -> Icons.Default.Terrain
+    "journal" -> Icons.Default.MenuBook
+    "memory" -> Icons.Default.Psychology
+    "emasocial" -> Icons.Default.Groups
+    "wrapped" -> Icons.Default.CalendarMonth
+    "games" -> Icons.Default.SportsEsports
+    else -> Icons.Default.AutoAwesome
+}
 private data class EmaPlusDomain(val id:String,val fa:String,val en:String,val hintFa:String,val hintEn:String,val tools:List<EmaPlusTool>)
 
 @Composable
@@ -116,9 +169,16 @@ fun EmaPlusUnifiedHub(isEnglish:Boolean,onClose:()->Unit,onWallet:()->Unit,acces
         Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(9.dp)) {
             Row(verticalAlignment=Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("EMA PLUS",color=Color(0xFF83E5D0),fontSize=10.sp,fontWeight=FontWeight.Bold,letterSpacing=1.8.sp)
-                    Text(if(isEnglish) "All your tools, in one place" else "تمام ابزارهای EMA در یک نگاه",color=Color.White,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
-                    Text(if(isEnglish) "Browse every capability below" else "همه قابلیت‌ها به ترتیب زیر هم",color=Color(0xFF9FB5C8),style=MaterialTheme.typography.labelSmall)
+                    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                        Surface(shape=RoundedCornerShape(12.dp),color=Color(0xFF17464A),border=androidx.compose.foundation.BorderStroke(1.dp,Color(0xFF65CFC4))) {
+                            Icon(Icons.Default.AutoAwesome,null,tint=Color(0xFF83E5D0),modifier=Modifier.padding(8.dp).size(22.dp))
+                        }
+                        Column(verticalArrangement=Arrangement.spacedBy(1.dp)) {
+                            Text("EMA PLUS",color=Color(0xFF83E5D0),fontSize=10.sp,fontWeight=FontWeight.Bold,letterSpacing=1.8.sp)
+                            Text(if(isEnglish) "Your personal command center" else "مرکز فرماندهی امکانات شما",color=Color.White,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
+                        }
+                    }
+                    Text(if(isEnglish) "Every capability, clearly grouped" else "همه قابلیت‌ها، با آیکون و رنگ مشخص",color=Color(0xFF9FB5C8),style=MaterialTheme.typography.labelSmall)
                 }
                 TextButton(onClick=onWallet) { Text(if(isEnglish) "Wallet" else "کیف پول",color=Color(0xFF83E5D0)) }
                 IconButton(onClick=onClose) { Icon(Icons.Default.Close,null,tint=Color.White) }
@@ -141,12 +201,20 @@ fun EmaPlusUnifiedHub(isEnglish:Boolean,onClose:()->Unit,onWallet:()->Unit,acces
                         if(tools.isNotEmpty()) {
                             item(key="header_${domain.id}") {
                                 Column(Modifier.fillMaxWidth().padding(top=8.dp,bottom=2.dp)) {
-                                    Text(if(isEnglish) domain.en else domain.fa,color=Color(0xFF8FE2D5),fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleMedium)
-                                    Text(if(isEnglish) domain.hintEn else domain.hintFa,color=Color(0xFF8299AD),style=MaterialTheme.typography.labelSmall)
+                                    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)) {
+                                        Surface(shape=RoundedCornerShape(11.dp),color=domainColor(domain.id).copy(alpha=.16f)) {
+                                            Icon(domainIcon(domain.id),null,tint=domainColor(domain.id),modifier=Modifier.padding(8.dp).size(21.dp))
+                                        }
+                                        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)) {
+                                            Text(if(isEnglish) domain.en else domain.fa,color=domainColor(domain.id),fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleMedium)
+                                            Text(if(isEnglish) domain.hintEn else domain.hintFa,color=Color(0xFF8299AD),style=MaterialTheme.typography.labelSmall)
+                                        }
+                                        Text("${tools.size}",color=domainColor(domain.id),style=MaterialTheme.typography.labelMedium,fontWeight=FontWeight.Bold)
+                                    }
                                 }
                             }
                             items(tools,key={it.id}) { tool ->
-                                ToolRow(tool,isEnglish,if(isEnglish) tool.hintEn else (detailsFa[tool.id] ?: tool.hintFa),tool.paid && !paidAccess) {
+                                ToolRow(tool,isEnglish,if(isEnglish) tool.hintEn else (detailsFa[tool.id] ?: tool.hintFa),tool.paid && !paidAccess,domainColor(domain.id)) {
                                     if(tool.paid && !paidAccess) onWallet() else onOpenTool(tool.id)
                                 }
                             }
@@ -154,7 +222,7 @@ fun EmaPlusUnifiedHub(isEnglish:Boolean,onClose:()->Unit,onWallet:()->Unit,acces
                     }
                 } else {
                     items(visible,key={it.second.id}) { (domain,tool) ->
-                        ToolRow(tool,isEnglish,if(isEnglish) domain.en else domain.fa,tool.paid && !paidAccess) {
+                        ToolRow(tool,isEnglish,if(isEnglish) domain.en else domain.fa,tool.paid && !paidAccess,domainColor(domain.id)) {
                             if(tool.paid && !paidAccess) onWallet() else onOpenTool(tool.id)
                         }
                     }
@@ -167,10 +235,12 @@ fun EmaPlusUnifiedHub(isEnglish:Boolean,onClose:()->Unit,onWallet:()->Unit,acces
 }
 
 @Composable
-private fun ToolRow(tool:EmaPlusTool,isEnglish:Boolean,detail:String,locked:Boolean,onClick:()->Unit) {
-    Surface(onClick=onClick,modifier=Modifier.fillMaxWidth(),color=Color(0xB8172A3D),shape=RoundedCornerShape(14.dp),border=androidx.compose.foundation.BorderStroke(1.dp,Color(0x223D7082))) {
-        Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=10.dp),verticalAlignment=Alignment.Top) {
-            Icon(Icons.Default.AutoAwesome,null,tint=Color(0xFF83DCCD),modifier=Modifier.padding(top=2.dp).size(19.dp))
+private fun ToolRow(tool:EmaPlusTool,isEnglish:Boolean,detail:String,locked:Boolean,accent:Color,onClick:()->Unit) {
+    Surface(onClick=onClick,modifier=Modifier.fillMaxWidth(),color=Color(0xB8172A3D),shape=RoundedCornerShape(14.dp),border=androidx.compose.foundation.BorderStroke(1.dp,accent.copy(alpha=.22f))) {
+        Row(Modifier.fillMaxWidth().padding(horizontal=11.dp,vertical=9.dp),verticalAlignment=Alignment.CenterVertically) {
+            Surface(shape=RoundedCornerShape(10.dp),color=accent.copy(alpha=.15f)) {
+                Icon(toolIcon(tool.id),null,tint=accent,modifier=Modifier.padding(8.dp).size(20.dp))
+            }
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)) {
                 Row(verticalAlignment=Alignment.CenterVertically) {
