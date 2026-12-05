@@ -591,21 +591,25 @@ Deno.serve(async (request: Request) => {
 
       const model = Deno.env.get("GEMINI_LIVE_MODEL") || "gemini-3.8-live";
       const now = Date.now();
+      // Gemini ephemeral auth tokens are currently supported on v1alpha.
+      // The REST CreateAuthToken request wraps the token fields in authToken.
       const tokenRequest = {
-        uses: 1,
-        expireTime: new Date(now + 20 * 60 * 1000).toISOString(),
-        newSessionExpireTime: new Date(now + 60 * 1000).toISOString(),
-        liveConnectConstraints: {
-          model: "models/" + model,
-          config: {
-            responseModalities: ["AUDIO"],
-            inputAudioTranscription: {},
-            outputAudioTranscription: {},
-            sessionResumption: {}
+        authToken: {
+          uses: 1,
+          expireTime: new Date(now + 20 * 60 * 1000).toISOString(),
+          newSessionExpireTime: new Date(now + 60 * 1000).toISOString(),
+          liveConnectConstraints: {
+            model: model,
+            config: {
+              responseModalities: ["AUDIO"],
+              inputAudioTranscription: {},
+              outputAudioTranscription: {},
+              sessionResumption: {}
+            }
           }
         }
       };
-      const tokenResponse = await fetch("https://generativelanguage.googleapis.com/v1beta/auth_tokens", {
+      const tokenResponse = await fetch("https://generativelanguage.googleapis.com/v1alpha/auth_tokens", {
         method: "POST",
         headers: { "x-goog-api-key": geminiKey, "Content-Type": "application/json" },
         body: JSON.stringify(tokenRequest),
