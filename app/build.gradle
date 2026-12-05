@@ -5,7 +5,7 @@ plugins {
     id 'com.google.devtools.ksp'
 }
 
-// EMA-61 fixes Gemini Live setup payload with the v1alpha ephemeral-token protocol.
+// EMA-62 adds Gemini Live setup diagnostics with the v1alpha ephemeral-token protocol.
 def chatGatewayUrl = 'https://ifloyzpvgjgmneqgcggu.supabase.co/functions/v1/smooth-service'
 
 android {
@@ -16,8 +16,8 @@ android {
         applicationId 'com.naeem.ai'
         minSdk 26
         targetSdk 35
-        versionCode 61
-        versionName '61'
+        versionCode 62
+        versionName '62'
         buildConfigField 'String', 'CHAT_GATEWAY_URL', '"' + chatGatewayUrl.replace('\\', '\\\\').replace('"', '\\"') + '"'
     }
 
