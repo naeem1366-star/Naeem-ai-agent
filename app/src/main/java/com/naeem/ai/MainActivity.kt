@@ -1426,9 +1426,12 @@ fun NaeemApp(
     val beginListening = remember {
         {
             if (store.modelFor("audio_stt").isBlank()) {
+                // Guide the user to choose a speech-to-text model without showing a blocking error.
+                // The selected model will start microphone capture automatically.
                 gisooInitialCategory = "audio_stt"
+                error = ""
+                providerTestStatus = "برای استفاده از میکروفون، یک مدل گفتار به متن انتخاب کن."
                 showGisooStudio = true
-                error = "برای تشخیص پیام صوتی، ابتدا مدل گفتار به متن را انتخاب کن. بعد از انتخاب، دوباره دکمه میکروفون را بزن."
             } else if (context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
                 microphonePermissionLauncher.launch(android.Manifest.permission.RECORD_AUDIO)
             } else {
@@ -2637,7 +2640,10 @@ fun NaeemApp(
                         onUseSttModel = { selectedSttModel ->
                             store.saveModelFor("audio_stt", "gisoo:$selectedSttModel")
                             showGisooStudio = false
-                            providerTestStatus = "مدل تشخیص گفتار EMA انتخاب شد: $selectedSttModel"
+                            error = ""
+                            providerTestStatus = "مدل تشخیص گفتار EMA انتخاب شد: $selectedSttModel · در حال آماده‌سازی میکروفون…"
+                            // Continue the original microphone action after the model is saved.
+                            startVoiceCapture?.invoke()
                         },
                         onUseVoiceChangerModel = { selectedVoiceModel ->
                             selectedVoiceChangerModel = "gisoo:$selectedVoiceModel"
