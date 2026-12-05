@@ -140,7 +140,7 @@ private class GeminiLiveClient(private val context: Context) {
         val request = if (grant.provider == "gemini") {
             val token = Uri.encode(grant.ephemeralToken)
             Request.Builder()
-                .url("wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained?access_token=$token")
+                .url("wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1alpha.GenerativeService.BidiGenerateContentConstrained?access_token=$token")
                 .build()
         } else {
             val wsGateway = gateway.trimEnd('/')
