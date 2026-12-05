@@ -817,6 +817,13 @@ fun NaeemApp(
         mutableStateOf(initialProvider)
     }
     var showChatProviderMenu by remember { mutableStateOf(false) }
+    var showEmaChatModelPicker by remember { mutableStateOf(false) }
+    var emaChatModels by remember { mutableStateOf<List<GisooCatalogModel>>(emptyList()) }
+    var emaChatModelsLoading by remember { mutableStateOf(false) }
+    var emaChatModelsError by remember { mutableStateOf("") }
+    var emaChatModelSearch by remember { mutableStateOf("") }
+    var emaChatModelsLoaded by remember { mutableStateOf(false) }
+    val emaChatCatalog = remember { GisooCatalogClient(BuildConfig.CHAT_GATEWAY_URL, chatAccessToken) }
     var showExperientialModelsDialog by remember { mutableStateOf(false) }
     var experientialModels by remember { mutableStateOf<List<ChatModelOption>>(emptyList()) }
     var loadingExperientialModels by remember { mutableStateOf(false) }
@@ -1829,12 +1836,142 @@ fun NaeemApp(
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp)
                             )
                         }
-                        IconButton(
-                            onClick = { showGisooStudio = true },
-                            enabled = !busy,
-                            modifier = Modifier.size(38.dp).align(Alignment.End)
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Icon(Icons.Default.AutoAwesome, contentDescription = "EMA Plus", tint = Color(0xFF8DE6C3))
+                            Surface(
+                                onClick = {
+                                    showEmaChatModelPicker = true
+                                    if (!emaChatModelsLoaded && !emaChatModelsLoading) {
+                                        emaChatModelsLoading = true
+                                        emaChatModelsError = ""
+                                        scope.launch {
+                                            runCatching { GisooCatalogClient(BuildConfig.CHAT_GATEWAY_URL, chatAccessToken).models("chat") }
+                                                .onSuccess { emaChatModels = it; emaChatModelsLoaded = true }
+                                                .onFailure { emaChatModelsError = it.message ?: "دریافت مدل‌های چت ناموفق بود." }
+                                            emaChatModelsLoading = false
+                                        }
+                                    }
+                                },
+                                enabled = !busy,
+                                color = Color(0xFF1B3048),
+                                shape = RoundedCornerShape(13.dp),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x558DE6C3))
+                            ) {
+                                Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Default.Psychology, null, tint = Color(0xFF8DE6C3), modifier = Modifier.size(17.dp))
+                                    Spacer(Modifier.width(7.dp))
+                                    Text(
+                                        if (selectedChatProvider == "gisoo") "EMA · ${model.substringAfterLast('/')}" else "EMA · مدل اصلی",
+                                        color = Color.White, style = MaterialTheme.typography.labelLarge, maxLines = 1
+                                    )
+                                    Spacer(Modifier.width(5.dp))
+                                    Icon(Icons.Default.ExpandLess, null, tint = Color(0xFF8DE6C3), modifier = Modifier.size(16.dp))
+                                }
+                            }
+                            Spacer(Modifier.weight(1f))
+                            IconButton(
+                                onClick = { showGisooStudio = true },
+                                enabled = !busy,
+                                modifier = Modifier.size(38.dp)
+                            ) {
+                                Icon(Icons.Default.AutoAwesome, contentDescription = "EMA Plus", tint = Color(0xFF8DE6C3))
+                            }
+                        }
+                        if (showEmaChatModelPicker) {
+                            val filteredChatModels = emaChatModels.filter {
+                                val q = emaChatModelSearch.trim()
+                                q.isBlank() || it.name.contains(q, true) || it.id.contains(q, true) || it.provider.contains(q, true)
+                            }
+                            AlertDialog(
+                                onDismissRequest = { showEmaChatModelPicker = false },
+                                containerColor = Panel,
+                                title = { Text("انتخاب مدل گفت‌وگوی EMA", color = Gold) },
+                                text = {
+                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Text("مدل اصلی EMA یا یکی از تمام مدل‌های گفت‌وگوی فعال گیسو را انتخاب کن.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                                        OutlinedTextField(
+                                            value = emaChatModelSearch,
+                                            onValueChange = { emaChatModelSearch = it },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            singleLine = true,
+                                            label = { Text("جست‌وجوی مدل یا سازنده") }
+                                        )
+                                        when {
+                                            emaChatModelsLoading -> Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                                                CircularProgressIndicator(color = Gold, modifier = Modifier.size(22.dp))
+                                                Spacer(Modifier.width(9.dp))
+                                                Text("در حال دریافت فهرست زنده مدل‌ها…", color = Color.White)
+                                            }
+                                            emaChatModelsError.isNotBlank() -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                Text(emaChatModelsError, color = Color(0xFFFF8A80))
+                                                TextButton(onClick = {
+                                                    emaChatModelsLoading = true; emaChatModelsError = ""
+                                                    scope.launch {
+                                                        runCatching { GisooCatalogClient(BuildConfig.CHAT_GATEWAY_URL, chatAccessToken).models("chat") }
+                                                            .onSuccess { emaChatModels = it; emaChatModelsLoaded = true }
+                                                            .onFailure { emaChatModelsError = it.message ?: "دریافت مدل‌ها ناموفق بود." }
+                                                        emaChatModelsLoading = false
+                                                    }
+                                                }) { Text("تلاش دوباره", color = Gold) }
+                                            }
+                                            else -> LazyColumn(Modifier.fillMaxWidth().heightIn(max = 390.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                                item {
+                                                    Surface(
+                                                        onClick = {
+                                                            selectedChatProvider = "gisoo"
+                                                            context.getSharedPreferences("ema_provider_preferences", Context.MODE_PRIVATE).edit().putString("chat_provider", "gisoo").apply()
+                                                            model = store.model()
+                                                            showEmaChatModelPicker = false
+                                                            providerTestStatus = "مدل اصلی EMA فعال شد."
+                                                        },
+                                                        color = Color(0xFF203B42), shape = RoundedCornerShape(10.dp),
+                                                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x668DE6C3))
+                                                    ) {
+                                                        Row(Modifier.fillMaxWidth().padding(11.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                            Icon(Icons.Default.AutoAwesome, null, tint = Color(0xFF8DE6C3))
+                                                            Spacer(Modifier.width(9.dp))
+                                                            Column(Modifier.weight(1f)) {
+                                                                Text("EMA · مدل اصلی", color = Color.White, fontWeight = FontWeight.SemiBold)
+                                                                Text("انتخاب پیش‌فرض ایما", color = Muted, style = MaterialTheme.typography.labelSmall)
+                                                            }
+                                                            if (selectedChatProvider == "gisoo") Icon(Icons.Default.CheckCircle, null, tint = Color(0xFF8DE6C3))
+                                                        }
+                                                    }
+                                                }
+                                                items(filteredChatModels, key = { it.id }) { option ->
+                                                    Surface(
+                                                        onClick = {
+                                                            model = option.id
+                                                            store.saveModelFor("chat", option.id)
+                                                            selectedChatProvider = "gisoo"
+                                                            context.getSharedPreferences("ema_provider_preferences", Context.MODE_PRIVATE).edit().putString("chat_provider", "gisoo").apply()
+                                                            showEmaChatModelPicker = false
+                                                            providerTestStatus = "مدل گفت‌وگو انتخاب شد: ${option.name}"
+                                                        },
+                                                        color = if (model == option.id) Color(0xFF263B4B) else Color(0xFF172638),
+                                                        shape = RoundedCornerShape(10.dp)
+                                                    ) {
+                                                        Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                                Text(option.name, color = Color.White, fontWeight = FontWeight.SemiBold)
+                                                                Text(option.provider, color = Muted, style = MaterialTheme.typography.labelSmall)
+                                                                Text(option.id, color = Color(0xFF8FA2B5), style = MaterialTheme.typography.labelSmall)
+                                                            }
+                                                            if (model == option.id) Icon(Icons.Default.CheckCircle, null, tint = Color(0xFF8DE6C3))
+                                                        }
+                                                    }
+                                                }
+                                                if (filteredChatModels.isEmpty()) item { Text("مدلی پیدا نشد.", color = Muted) }
+                                            }
+                                        }
+                                    }
+                                },
+                                confirmButton = { TextButton(onClick = { showEmaChatModelPicker = false }) { Text("بستن", color = Gold) }
+                                }
+                            )
                         }
                         if (showExperientialModelsDialog) {
                             val filteredModels = experientialModels.filter { option ->
