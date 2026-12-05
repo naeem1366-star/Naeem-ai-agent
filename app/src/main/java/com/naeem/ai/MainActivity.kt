@@ -2681,7 +2681,7 @@ fun NaeemApp(
                                 "album" -> { showAlbum = true; albumImages = dataStore.images() }
                                 "podcast" -> showPodcast = true
                                 "live" -> showLiveConversation = true
-                                "stt", "tts" -> showGisooStudio = true
+                                "stt", "tts", "appbuilder", "semantic", "safety" -> showGisooStudio = true
                                 "voicechanger" -> showVoiceChanger = true
                                 "finance" -> { showFinance = true; ledgerEntries = ledgerStore.entries() }
                                 "health" -> showHealth = true
