@@ -1,63 +1,94 @@
 # EMA Plus — Unified Recursive Glass Workspace
 
 ## Product decision
-EMA Plus is the single home for both the AI Studio and the user's personal tools. They are not separate destinations, tabs, or competing hubs. Remove the conceptual split between “AI Studio” and “My Tools”; both are branches in the same EMA Plus tree.
+EMA Plus is the single entry point for the complete AI workspace. The first screen is a plan/access chooser that clearly separates **Free tools** and **Paid tools**. Only after choosing an access tier does the user enter the capability domains. The old “AI Studio” and “My Tools” destinations are removed as separate concepts.
 
-## Navigation model
+## Primary information architecture
+### Level 0 — EMA Plus
+The root screen contains:
+- Brand/title: EMA Plus.
+- Two clear access groups/cards: **Free tools** and **Paid tools**.
+- A concise explanation of access, usage limits and pricing/credits where available.
+- Search across all available tools.
+- A small wallet/usage utility entry.
+
+Do not place Smart tools / Create / Voice / My tools as the first screen's competing top-level destinations. Access tier comes first.
+
+### Level 1 — Access tier
+When the user chooses Free or Paid, show the same capability domains, filtered by entitlement:
+1. Smart tools & intelligence.
+2. Create & media.
+3. Conversation & voice.
+4. Personal life & workspaces.
+
+Free/Paid is an access and entitlement filter, not two different product architectures. A capability may appear in both tiers when different models, quotas, or features differ. Show a lock/upgrade indicator only when a specific item actually requires paid access. Never imply that a feature is paid or free without checking entitlement/catalog data.
+
+### Level 2 — Capability domain
+Open the selected domain as a new foreground layer:
+- Smart tools & intelligence: research, reasoning, app building, semantic search, content safety, market analysis, planning and other existing analytical tools.
+- Create & media: image, video, music, albums, creative projects and other production tools.
+- Conversation & voice: chat, live conversation, speech-to-text, text-to-speech, voice transformation and related assistants.
+- Personal life & workspaces: travel, nature/trail, fitness, markets, finance, think room, news, journal, music, podcast, social, health, memory, planner and other existing personal tools.
+
+## Merge “My Tools” into capability domains
+“My Tools” is no longer a separate destination, root card, tab, or detached hub. Existing personal workspaces must be integrated into the domain where users naturally expect them:
+- Finance, markets and wallet-related analysis -> Smart tools & intelligence (financial workspace can remain a destination within this domain).
+- Think Room, research, news and planning -> Smart tools & intelligence.
+- Image/video/music creation, albums and creative projects -> Create & media.
+- Music listening and podcasts may be surfaced in Conversation & voice or Create & media depending on the action; do not duplicate the same tool in multiple places without a clear reason.
+- Fitness, health, travel, trail, journal, memory, social and other personal-life tools -> Personal life & workspaces.
+- Existing tools retain their callbacks, stored data, and workspace behavior. This is a navigation reorganization, not a feature deletion or data migration.
+
+Where a personal workspace naturally spans domains, give it one canonical home and optionally contextual shortcuts from related domains; do not duplicate its underlying screen or data.
+
+## Recursive glass navigation
 Use a recursive depth stack, not a conventional page replacement:
-- Root: EMA Plus.
-- Level 1: three primary branches — Smart tools, Create, Conversation & voice — plus a clearly visible “My tools” collection in the same root.
-- Level 2: a selected branch expands into its relevant tools. Personal tools are first-class entries here, not hidden in a separate app area.
-- Level 3: selecting a tool opens its workspace while preserving the navigation stack.
-
-At every transition, keep the previous level visible behind the active level:
-- Previous level scales to about 0.90–0.94, moves upward 14–22dp, and fades to 0.30–0.45 alpha.
-- Active level scales to 1.0, moves to the foreground, and receives the strongest contrast and typography.
-- Use subtle perspective rotation (small, around 2–5 degrees), never a spinning carousel.
-- Animate with spring-based motion (roughly 420–560ms), interruptible and low-jank.
-- Keep the stack shallow: show only the active level and its immediate parent; older levels fade out to avoid visual clutter.
+- Selecting Free/Paid moves the EMA Plus root behind the chosen access layer.
+- Selecting a capability domain moves the access layer behind it.
+- Selecting a tool moves the domain layer behind the tool workspace.
+- Each previous layer scales to about 0.90–0.94, moves upward 14–22dp, and fades to 0.30–0.45 alpha.
+- The active layer scales to 1.0, comes forward, and gets strongest contrast and typography.
+- Use subtle perspective (2–5 degrees maximum), not a spinning carousel.
+- Spring-based transitions around 420–560ms; interruptible, low-jank.
+- Keep only the active level and immediate parent visibly layered. Older levels fade away to avoid clutter.
 
 ## Visual language
 - Dark midnight/navy base with restrained teal, ice-blue and violet accents.
 - Frosted translucent surfaces: layered gradients, thin low-alpha borders, soft ambient shadows and restrained background blur.
-- Glass panels must preserve contrast and legibility; do not put text over busy decoration.
-- Large, calm root title “EMA PLUS”; concise subtitle and one primary action per card.
-- Use consistent icon containers, spacing, corner radii and card heights.
-- Avoid excessive glow, tiny text, dense grids, and duplicated entry points.
+- Maintain text contrast; no text over busy decoration.
+- Clear hierarchy, short labels, consistent icon containers, spacing, radii and card heights.
+- Avoid excessive glow, tiny text, dense grids, duplicate entry points and excessive explanatory copy.
 
 ## Navigation controls
-- Persistent compact breadcrumb/back control at the top: EMA Plus / current branch / current tool.
+- Persistent breadcrumb: EMA Plus / Free or Paid / domain / tool.
 - Back returns exactly one level and reverses the same depth animation.
-- A visible “Root” control returns directly to EMA Plus.
+- “Back to EMA Plus” returns directly to root.
 - Android system back follows the same one-level behavior.
-- Do not use a “reset” label; use “بازگشت به ریشه” / “Back to root”.
-- Keep wallet/usage in a compact utility action, not as a competing primary branch.
+- Keep wallet/usage as a compact utility action, not a competing primary destination.
 
-## Root information architecture
-1. Smart tools: research, reasoning, app building, semantic search, content safety and other utility models.
-2. Create: image, video, music and future creative tools.
-3. Conversation & voice: chat, live conversation, speech-to-text, text-to-speech and voice transformation.
-4. My tools: personal workspaces such as Travel, Nature/Trail, Fitness, Markets, Finance, Think Room, News, Journal, Music, Podcast, Social, Health, Memory, Planner and other existing FeatureHub entries. Show this as a first-class glass panel on the same root, not as a separate hub.
+## Entitlement and pricing integrity
+- Build Free/Paid lists from the live catalog and the user's actual entitlement state.
+- Clearly show quota/limits, model availability and any price only when returned by trusted backend data.
+- Never hard-code guessed pricing or classify all tools in a domain as paid.
+- If entitlement cannot be checked, show a neutral “availability not confirmed” state rather than a false promise.
+- Payment gateway and billing integration are out of scope for this UX change and must not be modified.
 
-## Interaction rules
-- Root cards are horizontally browsable on small screens but must not hide “My tools” below an unnecessarily long scroll.
-- Use a single selection target per card; avoid nested clickable controls.
-- Show a small count or concise description rather than long explanatory copy.
-- Search is available within a branch when there are many tools.
-- Keep selected model, recent workspace and per-category selections intact when navigating back and forth.
-- All actions must route to existing workspace callbacks; do not create decorative controls without behavior.
-
-## Accessibility and performance
-- Respect reduced-motion settings where possible; provide a fade/scale fallback.
-- Use stable keys and Compose animation APIs; avoid animating large blurred layers or triggering full catalog reloads during transitions.
-- Keep tap targets at least 48dp.
-- Ensure Persian RTL layout and English LTR layout both work.
-- Validate on a low-memory Android device; prioritize stable 60fps over heavy blur effects.
+## Interaction, accessibility and performance
+- Search within each level; root search can search all tools.
+- Single selection target per card; no nested clickable controls.
+- Tap targets at least 48dp.
+- Preserve selected model, recent workspace and per-category selections when navigating.
+- Respect RTL Persian and LTR English.
+- Respect reduced motion where possible; use fade/scale fallback.
+- Use stable Compose keys and animation APIs; do not animate large blurred layers or reload model catalogs during navigation.
+- Validate on a low-memory Android device; prioritize stable 60fps.
 
 ## Acceptance criteria
-- There is one and only one primary entry point named EMA Plus.
-- AI Studio capabilities and My Tools are discoverable from that same root.
-- Selecting a branch produces the described layered depth transition.
-- Back and Root controls work consistently at every depth.
-- No separate “AI Studio” and “My Tools” destinations remain in the user-facing navigation.
-- Existing tools retain their current callbacks and functionality; visual unification must not imply unimplemented features are complete.
+- Exactly one user-facing root: EMA Plus.
+- First decision is Free tools or Paid tools.
+- Both access tiers lead into the same four capability domains, filtered by entitlement.
+- “My Tools” is not a separate root or hub; every existing personal tool has a canonical place in the domains above.
+- Navigation uses layered recursive depth transitions and clear back/root controls.
+- Existing callbacks, data and workspaces are preserved.
+- Payment integration is untouched.
+- UI does not claim unverified tool availability or completion.
