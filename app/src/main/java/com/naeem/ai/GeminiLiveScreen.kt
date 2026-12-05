@@ -156,7 +156,7 @@ private class GeminiLiveClient(private val context: Context) {
                 if (grant.provider == "gemini") {
                     val setup = JSONObject()
                         .put("model", "models/" + grant.model)
-                        .put("responseModalities", org.json.JSONArray().put("AUDIO"))
+                        .put("generationConfig", JSONObject().put("responseModalities", org.json.JSONArray().put("AUDIO")))
                         .put("inputAudioTranscription", JSONObject())
                         .put("outputAudioTranscription", JSONObject())
                         .put("systemInstruction", JSONObject().put("parts", org.json.JSONArray().put(JSONObject().put(
@@ -167,7 +167,7 @@ private class GeminiLiveClient(private val context: Context) {
                     if (!webSocket.send(JSONObject().put("setup", setup).toString())) {
                         onError("ارسال تنظیمات اولیه به Gemini Live انجام نشد.")
                     } else {
-                        onStatus("در حال آماده‌سازی اتصال مستقیم Gemini Live…")
+                        onStatus("اتصال WebSocket برقرار شد؛ منتظر تأیید Gemini هستم…")
                     }
                     return
                 }
@@ -214,6 +214,7 @@ private class GeminiLiveClient(private val context: Context) {
                     if (grant.provider == "gemini") {
                         if (root.has("setupComplete") && !ready) {
                             ready = true
+                            onStatus("نشست Gemini تأیید شد؛ میکروفون در حال فعال‌شدن است…")
                             onReady()
                             startAudioCapture(webSocket, onError, true)
                             onStatus("به Gemini Live وصل شدی؛ صحبت کن")
@@ -268,7 +269,10 @@ private class GeminiLiveClient(private val context: Context) {
                         if (encodedAudio.isNotBlank()) playAudio(Base64.decode(encodedAudio, Base64.DEFAULT))
                     }
                     if (eventType == "response.done") onStatus("گوش می‌دم…")
-                }.onFailure { onError(it.message ?: "دریافت پاسخ صوتی ناموفق بود.") }
+                }.onFailure {
+                    val detail = it.message ?: "دریافت پاسخ صوتی ناموفق بود."
+                    onError("پاسخ Gemini قابل پردازش نبود: $detail")
+                }
             }
 
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
