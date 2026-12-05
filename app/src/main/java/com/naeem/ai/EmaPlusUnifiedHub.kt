@@ -139,7 +139,7 @@ fun EmaPlusUnifiedHub(isEnglish:Boolean,onClose:()->Unit,onWallet:()->Unit,acces
                     domains.forEach { domain ->
                         val tools=visible.filter { it.first.id==domain.id }.map { it.second }
                         if(tools.isNotEmpty()) {
-                            item(key="header_\${domain.id}") {
+                            item(key="header_${domain.id}") {
                                 Column(Modifier.fillMaxWidth().padding(top=8.dp,bottom=2.dp)) {
                                     Text(if(isEnglish) domain.en else domain.fa,color=Color(0xFF8FE2D5),fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleMedium)
                                     Text(if(isEnglish) domain.hintEn else domain.hintFa,color=Color(0xFF8299AD),style=MaterialTheme.typography.labelSmall)
