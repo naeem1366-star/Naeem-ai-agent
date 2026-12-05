@@ -71,7 +71,11 @@ private class GeminiLiveClient(private val context: Context) {
     @Volatile private var ready = false
 
     suspend fun requestGrant(gateway: String, accessToken: String, modelId: String): GeminiLiveGrant =
-        requestGisooGrant(gateway, accessToken, modelId)
+        if (modelId.startsWith("gemini-", ignoreCase = true)) {
+            requestGeminiGrant(gateway, accessToken)
+        } else {
+            requestGisooGrant(gateway, accessToken, modelId)
+        }
 
     private suspend fun requestGeminiGrant(gateway: String, accessToken: String): GeminiLiveGrant = withContext(Dispatchers.IO) {
         val request = Request.Builder()
@@ -379,11 +383,9 @@ fun GeminiLiveScreen(
     var status by remember { mutableStateOf("مدل مکالمه زنده را انتخاب کن و اتصال را شروع کن.") }
     var selectedLiveModel by remember { mutableStateOf("gemini-3.8-live") }
     var showLiveModelMenu by remember { mutableStateOf(false) }
+    // Keep only Gemini native Live visible until the Gisoo GPT/Qwen realtime adapters are verified.
     val liveModels = listOf(
-        "gemini-3.8-live" to "Gemini Live · فارسی طبیعی",
-        "gpt-realtime-2.1-mini" to "GPT Realtime 2.1 Mini · کم‌هزینه‌تر",
-        "gpt-realtime-2.1" to "GPT Realtime 2.1 · کیفیت بالاتر",
-        "qwen3.8-omni-flash-realtime" to "Qwen Omni Flash Realtime · مکالمه سریع"
+        "gemini-3.8-live" to "Gemini Live · اتصال مستقیم"
     )
     var error by remember { mutableStateOf("") }
     var secondsLeft by remember { mutableIntStateOf(0) }
