@@ -39,10 +39,8 @@ fun EmaPlusUnifiedHub(
         listOf(
             EmaPlusDomain("smart","هوشمندی و ابزارهای فکری","Smart tools & intelligence","تحقیق، تحلیل، برنامه‌ریزی و تصمیم‌سازی","Research, analysis, planning and decisions", listOf(
                 EmaPlusTool("thinkroom","اتاق فکر","Think room","ایده‌پردازی و بررسی چندجانبه","Brainstorm and challenge ideas", true),
-                EmaPlusTool("thinkroom","اتاق فکر","Think room","ایده‌پردازی و بررسی چندجانبه","Brainstorm and challenge ideas"),
                 EmaPlusTool("markets","نبض بازار","Market pulse","تحلیل بازار و دارایی‌ها","Market and asset analysis", true),
                 EmaPlusTool("finance","دفتر مالی","Finance","ثبت و مدیریت امور مالی","Personal finance workspace"),
-                EmaPlusTool("social","تحلیل اینستاگرام","Instagram analytics","تحلیل عملکرد شبکه اجتماعی","Social account analytics", true),
                 EmaPlusTool("news","اخبار مهم","Important news","پیگیری خبرهای اثرگذار","Follow important news"),
                 EmaPlusTool("settings","تنظیمات EMA","EMA settings","اتصال، مدل و حریم خصوصی","Connections, models and privacy"),
                 EmaPlusTool("dna","DNA من","My digital identity","هویت دیجیتال با تأیید امن","Secure digital identity"),
