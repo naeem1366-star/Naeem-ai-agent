@@ -9,6 +9,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
+import org.json.JSONArray
 import java.util.concurrent.TimeUnit
 
 /**
@@ -67,20 +68,79 @@ class NetArzMediaGatewayClient(
                 fun strings(key: String) = caps.optJSONArray(key)?.let { array ->
                     (0 until array.length()).mapNotNull { array.optString(it).takeIf(String::isNotBlank) }
                 }.orEmpty()
+                val seedance = id.contains("seedance-2", ignoreCase = true)
                 NetArzVideoModel(
                     id = "gisoo:" + id,
                     name = item.optString("name").ifBlank { id.substringAfterLast('/') },
                     description = item.optString("description"),
                     seconds = strings("seconds").mapNotNull { it.toIntOrNull() },
                     sizes = strings("sizes"),
-                    imageInput = caps.optBoolean("image_input", false),
-                    videoInput = caps.optBoolean("video_input", id.contains("higgsfield", true)),
+                    imageInput = !seedance && caps.optBoolean("image_input", id.contains("veo", true)),
+                    videoInput = caps.optBoolean("video_input", seedance),
                     audio = caps.optBoolean("audio", false),
-                    pricePerSecond = item.optJSONObject("pricing")?.optDouble("per_second", 0.0) ?: 0.0
+                    pricePerSecond = item.optJSONObject("pricing")?.optDouble("per_second", 0.0) ?: 0.0,
+                    referenceImages = seedance,
+                    referenceVideo = seedance,
+                    referenceAudio = seedance,
+                    maxReferenceImages = if (seedance) 3 else 0,
+                    maxReferenceAudio = if (seedance) 3 else 0
                 )
             }
         }
     }
+
+    suspend fun uploadReferenceMedia(fileName: String, mimeType: String, bytes: ByteArray): String = withContext(Dispatchers.IO) {
+        val normalizedType = mimeType.lowercase()
+        val limit = when {
+            normalizedType == "video/mp4" || normalizedType == "video/quicktime" -> 50L * 1024L * 1024L
+            normalizedType == "audio/mpeg" || normalizedType == "audio/mp3" || normalizedType == "audio/wav" || normalizedType == "audio/x-wav" -> 15L * 1024L * 1024L
+            normalizedType == "image/jpeg" || normalizedType == "image/png" || normalizedType == "image/webp" -> 16L * 1024L * 1024L
+            else -> throw IllegalArgumentException("فرمت فایل مرجع پشتیبانی نمی‌شود.")
+        }
+        require(bytes.isNotEmpty() && bytes.size.toLong() <= limit) { "حجم فایل مرجع از سقف مجاز بیشتر است." }
+        val safeName = fileName.substringAfterLast('/').substringAfterLast('\\').replace(Regex("[^A-Za-z0-9._-]"), "_").take(100).ifBlank { "reference-media" }
+        val initBody = JSONObject()
+            .put("file_name", safeName)
+            .put("content_type", normalizedType)
+            .put("file_size", bytes.size)
+        val initRequest = request("/v1/media/reference-upload")
+            .header("Content-Type", "application/json")
+            .post(initBody.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
+            .build()
+        val uploadInfo = http.newCall(initRequest).execute().use { response ->
+            val raw = response.body?.string().orEmpty()
+            if (!response.isSuccessful) throw IllegalStateException(errorMessage(response.code, raw))
+            JSONObject(raw)
+        }
+        val uploadUrl = uploadInfo.optString("upload_url").takeIf { it.startsWith("https://") }
+            ?: throw IllegalStateException("نشانی بارگذاری امن از سرور دریافت نشد.")
+        val objectPath = uploadInfo.optString("path").takeIf { it.isNotBlank() }
+            ?: throw IllegalStateException("مسیر فایل مرجع از سرور دریافت نشد.")
+        val uploadRequest = Request.Builder()
+            .url(uploadUrl)
+            .header("Content-Type", normalizedType)
+            .header("x-upsert", "false")
+            .put(bytes.toRequestBody(normalizedType.toMediaType()))
+            .build()
+        http.newCall(uploadRequest).execute().use { response ->
+            val raw = response.body?.string().orEmpty()
+            if (!response.isSuccessful) throw IllegalStateException(errorMessage(response.code, raw))
+        }
+        val signBody = JSONObject().put("path", objectPath)
+        val signRequest = request("/v1/media/reference-url")
+            .header("Content-Type", "application/json")
+            .post(signBody.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
+            .build()
+        http.newCall(signRequest).execute().use { response ->
+            val raw = response.body?.string().orEmpty()
+            if (!response.isSuccessful) throw IllegalStateException(errorMessage(response.code, raw))
+            JSONObject(raw).optString("url").takeIf { it.startsWith("https://") }
+                ?: throw IllegalStateException("نشانی امن فایل مرجع از سرور دریافت نشد.")
+        }
+    }
+
+    suspend fun uploadReferenceVideo(fileName: String, mimeType: String, bytes: ByteArray): String =
+        uploadReferenceMedia(fileName, mimeType, bytes)
 
     suspend fun musicModels(): List<String> = withContext(Dispatchers.IO) {
         http.newCall(request("/v1/gisoo/models?type=music").get().build()).execute().use { response ->
@@ -128,14 +188,27 @@ class NetArzMediaGatewayClient(
         seconds: Int,
         size: String,
         imageBase64: String? = null,
-        videoBase64: String? = null
+        referenceImages: List<String> = emptyList(),
+        referenceVideoUrl: String? = null,
+        referenceAudio: List<String> = emptyList(),
+        negativePrompt: String = ""
     ): NetArzVideoJob = withContext(Dispatchers.IO) {
         require(prompt.isNotBlank()) { "توضیح ویدیو را بنویس." }
         require(prompt.length <= 4000) { "توضیح ویدیو نباید بیشتر از ۴۰۰۰ نویسه باشد." }
+        require(referenceImages.size <= 3) { "حداکثر سه تصویر مرجع مجاز است." }
+        require(referenceAudio.size <= 3) { "حداکثر سه فایل صوتی مرجع مجاز است." }
+        require(referenceVideoUrl.isNullOrBlank() || referenceVideoUrl.startsWith("https://")) { "ویدیوی مرجع باید نشانی HTTPS معتبر داشته باشد." }
         val payload = JSONObject().put("model", model).put("prompt", prompt.trim())
             .put("seconds", seconds.toString()).put("size", size)
-        if (!imageBase64.isNullOrBlank()) payload.put("image", imageBase64)
-        if (!videoBase64.isNullOrBlank()) payload.put("video", videoBase64)
+        if (!imageBase64.isNullOrBlank()) payload.put("image", "data:image/jpeg;base64,$imageBase64")
+        if (referenceImages.isNotEmpty()) payload.put("reference_images", JSONArray().apply {
+            referenceImages.forEach { put(if (it.startsWith("https://") || it.startsWith("data:image/")) it else "data:image/jpeg;base64,$it") }
+        })
+        if (!referenceVideoUrl.isNullOrBlank()) payload.put("reference_video", referenceVideoUrl)
+        if (referenceAudio.isNotEmpty()) payload.put("reference_audio", JSONArray().apply {
+            referenceAudio.forEach { put(it) }
+        })
+        if (negativePrompt.isNotBlank()) payload.put("negative_prompt", negativePrompt.trim().take(2000))
         val req = request("/v1/media/videos").header("Content-Type", "application/json")
             .post(payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType())).build()
         http.newCall(req).execute().use { response ->

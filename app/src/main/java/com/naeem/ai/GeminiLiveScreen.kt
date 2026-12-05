@@ -70,8 +70,8 @@ private class GeminiLiveClient(private val context: Context) {
     @Volatile private var recording = false
     @Volatile private var ready = false
 
-    suspend fun requestGrant(gateway: String, accessToken: String): GeminiLiveGrant =
-        requestGisooGrant(gateway, accessToken)
+    suspend fun requestGrant(gateway: String, accessToken: String, modelId: String): GeminiLiveGrant =
+        requestGisooGrant(gateway, accessToken, modelId)
 
     private suspend fun requestGeminiGrant(gateway: String, accessToken: String): GeminiLiveGrant = withContext(Dispatchers.IO) {
         val request = Request.Builder()
@@ -99,11 +99,12 @@ private class GeminiLiveClient(private val context: Context) {
         }
     }
 
-    suspend fun requestGisooGrant(gateway: String, accessToken: String, fallbackReason: String = ""): GeminiLiveGrant = withContext(Dispatchers.IO) {
+    suspend fun requestGisooGrant(gateway: String, accessToken: String, modelId: String): GeminiLiveGrant = withContext(Dispatchers.IO) {
+        val payload = JSONObject().put("model", modelId)
         val request = Request.Builder()
             .url(gateway.trimEnd('/') + "/v1/live/token")
             .header("Authorization", "Bearer $accessToken")
-            .post("{}".toRequestBody("application/json".toMediaType()))
+            .post(payload.toString().toRequestBody("application/json".toMediaType()))
             .build()
         http.newCall(request).execute().use { response ->
             val raw = response.body?.string().orEmpty()
@@ -117,8 +118,7 @@ private class GeminiLiveClient(private val context: Context) {
                 sessionLimitSeconds = json.optInt("session_limit_seconds", 300).coerceIn(30, 86400),
                 sessionsRemainingToday = json.optInt("sessions_remaining_today", 0).coerceIn(0, 999),
                 unlimited = json.optBoolean("unlimited", false),
-                provider = "gisoo",
-                fallbackReason = fallbackReason
+                provider = "gisoo"
             )
         }
     }
@@ -143,7 +143,7 @@ private class GeminiLiveClient(private val context: Context) {
                 .replaceFirst("https://", "wss://")
                 .replaceFirst("http://", "ws://") + "/v1/live/socket"
             Request.Builder()
-                .url(wsGateway)
+                .url(wsGateway + "?model=" + Uri.encode(grant.model))
                 .header("Authorization", "Bearer $accessToken")
                 .build()
         }
@@ -187,9 +187,9 @@ private class GeminiLiveClient(private val context: Context) {
                     .put("max_output_tokens", 1024)
                     .put("reasoning", JSONObject().put("effort", "none"))
                 if (!webSocket.send(JSONObject().put("type", "session.update").put("session", session).toString())) {
-                    onError("ارسال تنظیمات اولیه به گیسو انجام نشد.")
+                    onError("ارسال تنظیمات اولیه مکالمه زنده انجام نشد.")
                 } else {
-                    onStatus("در حال آماده‌سازی مکالمه زنده گیسو…")
+                    onStatus("در حال آماده‌سازی مکالمه زنده EMA…")
                 }
             }
 
@@ -203,7 +203,7 @@ private class GeminiLiveClient(private val context: Context) {
                         val code = serverError?.optString("code").orEmpty()
                         ready = false
                         recording = false
-                        onError("گیسو خطا داد${if (code.isNotBlank()) " ($code)" else ""}: ${message.ifBlank { "تنظیم نشست پذیرفته نشد." }}")
+                        onError("سرویس مکالمه زنده خطا داد${if (code.isNotBlank()) " ($code)" else ""}: ${message.ifBlank { "تنظیم نشست پذیرفته نشد." }}")
                         stopAudio()
                         return
                     }
@@ -242,7 +242,7 @@ private class GeminiLiveClient(private val context: Context) {
                         ready = true
                         onReady()
                         startAudioCapture(webSocket, onError, false)
-                        onStatus("به گیسو وصل شدی؛ صحبت کن")
+                        onStatus("به EMA وصل شدی؛ صحبت کن")
                     }
                     if (eventType == "input_audio_buffer.speech_started") {
                         runCatching { player?.pause(); player?.flush(); player?.play() }
@@ -273,7 +273,7 @@ private class GeminiLiveClient(private val context: Context) {
                 val detail = listOfNotNull(t.javaClass.simpleName, t.message?.takeIf { it.isNotBlank() }).distinct().joinToString(" → ")
                 val httpError = response?.let { " HTTP ${it.code}: ${it.message}" }.orEmpty()
                 val serverBody = response?.body?.string()?.take(700).orEmpty()
-                onError("اتصال زنده گیسو قطع شد: ${detail.ifBlank { "خطای شبکه بدون جزئیات" }}$httpError${if (serverBody.isNotBlank()) " · $serverBody" else ""}")
+                onError("اتصال مکالمه زنده قطع شد: ${detail.ifBlank { "خطای شبکه بدون جزئیات" }}$httpError${if (serverBody.isNotBlank()) " · $serverBody" else ""}")
                 stopAudio()
                 onFinished()
             }
@@ -281,7 +281,7 @@ private class GeminiLiveClient(private val context: Context) {
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
                 val wasReady = ready
                 ready = false
-                if (!wasReady) onError("گیسو پیش از آماده‌شدن نشست، اتصال را بست؛ کد $code · ${reason.ifBlank { "بدون توضیح سرور" }}")
+                if (!wasReady) onError("اتصال پیش از آماده‌شدن نشست بسته شد؛ کد $code · ${reason.ifBlank { "بدون توضیح سرور" }}")
                 stopAudio()
                 onFinished()
             }
@@ -376,7 +376,15 @@ fun GeminiLiveScreen(
     val client = remember { GeminiLiveClient(context.applicationContext) }
     var running by remember { mutableStateOf(false) }
     var connecting by remember { mutableStateOf(false) }
-    var status by remember { mutableStateOf("اول Gemini Live؛ در صورت عدم دسترسی، گیسو") }
+    var status by remember { mutableStateOf("مدل مکالمه زنده را انتخاب کن و اتصال را شروع کن.") }
+    var selectedLiveModel by remember { mutableStateOf("gemini-3.8-live") }
+    var showLiveModelMenu by remember { mutableStateOf(false) }
+    val liveModels = listOf(
+        "gemini-3.8-live" to "Gemini Live · فارسی طبیعی",
+        "gpt-realtime-2.1-mini" to "GPT Realtime 2.1 Mini · کم‌هزینه‌تر",
+        "gpt-realtime-2.1" to "GPT Realtime 2.1 · کیفیت بالاتر",
+        "qwen3.8-omni-flash-realtime" to "Qwen Omni Flash Realtime · مکالمه سریع"
+    )
     var error by remember { mutableStateOf("") }
     var secondsLeft by remember { mutableIntStateOf(0) }
     var remainingSessions by remember { mutableIntStateOf(2) }
@@ -384,7 +392,7 @@ fun GeminiLiveScreen(
     var activeProvider by remember { mutableStateOf("gisoo") }
     var transcript by remember { mutableStateOf("") }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) startLiveSession(context, client, scope, gatewayUrl, accessTokenProvider,
+        if (granted) startLiveSession(context, client, scope, gatewayUrl, accessTokenProvider, selectedLiveModel,
             { connecting = it }, { running = it }, { status = it }, { error = it },
             { secondsLeft = it }, { remainingSessions = it }, { transcript = it }, { unlimitedAccess = it }, { activeProvider = it })
         else error = "برای مکالمه زنده باید اجازه استفاده از میکروفون را بدهی."
@@ -410,7 +418,26 @@ fun GeminiLiveScreen(
             Text("ایما لایو", color = Color(0xFFB7F6D6), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             IconButton(onClick = { client.stop(); onClose() }) { Icon(Icons.Default.Close, contentDescription = "بستن", tint = Color.White) }
         }
-        Spacer(Modifier.height(36.dp))
+        Box(Modifier.fillMaxWidth()) {
+            OutlinedButton(
+                onClick = { showLiveModelMenu = true },
+                enabled = !running && !connecting,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFB6FFE1))
+            ) {
+                Text(liveModels.firstOrNull { it.first == selectedLiveModel }?.second ?: selectedLiveModel)
+            }
+            DropdownMenu(expanded = showLiveModelMenu, onDismissRequest = { showLiveModelMenu = false }) {
+                liveModels.forEach { option ->
+                    DropdownMenuItem(
+                        text = { Text(option.second) },
+                        onClick = { selectedLiveModel = option.first; showLiveModelMenu = false; error = ""; status = "مدل انتخاب شد؛ آماده اتصال." }
+                    )
+                }
+            }
+        }
+        Text("مدل‌های مکالمه زنده EMA؛ مدل انتخابی باید برای حساب فعال باشد.", color = Color(0xFF839D9C), style = MaterialTheme.typography.labelSmall)
+        Spacer(Modifier.height(24.dp))
         Box(Modifier.size(220.dp).scale(if (running || connecting) scale else 1f)
             .background(Brush.radialGradient(listOf(Color(0xAA54F0B0), Color(0x5545BFA2), Color(0x0020A080))), CircleShape),
             contentAlignment = Alignment.Center) {
@@ -431,7 +458,7 @@ fun GeminiLiveScreen(
         Spacer(Modifier.height(22.dp))
         Surface(color = Color(0x332D6558), shape = RoundedCornerShape(18.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x4457D6A8))) {
             Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                Text(if (unlimitedAccess) "دسترسی مدیر کل" else "اتصال مستقیم گیسو لایو", color = Color.White, fontWeight = FontWeight.SemiBold)
+                Text(if (unlimitedAccess) "دسترسی مدیر کل" else "اتصال زنده EMA", color = Color.White, fontWeight = FontWeight.SemiBold)
                 Text(
                     if (unlimitedAccess) "دسترسی نامحدود · بدون کسر اعتبار کیف پول EMA"
                     else "حداکثر ۱۰ دقیقه در روز · دو نوبت ۵ دقیقه‌ای",
@@ -463,7 +490,7 @@ fun GeminiLiveScreen(
                     connecting = false
                     status = "مکالمه پایان یافت."
                 } else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                    startLiveSession(context, client, scope, gatewayUrl, accessTokenProvider,
+                    startLiveSession(context, client, scope, gatewayUrl, accessTokenProvider, selectedLiveModel,
                         { connecting = it }, { running = it }, { status = it }, { error = it },
                         { secondsLeft = it }, { remainingSessions = it }, { transcript = it }, { unlimitedAccess = it }, { activeProvider = it })
                 } else permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
@@ -488,6 +515,7 @@ private fun startLiveSession(
     scope: kotlinx.coroutines.CoroutineScope,
     gatewayUrl: String,
     accessTokenProvider: suspend () -> String,
+    modelId: String,
     setConnecting: (Boolean) -> Unit,
     setRunning: (Boolean) -> Unit,
     setStatus: (String) -> Unit,
@@ -501,22 +529,22 @@ private fun startLiveSession(
     scope.launch {
         setError("")
         setConnecting(true)
-        setStatus("در حال دریافت دسترسی امن گیسو لایو…")
+        setStatus("در حال دریافت دسترسی امن مکالمه زنده…")
         try {
             val token = accessTokenProvider()
             check(token.isNotBlank()) { "برای مکالمه زنده ابتدا وارد حساب EMA شو." }
-            val grant = client.requestGrant(gatewayUrl, token)
+            val grant = client.requestGrant(gatewayUrl, token, modelId)
             setSeconds(grant.sessionLimitSeconds)
             setRemaining(grant.sessionsRemainingToday)
             setUnlimited(grant.unlimited)
             setProvider(grant.provider)
-            setStatus("در حال اتصال مستقیم به گیسو Realtime…")
+            setStatus("در حال اتصال به مکالمه زنده EMA…")
             client.connect(gatewayUrl, token, grant,
                 onStatus = { setStatus(it) },
                 onReady = {
                     setConnecting(false)
                     setRunning(true)
-                    setStatus("به گیسو لایو وصل شدی؛ صحبت کن")
+                    setStatus("به EMA وصل شدی؛ صحبت کن")
                 },
                 onTranscript = { spoken, isUser ->
                     setTranscript((if (isUser) "تو: " else "EMA: ") + spoken)

@@ -809,14 +809,20 @@ fun NaeemApp(
     var providerTestStatus by remember { mutableStateOf("") }
     var selectedChatProvider by remember {
         val prefs = context.getSharedPreferences("ema_provider_preferences", Context.MODE_PRIVATE)
-        val initialProvider = if (!prefs.getBoolean("chat_provider_auto_default_v1", false)) {
-            prefs.edit().putString("chat_provider", "auto")
-                .putBoolean("chat_provider_auto_default_v1", true).apply()
-            "auto"
-        } else prefs.getString("chat_provider", "auto") ?: "auto"
+        val savedProvider = prefs.getString("chat_provider", null)
+        val initialProvider = if (savedProvider.isNullOrBlank() || savedProvider == "auto") "gisoo" else savedProvider
+        prefs.edit().putString("chat_provider", initialProvider)
+            .putBoolean("chat_provider_auto_default_v1", true).apply()
         mutableStateOf(initialProvider)
     }
     var showChatProviderMenu by remember { mutableStateOf(false) }
+    var showEmaChatModelPicker by remember { mutableStateOf(false) }
+    var emaChatModels by remember { mutableStateOf<List<GisooCatalogModel>>(emptyList()) }
+    var emaChatModelsLoading by remember { mutableStateOf(false) }
+    var emaChatModelsError by remember { mutableStateOf("") }
+    var emaChatModelSearch by remember { mutableStateOf("") }
+    var emaChatModelsLoaded by remember { mutableStateOf(false) }
+    val emaChatCatalog = remember { GisooCatalogClient(BuildConfig.CHAT_GATEWAY_URL, chatAccessToken) }
     var showExperientialModelsDialog by remember { mutableStateOf(false) }
     var experientialModels by remember { mutableStateOf<List<ChatModelOption>>(emptyList()) }
     var loadingExperientialModels by remember { mutableStateOf(false) }
@@ -899,6 +905,7 @@ fun NaeemApp(
     var showVideoCreator by remember { mutableStateOf(false) }
     var showBeginnerVideo by remember { mutableStateOf(false) }
     var showProfessionalVideo by remember { mutableStateOf(false) }
+    var selectedProfessionalVideoModel by remember { mutableStateOf("") }
     var showTravel by remember { mutableStateOf(false) }
     var showSports by remember { mutableStateOf(false) }
     var showTrail by remember { mutableStateOf(false) }
@@ -1144,12 +1151,17 @@ fun NaeemApp(
             }
         }
     }
-    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
+            // Keep a durable read grant so cloud-backed gallery providers remain readable
+            // while the image is decoded and prepared for the chat request.
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
             scope.launch {
                 try {
                     val source = withContext(Dispatchers.IO) { decodeSampledImage(context, uri, 1600) }
-                        ?: throw IllegalStateException("خواندن تصویر انتخاب‌شده ممکن نشد.")
+                        ?: throw IllegalStateException("خواندن تصویر انتخاب‌شده ممکن نشد؛ تصویر را از حافظه گوشی دوباره انتخاب کن.")
                     if (source.width <= 0 || source.height <= 0) throw IllegalStateException("فایل انتخاب‌شده تصویر معتبر نیست.")
                     val scale = minOf(1f, 1280f / maxOf(source.width, source.height).toFloat())
                     val resized = if (scale < 1f) Bitmap.createScaledBitmap(source, (source.width * scale).toInt().coerceAtLeast(1), (source.height * scale).toInt().coerceAtLeast(1), true) else source
@@ -1824,103 +1836,141 @@ fun NaeemApp(
                             )
                         }
                         Row(
-                            Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                            Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text("موتور پاسخ", color = Muted, style = MaterialTheme.typography.labelSmall)
-                            Box {
-                                OutlinedButton(
-                                    onClick = { showChatProviderMenu = true },
-                                    enabled = !busy,
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                    modifier = Modifier.height(34.dp)
-                                ) {
-                                    Text(
-                                        when {
-                                            selectedChatProvider == "experiential_luna" -> "Luna 6"
-                                            selectedChatProvider == "experiential_deepseek" -> "DeepSeek"
-                                            selectedChatProvider == "groq" -> "ایما"
-                                            selectedChatProvider.startsWith("experiential_model:") ->
-                                                experientialModels.firstOrNull { it.id == selectedChatProvider.substringAfter("experiential_model:") }?.name
-                                                    ?: selectedChatProvider.substringAfter("experiential_model:").take(22)
-                                            selectedChatProvider == "gemini" -> "Gemini · نیازمند اعتبار"
-                                            selectedChatProvider == "zai" -> "Z.ai · نیازمند اعتبار"
-                                            selectedChatProvider == "netarz" -> "NetArz · پولی"
-                                            selectedChatProvider == "gapgpt" -> "GapGPT · پولی"
-                                            else -> "خودکار"
-                                        },
-                                        color = Color.White,
-                                        style = MaterialTheme.typography.labelMedium
-                                    )
-                                    Icon(Icons.Default.ExpandMore, contentDescription = null, tint = Gold)
-                                }
-                                DropdownMenu(
-                                    expanded = showChatProviderMenu,
-                                    onDismissRequest = { showChatProviderMenu = false },
-                                    containerColor = Panel
-                                ) {
-                                    val providerChoices = listOf(
-                                        "auto" to "خودکار · پیشنهاد EMA",
-                                        "experiential_luna" to "Luna 6 · Experiential",
-                                        "experiential_deepseek" to "DeepSeek V4.1 Flash · Experiential",
-                                        "groq" to "ایما · موتور داخلی (زیرساخت Groq)",
-                                        "gemini" to "Gemini · نیازمند تعرفه/اعتبار",
-                                        "zai" to "Z.ai · نیازمند تعرفه/اعتبار",
-                                        "netarz" to "NetArz · پولی، نیازمند کیف پول",
-                                        "gapgpt" to "GapGPT · پولی، نیازمند کیف پول"
-                                    )
-                                    providerChoices.forEach { (id, label) ->
-                                        DropdownMenuItem(
-                                            text = { Text(label, color = if (selectedChatProvider == id) Gold else Color.White) },
-                                            onClick = {
-                                                selectedChatProvider = id
-                                                context.getSharedPreferences("ema_provider_preferences", Context.MODE_PRIVATE)
-                                                    .edit().putString("chat_provider", id).apply()
-                                                selectedProviderInfo = id to when (id) {
-                                                    "auto" -> "ایما ابتدا موتورهای رایگان و در دسترس Experiential را امتحان می‌کند و در صورت نیاز به موتور رایگان داخلی ایما می‌رود. هیچ مسیر پولی بدون تأیید و رزرو کیف پول فعال نمی‌شود."
-                                                    "experiential_luna" -> "Luna برای گفتگوی عمومی، نگارش، تحلیل و کارهای چندمرحله‌ای گزینه اصلی خوبی است. دسترسی رایگان آن به سهمیه Free Core حساب بستگی دارد."
-                                                    "experiential_deepseek" -> "DeepSeek V4.1 Flash برای تحلیل، استدلال و حل مسئله‌های فنی گزینه مناسبی است. سهمیه رایگان حساب و محدودیت روزانه آن اعمال می‌شود."
-                                                    "groq" -> "موتور داخلی ایما برای پاسخ سریع و کارهای روزمره است. در حال حاضر زیرساخت اجرا از Groq استفاده می‌کند؛ نامی که در برنامه می‌بینی ایما است."
-                                                    "gemini" -> "این مسیر در نسخه فعلی هنوز به تعرفه و رزرو کیف پول ایما متصل نشده و فعلاً اجرا نمی‌شود."
-                                                    "zai" -> "این مسیر در نسخه فعلی هنوز به تعرفه و رزرو کیف پول ایما متصل نشده و فعلاً اجرا نمی‌شود."
-                                                    "netarz" -> "این مسیر پولی است و تا زمان تکمیل تعرفه و رزرو امن اعتبار، برای جلوگیری از هزینه ناخواسته اجرا نمی‌شود."
-                                                    "gapgpt" -> "این مسیر پولی است و تا زمان تکمیل تعرفه و رزرو امن اعتبار، برای جلوگیری از هزینه ناخواسته اجرا نمی‌شود."
-                                                    else -> "موتور انتخاب‌شده برای چت ایما."
-                                                }
-                                                showChatProviderMenu = false
-                                            }
-                                        )
-                                    }
-                                    Divider(color = Muted.copy(alpha = 0.25f))
-                                    DropdownMenuItem(
-                                        text = { Text("فهرست کامل مدل‌های Experiential…", color = Gold) },
-                                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = Gold) },
-                                        onClick = {
-                                            showChatProviderMenu = false
-                                            showExperientialModelsDialog = true
-                                            if (experientialModels.isEmpty() && !loadingExperientialModels) {
-                                                scope.launch {
-                                                    loadingExperientialModels = true
-                                                    experientialModelsError = ""
-                                                    try {
-                                                        experientialModels = client.fetchExperientialModels(
-                                                            BuildConfig.CHAT_GATEWAY_URL,
-                                                            chatAccessTokenProvider()
-                                                        )
-                                                    } catch (failure: Exception) {
-                                                        experientialModelsError = failure.message ?: "دریافت فهرست مدل‌ها ناموفق بود."
-                                                    } finally {
-                                                        loadingExperientialModels = false
-                                                    }
-                                                }
-                                            }
+                            Surface(
+                                onClick = {
+                                    showEmaChatModelPicker = true
+                                    if (!emaChatModelsLoaded && !emaChatModelsLoading) {
+                                        emaChatModelsLoading = true
+                                        emaChatModelsError = ""
+                                        scope.launch {
+                                            runCatching { GisooCatalogClient(BuildConfig.CHAT_GATEWAY_URL, chatAccessToken).models("chat") }
+                                                .onSuccess { emaChatModels = it; emaChatModelsLoaded = true }
+                                                .onFailure { emaChatModelsError = it.message ?: "دریافت مدل‌های چت ناموفق بود." }
+                                            emaChatModelsLoading = false
                                         }
+                                    }
+                                },
+                                enabled = !busy,
+                                color = Color(0xFF1B3048),
+                                shape = RoundedCornerShape(13.dp),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x558DE6C3))
+                            ) {
+                                Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Default.Psychology, null, tint = Color(0xFF8DE6C3), modifier = Modifier.size(17.dp))
+                                    Spacer(Modifier.width(7.dp))
+                                    Text(
+                                        if (selectedChatProvider == "gisoo") "EMA · ${model.substringAfterLast('/')}" else "EMA · مدل اصلی",
+                                        color = Color.White, style = MaterialTheme.typography.labelLarge, maxLines = 1
                                     )
+                                    Spacer(Modifier.width(5.dp))
+                                    Icon(Icons.Default.ExpandLess, null, tint = Color(0xFF8DE6C3), modifier = Modifier.size(16.dp))
                                 }
                             }
                             Spacer(Modifier.weight(1f))
-                            Text("انتخاب دستی = بدون جابه‌جایی خودکار", color = Muted, style = MaterialTheme.typography.labelSmall)
+                            IconButton(
+                                onClick = { showGisooStudio = true },
+                                enabled = !busy,
+                                modifier = Modifier.size(38.dp)
+                            ) {
+                                Icon(Icons.Default.AutoAwesome, contentDescription = "EMA Plus", tint = Color(0xFF8DE6C3))
+                            }
+                        }
+                        if (showEmaChatModelPicker) {
+                            val filteredChatModels = emaChatModels.filter {
+                                val q = emaChatModelSearch.trim()
+                                q.isBlank() || it.name.contains(q, true) || it.id.contains(q, true) || it.provider.contains(q, true)
+                            }
+                            AlertDialog(
+                                onDismissRequest = { showEmaChatModelPicker = false },
+                                containerColor = Panel,
+                                title = { Text("انتخاب مدل گفت‌وگوی EMA", color = Gold) },
+                                text = {
+                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Text("مدل اصلی EMA یا یکی از تمام مدل‌های گفت‌وگوی فعال گیسو را انتخاب کن.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                                        OutlinedTextField(
+                                            value = emaChatModelSearch,
+                                            onValueChange = { emaChatModelSearch = it },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            singleLine = true,
+                                            label = { Text("جست‌وجوی مدل یا سازنده") }
+                                        )
+                                        when {
+                                            emaChatModelsLoading -> Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                                                CircularProgressIndicator(color = Gold, modifier = Modifier.size(22.dp))
+                                                Spacer(Modifier.width(9.dp))
+                                                Text("در حال دریافت فهرست زنده مدل‌ها…", color = Color.White)
+                                            }
+                                            emaChatModelsError.isNotBlank() -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                Text(emaChatModelsError, color = Color(0xFFFF8A80))
+                                                TextButton(onClick = {
+                                                    emaChatModelsLoading = true; emaChatModelsError = ""
+                                                    scope.launch {
+                                                        runCatching { GisooCatalogClient(BuildConfig.CHAT_GATEWAY_URL, chatAccessToken).models("chat") }
+                                                            .onSuccess { emaChatModels = it; emaChatModelsLoaded = true }
+                                                            .onFailure { emaChatModelsError = it.message ?: "دریافت مدل‌ها ناموفق بود." }
+                                                        emaChatModelsLoading = false
+                                                    }
+                                                }) { Text("تلاش دوباره", color = Gold) }
+                                            }
+                                            else -> LazyColumn(Modifier.fillMaxWidth().heightIn(max = 390.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                                item {
+                                                    Surface(
+                                                        onClick = {
+                                                            selectedChatProvider = "gisoo"
+                                                            context.getSharedPreferences("ema_provider_preferences", Context.MODE_PRIVATE).edit().putString("chat_provider", "gisoo").apply()
+                                                            model = store.model()
+                                                            showEmaChatModelPicker = false
+                                                            providerTestStatus = "مدل اصلی EMA فعال شد."
+                                                        },
+                                                        color = Color(0xFF203B42), shape = RoundedCornerShape(10.dp),
+                                                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x668DE6C3))
+                                                    ) {
+                                                        Row(Modifier.fillMaxWidth().padding(11.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                            Icon(Icons.Default.AutoAwesome, null, tint = Color(0xFF8DE6C3))
+                                                            Spacer(Modifier.width(9.dp))
+                                                            Column(Modifier.weight(1f)) {
+                                                                Text("EMA · مدل اصلی", color = Color.White, fontWeight = FontWeight.SemiBold)
+                                                                Text("انتخاب پیش‌فرض ایما", color = Muted, style = MaterialTheme.typography.labelSmall)
+                                                            }
+                                                            if (selectedChatProvider == "gisoo") Icon(Icons.Default.CheckCircle, null, tint = Color(0xFF8DE6C3))
+                                                        }
+                                                    }
+                                                }
+                                                items(filteredChatModels, key = { it.id }) { option ->
+                                                    Surface(
+                                                        onClick = {
+                                                            model = option.id
+                                                            store.saveModelFor("chat", option.id)
+                                                            selectedChatProvider = "gisoo"
+                                                            context.getSharedPreferences("ema_provider_preferences", Context.MODE_PRIVATE).edit().putString("chat_provider", "gisoo").apply()
+                                                            showEmaChatModelPicker = false
+                                                            providerTestStatus = "مدل گفت‌وگو انتخاب شد: ${option.name}"
+                                                        },
+                                                        color = if (model == option.id) Color(0xFF263B4B) else Color(0xFF172638),
+                                                        shape = RoundedCornerShape(10.dp)
+                                                    ) {
+                                                        Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                                Text(option.name, color = Color.White, fontWeight = FontWeight.SemiBold)
+                                                                Text(option.provider, color = Muted, style = MaterialTheme.typography.labelSmall)
+                                                                Text(option.id, color = Color(0xFF8FA2B5), style = MaterialTheme.typography.labelSmall)
+                                                            }
+                                                            if (model == option.id) Icon(Icons.Default.CheckCircle, null, tint = Color(0xFF8DE6C3))
+                                                        }
+                                                    }
+                                                }
+                                                if (filteredChatModels.isEmpty()) item { Text("مدلی پیدا نشد.", color = Muted) }
+                                            }
+                                        }
+                                    }
+                                },
+                                confirmButton = { TextButton(onClick = { showEmaChatModelPicker = false }) { Text("بستن", color = Gold) }
+                                }
+                            )
                         }
                         if (showExperientialModelsDialog) {
                             val filteredModels = experientialModels.filter { option ->
@@ -2161,7 +2211,7 @@ fun NaeemApp(
                                 }
                             }
                             IconButton(
-                                onClick = { imagePicker.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                                onClick = { imagePicker.launch(arrayOf("image/jpeg", "image/png", "image/webp", "image/heic", "image/*")) },
                                 enabled = !busy,
                                 modifier = Modifier.size(32.dp)
                              ) { Icon(Icons.Default.Image, contentDescription = "افزودن تصویر", tint = Gold, modifier = Modifier.size(20.dp)) }
@@ -2520,7 +2570,7 @@ fun NaeemApp(
                         onClose = { showGisooStudio = false },
                         onChat = { showGisooStudio = false },
                         onImage = { showGisooStudio = false; imageMode = true; prompt = "" },
-                        onVideo = { showGisooStudio = false; showProfessionalVideo = true },
+                        onVideo = { selectedProfessionalVideoModel = ""; showGisooStudio = false; showProfessionalVideo = true },
                         onMusic = { showGisooStudio = false; musicCreationStart = true; showMusic = true },
                         onLive = { showGisooStudio = false; showLiveConversation = true },
                         onWallet = { showGisooStudio = false; showWallet = true },
@@ -2530,12 +2580,12 @@ fun NaeemApp(
                             context.getSharedPreferences("ema_provider_preferences", Context.MODE_PRIVATE)
                                 .edit().putString("chat_provider", "gisoo").apply()
                             showGisooStudio = false
-                            providerTestStatus = "مدل گیسو انتخاب شد: $selectedModelId · اجرای مدل پولی از کیف پول EMA محاسبه می‌شود."
+                            providerTestStatus = "مدل EMA انتخاب شد: $selectedModelId · هزینه از کیف پول EMA محاسبه می‌شود."
                         },
                         onUseTtsModel = { selectedTtsModel ->
                             store.saveModelFor("audio_tts", selectedTtsModel)
                             showGisooStudio = false
-                            providerTestStatus = "مدل گفتار گیسو انتخاب شد: $selectedTtsModel"
+                            providerTestStatus = "مدل گفتار EMA انتخاب شد: $selectedTtsModel"
                         },
                         onUseImageModel = { selectedImageModel ->
                             imageModel = "gisoo:$selectedImageModel"
@@ -2543,18 +2593,24 @@ fun NaeemApp(
                             showGisooStudio = false
                             imageMode = true
                             prompt = ""
-                            providerTestStatus = "مدل تصویر گیسو انتخاب شد: $selectedImageModel"
+                            providerTestStatus = "مدل تصویر EMA انتخاب شد: $selectedImageModel"
                         },
                         onUseSttModel = { selectedSttModel ->
                             store.saveModelFor("audio_stt", "gisoo:$selectedSttModel")
                             showGisooStudio = false
-                            providerTestStatus = "مدل تبدیل گفتار به متن گیسو انتخاب شد: $selectedSttModel"
+                            providerTestStatus = "مدل تشخیص گفتار EMA انتخاب شد: $selectedSttModel"
                         },
                         onUseVoiceChangerModel = { selectedVoiceModel ->
                             selectedVoiceChangerModel = "gisoo:$selectedVoiceModel"
                             store.saveModelFor("audio_sts", selectedVoiceChangerModel)
                             showGisooStudio = false
                             showVoiceChanger = true
+                        },
+                        onUseVideoModel = { selectedVideoModel ->
+                            selectedProfessionalVideoModel = "gisoo:$selectedVideoModel"
+                            showGisooStudio = false
+                            showProfessionalVideo = true
+                            providerTestStatus = "مدل ویدیوی EMA انتخاب شد: $selectedVideoModel"
                         },
                         onUseAppModel = { selectedAppModel ->
                             model = selectedAppModel
@@ -2598,45 +2654,60 @@ fun NaeemApp(
 
         if (showHub) {
             Dialog(onDismissRequest = { showHub = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-                Box(Modifier.fillMaxSize()) {
-                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF050B16)) {
-                    ModuleScreenBackdrop("hub") { FeatureHub(
+                Surface(
+                    modifier = Modifier.fillMaxSize().safeDrawingPadding(),
+                    shape = RoundedCornerShape(0.dp),
+                    color = Color(0xFF050B16)
+                ) {
+                    EmaPlusUnifiedHub(
                         isEnglish = isEnglish,
+                        onClose = { showHub = false },
+                        onWallet = { showHub = false; showWallet = true },
                         accessToken = chatAccessToken,
                         gatewayUrl = BuildConfig.CHAT_GATEWAY_URL,
-                        onClose = { showHub = false },
-                        onFinance = { showHub = false; showFinance = true; ledgerEntries = ledgerStore.entries() },
-                        onHealth = { showHub = false; showHealth = true },
-                        onGames = { showHub = false; showGames = true },
-                        onDiscover = { showHub = false; showDiscover = true },
-                        onMusic = { showHub = false; musicCreationStart = false; showMusic = true },
-                        onMusicCreation = { showHub = false; musicCreationStart = true; showMusic = true },
-                        onPodcast = { showHub = false; showPodcast = true },
-                        onVideo = { showHub = false; showVideoCreator = true },
-                        onFreeVideo = { showHub = false; showBeginnerVideo = true },
-                        onMemory = { showHub = false; showMemory = true; memories = dataStore.memories() },
-                        onDigitalTwin = { showHub = false; requestDnaAccess() },
-                        onAlbum = { showHub = false; showAlbum = true; albumImages = dataStore.images() },
-                        onSettings = { showHub = false; showSettings = true },
-                        onTravel = { showHub = false; showTravel = true },
-                        onSport = { showHub = false; showSports = true },
-                        onMarkets = { showHub = false; showMarkets = true },
-                        onWrapped = { showHub = false; showWrapped = true },
-                        onJournal = { showHub = false; showJournal = true },
-                        onTrail = { showHub = false; showTrail = true },
-                        onSocial = { showHub = false; showSocialAnalytics = true },
-                        onNews = { showHub = false; showNews = true },
-                        onMedication = { showHub = false; showMedication = true },
-                        onPlanner = { showHub = false; showPlanner = true },
-                        onThinkRoom = { showHub = false; showThinkRoom = true },
-                        onFuture = { showHub = false; showFutureGateway = true },
-                         onProfessionalVideo = { showHub = false; showProfessionalVideo = true },
-                         onPcControl = { showHub = false; showPcControl = true },
-                         onWallet = { showHub = false; showWallet = true },
-                         onProductLens = { showHub = false; showProductLens = true },
-                         onGisooStudio = { showHub = false; showGisooStudio = true }
-                    ) }
-                }
+                        onOpenTool = { tool ->
+                            showHub = false
+                            when (tool) {
+                                "chat" -> showHub = false
+                                "image" -> { imageMode = true; prompt = "" }
+                                "professionalvideo" -> { selectedProfessionalVideoModel = ""; showProfessionalVideo = true }
+                                "freevideo" -> showBeginnerVideo = true
+                                "video" -> showVideoCreator = true
+                                "musiccreation" -> { musicCreationStart = true; showMusic = true }
+                                "music" -> { musicCreationStart = false; showMusic = true }
+                                "cinema" -> showDiscover = true
+                                "settings" -> showSettings = true
+                                "dna" -> requestDnaAccess()
+                                "album" -> { showAlbum = true; albumImages = dataStore.images() }
+                                "podcast" -> showPodcast = true
+                                "live" -> showLiveConversation = true
+                                "stt", "tts", "appbuilder", "semantic", "safety" -> showGisooStudio = true
+                                "voicechanger" -> showVoiceChanger = true
+                                "finance" -> { showFinance = true; ledgerEntries = ledgerStore.entries() }
+                                "health" -> showHealth = true
+                                "medication" -> showMedication = true
+                                "sport" -> showSports = true
+                                "travel" -> showTravel = true
+                                "trail" -> showTrail = true
+                                "journal" -> showJournal = true
+                                "memory" -> { showMemory = true; memories = dataStore.memories() }
+                                "social" -> showSocialAnalytics = true
+                                "instagram" -> showSocialAnalytics = true
+                                "emasocial" -> showEmaSocial = true
+                                "wrapped" -> showWrapped = true
+                                "games" -> showGames = true
+                                "discover" -> showDiscover = true
+                                "markets" -> showMarkets = true
+                                "thinkroom" -> showThinkRoom = true
+                                "future" -> showFutureGateway = true
+                                "news" -> showNews = true
+                                "planner" -> showPlanner = true
+                                "pccontrol" -> showPcControl = true
+                                "productlens" -> showProductLens = true
+                                else -> showGisooStudio = true
+                            }
+                        }
+                    )
                 }
             }
         }
@@ -2878,7 +2949,7 @@ fun NaeemApp(
             Dialog(onDismissRequest = { showProfessionalVideo = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
                 Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF050B16)) {
                     ModuleScreenBackdrop("music") {
-                        ProfessionalVideoDashboard(onClose = { showProfessionalVideo = false }, gatewayUrl = BuildConfig.CHAT_GATEWAY_URL, accessToken = chatAccessToken, freeOnly = false)
+                        ProfessionalVideoDashboard(onClose = { showProfessionalVideo = false }, gatewayUrl = BuildConfig.CHAT_GATEWAY_URL, accessToken = chatAccessToken, freeOnly = false, initialModelId = selectedProfessionalVideoModel)
                     }
                 }
             }
