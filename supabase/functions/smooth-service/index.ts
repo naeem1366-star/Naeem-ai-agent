@@ -591,7 +591,7 @@ Deno.serve(async (request: Request) => {
 
       const model = Deno.env.get("GEMINI_LIVE_MODEL") || "gemini-3.8-live";
       const now = Date.now();
-      // The v1alpha REST endpoint accepts AuthToken fields at the top level.
+      // Ephemeral Live API tokens and their WebSocket sessions use the v1beta API.
       // Leave Live setup unlocked: the Android client sends model + audio config
       // in BidiGenerateContentSetup after opening the constrained WebSocket.
       const tokenRequest = {
@@ -599,7 +599,7 @@ Deno.serve(async (request: Request) => {
         expireTime: new Date(now + 20 * 60 * 1000).toISOString(),
         newSessionExpireTime: new Date(now + 60 * 1000).toISOString()
       };
-      const tokenResponse = await fetch("https://generativelanguage.googleapis.com/v1alpha/auth_tokens", {
+      const tokenResponse = await fetch("https://generativelanguage.googleapis.com/v1beta/auth_tokens", {
         method: "POST",
         headers: { "x-goog-api-key": geminiKey, "Content-Type": "application/json" },
         body: JSON.stringify(tokenRequest),
