@@ -41,6 +41,7 @@ fun EmaPlusUnifiedHub(
                 EmaPlusTool("thinkroom","اتاق فکر","Think room","ایده‌پردازی و بررسی چندجانبه","Brainstorm and challenge ideas", true),
                 EmaPlusTool("markets","نبض بازار","Market pulse","تحلیل بازار و دارایی‌ها","Market and asset analysis", true),
                 EmaPlusTool("finance","دفتر مالی","Finance","ثبت و مدیریت امور مالی","Personal finance workspace"),
+                EmaPlusTool("instagram","تحلیل اینستاگرام","Instagram analytics","تحلیل عملکرد پیج و محتوا","Analyze account and content performance", true),
                 EmaPlusTool("news","اخبار مهم","Important news","پیگیری خبرهای اثرگذار","Follow important news"),
                 EmaPlusTool("settings","تنظیمات EMA","EMA settings","اتصال، مدل و حریم خصوصی","Connections, models and privacy"),
                 EmaPlusTool("dna","DNA من","My digital identity","هویت دیجیتال با تأیید امن","Secure digital identity"),
@@ -75,7 +76,7 @@ fun EmaPlusUnifiedHub(
                 EmaPlusTool("trail","طبیعت‌گردی","Trail & nature","مسیرها و تجربه‌های طبیعت","Routes and outdoor experiences"),
                 EmaPlusTool("journal","روزنگار من","My journal","ثبت روزانه و یادداشت‌ها","Daily journal and notes"),
                 EmaPlusTool("memory","حافظه من","My memory","مدیریت حافظه شخصی","Personal memory"),
-                EmaPlusTool("social","شبکه اجتماعی ایما","EMA social","ارتباط و شناخت افراد","People and connections"),
+                EmaPlusTool("emasocial","شبکه اجتماعی EMA","EMA social network","ارتباط و شناخت افراد","People and connections"),
                 EmaPlusTool("wrapped","روایت هفته و ماه","My recap","مرور اتفاق‌ها و پیشرفت","Review events and progress"),
                 EmaPlusTool("games","بازی‌ها","Games","سرگرمی و بازی","Entertainment and games"),
                 EmaPlusTool("discover","کشف و پیشنهادها","Discover","کشف محتوای تازه","Discover new content")
