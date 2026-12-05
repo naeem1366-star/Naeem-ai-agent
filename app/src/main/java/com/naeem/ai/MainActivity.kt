@@ -1425,7 +1425,11 @@ fun NaeemApp(
 
     val beginListening = remember {
         {
-            if (context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            if (store.modelFor("audio_stt").isBlank()) {
+                gisooInitialCategory = "audio_stt"
+                showGisooStudio = true
+                error = "برای تشخیص پیام صوتی، ابتدا مدل گفتار به متن را انتخاب کن. بعد از انتخاب، دوباره دکمه میکروفون را بزن."
+            } else if (context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
                 microphonePermissionLauncher.launch(android.Manifest.permission.RECORD_AUDIO)
             } else {
                 try {
