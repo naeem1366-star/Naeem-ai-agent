@@ -150,11 +150,25 @@ fun EmaPlusUnifiedHub(
                     if (depth > 0) {
                         Surface(
                             modifier = Modifier.fillMaxWidth().padding(top = 12.dp).graphicsLayer {
-                                scaleX = parentScale; scaleY = parentScale; translationY = -18.dp.toPx(); alpha = parentAlpha
+                                scaleX = parentScale; scaleY = parentScale; translationY = -18.dp.toPx(); rotationX = 2.5f; alpha = parentAlpha
                             },
                             color = Color(0x331A3145), shape = RoundedCornerShape(24.dp),
                             border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x335E9AAB))
-                        ) { Box(Modifier.fillMaxWidth().height(100.dp)) }
+                        ) {
+                            Column(
+                                Modifier.fillMaxWidth().height(100.dp).padding(horizontal = 18.dp, vertical = 14.dp),
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                Text("EMA PLUS", color = Color(0xFF83E5D0), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+                                Text(
+                                    if (domain != null) {
+                                        if (isEnglish) if (tier == "free") "Free tools" else "Paid tools"
+                                        else if (tier == "free") "ابزارهای رایگان" else "ابزارهای پولی"
+                                    } else if (isEnglish) "Choose your access level" else "انتخاب سطح دسترسی",
+                                    color = Color(0xFFD4E1EC), fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
                     }
                     if (depth == 0) {
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
