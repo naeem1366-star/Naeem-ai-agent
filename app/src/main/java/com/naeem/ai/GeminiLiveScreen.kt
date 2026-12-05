@@ -9,6 +9,8 @@ import android.media.AudioRecord
 import android.media.AudioTrack
 import android.media.MediaRecorder
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import android.util.Base64
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -69,6 +71,8 @@ private class GeminiLiveClient(private val context: Context) {
     @Volatile private var player: AudioTrack? = null
     @Volatile private var recording = false
     @Volatile private var ready = false
+    private val mainHandler = Handler(Looper.getMainLooper())
+    @Volatile private var setupTimeout: Runnable? = null
 
     suspend fun requestGrant(gateway: String, accessToken: String, modelId: String): GeminiLiveGrant =
         if (modelId.startsWith("gemini-", ignoreCase = true)) {
@@ -151,6 +155,17 @@ private class GeminiLiveClient(private val context: Context) {
                 .header("Authorization", "Bearer $accessToken")
                 .build()
         }
+        setupTimeout?.let(mainHandler::removeCallbacks)
+        val timeout = Runnable {
+            if (!ready) {
+                onError("Gemini توکن را صادر کرده، اما طی ۲۵ ثانیه نشست صوتی را تأیید نکرد. اتصال WebSocket یا دسترسی مدل را بررسی می‌کنیم.")
+                socket?.cancel()
+                stopAudio()
+                onFinished()
+            }
+        }
+        setupTimeout = timeout
+        mainHandler.postDelayed(timeout, 25_000)
         socket = http.newWebSocket(request, object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
                 if (grant.provider == "gemini") {
@@ -213,6 +228,8 @@ private class GeminiLiveClient(private val context: Context) {
                     }
                     if (grant.provider == "gemini") {
                         if (root.has("setupComplete") && !ready) {
+                            setupTimeout?.let(mainHandler::removeCallbacks)
+                            setupTimeout = null
                             ready = true
                             onStatus("نشست Gemini تأیید شد؛ میکروفون در حال فعال‌شدن است…")
                             onReady()
@@ -276,6 +293,8 @@ private class GeminiLiveClient(private val context: Context) {
             }
 
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+                setupTimeout?.let(mainHandler::removeCallbacks)
+                setupTimeout = null
                 ready = false
                 recording = false
                 val detail = listOfNotNull(t.javaClass.simpleName, t.message?.takeIf { it.isNotBlank() }).distinct().joinToString(" → ")
@@ -287,6 +306,8 @@ private class GeminiLiveClient(private val context: Context) {
             }
 
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
+                setupTimeout?.let(mainHandler::removeCallbacks)
+                setupTimeout = null
                 val wasReady = ready
                 ready = false
                 if (!wasReady) onError("اتصال پیش از آماده‌شدن نشست بسته شد؛ کد $code · ${reason.ifBlank { "بدون توضیح سرور" }}")
@@ -353,6 +374,8 @@ private class GeminiLiveClient(private val context: Context) {
     }
 
     fun stop() {
+        setupTimeout?.let(mainHandler::removeCallbacks)
+        setupTimeout = null
         ready = false
         recording = false
         socket?.close(1000, "User ended live session")
