@@ -5,7 +5,7 @@ plugins {
     id 'com.google.devtools.ksp'
 }
 
-// EMA-51 uses Gemini 3.8 Live GA with the v1beta ephemeral-token protocol.
+// EMA-63 authenticates Gemini Live ephemeral WebSockets with the official Token header.
 def chatGatewayUrl = 'https://ifloyzpvgjgmneqgcggu.supabase.co/functions/v1/smooth-service'
 
 android {
@@ -16,8 +16,8 @@ android {
         applicationId 'com.naeem.ai'
         minSdk 26
         targetSdk 35
-        versionCode 57
-        versionName '57'
+        versionCode 63
+        versionName '63'
         buildConfigField 'String', 'CHAT_GATEWAY_URL', '"' + chatGatewayUrl.replace('\\', '\\\\').replace('"', '\\"') + '"'
     }
 
@@ -132,3 +132,4 @@ tasks.register("downloadModuleBackdropImages") {
     }
 }
 tasks.named("preBuild").configure { dependsOn("downloadModuleBackdropImages") }
+// Rebuild trigger for EMA-63 Gemini Live auth-header correction.

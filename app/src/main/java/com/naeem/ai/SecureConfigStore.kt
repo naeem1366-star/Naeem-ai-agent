@@ -48,7 +48,7 @@ class SecureConfigStore(context: Context) {
         if (clean.isNotBlank()) prefs.edit().putString(keyFor(baseUrl), clean).apply()
     }
 
-    fun modelFor(type: String): String = prefs.getString("model_$type", "").orEmpty()
+    fun modelFor(type: String): String = prefs.getString("model_$type", null)?.takeIf { it.isNotBlank() } ?: if (type == "audio_stt") "groq:whisper-large-v3" else ""
 
     fun saveModelFor(type: String, model: String) {
         if (type.isNotBlank() && model.isNotBlank()) prefs.edit().putString("model_$type", model.trim()).apply()
