@@ -2663,18 +2663,26 @@ fun NaeemApp(
                         isEnglish = isEnglish,
                         onClose = { showHub = false },
                         onWallet = { showHub = false; showWallet = true },
+                        accessToken = chatAccessToken,
+                        gatewayUrl = BuildConfig.CHAT_GATEWAY_URL,
                         onOpenTool = { tool ->
                             showHub = false
                             when (tool) {
-                                "chat" -> Unit
+                                "chat" -> showHub = false
                                 "image" -> { imageMode = true; prompt = "" }
                                 "professionalvideo" -> { selectedProfessionalVideoModel = ""; showProfessionalVideo = true }
+                                "freevideo" -> showBeginnerVideo = true
                                 "video" -> showVideoCreator = true
                                 "musiccreation" -> { musicCreationStart = true; showMusic = true }
+                                "music" -> { musicCreationStart = false; showMusic = true }
+                                "cinema" -> showDiscover = true
+                                "settings" -> showSettings = true
+                                "dna" -> requestDnaAccess()
                                 "album" -> { showAlbum = true; albumImages = dataStore.images() }
                                 "podcast" -> showPodcast = true
                                 "live" -> showLiveConversation = true
-                                "stt", "tts", "voicechanger", "research" -> showGisooStudio = true
+                                "stt", "tts" -> showGisooStudio = true
+                                "voicechanger" -> showVoiceChanger = true
                                 "finance" -> { showFinance = true; ledgerEntries = ledgerStore.entries() }
                                 "health" -> showHealth = true
                                 "medication" -> showMedication = true
