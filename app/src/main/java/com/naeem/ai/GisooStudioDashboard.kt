@@ -197,8 +197,8 @@ fun GisooStudioDashboard(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("EMA · AI STUDIO", color = Color(0xFF8DE6C3), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
-                Text(if (isEnglish) "AI Creation Studio" else "استودیوی هوش مصنوعی", color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Text("EMA PLUS", color = Color(0xFF8DE6C3), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
+                Text(if (isEnglish) "AI Plus" else "EMA Plus", color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 Text(if (isEnglish) "Explore models and open creative workspaces" else "مرکز یکپارچه مدل‌ها و ابزارهای هوشمند EMA", color = Color(0xFFABB9C8), style = MaterialTheme.typography.bodySmall)
             }
             IconButton(onClick = onClose) { Text("✕", color = Color.White, fontSize = 20.sp) }
@@ -231,51 +231,136 @@ fun GisooStudioDashboard(
         LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
             if (selectedType == "home") {
                 item {
-                    Text(if (isEnglish) "Choose a capability" else "قابلیت موردنظرت را انتخاب کن", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-                    Text(if (isEnglish) "Each capability opens its own workspace and model library." else "هر قابلیت صفحه اختصاصی، فهرست مدل‌ها و تنظیمات مخصوص خودش را دارد.", color = Color(0xFF9EADBD), style = MaterialTheme.typography.bodySmall)
+                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text(if (isEnglish) "EMA Plus" else "EMA Plus", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.headlineSmall)
+                        Text(if (isEnglish) "Your AI workspace, organized around three core experiences." else "مرکز یکپارچه قابلیت‌های هوشمند؛ ساده، مرتب و همیشه در دسترس.", color = Color(0xFF9EADBD), style = MaterialTheme.typography.bodySmall)
+                    }
                 }
-                categoryGroups.forEach { group ->
-                    item(key = group.first) {
-                        Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                            Text(group.first, color = Color(0xFF8DE6C3), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
-                            group.second.chunked(2).forEach { rowCategories ->
-                                Row(horizontalArrangement = Arrangement.spacedBy(9.dp), modifier = Modifier.fillMaxWidth()) {
-                                    rowCategories.forEach { categoryId ->
-                                        val category = categories.firstOrNull { it.first == categoryId }
-                                        if (category != null) {
-                                            Surface(
-                                                onClick = { selectedType = categoryId; selectedModel = ""; expandedModelId = "" },
-                                                modifier = Modifier.weight(1f).heightIn(min = 82.dp),
-                                                color = Color(0xFF172638),
-                                                shape = RoundedCornerShape(15.dp),
-                                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF2A3D50))
-                                            ) {
-                                                Column(
-                                                    Modifier.fillMaxWidth().padding(11.dp),
-                                                    verticalArrangement = Arrangement.spacedBy(7.dp)
-                                                ) {
-                                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                                        Surface(color = Color(0xFF24423F), shape = RoundedCornerShape(9.dp)) {
-                                                            Icon(category.third, null, tint = Color(0xFF8DE6C3), modifier = Modifier.padding(7.dp).size(18.dp))
-                                                        }
-                                                        Spacer(Modifier.weight(1f))
-                                                        Icon(Icons.Default.ArrowForward, null, tint = Color(0xFF71899B), modifier = Modifier.size(15.dp))
-                                                    }
-                                                    Text(category.second, color = Color.White, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
-                                                    Text(categoryDescription(categoryId), color = Color(0xFF9EADBD), style = MaterialTheme.typography.labelSmall, maxLines = 2)
-                                                }
-                                            }
-                                        }
+                item {
+                    val carouselState = androidx.compose.foundation.lazy.rememberLazyListState()
+                    val featureCards = listOf(
+                        Triple("smart", if (isEnglish) "Smart tools" else "ابزارهای هوشمند", if (isEnglish) "Reasoning, research and app-building tools" else "تحقیق، تحلیل، ساخت اپ و ابزارهای کمکی"),
+                        Triple("create", if (isEnglish) "Create content" else "خلق محتوا", if (isEnglish) "Images, video and music creation" else "ساخت تصویر، ویدئو و موسیقی"),
+                        Triple("voice", if (isEnglish) "Conversation & voice" else "گفت‌وگو و صدا", if (isEnglish) "Chat, live voice and speech tools" else "چت، مکالمه زنده و ابزارهای صوتی")
+                    )
+                    LazyRow(
+                        state = carouselState,
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        items(featureCards.size) { index ->
+                            val feature = featureCards[index]
+                            Surface(
+                                onClick = { selectedType = feature.first; selectedModel = ""; expandedModelId = "" },
+                                modifier = Modifier.width(232.dp).height(142.dp).graphicsLayer {
+                                    val distance = (index - carouselState.firstVisibleItemIndex -
+                                        carouselState.firstVisibleItemScrollOffset / 260f).coerceIn(-1.5f, 1.5f)
+                                    rotationY = distance * -11f
+                                    scaleX = 1f - kotlin.math.abs(distance) * 0.045f
+                                    scaleY = 1f - kotlin.math.abs(distance) * 0.045f
+                                    cameraDistance = 18f * density
+                                },
+                                color = when (feature.first) {
+                                    "smart" -> Color(0xFF202C49)
+                                    "create" -> Color(0xFF193A40)
+                                    else -> Color(0xFF3A2D3F)
+                                },
+                                shape = RoundedCornerShape(20.dp),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x668DE6C3))
+                            ) {
+                                Column(Modifier.fillMaxSize().padding(15.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                                    Icon(
+                                        when (feature.first) {
+                                            "smart" -> Icons.Default.Search
+                                            "create" -> Icons.Default.AutoAwesome
+                                            else -> Icons.Default.GraphicEq
+                                        },
+                                        null, tint = Color(0xFF8DE6C3), modifier = Modifier.size(25.dp)
+                                    )
+                                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        Text(feature.second, color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                                        Text(feature.third, color = Color(0xFFB7C5D1), style = MaterialTheme.typography.labelSmall, maxLines = 2)
                                     }
-                                    if (rowCategories.size == 1) Spacer(Modifier.weight(1f))
                                 }
                             }
                         }
                     }
                 }
                 item {
-                    OutlinedButton(onClick = onWallet, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)) {
-                        Text(if (isEnglish) "Open wallet and usage" else "کیف پول و گزارش مصرف")
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(if (isEnglish) "All tools" else "منوی همه ابزارها", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                        Spacer(Modifier.weight(1f))
+                        Text(if (isEnglish) "Explore" else "دسترسی مستقیم", color = Color(0xFF8DE6C3), style = MaterialTheme.typography.labelSmall)
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.padding(top = 9.dp)) {
+                        categories.filter { it.first != "all" }.forEach { category ->
+                            Surface(
+                                onClick = { selectedType = category.first; selectedModel = ""; expandedModelId = ""; modelSearch = "" },
+                                color = Color(0xFF142235),
+                                shape = RoundedCornerShape(12.dp),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x222F5064))
+                            ) {
+                                Row(
+                                    Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(category.third, null, tint = Color(0xFF8DE6C3), modifier = Modifier.size(19.dp))
+                                    Spacer(Modifier.width(11.dp))
+                                    Text(category.second, color = Color(0xFFEAF1F6), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                                    Icon(Icons.Default.ArrowForward, null, tint = Color(0xFF71899B), modifier = Modifier.size(15.dp))
+                                }
+                            }
+                        }
+                    }
+                }
+                item {
+                    OutlinedButton(onClick = onWallet, modifier = Modifier.fillMaxWidth().height(42.dp), colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF8DE6C3))) {
+                        Text(if (isEnglish) "Wallet & usage" else "کیف پول و گزارش مصرف")
+                    }
+                }
+            } else if (selectedType in listOf("smart", "create", "voice")) {
+                val groupTitle = when (selectedType) {
+                    "smart" -> if (isEnglish) "Smart tools" else "ابزارهای هوشمند"
+                    "create" -> if (isEnglish) "Create content" else "خلق محتوا"
+                    else -> if (isEnglish) "Conversation & voice" else "گفت‌وگو و صدا"
+                }
+                val groupIds = when (selectedType) {
+                    "smart" -> listOf("app", "embedding", "moderation")
+                    "create" -> listOf("image", "video", "music")
+                    else -> listOf("chat", "realtime", "audio_stt", "audio_tts", "audio_sts")
+                }
+                item {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedButton(onClick = { selectedType = "home" }, colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF8DE6C3))) {
+                            Text(if (isEnglish) "EMA Plus" else "بازگشت")
+                        }
+                        Spacer(Modifier.width(10.dp))
+                        Text(groupTitle, color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
+                    }
+                    Text(if (isEnglish) "Choose a tool to open its dedicated workspace." else "ابزار موردنظر را انتخاب کن تا وارد صفحه اختصاصی آن شوی.", color = Color(0xFF9EADBD), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 5.dp))
+                }
+                groupIds.forEach { categoryId ->
+                    val category = categories.firstOrNull { it.first == categoryId }
+                    if (category != null) item(key = categoryId) {
+                        Surface(
+                            onClick = { selectedType = categoryId; selectedModel = ""; expandedModelId = ""; modelSearch = "" },
+                            color = Color(0xFF172638),
+                            shape = RoundedCornerShape(14.dp),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF2A3D50))
+                        ) {
+                            Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Surface(color = Color(0xFF24423F), shape = RoundedCornerShape(10.dp)) {
+                                    Icon(category.third, null, tint = Color(0xFF8DE6C3), modifier = Modifier.padding(8.dp).size(19.dp))
+                                }
+                                Spacer(Modifier.width(12.dp))
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text(category.second, color = Color.White, fontWeight = FontWeight.SemiBold)
+                                    Text(categoryDescription(categoryId), color = Color(0xFF9EADBD), style = MaterialTheme.typography.labelSmall)
+                                }
+                                Icon(Icons.Default.ArrowForward, null, tint = Color(0xFF8DE6C3))
+                            }
+                        }
                     }
                 }
             } else {
