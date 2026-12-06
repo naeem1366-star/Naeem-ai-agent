@@ -722,7 +722,7 @@ fun GeminiLiveScreen(
                     Button(
                         onClick = { selectedLiveModel = "gpt-realtime-2.1" },
                         enabled = !running && !connecting,
-                        modifier = Modifier.weight(1f).heightIn(min = 34.dp),
+                        modifier = Modifier.weight(1f).heightIn(min = 29.dp),
                         contentPadding = PaddingValues(horizontal = 4.dp, vertical = 3.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = if (selectedLiveModel == "gpt-realtime-2.1") Color(0xFF5369A8) else Color(0xFF26334F),
@@ -733,7 +733,7 @@ fun GeminiLiveScreen(
                     Button(
                         onClick = { selectedLiveModel = "gemini-4-live" },
                         enabled = !running && !connecting,
-                        modifier = Modifier.weight(1f).heightIn(min = 34.dp),
+                        modifier = Modifier.weight(1f).heightIn(min = 29.dp),
                         contentPadding = PaddingValues(horizontal = 4.dp, vertical = 3.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = if (selectedLiveModel.startsWith("gemini-")) Color(0xFF8A65C7) else Color(0xFF3A2D50),
