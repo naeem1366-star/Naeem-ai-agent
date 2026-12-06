@@ -3917,11 +3917,11 @@ private fun GuidedTourOverlay(step: Int, targetBounds: Rect, isEnglish: Boolean,
         Dialog(onDismissRequest = {}, properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnBackPress = false, dismissOnClickOutside = false)) {
             Box(Modifier.fillMaxSize()) {
                 Canvas(Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
-                    drawRect(Color(0x88070B12))
+                    drawRect(Color(0x66070B12))
                     if (targetBounds != Rect.Zero) {
                         val pad = 9.dp.toPx()
                         val left = targetBounds.left - pad
-                        val top = targetBounds.top - pad
+                        val top = (targetBounds.top - pad - 22.dp.toPx()).coerceAtLeast(0f)
                         val width = targetBounds.width + pad * 2
                         val height = targetBounds.height + pad * 2
                         drawRoundRect(Color.Transparent, Offset(left, top), androidx.compose.ui.geometry.Size(width, height), androidx.compose.ui.geometry.CornerRadius(20.dp.toPx()), blendMode = BlendMode.Clear)
