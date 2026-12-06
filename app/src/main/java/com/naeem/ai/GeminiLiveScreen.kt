@@ -21,6 +21,8 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -475,6 +477,10 @@ fun GeminiLiveScreen(
             .padding(22.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        Column(
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text("ایما لایو", color = Color(0xFFB7F6D6), fontSize = 17.sp, fontWeight = FontWeight.Bold)
@@ -567,7 +573,7 @@ fun GeminiLiveScreen(
             Spacer(Modifier.height(10.dp))
             Text(error, color = Color(0xFFFFB6A8), style = MaterialTheme.typography.bodySmall)
         }
-        Spacer(Modifier.weight(1f))
+        }
         Button(
             onClick = {
                 if (running || connecting) {
