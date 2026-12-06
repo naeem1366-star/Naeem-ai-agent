@@ -1772,9 +1772,6 @@ fun NaeemApp(
                         IconButton(onClick = { showSettings = true }) {
                             Icon(Icons.Default.Settings, contentDescription = if (isEnglish) "Settings" else "تنظیمات", tint = Gold)
                         }
-                        IconButton(onClick = { showLiveConversation = true }) {
-                            Icon(Icons.Default.GraphicEq, contentDescription = if (isEnglish) "Live voice conversation" else "گفتگوی صوتی زنده", tint = Color(0xFF73E6BD))
-                        }
                         IconButton(onClick = {
                             conversationStore.save(activeConversationId, messages)
                             activeConversationId = conversationStore.create()
@@ -1895,6 +1892,12 @@ fun NaeemApp(
                                     modifier = Modifier.size(38.dp)
                                 ) {
                                     Icon(Icons.Default.Apps, contentDescription = if (isEnglish) "My spaces and tools" else "فضاهای من و مرکز فرماندهی امکانات", tint = Color(0xFF8DE6C3))
+                                }
+                                IconButton(
+                                    onClick = { showLiveConversation = true },
+                                    modifier = Modifier.size(38.dp)
+                                ) {
+                                    Icon(Icons.Default.GraphicEq, contentDescription = if (isEnglish) "EMA Live" else "ایما لایو؛ گفتگوی زنده با ایما", tint = Color(0xFF73E6BD))
                                 }
                                 IconButton(
                                     onClick = { showGisooStudio = true },
