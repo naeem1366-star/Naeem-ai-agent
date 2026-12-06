@@ -425,7 +425,7 @@ private class GeminiLiveClient(private val context: Context) {
                     }
                     // Discard mic frames during assistant playback and a short acoustic tail.
                     // This is a reliable fallback when device/speaker AEC is weak or unavailable.
-                    if (System.currentTimeMillis() >= assistantPlaybackUntilMs) {
+                    if (System.currentTimeMillis() >= assistantPlaybackUntilMs + 350L) {
                         if (!webSocket.send(audio.toString())) break
                     }
                 }
@@ -437,11 +437,11 @@ private class GeminiLiveClient(private val context: Context) {
         val track = player ?: return
         if (bytes.isNotEmpty()) {
             // 24 kHz, mono, 16-bit PCM = 48 bytes per millisecond.
-            // Include a 350 ms tail so room echo cannot trigger a new assistant turn.
+            // The mic gate adds one 350 ms tail after the complete queued audio.
             synchronized(this) {
                 val now = System.currentTimeMillis()
                 val playbackStart = maxOf(now, assistantPlaybackUntilMs)
-                assistantPlaybackUntilMs = playbackStart + (bytes.size / 48L) + 350L
+                assistantPlaybackUntilMs = playbackStart + (bytes.size / 48L)
             }
             track.write(bytes, 0, bytes.size, AudioTrack.WRITE_BLOCKING)
         }
