@@ -296,10 +296,23 @@ private class GeminiLiveClient(private val context: Context) {
                 setupTimeout = null
                 ready = false
                 recording = false
-                val detail = listOfNotNull(t.javaClass.simpleName, t.message?.takeIf { it.isNotBlank() }).distinct().joinToString(" → ")
-                val httpError = response?.let { " HTTP ${it.code}: ${it.message}" }.orEmpty()
-                val serverBody = response?.body?.string()?.take(700).orEmpty()
-                onError("اتصال مکالمه زنده قطع شد: ${detail.ifBlank { "خطای شبکه بدون جزئیات" }}$httpError${if (serverBody.isNotBlank()) " · $serverBody" else ""}")
+                // Preserve the complete exception chain: "Socket closed" alone
+                // can hide the actual TLS/DNS/handshake failure underneath it.
+                val causes = generateSequence(t as Throwable?) { it.cause }
+                    .take(6)
+                    .map { cause ->
+                        cause.javaClass.simpleName + cause.message?.takeIf { it.isNotBlank() }?.let { ": $it" }.orEmpty()
+                    }
+                    .joinToString(" <- ")
+                val responseInfo = response?.let {
+                    val server = it.header("Server").orEmpty()
+                    val contentType = it.header("Content-Type").orEmpty()
+                    " HTTP ${it.code} ${it.message}" +
+                        if (server.isNotBlank() || contentType.isNotBlank()) " [server=$server; type=$contentType]" else ""
+                }.orEmpty()
+                val serverBody = response?.body?.string()?.take(900).orEmpty()
+                val detail = causes.ifBlank { "UnknownSocketFailure" }
+                onError("خطای اتصال زنده: $detail$responseInfo${if (serverBody.isNotBlank()) " · $serverBody" else ""}")
                 stopAudio()
                 onFinished()
             }
