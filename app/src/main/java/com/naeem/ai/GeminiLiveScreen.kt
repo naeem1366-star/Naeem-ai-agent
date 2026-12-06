@@ -295,9 +295,8 @@ private class GeminiLiveClient(private val context: Context) {
                         startAudioCapture(webSocket, onError, false)
                         onStatus("به EMA وصل شدی؛ صحبت کن")
                     }
-                    if (eventType == "input_audio_buffer.speech_started") {
-                        runCatching { player?.pause(); player?.flush(); player?.play() }
-                    }
+                    // Half-duplex audio is intentional: the microphone stays gated
+                    // during EMA playback, preventing echo-triggered false interruptions.
                     val inputText = when (eventType) {
                         "conversation.item.input_audio_transcription.completed",
                         "input_audio_transcription.completed" -> root.optString("transcript")
@@ -425,7 +424,7 @@ private class GeminiLiveClient(private val context: Context) {
                     }
                     // Discard mic frames during assistant playback and a short acoustic tail.
                     // This is a reliable fallback when device/speaker AEC is weak or unavailable.
-                    if (System.currentTimeMillis() >= assistantPlaybackUntilMs + 350L) {
+                    if (System.currentTimeMillis() >= assistantPlaybackUntilMs + 650L) {
                         if (!webSocket.send(audio.toString())) break
                     }
                 }
@@ -554,9 +553,9 @@ fun GeminiLiveScreen(
         }
 
         // Main call action is centered and does not move when an error is shown.
-        Spacer(Modifier.weight(0.16f))
+        Spacer(Modifier.weight(0.04f))
         Box(
-            Modifier.size(148.dp).scale(if (running || connecting) scale else 1f)
+            Modifier.size(116.dp).scale(if (running || connecting) scale else 1f)
                 .background(
                     Brush.radialGradient(listOf(Color(0xAA54F0B0), Color(0x5545BFA2), Color(0x0020A080))),
                     CircleShape
@@ -564,16 +563,16 @@ fun GeminiLiveScreen(
             contentAlignment = Alignment.Center
         ) {
             Box(
-                Modifier.size(126.dp).background(
+                Modifier.size(98.dp).background(
                     Brush.radialGradient(listOf(Color(0xFFB6FFE1), Color(0xFF2AB88B), Color(0xFF0D5B53))),
                     CircleShape
                 )
             )
             Box(
-                Modifier.size(88.dp).background(Color(0xFF0D292D), CircleShape),
+                Modifier.size(70.dp).background(Color(0xFF0D292D), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Default.Mic, contentDescription = null, tint = Color(0xFFB6FFE1), modifier = Modifier.size(40.dp))
+                Icon(Icons.Default.Mic, contentDescription = null, tint = Color(0xFFB6FFE1), modifier = Modifier.size(32.dp))
             }
         }
         Spacer(Modifier.height(10.dp))
@@ -629,29 +628,29 @@ fun GeminiLiveScreen(
                 containerColor = if (running || connecting) Color(0xFF9A4A4A) else Color(0xFF39C995),
                 disabledContainerColor = Color(0xFF24413F)
             ),
-            modifier = Modifier.fillMaxWidth().height(50.dp),
+            modifier = Modifier.fillMaxWidth().height(46.dp),
             shape = RoundedCornerShape(18.dp)
         ) {
             Icon(if (running || connecting) Icons.Default.Stop else Icons.Default.Mic, contentDescription = null)
             Spacer(Modifier.width(8.dp))
             Text(if (running || connecting) "پایان مکالمه" else "شروع مکالمه زنده", fontWeight = FontWeight.Bold, fontSize = 16.sp)
         }
-        Spacer(Modifier.weight(0.12f))
+        Spacer(Modifier.weight(0.04f))
 
         // All quality choices and quota details are grouped at the bottom.
         Surface(
             color = Color(0x332D6558),
             shape = RoundedCornerShape(18.dp),
             border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x4457D6A8)),
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp)
         ) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 9.dp, vertical = 7.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 9.dp, vertical = 5.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text("انتخاب قدرت مکالمه", color = Color(0xFFE6FFF4), fontWeight = FontWeight.SemiBold)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Button(
                         onClick = { selectedLiveModel = "qwen3.8-omni-flash-realtime" },
                         enabled = !running && !connecting,
-                        modifier = Modifier.weight(1f).heightIn(min = 38.dp),
+                        modifier = Modifier.weight(1f).heightIn(min = 34.dp),
                         contentPadding = PaddingValues(horizontal = 3.dp, vertical = 3.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = if (selectedLiveModel == "qwen3.8-omni-flash-realtime") Color(0xFF39C995) else Color(0xFF24413F),
@@ -697,7 +696,7 @@ fun GeminiLiveScreen(
                         else -> Color(0xFF9DDCC5)
                     },
                     style = MaterialTheme.typography.labelSmall,
-                    maxLines = 2
+                    maxLines = 1
                 )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(if (unlimitedAccess) "دسترسی نامحدود مدیر کل" else "نوبت باقی‌مانده: $remainingSessions", color = Color(0xFFB6FFE1), style = MaterialTheme.typography.labelSmall)
