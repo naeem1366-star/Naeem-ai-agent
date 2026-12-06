@@ -783,6 +783,7 @@ fun NaeemApp(
     var micTargetBounds by remember { mutableStateOf(Rect.Zero) }
     var inputTargetBounds by remember { mutableStateOf(Rect.Zero) }
     var sendTargetBounds by remember { mutableStateOf(Rect.Zero) }
+    var dnaTargetBounds by remember { mutableStateOf(Rect.Zero) }
     var menuTargetBounds by remember { mutableStateOf(Rect.Zero) }
     var showSettings by remember { mutableStateOf(false) }
     var showPcControl by remember { mutableStateOf(false) }
@@ -902,8 +903,10 @@ fun NaeemApp(
     var toolbarInputBounds by remember { mutableStateOf<Rect?>(null) }
     var toolbarSendBounds by remember { mutableStateOf<Rect?>(null) }
     LaunchedEffect(Unit) {
-        if (!toolbarTutorialPrefs.getBoolean("top_toolbar_tutorial_v2_done", false)) {
-            delay(650)
+        delay(650)
+        if (!onboardingPrefs.getBoolean("guided_tour_completed", false)) {
+            tutorialStep = 0
+        } else if (!toolbarTutorialPrefs.getBoolean("top_toolbar_tutorial_v3_done", false)) {
             showToolbarTutorial = true
         }
     }
@@ -1781,7 +1784,10 @@ fun NaeemApp(
                         }
                     },
                     actions = {
-                        IconButton(onClick = { requestDnaAccess() }) {
+                        IconButton(
+                            onClick = { requestDnaAccess() },
+                            modifier = Modifier.onGloballyPositioned { dnaTargetBounds = it.boundsInWindow() }
+                        ) {
                             Icon(Icons.Default.Fingerprint, contentDescription = if (isEnglish) "My Digital DNA" else "DNA من", tint = Color(0xFF55E6A5))
                         }
                         IconButton(onClick = { showSettings = true }) {
@@ -2578,10 +2584,7 @@ fun NaeemApp(
 
         if (tutorialStep >= 0) {
             val target = when (guidedTourItems[tutorialStep].target) {
-                "میکروفون" -> micTargetBounds
-                "کادر نوشتن پیام" -> inputTargetBounds
-                "ارسال پیام" -> sendTargetBounds
-                "منوی فضاها" -> menuTargetBounds
+                "DNA دیجیتال" -> dnaTargetBounds
                 else -> Rect.Zero
             }
             GuidedTourOverlay(step = tutorialStep, targetBounds = target, isEnglish = isEnglish,
@@ -2590,6 +2593,8 @@ fun NaeemApp(
                     if (tutorialStep >= guidedTourItems.lastIndex) {
                         onboardingPrefs.edit().putBoolean("guided_tour_completed", true).apply()
                         tutorialStep = -1
+                        toolbarTutorialStep = 0
+                        showToolbarTutorial = true
                     } else tutorialStep++
                 }
             )
@@ -2736,7 +2741,7 @@ fun NaeemApp(
             }
             val finishToolbarTutorial = {
                 showToolbarTutorial = false
-                toolbarTutorialPrefs.edit().putBoolean("top_toolbar_tutorial_v2_done", true).apply()
+                toolbarTutorialPrefs.edit().putBoolean("top_toolbar_tutorial_v3_done", true).apply()
             }
             Dialog(
                 onDismissRequest = { finishToolbarTutorial() },
@@ -3874,13 +3879,10 @@ private val guidedTourItems = listOf(
 private fun GuidedTourOverlay(step: Int, targetBounds: Rect, isEnglish: Boolean, onPrevious: () -> Unit, onNext: () -> Unit) {
     val index = step.coerceIn(guidedTourItems.indices)
     val item = guidedTourItems[index]
-    val targetsEn = listOf("Digital DNA", "Microphone", "Your spaces", "Review & confirm")
-    val titlesEn = listOf("Lesson 1: How your Digital DNA grows", "Speak, don't just type", "The right tool for every topic", "Review your information")
+    val targetsEn = listOf("Digital DNA")
+    val titlesEn = listOf("Lesson 1: How your Digital DNA grows")
     val descriptionsEn = listOf(
-        "Lesson 1 — Your Digital DNA: EMA’s DNA is not biological or genetic DNA. It is a private, editable understanding of the things you choose to share: lasting interests, goals, tastes, skills, work preferences, and ways you like to collaborate. You do not need to fill out long forms. Talk naturally or send a voice message you deliberately record: “I love minimalist architecture,” “I am exploring a new business,” or “I prefer concise, direct answers.” EMA can use the transcribed message just like typed text. Clear statements and preferences repeated over time can enrich or update your DNA. A one-time event may belong in your journal or another space instead of becoming a permanent trait. Share real examples from different parts of life over time—work, creativity, learning, health, relationships, and goals—to build a more useful picture. EMA can then tailor suggestions, plans, design ideas, and answers, so you do not have to explain the same preferences every time. Review, correct, or delete saved insights in your DNA section. The microphone is active only when you start a recording; EMA does not listen in the background.",
-        "Turn on EMA voice standby from the sound-wave control. Say “EMA” to hear “I’m here,” then “be on the lookout” to enable smart listening. Say “EMA, stop listening” to return to standby. Spoken food and workout logging are currently supported; broader smart analysis is still in development.",
-        "Open sports, nutrition, finance, travel, think room, memory, and other spaces here. For example, tell EMA about your day and review the organized entries in your journal.",
-        "Review and confirm important actions before they are saved. Use Weekly & monthly review to see summaries of recorded information. You can reopen this guide whenever you need."
+        "EMA’s Digital DNA is not biological or genetic DNA. It is a private, editable understanding built from what you choose to share over time: lasting interests, goals, tastes, skills, experience, lifestyle, and work or collaboration preferences. You do not need long forms. Talk naturally or deliberately send a voice message: “I love Japanese architecture,” “I am developing a new business,” or “I prefer clear, direct answers.” Clear, repeated preferences help EMA understand you. A one-time event belongs in your journal or a relevant space, not automatically in your lasting profile. EMA uses this understanding to tailor answers, plans, ideas, and collaboration suggestions, so you do not need to repeat the same context. You can review, correct, or delete what is saved in My Digital DNA."
     )
     val targetText = if (isEnglish) targetsEn[index] else item.target
     val titleText = if (isEnglish) titlesEn[index] else item.title
@@ -3904,7 +3906,7 @@ private fun GuidedTourOverlay(step: Int, targetBounds: Rect, isEnglish: Boolean,
                     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Text(if (isEnglish) "EMA guide · Digital DNA first" else "آموزش ایما · شروع با DNA دیجیتال", color = Color(0xFFDCE3ED), fontWeight = FontWeight.Bold)
-                            Text(if (isEnglish) "Step ${index + 1} of ${guidedTourItems.size}" else listOf("مرحله یک از چهار", "مرحله دو از چهار", "مرحله سه از چهار", "مرحله چهار از چهار")[index], color = Color(0xFF9EACC0), style = MaterialTheme.typography.labelMedium)
+                            Text(if (isEnglish) "Lesson ${index + 1} of ${guidedTourItems.size}" else "درس ${index + 1} از ${guidedTourItems.size}", color = Color(0xFF9EACC0), style = MaterialTheme.typography.labelMedium)
                         }
                         LinearProgressIndicator(progress = { (index + 1).toFloat() / guidedTourItems.size }, modifier = Modifier.fillMaxWidth().height(3.dp), color = Color(0xFF9CB9F4), trackColor = Color(0xFF303847))
                         Text(targetText, color = Color(0xFFBFD2FF), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
