@@ -5,7 +5,7 @@ plugins {
     id 'com.google.devtools.ksp'
 }
 
-// EMA-65 restores realtime audio playback and refines the live screen layout.
+// EMA-66 improves live audio volume routing, buffered playback, and bottom selector layout.
 def chatGatewayUrl = 'https://ifloyzpvgjgmneqgcggu.supabase.co/functions/v1/smooth-service'
 
 android {
@@ -16,8 +16,8 @@ android {
         applicationId 'com.naeem.ai'
         minSdk 26
         targetSdk 35
-        versionCode 65
-        versionName '65'
+        versionCode 66
+        versionName '66'
         buildConfigField 'String', 'CHAT_GATEWAY_URL', '"' + chatGatewayUrl.replace('\\', '\\\\').replace('"', '\\"') + '"'
     }
 
