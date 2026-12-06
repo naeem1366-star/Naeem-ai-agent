@@ -554,7 +554,7 @@ fun GeminiLiveScreen(
         }
 
         // Main call action is centered and does not move when an error is shown.
-        Spacer(Modifier.weight(0.28f))
+        Spacer(Modifier.weight(0.16f))
         Box(
             Modifier.size(148.dp).scale(if (running || connecting) scale else 1f)
                 .background(
@@ -636,7 +636,7 @@ fun GeminiLiveScreen(
             Spacer(Modifier.width(8.dp))
             Text(if (running || connecting) "پایان مکالمه" else "شروع مکالمه زنده", fontWeight = FontWeight.Bold, fontSize = 16.sp)
         }
-        Spacer(Modifier.weight(0.22f))
+        Spacer(Modifier.weight(0.12f))
 
         // All quality choices and quota details are grouped at the bottom.
         Surface(
@@ -645,14 +645,14 @@ fun GeminiLiveScreen(
             border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x4457D6A8)),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 9.dp, vertical = 7.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("انتخاب قدرت مکالمه", color = Color(0xFFE6FFF4), fontWeight = FontWeight.SemiBold)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Button(
                         onClick = { selectedLiveModel = "qwen3.8-omni-flash-realtime" },
                         enabled = !running && !connecting,
-                        modifier = Modifier.weight(1f).heightIn(min = 42.dp),
-                        contentPadding = PaddingValues(horizontal = 3.dp, vertical = 5.dp),
+                        modifier = Modifier.weight(1f).heightIn(min = 38.dp),
+                        contentPadding = PaddingValues(horizontal = 3.dp, vertical = 3.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = if (selectedLiveModel == "qwen3.8-omni-flash-realtime") Color(0xFF39C995) else Color(0xFF24413F),
                             contentColor = Color.White
@@ -662,8 +662,8 @@ fun GeminiLiveScreen(
                     Button(
                         onClick = { selectedLiveModel = "gpt-realtime-2.1" },
                         enabled = !running && !connecting,
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 7.dp),
+                        modifier = Modifier.weight(1f).heightIn(min = 38.dp),
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 3.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = if (selectedLiveModel == "gpt-realtime-2.1") Color(0xFF5369A8) else Color(0xFF26334F),
                             contentColor = Color.White
@@ -696,7 +696,7 @@ fun GeminiLiveScreen(
                         selectedLiveModel == "gpt-realtime-2.1" -> Color(0xFFFFD18B)
                         else -> Color(0xFF9DDCC5)
                     },
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.labelSmall,
                     maxLines = 2
                 )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
