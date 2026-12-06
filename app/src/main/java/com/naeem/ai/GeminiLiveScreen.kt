@@ -424,7 +424,7 @@ private class GeminiLiveClient(private val context: Context) {
         val outputTrack = runCatching {
             AudioTrack.Builder()
                 .setAudioAttributes(AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                     .build())
                 .setAudioFormat(AudioFormat.Builder()
@@ -432,7 +432,7 @@ private class GeminiLiveClient(private val context: Context) {
                     .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
                     .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
                     .build())
-                .setBufferSizeInBytes(max(outMin * 2, 19200))
+                .setBufferSizeInBytes(max(outMin * 4, 48000))
                 .setTransferMode(AudioTrack.MODE_STREAM)
                 .build()
         }.getOrElse {
@@ -595,7 +595,7 @@ fun GeminiLiveScreen(
         Modifier.fillMaxSize()
             .windowInsetsPadding(WindowInsets.navigationBars)
             .background(Brush.verticalGradient(listOf(Color(0xFF07131C), Color(0xFF102B31), Color(0xFF07111B))))
-            .padding(horizontal = 16.dp, vertical = 6.dp),
+            .padding(start = 16.dp, top = 4.dp, end = 16.dp, bottom = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         // Header stays at the top.
@@ -703,33 +703,33 @@ fun GeminiLiveScreen(
             color = Color(0x332D6558),
             shape = RoundedCornerShape(18.dp),
             border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x4457D6A8)),
-            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
+            modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp)
         ) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text("انتخاب قدرت مکالمه", color = Color(0xFFE6FFF4), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Button(
                         onClick = { selectedLiveModel = "qwen3.8-omni-flash-realtime" },
                         enabled = !running && !connecting,
-                        modifier = Modifier.weight(1f).heightIn(min = 29.dp),
-                        contentPadding = PaddingValues(horizontal = 3.dp, vertical = 3.dp),
+                        modifier = Modifier.weight(1f).height(32.dp),
+                        contentPadding = PaddingValues(horizontal = 2.dp, vertical = 0.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = if (selectedLiveModel == "qwen3.8-omni-flash-realtime") Color(0xFF39C995) else Color(0xFF24413F),
                             contentColor = Color.White
                         ),
                         shape = RoundedCornerShape(12.dp)
-                    ) { Text("اقتصادی", fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
+                    ) { Text("اقتصادی", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
                     Button(
                         onClick = { selectedLiveModel = "gpt-realtime-2.1" },
                         enabled = !running && !connecting,
                         modifier = Modifier.weight(1f).heightIn(min = 29.dp),
-                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 3.dp),
+                        contentPadding = PaddingValues(horizontal = 2.dp, vertical = 0.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = if (selectedLiveModel == "gpt-realtime-2.1") Color(0xFF5369A8) else Color(0xFF26334F),
                             contentColor = Color.White
                         ),
                         shape = RoundedCornerShape(12.dp)
-                    ) { Text("پیشرفته", fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
+                    ) { Text("پیشرفته", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
                     Button(
                         onClick = { selectedLiveModel = "gemini-4-live" },
                         enabled = !running && !connecting,
@@ -740,7 +740,7 @@ fun GeminiLiveScreen(
                             contentColor = Color.White
                         ),
                         shape = RoundedCornerShape(12.dp)
-                    ) { Text("فوق‌پیشرفته", fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
+                    ) { Text("فوق‌پیشرفته", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
                 }
                 Text(
                     when {
@@ -757,7 +757,7 @@ fun GeminiLiveScreen(
                         else -> Color(0xFF9DDCC5)
                     },
                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
-                    maxLines = 1
+                    maxLines = 2
                 )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(if (unlimitedAccess) "دسترسی نامحدود مدیر کل" else "نوبت باقی‌مانده: $remainingSessions", color = Color(0xFFB6FFE1), style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp))
