@@ -112,10 +112,14 @@ class DigitalTwinStore(context: Context) {
 
     fun saveFace(uri: Uri): String {
         val target = File(app.filesDir, "digital_twin_face.jpg")
-        app.contentResolver.openInputStream(uri).use { input ->
-            requireNotNull(input) { "خواندن تصویر انتخاب‌شده ممکن نشد." }
-            target.outputStream().use { output -> input.copyTo(output) }
+        val bitmap = decodeSampledImage(app, uri, 1200)
+            ?: throw IllegalStateException("خواندن تصویر انتخاب‌شده ممکن نشد؛ تصویر دیگری انتخاب کن.")
+        target.outputStream().buffered().use { output ->
+            check(bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 88, output)) {
+                "ذخیره تصویر چهره ناموفق بود."
+            }
         }
+        if (!bitmap.isRecycled) bitmap.recycle()
         prefs.edit().putString("face_path", target.absolutePath).apply()
         return target.absolutePath
     }
