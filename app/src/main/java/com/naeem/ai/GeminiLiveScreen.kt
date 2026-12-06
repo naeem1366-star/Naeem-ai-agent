@@ -53,6 +53,7 @@ import okhttp3.*
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
+import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.TimeUnit
 import kotlin.math.max
 
@@ -82,6 +83,8 @@ private class GeminiLiveClient(private val context: Context) {
     // Half-duplex guard: never upload microphone frames while EMA audio is playing.
     @Volatile private var assistantPlaybackUntilMs: Long = 0L
     @Volatile private var recording = false
+    @Volatile private var playbackRunning = false
+    private val audioQueue = ArrayBlockingQueue<ByteArray>(64)
     @Volatile private var ready = false
     private val mainHandler = Handler(Looper.getMainLooper())
     @Volatile private var setupTimeout: Runnable? = null
@@ -451,6 +454,27 @@ private class GeminiLiveClient(private val context: Context) {
         outputTrack.setVolume(1.0f)
         outputTrack.play()
         player = outputTrack
+        audioQueue.clear()
+        playbackRunning = true
+        // Keep WebSocket callbacks free: blocking AudioTrack writes here used to
+        // stall incoming audio deltas and create audible gaps/cut-offs.
+        Thread({
+            while (playbackRunning) {
+                val chunk = try { audioQueue.poll(250, TimeUnit.MILLISECONDS) } catch (_: InterruptedException) { null }
+                if (chunk == null) continue
+                var offset = 0
+                while (playbackRunning && offset < chunk.size) {
+                    val written = outputTrack.write(chunk, offset, chunk.size - offset, AudioTrack.WRITE_BLOCKING)
+                    if (written <= 0) {
+                        playbackRunning = false
+                        audioQueue.clear()
+                        onFailure("پخش صدای EMA با وقفه روبه‌رو شد (کد $written).")
+                        break
+                    }
+                    offset += written
+                }
+            }
+        }, "EMA-Live-Playback").start()
         assistantPlaybackUntilMs = 0L
         recording = true
         audioRecord.startRecording()
@@ -482,26 +506,20 @@ private class GeminiLiveClient(private val context: Context) {
     }
 
     private fun playAudio(bytes: ByteArray, onFailure: (String) -> Unit) {
-        val track = player ?: run {
+        if (player?.state != AudioTrack.STATE_INITIALIZED || !playbackRunning) {
             onFailure("داده صوتی EMA دریافت شد، اما پخش‌کننده فعال نیست.")
             return
         }
         if (bytes.isNotEmpty()) {
             // 24 kHz, mono, 16-bit PCM = 48 bytes per millisecond.
-            // The mic gate adds a short acoustic tail after the queued audio.
+            // Queue chunks off the WebSocket callback thread to avoid starving network reads.
             synchronized(this) {
                 val now = System.currentTimeMillis()
                 val playbackStart = maxOf(now, assistantPlaybackUntilMs)
                 assistantPlaybackUntilMs = playbackStart + (bytes.size / 48L)
             }
-            var offset = 0
-            while (offset < bytes.size) {
-                val written = track.write(bytes, offset, bytes.size - offset, AudioTrack.WRITE_BLOCKING)
-                if (written <= 0) {
-                    onFailure("بلندگوی EMA نتوانست داده صوتی را پخش کند (کد $written).")
-                    break
-                }
-                offset += written
+            if (!audioQueue.offer(bytes.copyOf())) {
+                onFailure("صف پخش صوتی پر شد؛ مکالمه را دوباره شروع کن.")
             }
         }
     }
@@ -518,6 +536,8 @@ private class GeminiLiveClient(private val context: Context) {
 
     private fun stopAudio() {
         recording = false
+        playbackRunning = false
+        audioQueue.clear()
         assistantPlaybackUntilMs = 0L
         runCatching { recorder?.stop() }
         runCatching { recorder?.release() }
@@ -722,7 +742,7 @@ fun GeminiLiveScreen(
                     Button(
                         onClick = { selectedLiveModel = "gpt-realtime-2.1" },
                         enabled = !running && !connecting,
-                        modifier = Modifier.weight(1f).heightIn(min = 29.dp),
+                        modifier = Modifier.weight(1f).height(32.dp),
                         contentPadding = PaddingValues(horizontal = 2.dp, vertical = 0.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = if (selectedLiveModel == "gpt-realtime-2.1") Color(0xFF5369A8) else Color(0xFF26334F),
@@ -733,8 +753,8 @@ fun GeminiLiveScreen(
                     Button(
                         onClick = { selectedLiveModel = "gemini-4-live" },
                         enabled = !running && !connecting,
-                        modifier = Modifier.weight(1f).heightIn(min = 29.dp),
-                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 3.dp),
+                        modifier = Modifier.weight(1f).height(32.dp),
+                        contentPadding = PaddingValues(horizontal = 2.dp, vertical = 0.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = if (selectedLiveModel.startsWith("gemini-")) Color(0xFF8A65C7) else Color(0xFF3A2D50),
                             contentColor = Color.White
