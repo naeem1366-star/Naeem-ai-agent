@@ -589,7 +589,16 @@ Deno.serve(async (request: Request) => {
         message: "کلید Gemini روی سرور EMA تنظیم نشده است."
       } }, 503);
 
-      const model = Deno.env.get("GEMINI_LIVE_MODEL") || "gemini-3.8-live";
+      const liveBody = await jsonBody(request);
+      const allowedGeminiModels = new Set(["gemini-4-live", "gemini-3.8-live"]);
+      const requestedModel = String(liveBody?.model || "").trim();
+      const model = requestedModel || Deno.env.get("GEMINI_LIVE_MODEL") || "gemini-4-live";
+      if (!allowedGeminiModels.has(model)) {
+        return reply({ error: {
+          code: "GEMINI_LIVE_MODEL_NOT_ALLOWED",
+          message: "مدل زنده گوگل در فهرست مدل‌های مجاز EMA نیست."
+        } }, 400);
+      }
       const now = Date.now();
       // Ephemeral Live API tokens and their WebSocket sessions use the v1beta API.
       // Leave Live setup unlocked: the Android client sends model + audio config
