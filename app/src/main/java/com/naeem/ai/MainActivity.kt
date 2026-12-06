@@ -1170,13 +1170,10 @@ fun NaeemApp(
             }
         }
     }
-    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
-            // Keep a durable read grant so cloud-backed gallery providers remain readable
-            // while the image is decoded and prepared for the chat request.
-            runCatching {
-                context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }
+            // GetContent grants temporary read access to gallery, photo-picker and cloud providers.
+            // Decode immediately while the activity result grant is active.
             scope.launch {
                 try {
                     val source = withContext(Dispatchers.IO) { decodeSampledImage(context, uri, 1600) }
@@ -2259,7 +2256,7 @@ fun NaeemApp(
                                 }
                             }
                             IconButton(
-                                onClick = { imagePicker.launch(arrayOf("image/jpeg", "image/png", "image/webp", "image/heic", "image/*")) },
+                                onClick = { imagePicker.launch("image/*") },
                                 enabled = !busy,
                                 modifier = Modifier.size(32.dp).onGloballyPositioned { toolbarImageBounds = it.boundsInWindow() }
                              ) { Icon(Icons.Default.Image, contentDescription = "افزودن تصویر", tint = Gold, modifier = Modifier.size(20.dp)) }
@@ -3902,8 +3899,8 @@ private val guidedTourItems = listOf(
 private fun GuidedTourOverlay(step: Int, targetBounds: Rect, isEnglish: Boolean, onPrevious: () -> Unit, onNext: () -> Unit) {
     val index = step.coerceIn(guidedTourItems.indices)
     val item = guidedTourItems[index]
-    val targetsEn = listOf("Smart orb", "Microphone", "Your spaces", "Review & confirm")
-    val titlesEn = listOf("Conversation & understanding", "Speak, don't just type", "The right tool for every topic", "Review your information")
+    val targetsEn = listOf("Digital DNA", "Microphone", "Your spaces", "Review & confirm")
+    val titlesEn = listOf("Lesson 1: How your Digital DNA grows", "Speak, don't just type", "The right tool for every topic", "Review your information")
     val descriptionsEn = listOf(
         "Lesson 1 — Your Digital DNA: EMA’s DNA is not biological or genetic DNA. It is a private, editable understanding of the things you choose to share: lasting interests, goals, tastes, skills, work preferences, and ways you like to collaborate. You do not need to fill out long forms. Talk naturally or send a voice message you deliberately record: “I love minimalist architecture,” “I am exploring a new business,” or “I prefer concise, direct answers.” EMA can use the transcribed message just like typed text. Clear statements and preferences repeated over time can enrich or update your DNA. A one-time event may belong in your journal or another space instead of becoming a permanent trait. Share real examples from different parts of life over time—work, creativity, learning, health, relationships, and goals—to build a more useful picture. EMA can then tailor suggestions, plans, design ideas, and answers, so you do not have to explain the same preferences every time. Review, correct, or delete saved insights in your DNA section. The microphone is active only when you start a recording; EMA does not listen in the background.",
         "Turn on EMA voice standby from the sound-wave control. Say “EMA” to hear “I’m here,” then “be on the lookout” to enable smart listening. Say “EMA, stop listening” to return to standby. Spoken food and workout logging are currently supported; broader smart analysis is still in development.",
@@ -3931,7 +3928,7 @@ private fun GuidedTourOverlay(step: Int, targetBounds: Rect, isEnglish: Boolean,
                 Card(Modifier.align(Alignment.Center).fillMaxWidth().widthIn(max = 480.dp).padding(horizontal = 18.dp).heightIn(max = 560.dp), shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF14263B)), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF66758D).copy(alpha = 0.65f))) {
                     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text(if (isEnglish) "Quick app tour" else "آموزش سریع برنامه", color = Color(0xFFDCE3ED), fontWeight = FontWeight.Bold)
+                            Text(if (isEnglish) "EMA guide · Digital DNA first" else "آموزش ایما · شروع با DNA دیجیتال", color = Color(0xFFDCE3ED), fontWeight = FontWeight.Bold)
                             Text(if (isEnglish) "Step ${index + 1} of ${guidedTourItems.size}" else listOf("مرحله یک از چهار", "مرحله دو از چهار", "مرحله سه از چهار", "مرحله چهار از چهار")[index], color = Color(0xFF9EACC0), style = MaterialTheme.typography.labelMedium)
                         }
                         LinearProgressIndicator(progress = { (index + 1).toFloat() / guidedTourItems.size }, modifier = Modifier.fillMaxWidth().height(3.dp), color = Color(0xFF9CB9F4), trackColor = Color(0xFF303847))
