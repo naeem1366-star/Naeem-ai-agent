@@ -635,7 +635,7 @@ fun GeminiLiveScreen(
         Modifier.fillMaxSize()
             .windowInsetsPadding(WindowInsets.navigationBars)
             .background(Brush.verticalGradient(listOf(Color(0xFF07131C), Color(0xFF102B31), Color(0xFF07111B))))
-            .padding(start = 16.dp, top = 4.dp, end = 16.dp, bottom = 16.dp),
+            .padding(start = 16.dp, top = 4.dp, end = 16.dp, bottom = 44.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         // Header stays at the top.
