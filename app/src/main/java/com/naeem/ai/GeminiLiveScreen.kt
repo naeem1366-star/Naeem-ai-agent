@@ -279,7 +279,7 @@ private class GeminiLiveClient(private val context: Context) {
                                 if (encoded.isNotBlank()) {
                                     val audioBytes = runCatching { Base64.decode(encoded, Base64.DEFAULT) }.getOrNull()
                                     if (audioBytes != null && audioBytes.isNotEmpty()) {
-                                        if (player?.state == AudioTrack.STATE_INITIALIZED) playAudio(audioBytes)
+                                        if (player?.state == AudioTrack.STATE_INITIALIZED) playAudio(audioBytes, onError)
                                         else onError("پاسخ متنی Gemini رسید، اما خروجی صوتی آماده نیست.")
                                     }
                                 }
@@ -331,7 +331,7 @@ private class GeminiLiveClient(private val context: Context) {
                         } else if (player == null || player?.state != AudioTrack.STATE_INITIALIZED) {
                             onError("متن پاسخ رسید، اما بلندگوی مکالمه آماده نیست؛ پخش صدا انجام نشد.")
                         } else {
-                            playAudio(audioBytes)
+                            playAudio(audioBytes, onError)
                         }
                     }
                     if (eventType == "response.done") onStatus("گوش می‌دم…")
@@ -481,19 +481,27 @@ private class GeminiLiveClient(private val context: Context) {
         }, "EMA-GisooLive-Mic").start()
     }
 
-    private fun playAudio(bytes: ByteArray) {
-        val track = player ?: return
+    private fun playAudio(bytes: ByteArray, onFailure: (String) -> Unit) {
+        val track = player ?: run {
+            onFailure("داده صوتی EMA دریافت شد، اما پخش‌کننده فعال نیست.")
+            return
+        }
         if (bytes.isNotEmpty()) {
             // 24 kHz, mono, 16-bit PCM = 48 bytes per millisecond.
-            // The mic gate adds one 350 ms tail after the complete queued audio.
+            // The mic gate adds a short acoustic tail after the queued audio.
             synchronized(this) {
                 val now = System.currentTimeMillis()
                 val playbackStart = maxOf(now, assistantPlaybackUntilMs)
                 assistantPlaybackUntilMs = playbackStart + (bytes.size / 48L)
             }
-            val written = track.write(bytes, 0, bytes.size, AudioTrack.WRITE_BLOCKING)
-            if (written < 0) {
-                mainHandler.post { /* surfaced by the next audio event if the device rejects playback */ }
+            var offset = 0
+            while (offset < bytes.size) {
+                val written = track.write(bytes, offset, bytes.size - offset, AudioTrack.WRITE_BLOCKING)
+                if (written <= 0) {
+                    onFailure("بلندگوی EMA نتوانست داده صوتی را پخش کند (کد $written).")
+                    break
+                }
+                offset += written
             }
         }
     }
