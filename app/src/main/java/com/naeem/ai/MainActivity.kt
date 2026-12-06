@@ -896,6 +896,11 @@ fun NaeemApp(
     var toolbarAppsBounds by remember { mutableStateOf<Rect?>(null) }
     var toolbarLiveBounds by remember { mutableStateOf<Rect?>(null) }
     var toolbarPlusBounds by remember { mutableStateOf<Rect?>(null) }
+    var toolbarAttachBounds by remember { mutableStateOf<Rect?>(null) }
+    var toolbarImageBounds by remember { mutableStateOf<Rect?>(null) }
+    var toolbarMicBounds by remember { mutableStateOf<Rect?>(null) }
+    var toolbarInputBounds by remember { mutableStateOf<Rect?>(null) }
+    var toolbarSendBounds by remember { mutableStateOf<Rect?>(null) }
     LaunchedEffect(Unit) {
         if (!toolbarTutorialPrefs.getBoolean("bottom_toolbar_tutorial_v1_done", false)) {
             delay(650)
@@ -2213,7 +2218,7 @@ fun NaeemApp(
                                 IconButton(
                                     onClick = { showComposerMenu = true },
                                     enabled = !busy,
-                                    modifier = Modifier.size(32.dp)
+                                    modifier = Modifier.size(32.dp).onGloballyPositioned { toolbarAttachBounds = it.boundsInWindow() }
                                  ) { Icon(Icons.Default.Add, contentDescription = "پیوست و ابزارها", tint = Gold, modifier = Modifier.size(22.dp)) }
                                 DropdownMenu(
                                     expanded = showComposerMenu,
@@ -2256,7 +2261,7 @@ fun NaeemApp(
                             IconButton(
                                 onClick = { imagePicker.launch(arrayOf("image/jpeg", "image/png", "image/webp", "image/heic", "image/*")) },
                                 enabled = !busy,
-                                modifier = Modifier.size(32.dp)
+                                modifier = Modifier.size(32.dp).onGloballyPositioned { toolbarImageBounds = it.boundsInWindow() }
                              ) { Icon(Icons.Default.Image, contentDescription = "افزودن تصویر", tint = Gold, modifier = Modifier.size(20.dp)) }
                             IconButton(
                                 onClick = {
@@ -2269,7 +2274,7 @@ fun NaeemApp(
                                     }
                                 },
                                 enabled = !busy || conversationMode,
-                                modifier = Modifier.size(34.dp).background(if (conversationMode || listening) Gold else Panel, CircleShape).onGloballyPositioned { micTargetBounds = it.boundsInWindow() }
+                                modifier = Modifier.size(34.dp).background(if (conversationMode || listening) Gold else Panel, CircleShape).onGloballyPositioned { micTargetBounds = it.boundsInWindow(); toolbarMicBounds = it.boundsInWindow() }
                             ) {
                                 Icon(
                                     if (listening) Icons.Default.Stop else Icons.Default.Mic,
@@ -2300,7 +2305,7 @@ fun NaeemApp(
                             }
                             OutlinedTextField(
                                 value = prompt, onValueChange = { prompt = it },
-                                modifier = Modifier.weight(1f).heightIn(min = 44.dp).onGloballyPositioned { inputTargetBounds = it.boundsInWindow() },
+                                modifier = Modifier.weight(1f).heightIn(min = 44.dp).onGloballyPositioned { inputTargetBounds = it.boundsInWindow(); toolbarInputBounds = it.boundsInWindow() },
                                 placeholder = { Text(appText(if (imageMode) "توضیح تصویری که می‌خواهی بسازم…" else if (conversationMode) "در حال ضبط پیام صوتی…" else "پیامت رو بنویس…", isEnglish), color = Muted) },
                                 minLines = 1, maxLines = 4, shape = RoundedCornerShape(22.dp),
                                 colors = OutlinedTextFieldDefaults.colors(
@@ -2311,7 +2316,7 @@ fun NaeemApp(
                             IconButton(
                                 onClick = { sendMessage(false) },
                                 enabled = !busy && (prompt.isNotBlank() || !selectedImageBase64.isNullOrBlank() || !selectedFileText.isNullOrBlank()),
-                                modifier = Modifier.size(36.dp).background(if (!busy && (prompt.isNotBlank() || !selectedImageBase64.isNullOrBlank() || !selectedFileText.isNullOrBlank())) Gold else Panel, CircleShape).onGloballyPositioned { sendTargetBounds = it.boundsInWindow() }
+                                modifier = Modifier.size(36.dp).background(if (!busy && (prompt.isNotBlank() || !selectedImageBase64.isNullOrBlank() || !selectedFileText.isNullOrBlank())) Gold else Panel, CircleShape).onGloballyPositioned { sendTargetBounds = it.boundsInWindow(); toolbarSendBounds = it.boundsInWindow() }
                             ) {
                                 Icon(Icons.Default.Send, contentDescription = if (imageMode) "ساخت تصویر" else "ارسال", tint = if (!busy && (prompt.isNotBlank() || !selectedImageBase64.isNullOrBlank() || !selectedFileText.isNullOrBlank())) Ink else Muted)
                             }
@@ -2708,29 +2713,54 @@ fun NaeemApp(
                 0 -> toolbarModelBounds
                 1 -> toolbarAppsBounds
                 2 -> toolbarLiveBounds
-                else -> toolbarPlusBounds
+                3 -> toolbarPlusBounds
+                4 -> toolbarAttachBounds
+                5 -> toolbarImageBounds
+                6 -> toolbarMicBounds
+                7 -> toolbarInputBounds
+                else -> toolbarSendBounds
             }
             val tutorialTitle = if (isEnglish) when (toolbarTutorialStep) {
                 0 -> "Choose your chat model"
                 1 -> "Spaces and tools"
                 2 -> "EMA Live"
-                else -> "EMA Plus"
+                3 -> "EMA Plus"
+                4 -> "Attachments and tools"
+                5 -> "Add an image"
+                6 -> "Voice message"
+                7 -> "Write your message"
+                else -> "Send to EMA"
             } else when (toolbarTutorialStep) {
                 0 -> "انتخاب مدل گفت‌وگو"
                 1 -> "فضاها و ابزارها"
                 2 -> "ایما لایو"
-                else -> "EMA Plus"
+                3 -> "EMA Plus"
+                4 -> "پیوست و ابزارها"
+                5 -> "افزودن تصویر"
+                6 -> "پیام صوتی"
+                7 -> "نوشتن پیام"
+                else -> "ارسال پیام به ایما"
             }
             val tutorialDescription = if (isEnglish) when (toolbarTutorialStep) {
                 0 -> "Choose the AI model that powers your written conversations. You can open this list later and switch models whenever you need."
                 1 -> "Open EMA's command center to explore your personal spaces, modules, and tools in one place."
                 2 -> "Start a live voice conversation with EMA. Tap the microphone inside the Live screen and speak naturally."
-                else -> "Open the AI studio to create images, videos, and music, and access advanced creative tools."
+                3 -> "Open the AI studio to create images, videos, and music, and access advanced creative tools."
+                4 -> "Open this menu for camera capture, document attachments, image generation, web search, and the voice assistant guide."
+                5 -> "Choose a photo from your phone to send it to EMA for understanding, analysis, or use as a reference."
+                6 -> "Record a voice message. EMA converts your speech to text and sends it; the microphone is never active in the background."
+                7 -> "Type your question or instruction here. You can also add an image or file before sending."
+                else -> "Send your written message and any attached image or file to EMA."
             } else when (toolbarTutorialStep) {
                 0 -> "از این قسمت مدل هوش مصنوعیِ گفت‌وگوی متنی را انتخاب می‌کنی. هر زمان خواستی می‌توانی فهرست را باز کنی و مدل را تغییر بدهی."
                 1 -> "مرکز فرماندهی ایما را باز می‌کند؛ از اینجا به فضاهای شخصی، ماژول‌ها و ابزارهای مختلف دسترسی داری."
                 2 -> "گفت‌وگوی صوتی زنده با ایما را شروع می‌کند. در صفحه لایو میکروفون را بزن و طبیعی صحبت کن."
-                else -> "استودیوی هوش مصنوعی را باز می‌کند؛ برای ساخت تصویر، ویدیو و موسیقی و استفاده از ابزارهای خلاقانه."
+                3 -> "استودیوی هوش مصنوعی را باز می‌کند؛ برای ساخت تصویر، ویدیو و موسیقی و استفاده از ابزارهای خلاقانه."
+                4 -> "این منو برای عکس‌گرفتن با دوربین، پیوست فایل، ساخت تصویر، جست‌وجوی وب و راهنمای دستیار صوتی است."
+                5 -> "با این دکمه یک تصویر از گوشی انتخاب می‌کنی تا ایما آن را تحلیل کند یا به‌عنوان تصویر مرجع استفاده کند."
+                6 -> "برای ضبط پیام صوتی لمسش کن. ایما صدایت را به متن تبدیل و ارسال می‌کند؛ میکروفون در پس‌زمینه فعال نیست."
+                7 -> "سؤال یا دستور خودت را اینجا می‌نویسی. قبل از ارسال می‌توانی تصویر یا فایل هم اضافه کنی."
+                else -> "با این دکمه پیام نوشته‌شده و فایل‌ها یا تصویر پیوست‌شده را برای ایما می‌فرستی."
             }
             val finishToolbarTutorial = {
                 showToolbarTutorial = false
@@ -2805,7 +2835,7 @@ fun NaeemApp(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    if (isEnglish) "${toolbarTutorialStep + 1} of 4" else "مرحله ${toolbarTutorialStep + 1} از ۴",
+                                    if (isEnglish) "${toolbarTutorialStep + 1} of 9" else "مرحله ${toolbarTutorialStep + 1} از ۹",
                                     color = Color(0xFF9FB2C8),
                                     style = MaterialTheme.typography.labelMedium
                                 )
@@ -2815,7 +2845,7 @@ fun NaeemApp(
                                 }
                                 Button(
                                     onClick = {
-                                        if (toolbarTutorialStep < 3) toolbarTutorialStep++ else finishToolbarTutorial()
+                                        if (toolbarTutorialStep < 8) toolbarTutorialStep++ else finishToolbarTutorial()
                                     },
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = Color(0xFF8DE6C3),
@@ -2824,7 +2854,7 @@ fun NaeemApp(
                                     shape = RoundedCornerShape(14.dp)
                                 ) {
                                     Text(
-                                        if (toolbarTutorialStep < 3) {
+                                        if (toolbarTutorialStep < 8) {
                                             if (isEnglish) "Next" else "بعدی"
                                         } else {
                                             if (isEnglish) "Finish" else "پایان آموزش"
