@@ -153,6 +153,8 @@ fun EmaPlusUnifiedHub(isEnglish:Boolean,onClose:()->Unit,onWallet:()->Unit,acces
         "pccontrol" to "امکانات: اتصال به برنامه Desktop Bridge روی رایانه، مشاهده وضعیت اتصال و ارسال فرمان‌های مجاز از گوشی."
     ) }
     var query by remember { mutableStateOf("") }
+    val expandedDomains = remember { mutableStateListOf<String>() }
+    var selectedToolId by remember { mutableStateOf<String?>(null) }
     var filter by remember { mutableStateOf("all") }
     var paidAccess by remember { mutableStateOf(false) }
     LaunchedEffect(accessToken,gatewayUrl) {
@@ -175,10 +177,10 @@ fun EmaPlusUnifiedHub(isEnglish:Boolean,onClose:()->Unit,onWallet:()->Unit,acces
                         }
                         Column(verticalArrangement=Arrangement.spacedBy(1.dp)) {
                             Text("EMA PLUS",color=Color(0xFF83E5D0),fontSize=10.sp,fontWeight=FontWeight.Bold,letterSpacing=1.8.sp)
-                            Text(if(isEnglish) "Your personal command center" else "مرکز فرماندهی امکانات شما",color=Color.White,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
+                            Text(if(isEnglish) "Your personal command center" else "مرکز فرماندهی امکانات شما",color=Color.White,fontSize=17.sp,fontWeight=FontWeight.Bold)
                         }
                     }
-                    Text(if(isEnglish) "Every capability, clearly grouped" else "همه قابلیت‌ها، با آیکون و رنگ مشخص",color=Color(0xFF9FB5C8),style=MaterialTheme.typography.labelSmall)
+                    Text(if(isEnglish) "Browse categories, then open a tool" else "دسته‌ها را باز کن و ابزارها را بررسی کن",color=Color(0xFF9FB5C8),fontSize=10.sp)
                 }
                 TextButton(onClick=onWallet) { Text(if(isEnglish) "Wallet" else "کیف پول",color=Color(0xFF83E5D0)) }
                 IconButton(onClick=onClose) { Icon(Icons.Default.Close,null,tint=Color.White) }
@@ -200,31 +202,30 @@ fun EmaPlusUnifiedHub(isEnglish:Boolean,onClose:()->Unit,onWallet:()->Unit,acces
                         val tools=visible.filter { it.first.id==domain.id }.map { it.second }
                         if(tools.isNotEmpty()) {
                             item(key="header_${domain.id}") {
-                                Column(Modifier.fillMaxWidth().padding(top=8.dp,bottom=2.dp)) {
-                                    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)) {
-                                        Surface(shape=RoundedCornerShape(11.dp),color=domainColor(domain.id).copy(alpha=.16f)) {
-                                            Icon(domainIcon(domain.id),null,tint=domainColor(domain.id),modifier=Modifier.padding(8.dp).size(21.dp))
+                                Surface(onClick={ if(expandedDomains.contains(domain.id)) expandedDomains.remove(domain.id) else expandedDomains.add(domain.id) }, modifier=Modifier.fillMaxWidth(), color=Color(0x991A2B3E), shape=RoundedCornerShape(12.dp), border=androidx.compose.foundation.BorderStroke(1.dp,domainColor(domain.id).copy(alpha=.4f))) {
+                                    Row(Modifier.fillMaxWidth().padding(horizontal=10.dp,vertical=7.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                                        Surface(shape=RoundedCornerShape(8.dp),color=domainColor(domain.id).copy(alpha=.15f)) { Icon(domainIcon(domain.id),null,tint=domainColor(domain.id),modifier=Modifier.padding(6.dp).size(18.dp)) }
+                                        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(1.dp)) {
+                                            Text(if(isEnglish) domain.en else domain.fa,color=domainColor(domain.id),fontSize=13.sp,fontWeight=FontWeight.Bold)
+                                            Text(if(isEnglish) domain.hintEn else domain.hintFa,color=Color(0xFF9BAFC0),fontSize=9.sp,maxLines=1)
                                         }
-                                        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)) {
-                                            Text(if(isEnglish) domain.en else domain.fa,color=domainColor(domain.id),fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleMedium)
-                                            Text(if(isEnglish) domain.hintEn else domain.hintFa,color=Color(0xFF8299AD),style=MaterialTheme.typography.labelSmall)
-                                        }
-                                        Text("${tools.size}",color=domainColor(domain.id),style=MaterialTheme.typography.labelMedium,fontWeight=FontWeight.Bold)
+                                        Text("${tools.size}",color=domainColor(domain.id),fontSize=10.sp,fontWeight=FontWeight.Bold)
+                                        Icon(if(expandedDomains.contains(domain.id)) Icons.Default.Remove else Icons.Default.Add,null,tint=domainColor(domain.id),modifier=Modifier.size(19.dp))
                                     }
                                 }
                             }
-                            items(tools,key={it.id}) { tool ->
-                                ToolRow(tool,isEnglish,if(isEnglish) tool.hintEn else (detailsFa[tool.id] ?: tool.hintFa),tool.paid && !paidAccess,domainColor(domain.id)) {
-                                    if(tool.paid && !paidAccess) onWallet() else onOpenTool(tool.id)
+                            if(expandedDomains.contains(domain.id)) {
+                                items(tools,key={it.id}) { tool ->
+                                    ToolRow(tool,isEnglish,if(isEnglish) tool.hintEn else (detailsFa[tool.id] ?: tool.hintFa),tool.paid && !paidAccess,domainColor(domain.id),selectedToolId==tool.id,
+                                        onToggle={ selectedToolId=if(selectedToolId==tool.id) null else tool.id },
+                                        onOpen={ if(tool.paid && !paidAccess) onWallet() else onOpenTool(tool.id) })
                                 }
                             }
                         }
                     }
                 } else {
                     items(visible,key={it.second.id}) { (domain,tool) ->
-                        ToolRow(tool,isEnglish,if(isEnglish) domain.en else domain.fa,tool.paid && !paidAccess,domainColor(domain.id)) {
-                            if(tool.paid && !paidAccess) onWallet() else onOpenTool(tool.id)
-                        }
+                        ToolRow(tool,isEnglish,if(isEnglish) tool.hintEn else (detailsFa[tool.id] ?: tool.hintFa),tool.paid && !paidAccess,domainColor(domain.id),selectedToolId==tool.id,onToggle={ selectedToolId=if(selectedToolId==tool.id) null else tool.id },onOpen={ if(tool.paid && !paidAccess) onWallet() else onOpenTool(tool.id) })
                     }
                     if(visible.isEmpty()) item { Text(if(isEnglish) "No matching tools" else "ابزاری پیدا نشد",color=Color(0xFF9FB5C8),modifier=Modifier.padding(16.dp)) }
                 }
@@ -235,22 +236,22 @@ fun EmaPlusUnifiedHub(isEnglish:Boolean,onClose:()->Unit,onWallet:()->Unit,acces
 }
 
 @Composable
-private fun ToolRow(tool:EmaPlusTool,isEnglish:Boolean,detail:String,locked:Boolean,accent:Color,onClick:()->Unit) {
-    Surface(onClick=onClick,modifier=Modifier.fillMaxWidth(),color=Color(0xB8172A3D),shape=RoundedCornerShape(14.dp),border=androidx.compose.foundation.BorderStroke(1.dp,accent.copy(alpha=.22f))) {
-        Row(Modifier.fillMaxWidth().padding(horizontal=11.dp,vertical=9.dp),verticalAlignment=Alignment.CenterVertically) {
-            Surface(shape=RoundedCornerShape(10.dp),color=accent.copy(alpha=.15f)) {
-                Icon(toolIcon(tool.id),null,tint=accent,modifier=Modifier.padding(8.dp).size(20.dp))
+private fun ToolRow(tool:EmaPlusTool,isEnglish:Boolean,detail:String,locked:Boolean,accent:Color,selected:Boolean,onToggle:()->Unit,onOpen:()->Unit) {
+    Surface(onClick=onToggle,modifier=Modifier.fillMaxWidth(),color=if(selected) Color(0xDD20364A) else Color(0x99172538),shape=RoundedCornerShape(11.dp),border=androidx.compose.foundation.BorderStroke(1.dp,accent.copy(alpha=if(selected).42f else .18f))) {
+        Column(Modifier.fillMaxWidth().padding(horizontal=9.dp,vertical=7.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
+            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                Surface(shape=RoundedCornerShape(8.dp),color=accent.copy(alpha=.13f)) { Icon(toolIcon(tool.id),null,tint=accent,modifier=Modifier.padding(6.dp).size(17.dp)) }
+                Text(if(isEnglish) tool.en else tool.fa,color=Color.White,fontSize=12.sp,fontWeight=FontWeight.SemiBold,modifier=Modifier.weight(1f))
+                if(tool.paid) Text(if(isEnglish) "PAID" else "پولی",color=Color(0xFFFFC875),fontSize=9.sp,fontWeight=FontWeight.Bold)
+                Icon(if(selected) Icons.Default.ExpandLess else Icons.Default.ExpandMore,null,tint=Color(0xFF8DAABD),modifier=Modifier.size(19.dp))
             }
-            Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)) {
-                Row(verticalAlignment=Alignment.CenterVertically) {
-                    Text(if(isEnglish) tool.en else tool.fa,color=Color.White,fontWeight=FontWeight.SemiBold,modifier=Modifier.weight(1f))
-                    if(tool.paid) Text(if(isEnglish) "PAID" else "پولی",color=Color(0xFFFFC875),style=MaterialTheme.typography.labelSmall,fontWeight=FontWeight.Bold)
+            if(selected) {
+                Text(detail,color=Color(0xFFB3C3D0),fontSize=10.sp,lineHeight=14.sp)
+                if(locked) Text(if(isEnglish) "Wallet or active subscription required" else "برای استفاده، اعتبار یا اشتراک لازم است",color=Color(0xFFFFC875),fontSize=9.sp)
+                Button(onClick=onOpen,modifier=Modifier.align(Alignment.End),contentPadding=PaddingValues(horizontal=13.dp,vertical=5.dp),shape=RoundedCornerShape(9.dp),colors=ButtonDefaults.buttonColors(containerColor=accent.copy(alpha=.2f),contentColor=Color.White)) {
+                    Text(if(locked) { if(isEnglish) "Open wallet" else "رفتن به کیف پول" } else { if(isEnglish) "Open tool" else "ورود به ابزار" },fontSize=10.sp)
                 }
-                Text(detail,color=Color(0xFF9FB3C5),style=MaterialTheme.typography.bodySmall)
-                if(locked) Text(if(isEnglish) "Wallet or active subscription required" else "برای استفاده، اعتبار یا اشتراک لازم است",color=Color(0xFFFFC875),style=MaterialTheme.typography.labelSmall)
             }
-            Icon(if(locked) Icons.Default.Lock else Icons.Default.ChevronRight,null,tint=if(locked) Color(0xFFFFC875) else Color(0xFF759EB1),modifier=Modifier.padding(start=5.dp,top=1.dp).size(18.dp))
         }
     }
 }
