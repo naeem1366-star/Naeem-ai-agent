@@ -894,6 +894,7 @@ fun NaeemApp(
     var showToolbarTutorial by remember { mutableStateOf(false) }
     var toolbarTutorialStep by remember { mutableIntStateOf(0) }
     var toolbarModelBounds by remember { mutableStateOf<Rect?>(null) }
+    var toolbarWalletBounds by remember { mutableStateOf<Rect?>(null) }
     var toolbarAppsBounds by remember { mutableStateOf<Rect?>(null) }
     var toolbarLiveBounds by remember { mutableStateOf<Rect?>(null) }
     var toolbarPlusBounds by remember { mutableStateOf<Rect?>(null) }
@@ -906,7 +907,7 @@ fun NaeemApp(
         delay(650)
         if (!onboardingPrefs.getBoolean("guided_tour_completed", false)) {
             tutorialStep = 0
-        } else if (!toolbarTutorialPrefs.getBoolean("top_toolbar_tutorial_v3_done", false)) {
+        } else if (!toolbarTutorialPrefs.getBoolean("top_toolbar_tutorial_v4_done", false)) {
             showToolbarTutorial = true
         }
     }
@@ -1784,11 +1785,11 @@ fun NaeemApp(
                         }
                     },
                     actions = {
-                        IconButton(
-                            onClick = { requestDnaAccess() },
-                            modifier = Modifier.onGloballyPositioned { dnaTargetBounds = it.boundsInWindow() }
+                                        IconButton(
+                            onClick = { showWallet = true },
+                            modifier = Modifier.onGloballyPositioned { toolbarWalletBounds = it.boundsInWindow() }
                         ) {
-                            Icon(Icons.Default.Fingerprint, contentDescription = if (isEnglish) "My Digital DNA" else "DNA من", tint = Color(0xFF55E6A5))
+                            Icon(Icons.Default.AccountBalanceWallet, contentDescription = if (isEnglish) "EMA Wallet" else "کیف پول ایما", tint = Gold)
                         }
                         IconButton(onClick = { showSettings = true }) {
                             Icon(Icons.Default.Settings, contentDescription = if (isEnglish) "Settings" else "تنظیمات", tint = Gold)
@@ -1914,6 +1915,12 @@ fun NaeemApp(
                                     modifier = Modifier.size(38.dp).onGloballyPositioned { toolbarAppsBounds = it.boundsInWindow() }
                                 ) {
                                     Icon(Icons.Default.Apps, contentDescription = if (isEnglish) "My spaces and tools" else "فضاهای من و مرکز فرماندهی امکانات", tint = Color(0xFF8DE6C3))
+                                }
+                                IconButton(
+                                    onClick = { requestDnaAccess() },
+                                    modifier = Modifier.size(38.dp).onGloballyPositioned { dnaTargetBounds = it.boundsInWindow() }
+                                ) {
+                                    Icon(Icons.Default.Fingerprint, contentDescription = if (isEnglish) "My Digital DNA" else "DNA من", tint = Color(0xFF55E6A5))
                                 }
                                 IconButton(
                                     onClick = { showLiveConversation = true },
@@ -2713,35 +2720,45 @@ fun NaeemApp(
         if (showToolbarTutorial) {
             val tutorialTarget = when (toolbarTutorialStep) {
                 0 -> toolbarModelBounds
-                1 -> toolbarAppsBounds
-                2 -> toolbarLiveBounds
+                1 -> toolbarWalletBounds
+                2 -> dnaTargetBounds
+                3 -> toolbarAppsBounds
+                4 -> toolbarLiveBounds
                 else -> toolbarPlusBounds
             }
             val tutorialTitle = if (isEnglish) when (toolbarTutorialStep) {
                 0 -> "Choose your AI model"
-                1 -> "My spaces"
-                2 -> "EMA Live"
+                1 -> "EMA Wallet"
+                2 -> "My Digital DNA"
+                3 -> "My spaces"
+                4 -> "EMA Live"
                 else -> "EMA Plus · creative studio"
             } else when (toolbarTutorialStep) {
                 0 -> "انتخاب مدل هوش مصنوعی"
-                1 -> "فضاهای من"
-                2 -> "گفت‌وگوی زنده ایما"
+                1 -> "کیف پول ایما"
+                2 -> "DNA دیجیتال من"
+                3 -> "فضاهای من"
+                4 -> "گفت‌وگوی زنده ایما"
                 else -> "ستاره جادویی؛ EMA Plus"
             }
             val tutorialDescription = if (isEnglish) when (toolbarTutorialStep) {
                 0 -> "Choose which AI model answers your text conversations. You can switch models whenever you like."
-                1 -> "This is your personal command center. Open My Spaces to find areas such as health, finance, travel, journal, memory, Digital DNA, and your other tools."
-                2 -> "Start a natural, two-way live voice conversation with EMA. Choose the conversation quality inside the Live screen."
+                1 -> "Open your EMA Wallet to review your balance, purchases, and subscription or payment options."
+                2 -> "Your green fingerprint opens Digital DNA: EMA's private, editable understanding of your interests, goals, tastes, skills, and preferences, built from what you choose to share."
+                3 -> "This is your personal command center. Open My Spaces to find health, finance, travel, journal, memory, and your other tools."
+                4 -> "Start a natural, two-way live voice conversation with EMA. Choose the conversation quality inside the Live screen."
                 else -> "The star opens EMA Plus: your creative studio for AI images, videos, music, and other advanced creation tools."
             } else when (toolbarTutorialStep) {
                 0 -> "از این قسمت مدل هوش مصنوعیِ پاسخ‌گوی گفت‌وگوهای متنی را انتخاب می‌کنی. هر زمان بخواهی می‌توانی مدل را تغییر بدهی."
-                1 -> "این دکمه مرکز فرماندهی شخصی توست. در «فضاهای من» بخش‌هایی مثل سلامت، مالی، سفر، روزنگار، حافظه، DNA من و ابزارهای دیگر را پیدا می‌کنی."
-                2 -> "با این دکمه وارد گفت‌وگوی صوتی زنده و دوطرفه با ایما می‌شوی. کیفیت مکالمه را داخل صفحه لایو انتخاب می‌کنی."
+                1 -> "از این آیکون وارد کیف پول ایما می‌شوی؛ موجودی، خریدها و گزینه‌های پرداخت و اشتراک را اینجا می‌بینی."
+                2 -> "اثر انگشت سبزرنگ، بخش DNA دیجیتال توست؛ شناخت خصوصی و قابل‌ویرایشی از علایق، هدف‌ها، سلیقه‌ها، مهارت‌ها و ترجیح‌هایت که با چیزهایی که آگاهانه با ایما به اشتراک می‌گذاری کامل‌تر می‌شود."
+                3 -> "این دکمه مرکز فرماندهی شخصی توست. در «فضاهای من» بخش‌هایی مثل سلامت، مالی، سفر، روزنگار، حافظه و ابزارهای دیگر را پیدا می‌کنی."
+                4 -> "با این دکمه وارد گفت‌وگوی صوتی زنده و دوطرفه با ایما می‌شوی. کیفیت مکالمه را داخل صفحه لایو انتخاب می‌کنی."
                 else -> "ستاره، استودیوی خلاقانه EMA Plus را باز می‌کند؛ جایی برای ساخت تصویر، ویدیو، موسیقی و استفاده از ابزارهای پیشرفته تولید محتوا."
             }
             val finishToolbarTutorial = {
                 showToolbarTutorial = false
-                toolbarTutorialPrefs.edit().putBoolean("top_toolbar_tutorial_v3_done", true).apply()
+                toolbarTutorialPrefs.edit().putBoolean("top_toolbar_tutorial_v4_done", true).apply()
             }
             Dialog(
                 onDismissRequest = { finishToolbarTutorial() },
