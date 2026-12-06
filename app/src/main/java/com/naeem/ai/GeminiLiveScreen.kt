@@ -206,7 +206,7 @@ private class GeminiLiveClient(private val context: Context) {
                                 if (grant.model.equals("gpt-realtime-2.1", ignoreCase = true)) {
                                     put("voice", "cedar")
                                 }
-                            })
+                            }))
                     .put("temperature", 0.7)
                     .put("max_output_tokens", 1024)
                     .put("reasoning", JSONObject().put("effort", "none"))
