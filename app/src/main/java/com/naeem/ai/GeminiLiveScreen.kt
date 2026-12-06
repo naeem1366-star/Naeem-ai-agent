@@ -210,10 +210,19 @@ private class GeminiLiveClient(private val context: Context) {
                 }
             }
 
+            override fun onMessage(webSocket: WebSocket, bytes: okio.ByteString) {
+                // Some WebSocket relays forward JSON frames as binary payloads.
+                // Decode them as UTF-8 so the same event parser handles both frame types.
+                onMessage(webSocket, bytes.utf8())
+            }
+
             override fun onMessage(webSocket: WebSocket, text: String) {
                 runCatching {
                     val root = JSONObject(text)
                     val eventType = root.optString("type")
+                    if (eventType == "session.created" && !ready) {
+                        onStatus("اتصال برقرار شد؛ نشست صوتی در حال آماده‌سازی است…")
+                    }
                     if (eventType == "error") {
                         val serverError = root.optJSONObject("error")
                         val message = serverError?.optString("message").orEmpty()
