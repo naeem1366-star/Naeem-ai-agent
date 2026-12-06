@@ -561,10 +561,10 @@ private fun AppIntegrationIntro(isEnglish: Boolean = false, onEnter: () -> Unit)
                 Spacer(Modifier.height(16.dp))
                 Text(if (page == 0) {
                     if (isEnglish) "With your permission, EMA saves lasting interests and preferences from your conversations in your personal Digital DNA, helping it understand and support you better over time. DNA information is stored on your phone, and access is protected by your fingerprint or secure screen lock. The microphone is active only when you tap to record; there is no background listening."
-                    else "با اجازه تو، ایما از گفتگوهایت علایق و ترجیحات ماندگار را در DNA شخصی‌ات ثبت می‌کند تا به‌مرور تو را بهتر بشناسد و بهتر کمکت کند. اطلاعات DNA روی گوشی خودت ذخیره می‌شوند و ورود به این بخش با اثر انگشت یا قفل امن گوشی محافظت می‌شود. میکروفون فقط با لمس خودت برای ضبط پیام فعال می‌شود؛ شنود پس‌زمینه نداریم."
+                    else "با اجازه تو، ایما علایق و ترجیح‌های ماندگارت را در بخش شناخت دیجیتال ثبت می‌کند تا به‌مرور تو را بهتر بشناسد. این اطلاعات روی گوشی خودت می‌مانند و با اثر انگشت یا قفل امن گوشی محافظت می‌شوند. میکروفون فقط هنگام ضبطی که خودت شروع می‌کنی فعال است؛ شنود پس‌زمینه نداریم."
                 } else {
                     if (isEnglish) "A single conversation can become useful information across EMA: meals in Health, workouts in Sports, plans in Travel, and lasting likes, interests, and working preferences in your private Digital DNA. You stay in control: important actions require your confirmation, and you can review or delete saved DNA insights. As EMA learns from what you explicitly share, it can understand you better day by day. The microphone is active only during a recording you start; there is no background listening."
-                    else "یک گفت‌وگو می‌تواند به اطلاعات کاربردی در بخش‌های مختلف ایما تبدیل شود: وعده غذایی در سلامت، تمرین در ورزش، برنامه سفر در بخش سفر و علاقه‌ها، سلیقه‌ها و روش همکاری ماندگار در «DNA من». کنترل اطلاعات دست خودت است؛ عملیات مهم با تأیید تو انجام می‌شود و شناخت‌های ذخیره‌شده را می‌توانی ببینی یا حذف کنی. ایما با چیزهایی که آگاهانه با آن در میان می‌گذاری، هر روز تو را بهتر می‌شناسد. میکروفون فقط هنگام ضبطی که خودت شروع می‌کنی فعال است؛ شنود پس‌زمینه نداریم."
+                    else "یک گفت‌وگو می‌تواند اطلاعات کاربردی بخش‌های مختلف ایما را کامل کند: وعده غذایی در سلامت، تمرین در ورزش، برنامه سفر در سفر و علایق و ترجیح‌های ماندگار در «شناخت دیجیتال من». کنترل اطلاعات دست خودت است؛ می‌توانی آن‌ها را ببینی یا حذف کنی. ایما با چیزهایی که آگاهانه در میان می‌گذاری، بهتر تو را می‌شناسد. میکروفون فقط هنگام ضبطی که خودت شروع می‌کنی فعال است؛ شنود پس‌زمینه نداریم."
                 }, color = muted, style = MaterialTheme.typography.bodyLarge, lineHeight = 29.sp,
                     textAlign = if (isEnglish) TextAlign.Start else TextAlign.End)
                 Spacer(Modifier.height(24.dp))
@@ -951,7 +951,7 @@ fun NaeemApp(
         if (biometricManager.canAuthenticate(authenticators) != BiometricManager.BIOMETRIC_SUCCESS) {
             Toast.makeText(
                 context,
-                "برای ورود امن به DNA، ابتدا اثر انگشت یا قفل صفحه گوشی را در تنظیمات فعال کن.",
+                "برای ورود امن به بخش شناخت دیجیتال، ابتدا اثر انگشت یا قفل صفحه گوشی را در تنظیمات فعال کن.",
                 Toast.LENGTH_LONG
             ).show()
             return
@@ -973,13 +973,13 @@ fun NaeemApp(
                     if (errorCode != BiometricPrompt.ERROR_USER_CANCELED &&
                         errorCode != BiometricPrompt.ERROR_CANCELED
                     ) {
-                        Toast.makeText(context, "ورود به DNA انجام نشد: $errString", Toast.LENGTH_LONG).show()
+                        Toast.makeText(context, "ورود به شناخت دیجیتال انجام نشد: $errString", Toast.LENGTH_LONG).show()
                     }
                 }
             }
         )
         val promptInfo = BiometricPrompt.PromptInfo.Builder()
-            .setTitle("ورود امن به DNA شخصی")
+            .setTitle("ورود امن به شناخت دیجیتال")
             .setSubtitle("برای مشاهده اطلاعات خصوصی، هویتت را تأیید کن.")
             .setAllowedAuthenticators(authenticators)
             .build()
@@ -1920,7 +1920,7 @@ fun NaeemApp(
                                     onClick = { requestDnaAccess() },
                                     modifier = Modifier.size(38.dp).onGloballyPositioned { dnaTargetBounds = it.boundsInWindow() }
                                 ) {
-                                    Icon(Icons.Default.Fingerprint, contentDescription = if (isEnglish) "My Digital DNA" else "DNA من", tint = Color(0xFF55E6A5))
+                                    Icon(Icons.Default.Fingerprint, contentDescription = if (isEnglish) "My Digital DNA" else "شناخت دیجیتال من", tint = Color(0xFF55E6A5))
                                 }
                                 IconButton(
                                     onClick = { showLiveConversation = true },
@@ -2524,7 +2524,7 @@ fun NaeemApp(
                                                 horizontalArrangement = Arrangement.End,
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
-                                                Text("در DNA من ثبت شد", color = Color(0xFF9BE0C1), style = MaterialTheme.typography.labelSmall)
+                                                Text("در شناخت دیجیتال من ثبت شد", color = Color(0xFF9BE0C1), style = MaterialTheme.typography.labelSmall)
                                                 Spacer(Modifier.width(6.dp))
                                                 DnaGlyph(Modifier.size(19.dp), Color(0xFF9BE0C1))
                                             }
@@ -2591,7 +2591,7 @@ fun NaeemApp(
 
         if (tutorialStep >= 0) {
             val target = when (guidedTourItems[tutorialStep].target) {
-                "DNA دیجیتال" -> dnaTargetBounds
+                "شناخت دیجیتال" -> dnaTargetBounds
                 else -> Rect.Zero
             }
             GuidedTourOverlay(step = tutorialStep, targetBounds = target, isEnglish = isEnglish,
@@ -2736,7 +2736,7 @@ fun NaeemApp(
             } else when (toolbarTutorialStep) {
                 0 -> "انتخاب مدل هوش مصنوعی"
                 1 -> "کیف پول ایما"
-                2 -> "DNA دیجیتال من"
+                2 -> "شناخت دیجیتال من"
                 3 -> "فضاهای من"
                 4 -> "گفت‌وگوی زنده ایما"
                 else -> "ستاره جادویی؛ EMA Plus"
@@ -2751,7 +2751,7 @@ fun NaeemApp(
             } else when (toolbarTutorialStep) {
                 0 -> "از این قسمت مدل هوش مصنوعیِ پاسخ‌گوی گفت‌وگوهای متنی را انتخاب می‌کنی. هر زمان بخواهی می‌توانی مدل را تغییر بدهی."
                 1 -> "از این آیکون وارد کیف پول ایما می‌شوی؛ موجودی، خریدها و گزینه‌های پرداخت و اشتراک را اینجا می‌بینی."
-                2 -> "اثر انگشت سبزرنگ، بخش DNA دیجیتال توست؛ شناخت خصوصی و قابل‌ویرایشی از علایق، هدف‌ها، سلیقه‌ها، مهارت‌ها و ترجیح‌هایت که با چیزهایی که آگاهانه با ایما به اشتراک می‌گذاری کامل‌تر می‌شود."
+                2 -> "اثر انگشت سبزرنگ، بخش شناخت دیجیتال تو را باز می‌کند؛ تصویری خصوصی و قابل‌ویرایش از علایق، هدف‌ها، سلیقه‌ها و مهارت‌هایت که با گفت‌وگوهایت به‌مرور کامل‌تر می‌شود."
                 3 -> "این دکمه مرکز فرماندهی شخصی توست. در «فضاهای من» بخش‌هایی مثل سلامت، مالی، سفر، روزنگار، حافظه و ابزارهای دیگر را پیدا می‌کنی."
                 4 -> "با این دکمه وارد گفت‌وگوی صوتی زنده و دوطرفه با ایما می‌شوی. کیفیت مکالمه را داخل صفحه لایو انتخاب می‌کنی."
                 else -> "ستاره، استودیوی خلاقانه EMA Plus را باز می‌کند؛ جایی برای ساخت تصویر، ویدیو، موسیقی و استفاده از ابزارهای پیشرفته تولید محتوا."
@@ -3922,7 +3922,7 @@ private fun GuidedTourOverlay(step: Int, targetBounds: Rect, isEnglish: Boolean,
                 Card(Modifier.align(Alignment.Center).fillMaxWidth().widthIn(max = 480.dp).padding(horizontal = 18.dp).heightIn(max = 560.dp), shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF14263B)), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF66758D).copy(alpha = 0.65f))) {
                     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text(if (isEnglish) "EMA guide · Digital DNA first" else "آموزش ایما · شروع با DNA دیجیتال", color = Color(0xFFDCE3ED), fontWeight = FontWeight.Bold)
+                            Text(if (isEnglish) "EMA guide · Digital DNA first" else "آموزش ایما · شناخت دیجیتال", color = Color(0xFFDCE3ED), fontWeight = FontWeight.Bold)
                             Text(if (isEnglish) "Lesson ${index + 1} of ${guidedTourItems.size}" else "درس ${index + 1} از ${guidedTourItems.size}", color = Color(0xFF9EACC0), style = MaterialTheme.typography.labelMedium)
                         }
                         LinearProgressIndicator(progress = { (index + 1).toFloat() / guidedTourItems.size }, modifier = Modifier.fillMaxWidth().height(3.dp), color = Color(0xFF9CB9F4), trackColor = Color(0xFF303847))
