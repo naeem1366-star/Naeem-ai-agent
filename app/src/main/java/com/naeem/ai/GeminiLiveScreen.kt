@@ -199,7 +199,14 @@ private class GeminiLiveClient(private val context: Context) {
                                 .put("create_response", true)
                                 .put("interrupt_response", true)))
                         .put("output", JSONObject()
-                            .put("format", JSONObject().put("type", "audio/pcm").put("rate", 24000))))
+                            .put("format", JSONObject().put("type", "audio/pcm").put("rate", 24000))
+                            .apply {
+                                // Cedar is supported by Gisoo's GPT Realtime model.
+                                // Qwen keeps its own native default voice in economic mode.
+                                if (grant.model.equals("gpt-realtime-2.1", ignoreCase = true)) {
+                                    put("voice", "cedar")
+                                }
+                            })
                     .put("temperature", 0.7)
                     .put("max_output_tokens", 1024)
                     .put("reasoning", JSONObject().put("effort", "none"))
@@ -428,7 +435,17 @@ fun GeminiLiveScreen(
     var running by remember { mutableStateOf(false) }
     var connecting by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("برای شروع گفتگوی زنده، دکمه میکروفون را بزن.") }
-    var selectedLiveModel by remember { mutableStateOf("qwen3.8-omni-flash-realtime") }
+    var selectedLiveModel by remember {
+        mutableStateOf(
+            context.getSharedPreferences("ema_live_preferences", Context.MODE_PRIVATE)
+                .getString("selected_model", "qwen3.8-omni-flash-realtime")
+                ?: "qwen3.8-omni-flash-realtime"
+        )
+    }
+    LaunchedEffect(selectedLiveModel) {
+        context.getSharedPreferences("ema_live_preferences", Context.MODE_PRIVATE)
+            .edit().putString("selected_model", selectedLiveModel).apply()
+    }
     var error by remember { mutableStateOf("") }
     var secondsLeft by remember { mutableIntStateOf(0) }
     var remainingSessions by remember { mutableIntStateOf(2) }
@@ -466,7 +483,47 @@ fun GeminiLiveScreen(
             IconButton(onClick = { client.stop(); onClose() }) { Icon(Icons.Default.Close, contentDescription = "بستن", tint = Color.White) }
         }
         Text("گفتگوی زنده با ایما", color = Color(0xFFE6FFF4), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(14.dp))
+        Text("انتخاب کیفیت مکالمه", color = Color(0xFFB7C9C8), style = MaterialTheme.typography.labelLarge)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Button(
+                onClick = { selectedLiveModel = "qwen3.8-omni-flash-realtime" },
+                enabled = !running && !connecting,
+                modifier = Modifier.weight(1f),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (selectedLiveModel == "qwen3.8-omni-flash-realtime") Color(0xFF39C995) else Color(0xFF24413F),
+                    contentColor = Color.White,
+                    disabledContainerColor = Color(0xFF24413F),
+                    disabledContentColor = Color(0xFF9AAEAA)
+                ),
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                Text("مکالمه اقتصادی", fontWeight = FontWeight.Bold)
+            }
+            Button(
+                onClick = { selectedLiveModel = "gpt-realtime-2.1" },
+                enabled = !running && !connecting,
+                modifier = Modifier.weight(1f),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (selectedLiveModel == "gpt-realtime-2.1") Color(0xFF5369A8) else Color(0xFF26334F),
+                    contentColor = Color.White,
+                    disabledContainerColor = Color(0xFF26334F),
+                    disabledContentColor = Color(0xFF9AAEAA)
+                ),
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                Text("مکالمه پیشرفته", fontWeight = FontWeight.Bold)
+            }
+        }
+        Text(
+            if (selectedLiveModel == "gpt-realtime-2.1")
+                "GPT Realtime 2.1 · صدای مردانه Cedar · هزینه مصرف ممکن است بیشتر باشد"
+            else
+                "Qwen Realtime گیسو · صدای پیش‌فرض خود مدل · گزینه اقتصادی",
+            color = if (selectedLiveModel == "gpt-realtime-2.1") Color(0xFFFFD18B) else Color(0xFF9DDCC5),
+            style = MaterialTheme.typography.bodySmall
+        )
+        Spacer(Modifier.height(18.dp))
         Box(Modifier.size(220.dp).scale(if (running || connecting) scale else 1f)
             .background(Brush.radialGradient(listOf(Color(0xAA54F0B0), Color(0x5545BFA2), Color(0x0020A080))), CircleShape),
             contentAlignment = Alignment.Center) {
