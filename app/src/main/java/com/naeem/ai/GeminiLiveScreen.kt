@@ -157,7 +157,7 @@ private class GeminiLiveClient(private val context: Context) {
         setupTimeout?.let(mainHandler::removeCallbacks)
         val timeout = Runnable {
             if (!ready) {
-                onError("Gemini توکن را صادر کرده، اما طی ۲۵ ثانیه نشست صوتی را تأیید نکرد. اتصال WebSocket یا دسترسی مدل را بررسی می‌کنیم.")
+                onError("سرویس مکالمه زنده طی ۲۵ ثانیه نشست صوتی را تأیید نکرد. اتصال WebSocket یا دسترسی مدل را بررسی می‌کنیم.")
                 socket?.cancel()
                 stopAudio()
                 onFinished()
@@ -199,8 +199,7 @@ private class GeminiLiveClient(private val context: Context) {
                                 .put("create_response", true)
                                 .put("interrupt_response", true)))
                         .put("output", JSONObject()
-                            .put("format", JSONObject().put("type", "audio/pcm").put("rate", 24000))
-                            .put("voice", "Charon")))
+                            .put("format", JSONObject().put("type", "audio/pcm").put("rate", 24000))))
                     .put("temperature", 0.7)
                     .put("max_output_tokens", 1024)
                     .put("reasoning", JSONObject().put("effort", "none"))
@@ -287,7 +286,7 @@ private class GeminiLiveClient(private val context: Context) {
                     if (eventType == "response.done") onStatus("گوش می‌دم…")
                 }.onFailure {
                     val detail = it.message ?: "دریافت پاسخ صوتی ناموفق بود."
-                    onError("پاسخ Gemini قابل پردازش نبود: $detail")
+                    onError("پاسخ صوتی قابل پردازش نبود: $detail")
                 }
             }
 
@@ -420,11 +419,11 @@ fun GeminiLiveScreen(
     var running by remember { mutableStateOf(false) }
     var connecting by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("مدل مکالمه زنده را انتخاب کن و اتصال را شروع کن.") }
-    var selectedLiveModel by remember { mutableStateOf("gemini-3.8-live") }
+    var selectedLiveModel by remember { mutableStateOf("qwen3.8-omni-flash-realtime") }
     var showLiveModelMenu by remember { mutableStateOf(false) }
-    // Keep only Gemini native Live visible until the Gisoo GPT/Qwen realtime adapters are verified.
+    // Use Gisoo native Qwen Realtime as the default Persian speech-to-speech provider.
     val liveModels = listOf(
-        "gemini-3.8-live" to "Gemini Live · اتصال مستقیم"
+        "qwen3.8-omni-flash-realtime" to "Qwen Omni Flash Realtime · فارسی"
     )
     var error by remember { mutableStateOf("") }
     var secondsLeft by remember { mutableIntStateOf(0) }
