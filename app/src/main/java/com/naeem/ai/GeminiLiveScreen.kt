@@ -80,9 +80,6 @@ private class GeminiLiveClient(private val context: Context) {
     @Volatile private var audioManager: AudioManager? = null
     @Volatile private var previousAudioMode: Int? = null
     @Volatile private var previousSpeakerphoneState: Boolean? = null
-    // Half-duplex guard: never upload microphone frames while EMA audio is playing.
-    @Volatile private var assistantPlaybackUntilMs: Long = 0L
-    @Volatile private var assistantAudioPlaying = false
     @Volatile private var recording = false
     @Volatile private var playbackRunning = false
     private val audioQueue = ArrayBlockingQueue<ByteArray>(64)
@@ -428,7 +425,7 @@ private class GeminiLiveClient(private val context: Context) {
         val outputTrack = runCatching {
             AudioTrack.Builder()
                 .setAudioAttributes(AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                     .build())
                 .setAudioFormat(AudioFormat.Builder()
@@ -464,14 +461,12 @@ private class GeminiLiveClient(private val context: Context) {
             while (playbackRunning) {
                 val chunk = try { audioQueue.poll(100, TimeUnit.MILLISECONDS) } catch (_: InterruptedException) { null }
                 if (chunk != null) {
-                    assistantAudioPlaying = true
                     var offset = 0
                     while (playbackRunning && offset < chunk.size) {
                         val written = outputTrack.write(chunk, offset, chunk.size - offset, AudioTrack.WRITE_BLOCKING)
                         if (written <= 0) {
                             playbackRunning = false
                             audioQueue.clear()
-                            assistantAudioPlaying = false
                             onFailure("پخش صدای EMA با وقفه روبه‌رو شد (کد $written).")
                             break
                         }
@@ -481,24 +476,10 @@ private class GeminiLiveClient(private val context: Context) {
                     continue
                 }
 
-                // AudioTrack.write() only queues PCM; it does not mean the speaker
-                // has played it yet. Wait for the hardware playback head to drain
-                // before reopening the microphone, otherwise EMA can hear its own
-                // buffered loudspeaker audio as user speech.
-                val drainTarget = totalFramesWritten
-                while (playbackRunning && audioQueue.isEmpty() &&
-                    outputTrack.playbackHeadPosition.toLong() < drainTarget) {
-                    try { Thread.sleep(20) } catch (_: InterruptedException) { break }
-                }
-                if (playbackRunning && audioQueue.isEmpty() &&
-                    outputTrack.playbackHeadPosition.toLong() >= drainTarget) {
-                    assistantAudioPlaying = false
-                    assistantPlaybackUntilMs = System.currentTimeMillis() + 700L
-                }
+                // Keep receiving the user's microphone while audio is playing.
+                // The platform AEC and NoiseSuppressor are enabled on AudioRecord.
             }
         }, "EMA-Live-Playback").start()
-        assistantPlaybackUntilMs = 0L
-        assistantAudioPlaying = false
         recording = true
         audioRecord.startRecording()
         Thread({
@@ -518,12 +499,10 @@ private class GeminiLiveClient(private val context: Context) {
                     } else {
                         JSONObject().put("type", "input_audio_buffer.append").put("audio", encoded)
                     }
-                    // Discard mic frames during assistant playback and a short acoustic tail.
-                    // This is a reliable fallback when device/speaker AEC is weak or unavailable.
-                    if (!assistantAudioPlaying && audioQueue.isEmpty() &&
-                        System.currentTimeMillis() >= assistantPlaybackUntilMs) {
-                        if (!webSocket.send(audio.toString())) break
-                    }
+                    // Keep the microphone stream continuous, as in the previously working
+                    // live implementation. Hardware AEC/NoiseSuppressor handle speaker echo;
+                    // half-duplex gating prevented the model from hearing the user after replies.
+                    if (!webSocket.send(audio.toString())) break
                 }
             }
         }, "EMA-GisooLive-Mic").start()
@@ -557,8 +536,6 @@ private class GeminiLiveClient(private val context: Context) {
         recording = false
         playbackRunning = false
         audioQueue.clear()
-        assistantPlaybackUntilMs = 0L
-        assistantAudioPlaying = false
         runCatching { recorder?.stop() }
         runCatching { recorder?.release() }
         recorder = null
@@ -635,7 +612,7 @@ fun GeminiLiveScreen(
         Modifier.fillMaxSize()
             .windowInsetsPadding(WindowInsets.navigationBars)
             .background(Brush.verticalGradient(listOf(Color(0xFF07131C), Color(0xFF102B31), Color(0xFF07111B))))
-            .padding(start = 16.dp, top = 4.dp, end = 16.dp, bottom = 44.dp),
+            .padding(start = 16.dp, top = 4.dp, end = 16.dp, bottom = 88.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         // Header stays at the top.
