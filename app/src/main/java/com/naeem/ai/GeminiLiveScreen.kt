@@ -172,7 +172,10 @@ private class GeminiLiveClient(private val context: Context) {
                 if (grant.provider == "gemini") {
                     val setup = JSONObject()
                         .put("model", "models/" + grant.model)
-                        .put("generationConfig", JSONObject().put("responseModalities", org.json.JSONArray().put("AUDIO")))
+                        .put("generationConfig", JSONObject()
+                            .put("responseModalities", org.json.JSONArray().put("AUDIO"))
+                            .put("speechConfig", JSONObject().put("voiceConfig",
+                                JSONObject().put("prebuiltVoiceConfig", JSONObject().put("voiceName", "Charon")))))
                         .put("inputAudioTranscription", JSONObject())
                         .put("outputAudioTranscription", JSONObject())
                         .put("systemInstruction", JSONObject().put("parts", org.json.JSONArray().put(JSONObject().put(
@@ -473,107 +476,84 @@ fun GeminiLiveScreen(
     val scale by pulse.animateFloat(1f, 1.08f, infiniteRepeatable(tween(1100, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "orbScale")
 
     Column(
-        Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF07131C), Color(0xFF102B31), Color(0xFF07111B))))
-            .padding(22.dp),
+        Modifier.fillMaxSize()
+            .background(Brush.verticalGradient(listOf(Color(0xFF07131C), Color(0xFF102B31), Color(0xFF07111B))))
+            .padding(horizontal = 18.dp, vertical = 14.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Column(
-            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
-            horizontalAlignment = Alignment.CenterHorizontally
+        // Header stays at the top.
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text("ایما لایو", color = Color(0xFFB7F6D6), fontSize = 17.sp, fontWeight = FontWeight.Bold)
                 Text("EMA Live", color = Color(0xFF839D9C), fontSize = 10.sp, fontWeight = FontWeight.Medium, letterSpacing = 1.2.sp)
             }
-            IconButton(onClick = { client.stop(); onClose() }) { Icon(Icons.Default.Close, contentDescription = "بستن", tint = Color.White) }
-        }
-        Text("گفتگوی زنده با ایما", color = Color(0xFFE6FFF4), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.height(14.dp))
-        Text("انتخاب کیفیت مکالمه", color = Color(0xFFB7C9C8), style = MaterialTheme.typography.labelLarge)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Button(
-                onClick = { selectedLiveModel = "qwen3.8-omni-flash-realtime" },
-                enabled = !running && !connecting,
-                modifier = Modifier.weight(1f),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = if (selectedLiveModel == "qwen3.8-omni-flash-realtime") Color(0xFF39C995) else Color(0xFF24413F),
-                    contentColor = Color.White,
-                    disabledContainerColor = Color(0xFF24413F),
-                    disabledContentColor = Color(0xFF9AAEAA)
-                ),
-                shape = RoundedCornerShape(14.dp)
-            ) {
-                Text("مکالمه اقتصادی", fontWeight = FontWeight.Bold)
-            }
-            Button(
-                onClick = { selectedLiveModel = "gpt-realtime-2.1" },
-                enabled = !running && !connecting,
-                modifier = Modifier.weight(1f),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = if (selectedLiveModel == "gpt-realtime-2.1") Color(0xFF5369A8) else Color(0xFF26334F),
-                    contentColor = Color.White,
-                    disabledContainerColor = Color(0xFF26334F),
-                    disabledContentColor = Color(0xFF9AAEAA)
-                ),
-                shape = RoundedCornerShape(14.dp)
-            ) {
-                Text("مکالمه پیشرفته", fontWeight = FontWeight.Bold)
+            IconButton(onClick = { client.stop(); onClose() }) {
+                Icon(Icons.Default.Close, contentDescription = "بستن", tint = Color.White)
             }
         }
+
+        // Main call action is centered and does not move when an error is shown.
+        Spacer(Modifier.weight(1f))
+        Box(
+            Modifier.size(174.dp).scale(if (running || connecting) scale else 1f)
+                .background(
+                    Brush.radialGradient(listOf(Color(0xAA54F0B0), Color(0x5545BFA2), Color(0x0020A080))),
+                    CircleShape
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Box(
+                Modifier.size(126.dp).background(
+                    Brush.radialGradient(listOf(Color(0xFFB6FFE1), Color(0xFF2AB88B), Color(0xFF0D5B53))),
+                    CircleShape
+                )
+            )
+            Box(
+                Modifier.size(88.dp).background(Color(0xFF0D292D), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Default.Mic, contentDescription = null, tint = Color(0xFFB6FFE1), modifier = Modifier.size(40.dp))
+            }
+        }
+        Spacer(Modifier.height(18.dp))
         Text(
-            if (selectedLiveModel == "gpt-realtime-2.1")
-                "GPT Realtime 2.1 · صدای مردانه Cedar · هزینه مصرف ممکن است بیشتر باشد"
-            else
-                "Qwen Realtime گیسو · صدای پیش‌فرض خود مدل · گزینه اقتصادی",
-            color = if (selectedLiveModel == "gpt-realtime-2.1") Color(0xFFFFD18B) else Color(0xFF9DDCC5),
-            style = MaterialTheme.typography.bodySmall
+            if (running) "در حال گفتگوی زنده" else if (connecting) "در حال اتصال" else "گفتگوی زنده با ایما",
+            color = Color.White,
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold
         )
-        Spacer(Modifier.height(18.dp))
-        Box(Modifier.size(220.dp).scale(if (running || connecting) scale else 1f)
-            .background(Brush.radialGradient(listOf(Color(0xAA54F0B0), Color(0x5545BFA2), Color(0x0020A080))), CircleShape),
-            contentAlignment = Alignment.Center) {
-            Box(Modifier.size(132.dp).background(Brush.radialGradient(listOf(Color(0xFFB6FFE1), Color(0xFF2AB88B), Color(0xFF0D5B53))), CircleShape))
-            Box(Modifier.size(94.dp).background(Color(0xFF0D292D), CircleShape), contentAlignment = Alignment.Center) {
-                Icon(Icons.Default.Mic, contentDescription = null, tint = Color(0xFFB6FFE1), modifier = Modifier.size(42.dp))
-            }
-        }
-        Spacer(Modifier.height(26.dp))
-        Text(if (running) "در حال گفتگوی زنده" else if (connecting) "در حال اتصال" else "گفتگوی زنده با ایما",
-            color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(8.dp))
-        Text(status, color = Color(0xFFB7C9C8), style = MaterialTheme.typography.bodyMedium)
+        Spacer(Modifier.height(7.dp))
+        Text(status, color = Color(0xFFB7C9C8), style = MaterialTheme.typography.bodyMedium, maxLines = 2)
         if (running && !unlimitedAccess) {
-            Spacer(Modifier.height(12.dp))
-            Text("%02d:%02d".format(secondsLeft / 60, secondsLeft % 60), color = Color(0xFFB6FFE1), fontSize = 30.sp, fontWeight = FontWeight.Light)
-        }
-        Spacer(Modifier.height(22.dp))
-        Surface(color = Color(0x332D6558), shape = RoundedCornerShape(18.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x4457D6A8))) {
-            Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                Text(if (unlimitedAccess) "دسترسی مدیر کل" else "اتصال زنده EMA", color = Color.White, fontWeight = FontWeight.SemiBold)
-                Text(
-                    if (unlimitedAccess) "دسترسی نامحدود · بدون کسر اعتبار کیف پول EMA"
-                    else "حداکثر ۱۰ دقیقه در روز · دو نوبت ۵ دقیقه‌ای",
-                    color = Color(0xFFB7C9C8), style = MaterialTheme.typography.bodySmall
-                )
-                Text(
-                    if (unlimitedAccess) "مخصوص حساب Super Admin"
-                    else "نوبت باقی‌مانده امروز: $remainingSessions",
-                    color = Color(0xFFB6FFE1), style = MaterialTheme.typography.labelMedium
-                )
-            }
-        }
-        Spacer(Modifier.height(18.dp))
-        if (transcript.isNotBlank()) {
-            Surface(color = Color(0x221A3940), shape = RoundedCornerShape(16.dp)) {
-                Text(transcript, color = Color(0xFFE6F4F0), modifier = Modifier.fillMaxWidth().padding(14.dp), style = MaterialTheme.typography.bodyMedium)
-            }
+            Spacer(Modifier.height(8.dp))
+            Text("%02d:%02d".format(secondsLeft / 60, secondsLeft % 60), color = Color(0xFFB6FFE1), fontSize = 26.sp, fontWeight = FontWeight.Light)
         }
         if (error.isNotBlank()) {
-            Spacer(Modifier.height(10.dp))
-            Text(error, color = Color(0xFFFFB6A8), style = MaterialTheme.typography.bodySmall)
+            Spacer(Modifier.height(8.dp))
+            Text(
+                error,
+                color = Color(0xFFFFB6A8),
+                style = MaterialTheme.typography.bodySmall,
+                maxLines = 3
+            )
         }
+        if (transcript.isNotBlank()) {
+            Spacer(Modifier.height(8.dp))
+            Surface(color = Color(0x221A3940), shape = RoundedCornerShape(14.dp)) {
+                Text(
+                    transcript,
+                    color = Color(0xFFE6F4F0),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 2
+                )
+            }
         }
+        Spacer(Modifier.height(18.dp))
         Button(
             onClick = {
                 if (running || connecting) {
@@ -588,16 +568,86 @@ fun GeminiLiveScreen(
                 } else permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
             },
             enabled = !connecting || running,
-            colors = ButtonDefaults.buttonColors(containerColor = if (running || connecting) Color(0xFF9A4A4A) else Color(0xFF39C995)),
-            modifier = Modifier.fillMaxWidth().height(54.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = if (running || connecting) Color(0xFF9A4A4A) else Color(0xFF39C995),
+                disabledContainerColor = Color(0xFF24413F)
+            ),
+            modifier = Modifier.fillMaxWidth().height(56.dp),
             shape = RoundedCornerShape(18.dp)
         ) {
             Icon(if (running || connecting) Icons.Default.Stop else Icons.Default.Mic, contentDescription = null)
             Spacer(Modifier.width(8.dp))
-            Text(if (running || connecting) "پایان مکالمه" else "شروع مکالمه زنده", fontWeight = FontWeight.Bold)
+            Text(if (running || connecting) "پایان مکالمه" else "شروع مکالمه زنده", fontWeight = FontWeight.Bold, fontSize = 16.sp)
         }
-        Spacer(Modifier.height(12.dp))
-        Text("صدای زنده فقط با اجازه میکروفون فعال می‌شود.", color = Color(0xFF839D9C), style = MaterialTheme.typography.labelSmall)
+        Spacer(Modifier.weight(1f))
+
+        // All quality choices and quota details are grouped at the bottom.
+        Surface(
+            color = Color(0x332D6558),
+            shape = RoundedCornerShape(18.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x4457D6A8)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("انتخاب قدرت مکالمه", color = Color(0xFFE6FFF4), fontWeight = FontWeight.SemiBold)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Button(
+                        onClick = { selectedLiveModel = "qwen3.8-omni-flash-realtime" },
+                        enabled = !running && !connecting,
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 7.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (selectedLiveModel == "qwen3.8-omni-flash-realtime") Color(0xFF39C995) else Color(0xFF24413F),
+                            contentColor = Color.White
+                        ),
+                        shape = RoundedCornerShape(12.dp)
+                    ) { Text("اقتصادی", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
+                    Button(
+                        onClick = { selectedLiveModel = "gpt-realtime-2.1" },
+                        enabled = !running && !connecting,
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 7.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (selectedLiveModel == "gpt-realtime-2.1") Color(0xFF5369A8) else Color(0xFF26334F),
+                            contentColor = Color.White
+                        ),
+                        shape = RoundedCornerShape(12.dp)
+                    ) { Text("پیشرفته", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
+                    Button(
+                        onClick = { selectedLiveModel = "gemini-3.8-live" },
+                        enabled = !running && !connecting,
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 7.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (selectedLiveModel.startsWith("gemini-")) Color(0xFF8A65C7) else Color(0xFF3A2D50),
+                            contentColor = Color.White
+                        ),
+                        shape = RoundedCornerShape(12.dp)
+                    ) { Text("فوق‌پیشرفته", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
+                }
+                Text(
+                    when {
+                        selectedLiveModel.startsWith("gemini-") ->
+                            "Google Gemini Live · صدای Charon · اتصال مستقیم به گوگل"
+                        selectedLiveModel == "gpt-realtime-2.1" ->
+                            "GPT Realtime 2.1 · صدای Cedar · ممکن است هزینه بیشتری داشته باشد"
+                        else ->
+                            "Qwen Realtime گیسو · صدای پیش‌فرض مدل · گزینه اقتصادی"
+                    },
+                    color = when {
+                        selectedLiveModel.startsWith("gemini-") -> Color(0xFFD8C3FF)
+                        selectedLiveModel == "gpt-realtime-2.1" -> Color(0xFFFFD18B)
+                        else -> Color(0xFF9DDCC5)
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 2
+                )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(if (unlimitedAccess) "دسترسی نامحدود مدیر کل" else "نوبت باقی‌مانده: $remainingSessions", color = Color(0xFFB6FFE1), style = MaterialTheme.typography.labelSmall)
+                    Text("میکروفون با اجازه شما", color = Color(0xFF839D9C), style = MaterialTheme.typography.labelSmall)
+                }
+            }
+        }
     }
 }
 
