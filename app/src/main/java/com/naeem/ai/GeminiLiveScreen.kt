@@ -273,9 +273,16 @@ private class GeminiLiveClient(private val context: Context) {
                         val parts = content?.optJSONObject("modelTurn")?.optJSONArray("parts")
                         if (parts != null) {
                             for (i in 0 until parts.length()) {
-                                val inlineData = parts.optJSONObject(i)?.optJSONObject("inlineData")
+                                val part = parts.optJSONObject(i)
+                                val inlineData = part?.optJSONObject("inlineData") ?: part?.optJSONObject("inline_data")
                                 val encoded = inlineData?.optString("data").orEmpty()
-                                if (encoded.isNotBlank()) playAudio(Base64.decode(encoded, Base64.DEFAULT))
+                                if (encoded.isNotBlank()) {
+                                    val audioBytes = runCatching { Base64.decode(encoded, Base64.DEFAULT) }.getOrNull()
+                                    if (audioBytes != null && audioBytes.isNotEmpty()) {
+                                        if (player?.state == AudioTrack.STATE_INITIALIZED) playAudio(audioBytes)
+                                        else onError("پاسخ متنی Gemini رسید، اما خروجی صوتی آماده نیست.")
+                                    }
+                                }
                             }
                         }
                         if (content?.optBoolean("turnComplete", false) == true) onStatus("گوش می‌دم…")
@@ -305,13 +312,27 @@ private class GeminiLiveClient(private val context: Context) {
                     if (inputText.isNotBlank()) onTranscript(inputText, true)
                     val outputText = when (eventType) {
                         "response.output_audio_transcript.delta",
-                        "response.output_audio_transcript.done" -> root.optString("delta").ifBlank { root.optString("transcript") }
+                        "response.output_audio_transcript.done",
+                        "response.audio_transcript.delta",
+                        "response.audio_transcript.done" -> root.optString("delta").ifBlank { root.optString("transcript") }
                         else -> ""
                     }
                     if (outputText.isNotBlank()) onTranscript(outputText, false)
-                    if (eventType == "response.output_audio.delta") {
-                        val encodedAudio = root.optString("delta")
-                        if (encodedAudio.isNotBlank()) playAudio(Base64.decode(encodedAudio, Base64.DEFAULT))
+                    // Gisoo's realtime-compatible providers can emit either OpenAI's
+                    // output_audio event name or the shorter audio event name.
+                    val encodedAudio = when (eventType) {
+                        "response.output_audio.delta", "response.audio.delta" -> root.optString("delta")
+                        else -> ""
+                    }
+                    if (encodedAudio.isNotBlank()) {
+                        val audioBytes = runCatching { Base64.decode(encodedAudio, Base64.DEFAULT) }.getOrNull()
+                        if (audioBytes == null || audioBytes.isEmpty()) {
+                            onError("داده صوتی EMA دریافت شد، اما قالب آن قابل رمزگشایی نبود.")
+                        } else if (player == null || player?.state != AudioTrack.STATE_INITIALIZED) {
+                            onError("متن پاسخ رسید، اما بلندگوی مکالمه آماده نیست؛ پخش صدا انجام نشد.")
+                        } else {
+                            playAudio(audioBytes)
+                        }
                     }
                     if (eventType == "response.done") onStatus("گوش می‌دم…")
                 }.onFailure {
@@ -394,14 +415,42 @@ private class GeminiLiveClient(private val context: Context) {
             noiseSuppressor = runCatching { NoiseSuppressor.create(audioRecord.audioSessionId)?.also { it.enabled = true } }.getOrNull()
         }
         val outMin = AudioTrack.getMinBufferSize(24000, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
-        if (outMin > 0) {
-            player = AudioTrack.Builder()
-                .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
-                .setAudioFormat(AudioFormat.Builder().setSampleRate(24000).setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
-                .setBufferSizeInBytes(max(outMin, 9600))
-                .setTransferMode(AudioTrack.MODE_STREAM)
-                .build().also { it.play() }
+        if (outMin <= 0) {
+            onFailure("خروجی صوتی این دستگاه در دسترس نیست.")
+            audioRecord.release()
+            recorder = null
+            return
         }
+        val outputTrack = runCatching {
+            AudioTrack.Builder()
+                .setAudioAttributes(AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .build())
+                .setAudioFormat(AudioFormat.Builder()
+                    .setSampleRate(24000)
+                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                    .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                    .build())
+                .setBufferSizeInBytes(max(outMin * 2, 19200))
+                .setTransferMode(AudioTrack.MODE_STREAM)
+                .build()
+        }.getOrElse {
+            onFailure("راه‌اندازی بلندگوی مکالمه ناموفق بود: ${it.message ?: "AudioTrack"}")
+            audioRecord.release()
+            recorder = null
+            return
+        }
+        if (outputTrack.state != AudioTrack.STATE_INITIALIZED) {
+            outputTrack.release()
+            onFailure("پخش‌کننده صدای EMA روی این دستگاه آماده نشد.")
+            audioRecord.release()
+            recorder = null
+            return
+        }
+        outputTrack.setVolume(1.0f)
+        outputTrack.play()
+        player = outputTrack
         assistantPlaybackUntilMs = 0L
         recording = true
         audioRecord.startRecording()
@@ -442,7 +491,10 @@ private class GeminiLiveClient(private val context: Context) {
                 val playbackStart = maxOf(now, assistantPlaybackUntilMs)
                 assistantPlaybackUntilMs = playbackStart + (bytes.size / 48L)
             }
-            track.write(bytes, 0, bytes.size, AudioTrack.WRITE_BLOCKING)
+            val written = track.write(bytes, 0, bytes.size, AudioTrack.WRITE_BLOCKING)
+            if (written < 0) {
+                mainHandler.post { /* surfaced by the next audio event if the device rejects playback */ }
+            }
         }
     }
 
@@ -533,8 +585,9 @@ fun GeminiLiveScreen(
 
     Column(
         Modifier.fillMaxSize()
+            .windowInsetsPadding(WindowInsets.navigationBars)
             .background(Brush.verticalGradient(listOf(Color(0xFF07131C), Color(0xFF102B31), Color(0xFF07111B))))
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = 16.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         // Header stays at the top.
@@ -553,9 +606,9 @@ fun GeminiLiveScreen(
         }
 
         // Main call action is centered and does not move when an error is shown.
-        Spacer(Modifier.weight(0.04f))
+        Spacer(Modifier.weight(0.02f))
         Box(
-            Modifier.size(116.dp).scale(if (running || connecting) scale else 1f)
+            Modifier.size(108.dp).scale(if (running || connecting) scale else 1f)
                 .background(
                     Brush.radialGradient(listOf(Color(0xAA54F0B0), Color(0x5545BFA2), Color(0x0020A080))),
                     CircleShape
@@ -563,16 +616,16 @@ fun GeminiLiveScreen(
             contentAlignment = Alignment.Center
         ) {
             Box(
-                Modifier.size(98.dp).background(
+                Modifier.size(92.dp).background(
                     Brush.radialGradient(listOf(Color(0xFFB6FFE1), Color(0xFF2AB88B), Color(0xFF0D5B53))),
                     CircleShape
                 )
             )
             Box(
-                Modifier.size(70.dp).background(Color(0xFF0D292D), CircleShape),
+                Modifier.size(66.dp).background(Color(0xFF0D292D), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Default.Mic, contentDescription = null, tint = Color(0xFFB6FFE1), modifier = Modifier.size(32.dp))
+                Icon(Icons.Default.Mic, contentDescription = null, tint = Color(0xFFB6FFE1), modifier = Modifier.size(30.dp))
             }
         }
         Spacer(Modifier.height(10.dp))
@@ -642,22 +695,22 @@ fun GeminiLiveScreen(
             color = Color(0x332D6558),
             shape = RoundedCornerShape(18.dp),
             border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x4457D6A8)),
-            modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp)
+            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
         ) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 9.dp, vertical = 5.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("انتخاب قدرت مکالمه", color = Color(0xFFE6FFF4), fontWeight = FontWeight.SemiBold)
+            Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("انتخاب قدرت مکالمه", color = Color(0xFFE6FFF4), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Button(
                         onClick = { selectedLiveModel = "qwen3.8-omni-flash-realtime" },
                         enabled = !running && !connecting,
-                        modifier = Modifier.weight(1f).heightIn(min = 34.dp),
+                        modifier = Modifier.weight(1f).heightIn(min = 29.dp),
                         contentPadding = PaddingValues(horizontal = 3.dp, vertical = 3.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = if (selectedLiveModel == "qwen3.8-omni-flash-realtime") Color(0xFF39C995) else Color(0xFF24413F),
                             contentColor = Color.White
                         ),
                         shape = RoundedCornerShape(12.dp)
-                    ) { Text("اقتصادی", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
+                    ) { Text("اقتصادی", fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
                     Button(
                         onClick = { selectedLiveModel = "gpt-realtime-2.1" },
                         enabled = !running && !connecting,
@@ -668,7 +721,7 @@ fun GeminiLiveScreen(
                             contentColor = Color.White
                         ),
                         shape = RoundedCornerShape(12.dp)
-                    ) { Text("پیشرفته", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
+                    ) { Text("پیشرفته", fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
                     Button(
                         onClick = { selectedLiveModel = "gemini-4-live" },
                         enabled = !running && !connecting,
@@ -679,7 +732,7 @@ fun GeminiLiveScreen(
                             contentColor = Color.White
                         ),
                         shape = RoundedCornerShape(12.dp)
-                    ) { Text("فوق‌پیشرفته", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
+                    ) { Text("فوق‌پیشرفته", fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
                 }
                 Text(
                     when {
@@ -695,12 +748,12 @@ fun GeminiLiveScreen(
                         selectedLiveModel == "gpt-realtime-2.1" -> Color(0xFFFFD18B)
                         else -> Color(0xFF9DDCC5)
                     },
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
                     maxLines = 1
                 )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(if (unlimitedAccess) "دسترسی نامحدود مدیر کل" else "نوبت باقی‌مانده: $remainingSessions", color = Color(0xFFB6FFE1), style = MaterialTheme.typography.labelSmall)
-                    Text("میکروفون با اجازه شما", color = Color(0xFF839D9C), style = MaterialTheme.typography.labelSmall)
+                    Text(if (unlimitedAccess) "دسترسی نامحدود مدیر کل" else "نوبت باقی‌مانده: $remainingSessions", color = Color(0xFFB6FFE1), style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp))
+                    Text("میکروفون با اجازه شما", color = Color(0xFF839D9C), style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp))
                 }
             }
         }
