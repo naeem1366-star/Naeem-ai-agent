@@ -771,6 +771,7 @@ fun NaeemApp(
 ) {
     val context = LocalContext.current
     val profilePrefs = remember { context.getSharedPreferences("naeem_user_profile", Context.MODE_PRIVATE) }
+    val toolbarTutorialPrefs = remember { context.getSharedPreferences("naeem_app_state", Context.MODE_PRIVATE) }
     var appLanguage by remember { mutableStateOf(context.getSharedPreferences("naeem_app_state", Context.MODE_PRIVATE).getString("app_language", "en") ?: "en") }
     val isEnglish = appLanguage == "en"
     val userName = remember { profilePrefs.getString("user_name", "").orEmpty() }
@@ -889,6 +890,18 @@ fun NaeemApp(
     var showEmaSocial by remember { mutableStateOf(false) }
     var showLiveConversation by remember { mutableStateOf(false) }
     var showGisooStudio by remember { mutableStateOf(false) }
+    var showToolbarTutorial by remember { mutableStateOf(false) }
+    var toolbarTutorialStep by remember { mutableIntStateOf(0) }
+    var toolbarModelBounds by remember { mutableStateOf<Rect?>(null) }
+    var toolbarAppsBounds by remember { mutableStateOf<Rect?>(null) }
+    var toolbarLiveBounds by remember { mutableStateOf<Rect?>(null) }
+    var toolbarPlusBounds by remember { mutableStateOf<Rect?>(null) }
+    LaunchedEffect(Unit) {
+        if (!toolbarTutorialPrefs.getBoolean("bottom_toolbar_tutorial_v1_done", false)) {
+            delay(650)
+            showToolbarTutorial = true
+        }
+    }
     var gisooInitialCategory by remember { mutableStateOf("home") }
     var showVoiceChanger by remember { mutableStateOf(false) }
     var selectedVoiceChangerModel by remember { mutableStateOf("gisoo:eleven-multilingual-sts-v2") }
@@ -1871,7 +1884,8 @@ fun NaeemApp(
                                 enabled = !busy,
                                 color = Color(0xFF1B3048),
                                 shape = RoundedCornerShape(13.dp),
-                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x558DE6C3))
+                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x558DE6C3)),
+                                modifier = Modifier.onGloballyPositioned { toolbarModelBounds = it.boundsInWindow() }
                             ) {
                                 Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Icon(Icons.Default.Psychology, null, tint = Color(0xFF8DE6C3), modifier = Modifier.size(17.dp))
@@ -1889,20 +1903,20 @@ fun NaeemApp(
                                 IconButton(
                                     onClick = { showHub = true },
                                     enabled = !busy,
-                                    modifier = Modifier.size(38.dp)
+                                    modifier = Modifier.size(38.dp).onGloballyPositioned { toolbarAppsBounds = it.boundsInWindow() }
                                 ) {
                                     Icon(Icons.Default.Apps, contentDescription = if (isEnglish) "My spaces and tools" else "فضاهای من و مرکز فرماندهی امکانات", tint = Color(0xFF8DE6C3))
                                 }
                                 IconButton(
                                     onClick = { showLiveConversation = true },
-                                    modifier = Modifier.size(38.dp)
+                                    modifier = Modifier.size(38.dp).onGloballyPositioned { toolbarLiveBounds = it.boundsInWindow() }
                                 ) {
                                     Icon(Icons.Default.GraphicEq, contentDescription = if (isEnglish) "EMA Live" else "ایما لایو؛ گفتگوی زنده با ایما", tint = Color(0xFF73E6BD))
                                 }
                                 IconButton(
                                     onClick = { showGisooStudio = true },
                                     enabled = !busy,
-                                    modifier = Modifier.size(38.dp)
+                                    modifier = Modifier.size(38.dp).onGloballyPositioned { toolbarPlusBounds = it.boundsInWindow() }
                                 ) {
                                     Icon(Icons.Default.AutoAwesome, contentDescription = "EMA Plus", tint = Color(0xFF8DE6C3))
                                 }
@@ -2684,6 +2698,143 @@ fun NaeemApp(
                         isEnglish = isEnglish,
                         onClose = { showVoiceChanger = false }
                     )
+                }
+            }
+        }
+
+
+        if (showToolbarTutorial) {
+            val tutorialTarget = when (toolbarTutorialStep) {
+                0 -> toolbarModelBounds
+                1 -> toolbarAppsBounds
+                2 -> toolbarLiveBounds
+                else -> toolbarPlusBounds
+            }
+            val tutorialTitle = if (isEnglish) when (toolbarTutorialStep) {
+                0 -> "Choose your chat model"
+                1 -> "Spaces and tools"
+                2 -> "EMA Live"
+                else -> "EMA Plus"
+            } else when (toolbarTutorialStep) {
+                0 -> "انتخاب مدل گفت‌وگو"
+                1 -> "فضاها و ابزارها"
+                2 -> "ایما لایو"
+                else -> "EMA Plus"
+            }
+            val tutorialDescription = if (isEnglish) when (toolbarTutorialStep) {
+                0 -> "Choose the AI model that powers your written conversations. You can open this list later and switch models whenever you need."
+                1 -> "Open EMA's command center to explore your personal spaces, modules, and tools in one place."
+                2 -> "Start a live voice conversation with EMA. Tap the microphone inside the Live screen and speak naturally."
+                else -> "Open the AI studio to create images, videos, and music, and access advanced creative tools."
+            } else when (toolbarTutorialStep) {
+                0 -> "از این قسمت مدل هوش مصنوعیِ گفت‌وگوی متنی را انتخاب می‌کنی. هر زمان خواستی می‌توانی فهرست را باز کنی و مدل را تغییر بدهی."
+                1 -> "مرکز فرماندهی ایما را باز می‌کند؛ از اینجا به فضاهای شخصی، ماژول‌ها و ابزارهای مختلف دسترسی داری."
+                2 -> "گفت‌وگوی صوتی زنده با ایما را شروع می‌کند. در صفحه لایو میکروفون را بزن و طبیعی صحبت کن."
+                else -> "استودیوی هوش مصنوعی را باز می‌کند؛ برای ساخت تصویر، ویدیو و موسیقی و استفاده از ابزارهای خلاقانه."
+            }
+            val finishToolbarTutorial = {
+                showToolbarTutorial = false
+                toolbarTutorialPrefs.edit().putBoolean("bottom_toolbar_tutorial_v1_done", true).apply()
+            }
+            Dialog(
+                onDismissRequest = { finishToolbarTutorial() },
+                properties = DialogProperties(usePlatformDefaultWidth = false)
+            ) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Canvas(
+                        Modifier.fillMaxSize().graphicsLayer {
+                            compositingStrategy = CompositingStrategy.Offscreen
+                        }
+                    ) {
+                        drawRect(Color(0xD9000812))
+                        tutorialTarget?.let { target ->
+                            val left = target.left.coerceIn(0f, size.width)
+                            val top = target.top.coerceIn(0f, size.height)
+                            val right = target.right.coerceIn(left, size.width)
+                            val bottom = target.bottom.coerceIn(top, size.height)
+                            val targetTopLeft = Offset(left, top)
+                            val targetSize = androidx.compose.ui.geometry.Size(right - left, bottom - top)
+                            val corner = androidx.compose.ui.geometry.CornerRadius(16.dp.toPx())
+                            drawRoundRect(
+                                color = Color.Transparent,
+                                topLeft = targetTopLeft,
+                                size = targetSize,
+                                cornerRadius = corner,
+                                blendMode = BlendMode.Clear
+                            )
+                            drawRoundRect(
+                                color = Color(0xFF8DE6C3),
+                                topLeft = targetTopLeft,
+                                size = targetSize,
+                                cornerRadius = corner,
+                                style = Stroke(width = 2.dp.toPx())
+                            )
+                        }
+                    }
+                    Surface(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 22.dp),
+                        color = Color(0xFF14263B),
+                        shape = RoundedCornerShape(24.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x668DE6C3)),
+                        shadowElevation = 18.dp
+                    ) {
+                        Column(
+                            Modifier.fillMaxWidth().padding(22.dp),
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            Text(
+                                if (isEnglish) "BOTTOM TOOLBAR GUIDE" else "راهنمای نوار ابزار پایین",
+                                color = Color(0xFF8DE6C3),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                tutorialTitle,
+                                color = Color.White,
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                tutorialDescription,
+                                color = Color(0xFFD3DFEC),
+                                style = MaterialTheme.typography.bodyMedium,
+                                lineHeight = 25.sp
+                            )
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    if (isEnglish) "${toolbarTutorialStep + 1} of 4" else "مرحله ${toolbarTutorialStep + 1} از ۴",
+                                    color = Color(0xFF9FB2C8),
+                                    style = MaterialTheme.typography.labelMedium
+                                )
+                                Spacer(Modifier.weight(1f))
+                                TextButton(onClick = { finishToolbarTutorial() }) {
+                                    Text(if (isEnglish) "Skip" else "رد کردن", color = Color(0xFFB8C8D9))
+                                }
+                                Button(
+                                    onClick = {
+                                        if (toolbarTutorialStep < 3) toolbarTutorialStep++ else finishToolbarTutorial()
+                                    },
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = Color(0xFF8DE6C3),
+                                        contentColor = Color(0xFF092019)
+                                    ),
+                                    shape = RoundedCornerShape(14.dp)
+                                ) {
+                                    Text(
+                                        if (toolbarTutorialStep < 3) {
+                                            if (isEnglish) "Next" else "بعدی"
+                                        } else {
+                                            if (isEnglish) "Finish" else "پایان آموزش"
+                                        },
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
