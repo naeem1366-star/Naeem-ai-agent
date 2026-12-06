@@ -79,6 +79,8 @@ private class GeminiLiveClient(private val context: Context) {
     @Volatile private var audioManager: AudioManager? = null
     @Volatile private var previousAudioMode: Int? = null
     @Volatile private var previousSpeakerphoneState: Boolean? = null
+    // Half-duplex guard: never upload microphone frames while EMA audio is playing.
+    @Volatile private var assistantPlaybackUntilMs: Long = 0L
     @Volatile private var recording = false
     @Volatile private var ready = false
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -401,6 +403,7 @@ private class GeminiLiveClient(private val context: Context) {
                 .setTransferMode(AudioTrack.MODE_STREAM)
                 .build().also { it.play() }
         }
+        assistantPlaybackUntilMs = 0L
         recording = true
         audioRecord.startRecording()
         Thread({
@@ -420,7 +423,11 @@ private class GeminiLiveClient(private val context: Context) {
                     } else {
                         JSONObject().put("type", "input_audio_buffer.append").put("audio", encoded)
                     }
-                    if (!webSocket.send(audio.toString())) break
+                    // Discard mic frames during assistant playback and a short acoustic tail.
+                    // This is a reliable fallback when device/speaker AEC is weak or unavailable.
+                    if (System.currentTimeMillis() >= assistantPlaybackUntilMs) {
+                        if (!webSocket.send(audio.toString())) break
+                    }
                 }
             }
         }, "EMA-GisooLive-Mic").start()
@@ -428,7 +435,16 @@ private class GeminiLiveClient(private val context: Context) {
 
     private fun playAudio(bytes: ByteArray) {
         val track = player ?: return
-        if (bytes.isNotEmpty()) track.write(bytes, 0, bytes.size, AudioTrack.WRITE_BLOCKING)
+        if (bytes.isNotEmpty()) {
+            // 24 kHz, mono, 16-bit PCM = 48 bytes per millisecond.
+            // Include a 350 ms tail so room echo cannot trigger a new assistant turn.
+            synchronized(this) {
+                val now = System.currentTimeMillis()
+                val playbackStart = maxOf(now, assistantPlaybackUntilMs)
+                assistantPlaybackUntilMs = playbackStart + (bytes.size / 48L) + 350L
+            }
+            track.write(bytes, 0, bytes.size, AudioTrack.WRITE_BLOCKING)
+        }
     }
 
     fun stop() {
@@ -443,6 +459,7 @@ private class GeminiLiveClient(private val context: Context) {
 
     private fun stopAudio() {
         recording = false
+        assistantPlaybackUntilMs = 0L
         runCatching { recorder?.stop() }
         runCatching { recorder?.release() }
         recorder = null
