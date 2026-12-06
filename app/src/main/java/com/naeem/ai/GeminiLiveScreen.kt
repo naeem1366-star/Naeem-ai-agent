@@ -420,11 +420,6 @@ fun GeminiLiveScreen(
     var connecting by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("مدل مکالمه زنده را انتخاب کن و اتصال را شروع کن.") }
     var selectedLiveModel by remember { mutableStateOf("qwen3.8-omni-flash-realtime") }
-    var showLiveModelMenu by remember { mutableStateOf(false) }
-    // Use Gisoo native Qwen Realtime as the default Persian speech-to-speech provider.
-    val liveModels = listOf(
-        "qwen3.8-omni-flash-realtime" to "Qwen Omni Flash Realtime · فارسی"
-    )
     var error by remember { mutableStateOf("") }
     var secondsLeft by remember { mutableIntStateOf(0) }
     var remainingSessions by remember { mutableIntStateOf(2) }
@@ -455,28 +450,13 @@ fun GeminiLiveScreen(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("ایما لایو", color = Color(0xFFB7F6D6), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("ایما لایو", color = Color(0xFFB7F6D6), fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Text("EMA Live", color = Color(0xFF839D9C), fontSize = 10.sp, fontWeight = FontWeight.Medium, letterSpacing = 1.2.sp)
+            }
             IconButton(onClick = { client.stop(); onClose() }) { Icon(Icons.Default.Close, contentDescription = "بستن", tint = Color.White) }
         }
-        Box(Modifier.fillMaxWidth()) {
-            OutlinedButton(
-                onClick = { showLiveModelMenu = true },
-                enabled = !running && !connecting,
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFB6FFE1))
-            ) {
-                Text(liveModels.firstOrNull { it.first == selectedLiveModel }?.second ?: selectedLiveModel)
-            }
-            DropdownMenu(expanded = showLiveModelMenu, onDismissRequest = { showLiveModelMenu = false }) {
-                liveModels.forEach { option ->
-                    DropdownMenuItem(
-                        text = { Text(option.second) },
-                        onClick = { selectedLiveModel = option.first; showLiveModelMenu = false; error = ""; status = "مدل انتخاب شد؛ آماده اتصال." }
-                    )
-                }
-            }
-        }
-        Text("مدل‌های مکالمه زنده EMA؛ مدل انتخابی باید برای حساب فعال باشد.", color = Color(0xFF839D9C), style = MaterialTheme.typography.labelSmall)
+        Text("گفتگوی زنده با ایما", color = Color(0xFFE6FFF4), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(24.dp))
         Box(Modifier.size(220.dp).scale(if (running || connecting) scale else 1f)
             .background(Brush.radialGradient(listOf(Color(0xAA54F0B0), Color(0x5545BFA2), Color(0x0020A080))), CircleShape),
@@ -487,7 +467,7 @@ fun GeminiLiveScreen(
             }
         }
         Spacer(Modifier.height(26.dp))
-        Text(if (running) "در حال مکالمه" else if (connecting) "در حال اتصال" else "ایما لایو",
+        Text(if (running) "در حال گفتگوی زنده" else if (connecting) "در حال اتصال" else "گفتگوی زنده با ایما",
             color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(8.dp))
         Text(status, color = Color(0xFFB7C9C8), style = MaterialTheme.typography.bodyMedium)
