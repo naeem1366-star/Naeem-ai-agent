@@ -78,16 +78,16 @@ private class GeminiLiveClient(private val context: Context) {
 
     suspend fun requestGrant(gateway: String, accessToken: String, modelId: String): GeminiLiveGrant =
         if (modelId.startsWith("gemini-", ignoreCase = true)) {
-            requestGeminiGrant(gateway, accessToken)
+            requestGeminiGrant(gateway, accessToken, modelId)
         } else {
             requestGisooGrant(gateway, accessToken, modelId)
         }
 
-    private suspend fun requestGeminiGrant(gateway: String, accessToken: String): GeminiLiveGrant = withContext(Dispatchers.IO) {
+    private suspend fun requestGeminiGrant(gateway: String, accessToken: String, modelId: String): GeminiLiveGrant = withContext(Dispatchers.IO) {
         val request = Request.Builder()
             .url(gateway.trimEnd('/') + "/v1/live/gemini/token")
             .header("Authorization", "Bearer $accessToken")
-            .post("{}".toRequestBody("application/json".toMediaType()))
+            .post(JSONObject().put("model", modelId).toString().toRequestBody("application/json".toMediaType()))
             .build()
         http.newCall(request).execute().use { response ->
             val raw = response.body?.string().orEmpty()
@@ -614,7 +614,7 @@ fun GeminiLiveScreen(
                         shape = RoundedCornerShape(12.dp)
                     ) { Text("پیشرفته", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
                     Button(
-                        onClick = { selectedLiveModel = "gemini-3.8-live" },
+                        onClick = { selectedLiveModel = "gemini-4-live" },
                         enabled = !running && !connecting,
                         modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                         contentPadding = PaddingValues(horizontal = 4.dp, vertical = 7.dp),
@@ -628,7 +628,7 @@ fun GeminiLiveScreen(
                 Text(
                     when {
                         selectedLiveModel.startsWith("gemini-") ->
-                            "Google Gemini Live · صدای Charon · اتصال مستقیم به گوگل"
+                            "Google Gemini 4 Live · صدای Charon · اتصال مستقیم به گوگل"
                         selectedLiveModel == "gpt-realtime-2.1" ->
                             "GPT Realtime 2.1 · صدای Cedar · ممکن است هزینه بیشتری داشته باشد"
                         else ->
