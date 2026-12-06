@@ -5,6 +5,9 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.media.AudioAttributes
+import android.media.AudioManager
+import android.media.audiofx.AcousticEchoCanceler
+import android.media.audiofx.NoiseSuppressor
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.AudioTrack
@@ -71,6 +74,11 @@ private class GeminiLiveClient(private val context: Context) {
     @Volatile private var socket: WebSocket? = null
     @Volatile private var recorder: AudioRecord? = null
     @Volatile private var player: AudioTrack? = null
+    @Volatile private var echoCanceler: AcousticEchoCanceler? = null
+    @Volatile private var noiseSuppressor: NoiseSuppressor? = null
+    @Volatile private var audioManager: AudioManager? = null
+    @Volatile private var previousAudioMode: Int? = null
+    @Volatile private var previousSpeakerphoneState: Boolean? = null
     @Volatile private var recording = false
     @Volatile private var ready = false
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -354,10 +362,20 @@ private class GeminiLiveClient(private val context: Context) {
             onFailure("دسترسی میکروفون داده نشده است.")
             return
         }
+        // Put both capture and playback on Android's voice-communication route so the
+        // platform acoustic echo canceller can hear the actual speaker reference signal.
+        runCatching {
+            val manager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            audioManager = manager
+            if (previousAudioMode == null) previousAudioMode = manager.mode
+            if (previousSpeakerphoneState == null) previousSpeakerphoneState = manager.isSpeakerphoneOn
+            manager.mode = AudioManager.MODE_IN_COMMUNICATION
+            manager.isSpeakerphoneOn = true
+        }
         val minBuffer = AudioRecord.getMinBufferSize(16000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
         if (minBuffer <= 0) { onFailure("میکروفون این دستگاه در دسترس نیست."); return }
         val audioRecord = AudioRecord(
-            MediaRecorder.AudioSource.VOICE_RECOGNITION, 16000,
+            MediaRecorder.AudioSource.VOICE_COMMUNICATION, 16000,
             AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, max(minBuffer, 6400)
         )
         if (audioRecord.state != AudioRecord.STATE_INITIALIZED) {
@@ -366,10 +384,18 @@ private class GeminiLiveClient(private val context: Context) {
             return
         }
         recorder = audioRecord
+        // Hardware AEC/NS suppress the assistant's loudspeaker audio before it reaches
+        // the microphone, preventing the live model from transcribing its own voice.
+        if (AcousticEchoCanceler.isAvailable()) {
+            echoCanceler = runCatching { AcousticEchoCanceler.create(audioRecord.audioSessionId)?.also { it.enabled = true } }.getOrNull()
+        }
+        if (NoiseSuppressor.isAvailable()) {
+            noiseSuppressor = runCatching { NoiseSuppressor.create(audioRecord.audioSessionId)?.also { it.enabled = true } }.getOrNull()
+        }
         val outMin = AudioTrack.getMinBufferSize(24000, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
         if (outMin > 0) {
             player = AudioTrack.Builder()
-                .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+                .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
                 .setAudioFormat(AudioFormat.Builder().setSampleRate(24000).setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
                 .setBufferSizeInBytes(max(outMin, 9600))
                 .setTransferMode(AudioTrack.MODE_STREAM)
@@ -420,6 +446,20 @@ private class GeminiLiveClient(private val context: Context) {
         runCatching { recorder?.stop() }
         runCatching { recorder?.release() }
         recorder = null
+        runCatching { echoCanceler?.enabled = false }
+        runCatching { echoCanceler?.release() }
+        echoCanceler = null
+        runCatching { noiseSuppressor?.enabled = false }
+        runCatching { noiseSuppressor?.release() }
+        noiseSuppressor = null
+        runCatching {
+            val manager = audioManager
+            previousAudioMode?.let { manager?.mode = it }
+            previousSpeakerphoneState?.let { manager?.isSpeakerphoneOn = it }
+        }
+        previousAudioMode = null
+        previousSpeakerphoneState = null
+        audioManager = null
         runCatching { player?.pause() }
         runCatching { player?.flush() }
         runCatching { player?.stop() }
@@ -478,7 +518,7 @@ fun GeminiLiveScreen(
     Column(
         Modifier.fillMaxSize()
             .background(Brush.verticalGradient(listOf(Color(0xFF07131C), Color(0xFF102B31), Color(0xFF07111B))))
-            .padding(horizontal = 18.dp, vertical = 14.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         // Header stays at the top.
@@ -497,9 +537,9 @@ fun GeminiLiveScreen(
         }
 
         // Main call action is centered and does not move when an error is shown.
-        Spacer(Modifier.weight(1f))
+        Spacer(Modifier.weight(0.28f))
         Box(
-            Modifier.size(174.dp).scale(if (running || connecting) scale else 1f)
+            Modifier.size(148.dp).scale(if (running || connecting) scale else 1f)
                 .background(
                     Brush.radialGradient(listOf(Color(0xAA54F0B0), Color(0x5545BFA2), Color(0x0020A080))),
                     CircleShape
@@ -519,15 +559,15 @@ fun GeminiLiveScreen(
                 Icon(Icons.Default.Mic, contentDescription = null, tint = Color(0xFFB6FFE1), modifier = Modifier.size(40.dp))
             }
         }
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(10.dp))
         Text(
             if (running) "در حال گفتگوی زنده" else if (connecting) "در حال اتصال" else "گفتگوی زنده با ایما",
             color = Color.White,
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold
         )
-        Spacer(Modifier.height(7.dp))
-        Text(status, color = Color(0xFFB7C9C8), style = MaterialTheme.typography.bodyMedium, maxLines = 2)
+        Spacer(Modifier.height(5.dp))
+        Text(status, color = Color(0xFFB7C9C8), style = MaterialTheme.typography.bodySmall, maxLines = 1)
         if (running && !unlimitedAccess) {
             Spacer(Modifier.height(8.dp))
             Text("%02d:%02d".format(secondsLeft / 60, secondsLeft % 60), color = Color(0xFFB6FFE1), fontSize = 26.sp, fontWeight = FontWeight.Light)
@@ -538,7 +578,7 @@ fun GeminiLiveScreen(
                 error,
                 color = Color(0xFFFFB6A8),
                 style = MaterialTheme.typography.bodySmall,
-                maxLines = 3
+                maxLines = 2
             )
         }
         if (transcript.isNotBlank()) {
@@ -549,11 +589,11 @@ fun GeminiLiveScreen(
                     color = Color(0xFFE6F4F0),
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
                     style = MaterialTheme.typography.bodySmall,
-                    maxLines = 2
+                    maxLines = 1
                 )
             }
         }
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(10.dp))
         Button(
             onClick = {
                 if (running || connecting) {
@@ -572,14 +612,14 @@ fun GeminiLiveScreen(
                 containerColor = if (running || connecting) Color(0xFF9A4A4A) else Color(0xFF39C995),
                 disabledContainerColor = Color(0xFF24413F)
             ),
-            modifier = Modifier.fillMaxWidth().height(56.dp),
+            modifier = Modifier.fillMaxWidth().height(50.dp),
             shape = RoundedCornerShape(18.dp)
         ) {
             Icon(if (running || connecting) Icons.Default.Stop else Icons.Default.Mic, contentDescription = null)
             Spacer(Modifier.width(8.dp))
             Text(if (running || connecting) "پایان مکالمه" else "شروع مکالمه زنده", fontWeight = FontWeight.Bold, fontSize = 16.sp)
         }
-        Spacer(Modifier.weight(1f))
+        Spacer(Modifier.weight(0.22f))
 
         // All quality choices and quota details are grouped at the bottom.
         Surface(
@@ -588,14 +628,14 @@ fun GeminiLiveScreen(
             border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x4457D6A8)),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("انتخاب قدرت مکالمه", color = Color(0xFFE6FFF4), fontWeight = FontWeight.SemiBold)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Button(
                         onClick = { selectedLiveModel = "qwen3.8-omni-flash-realtime" },
                         enabled = !running && !connecting,
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 7.dp),
+                        modifier = Modifier.weight(1f).heightIn(min = 42.dp),
+                        contentPadding = PaddingValues(horizontal = 3.dp, vertical = 5.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = if (selectedLiveModel == "qwen3.8-omni-flash-realtime") Color(0xFF39C995) else Color(0xFF24413F),
                             contentColor = Color.White
