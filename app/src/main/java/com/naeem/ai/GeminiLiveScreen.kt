@@ -207,7 +207,7 @@ private class GeminiLiveClient(private val context: Context) {
                                     put("voice", "cedar")
                                 }
                             }))
-                    .put("temperature", 0.7)
+                    // GPT Realtime rejects session.temperature; omit it for both live modes.
                     .put("max_output_tokens", 1024)
                     .put("reasoning", JSONObject().put("effort", "none"))
                 if (!webSocket.send(JSONObject().put("type", "session.update").put("session", session).toString())) {
