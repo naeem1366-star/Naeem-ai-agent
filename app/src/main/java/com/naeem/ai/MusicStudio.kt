@@ -440,7 +440,7 @@ private fun MusicCreationPanel(modifier:Modifier=Modifier,gatewayUrl:String,acce
                     Spacer(Modifier.width(8.dp))
                     Text("استودیوی ساخت موسیقی هوش مصنوعی",color=Color.White,fontWeight=FontWeight.Bold)
                 }
-                Text("ساخت موسیقی و جلوه صوتی با مدل‌های گیسو؛ هزینه بر اساس قیمت و مصرف واقعی از کیف پول EMA محاسبه می‌شود.",color=Color(0xFFB9C2CE),style=MaterialTheme.typography.bodySmall)
+                Text("ساخت موسیقی و جلوه‌های صوتی با مدل‌های هوشمند EMA؛ هزینه بر اساس مصرف واقعی از کیف پول EMA محاسبه می‌شود.",color=Color(0xFFB9C2CE),style=MaterialTheme.typography.bodySmall)
                 Text(if(accessToken.isBlank())"برای ساخت موسیقی وارد حساب شو؛ کلید سرویس روی سرور نگهداری می‌شود." else "اتصال امن سرویس موسیقی از طریق درگاه ایما فعال است.",color=if(accessToken.isBlank())Color(0xFFFFB4A9) else Color(0xFFB9E5C9),style=MaterialTheme.typography.labelSmall)
             }
         }
@@ -516,7 +516,7 @@ private fun MusicCreationPanel(modifier:Modifier=Modifier,gatewayUrl:String,acce
                     if(vocal=="جلوه صوتی")append("Generate only the sound effect, no music bed. ")
                     if(extraPrompt.isNotBlank())append("Additional direction: $extraPrompt")
                 }.take(4000)
-                generating=true;status="در حال ارسال درخواست به گیسو…";generated=null;stopPreview()
+                generating=true;status="در حال ارسال درخواست ساخت موسیقی…";generated=null;stopPreview()
                 scope.launch{
                     runCatching{
                         api.generateMusic(

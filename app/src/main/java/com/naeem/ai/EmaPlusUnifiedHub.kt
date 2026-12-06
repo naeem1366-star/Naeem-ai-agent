@@ -1,0 +1,257 @@
+package com.naeem.ai
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+private data class EmaPlusTool(val id:String,val fa:String,val en:String,val hintFa:String,val hintEn:String,val paid:Boolean=false)
+
+private fun domainColor(id:String):Color = when(id) {
+    "smart" -> Color(0xFFB69CFF)
+    "create" -> Color(0xFFFF9DAD)
+    "voice" -> Color(0xFF75C9FF)
+    else -> Color(0xFF65D99A)
+}
+private fun domainIcon(id:String) = when(id) {
+    "smart" -> Icons.Default.Psychology
+    "create" -> Icons.Default.Palette
+    "voice" -> Icons.Default.GraphicEq
+    else -> Icons.Default.Favorite
+}
+private fun toolIcon(id:String) = when(id) {
+    "thinkroom" -> Icons.Default.Lightbulb
+    "appbuilder" -> Icons.Default.Build
+    "semantic" -> Icons.Default.Search
+    "safety" -> Icons.Default.Security
+    "markets" -> Icons.Default.TrendingUp
+    "finance" -> Icons.Default.AccountBalanceWallet
+    "instagram" -> Icons.Default.CameraAlt
+    "news" -> Icons.Default.Newspaper
+    "settings" -> Icons.Default.Settings
+    "dna" -> Icons.Default.Fingerprint
+    "planner" -> Icons.Default.EventNote
+    "future" -> Icons.Default.AutoAwesome
+    "productlens" -> Icons.Default.ShoppingBag
+    "pccontrol" -> Icons.Default.Computer
+    "image" -> Icons.Default.Image
+    "professionalvideo","freevideo" -> Icons.Default.Videocam
+    "video" -> Icons.Default.Movie
+    "musiccreation" -> Icons.Default.MusicNote
+    "music" -> Icons.Default.Headphones
+    "cinema" -> Icons.Default.LocalMovies
+    "album" -> Icons.Default.PhotoLibrary
+    "podcast" -> Icons.Default.Podcasts
+    "chat" -> Icons.Default.Chat
+    "live" -> Icons.Default.Mic
+    "stt" -> Icons.Default.RecordVoiceOver
+    "tts" -> Icons.Default.TextFields
+    "voicechanger" -> Icons.Default.GraphicEq
+    "health" -> Icons.Default.Favorite
+    "medication" -> Icons.Default.Medication
+    "sport" -> Icons.Default.FitnessCenter
+    "travel" -> Icons.Default.Flight
+    "trail" -> Icons.Default.Terrain
+    "journal" -> Icons.Default.MenuBook
+    "memory" -> Icons.Default.Psychology
+    "emasocial" -> Icons.Default.Groups
+    "wrapped" -> Icons.Default.CalendarMonth
+    "games" -> Icons.Default.SportsEsports
+    else -> Icons.Default.AutoAwesome
+}
+private data class EmaPlusDomain(val id:String,val fa:String,val en:String,val hintFa:String,val hintEn:String,val tools:List<EmaPlusTool>)
+
+@Composable
+fun EmaPlusUnifiedHub(isEnglish:Boolean,onClose:()->Unit,onWallet:()->Unit,accessToken:String,gatewayUrl:String,onOpenTool:(String)->Unit) {
+    val domains = remember {
+        listOf(
+            EmaPlusDomain("smart","هوشمندی و ابزارهای فکری","Smart tools & intelligence","تحلیل، برنامه‌ریزی، شناخت و تصمیم‌سازی","Analysis, planning and decisions", listOf(
+                EmaPlusTool("thinkroom","اتاق فکر","Think room","ایده‌پردازی، نقد چندجانبه و تبدیل ایده به پروژه","Brainstorming, critique and project planning",true),
+                EmaPlusTool("appbuilder","ساخت اپلیکیشن","App builder","طراحی و ساخت اپلیکیشن با ابزارهای هوشمند","Design and build apps with AI tools"),
+                EmaPlusTool("semantic","جست‌وجوی معنایی","Semantic search","پیدا کردن اطلاعات بر اساس مفهوم و معنا","Find information by meaning and context"),
+                EmaPlusTool("safety","بررسی ایمنی محتوا","Content safety","بررسی و پالایش محتوای متنی و چندرسانه‌ای","Review and moderate text and media"),
+                EmaPlusTool("markets","نبض بازار","Market pulse","قیمت‌ها، روند ۲۴ساعته و هفتگی، حجم و ریسک دارایی‌ها","Prices, trends, volume and asset risk",true),
+                EmaPlusTool("finance","دفتر مالی","Finance","ثبت درآمد و هزینه، دسته‌بندی و گزارش مالی","Track income, expenses and reports"),
+                EmaPlusTool("instagram","تحلیل اینستاگرام","Instagram analytics","تحلیل بازدید، تعامل و عملکرد محتوا و پیشنهاد رشد","Analyze reach, engagement and content",true),
+                EmaPlusTool("news","اخبار مهم","Important news","پیگیری خبرهای ایران و جهان همراه منبع و زمان انتشار","Follow news with sources and timestamps"),
+                EmaPlusTool("settings","تنظیمات EMA","EMA settings","مدیریت اتصال‌ها، مدل‌ها و حریم خصوصی","Manage connections, models and privacy"),
+                EmaPlusTool("dna","DNA من","My digital identity","شناخت علایق و ترجیحات و ساخت پروفایل شخصی با تأیید کاربر","User-approved profile of interests and preferences"),
+                EmaPlusTool("planner","نوت‌بوک و برنامه‌ریز","Notebook & planner","ثبت کارها، تاریخ و ساعت و دریافت اعلان یادآوری","Save tasks, dates and reminders"),
+                EmaPlusTool("future","آزمایشگاه آینده","Future lab","۱۲ تجربه فکری برای نقد، خلاقیت و تصمیم‌گیری","12 thought experiments",true),
+                EmaPlusTool("productlens","Real Price؛ لنز محصول","Real Price · Product lens","شناسایی کالا از تصویر و مقایسه قیمت فروشگاه‌های ایران و جهان","Identify products and compare prices"),
+                EmaPlusTool("pccontrol","اتصال به کامپیوتر","Connect to computer","اتصال امن به Desktop Bridge و اجرای فرمان‌های مجاز از گوشی","Secure Desktop Bridge and approved remote actions")
+            )),
+            EmaPlusDomain("create","خلق محتوا و رسانه","Create & media","تصویر، ویدئو، موسیقی و آرشیو آثار","Images, video, music and media", listOf(
+                EmaPlusTool("image","استودیوی تصویر","Image studio","ساخت و ویرایش تصویر با مدل‌های تصویری","Create and edit images"),
+                EmaPlusTool("professionalvideo","ساخت ویدیوی پیشرفته","Advanced video studio","تولید ویدئو با مدل‌های حرفه‌ای و ورودی‌های مرجع","Generate video with advanced models",true),
+                EmaPlusTool("freevideo","ساخت ویدیو رایگان مبتدی","Free beginner video","ساخت ویدئوی ساده از متن یا تصویر با سهمیه محدود","Create simple videos from text or images"),
+                EmaPlusTool("video","استودیو ایما؛ تدوین ویدئو","EMA video editor","وارد کردن چند کلیپ، پیش‌نمایش، جابه‌جایی و خروجی MP4","Import, preview, reorder and export MP4"),
+                EmaPlusTool("musiccreation","ساخت موسیقی با هوش مصنوعی","AI music creation","ساخت قطعه موسیقی و جلوه‌های صوتی با مدل‌های هوشمند","Create music and sound effects",true),
+                EmaPlusTool("music","موسیقی","Music","کشف آهنگ و هنرمند، جست‌وجو و پیش‌نمایش موسیقی","Discover songs and artists"),
+                EmaPlusTool("cinema","سینما","Cinema","مرور فیلم و سریال و پخش درون‌برنامه‌ای عنوان‌های رایگان و قانونی","Browse and stream free legal movies and series"),
+                EmaPlusTool("album","آلبوم تصاویر من","My image album","نگهداری و مدیریت تصاویر و آثار ساخته‌شده","Store and manage generated images"),
+                EmaPlusTool("podcast","پادکست","Podcasts","کشف پادکست رایگان، افزودن RSS و پخش قسمت‌ها","Discover podcasts, add RSS and play episodes")
+            )),
+            EmaPlusDomain("voice","گفت‌وگو و ابزارهای صدا","Conversation & voice","چت، مکالمه زنده و پردازش گفتار","Chat, live conversation and speech", listOf(
+                EmaPlusTool("chat","گفت‌وگوی متنی","Text chat","گفت‌وگو با مدل‌های متصل به EMA","Chat with EMA models"),
+                EmaPlusTool("live","مکالمه زنده","Live conversation","گفت‌وگوی صوتی زنده و دوطرفه","Two-way live voice"),
+                EmaPlusTool("stt","تبدیل گفتار به متن","Speech to text","تبدیل فایل یا صدای گفتاری به نوشته","Transcribe spoken audio"),
+                EmaPlusTool("tts","تبدیل متن به گفتار","Text to speech","خواندن متن با صدای مصنوعی","Read text aloud"),
+                EmaPlusTool("voicechanger","تغییر و پردازش صدا","Voice changer","تغییر، تبدیل و پردازش صدای ورودی","Transform and process voice")
+            )),
+            EmaPlusDomain("life","زندگی و فضای شخصی","Personal life & workspaces","سلامت، ورزش، سفر، سرگرمی، خاطرات و ارتباطات","Health, fitness, travel, entertainment and memories", listOf(
+                EmaPlusTool("health","سلامت و تغذیه","Health & nutrition","ثبت وعده و مقدار غذا، کالری و مراقبت‌های روزانه؛ بدون حدس‌زدن اطلاعات نامشخص","Log meals, portions, calories and daily care"),
+                EmaPlusTool("medication","یادآور دارو","Medication reminders","ثبت دارو و ساعت مصرف و دریافت اعلان روزانه روی گوشی","Medication schedules and phone reminders"),
+                EmaPlusTool("sport","باشگاه ورزش","Sports & fitness","ثبت تمرین با متن یا صدا، نوع فعالیت، مدت، مسافت و سوابق","Log workouts, activity, duration, distance and history"),
+                EmaPlusTool("travel","سفر و هم‌سفرها","Travel & companions","ثبت مقصد، تاریخ، همراهان و هزینه‌ها و آماده‌سازی برنامه سفر","Plan destinations, dates, companions and expenses"),
+                EmaPlusTool("trail","Naeem Trail؛ طبیعت‌گردی","Naeem Trail · Outdoors","برنامه مسیر و مقصد طبیعت‌گردی؛ ثبت خودکار GPS و نقشه آفلاین در حال تکمیل","Plan outdoor routes; GPS and offline maps in progress"),
+                EmaPlusTool("journal","روزنگار من","My journal","مرور اتفاق‌ها و ثبت‌های روزانه به ترتیب زمان","Review daily events chronologically"),
+                EmaPlusTool("memory","حافظه هوشمند","Smart memory","ثبت نکته‌های مهم با تأیید کاربر و استفاده در گفت‌وگوهای بعدی","Save approved notes for future conversations"),
+                EmaPlusTool("emasocial","شبکه اجتماعی EMA","EMA social network","شناخت علایق و مهارت‌ها و پیشنهاد ارتباط و همکاری با رضایت کاربران","Match people for connection and collaboration"),
+                EmaPlusTool("wrapped","روایت هفته و ماه","Weekly & monthly recap","گزارش هفتگی و ماهانه از داده‌های مالی، ورزشی و روزنگار","Weekly and monthly summaries from saved data"),
+                EmaPlusTool("games","بازی‌ها و سرگرمی","Games & entertainment","پانتومیم و سرگرمی تعاملی؛ بازی‌های داستانی بیشتر در حال توسعه","Charades and interactive fun; more games in progress"),
+            ))
+        )
+    }
+    val detailsFa = remember { mapOf(
+        "health" to "امکانات: ثبت غذا و مقدار مصرف، محاسبه و ثبت کالری، مرور سوابق تغذیه و پیگیری مراقبت‌های روزانه. برای موارد نامشخص، سیستم نباید مقدار یا کالری را حدس بزند.",
+        "games" to "امکانات: بازی پانتومیم و هدایت بازی با کمک دستیار؛ ساخت معما و چالش. بازی‌های داستانی و چندنفره پیشرفته هنوز در حال توسعه‌اند.",
+        "cinema" to "امکانات: مرور فیلم و سریال، انتخاب عنوان و پخش در پلیر درون‌برنامه‌ای و تمام‌صفحه؛ دسترسی هر عنوان به کشور و مجوز پخش وابسته است.",
+        "podcast" to "امکانات: جست‌وجوی پادکست رایگان، افزودن فید RSS عمومی، مرور قسمت‌ها، پخش درون‌برنامه‌ای و نگه‌داشتن موارد دلخواه.",
+        "sport" to "امکانات: ثبت تمرین از متن یا گفتار، تشخیص نوع فعالیت و مدت و مسافت، تأیید جزئیات و نگهداری سوابق ورزشی.",
+        "travel" to "امکانات: ثبت مقصد، تاریخ، همراهان و بودجه؛ استخراج جزئیات از گفت‌وگو، پرسیدن اطلاعات ناقص و نمایش خلاصه برنامه برای تأیید.",
+        "trail" to "امکانات: برنامه‌ریزی مسیر و مقصد طبیعت‌گردی؛ ثبت خودکار مسیر GPS و نقشه آفلاین هنوز کامل نشده است.",
+        "finance" to "امکانات: ثبت درآمد و هزینه از گفت‌وگو، استخراج مبلغ و تاریخ و دسته‌بندی، پرسیدن ابهام‌ها و ثبت پس از تأیید کاربر.",
+        "wrapped" to "امکانات: مرور گزارش هفت روز اخیر یا ماه جاری بر اساس اطلاعات ذخیره‌شده در دفتر مالی، ورزش و روزنگار؛ گزارش داده ساختگی تولید نمی‌کند.",
+        "journal" to "امکانات: مرور اتفاق‌ها و مواردی که در گفت‌وگو یا فضاهای تخصصی ثبت شده‌اند، به ترتیب زمان.",
+        "medication" to "امکانات: تعریف دارو و ساعت مصرف و دریافت یادآوری محلی روزانه از اعلان‌های گوشی.",
+        "memory" to "امکانات: آماده‌سازی نکته برای ذخیره، نمایش به کاربر و ثبت پس از اجازه؛ استفاده از یادداشت‌های ذخیره‌شده در گفتگوهای بعدی.",
+        "dna" to "امکانات: ثبت شناخت‌های پایدار از گفته‌های خود کاربر همراه با منبع و درجه اطمینان؛ بدون ذخیره حدس‌های بی‌پایه.",
+        "album" to "امکانات: نگهداری و مرور تصاویر تولیدشده و مدیریت آرشیو آثار.",
+        "productlens" to "امکانات: دریافت عکس محصول، شناسایی کالا و جست‌وجوی جداگانه فروشگاه‌های ایرانی و خارجی برای مقایسه قیمت؛ قیمت نهایی را در سایت فروشنده بررسی کن.",
+        "video" to "امکانات: وارد کردن چند ویدئو، پیش‌نمایش، تغییر ترتیب کلیپ‌ها و ترکیب محلی آن‌ها در خروجی MP4؛ ابزارهای پیشرفته‌تر در حال توسعه‌اند.",
+        "freevideo" to "امکانات: تولید ویدئوی ساده از متن یا تصویر در مسیر رایگان و با سهمیه محدود سرویس.",
+        "professionalvideo" to "امکانات: تولید ویدئو با مدل‌های حرفه‌ای از متن، تصویر یا ویدئوی مرجع؛ هزینه به مدل و مدت خروجی وابسته است.",
+        "musiccreation" to "امکانات: ساخت قطعه موسیقی و جلوه صوتی با مدل‌های هوش مصنوعی پولی؛ جدا از بخش جست‌وجو و شنیدن موسیقی.",
+        "music" to "امکانات: کشف آهنگ و هنرمند، جست‌وجو و پیش‌نمایش موسیقی؛ پیشنهادها می‌توانند از گفت‌وگو با دستیار شروع شوند.",
+        "instagram" to "امکانات: بررسی دستی آمار، نرخ تعامل، بازدید و عملکرد محتوا و ارائه پیشنهاد رشد؛ تحلیل خودکار نیازمند اتصال رسمی و مجوزهای Meta است.",
+        "thinkroom" to "امکانات: بررسی ایده با چند زاویه فکری، جست‌وجوی وب و تبدیل نتیجه به پروژه و قدم‌های اجرایی.",
+        "future" to "امکانات: ۱۲ تجربه فکری برای نقد، خلاقیت و تصمیم‌گیری؛ حافظه پایدار و زمان‌بندی مستقل همه تجربه‌ها هنوز کامل نیست.",
+        "news" to "امکانات برنامه‌ریزی‌شده: گردآوری خبر از منابع معتبر، حذف تکراری‌ها، دسته‌بندی و خلاصه همراه منبع و زمان انتشار؛ دریافت زنده خبر هنوز فعال نشده است.",
+        "pccontrol" to "امکانات: اتصال به برنامه Desktop Bridge روی رایانه، مشاهده وضعیت اتصال و ارسال فرمان‌های مجاز از گوشی."
+    ) }
+    var query by remember { mutableStateOf("") }
+    val expandedDomains = remember { mutableStateListOf<String>() }
+    var selectedToolId by remember { mutableStateOf<String?>(null) }
+    var filter by remember { mutableStateOf("all") }
+    var paidAccess by remember { mutableStateOf(false) }
+    LaunchedEffect(accessToken,gatewayUrl) {
+        paidAccess=false
+        if(accessToken.isNotBlank() && gatewayUrl.isNotBlank()) paidAccess=runCatching { BillingClient(gatewayUrl).hasPaidAccess(accessToken) }.getOrDefault(false)
+    }
+    val allTools=domains.flatMap { d -> d.tools.map { d to it } }
+    val visible=allTools.filter { (d,t) ->
+        val tierOk=filter=="all" || (filter=="paid" && t.paid) || (filter=="free" && !t.paid)
+        val q=query.trim()
+        tierOk && (q.isEmpty() || listOf(t.fa,t.en,t.hintFa,t.hintEn,d.fa,d.en,detailsFa[t.id].orEmpty()).any { it.contains(q,true) })
+    }
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF0B1728),Color(0xFF07101D),Color(0xFF090D19)))).padding(horizontal=14.dp,vertical=10.dp)) {
+        Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(9.dp)) {
+            Row(verticalAlignment=Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                        Surface(shape=RoundedCornerShape(12.dp),color=Color(0xFF17464A),border=androidx.compose.foundation.BorderStroke(1.dp,Color(0xFF65CFC4))) {
+                            Icon(Icons.Default.AutoAwesome,null,tint=Color(0xFF83E5D0),modifier=Modifier.padding(8.dp).size(22.dp))
+                        }
+                        Column(verticalArrangement=Arrangement.spacedBy(1.dp)) {
+                            Text("EMA PLUS",color=Color(0xFF83E5D0),fontSize=10.sp,fontWeight=FontWeight.Bold,letterSpacing=1.8.sp)
+                            Text(if(isEnglish) "Your personal command center" else "مرکز فرماندهی امکانات شما",color=Color.White,fontSize=17.sp,fontWeight=FontWeight.Bold)
+                        }
+                    }
+                    Text(if(isEnglish) "Browse categories, then open a tool" else "دسته‌ها را باز کن و ابزارها را بررسی کن",color=Color(0xFF9FB5C8),fontSize=10.sp)
+                }
+                TextButton(onClick=onWallet) { Text(if(isEnglish) "Wallet" else "کیف پول",color=Color(0xFF83E5D0)) }
+                IconButton(onClick=onClose) { Icon(Icons.Default.Close,null,tint=Color.White) }
+            }
+            OutlinedTextField(value=query,onValueChange={query=it},modifier=Modifier.fillMaxWidth(),singleLine=true,
+                placeholder={Text(if(isEnglish) "Search all tools" else "جست‌وجو در همه ابزارها")},leadingIcon={Icon(Icons.Default.Search,null)},
+                shape=RoundedCornerShape(14.dp),colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=Color(0xFF65CFC4),unfocusedBorderColor=Color(0x334E7891),focusedTextColor=Color.White,unfocusedTextColor=Color.White,focusedPlaceholderColor=Color(0xFF8297AA),unfocusedPlaceholderColor=Color(0xFF8297AA)))
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)) {
+                listOf("all" to if(isEnglish) "All tools" else "همه ابزارها","free" to if(isEnglish) "Free" else "رایگان","paid" to if(isEnglish) "Paid" else "پولی").forEach { (key,label) ->
+                    val selected=filter==key
+                    Surface(onClick={filter=key},modifier=Modifier.weight(1f),color=if(selected) Color(0xFF17464A) else Color(0x661A2A3D),shape=RoundedCornerShape(12.dp),border=androidx.compose.foundation.BorderStroke(1.dp,if(selected) Color(0xFF65CFC4) else Color(0x334E7891))) {
+                        Box(Modifier.padding(vertical=9.dp),contentAlignment=Alignment.Center) { Text(label,color=if(selected) Color.White else Color(0xFF9FB5C8),fontWeight=if(selected) FontWeight.Bold else FontWeight.Medium,style=MaterialTheme.typography.labelMedium) }
+                    }
+                }
+            }
+            LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(7.dp),contentPadding=PaddingValues(bottom=12.dp)) {
+                if(query.isBlank()) {
+                    domains.forEach { domain ->
+                        val tools=visible.filter { it.first.id==domain.id }.map { it.second }
+                        if(tools.isNotEmpty()) {
+                            item(key="header_${domain.id}") {
+                                Surface(onClick={ if(expandedDomains.contains(domain.id)) expandedDomains.remove(domain.id) else expandedDomains.add(domain.id) }, modifier=Modifier.fillMaxWidth(), color=Color(0x991A2B3E), shape=RoundedCornerShape(12.dp), border=androidx.compose.foundation.BorderStroke(1.dp,domainColor(domain.id).copy(alpha=.4f))) {
+                                    Row(Modifier.fillMaxWidth().padding(horizontal=10.dp,vertical=7.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                                        Surface(shape=RoundedCornerShape(8.dp),color=domainColor(domain.id).copy(alpha=.15f)) { Icon(domainIcon(domain.id),null,tint=domainColor(domain.id),modifier=Modifier.padding(6.dp).size(18.dp)) }
+                                        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(1.dp)) {
+                                            Text(if(isEnglish) domain.en else domain.fa,color=domainColor(domain.id),fontSize=13.sp,fontWeight=FontWeight.Bold)
+                                            Text(if(isEnglish) domain.hintEn else domain.hintFa,color=Color(0xFF9BAFC0),fontSize=9.sp,maxLines=1)
+                                        }
+                                        Text("${tools.size}",color=domainColor(domain.id),fontSize=10.sp,fontWeight=FontWeight.Bold)
+                                        Icon(if(expandedDomains.contains(domain.id)) Icons.Default.Remove else Icons.Default.Add,null,tint=domainColor(domain.id),modifier=Modifier.size(19.dp))
+                                    }
+                                }
+                            }
+                            if(expandedDomains.contains(domain.id)) {
+                                items(tools,key={it.id}) { tool ->
+                                    ToolRow(tool,isEnglish,if(isEnglish) tool.hintEn else (detailsFa[tool.id] ?: tool.hintFa),tool.paid && !paidAccess,domainColor(domain.id),selectedToolId==tool.id,
+                                        onToggle={ selectedToolId=if(selectedToolId==tool.id) null else tool.id },
+                                        onOpen={ if(tool.paid && !paidAccess) onWallet() else onOpenTool(tool.id) })
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    items(visible,key={it.second.id}) { (domain,tool) ->
+                        ToolRow(tool,isEnglish,if(isEnglish) tool.hintEn else (detailsFa[tool.id] ?: tool.hintFa),tool.paid && !paidAccess,domainColor(domain.id),selectedToolId==tool.id,onToggle={ selectedToolId=if(selectedToolId==tool.id) null else tool.id },onOpen={ if(tool.paid && !paidAccess) onWallet() else onOpenTool(tool.id) })
+                    }
+                    if(visible.isEmpty()) item { Text(if(isEnglish) "No matching tools" else "ابزاری پیدا نشد",color=Color(0xFF9FB5C8),modifier=Modifier.padding(16.dp)) }
+                }
+            }
+            Text(if(isEnglish) "One tool · one home" else "هر قابلیت یک جای مشخص دارد؛ برای ورود روی عنوانش بزن",color=Color(0xFF7593A8),style=MaterialTheme.typography.labelSmall)
+        }
+    }
+}
+
+@Composable
+private fun ToolRow(tool:EmaPlusTool,isEnglish:Boolean,detail:String,locked:Boolean,accent:Color,selected:Boolean,onToggle:()->Unit,onOpen:()->Unit) {
+    Surface(onClick=onToggle,modifier=Modifier.fillMaxWidth(),color=if(selected) Color(0xDD20364A) else Color(0x99172538),shape=RoundedCornerShape(11.dp),border=androidx.compose.foundation.BorderStroke(1.dp,accent.copy(alpha=if(selected).42f else .18f))) {
+        Column(Modifier.fillMaxWidth().padding(horizontal=9.dp,vertical=7.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
+            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                Surface(shape=RoundedCornerShape(8.dp),color=accent.copy(alpha=.13f)) { Icon(toolIcon(tool.id),null,tint=accent,modifier=Modifier.padding(6.dp).size(17.dp)) }
+                Text(if(isEnglish) tool.en else tool.fa,color=Color.White,fontSize=12.sp,fontWeight=FontWeight.SemiBold,modifier=Modifier.weight(1f))
+                if(tool.paid) Text(if(isEnglish) "PAID" else "پولی",color=Color(0xFFFFC875),fontSize=9.sp,fontWeight=FontWeight.Bold)
+                Icon(if(selected) Icons.Default.ExpandLess else Icons.Default.ExpandMore,null,tint=Color(0xFF8DAABD),modifier=Modifier.size(19.dp))
+            }
+            if(selected) {
+                Text(detail,color=Color(0xFFB3C3D0),fontSize=10.sp,lineHeight=14.sp)
+                if(locked) Text(if(isEnglish) "Wallet or active subscription required" else "برای استفاده، اعتبار یا اشتراک لازم است",color=Color(0xFFFFC875),fontSize=9.sp)
+                Button(onClick=onOpen,modifier=Modifier.align(Alignment.End),contentPadding=PaddingValues(horizontal=13.dp,vertical=5.dp),shape=RoundedCornerShape(9.dp),colors=ButtonDefaults.buttonColors(containerColor=accent.copy(alpha=.2f),contentColor=Color.White)) {
+                    Text(if(locked) { if(isEnglish) "Open wallet" else "رفتن به کیف پول" } else { if(isEnglish) "Open tool" else "ورود به ابزار" },fontSize=10.sp)
+                }
+            }
+        }
+    }
+}

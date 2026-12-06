@@ -1,7 +1,11 @@
 package com.naeem.ai
 
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.media.MediaMetadataRetriever
 import android.net.Uri
+import android.util.Base64
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -29,9 +33,47 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
+
+private suspend fun encodeVideoStartFrame(context: android.content.Context, uri: Uri): String = withContext(Dispatchers.IO) {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    val boundsStream = context.contentResolver.openInputStream(uri)
+        ?: throw IllegalStateException("خواندن تصویر آغازین ناموفق بود.")
+    boundsStream.use { BitmapFactory.decodeStream(it, null, bounds) }
+    require(bounds.outWidth > 0 && bounds.outHeight > 0) { "فایل تصویر معتبر نیست." }
+    var sample = 1
+    while (bounds.outWidth / sample > 1600 || bounds.outHeight / sample > 1600) sample *= 2
+    val options = BitmapFactory.Options().apply { inSampleSize = sample }
+    val bitmap = context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+        ?: throw IllegalStateException("آماده‌سازی تصویر آغازین ناموفق بود.")
+    val scale = minOf(1f, 1600f / maxOf(bitmap.width, bitmap.height).toFloat())
+    val resized = if (scale < 1f) Bitmap.createScaledBitmap(bitmap, (bitmap.width * scale).toInt().coerceAtLeast(1), (bitmap.height * scale).toInt().coerceAtLeast(1), true) else bitmap
+    val output = ByteArrayOutputStream()
+    var quality = 84
+    do {
+        output.reset()
+        check(resized.compress(Bitmap.CompressFormat.JPEG, quality, output)) { "فشرده‌سازی تصویر آغازین ناموفق بود." }
+        quality -= 6
+    } while (output.size() > 3_000_000 && quality >= 60)
+    require(output.size() <= 3_000_000) { "حجم تصویر آغازین پس از فشرده‌سازی هنوز زیاد است." }
+    if (resized !== bitmap) bitmap.recycle()
+    resized.recycle()
+    Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP)
+}
+
+// Reference-media controls are enabled only for the selected model's documented capabilities.
+private fun referenceMediaDurationMs(context: android.content.Context, uri: Uri): Long {
+    val retriever = MediaMetadataRetriever()
+    return try {
+        retriever.setDataSource(context, uri)
+        retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+    } finally {
+        runCatching { retriever.release() }
+    }
+}
 
 @Composable
-fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessToken: String, initialPrompt: String = "", freeOnly: Boolean = false) {
+fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessToken: String, initialPrompt: String = "", freeOnly: Boolean = false, initialModelId: String = "") {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val api = remember(gatewayUrl, accessToken) { NetArzMediaGatewayClient(gatewayUrl, accessToken) }
@@ -43,8 +85,14 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
     var ratio by remember { mutableStateOf("9:16") }
     var imageUri by remember { mutableStateOf<Uri?>(null) }
     var imageData by remember { mutableStateOf<String?>(null) }
+    var referenceImageUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
+    var referenceImagesData by remember { mutableStateOf<List<String>>(emptyList()) }
     var videoUri by remember { mutableStateOf<Uri?>(null) }
-    var videoData by remember { mutableStateOf<String?>(null) }
+    var referenceVideoUrl by remember { mutableStateOf<String?>(null) }
+    var videoUploading by remember { mutableStateOf(false) }
+    var referenceAudioUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
+    var referenceAudioData by remember { mutableStateOf<List<String>>(emptyList()) }
+    var negativePrompt by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
     var running by remember { mutableStateOf(false) }
     var progress by remember { mutableIntStateOf(0) }
@@ -63,7 +111,7 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
                     models = if (freeOnly) allModels.filter { it.id.endsWith(":free") }
                         else allModels.filter { it.id.startsWith("gisoo:") }
                     if (selected == null && models.isNotEmpty()) {
-                        selected = models.first()
+                        selected = models.firstOrNull { it.id == initialModelId || it.id == "gisoo:$initialModelId" } ?: models.first()
                         seconds = selected?.seconds?.firstOrNull() ?: 4
                         size = selected?.sizes?.firstOrNull() ?: "720x1280"
                     } else if (selected != null && models.none { it.id == selected?.id }) {
@@ -71,9 +119,9 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
                     }
                     status = when {
                         models.isNotEmpty() && freeOnly -> "فقط مدل‌های رایگان قابل‌فراخوانی Experiential نمایش داده می‌شوند؛ با پایان سهمیه، ساخت متوقف می‌شود."
-                        models.isNotEmpty() -> "مدل‌های حرفه‌ای پولی گیسو؛ قیمت هر مدل پیش از شروع نمایش داده می‌شود."
+                        models.isNotEmpty() -> "مدل‌های حرفه‌ای پولی EMA؛ برآورد هزینه پیش از شروع نمایش داده می‌شود."
                         freeOnly -> "در حال حاضر هیچ مدل ویدیوساز رایگان و قابل‌فراخوانی در حساب Experiential پیدا نشد. هیچ مدل پولی جایگزین نمی‌شود."
-                        else -> "مدل حرفه‌ای پولی NetArz در دسترس نیست؛ فهرست را دوباره بررسی کن."
+                        else -> "مدل حرفه‌ای پولی در دسترس نیست؛ فهرست را دوباره بررسی کن."
                     }
                 }
                 .onFailure { error = it.message ?: "دریافت فهرست مدل‌ها ناموفق بود." }
@@ -88,22 +136,109 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
             imageData = null
             error = ""
             scope.launch {
-                runCatching { NetArzApiClient.imageAsBase64(context, uri) }
+                runCatching { encodeVideoStartFrame(context, uri) }
                     .onSuccess { imageData = it; error = "" }
                     .onFailure { imageData = null; error = it.message ?: "خواندن تصویر ناموفق بود." }
             }
         }
     }
-    val videoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+    val videoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
+            // OpenDocument grants a durable read permission for cloud and local document providers.
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
             videoUri = uri
-            videoData = null
+            referenceVideoUrl = null
             error = ""
             scope.launch {
-                runCatching { NetArzApiClient.mediaAsBase64(context, uri, 12L * 1024L * 1024L, "خواندن ویدیوی مرجع ناموفق بود.", "حجم ویدیوی مرجع بیشتر از ۱۲ مگابایت است.") }
-                    .onSuccess { videoData = it; error = "" }
-                    .onFailure { videoData = null; error = it.message ?: "خواندن ویدیوی مرجع ناموفق بود." }
+                videoUploading = true
+                runCatching {
+                    val duration = withContext(Dispatchers.IO) { referenceMediaDurationMs(context, uri) }
+                    require(duration in 2_000L..15_000L) { "مدت ویدیوی مرجع باید بین ۲ تا ۱۵ ثانیه باشد." }
+                    val bytes = withContext(Dispatchers.IO) {
+                        context.contentResolver.openInputStream(uri)?.use { input ->
+                            val output = ByteArrayOutputStream()
+                            val buffer = ByteArray(64 * 1024)
+                            var total = 0L
+                            while (true) {
+                                val count = input.read(buffer)
+                                if (count < 0) break
+                                total += count
+                                require(total <= 50L * 1024L * 1024L) { "حجم ویدیوی مرجع نباید بیشتر از ۵۰ مگابایت باشد." }
+                                output.write(buffer, 0, count)
+                            }
+                            output.toByteArray()
+                        } ?: throw IllegalStateException("فایل ویدیوی انتخاب‌شده قابل خواندن نیست؛ از حافظه گوشی دوباره انتخابش کن.")
+                    }
+                    val name = runCatching {
+                        context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                            if (cursor.moveToFirst()) cursor.getString(0) else null
+                        }
+                    }.getOrNull()?.takeIf { it.isNotBlank() } ?: "reference-video.mp4"
+                    val detectedMime = context.contentResolver.getType(uri)?.lowercase().orEmpty()
+                    val mime = when {
+                        detectedMime == "video/mp4" || detectedMime == "video/quicktime" -> detectedMime
+                        name.endsWith(".mov", ignoreCase = true) -> "video/quicktime"
+                        else -> "video/mp4"
+                    }
+                    api.uploadReferenceVideo(name, mime, bytes)
+                }.onSuccess { referenceVideoUrl = it; error = ""; status = "ویدیوی مرجع با موفقیت بارگذاری شد و آماده ارسال است." }
+                    .onFailure { videoUri = null; referenceVideoUrl = null; error = it.message ?: "بارگذاری ویدیوی مرجع ناموفق بود." }
+                videoUploading = false
             }
+        }
+    }
+    val referenceImagesPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
+        if (uris.isNotEmpty()) scope.launch {
+            val chosen = uris.take(3)
+            runCatching {
+                val uploaded = mutableListOf<String>()
+                for (uri in chosen) {
+                    val name = uri.lastPathSegment?.substringAfterLast('/') ?: "reference-image.jpg"
+                    val detectedMime = context.contentResolver.getType(uri)?.lowercase().orEmpty()
+                    val mime = when {
+                        detectedMime == "image/jpeg" || detectedMime == "image/png" || detectedMime == "image/webp" -> detectedMime
+                        name.endsWith(".png", ignoreCase = true) -> "image/png"
+                        name.endsWith(".webp", ignoreCase = true) -> "image/webp"
+                        else -> "image/jpeg"
+                    }
+                    val bytes = withContext(Dispatchers.IO) {
+                        context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                            ?: throw IllegalStateException("خواندن تصویر مرجع ناموفق بود.")
+                    }
+                    uploaded += api.uploadReferenceMedia(name, mime, bytes)
+                }
+                uploaded
+            }.onSuccess { referenceImageUris = chosen; referenceImagesData = it; error = "" }
+                .onFailure { referenceImageUris = emptyList(); referenceImagesData = emptyList(); error = it.message ?: "بارگذاری تصاویر مرجع ناموفق بود." }
+        }
+    }
+    val referenceAudioPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
+        if (uris.isNotEmpty()) scope.launch {
+            val chosen = uris.take(3)
+            runCatching {
+                val uploaded = mutableListOf<String>()
+                for (uri in chosen) {
+                    val name = uri.lastPathSegment?.substringAfterLast('/') ?: "reference-audio.mp3"
+                    val detectedMime = context.contentResolver.getType(uri)?.lowercase().orEmpty()
+                    val mime = when {
+                        detectedMime in setOf("audio/mpeg", "audio/mp3", "audio/wav", "audio/x-wav") -> detectedMime
+                        name.endsWith(".wav", ignoreCase = true) -> "audio/wav"
+                        else -> "audio/mpeg"
+                    }
+                    val duration = withContext(Dispatchers.IO) { referenceMediaDurationMs(context, uri) }
+                    require(duration in 2_000L..15_000L) { "مدت هر فایل صوت مرجع باید بین ۲ تا ۱۵ ثانیه باشد." }
+                    val bytes = withContext(Dispatchers.IO) {
+                        context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                            ?: throw IllegalStateException("خواندن فایل صوت مرجع ناموفق بود.")
+                    }
+                    val normalizedMime = if (mime.contains("wav")) "audio/wav" else "audio/mpeg"
+                    uploaded += api.uploadReferenceMedia(name, normalizedMime, bytes)
+                }
+                uploaded
+            }.onSuccess { referenceAudioUris = chosen; referenceAudioData = it; error = "" }
+                .onFailure { referenceAudioUris = emptyList(); referenceAudioData = emptyList(); error = it.message ?: "بارگذاری فایل‌های صوت مرجع ناموفق بود." }
         }
     }
     val savePicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("video/mp4")) { uri ->
@@ -150,7 +285,7 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
             }
             if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (models.isEmpty() && !loading) {
-                Text(if (freeOnly) "فعلاً مدل ویدیوساز رایگان قابل‌استفاده‌ای برای حساب پیدا نشد. مدل‌های حرفه‌ای پولی در بخش جداگانه باقی می‌مانند." else "مدل حرفه‌ای پولی NetArz دریافت نشد؛ اتصال را بررسی و دوباره تلاش کن.", color = muted)
+                Text(if (freeOnly) "فعلاً مدل ویدیوساز رایگان قابل‌استفاده‌ای برای حساب پیدا نشد. مدل‌های حرفه‌ای پولی در بخش جداگانه باقی می‌مانند." else "فهرست مدل‌های ویدیویی دریافت نشد؛ اتصال را بررسی و دوباره تلاش کن.", color = muted)
             } else if (models.isNotEmpty()) {
                 OutlinedButton(
                     onClick = { showModelPicker = true },
@@ -175,23 +310,54 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
             OutlinedTextField(prompt, { prompt = it.take(4000) }, modifier = Modifier.fillMaxWidth(), minLines = 4, placeholder = { Text("صحنه، سوژه، حرکت دوربین، نور و سبک ویدیو را توضیح بده…") }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedBorderColor = silver, unfocusedBorderColor = Color(0xFF46515F)))
             Text("${prompt.length}/4000 نویسه", color = muted, style = MaterialTheme.typography.labelSmall)
 
-            if (model.videoInput) {
-                Text("ویدیوی ورودی / مرجع", color = Color.White, fontWeight = FontWeight.Bold)
-                OutlinedButton(onClick = { videoPicker.launch("video/*") }, enabled = !running, modifier = Modifier.fillMaxWidth()) {
+            if (model.imageInput) {
+                Text("تصویر آغازین ویدئو", color = Color.White, fontWeight = FontWeight.Bold)
+                OutlinedButton(onClick = { imagePicker.launch("image/*") }, enabled = !running, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Default.ImageIcon, null); Spacer(Modifier.width(7.dp)); Text(if (imageUri == null) "انتخاب تصویر آغازین" else "تعویض تصویر آغازین")
+                }
+                if (imageUri != null) TextButton(onClick = { imageUri = null; imageData = null }) { Text("حذف تصویر") }
+                Text("برای مدل‌های سازگار مثل Veo، این تصویر فریم اول ویدئو می‌شود.", color = muted, style = MaterialTheme.typography.labelSmall)
+            }
+            if (model.referenceImages) {
+                Text("تصاویر مرجع (حداکثر ${model.maxReferenceImages})", color = Color.White, fontWeight = FontWeight.Bold)
+                OutlinedButton(onClick = { referenceImagesPicker.launch("image/*") }, enabled = !running, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Default.ImageIcon, null); Spacer(Modifier.width(7.dp)); Text(if (referenceImageUris.isEmpty()) "انتخاب تصاویر مرجع" else "تعویض تصاویر مرجع")
+                }
+                if (referenceImageUris.isNotEmpty()) {
+                    Text("${referenceImageUris.size} تصویر انتخاب شده", color = Color(0xFF9BD2A9), style = MaterialTheme.typography.labelSmall)
+                    TextButton(onClick = { referenceImageUris = emptyList(); referenceImagesData = emptyList() }) { Text("حذف تصاویر") }
+                }
+            }
+            if (model.referenceVideo) {
+                Text("ویدیوی مرجع (یک فایل)", color = Color.White, fontWeight = FontWeight.Bold)
+                OutlinedButton(onClick = { videoPicker.launch(arrayOf("video/mp4", "video/quicktime", "video/*")) }, enabled = !running && !videoUploading, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Default.CloudDownload, null); Spacer(Modifier.width(7.dp))
                     Text(if (videoUri == null) "انتخاب ویدیوی مرجع" else "تعویض ویدیوی مرجع")
                 }
-                if (videoUri != null) TextButton(onClick = { videoUri = null; videoData = null }) { Text("حذف ویدیو") }
-                Text("ویدیوی انتخاب‌شده به‌عنوان ورودی مدل ارسال می‌شود؛ حداکثر حجم فعلی ۱۲ مگابایت است.", color = muted, style = MaterialTheme.typography.labelSmall)
-            }
-            if (model.imageInput) {
-                Text("تصویر ورودی", color = Color.White, fontWeight = FontWeight.Bold)
-                OutlinedButton(onClick = { imagePicker.launch("image/*") }, enabled = !running, modifier = Modifier.fillMaxWidth()) {
-                    Icon(Icons.Default.ImageIcon, null); Spacer(Modifier.width(7.dp)); Text(if (imageUri == null) "انتخاب تصویر مرجع" else "تعویض تصویر مرجع")
+                if (videoUploading) LinearProgressIndicator(Modifier.fillMaxWidth())
+                if (videoUri != null) {
+                    Text("ویدیو بارگذاری و آماده ارسال است.", color = Color(0xFF9BD2A9), style = MaterialTheme.typography.labelSmall)
+                    TextButton(onClick = { videoUri = null; referenceVideoUrl = null }) { Text("حذف ویدیو") }
                 }
-                if (imageUri != null) TextButton(onClick = { imageUri = null; imageData = null }) { Text("حذف تصویر") }
-                Text("در اتصال فعلی، این مدل یک تصویر ورودی می‌پذیرد.", color = muted, style = MaterialTheme.typography.labelSmall)
+                Text("برای این مدل: یک ویدیوی مرجع MP4/MOV، مدت ۲ تا ۱۵ ثانیه و حداکثر ۵۰ مگابایت.", color = muted, style = MaterialTheme.typography.labelSmall)
             }
+            if (model.referenceAudio) {
+                Text("صدای مرجع (حداکثر ${model.maxReferenceAudio} فایل)", color = Color.White, fontWeight = FontWeight.Bold)
+                OutlinedButton(onClick = { referenceAudioPicker.launch("audio/*") }, enabled = !running, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Default.CloudDownload, null); Spacer(Modifier.width(7.dp)); Text("انتخاب فایل‌های صوتی MP3/WAV")
+                }
+                if (referenceAudioUris.isNotEmpty()) {
+                    Text("${referenceAudioUris.size} فایل صوتی انتخاب شده", color = Color(0xFF9BD2A9), style = MaterialTheme.typography.labelSmall)
+                    TextButton(onClick = { referenceAudioUris = emptyList(); referenceAudioData = emptyList() }) { Text("حذف فایل‌های صوتی") }
+                }
+                Text("تا سه فایل صوتی مرجع؛ هرکدام ۲ تا ۱۵ ثانیه و حداکثر ۱۵ مگابایت. همراه صدا باید تصویر یا ویدیوی مرجع هم ارسال شود.", color = muted, style = MaterialTheme.typography.labelSmall)
+            }
+            if (referenceVideoUrl != null || referenceImagesData.isNotEmpty() || referenceAudioData.isNotEmpty()) {
+                Text("برچسب فایل‌های مرجع مثل [Video 1] و [Image 1] و [Audio 1] به‌صورت خودکار به توضیح اضافه می‌شوند تا مدل بداند هر فایل چه نقشی دارد.", color = Color(0xFF9BD2A9), style = MaterialTheme.typography.labelSmall)
+                Text("فایل‌ها در فضای خصوصی EMA ذخیره می‌شوند و فقط لینک HTTPS زمان‌دار برای پردازش دریافت می‌کنند.", color = muted, style = MaterialTheme.typography.labelSmall)
+            }
+            Text("پرامپت منفی (اختیاری)", color = Color.White, fontWeight = FontWeight.Bold)
+            OutlinedTextField(negativePrompt, { negativePrompt = it.take(2000) }, modifier = Modifier.fillMaxWidth(), minLines = 2, placeholder = { Text("مواردی که نباید در خروجی دیده شوند؛ مثلاً متن، واترمارک…") }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedBorderColor = silver, unfocusedBorderColor = Color(0xFF46515F)))
 
             Text("تنظیمات خروجی", color = Color.White, fontWeight = FontWeight.Bold)
             Surface(color = panel, shape = RoundedCornerShape(13.dp)) {
@@ -219,8 +385,7 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
                     (!model.id.startsWith("netarz:") || model.pricePerSecond > 0) &&
                     (model.seconds.isEmpty() || seconds in model.seconds) &&
                     (model.sizes.isEmpty() || size in model.sizes) &&
-                    (!model.imageInput || imageData != null) &&
-                    (!model.videoInput || videoData != null),
+                    (referenceAudioData.isEmpty() || imageData != null || referenceImagesData.isNotEmpty() || referenceVideoUrl != null) && !videoUploading,
                 modifier = Modifier.fillMaxWidth().height(51.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = silver, contentColor = Color(0xFF111722))
             ) { Text("بررسی نهایی و شروع تولید") }
@@ -259,8 +424,13 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
                                 prompt = ""
                                 imageUri = null
                                 imageData = null
+                                referenceImageUris = emptyList()
+                                referenceImagesData = emptyList()
                                 videoUri = null
-                                videoData = null
+                                referenceVideoUrl = null
+                                referenceAudioUris = emptyList()
+                                referenceAudioData = emptyList()
+                                negativePrompt = ""
                                 error = ""
                                 showModelPicker = false
                             },
@@ -276,12 +446,12 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
                                 Text(
                                     buildList {
                                         if (item.id.endsWith(":free")) add("رایگان • Experiential")
-                                        else if (item.id.startsWith("netarz:")) add("پشتیبان پولی • NetArz")
+                                        else if (item.id.startsWith("gisoo:")) add("مدل پولی EMA")
                                         if (item.imageInput) add("ورودی تصویر")
                                         if (item.videoInput) add("ورودی ویدیو")
                                         if (item.audio) add("همراه صدا")
                                         if (item.seconds.isNotEmpty()) add(item.seconds.joinToString("، ") + " ثانیه")
-                                        if (item.id.startsWith("netarz:") && item.pricePerSecond > 0) add(String.format(java.util.Locale.US, "%.4f دلار/ثانیه", item.pricePerSecond))
+                                        if (item.id.startsWith("gisoo:") && item.pricePerSecond > 0) add(String.format(java.util.Locale.US, "%.4f دلار/ثانیه", item.pricePerSecond))
                                     }.joinToString(" • ").ifBlank { "ساخت ویدیو از متن" },
                                     color = if (item.id.endsWith(":free")) Color(0xFFBCE4C5) else Color(0xFFB7C7D9),
                                     style = MaterialTheme.typography.labelSmall
@@ -305,17 +475,26 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
                     "این مدل از سهمیه رایگان Experiential استفاده می‌کند. اگر سهمیه تمام شود، درخواست متوقف می‌شود و به مدل پولی منتقل نخواهد شد."
                 } else {
                     val estimate = model.pricePerSecond * seconds
-                    if (estimate > 0) "برآورد اولیه هزینه: حدود ${String.format(java.util.Locale.US, "%.4f", estimate)} دلار؛ این مدل پولی NetArz است."
+                    if (estimate > 0) "برآورد اولیه هزینه: حدود ${String.format(java.util.Locale.US, "%.4f", estimate)} دلار؛ این مدل از اعتبار پولی EMA استفاده می‌کند."
                     else "قیمت این مدل مشخص نیست؛ برای جلوگیری از هزینه نامعلوم، امکان شروع تولید غیرفعال است."
                 }
-                Text("مدل: ${model.name}\nمدت: $seconds ثانیه\nاندازه: $size\nنسبت: $ratio\n\n$charge")
+                Text("مدل: ${model.name}\nمدت: $seconds ثانیه\nاندازه: $size\n\n$charge")
             },
             confirmButton = {
                 TextButton(onClick = {
                     confirm = false; running = true; progress = 0; error = ""; resultBytes = null; status = "در حال ارسال درخواست…"
                     scope.launch {
                         try {
-                            val job = api.createVideo(model.id, prompt, seconds, size, imageData, videoData)
+                            val referenceInstructions = buildList {
+                                if (referenceVideoUrl != null) add("Use [Video 1] as the motion and camera reference.")
+                                referenceImagesData.indices.forEach { index -> add("Use [Image ${index + 1}] as a visual reference.") }
+                                referenceAudioData.indices.forEach { index -> add("Use [Audio ${index + 1}] as an audio reference; follow its intended role described in the prompt.") }
+                            }.joinToString(" ")
+                            val finalPrompt = if (referenceInstructions.isBlank()) prompt else prompt.trim() + "\n\n" + referenceInstructions
+                            val job = api.createVideo(
+                                model.id, finalPrompt, seconds, size, imageData,
+                                referenceImagesData, referenceVideoUrl, referenceAudioData, negativePrompt
+                            )
                             status = if (model.id.endsWith(":free")) "درخواست رایگان Experiential پذیرفته شد؛ در حال ساخت ویدیو…" else "درخواست پذیرفته شد؛ هزینه اعلام‌شده: ${job.estimatedUsd.ifBlank { "اعلام نشده" }} دلار."
                             val bytes = api.waitForVideo(job.id) { update ->
                                 withContext(Dispatchers.Main) {

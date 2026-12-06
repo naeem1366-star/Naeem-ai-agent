@@ -81,6 +81,101 @@ Deno.serve(async (request: Request) => {
     return data;
   };
 
+  // Issue a short-lived signed upload URL. The media bytes go directly from the
+  // Android client to Storage, avoiding large request bodies through this Edge Function.
+  if (route === "/v1/media/reference-upload" && request.method === "POST") {
+    try {
+      const body = await jsonBody(request);
+      const contentType = String(body?.content_type || "").toLowerCase();
+      const fileName = String(body?.file_name || "reference-media").split(/[\\\\/]/).pop() || "reference-media";
+      const fileSize = Number(body?.file_size || 0);
+      const allowedTypes = new Set([
+        "video/mp4", "video/quicktime",
+        "audio/mpeg", "audio/mp3", "audio/wav", "audio/x-wav",
+        "image/jpeg", "image/png", "image/webp",
+      ]);
+      if (!allowedTypes.has(contentType)) {
+        return reply({ error: { code: "REFERENCE_MEDIA_TYPE_INVALID", message: "فرمت فایل مرجع پشتیبانی نمی‌شود." } }, 415);
+      }
+      const maxBytes = contentType.startsWith("video/") ? 50 * 1024 * 1024
+        : contentType.startsWith("audio/") ? 15 * 1024 * 1024 : 16 * 1024 * 1024;
+      if (!Number.isSafeInteger(fileSize) || fileSize < 1 || fileSize > maxBytes) {
+        return reply({ error: { code: "REFERENCE_MEDIA_SIZE_INVALID", message: "حجم فایل مرجع از سقف مجاز بیشتر است." } }, 413);
+      }
+      const safeName = fileName.replace(/[^A-Za-z0-9._-]/g, "_").slice(0, 90) || "reference-media";
+      const objectPath = userId + "/" + crypto.randomUUID() + "-" + safeName;
+      const signedUpload = await fetch(supabaseUrl + "/storage/v1/object/upload/sign/ema-media-references/" + objectPath, {
+        method: "POST",
+        headers: {
+          apikey: serviceKey,
+          Authorization: "Bearer " + serviceKey,
+          "Content-Type": "application/json",
+        },
+        signal: AbortSignal.timeout(20000),
+      });
+      const signedRaw = await signedUpload.text();
+      if (!signedUpload.ok) {
+        console.error("EMA signed reference upload creation failed", signedUpload.status, signedRaw.slice(0, 240));
+        return reply({ error: { code: "REFERENCE_UPLOAD_URL_FAILED", message: "ساخت نشانی بارگذاری امن فایل مرجع ناموفق بود." } }, 502);
+      }
+      const signedJson = JSON.parse(signedRaw || "{}");
+      const token = String(signedJson.token || "");
+      const returnedUrl = String(signedJson.url || signedJson.signedURL || "");
+      const uploadUrl = returnedUrl.startsWith("https://")
+        ? returnedUrl
+        : returnedUrl.startsWith("/storage/v1/")
+          ? supabaseUrl + returnedUrl
+          : returnedUrl.startsWith("/object/")
+            ? supabaseUrl + "/storage/v1" + returnedUrl
+            : token
+              ? supabaseUrl + "/storage/v1/object/upload/sign/ema-media-references/" + objectPath + "?token=" + encodeURIComponent(token)
+              : "";
+      if (!uploadUrl) throw new Error("REFERENCE_UPLOAD_URL_MISSING");
+      return reply({ upload_url: uploadUrl, path: objectPath, content_type: contentType, expires_in: 7200 });
+    } catch (error) {
+      console.error("EMA reference upload URL error", error instanceof Error ? error.message : "unknown");
+      return reply({ error: { code: "REFERENCE_UPLOAD_URL_FAILED", message: "ساخت نشانی بارگذاری فایل مرجع انجام نشد؛ دوباره تلاش کن." } }, 502);
+    }
+  }
+
+  // Convert an uploaded private object into a short-lived HTTPS URL that Gisoo can fetch.
+  if (route === "/v1/media/reference-url" && request.method === "POST") {
+    try {
+      const body = await jsonBody(request);
+      const objectPath = String(body?.path || "");
+      if (!objectPath.startsWith(userId + "/") || objectPath.includes("..") || objectPath.length > 240) {
+        return reply({ error: { code: "REFERENCE_MEDIA_PATH_INVALID", message: "مسیر فایل مرجع معتبر نیست." } }, 403);
+      }
+      const signed = await fetch(supabaseUrl + "/storage/v1/object/sign/ema-media-references/" + objectPath, {
+        method: "POST",
+        headers: {
+          apikey: serviceKey,
+          Authorization: "Bearer " + serviceKey,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ expiresIn: 3600 }),
+        signal: AbortSignal.timeout(20000),
+      });
+      const signedRaw = await signed.text();
+      if (!signed.ok) {
+        console.error("EMA reference download signing failed", signed.status, signedRaw.slice(0, 240));
+        return reply({ error: { code: "REFERENCE_SIGN_FAILED", message: "ساخت نشانی امن فایل مرجع ناموفق بود." } }, 502);
+      }
+      const signedJson = JSON.parse(signedRaw || "{}");
+      const signedPath = String(signedJson.signedURL || signedJson.signedUrl || "");
+      if (!signedPath) throw new Error("REFERENCE_SIGNED_URL_MISSING");
+      const signedUrl = signedPath.startsWith("https://")
+        ? signedPath
+        : signedPath.startsWith("/storage/v1/")
+          ? supabaseUrl + signedPath
+          : supabaseUrl + "/storage/v1" + (signedPath.startsWith("/") ? signedPath : "/" + signedPath);
+      return reply({ url: signedUrl, expires_in: 3600 });
+    } catch (error) {
+      console.error("EMA reference URL signing error", error instanceof Error ? error.message : "unknown");
+      return reply({ error: { code: "REFERENCE_SIGN_FAILED", message: "ساخت نشانی امن فایل مرجع انجام نشد؛ دوباره تلاش کن." } }, 502);
+    }
+  }
+
   // Super Admin access is derived only from the server-side admin table.
   // Never trust a client-supplied role or admin flag.
   const isSuperAdmin = async (): Promise<boolean> => {
@@ -496,19 +591,13 @@ Deno.serve(async (request: Request) => {
 
       const model = Deno.env.get("GEMINI_LIVE_MODEL") || "gemini-3.8-live";
       const now = Date.now();
+      // Ephemeral Live API tokens and their WebSocket sessions use the v1beta API.
+      // Leave Live setup unlocked: the Android client sends model + audio config
+      // in BidiGenerateContentSetup after opening the constrained WebSocket.
       const tokenRequest = {
         uses: 1,
         expireTime: new Date(now + 20 * 60 * 1000).toISOString(),
-        newSessionExpireTime: new Date(now + 60 * 1000).toISOString(),
-        liveConnectConstraints: {
-          model: "models/" + model,
-          config: {
-            responseModalities: ["AUDIO"],
-            inputAudioTranscription: {},
-            outputAudioTranscription: {},
-            sessionResumption: {}
-          }
-        }
+        newSessionExpireTime: new Date(now + 60 * 1000).toISOString()
       };
       const tokenResponse = await fetch("https://generativelanguage.googleapis.com/v1beta/auth_tokens", {
         method: "POST",
@@ -547,6 +636,15 @@ Deno.serve(async (request: Request) => {
     }
 
     if (route === "/v1/live/token" && request.method === "POST") {
+      const liveBody = await jsonBody(request);
+      const allowedLiveModels = new Set([
+        "gpt-realtime-2.1", "gpt-realtime-2.1-mini",
+        "gemini-3.8-live", "qwen3.8-omni-flash-realtime",
+      ]);
+      const model = String(liveBody?.model || "gemini-3.8-live").trim();
+      if (!allowedLiveModels.has(model)) {
+        return reply({ error: { code: "LIVE_MODEL_NOT_ALLOWED", message: "مدل انتخاب‌شده در فهرست مدل‌های Realtime گیسو نیست." } }, 400);
+      }
       const superAdmin = await isSuperAdmin();
       // Paid Gisoo remains fail-closed for ordinary users until a tariff and
       // wallet reservation flow are configured. Super Admin is exempt.
@@ -563,7 +661,7 @@ Deno.serve(async (request: Request) => {
       const rows = superAdmin ? [] : await serviceFetch("ema_live_daily_usage?select=sessions_used,usage_date&user_id=eq." + userId + "&limit=1");
       const used = Number(rows?.[0]?.sessions_used || 0);
       return reply({
-        model: Deno.env.get("GISOO_LIVE_MODEL") || "gemini-3.8-live",
+        model,
         session_limit_seconds: superAdmin ? 86400 : 300,
         daily_limit_seconds: superAdmin ? 0 : 600,
         sessions_used_today: used,
@@ -576,6 +674,14 @@ Deno.serve(async (request: Request) => {
     }
 
     if (route === "/v1/live/socket" && request.method === "GET") {
+      const allowedLiveModels = new Set([
+        "gpt-realtime-2.1", "gpt-realtime-2.1-mini",
+        "gemini-3.8-live", "qwen3.8-omni-flash-realtime",
+      ]);
+      const model = String(new URL(request.url).searchParams.get("model") || "gemini-3.8-live").trim();
+      if (!allowedLiveModels.has(model)) {
+        return reply({ error: { code: "LIVE_MODEL_NOT_ALLOWED", message: "مدل انتخاب‌شده برای اتصال زنده مجاز نیست." } }, 400);
+      }
       const superAdmin = await isSuperAdmin();
       // Repeat the paid-route gate at the socket boundary; only server-verified
       // Super Admin accounts bypass tariff/wallet checks.
@@ -610,7 +716,51 @@ Deno.serve(async (request: Request) => {
         quotaClaimed = true;
       }
 
-      const model = Deno.env.get("GISOO_LIVE_MODEL") || "gemini-3.8-live";
+      // Gisoo Realtime is a paid service. Reserve the maximum five-minute
+      // session cost before opening the provider socket; settle by actual time.
+      let liveReservationId: string | null = null;
+      let liveReserveCredits = 0;
+      let liveRate = 0;
+      let liveCreditsPerToman = 0;
+      if (!superAdmin) {
+        const [walletRows, billingRows] = await Promise.all([
+          serviceFetch("ema_credit_wallets?select=balance_credits&user_id=eq." + userId + "&limit=1"),
+          serviceFetch("ema_billing_settings?select=ai_billing_enabled,usd_to_toman,credits_per_toman&singleton=eq.true&limit=1"),
+        ]);
+        const billing = billingRows?.[0] || {};
+        liveRate = Number(billing.usd_to_toman || 0);
+        liveCreditsPerToman = Number(billing.credits_per_toman || 0);
+        if (billing.ai_billing_enabled !== true || !(liveRate > 0) || !(liveCreditsPerToman > 0)) {
+          if (quotaClaimed) await serviceFetch("rpc/ema_refund_live_session", {
+            method: "POST", body: JSON.stringify({ p_user_id: userId }),
+          }).catch(() => null);
+          return reply({ error: { code: "LIVE_BILLING_NOT_READY", message: "تعرفه و تنظیمات کیف پول مکالمه زنده کامل نیست." } }, 503);
+        }
+        const reserveToman = Math.max(1, Math.ceil(livePricePerMinute * 5));
+        liveReserveCredits = Math.max(1, Math.ceil(reserveToman * liveCreditsPerToman));
+        const walletBalance = Number(walletRows?.[0]?.balance_credits || 0);
+        if (walletBalance < liveReserveCredits) {
+          if (quotaClaimed) await serviceFetch("rpc/ema_refund_live_session", {
+            method: "POST", body: JSON.stringify({ p_user_id: userId }),
+          }).catch(() => null);
+          return reply({ error: { code: "INSUFFICIENT_AI_CREDIT", message: "برای شروع مکالمه زنده، اعتبار کافی برای حداکثر پنج دقیقه لازم است." } }, 402);
+        }
+        const reserved = await serviceFetch("rpc/ema_reserve_credits", {
+          method: "POST",
+          body: JSON.stringify({
+            p_user_id: userId, p_amount_credits: liveReserveCredits,
+            p_reference: crypto.randomUUID(), p_feature: "gisoo_live", p_model: model,
+          }),
+        });
+        if (!reserved?.ok || !reserved?.reservation_id) {
+          if (quotaClaimed) await serviceFetch("rpc/ema_refund_live_session", {
+            method: "POST", body: JSON.stringify({ p_user_id: userId }),
+          }).catch(() => null);
+          return reply({ error: { code: "INSUFFICIENT_AI_CREDIT", message: "رزرو اعتبار مکالمه زنده انجام نشد." } }, 402);
+        }
+        liveReservationId = String(reserved.reservation_id);
+      }
+
       const realtimeBase = (Deno.env.get("GISOO_REALTIME_URL") || "wss://gisoo.pro/api/v1/realtime").replace(/\/+$/, "");
       let upstream: InstanceType<typeof GisooWebSocket>;
       try {
@@ -650,6 +800,12 @@ Deno.serve(async (request: Request) => {
           });
         });
       } catch (error) {
+        if (liveReservationId) {
+          await serviceFetch("rpc/ema_release_credits", {
+            method: "POST", body: JSON.stringify({ p_reservation_id: liveReservationId, p_reason: "gisoo_live_connect_failed" }),
+          }).catch(() => null);
+          liveReservationId = null;
+        }
         if (quotaClaimed) {
           await serviceFetch("rpc/ema_refund_live_session", {
             method: "POST", body: JSON.stringify({ p_user_id: userId }),
@@ -670,15 +826,34 @@ Deno.serve(async (request: Request) => {
         if (closed) return;
         closed = true;
         if (sessionTimer) clearTimeout(sessionTimer);
-        if (superAdmin) {
-          console.log("EMA SUPERADMIN GISOO LIVE SESSION AUDIT", {
-            user_id: userId, model, duration_seconds: Math.max(0, Math.round((Date.now() - sessionStartedAt) / 1000)),
-            ended_at: new Date().toISOString(), reason: reason.slice(0, 120), wallet_charged: false,
-          });
-        }
+        const durationSeconds = Math.max(1, Math.ceil((Date.now() - sessionStartedAt) / 1000));
         try { if (clientSocket.readyState < WebSocket.CLOSING) clientSocket.close(code, reason.slice(0, 120)); } catch { /* ignore */ }
         try { if (upstream.readyState < GisooWebSocket.CLOSING) upstream.close(code, reason.slice(0, 120)); } catch { /* ignore */ }
-        finishLifetime?.();
+        void (async () => {
+          try {
+            if (liveReservationId && liveRate > 0 && liveCreditsPerToman > 0) {
+              const actualToman = Math.max(1, Math.ceil(livePricePerMinute * durationSeconds / 60));
+              const actualUsd = actualToman / liveRate;
+              await settleGisooReservation({
+                reservationId: liveReservationId, rate: liveRate, markup: 0,
+                creditsPerToman: liveCreditsPerToman, reserveCredits: liveReserveCredits,
+              }, "gisoo_live", model, actualUsd, 0, 0, {
+                duration_seconds: durationSeconds, ended_at: new Date().toISOString(), reason: reason.slice(0, 120),
+              });
+              liveReservationId = null;
+            }
+            if (superAdmin) {
+              console.log("EMA SUPERADMIN GISOO LIVE SESSION AUDIT", {
+                user_id: userId, model, duration_seconds: durationSeconds,
+                ended_at: new Date().toISOString(), reason: reason.slice(0, 120), wallet_charged: false,
+              });
+            }
+          } catch (error) {
+            console.error("EMA Gisoo Live billing settlement failed", error instanceof Error ? error.message : "unknown");
+          } finally {
+            finishLifetime?.();
+          }
+        })();
       };
       // Ordinary users are limited to five minutes; Super Admin is unlimited.
       if (!superAdmin) sessionTimer = setTimeout(() => closeBoth(1000, "EMA Live five-minute limit reached"), 300000);
@@ -913,9 +1088,26 @@ Deno.serve(async (request: Request) => {
       if (!(audio instanceof File) || audio.size < 1024 || audio.size > 24 * 1024 * 1024) {
         return reply({ error: { code: "INVALID_AUDIO_FILE", message: "فایل صوتی خالی یا بیش از حد بزرگ است." } }, 400);
       }
-      const requestedSttModel = String(form.get("model") || "").trim();
+      let requestedSttModel = String(form.get("model") || "").trim();
+      // If the app has not persisted a speech model yet, choose the first live,
+      // priced transcription model from the authenticated catalog. This prevents
+      // the microphone from failing with a misleading 403 on a fresh install.
+      if (!requestedSttModel.startsWith("gisoo:") && !requestedSttModel.startsWith("groq:")) {
+        try {
+          const catalog = await fetchGisooCatalog("audio_stt");
+          const fallback = (catalog.data || []).find((entry: any) => {
+            const price = entry?.pricing || {};
+            return Number(price.per_minute || price.per_minute_usd || price.usd_per_minute || 0) > 0 ||
+              Number(price.per_second || 0) > 0 ||
+              Number(price.input_per_million || price.output_per_million || 0) > 0;
+          });
+          if (fallback?.id) requestedSttModel = "gisoo:" + String(fallback.id);
+        } catch (catalogError) {
+          console.warn("EMA speech model auto-selection failed", catalogError instanceof Error ? catalogError.message : "unknown");
+        }
+      }
       if (!requestedSttModel.startsWith("gisoo:")) {
-        return reply({ error: { code: "GISOO_STT_MODEL_REQUIRED", message: "برای تبدیل گفتار به متن، ابتدا یک مدل گیسو را در استودیو انتخاب کن." } }, 403);
+        return reply({ error: { code: "EMA_STT_MODEL_UNAVAILABLE", message: "در حال حاضر مدل تشخیص گفتار فعالی در حساب EMA پیدا نشد. کمی بعد دوباره تلاش کن." } }, 503);
       }
       if (requestedSttModel.startsWith("gisoo:")) {
         const gisooModel = requestedSttModel.substring("gisoo:".length);
@@ -950,7 +1142,7 @@ Deno.serve(async (request: Request) => {
               method: "POST", body: JSON.stringify({ p_reservation_id: access.reservationId, p_reason: "gisoo_stt_http_" + upstream.status }),
             }).catch(() => null);
             access.reservationId = null;
-            return reply({ error: { code: "GISOO_STT_FAILED", message: "تبدیل گفتار به متن با گیسو ناموفق بود؛ مدل و اعتبار را بررسی کن.", upstream_status: upstream.status } }, upstream.status === 402 ? 402 : 502);
+            return reply({ error: { code: "GISOO_STT_FAILED", message: "تبدیل گفتار به متن ناموفق بود؛ دسترسی مدل و اعتبار کیف پول را بررسی کن.", upstream_status: upstream.status } }, upstream.status === 402 ? 402 : 502);
           }
           const result = JSON.parse(raw);
           const transcript = String(result?.text || "").trim();
@@ -976,7 +1168,7 @@ Deno.serve(async (request: Request) => {
             code === "ACCOUNT_NOT_ACTIVE" ? 403 : 503;
           return reply({ error: { code, message: code === "PAID_ACCESS_REQUIRED" ? "برای تبدیل گفتار با مدل گیسو ابتدا کیف پول EMA را شارژ کن." :
             code === "INSUFFICIENT_AI_CREDIT" ? "اعتبار کیف پول برای تبدیل گفتار کافی نیست." :
-            "تبدیل گفتار با گیسو ناموفق بود؛ قیمت و دسترسی مدل را بررسی کن." } }, status);
+            "تبدیل گفتار ناموفق بود؛ قیمت و دسترسی مدل را بررسی کن." } }, status);
         }
       }
 
@@ -984,7 +1176,10 @@ Deno.serve(async (request: Request) => {
       if (!groqKey) return reply({ error: { code: "GROQ_STT_NOT_CONFIGURED", message: "سرویس تشخیص گفتار Groq روی سرور تنظیم نشده است." } }, 503);
       const upstreamForm = new FormData();
       upstreamForm.set("file", audio, audio.name || "ema-voice.m4a");
-      upstreamForm.set("model", "whisper-large-v3");
+      const groqModel = requestedSttModel.startsWith("groq:") ? requestedSttModel.substring("groq:".length) : "whisper-large-v3";
+      const allowedGroqSttModels = new Set(["whisper-large-v3", "whisper-large-v3-turbo"]);
+      if (!allowedGroqSttModels.has(groqModel)) return reply({ error: { code: "GROQ_STT_MODEL_NOT_ALLOWED", message: "مدل رایگان تشخیص گفتار معتبر نیست." } }, 400);
+      upstreamForm.set("model", groqModel);
       upstreamForm.set("language", "fa");
       upstreamForm.set("response_format", "json");
       upstreamForm.set("temperature", "0");
@@ -1011,8 +1206,8 @@ Deno.serve(async (request: Request) => {
       try { result = JSON.parse(raw); } catch { return reply({ error: { code: "GROQ_STT_INVALID_RESPONSE", message: "پاسخ سرویس تشخیص گفتار معتبر نیست." } }, 502); }
       const transcript = String(result?.text || "").trim();
       if (!transcript) return reply({ error: { code: "GROQ_STT_EMPTY_TRANSCRIPT", message: "گفتاری در فایل صوتی تشخیص داده نشد." } }, 422);
-      console.log("EMA Persian speech transcribed", { provider: "Groq", model: "whisper-large-v3", user_id: userId, audio_bytes: audio.size });
-      return reply({ text: transcript, ema_provider: { name: "Groq", model: "whisper-large-v3" } });
+      console.log("EMA Persian speech transcribed", { provider: "Groq", model: groqModel, user_id: userId, audio_bytes: audio.size });
+      return reply({ text: transcript, ema_provider: { name: "Groq", model: groqModel }, ema_billing: { charged_by_ema_wallet: false } });
     }
 
     if (request.method === "POST" && route === "/v1/audio/voice-change") {
@@ -2061,10 +2256,56 @@ Deno.serve(async (request: Request) => {
             perMinute > 0 ? perMinute * seconds / 60 : perRequest) * multiplier;
           if (!(estimateUsd > 0)) return reply({ error: { code: "GISOO_VIDEO_PRICE_MISSING", message: "قیمت مدل ویدیو از گیسو دریافت نشد؛ تولید متوقف شد." } }, 503);
           access = await getGisooMediaAccess("gisoo_video", gisooModel, estimateUsd);
+          const rejectVideoInput = async (code: string, message: string, status = 400) => {
+            if (access?.reservationId) await serviceFetch("rpc/ema_release_credits", {
+              method: "POST", body: JSON.stringify({ p_reservation_id: access.reservationId, p_reason: "gisoo_video_invalid_reference" }),
+            }).catch(() => null);
+            if (access) access.reservationId = null;
+            return reply({ error: { code, message } }, status);
+          };
           const payload: Record<string, unknown> = { model: gisooModel, prompt, seconds: String(seconds), size };
-          if (typeof body?.image === "string" && body.image.length <= 8_000_000) payload.image = body.image;
-          if (typeof body?.video === "string" && body.video.length <= 18_000_000) payload.video = body.video;
-          if (new TextEncoder().encode(JSON.stringify(payload)).length > 19_000_000) {
+          const image = typeof body?.image === "string" ? body.image.trim() : "";
+          const referenceImages = Array.isArray(body?.reference_images)
+            ? body.reference_images.filter((value: unknown) => typeof value === "string" && String(value).trim().length > 0).slice(0, 3) as string[]
+            : [];
+          const referenceVideo = typeof body?.reference_video === "string" ? body.reference_video.trim() : "";
+          const referenceAudio = Array.isArray(body?.reference_audio)
+            ? body.reference_audio.filter((value: unknown) => typeof value === "string" && String(value).trim().length > 0).slice(0, 3) as string[]
+            : [];
+          if (image && (referenceImages.length || referenceVideo || referenceAudio.length)) {
+            if (access.reservationId) await serviceFetch("rpc/ema_release_credits", {
+              method: "POST", body: JSON.stringify({ p_reservation_id: access.reservationId, p_reason: "gisoo_video_reference_conflict" }),
+            }).catch(() => null);
+            access.reservationId = null;
+            return reply({ error: { code: "REFERENCES_CONFLICT", message: "تصویر آغازین و فایل‌های مرجع Seedance را هم‌زمان نمی‌توان فرستاد؛ یکی از دو روش را انتخاب کن." } }, 400);
+          }
+          if (image) {
+            if (image.length > 8_000_000) return await rejectVideoInput("MEDIA_PAYLOAD_TOO_LARGE", "حجم تصویر آغازین بیش از حد مجاز است.", 413);
+            payload.image = image.startsWith("data:image/") ? image : "data:image/jpeg;base64," + image;
+          }
+          if (referenceImages.length) {
+            if (referenceImages.some((value) => !(value.startsWith("https://") || value.startsWith("data:image/")))) {
+              return await rejectVideoInput("REFERENCE_IMAGE_URL_INVALID", "تصاویر مرجع باید URL امن یا data URI معتبر باشند.", 400);
+            }
+            if (referenceImages.some((value) => value.length > 22_000_000)) return await rejectVideoInput("REFERENCE_IMAGES_TOO_LARGE", "حجم یکی از تصاویر مرجع بیش از حد مجاز است.", 413);
+            payload.reference_images = referenceImages;
+          }
+          if (referenceVideo) {
+            if (!referenceVideo.startsWith("https://") || referenceVideo.length > 4096) return await rejectVideoInput("REFERENCE_VIDEO_URL_INVALID", "ویدیوی مرجع باید یک نشانی HTTPS معتبر باشد.", 400);
+            payload.reference_video = referenceVideo;
+          }
+          if (referenceAudio.length) {
+            if (referenceAudio.some((value) => !(value.startsWith("https://") || value.startsWith("data:audio/")) || value.length > 4096)) {
+              return await rejectVideoInput("REFERENCE_AUDIO_URL_INVALID", "فایل صوت مرجع باید نشانی HTTPS یا data URI معتبر داشته باشد.", 400);
+            }
+            if (!referenceImages.length && !referenceVideo) {
+              return await rejectVideoInput("REFERENCE_AUDIO_ALONE", "برای استفاده از صدای مرجع، دست‌کم یک تصویر یا ویدیوی مرجع هم انتخاب کن.", 400);
+            }
+            payload.reference_audio = referenceAudio;
+          }
+          const negativePrompt = typeof body?.negative_prompt === "string" ? body.negative_prompt.trim().slice(0, 2000) : "";
+          if (negativePrompt) payload.negative_prompt = negativePrompt;
+          if (new TextEncoder().encode(JSON.stringify(payload)).length > 4_000_000) {
             if (access.reservationId) await serviceFetch("rpc/ema_release_credits", {
               method: "POST", body: JSON.stringify({ p_reservation_id: access.reservationId, p_reason: "gisoo_video_payload_too_large" }),
             });
@@ -3119,14 +3360,27 @@ Deno.serve(async (request: Request) => {
       console.error("All EMA chat providers failed", { reason: lastFailure, modality: containsImage ? "vision" : "text" });
       const authFailure = /_http_(401|403)$/.test(lastFailure);
       const manualSelection = requestedProvider !== "auto";
+      const experientialUnavailable = requestedProvider.startsWith("experiential_") && /Experiential.*_http_503|Experiential_models_http_503/.test(lastFailure);
+      const experientialRateLimited = requestedProvider.startsWith("experiential_") && /_http_429/.test(lastFailure);
+      const experientialNoCallableModel = lastFailure.includes("Experiential_no_callable_free_only_model");
       const publicMessage = containsImage
         ? "در حال حاضر مدل سازگار و رایگان برای تحلیل تصویر در دسترس نیست؛ هیچ هزینه‌ای از کیف پول ایما کسر نشده است."
-        : manualSelection
-          ? "موتور انتخاب‌شده پاسخ نداد یا مدل رایگان آن در فهرست حساب در دسترس نیست؛ موتور دیگری را دستی انتخاب و دوباره آزمایش کن. هیچ موتور جایگزینی خودکار استفاده نشد."
-          : authFailure
-            ? "کلید دسترسی یکی از موتورهای هوش مصنوعی معتبر نیست یا مجوز لازم را ندارد؛ تنظیم کلید در سرور باید اصلاح شود."
-            : "موتورهای هوش مصنوعی ایما موقتاً پاسخگو نیستند؛ لطفاً کمی بعد دوباره تلاش کن.";
-      const publicCode = containsImage ? "VISION_MODEL_NOT_AVAILABLE" : authFailure ? "CHAT_PROVIDER_AUTH_FAILED" : "CHAT_PROVIDERS_UNAVAILABLE";
+        : experientialUnavailable
+          ? "سرویس Experiential برای مدل انتخاب‌شده فعلاً خطای 503 می‌دهد؛ این خطا از سمت ارائه‌دهنده است، نه از انتخاب منو. کمی بعد دوباره امتحان کن."
+          : experientialRateLimited
+            ? "سهمیه درخواست مدل انتخاب‌شده در Experiential موقتاً به سقف رسیده است؛ کمی بعد دوباره امتحان کن."
+            : experientialNoCallableModel
+              ? "این مدل در فهرست قابل‌فراخوانی و رایگان حساب Experiential فعلاً موجود نیست؛ مدل دیگری را انتخاب کن. هیچ هزینه‌ای از کیف پول EMA کسر نشده است."
+              : manualSelection
+                ? "موتور انتخاب‌شده پاسخ نداد یا مدل رایگان آن در فهرست حساب در دسترس نیست؛ موتور دیگری را دستی انتخاب و دوباره آزمایش کن. هیچ موتور جایگزینی خودکار استفاده نشد."
+                : authFailure
+                  ? "کلید دسترسی یکی از موتورهای هوش مصنوعی معتبر نیست یا مجوز لازم را ندارد؛ تنظیم کلید در سرور باید اصلاح شود."
+                  : "موتورهای هوش مصنوعی ایما موقتاً پاسخگو نیستند؛ لطفاً کمی بعد دوباره تلاش کن.";
+      const publicCode = containsImage ? "VISION_MODEL_NOT_AVAILABLE"
+        : experientialUnavailable ? "EXPERIENTIAL_PROVIDER_UNAVAILABLE"
+        : experientialRateLimited ? "EXPERIENTIAL_RATE_LIMITED"
+        : experientialNoCallableModel ? "EXPERIENTIAL_MODEL_NOT_CALLABLE"
+        : authFailure ? "CHAT_PROVIDER_AUTH_FAILED" : "CHAT_PROVIDERS_UNAVAILABLE";
       return reply({ error: { code: publicCode, message: publicMessage } }, 503);
     }
     console.log("EMA free chat completed", { provider: usedProvider, model: usedModel, user_id: userId });
