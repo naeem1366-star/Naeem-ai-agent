@@ -418,7 +418,7 @@ fun GeminiLiveScreen(
     val client = remember { GeminiLiveClient(context.applicationContext) }
     var running by remember { mutableStateOf(false) }
     var connecting by remember { mutableStateOf(false) }
-    var status by remember { mutableStateOf("مدل مکالمه زنده را انتخاب کن و اتصال را شروع کن.") }
+    var status by remember { mutableStateOf("برای شروع گفتگوی زنده، دکمه میکروفون را بزن.") }
     var selectedLiveModel by remember { mutableStateOf("qwen3.8-omni-flash-realtime") }
     var error by remember { mutableStateOf("") }
     var secondsLeft by remember { mutableIntStateOf(0) }
