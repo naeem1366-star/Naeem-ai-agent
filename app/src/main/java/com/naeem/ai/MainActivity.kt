@@ -902,7 +902,7 @@ fun NaeemApp(
     var toolbarInputBounds by remember { mutableStateOf<Rect?>(null) }
     var toolbarSendBounds by remember { mutableStateOf<Rect?>(null) }
     LaunchedEffect(Unit) {
-        if (!toolbarTutorialPrefs.getBoolean("bottom_toolbar_tutorial_v1_done", false)) {
+        if (!toolbarTutorialPrefs.getBoolean("top_toolbar_tutorial_v2_done", false)) {
             delay(650)
             showToolbarTutorial = true
         }
@@ -2710,58 +2710,33 @@ fun NaeemApp(
                 0 -> toolbarModelBounds
                 1 -> toolbarAppsBounds
                 2 -> toolbarLiveBounds
-                3 -> toolbarPlusBounds
-                4 -> toolbarAttachBounds
-                5 -> toolbarImageBounds
-                6 -> toolbarMicBounds
-                7 -> toolbarInputBounds
-                else -> toolbarSendBounds
+                else -> toolbarPlusBounds
             }
             val tutorialTitle = if (isEnglish) when (toolbarTutorialStep) {
-                0 -> "Choose your chat model"
-                1 -> "Spaces and tools"
+                0 -> "Choose your AI model"
+                1 -> "My spaces"
                 2 -> "EMA Live"
-                3 -> "EMA Plus"
-                4 -> "Attachments and tools"
-                5 -> "Add an image"
-                6 -> "Voice message"
-                7 -> "Write your message"
-                else -> "Send to EMA"
+                else -> "EMA Plus · creative studio"
             } else when (toolbarTutorialStep) {
-                0 -> "انتخاب مدل گفت‌وگو"
-                1 -> "فضاها و ابزارها"
-                2 -> "ایما لایو"
-                3 -> "EMA Plus"
-                4 -> "پیوست و ابزارها"
-                5 -> "افزودن تصویر"
-                6 -> "پیام صوتی"
-                7 -> "نوشتن پیام"
-                else -> "ارسال پیام به ایما"
+                0 -> "انتخاب مدل هوش مصنوعی"
+                1 -> "فضاهای من"
+                2 -> "گفت‌وگوی زنده ایما"
+                else -> "ستاره جادویی؛ EMA Plus"
             }
             val tutorialDescription = if (isEnglish) when (toolbarTutorialStep) {
-                0 -> "Choose the AI model that powers your written conversations. You can open this list later and switch models whenever you need."
-                1 -> "Open EMA's command center to explore your personal spaces, modules, and tools in one place."
-                2 -> "Start a live voice conversation with EMA. Tap the microphone inside the Live screen and speak naturally."
-                3 -> "Open the AI studio to create images, videos, and music, and access advanced creative tools."
-                4 -> "Open this menu for camera capture, document attachments, image generation, web search, and the voice assistant guide."
-                5 -> "Choose a photo from your phone to send it to EMA for understanding, analysis, or use as a reference."
-                6 -> "Record a voice message. EMA converts your speech to text and sends it; the microphone is never active in the background."
-                7 -> "Type your question or instruction here. You can also add an image or file before sending."
-                else -> "Send your written message and any attached image or file to EMA."
+                0 -> "Choose which AI model answers your text conversations. You can switch models whenever you like."
+                1 -> "This is your personal command center. Open My Spaces to find areas such as health, finance, travel, journal, memory, Digital DNA, and your other tools."
+                2 -> "Start a natural, two-way live voice conversation with EMA. Choose the conversation quality inside the Live screen."
+                else -> "The star opens EMA Plus: your creative studio for AI images, videos, music, and other advanced creation tools."
             } else when (toolbarTutorialStep) {
-                0 -> "از این قسمت مدل هوش مصنوعیِ گفت‌وگوی متنی را انتخاب می‌کنی. هر زمان خواستی می‌توانی فهرست را باز کنی و مدل را تغییر بدهی."
-                1 -> "مرکز فرماندهی ایما را باز می‌کند؛ از اینجا به فضاهای شخصی، ماژول‌ها و ابزارهای مختلف دسترسی داری."
-                2 -> "گفت‌وگوی صوتی زنده با ایما را شروع می‌کند. در صفحه لایو میکروفون را بزن و طبیعی صحبت کن."
-                3 -> "استودیوی هوش مصنوعی را باز می‌کند؛ برای ساخت تصویر، ویدیو و موسیقی و استفاده از ابزارهای خلاقانه."
-                4 -> "این منو برای عکس‌گرفتن با دوربین، پیوست فایل، ساخت تصویر، جست‌وجوی وب و راهنمای دستیار صوتی است."
-                5 -> "با این دکمه یک تصویر از گوشی انتخاب می‌کنی تا ایما آن را تحلیل کند یا به‌عنوان تصویر مرجع استفاده کند."
-                6 -> "برای ضبط پیام صوتی لمسش کن. ایما صدایت را به متن تبدیل و ارسال می‌کند؛ میکروفون در پس‌زمینه فعال نیست."
-                7 -> "سؤال یا دستور خودت را اینجا می‌نویسی. قبل از ارسال می‌توانی تصویر یا فایل هم اضافه کنی."
-                else -> "با این دکمه پیام نوشته‌شده و فایل‌ها یا تصویر پیوست‌شده را برای ایما می‌فرستی."
+                0 -> "از این قسمت مدل هوش مصنوعیِ پاسخ‌گوی گفت‌وگوهای متنی را انتخاب می‌کنی. هر زمان بخواهی می‌توانی مدل را تغییر بدهی."
+                1 -> "این دکمه مرکز فرماندهی شخصی توست. در «فضاهای من» بخش‌هایی مثل سلامت، مالی، سفر، روزنگار، حافظه، DNA من و ابزارهای دیگر را پیدا می‌کنی."
+                2 -> "با این دکمه وارد گفت‌وگوی صوتی زنده و دوطرفه با ایما می‌شوی. کیفیت مکالمه را داخل صفحه لایو انتخاب می‌کنی."
+                else -> "ستاره، استودیوی خلاقانه EMA Plus را باز می‌کند؛ جایی برای ساخت تصویر، ویدیو، موسیقی و استفاده از ابزارهای پیشرفته تولید محتوا."
             }
             val finishToolbarTutorial = {
                 showToolbarTutorial = false
-                toolbarTutorialPrefs.edit().putBoolean("bottom_toolbar_tutorial_v1_done", true).apply()
+                toolbarTutorialPrefs.edit().putBoolean("top_toolbar_tutorial_v2_done", true).apply()
             }
             Dialog(
                 onDismissRequest = { finishToolbarTutorial() },
@@ -2810,7 +2785,7 @@ fun NaeemApp(
                             verticalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
                             Text(
-                                if (isEnglish) "BOTTOM TOOLBAR GUIDE" else "راهنمای نوار ابزار پایین",
+                                if (isEnglish) "TOP TOOLBAR GUIDE" else "راهنمای دکمه‌های بالای صفحه",
                                 color = Color(0xFF8DE6C3),
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold
@@ -2832,7 +2807,7 @@ fun NaeemApp(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    if (isEnglish) "${toolbarTutorialStep + 1} of 9" else "مرحله ${toolbarTutorialStep + 1} از ۹",
+                                    if (isEnglish) "${toolbarTutorialStep + 1} of 4" else "مرحله ${toolbarTutorialStep + 1} از ۴",
                                     color = Color(0xFF9FB2C8),
                                     style = MaterialTheme.typography.labelMedium
                                 )
@@ -2842,7 +2817,7 @@ fun NaeemApp(
                                 }
                                 Button(
                                     onClick = {
-                                        if (toolbarTutorialStep < 8) toolbarTutorialStep++ else finishToolbarTutorial()
+                                        if (toolbarTutorialStep < 3) toolbarTutorialStep++ else finishToolbarTutorial()
                                     },
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = Color(0xFF8DE6C3),
@@ -2851,7 +2826,7 @@ fun NaeemApp(
                                     shape = RoundedCornerShape(14.dp)
                                 ) {
                                     Text(
-                                        if (toolbarTutorialStep < 8) {
+                                        if (toolbarTutorialStep < 3) {
                                             if (isEnglish) "Next" else "بعدی"
                                         } else {
                                             if (isEnglish) "Finish" else "پایان آموزش"
@@ -3888,12 +3863,12 @@ private fun assistantActionPreview(action: AssistantAction): String {
 private data class GuidedTourItem(val target: String, val title: String, val description: String)
 
 private val guidedTourItems = listOf(
-    GuidedTourItem("DNA دیجیتال", "درس اول: DNA تو چطور کامل می‌شود؟", "DNA ایما ژن یا DNA زیستی نیست؛ یک شناخت دیجیتال و قابل‌کنترل از چیزهایی است که خودت درباره زندگی‌ات به ایما می‌گویی. برای کامل‌کردنش لازم نیست فرم‌های طولانی پر کنی؛ در گفت‌وگوهای معمولی و با صدای خودت از علایق ماندگار، هدف‌ها، سلیقه‌ها، مهارت‌ها، روش همکاری و ترجیحاتت بگو. مثلاً بگو: «من طراحی مینیمال و معماری ژاپنی را دوست دارم»، «برای کسب‌وکارم دنبال ایده‌های تازه‌ام» یا «پاسخ کوتاه و مستقیم را ترجیح می‌دهم». ایما متن پیام صوتی‌ای را که خودت ضبط و ارسال می‌کنی، مثل پیام نوشتاری بررسی می‌کند؛ گفته‌های روشن و شناخت‌های تکرارشونده می‌توانند به DNA اضافه یا شناخت قبلی را اصلاح کنند. گزارش یک اتفاق روزانه هم ممکن است به روزنگار یا فضای مربوط برود و لزوماً ویژگی دائمی تو محسوب نمی‌شود. هرچه در طول زمان نمونه‌های واقعی و متنوع‌تری از علایق، کار، یادگیری، ورزش، روابط و هدف‌هایت تعریف کنی، تصویر دقیق‌تری شکل می‌گیرد. نتیجه چیست؟ ایما می‌تواند پیشنهادها، برنامه‌ها، ایده‌های طراحی و پاسخ‌هایش را با شناخت بهتری از ترجیحات و هدف‌هایت تنظیم کند؛ لازم نیست هر بار همه‌چیز را از اول توضیح بدهی. شناخت‌ها را در بخش DNA مرور و در صورت نیاز اصلاح یا حذف کن. فقط وقتی خودت ضبط را شروع می‌کنی میکروفون فعال است؛ ایما در پس‌زمینه صدایت را شنود نمی‌کند."),
-    GuidedTourItem("دستیار صوتی ایما", "آماده‌باش و شنود هوشمند", "با روشن‌کردن کنترل موج صوتی، ایما در حالت آماده‌باش می‌ماند. بگو «ایما» تا پاسخ «در خدمتم» را بشنوی؛ سپس «ایما، به گوش باش» را برای فعال‌کردن شنود هوشمند بگو. برای توقف بگو «ایما، شنود رو خاموش کن». فعلاً ثبت صوتی غذا و تمرین فعال است و تحلیل سایر موضوعات در حال توسعه است."),
-    GuidedTourItem("منوی فضاها", "ابزار مناسب هر موضوع", "ورزش، تغذیه، مالی، سفر، اتاق فکر، حافظه و بقیه فضاها را از اینجا باز کن. برای نمونه، می‌توانی یک روایت روزانه بگویی تا بخش‌های مختلفش در روزنگار دسته‌بندی شوند."),
-    GuidedTourItem("تأیید و گزارش", "اطلاعاتت را مرور کن", "پیش از عملیات مهم، جزئیات را بررسی و تأیید کن. از «روایت هفته و ماه» جمع‌بندی داده‌های ثبت‌شده را ببین؛ دکمه راهنما هم همیشه برای مرور دوباره در دسترس است.")
+    GuidedTourItem(
+        "DNA دیجیتال",
+        "درس اول: DNA دیجیتال ایما؛ شناختی که با زندگی تو رشد می‌کند",
+        "DNA ایما نسخه‌ای از DNA زیستی یا اطلاعات ژنتیکی تو نیست؛ یک شناخت دیجیتال، شخصی و قابل‌کنترل است که از چیزهایی شکل می‌گیرد که خودت در طول زمان با ایما به اشتراک می‌گذاری. لازم نیست برای ساختنش فرم‌های طولانی پر کنی یا همه‌چیز را یک‌باره توضیح بدهی. کافی است در گفت‌وگوهای طبیعی، از چیزهایی بگویی که واقعاً تو را توصیف می‌کنند: علایق ماندگار، هدف‌ها، سلیقه‌ها، مهارت‌ها، تجربه‌ها، سبک زندگی، ترجیح‌ها و شیوه‌ای که دوست داری کار یا همکاری کنی.\n\nمثلاً می‌توانی بگویی: «به طراحی و معماری ژاپنی علاقه دارم»، «در کسب‌وکارم دنبال ایده‌های تازه و قابل اجرا هستم»، «دوست دارم جواب‌ها دقیق و بی‌حاشیه باشند» یا «برای همکاری، آدم‌های خلاق و مسئولیت‌پذیر را ترجیح می‌دهم». وقتی خودت یک پیام صوتی ضبط و ارسال می‌کنی، محتوای آن هم مانند پیام نوشتاری می‌تواند به شناخت ایما کمک کند؛ ایما در پس‌زمینه و بدون اجازه تو صدایت را شنود نمی‌کند.\n\nشناخت دیجیتال با یک جمله یا یک اتفاق روزانه کامل نمی‌شود. گفته‌های روشن و تکرارشونده، همراه با نمونه‌های واقعی از رفتار و انتخاب‌هایت، به‌مرور تصویر دقیق‌تری می‌سازند. یک اتفاق موقت، مثل امروز به باشگاه رفتن یا خریدن یک وسیله، معمولاً بهتر است در روزنگار یا فضای مربوط ثبت شود؛ نه اینکه بی‌دلیل به‌عنوان ویژگی همیشگی تو در DNA قرار بگیرد. اگر سلیقه یا هدفت تغییر کرد، شناخت قبلی هم باید قابل بازبینی و اصلاح باشد.\n\nایما از این شناخت برای شخصی‌تر کردن پاسخ‌ها، پیشنهادها، برنامه‌ها، ایده‌های طراحی، مسیر یادگیری و فرصت‌های همکاری استفاده می‌کند؛ بنابراین لازم نیست هر بار علایق، شرایط و ترجیح‌هایت را از اول تعریف کنی. هر زمان خواستی می‌توانی به بخش «DNA من» بروی، موارد ثبت‌شده را مرور کنی و آن‌ها را اصلاح یا حذف کنی. DNA دیجیتال قرار نیست تو را در یک قالب ثابت بگذارد؛ باید همراه با تغییرات و تجربه‌های تازه زندگی‌ات رشد کند."
+    )
 )
-
 
 @Composable
 private fun GuidedTourOverlay(step: Int, targetBounds: Rect, isEnglish: Boolean, onPrevious: () -> Unit, onNext: () -> Unit) {
