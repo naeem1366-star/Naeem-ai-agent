@@ -146,7 +146,8 @@ class SupabaseAuthClient(context: Context) {
         if (!accessToken.isNullOrBlank()) {
             builder.header("Authorization", "Bearer " + accessToken)
         }
-        http.newCall(builder.build()).execute().use { response ->
+        try {
+            http.newCall(builder.build()).execute().use { response ->
             val raw = response.body?.string().orEmpty()
             val parsed = runCatching { JSONObject(raw) }.getOrElse { JSONObject() }
             if (!response.isSuccessful) {
@@ -161,6 +162,13 @@ class SupabaseAuthClient(context: Context) {
                 throw SupabaseAuthHttpException(response.code, message)
             }
             return parsed
+            }
+        } catch (failure: java.net.SocketTimeoutException) {
+            throw IOException("ارتباط با سرور EMA زمان‌بر شد. اینترنت یا مسیر دسترسی به Supabase را بررسی کن و دوباره تلاش کن.", failure)
+        } catch (failure: java.net.ConnectException) {
+            throw IOException("گوشی نتوانست به سرور EMA وصل شود. ممکن است مسیر شبکه یا دسترسی به Supabase موقتاً قطع باشد.", failure)
+        } catch (failure: java.net.UnknownHostException) {
+            throw IOException("آدرس سرور EMA پیدا نشد. اتصال اینترنت و DNS شبکه را بررسی کن.", failure)
         }
     }
 
