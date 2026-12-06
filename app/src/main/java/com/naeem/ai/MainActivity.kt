@@ -2776,13 +2776,13 @@ fun NaeemApp(
                             compositingStrategy = CompositingStrategy.Offscreen
                         }
                     ) {
-                        drawRect(Color(0x99000812))
+                        drawRect(Color(0x66000812))
                         tutorialTarget?.let { target ->
                             val left = target.left.coerceIn(0f, size.width)
                             val top = target.top.coerceIn(0f, size.height)
                             val right = target.right.coerceIn(left, size.width)
                             val bottom = target.bottom.coerceIn(top, size.height)
-                            val targetTopLeft = Offset(left, (top - 18.dp.toPx()).coerceAtLeast(0f))
+                            val targetTopLeft = Offset(left, (top - 26.dp.toPx()).coerceAtLeast(0f))
                             val targetSize = androidx.compose.ui.geometry.Size(right - left, bottom - top)
                             val corner = androidx.compose.ui.geometry.CornerRadius(16.dp.toPx())
                             drawRoundRect(
