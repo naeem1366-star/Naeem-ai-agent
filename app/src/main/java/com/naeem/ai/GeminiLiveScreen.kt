@@ -673,8 +673,8 @@ fun GeminiLiveScreen(
                     Button(
                         onClick = { selectedLiveModel = "gemini-4-live" },
                         enabled = !running && !connecting,
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 7.dp),
+                        modifier = Modifier.weight(1f).heightIn(min = 38.dp),
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 3.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = if (selectedLiveModel.startsWith("gemini-")) Color(0xFF8A65C7) else Color(0xFF3A2D50),
                             contentColor = Color.White
