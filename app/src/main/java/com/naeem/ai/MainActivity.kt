@@ -475,7 +475,7 @@ private fun AppIntegrationIntro(isEnglish: Boolean = false, onEnter: () -> Unit)
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(11.dp)) {
                     Image(painter = painterResource(R.drawable.ic_brain_mark), contentDescription = "EMA", modifier = Modifier.size(58.dp))
-                    Text(appText(if (page == 0) "DNA شخصی تو" else "ابزارهای ایما", isEnglish),
+                    Text(if (isEnglish) { if (page == 0) "Your Digital DNA" else "EMA tools" } else { if (page == 0) "DNA شخصی تو" else "ابزارهای ایما" },
                         color = silver, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                     Text(
                         if (page == 0) {
