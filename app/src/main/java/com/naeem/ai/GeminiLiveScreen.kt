@@ -425,7 +425,10 @@ private class GeminiLiveClient(private val context: Context) {
         val outputTrack = runCatching {
             AudioTrack.Builder()
                 .setAudioAttributes(AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    // Match the output stream to VOICE_COMMUNICATION capture so Android's
+                    // hardware AEC can use the speaker reference and suppress EMA's own voice.
+                    // USAGE_MEDIA can bypass the communication echo-cancellation path.
+                    .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                     .build())
                 .setAudioFormat(AudioFormat.Builder()
