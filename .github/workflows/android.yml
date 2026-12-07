@@ -5,7 +5,7 @@ on:
     branches: ["main"]
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -25,10 +25,16 @@ jobs:
       - name: Build debug APK
         run: gradle assembleDebug
       - name: Name versioned APK
-        run: cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/NaeemAI_v1.4.apk
-      - name: Upload APK
+        run: cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/EMA-Android.apk
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: NaeemAI_v1.4
-          path: app/build/outputs/apk/debug/NaeemAI_v1.4.apk
+          name: EMA-Android
+          path: app/build/outputs/apk/debug/EMA-Android.apk
           if-no-files-found: error
+      - name: Publish direct download release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view ema-android-latest >/dev/null 2>&1 || gh release create ema-android-latest --title "EMA Android — Latest" --notes "Latest automatically built EMA Android APK."
+          gh release upload ema-android-latest app/build/outputs/apk/debug/EMA-Android.apk --clobber
