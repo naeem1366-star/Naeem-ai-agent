@@ -260,7 +260,7 @@ fun BillingScreen(accessToken:String,gatewayUrl:String,isEnglish:Boolean,onClose
                                         onClick = {
                                             hiddenRejectedOrderIds = (hiddenRejectedOrderIds + order.id).toSet()
                                             context.getSharedPreferences("ema_wallet_ui", 0).edit()
-                                                .putStringSet("hidden_rejected_orders", hiddenRejectedOrderIds)
+                                                .putStringSet("hidden_rejected_orders", hiddenRejectedOrderIds.toMutableSet())
                                                 .apply()
                                         },
                                         contentPadding = PaddingValues(horizontal = 4.dp)
