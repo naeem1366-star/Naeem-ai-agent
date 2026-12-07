@@ -556,17 +556,50 @@ private fun AppIntegrationIntro(isEnglish: Boolean = false, onEnter: () -> Unit)
                 verticalArrangement = Arrangement.Center) {
                 Image(painter = painterResource(R.drawable.ic_brain_mark), contentDescription = "EMA", modifier = Modifier.size(74.dp))
                 Spacer(Modifier.height(18.dp))
-                Text(appText(if (page == 0) "ایما چیست؟" else "فضاها و ابزارهای ایما", isEnglish),
+                Text(appText(if (page == 0) "دی‌اِن‌اِی تو؛ شناختی که با گفت‌وگو کامل‌تر می‌شود" else "فضاها و ابزارهای ایما", isEnglish),
                     color = silver, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                 Spacer(Modifier.height(16.dp))
                 Text(if (page == 0) {
-                    if (isEnglish) "With your permission, EMA saves lasting interests and preferences from your conversations in your personal Digital DNA, helping it understand and support you better over time. DNA information is stored on your phone, and access is protected by your fingerprint or secure screen lock. The microphone is active only when you tap to record; there is no background listening."
-                    else "با صحبت‌های روزمره‌ات، ایما علایق، عادت‌ها و خواسته‌هایت را بهتر می‌شناسد؛ مثلاً اگر بگویی «من قهوه دوست دارم»، می‌تواند این علاقه را در دی‌اِن‌اِی تو ثبت کند. میکروفون فقط هنگام ضبطی که خودت شروع می‌کنی فعال است؛ شنود پس‌زمینه نداریم."
+                    if (isEnglish) "EMA gets to know you through the things you naturally share in conversation. With your permission, it can remember meaningful interests, preferences, habits, skills, and goals in your personal Digital DNA, so you do not have to explain the same things again and again. For example, simply saying “I enjoy coffee” can help EMA remember that preference. Over time, this understanding can make its answers and suggestions more relevant and can connect with other spaces in EMA, such as Health, Goals, and Travel. You stay in control: you can review, correct, or delete saved information. The microphone is active only when you start a voice feature; EMA does not listen in the background."
+                    else "ایما با چیزهایی که در گفت‌وگوهای طبیعی‌ات با او در میان می‌گذاری، کم‌کم تو را بهتر می‌شناسد. با اجازه تو، علاقه‌ها، سلیقه‌ها، عادت‌ها، مهارت‌ها و هدف‌های مهمت در دی‌اِن‌اِی شخصی‌ات ثبت می‌شوند تا لازم نباشد هر بار خودت را از اول توضیح بدهی. مثلاً کافی است بگویی «از قهوه خوشم میاد»؛ ایما می‌تواند این علاقه را به خاطر بسپارد. با گذشت زمان، این شناخت به پاسخ‌ها و پیشنهادهای دقیق‌تر کمک می‌کند و می‌تواند به فضاهای دیگر ایما مثل سلامت، هدف‌ها و سفر وصل شود. کنترل اطلاعات دست خودت است؛ هر زمان بخواهی می‌توانی موارد ثبت‌شده را ببینی، اصلاح یا حذف کنی. میکروفون فقط هنگام استفاده از قابلیت صوتی که خودت شروع می‌کنی فعال است و ایما در پس‌زمینه به حرف‌هایت گوش نمی‌دهد."
                 } else {
                     if (isEnglish) "A single conversation can become useful information across EMA: meals in Health, workouts in Sports, plans in Travel, and lasting likes, interests, and working preferences in your private Digital DNA. You stay in control: important actions require your confirmation, and you can review or delete saved DNA insights. As EMA learns from what you explicitly share, it can understand you better day by day. The microphone is active only during a recording you start; there is no background listening."
                     else "اطلاعاتی که در گفت‌وگوهایت می‌گویی، می‌توانند به بخش‌های سلامت، اهداف، سفر و بخش‌های دیگر ایما وصل شوند. با شناخت بهتر تو، ایما می‌تواند طبق اجازه‌ها و تنظیماتت برنامه ورزشی، پیگیری کالری و برنامه‌ریزی کارهای روزمره را انجام دهد. اقدامات مهم با تأیید تو انجام می‌شوند و می‌توانی اطلاعات ثبت‌شده را ببینی یا حذف کنی."
                 }, color = muted, style = MaterialTheme.typography.bodyLarge, lineHeight = 29.sp,
                     textAlign = if (isEnglish) TextAlign.Start else TextAlign.End)
+                if (page == 0) {
+                    Spacer(Modifier.height(18.dp))
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(20.dp),
+                        color = Color(0x55304760),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x668EB5D8))
+                    ) {
+                        Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                DnaGlyph(Modifier.size(27.dp), Color(0xFF8FE0BD))
+                                Text(if (isEnglish) "A simple example" else "یک نمونه ساده", color = Color.White, fontWeight = FontWeight.SemiBold)
+                            }
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(0.92f).align(Alignment.End),
+                                shape = RoundedCornerShape(16.dp, 16.dp, 5.dp, 16.dp),
+                                color = Color(0x553D86C8)
+                            ) {
+                                Text(if (isEnglish) "I enjoy coffee" else "از قهوه خوشم میاد",
+                                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp),
+                                    color = Color(0xFFF0F5FC), style = MaterialTheme.typography.bodyMedium,
+                                    textAlign = if (isEnglish) TextAlign.Start else TextAlign.End)
+                            }
+                            Text(if (isEnglish) "✓ Saved to your Digital DNA" else "✓ در دی‌اِن‌اِی تو ثبت شد",
+                                modifier = Modifier.fillMaxWidth().padding(end = 4.dp),
+                                color = Color(0xFF9BE0C1), style = MaterialTheme.typography.labelSmall,
+                                textAlign = if (isEnglish) TextAlign.End else TextAlign.Start)
+                            Text(if (isEnglish) "A small detail can help EMA make future conversations, plans, and suggestions feel more personal." else "همین نکته کوچک می‌تواند به ایما کمک کند در گفت‌وگوها، برنامه‌ریزی‌ها و پیشنهادهای بعدی، تو را بهتر در نظر بگیرد.",
+                                color = muted, style = MaterialTheme.typography.bodySmall, lineHeight = 20.sp,
+                                textAlign = if (isEnglish) TextAlign.Start else TextAlign.End)
+                        }
+                    }
+                }
                 Spacer(Modifier.height(24.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
                     repeat(2) { index -> Box(Modifier.padding(horizontal = 4.dp).size(if (page == index) 9.dp else 7.dp)
