@@ -233,7 +233,7 @@ fun EmaPlusUnifiedHub(isEnglish:Boolean,onClose:()->Unit,onWallet:()->Unit,acces
                                 Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                                     Text(if(isEnglish) domain.en else domain.fa,color=Color.White,fontSize=14.sp,fontWeight=FontWeight.Bold)
                                     Text(if(isEnglish) domain.hintEn else domain.hintFa,color=Color(0xFFB4C4D3),fontSize=10.sp,maxLines=2)
-                                    Text(domain.tools.size.toString()+" "+if(isEnglish) "tools" else "ابزار",
+                                    Text(domain.tools.size.toString()+" "+(if(isEnglish) "tools" else "ابزار"),
                                         color=accent,fontSize=10.sp,fontWeight=FontWeight.Bold)
                                 }
                                 Icon(Icons.Default.ChevronLeft,null,tint=accent,modifier=Modifier.size(24.dp))
