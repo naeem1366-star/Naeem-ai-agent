@@ -6,6 +6,8 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.media.AudioAttributes
 import android.media.AudioManager
+import android.media.AudioDeviceInfo
+import android.os.Build
 import android.media.audiofx.AcousticEchoCanceler
 import android.media.audiofx.NoiseSuppressor
 import android.media.AudioFormat
@@ -80,6 +82,8 @@ private class GeminiLiveClient(private val context: Context) {
     @Volatile private var audioManager: AudioManager? = null
     @Volatile private var previousAudioMode: Int? = null
     @Volatile private var previousSpeakerphoneState: Boolean? = null
+    @Volatile private var previousCommunicationDevice: AudioDeviceInfo? = null
+    @Volatile private var forcedSpeakerDevice: AudioDeviceInfo? = null
     @Volatile private var recording = false
     @Volatile private var playbackRunning = false
     private val audioQueue = ArrayBlockingQueue<ByteArray>(64)
@@ -393,6 +397,20 @@ private class GeminiLiveClient(private val context: Context) {
             if (previousAudioMode == null) previousAudioMode = manager.mode
             if (previousSpeakerphoneState == null) previousSpeakerphoneState = manager.isSpeakerphoneOn
             manager.mode = AudioManager.MODE_IN_COMMUNICATION
+            // Explicitly route live conversation audio to the phone loudspeaker.
+            // On Android 12+ this is the preferred communication-routing API;
+            // the legacy speakerphone flag remains as a compatibility fallback.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                if (previousCommunicationDevice == null) {
+                    previousCommunicationDevice = manager.communicationDevice
+                }
+                val speaker = manager.availableCommunicationDevices
+                    .firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
+                if (speaker != null) {
+                    forcedSpeakerDevice = speaker
+                    manager.setCommunicationDevice(speaker)
+                }
+            }
             manager.isSpeakerphoneOn = true
         }
         val minBuffer = AudioRecord.getMinBufferSize(16000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
@@ -453,6 +471,16 @@ private class GeminiLiveClient(private val context: Context) {
             return
         }
         outputTrack.setVolume(1.0f)
+        // Pin this PCM track to the built-in speaker as an additional safeguard
+        // on devices that keep VOICE_COMMUNICATION AudioTrack on the earpiece.
+        runCatching {
+            val speaker = forcedSpeakerDevice ?: if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                (context.getSystemService(Context.AUDIO_SERVICE) as AudioManager)
+                    .getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+                    .firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
+            } else null
+            if (speaker != null) outputTrack.setPreferredDevice(speaker)
+        }
         outputTrack.play()
         player = outputTrack
         audioQueue.clear()
@@ -550,11 +578,17 @@ private class GeminiLiveClient(private val context: Context) {
         noiseSuppressor = null
         runCatching {
             val manager = audioManager
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                manager?.clearCommunicationDevice()
+                previousCommunicationDevice?.let { manager?.setCommunicationDevice(it) }
+            }
             previousAudioMode?.let { manager?.mode = it }
             previousSpeakerphoneState?.let { manager?.isSpeakerphoneOn = it }
         }
         previousAudioMode = null
         previousSpeakerphoneState = null
+        previousCommunicationDevice = null
+        forcedSpeakerDevice = null
         audioManager = null
         runCatching { player?.pause() }
         runCatching { player?.flush() }
