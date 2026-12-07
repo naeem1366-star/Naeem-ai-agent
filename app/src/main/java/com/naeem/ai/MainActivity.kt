@@ -561,10 +561,10 @@ private fun AppIntegrationIntro(isEnglish: Boolean = false, onEnter: () -> Unit)
                 Spacer(Modifier.height(16.dp))
                 Text(if (page == 0) {
                     if (isEnglish) "With your permission, EMA saves lasting interests and preferences from your conversations in your personal Digital DNA, helping it understand and support you better over time. DNA information is stored on your phone, and access is protected by your fingerprint or secure screen lock. The microphone is active only when you tap to record; there is no background listening."
-                    else "با اجازه تو، ایما علایق و ترجیح‌های ماندگارت را در بخش شناخت دیجیتال ثبت می‌کند تا به‌مرور تو را بهتر بشناسد. این اطلاعات روی گوشی خودت می‌مانند و با اثر انگشت یا قفل امن گوشی محافظت می‌شوند. میکروفون فقط هنگام ضبطی که خودت شروع می‌کنی فعال است؛ شنود پس‌زمینه نداریم."
+                    else "با صحبت‌های روزمره‌ات، ایما علایق، عادت‌ها و خواسته‌هایت را بهتر می‌شناسد؛ مثلاً اگر بگویی «من قهوه دوست دارم»، می‌تواند این علاقه را در دی‌اِن‌اِی تو ثبت کند. میکروفون فقط هنگام ضبطی که خودت شروع می‌کنی فعال است؛ شنود پس‌زمینه نداریم."
                 } else {
                     if (isEnglish) "A single conversation can become useful information across EMA: meals in Health, workouts in Sports, plans in Travel, and lasting likes, interests, and working preferences in your private Digital DNA. You stay in control: important actions require your confirmation, and you can review or delete saved DNA insights. As EMA learns from what you explicitly share, it can understand you better day by day. The microphone is active only during a recording you start; there is no background listening."
-                    else "یک گفت‌وگو می‌تواند اطلاعات کاربردی بخش‌های مختلف ایما را کامل کند: وعده غذایی در سلامت، تمرین در ورزش، برنامه سفر در سفر و علایق و ترجیح‌های ماندگار در «شناخت دیجیتال من». کنترل اطلاعات دست خودت است؛ می‌توانی آن‌ها را ببینی یا حذف کنی. ایما با چیزهایی که آگاهانه در میان می‌گذاری، بهتر تو را می‌شناسد. میکروفون فقط هنگام ضبطی که خودت شروع می‌کنی فعال است؛ شنود پس‌زمینه نداریم."
+                    else "اطلاعاتی که در گفت‌وگوهایت می‌گویی، می‌توانند به بخش‌های سلامت، اهداف، سفر و بخش‌های دیگر ایما وصل شوند. با شناخت بهتر تو، ایما می‌تواند طبق اجازه‌ها و تنظیماتت برنامه ورزشی، پیگیری کالری و برنامه‌ریزی کارهای روزمره را انجام دهد. اقدامات مهم با تأیید تو انجام می‌شوند و می‌توانی اطلاعات ثبت‌شده را ببینی یا حذف کنی."
                 }, color = muted, style = MaterialTheme.typography.bodyLarge, lineHeight = 29.sp,
                     textAlign = if (isEnglish) TextAlign.Start else TextAlign.End)
                 Spacer(Modifier.height(24.dp))
@@ -1863,7 +1863,10 @@ fun NaeemApp(
                             )
                         }
                         if (imageMode) {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                                TextButton(onClick = { if (!busy) { imageMode = false; selectedImage = null; selectedImageBase64 = null } }, enabled = !busy, contentPadding = PaddingValues(horizontal = 6.dp)) {
+                                    Text("×", color = Color(0xFFFF9B9B), style = MaterialTheme.typography.titleMedium)
+                                }
                                 TextButton(onClick = {
                                     gisooInitialCategory = "image"
                                     showGisooStudio = true
@@ -2502,14 +2505,6 @@ fun NaeemApp(
                                     Text(if (msg.fromUser) "شما" else "ایما", color = Gold, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                                     Spacer(Modifier.height(5.dp))
                                     Text(msg.text, color = Color(0xFFE7ECF2), style = MaterialTheme.typography.bodyLarge)
-                                    if (!msg.fromUser && !msg.provider.isNullOrBlank()) {
-                                        Text(
-                                            "موتور پاسخ: ${msg.provider}",
-                                            color = Color(0xFF9EBBE5),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            modifier = Modifier.padding(top = 7.dp)
-                                        )
-                                    }
                                     if (msg.fromUser && msg.dnaSaved) {
                                         var showDnaBadge by remember(msg.text) { mutableStateOf(true) }
                                         val dnaBadgeAlpha by animateFloatAsState(
@@ -2522,15 +2517,13 @@ fun NaeemApp(
                                             showDnaBadge = false
                                         }
                                         if (dnaBadgeAlpha > 0.01f) {
-                                            Row(
-                                                Modifier.fillMaxWidth().padding(top = 7.dp).graphicsLayer { alpha = dnaBadgeAlpha },
-                                                horizontalArrangement = Arrangement.End,
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                Text("در شناخت دیجیتال من ثبت شد", color = Color(0xFF9BE0C1), style = MaterialTheme.typography.labelSmall)
-                                                Spacer(Modifier.width(6.dp))
-                                                DnaGlyph(Modifier.size(19.dp), Color(0xFF9BE0C1))
-                                            }
+                                            Text(
+                                                "در دی‌اِن‌اِی تو ثبت شد",
+                                                color = Color(0xFF9BE0C1),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                modifier = Modifier.fillMaxWidth().padding(top = 5.dp).graphicsLayer { alpha = dnaBadgeAlpha },
+                                                textAlign = TextAlign.End
+                                            )
                                         }
                                     }
                                     msg.image?.let { image ->
