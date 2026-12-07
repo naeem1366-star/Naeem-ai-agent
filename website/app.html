@@ -37,7 +37,7 @@
 <div class="sidefoot"><div class="userline"><div class="avatar" id="avatar">E</div><div><b id="userLabel">مهمان ایما</b><div id="authLabel">حساب وارد نشده</div></div></div><div>EMA PLATFORM · WEB BETA</div></div>
 </aside>
 <main class="main">
-<header class="top"><div><h1 id="pageTitle">فضای هوشمند تو</h1><p id="pageSub">یک نقطهٔ شروع برای تمام بخش‌های زندگی</p></div><div class="topright"><span class="pill" id="connection">● حالت محلی</span><button class="btn small" id="authBtn">ورود / ثبت‌نام</button></div></header>
+<header class="top"><div><h1 id="pageTitle">فضای هوشمند تو</h1><p id="pageSub">یک نقطهٔ شروع برای تمام بخش‌های زندگی</p></div><div class="topright"><span class="pill" id="connection">● حالت محلی</span><button class="btn secondary small" id="installBtn" style="display:none" onclick="installEMA()">نصب اپ وب</button><button class="btn small" id="authBtn">ورود / ثبت‌نام</button></div></header>
 <section class="view active" id="view-home">
 <div class="heroapp"><div><span class="tag">YOUR LIFE · ONE INTELLIGENCE</span><h2>زندگی‌ات را به ایما بسپار؛<br>با کنترل کامل خودت.</h2><p>گفت‌وگو، حافظه، سلامت، امور مالی، جست‌وجو و ابزارهای خلاقانه در یک فضای یکپارچه. ایما اطلاعاتت را فقط با اجازهٔ تو به خاطر می‌سپارد.</p><div style="display:flex;gap:9px;flex-wrap:wrap"><button class="btn" onclick="go('chat')">شروع گفت‌وگو با ایما ✦</button><button class="btn secondary" onclick="go('settings')">راه‌اندازی اتصال هوش مصنوعی</button></div></div><div class="orb" aria-label="EMA AI"></div></div>
 <div class="grid stats"><div class="card stat"><label>یادداشت‌های حافظه</label><strong id="statMemory">۰</strong><small>ذخیره‌شده روی این دستگاه</small></div><div class="card stat"><label>تراکنش‌های مالی</label><strong id="statFinance">۰</strong><small>ثبت‌شده در دفتر مالی</small></div><div class="card stat"><label>روزهای ثبت سلامت</label><strong id="statHealth">۰</strong><small>دفتر سلامت تو</small></div><div class="card stat"><label>تصاویر آلبوم</label><strong id="statAlbum">۰</strong><small>آثار ذخیره‌شده</small></div></div>
@@ -69,7 +69,7 @@
 const SUPABASE_URL="https://ifloyzpvgjgmneqgcggu.supabase.co";
 const SUPABASE_KEY="sb_publishable_Vq7VJtBwR8azcEKsIOmc-Q_aqO-fzSh";
 const sb=window.supabase?.createClient(SUPABASE_URL,SUPABASE_KEY);
-const $=id=>document.getElementById(id);
+const $=id=>document.getElementById(id);\nlet deferredInstallPrompt=null;window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredInstallPrompt=e;if($("installBtn"))$("installBtn").style.display="inline-flex"});async function installEMA(){if(!deferredInstallPrompt){toast("از منوی مرورگر گزینهٔ Add to Home Screen یا نصب برنامه را انتخاب کن.");return}deferredInstallPrompt.prompt();await deferredInstallPrompt.userChoice;deferredInstallPrompt=null;$("installBtn").style.display="none"}
 const read=(k,d=[])=>{try{return JSON.parse(localStorage.getItem("ema_"+k))??d}catch{return d}};
 const write=(k,v)=>localStorage.setItem("ema_"+k,JSON.stringify(v));
 let messages=read("messages",[]),finance=read("finance"),health=read("health"),memories=read("memories"),album=read("album"),math={a:7,b:5},chatId=crypto.randomUUID(),attachedImage=null;
