@@ -104,42 +104,6 @@ import kotlinx.coroutines.CompletableDeferred
 import com.naeem.ai.core.assistant.*
 import java.io.File
 
-internal fun pinEmaModuleShortcut(context: Context, moduleTitle: String, shortcutLabel: String) {
-    if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.O) {
-        android.widget.Toast.makeText(context, "میانبر صفحه اصلی در این نسخه اندروید پشتیبانی نمی‌شود.", android.widget.Toast.LENGTH_LONG).show()
-        return
-    }
-    val manager = context.getSystemService(android.content.pm.ShortcutManager::class.java)
-    if (manager == null || !manager.isRequestPinShortcutSupported) {
-        android.widget.Toast.makeText(context, "لانچر گوشی اجازه افزودن میانبر را نمی‌دهد.", android.widget.Toast.LENGTH_LONG).show()
-        return
-    }
-    val safeId = moduleTitle.lowercase().map { if (it.isLetterOrDigit()) it else '_' }.joinToString("").take(35)
-    val launch = Intent(context, MainActivity::class.java).apply {
-        action = "com.naeem.ai.OPEN_EMA_MODULE"
-        putExtra("ema_shortcut_module", moduleTitle)
-        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-    }
-    val shortcut = android.content.pm.ShortcutInfo.Builder(context, "ema_module_$safeId")
-        .setShortLabel(shortcutLabel.take(25))
-        .setLongLabel("EMA · $shortcutLabel")
-        .setIcon(android.graphics.drawable.Icon.createWithResource(context, R.mipmap.ic_launcher_round))
-        .setIntent(launch)
-        .build()
-    runCatching { manager.requestPinShortcut(shortcut, null) }
-        .onSuccess { accepted ->
-            val message = if (accepted) {
-                "درخواست میانبر ارسال شد؛ در پنجره گوشی «افزودن به صفحه اصلی» را تأیید کن."
-            } else {
-                "لانچر گوشی درخواست ساخت میانبر را نپذیرفت."
-            }
-            android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
-        }
-        .onFailure {
-            android.widget.Toast.makeText(context, "افزودن میانبر ناموفق بود: ${it.message ?: "خطا"}", android.widget.Toast.LENGTH_LONG).show()
-        }
-}
-
 @Composable
 private fun GeminiStyleBackdrop(content: @Composable () -> Unit) {
     SupraGlassBackdrop { content() }
@@ -171,24 +135,6 @@ private fun ModuleScreenBackdrop(
         "social", "music", "podcast" -> R.drawable.bg_art
         else -> R.drawable.bg_abstract
     }
-    val context = LocalContext.current
-    val shortcutTarget = when (module.lowercase()) {
-        "markets" -> "نبض بازار"
-        "health" -> "سلامت و تغذیه"
-        "finance" -> "دفتر مالی"
-        "travel" -> "سفر و هم‌سفرها"
-        "trail" -> "Naeem Trail"
-        "sports" -> "باشگاه ورزش"
-        "discover", "news" -> "اخبار مهم"
-        "journal" -> "روزنگار من"
-        "wrapped" -> "روایت هفته و ماه"
-        "music" -> "موسیقی"
-        "podcast" -> "پادکست"
-        "games" -> "بازی‌ها"
-        "social" -> "شبکه اجتماعی ایما"
-        "hub" -> "مرکز ابزارها"
-        else -> module
-    }
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(palette))) {
         Image(painter = painterResource(backdropRes), contentDescription = null,
             modifier = Modifier.fillMaxSize().graphicsLayer { alpha = 0.34f }.blur(8.dp),
@@ -212,23 +158,6 @@ private fun ModuleScreenBackdrop(
             drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.055f), Color.Transparent), second, size.maxDimension * 0.58f), size.maxDimension * 0.58f, second)
         }
         content()
-        Surface(
-            modifier = Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 12.dp)
-                .clickable { pinEmaModuleShortcut(context, shortcutTarget, shortcutTarget) },
-            shape = RoundedCornerShape(18.dp),
-            color = Color(0xCC17283D),
-            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x557EA9D8)),
-            shadowElevation = 5.dp
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Icon(Icons.Default.Add, contentDescription = null, tint = Color(0xFFD7E8FF), modifier = Modifier.size(17.dp))
-                Text("افزودن میانبر", color = Color(0xFFEAF2FF), style = MaterialTheme.typography.labelMedium)
-            }
-        }
     }
 }
 
@@ -273,17 +202,8 @@ data class ChatMessage(val text: String, val fromUser: Boolean, val image: andro
 
 class MainActivity : FragmentActivity() {
     private val introCompleted = mutableStateOf(false)
-    private val shortcutModule = mutableStateOf<String?>(null)
-
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        setIntent(intent)
-        shortcutModule.value = intent.getStringExtra("ema_shortcut_module")
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        shortcutModule.value = intent.getStringExtra("ema_shortcut_module")
         window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
 
         DailyPulseReminder.ensureChannel(this)
@@ -406,7 +326,6 @@ class MainActivity : FragmentActivity() {
                     } else {
                         NaeemApp(
                             store,
-                            requestedModule = shortcutModule.value,
                             onExternalActivityStarted = {},
                             onExternalActivityReturned = {},
                             userEmail = authSession.value?.email.orEmpty(),
@@ -532,115 +451,121 @@ private fun AppIntegrationIntro(isEnglish: Boolean = false, onEnter: () -> Unit)
     val muted = Color(0xFFB9C5D5)
     Box(Modifier.fillMaxSize().background(Color.Transparent)) {
         Image(painter = painterResource(R.drawable.bg_mountain), contentDescription = null,
-            modifier = Modifier.fillMaxSize().graphicsLayer { alpha = 0.58f }.blur(5.dp), contentScale = ContentScale.Crop)
-        Box(Modifier.fillMaxSize().background(Color(0x77050B16)))
+            modifier = Modifier.fillMaxSize().graphicsLayer { alpha = 0.48f }.blur(6.dp), contentScale = ContentScale.Crop)
+        Box(Modifier.fillMaxSize().background(Color(0x99050B16)))
         if (page == -1) {
             Column(Modifier.align(Alignment.Center).fillMaxWidth().padding(horizontal = 24.dp).offset(y = (-8).dp),
                 horizontalAlignment = Alignment.CenterHorizontally) {
                 Image(painter = painterResource(R.drawable.ic_brain_mark), contentDescription = "EMA",
-                    modifier = Modifier.fillMaxWidth(0.86f).height(190.dp), contentScale = ContentScale.Fit)
-                Spacer(Modifier.height(24.dp))
+                    modifier = Modifier.fillMaxWidth(0.82f).height(176.dp), contentScale = ContentScale.Fit)
+                Spacer(Modifier.height(22.dp))
                 Text(if (isEnglish) "Live your life; EMA has your back." else "تو زندگی کن؛ ایما حواسش هست.",
                     color = Color.White, style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 2)
             }
             Surface(onClick = { page = 0 }, modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
-                .padding(horizontal = 34.dp, vertical = 28.dp).fillMaxWidth().height(54.dp),
+                .padding(horizontal = 28.dp, vertical = 22.dp).fillMaxWidth().height(54.dp),
                 shape = RoundedCornerShape(18.dp), color = Color(0x773A5676), contentColor = Color.White,
                 border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x889DBDE5))) {
                 Box(contentAlignment = Alignment.Center) { Text(appText("شروع", isEnglish), color = Color.White, fontWeight = FontWeight.SemiBold) }
             }
         } else {
-            Column(Modifier.fillMaxSize().navigationBarsPadding().verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 26.dp), horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center) {
-                Image(painter = painterResource(R.drawable.ic_brain_mark), contentDescription = "EMA", modifier = Modifier.size(74.dp))
-                Spacer(Modifier.height(18.dp))
-                Text(appText(if (page == 0) "دی‌اِن‌اِی تو؛ شناختی که با گفت‌وگو کامل‌تر می‌شود" else "فضاها و ابزارهای ایما", isEnglish),
-                    color = silver, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                Spacer(Modifier.height(16.dp))
-                Text(if (page == 0) {
-                    if (isEnglish) "EMA gets to know you through the things you naturally share in conversation. With your permission, it can remember meaningful interests, preferences, habits, skills, and goals in your personal Digital DNA, so you do not have to explain the same things again and again. For example, simply saying “I enjoy coffee” can help EMA remember that preference. Over time, this understanding can make its answers and suggestions more relevant and can connect with other spaces in EMA, such as Health, Goals, and Travel. You stay in control: you can review, correct, or delete saved information. The microphone is active only when you start a voice feature; EMA does not listen in the background."
-                    else "ایما با چیزهایی که در گفت‌وگوهای طبیعی‌ات با او در میان می‌گذاری، کم‌کم تو را بهتر می‌شناسد. با اجازه تو، علاقه‌ها، سلیقه‌ها، عادت‌ها، مهارت‌ها و هدف‌های مهمت در دی‌اِن‌اِی شخصی‌ات ثبت می‌شوند تا لازم نباشد هر بار خودت را از اول توضیح بدهی. مثلاً کافی است بگویی «از قهوه خوشم میاد»؛ ایما می‌تواند این علاقه را به خاطر بسپارد. با گذشت زمان، این شناخت به پاسخ‌ها و پیشنهادهای دقیق‌تر کمک می‌کند و می‌تواند به فضاهای دیگر ایما مثل سلامت، هدف‌ها و سفر وصل شود. کنترل اطلاعات دست خودت است؛ هر زمان بخواهی می‌توانی موارد ثبت‌شده را ببینی، اصلاح یا حذف کنی. میکروفون فقط هنگام استفاده از قابلیت صوتی که خودت شروع می‌کنی فعال است و ایما در پس‌زمینه به حرف‌هایت گوش نمی‌دهد."
-                } else {
-                    if (isEnglish) "A single conversation can become useful information across EMA: meals in Health, workouts in Sports, plans in Travel, and lasting likes, interests, and working preferences in your private Digital DNA. You stay in control: important actions require your confirmation, and you can review or delete saved DNA insights. As EMA learns from what you explicitly share, it can understand you better day by day. The microphone is active only during a recording you start; there is no background listening."
-                    else "اطلاعاتی که در گفت‌وگوهایت می‌گویی، می‌توانند به بخش‌های سلامت، اهداف، سفر و بخش‌های دیگر ایما وصل شوند. با شناخت بهتر تو، ایما می‌تواند طبق اجازه‌ها و تنظیماتت برنامه ورزشی، پیگیری کالری و برنامه‌ریزی کارهای روزمره را انجام دهد. اقدامات مهم با تأیید تو انجام می‌شوند و می‌توانی اطلاعات ثبت‌شده را ببینی یا حذف کنی."
-                }, color = muted, style = MaterialTheme.typography.bodyLarge, lineHeight = 29.sp,
-                    textAlign = if (isEnglish) TextAlign.Start else TextAlign.End)
-                if (page == 0) {
-                    Spacer(Modifier.height(18.dp))
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(20.dp),
-                        color = Color(0x55304760),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x668EB5D8))
-                    ) {
-                        Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                DnaGlyph(Modifier.size(27.dp), Color(0xFF8FE0BD))
-                                Text(if (isEnglish) "A simple example" else "یک نمونه ساده", color = Color.White, fontWeight = FontWeight.SemiBold)
+            Column(Modifier.fillMaxSize().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 14.dp),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceBetween) {
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                    Image(painter = painterResource(R.drawable.ic_brain_mark), contentDescription = "EMA", modifier = Modifier.size(58.dp))
+                    Text(appText(if (page == 0) "DNA شخصی تو" else "ابزارهای ایما", isEnglish),
+                        color = silver, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                    Text(
+                        if (page == 0) {
+                            if (isEnglish) "EMA can remember useful interests and goals that you choose to share. You can review, edit or delete them anytime. No background listening."
+                            else "ایما با اجازه تو، علایق و هدف‌های مهمی را که در گفت‌وگو می‌گویی به خاطر می‌سپارد؛ تا لازم نباشد هر بار از اول توضیح بدهی. اطلاعات همیشه قابل دیدن، اصلاح و حذف‌اند. ایما در پس‌زمینه به صدایت گوش نمی‌دهد."
+                        } else {
+                            if (isEnglish) "Choose a space for everyday help, creative work, research or natural voice conversations."
+                            else "از یکجا به گفت‌وگو، تحلیل، ساخت محتوا و مدیریت کارهای روزمره دسترسی داری."
+                        },
+                        color = muted, style = MaterialTheme.typography.bodyMedium, lineHeight = 23.sp, textAlign = TextAlign.Center)
+                    if (page == 0) {
+                        Surface(Modifier.fillMaxWidth().padding(top = 5.dp), shape = RoundedCornerShape(22.dp),
+                            color = Color(0x66304760), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x668EB5D8))) {
+                            Column(Modifier.fillMaxWidth().padding(vertical = 18.dp, horizontal = 16.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                                Icon(Icons.Default.Fingerprint, contentDescription = null, tint = Color(0xFF9BE0C1), modifier = Modifier.size(48.dp))
+                                Text(if (isEnglish) "“I enjoy coffee”" else "«از قهوه خوشم میاد»", color = Color.White,
+                                    fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium)
+                                Surface(color = Color(0x443D9B78), shape = RoundedCornerShape(30.dp)) {
+                                    Text(if (isEnglish) "✓ Saved to your DNA" else "✓ با اجازه تو در DNA ثبت شد",
+                                        color = Color(0xFF9BE0C1), style = MaterialTheme.typography.labelMedium,
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp))
+                                }
                             }
-                            Surface(
-                                modifier = Modifier.fillMaxWidth(0.92f).align(Alignment.End),
-                                shape = RoundedCornerShape(16.dp, 16.dp, 5.dp, 16.dp),
-                                color = Color(0x553D86C8)
-                            ) {
-                                Text(if (isEnglish) "I enjoy coffee" else "از قهوه خوشم میاد",
-                                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp),
-                                    color = Color(0xFFF0F5FC), style = MaterialTheme.typography.bodyMedium,
-                                    textAlign = if (isEnglish) TextAlign.Start else TextAlign.End)
+                        }
+                    } else {
+                        Column(Modifier.fillMaxWidth().padding(top = 3.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                                IntroFeatureCard(Icons.Default.Psychology, if (isEnglish) "Smart tools" else "هوشمندی و تحلیل",
+                                    if (isEnglish) "Research and planning" else "جست‌وجو و تصمیم‌سازی", Modifier.weight(1f))
+                                IntroFeatureCard(Icons.Default.Palette, if (isEnglish) "Create" else "خلق محتوا",
+                                    if (isEnglish) "Images, video, music" else "تصویر، ویدئو و موسیقی", Modifier.weight(1f))
                             }
-                            Text(if (isEnglish) "✓ Saved to your Digital DNA" else "✓ در دی‌اِن‌اِی تو ثبت شد",
-                                modifier = Modifier.fillMaxWidth().padding(end = 4.dp),
-                                color = Color(0xFF9BE0C1), style = MaterialTheme.typography.labelSmall,
-                                textAlign = if (isEnglish) TextAlign.End else TextAlign.Start)
-                            Text(if (isEnglish) "A small detail can help EMA make future conversations, plans, and suggestions feel more personal." else "همین نکته کوچک می‌تواند به ایما کمک کند در گفت‌وگوها، برنامه‌ریزی‌ها و پیشنهادهای بعدی، تو را بهتر در نظر بگیرد.",
-                                color = muted, style = MaterialTheme.typography.bodySmall, lineHeight = 20.sp,
-                                textAlign = if (isEnglish) TextAlign.Start else TextAlign.End)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                                IntroFeatureCard(Icons.Default.GraphicEq, if (isEnglish) "Live voice" else "گفت‌وگوی صوتی",
+                                    if (isEnglish) "Talk naturally" else "مکالمه زنده و گفتار", Modifier.weight(1f))
+                                IntroFeatureCard(Icons.Default.Favorite, if (isEnglish) "Your spaces" else "زندگی و کارها",
+                                    if (isEnglish) "Health, travel, goals" else "سلامت، سفر و برنامه‌ها", Modifier.weight(1f))
+                            }
                         }
                     }
                 }
-                Spacer(Modifier.height(24.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                    repeat(2) { index -> Box(Modifier.padding(horizontal = 4.dp).size(if (page == index) 9.dp else 7.dp)
-                        .background(if (page == index) Color(0xFFDCE8FA) else Color(0x667D97BA), CircleShape)) }
-                }
-                Spacer(Modifier.height(18.dp))
-                if (page == 0) Button(onClick = { page = 1 }, modifier = Modifier.fillMaxWidth().height(54.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDCE8FA), contentColor = Color(0xFF101A2A)),
-                    shape = RoundedCornerShape(17.dp)) { Text(appText("ادامه", isEnglish), fontWeight = FontWeight.Bold) }
-                else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedButton(onClick = { page = 0 }, modifier = Modifier.weight(1f).height(54.dp), shape = RoundedCornerShape(17.dp)) {
-                        Text(appText("قبلی", isEnglish), color = silver)
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                        repeat(2) { index -> Box(Modifier.padding(horizontal = 4.dp).size(if (page == index) 9.dp else 7.dp)
+                            .background(if (page == index) Color(0xFFDCE8FA) else Color(0x667D97BA), CircleShape)) }
                     }
-                    Button(onClick = onEnter, modifier = Modifier.weight(1f).height(54.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDCE8FA), contentColor = Color(0xFF101A2A)),
-                        shape = RoundedCornerShape(17.dp)) { Text(appText("ورود به ایما", isEnglish), fontWeight = FontWeight.Bold) }
-                }
-                Spacer(Modifier.height(6.dp))
-                val context = LocalContext.current
-                TextButton(
-                    onClick = {
-                        context.getSharedPreferences("naeem_app_state", Context.MODE_PRIVATE)
-                            .edit()
-                            .putBoolean("blind_accessibility_mode", true)
-                            .putBoolean("blind_accessibility_setup_pending", true)
-                            .apply()
+                    Spacer(Modifier.height(12.dp))
+                    if (page == 0) {
+                        Button(onClick = { page = 1 }, modifier = Modifier.fillMaxWidth().height(52.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDCE8FA), contentColor = Color(0xFF101A2A)),
+                            shape = RoundedCornerShape(17.dp)) { Text(appText("ادامه", isEnglish), fontWeight = FontWeight.Bold) }
+                    } else {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            OutlinedButton(onClick = { page = 0 }, modifier = Modifier.weight(1f).height(52.dp), shape = RoundedCornerShape(17.dp)) {
+                                Text(appText("قبلی", isEnglish), color = silver)
+                            }
+                            Button(onClick = onEnter, modifier = Modifier.weight(1f).height(52.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDCE8FA), contentColor = Color(0xFF101A2A)),
+                                shape = RoundedCornerShape(17.dp)) { Text(appText("ورود به ایما", isEnglish), fontWeight = FontWeight.Bold) }
+                        }
+                    }
+                    val context = LocalContext.current
+                    TextButton(onClick = {
+                        context.getSharedPreferences("naeem_app_state", Context.MODE_PRIVATE).edit()
+                            .putBoolean("blind_accessibility_mode", true).putBoolean("blind_accessibility_setup_pending", true).apply()
                         onEnter()
-                    },
-                    modifier = Modifier.heightIn(min = 48.dp)
-                ) {
-                    Text(
-                        if (isEnglish) "I am blind" else "من نابینا هستم",
-                        color = Color(0xFF9EACC0),
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Normal
-                    )
+                    }, modifier = Modifier.heightIn(min = 36.dp)) {
+                        Text(if (isEnglish) "I am blind" else "من نابینا هستم", color = Color(0xFF9EACC0), style = MaterialTheme.typography.labelSmall)
+                    }
                 }
             }
         }
     }
 }
+
+@Composable
+private fun IntroFeatureCard(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, subtitle: String, modifier: Modifier = Modifier) {
+    Surface(modifier = modifier.height(94.dp), color = Color(0x66304760), shape = RoundedCornerShape(17.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x446F9FC4))) {
+        Column(Modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(icon, contentDescription = null, tint = Color(0xFF9BE0C1), modifier = Modifier.size(25.dp))
+            Spacer(Modifier.height(5.dp))
+            Text(title, color = Color.White, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelLarge,
+                textAlign = TextAlign.Center, maxLines = 1)
+            Text(subtitle, color = Color(0xFFB9C5D5), style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center, maxLines = 1)
+        }
+    }
+}
+
 private val Ink = SupraGlass.Night
 private val Panel = Color(0xFF14263B)
 private val Gold = SupraGlass.Ice
@@ -792,7 +717,6 @@ private fun appText(value: String, english: Boolean): String {
 @Composable
 fun NaeemApp(
     store: SecureConfigStore,
-    requestedModule: String? = null,
     onExternalActivityStarted: () -> Unit,
     onExternalActivityReturned: () -> Unit,
     onSignOut: () -> Unit = {},
@@ -1025,42 +949,6 @@ fun NaeemApp(
     var showPlanner by remember { mutableStateOf(false) }
     var showThinkRoom by remember { mutableStateOf(false) }
     var showFutureGateway by remember { mutableStateOf(false) }
-    LaunchedEffect(requestedModule) {
-        when (requestedModule) {
-            "سفر و هم‌سفرها" -> showTravel = true
-            "Naeem Trail" -> showTrail = true
-            "باشگاه ورزش" -> showSports = true
-            "نبض بازار" -> showMarkets = true
-            "اتاق فکر" -> showThinkRoom = true
-            "به آینده وارد شو" -> showFutureGateway = true
-            "اخبار مهم" -> showNews = true
-            "یادآور دارو" -> showMedication = true
-            "نوت‌بوک" -> showPlanner = true
-            "دفتر مالی" -> { showFinance = true; ledgerEntries = ledgerStore.entries() }
-            "روایت هفته و ماه" -> showWrapped = true
-            "روزنگار من" -> showJournal = true
-            "سلامت و تغذیه" -> showHealth = true
-            "حافظه هوشمند" -> { showMemory = true; memories = dataStore.memories() }
-            "DNA من" -> requestDnaAccess()
-            "نبض روزانه" -> showDailyPulse = true
-            "آلبوم تصاویر" -> { showAlbum = true; albumImages = dataStore.images() }
-            "بازی‌ها" -> showGames = true
-            "سینما" -> showDiscover = true
-            "پادکست" -> showPodcast = true
-            "تحلیل عکس", "Real Price" -> showProductLens = true
-            "استودیو ایما" -> showVideoCreator = true
-            "ساخت ویدیو رایگان مبتدی" -> showBeginnerVideo = true
-            "ساخت ویدیوی پیشرفته" -> showProfessionalVideo = true
-            "موسیقی" -> { showMusic = true; musicCreationStart = false }
-            "ساخت موسیقی با هوش مصنوعی" -> { showMusic = true; musicCreationStart = true }
-            "تحلیل اینستاگرام" -> showSocialAnalytics = true
-            "تنظیمات" -> showSettings = true
-            "اتصال به کامپیوتر" -> showPcControl = true
-            "کیف پول و اشتراک" -> showWallet = true
-            "شبکه اجتماعی ایما" -> showEmaSocial = true
-            "گفتگوی زنده" -> showLiveConversation = true
-        }
-    }
     var memoryDraft by remember { mutableStateOf("") }
     var searchMode by remember { mutableStateOf(false) }
     var speechPaused by remember { mutableStateOf(false) }
