@@ -843,6 +843,7 @@ fun NaeemApp(
         availableModels = emptyList()
     }
     val conversationStore = remember { ConversationStore(context) }
+    val cloudConversationClient = remember { EmaConversationSyncClient() }
     var activeConversationId by remember { mutableStateOf(conversationStore.activeId()) }
     var conversationReload by remember { mutableStateOf(0) }
     val messages = remember(activeConversationId, conversationReload) {
@@ -854,6 +855,8 @@ fun NaeemApp(
     var conversationSearch by remember { mutableStateOf("") }
     var showArchivedConversations by remember { mutableStateOf(false) }
     var conversationRefresh by remember { mutableStateOf(0) }
+    var cloudConversationSyncStatus by remember { mutableStateOf("") }
+    var cloudConversationSyncReady by remember { mutableStateOf(false) }
     var renameConversationId by remember { mutableStateOf<String?>(null) }
     var deleteConversationTarget by remember { mutableStateOf<StoredConversation?>(null) }
     var renameConversationDraft by remember { mutableStateOf("") }
@@ -867,6 +870,41 @@ fun NaeemApp(
     var cloudMemorySyncEnabled by remember { mutableStateOf(dataStore.memorySyncEnabled()) }
     var cloudMemoryStatus by remember { mutableStateOf("") }
     var cloudMemoryLoading by remember { mutableStateOf(false) }
+    LaunchedEffect(userEmail, chatAccessToken) {
+        if (userEmail.isNotBlank() && chatAccessToken.isNotBlank()) {
+            cloudConversationSyncReady = false
+            cloudConversationSyncStatus = "در حال همگام‌سازی گفت‌وگوها…"
+            runCatching {
+                val syncToken = chatAccessTokenProvider()
+                if (syncToken.isBlank()) throw IllegalStateException("برای همگام‌سازی وارد حساب شو.")
+                val cloudThreads = cloudConversationClient.list(BuildConfig.CHAT_GATEWAY_URL, syncToken)
+                val localThreads = conversationStore.list(includeArchived = true)
+                val localById = localThreads.associateBy { it.id }
+                val cloudById = cloudThreads.associateBy { it.id }
+                val merged = (localById.keys + cloudById.keys).mapNotNull { id ->
+                    val local = localById[id]
+                    val cloud = cloudById[id]
+                    when {
+                        local == null -> cloud
+                        cloud == null -> local
+                        local.messages == cloud.messages -> if (local.updatedAt >= cloud.updatedAt) local else cloud
+                        local.messages.size >= cloud.messages.size && cloud.messages.indices.all { local.messages[it] == cloud.messages[it] } -> local
+                        cloud.messages.size >= local.messages.size && local.messages.indices.all { cloud.messages[it] == local.messages[it] } -> cloud
+                        local.updatedAt >= cloud.updatedAt -> local
+                        else -> cloud
+                    }
+                }.sortedByDescending { it.updatedAt }
+                if (merged.isNotEmpty()) {
+                    conversationStore.replaceAll(merged, activeConversationId)
+                    activeConversationId = conversationStore.activeId()
+                    conversationReload++
+                    cloudConversationClient.save(BuildConfig.CHAT_GATEWAY_URL, syncToken, merged)
+                }
+            }.onSuccess { cloudConversationSyncStatus = "گفت‌وگوها با حساب ایما همگام هستند." }
+                .onFailure { cloudConversationSyncStatus = "همگام‌سازی گفت‌وگوها فعلاً انجام نشد؛ نسخه محلی حفظ شده است." }
+            cloudConversationSyncReady = true
+        }
+    }
     var albumImages by remember { mutableStateOf(dataStore.images()) }
     val ledgerStore = remember { LedgerStore(context) }
     var ledgerEntries by remember { mutableStateOf(ledgerStore.entries()) }
@@ -1676,8 +1714,20 @@ fun NaeemApp(
         }
     }
 
-    LaunchedEffect(activeConversationId, messages.size) {
+    LaunchedEffect(activeConversationId, messages.size, conversationRefresh, userEmail, chatAccessToken, cloudConversationSyncReady) {
         conversationStore.save(activeConversationId, messages)
+        if (cloudConversationSyncReady && userEmail.isNotBlank() && chatAccessToken.isNotBlank()) {
+            runCatching {
+                val syncToken = chatAccessTokenProvider()
+                if (syncToken.isBlank()) throw IllegalStateException("نشست حساب در دسترس نیست.")
+                cloudConversationClient.save(
+                    BuildConfig.CHAT_GATEWAY_URL,
+                    syncToken,
+                    conversationStore.list(includeArchived = true)
+                )
+            }.onSuccess { cloudConversationSyncStatus = "گفت‌وگوها با حساب ایما همگام هستند." }
+                .onFailure { cloudConversationSyncStatus = "ذخیره ابری گفت‌وگوها در انتظار اتصال است؛ نسخه گوشی محفوظ است." }
+        }
         if (messages.isNotEmpty()) listState.animateScrollToItem(messages.lastIndex)
     }
 
@@ -3403,6 +3453,9 @@ fun NaeemApp(
                 title = { Text(appText("گفت‌وگوهای من", isEnglish), color = Gold) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                        if (cloudConversationSyncStatus.isNotBlank()) {
+                            Text(cloudConversationSyncStatus, color = Muted, style = MaterialTheme.typography.labelSmall)
+                        }
                         OutlinedTextField(
                             value = conversationSearch,
                             onValueChange = { conversationSearch = it },
@@ -3480,6 +3533,14 @@ fun NaeemApp(
                 confirmButton = {
                     TextButton(onClick = {
                         conversationStore.delete(target.id)
+                        if (userEmail.isNotBlank() && chatAccessToken.isNotBlank()) {
+                            scope.launch {
+                                runCatching {
+                                    val syncToken = chatAccessTokenProvider()
+                                    if (syncToken.isNotBlank()) cloudConversationClient.delete(BuildConfig.CHAT_GATEWAY_URL, syncToken, target.id)
+                                }
+                            }
+                        }
                         if (target.id == activeConversationId) activeConversationId = conversationStore.activeId()
                         conversationRefresh++
                         deleteConversationTarget = null

@@ -57,7 +57,8 @@ class ConversationStore(context: Context) {
         val current = all[index]
         val firstUser = stored.firstOrNull { it.fromUser }?.text?.trim().orEmpty()
         val title = if (current.title == "گفت‌وگوی تازه" && firstUser.isNotBlank()) firstUser.take(38) else current.title
-        all[index] = current.copy(title = title, updatedAt = System.currentTimeMillis(), messages = stored)
+        val updatedAt = if (current.title == title && current.messages == stored) current.updatedAt else System.currentTimeMillis()
+        all[index] = current.copy(title = title, updatedAt = updatedAt, messages = stored)
         persist(all)
     }
 
