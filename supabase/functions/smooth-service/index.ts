@@ -589,7 +589,16 @@ Deno.serve(async (request: Request) => {
         message: "کلید Gemini روی سرور EMA تنظیم نشده است."
       } }, 503);
 
-      const model = Deno.env.get("GEMINI_LIVE_MODEL") || "gemini-3.8-live";
+      const liveBody = await jsonBody(request);
+      const allowedGeminiModels = new Set(["gemini-4-live", "gemini-3.8-live"]);
+      const requestedModel = String(liveBody?.model || "").trim();
+      const model = requestedModel || Deno.env.get("GEMINI_LIVE_MODEL") || "gemini-4-live";
+      if (!allowedGeminiModels.has(model)) {
+        return reply({ error: {
+          code: "GEMINI_LIVE_MODEL_NOT_ALLOWED",
+          message: "مدل زنده گوگل در فهرست مدل‌های مجاز EMA نیست."
+        } }, 400);
+      }
       const now = Date.now();
       // Ephemeral Live API tokens and their WebSocket sessions use the v1beta API.
       // Leave Live setup unlocked: the Android client sends model + audio config
@@ -871,11 +880,28 @@ Deno.serve(async (request: Request) => {
       clientSocket.onclose = () => closeBoth(1000, "EMA client disconnected");
       clientSocket.onerror = () => closeBoth(1011, "EMA client socket error");
 
-      upstream.on("message", (data: any) => {
+      upstream.on("message", (data: any, isBinary: boolean) => {
         if (clientSocket.readyState !== WebSocket.OPEN) return;
         try {
-          if (typeof data === "string") {
-            clientSocket.send(data);
+          if (!isBinary) {
+            // The ws package exposes text frames as Buffer/Uint8Array plus isBinary=false.
+            // Forward JSON events as WebSocket text frames; Android listens for text events.
+            if (typeof data === "string") {
+              clientSocket.send(data);
+            } else {
+              let bytes: Uint8Array | null = null;
+              if (data instanceof ArrayBuffer) bytes = new Uint8Array(data);
+              else if (ArrayBuffer.isView(data)) bytes = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+              else if (Array.isArray(data)) {
+                const chunks = data.map((part: any) => part instanceof Uint8Array ? part : new Uint8Array(part));
+                const total = chunks.reduce((sum: number, part: Uint8Array) => sum + part.byteLength, 0);
+                const merged = new Uint8Array(total);
+                let offset = 0;
+                for (const part of chunks) { merged.set(part, offset); offset += part.byteLength; }
+                bytes = merged;
+              }
+              if (bytes) clientSocket.send(new TextDecoder().decode(bytes));
+            }
           } else if (data instanceof ArrayBuffer || ArrayBuffer.isView(data)) {
             clientSocket.send(data);
           } else if (Array.isArray(data)) {

@@ -34,12 +34,15 @@ fun BillingScreen(accessToken:String,gatewayUrl:String,isEnglish:Boolean,onClose
     val client=remember(gatewayUrl) { BillingClient(gatewayUrl) }
     val scope= rememberCoroutineScope()
     val context=LocalContext.current
+    var hiddenRejectedOrderIds by remember {
+        mutableStateOf(context.getSharedPreferences("ema_wallet_ui", 0).getStringSet("hidden_rejected_orders", emptySet())?.toSet().orEmpty())
+    }
     var snapshot by remember { mutableStateOf<BillingSnapshot?>(null) }
     var activeAccessToken by remember(accessToken) { mutableStateOf(accessToken) }
     var liveImagePricing by remember { mutableStateOf<JSONObject?>(null) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf("") }
-    var topupAmount by remember { mutableStateOf("500000") }
+    var topupAmount by remember { mutableStateOf("1000000") }
     var receiptDrafts by remember { mutableStateOf<Map<String,String>>(emptyMap()) }
     var workingOrder by remember { mutableStateOf("") }
     var retryKeys by remember { mutableStateOf<Map<String,String>>(emptyMap()) }
@@ -141,8 +144,8 @@ fun BillingScreen(accessToken:String,gatewayUrl:String,isEnglish:Boolean,onClose
                         Row(Modifier.fillMaxWidth().padding(18.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)) {
                             Icon(Icons.Default.AccountBalanceWallet,null,tint=accent,modifier=Modifier.size(34.dp))
                             Column(Modifier.weight(1f),horizontalAlignment=Alignment.End) {
-                                Text(if(isEnglish) "Increase wallet balance" else "افزایش موجودی کیف پول",color=Color.White,fontWeight=FontWeight.Bold)
-                                Text(if(isEnglish) "Deposit 500,000 or 1,000,000 toman" else "واریز ۵۰۰ هزار یا یک میلیون تومان",color=Color.LightGray,style=MaterialTheme.typography.bodySmall)
+                                Text(if(isEnglish) "Top up credits" else "شارژ اعتبار",color=Color.White,fontWeight=FontWeight.Bold)
+                                Text(if(isEnglish) "Choose from four EMA credit packages" else "انتخاب یکی از چهار بسته شارژ ایما",color=Color.LightGray,style=MaterialTheme.typography.bodySmall)
                             }
                         }
                     }
@@ -156,20 +159,58 @@ fun BillingScreen(accessToken:String,gatewayUrl:String,isEnglish:Boolean,onClose
                         }
                     }
                 } else if(page=="deposit") {
-                    Text(if(isEnglish) "WALLET DEPOSIT" else "افزایش موجودی کیف پول",color=Color.White,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleMedium)
-                    Text(if(isEnglish) "Choose one of the fixed deposit amounts." else "مبلغ موردنظر را انتخاب کن. پس از ثبت سفارش، اطلاعات واریز و ارسال رسید نمایش داده می‌شود.",color=Color.LightGray,textAlign=TextAlign.End)
-                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-                        listOf("500000" to "۵۰۰ هزار تومان","1000000" to "۱ میلیون تومان").forEach { (value,label) ->
-                            val selected=topupAmount==value
-                            Card(onClick={topupAmount=value},modifier=Modifier.weight(1f),colors=CardDefaults.cardColors(containerColor=if(selected) Color(0xFF1C4260) else panel),border=BorderStroke(if(selected) 2.dp else 1.dp,if(selected) accent else Color(0xFF53677C)),shape=RoundedCornerShape(18.dp)) {
-                                Column(Modifier.fillMaxWidth().padding(vertical=20.dp,horizontal=8.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(5.dp)) {
-                                    Text(label,color=Color.White,fontWeight=FontWeight.Bold,textAlign=TextAlign.Center)
-                                    Text(if(selected) "✓ انتخاب شده" else "انتخاب",color=if(selected) accent else Color.LightGray,style=MaterialTheme.typography.labelSmall)
+                    Text(if(isEnglish) "CHOOSE YOUR CREDIT PACKAGE" else "بسته مناسب خودت را انتخاب کن",color=Color.White,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleMedium)
+                    Text(if(isEnglish) "Four clear packages. One wallet for all EMA services." else "چهار بسته مشخص برای استفاده از خدمات هوشمند ایما؛ اعتبار خریداری‌شده در کیف پولت ثبت می‌شود.",color=Color.LightGray,textAlign=TextAlign.End)
+                    val packages = listOf(
+                        listOf("1000000","۱ میلیون تومان","۵۰۰ هزار تومان اعتبار متناظر","۲۸۰ پیام · ۱۳۰ تصویر · ۵ ویدئو · ۲۹ آهنگ"),
+                        listOf("2000000","۲ میلیون تومان","۱ میلیون تومان اعتبار متناظر","۵۷۰ پیام · ۲۶۰ تصویر · ۱۰ ویدئو · ۵۸ آهنگ"),
+                        listOf("6000000","۶ میلیون تومان","۳ میلیون تومان اعتبار متناظر","۱٬۷۰۰ پیام · ۷۹۰ تصویر · ۳۱ ویدئو · ۱۷۰ آهنگ"),
+                        listOf("10000000","۱۰ میلیون تومان","۵ میلیون تومان اعتبار متناظر","۲٬۸۰۰ پیام · ۱٬۳۰۰ تصویر · ۵۳ ویدئو · ۲۹۰ آهنگ")
+                    )
+                    packages.forEachIndexed { index, item ->
+                        val selected = topupAmount == item[0]
+                        val featured = index == 2
+                        Card(
+                            onClick = { topupAmount = item[0] },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(containerColor = if (selected) Color(0xFF193653) else panel),
+                            border = BorderStroke(
+                                if (selected || featured) 2.dp else 1.dp,
+                                if (featured) Color(0xFFFF5B62) else if (selected) accent else Color(0xFF53677C)
+                            ),
+                            shape = RoundedCornerShape(20.dp)
+                        ) {
+                            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                                    if (featured) {
+                                        Surface(color = Color(0xFFFF5B62), shape = RoundedCornerShape(50)) {
+                                            Text(if (isEnglish) "EMA PICK" else "پیشنهاد ایما", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp))
+                                        }
+                                    } else {
+                                        Text(if (selected) "✓ انتخاب شده" else "", color = accent, style = MaterialTheme.typography.labelSmall)
+                                    }
+                                    Text("بسته ${index + 1}", color = Color(0xFFB9C8D9), style = MaterialTheme.typography.labelMedium)
                                 }
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text(item[1], color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
+                                    Text(if (selected) "✓" else "○", color = if (selected) Color(0xFF9BE7C4) else Color.LightGray, style = MaterialTheme.typography.titleLarge)
+                                }
+                                Text(item[2], color = accent, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End)
+                                HorizontalDivider(color = Color(0x33536B86))
+                                Text(item[3], color = Color(0xFFD8E1EC), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.End)
+                                Text(if (isEnglish) "Estimated usage · varies by model and quality" else "تعداد خدمات تقریبی است و با مدل و کیفیت انتخابی تغییر می‌کند.", color = Color(0xFF9EADBF), style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.End)
                             }
                         }
                     }
-                    Button(onClick={createOrder("wallet_topup",topupAmount.toLong())},enabled=data.catalog.creditPurchaseEnabled && workingOrder.isEmpty(),modifier=Modifier.fillMaxWidth()) { Text(if(workingOrder.isNotEmpty()) "…" else if(isEnglish) "Continue to payment" else "ادامه و دریافت اطلاعات واریز") }
+                    Button(
+                        onClick = { createOrder("wallet_topup", topupAmount.toLong()) },
+                        enabled = data.catalog.creditPurchaseEnabled && workingOrder.isEmpty(),
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF9C3540), contentColor = Color.White),
+                        shape = RoundedCornerShape(16.dp)
+                    ) {
+                        Text(if (workingOrder.isNotEmpty()) "…" else if (isEnglish) "Continue to payment" else "ثبت سفارش و ادامه پرداخت", fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 5.dp))
+                    }
                     if(data.catalog.paymentInstructions.isNotBlank()) Card(colors=CardDefaults.cardColors(containerColor=panel),shape=RoundedCornerShape(18.dp)) {
                         Column(Modifier.fillMaxWidth().padding(16.dp),horizontalAlignment=Alignment.End,verticalArrangement=Arrangement.spacedBy(8.dp)) {
                             Text(if(isEnglish) "Bank transfer details" else "اطلاعات واریز",color=accent,fontWeight=FontWeight.Bold)
@@ -203,7 +244,7 @@ fun BillingScreen(accessToken:String,gatewayUrl:String,isEnglish:Boolean,onClose
                 } else {
                     Text(if(isEnglish) "DEPOSIT HISTORY" else "سوابق واریزی‌ها",color=Color.White,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleMedium)
                     if(data.orders.isEmpty()) Text(if(isEnglish) "No deposits yet." else "هنوز واریزی ثبت نکرده‌ای.",color=Color.LightGray)
-                    data.orders.forEach { order ->
+                    data.orders.filterNot { it.status == "rejected" && it.id in hiddenRejectedOrderIds }.forEach { order ->
                         Card(colors=CardDefaults.cardColors(containerColor=panel),shape=RoundedCornerShape(16.dp)) {
                             Column(Modifier.fillMaxWidth().padding(14.dp),horizontalAlignment=Alignment.End,verticalArrangement=Arrangement.spacedBy(7.dp)) {
                                 Text(money(order.amountToman),color=Color.White,fontWeight=FontWeight.Bold)
@@ -214,6 +255,17 @@ fun BillingScreen(accessToken:String,gatewayUrl:String,isEnglish:Boolean,onClose
                                     Text(order.rejectionReason,color=Color.White,textAlign=TextAlign.End)
                                 }
                                 if(order.status=="receipt_submitted") Text(if(isEnglish) "We will review your receipt within 24 hours." else "رسید شما حداکثر تا ۲۴ ساعت بررسی می‌شود.",color=Color.LightGray,style=MaterialTheme.typography.bodySmall)
+                                if(order.status=="rejected") {
+                                    TextButton(
+                                        onClick = {
+                                            hiddenRejectedOrderIds = (hiddenRejectedOrderIds + order.id).toSet()
+                                            context.getSharedPreferences("ema_wallet_ui", 0).edit()
+                                                .putStringSet("hidden_rejected_orders", hiddenRejectedOrderIds.toMutableSet())
+                                                .apply()
+                                        },
+                                        contentPadding = PaddingValues(horizontal = 4.dp)
+                                    ) { Text(if(isEnglish) "Remove from history" else "پاک کردن از سوابق", color = Color(0xFFFFB2A8)) }
+                                }
                             }
                         }
                     }

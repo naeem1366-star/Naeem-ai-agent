@@ -5,7 +5,7 @@ plugins {
     id 'com.google.devtools.ksp'
 }
 
-// EMA-63 authenticates Gemini Live ephemeral WebSockets with the official Token header.
+// EMA-72 aligns live playback with voice-communication routing so Android AEC can suppress speaker echo.
 def chatGatewayUrl = 'https://ifloyzpvgjgmneqgcggu.supabase.co/functions/v1/smooth-service'
 
 android {
@@ -16,8 +16,8 @@ android {
         applicationId 'com.naeem.ai'
         minSdk 26
         targetSdk 35
-        versionCode 63
-        versionName '63'
+        versionCode 75
+        versionName '75'
         buildConfigField 'String', 'CHAT_GATEWAY_URL', '"' + chatGatewayUrl.replace('\\', '\\\\').replace('"', '\\"') + '"'
     }
 
@@ -132,4 +132,4 @@ tasks.register("downloadModuleBackdropImages") {
     }
 }
 tasks.named("preBuild").configure { dependsOn("downloadModuleBackdropImages") }
-// Rebuild trigger for EMA-63 Gemini Live auth-header correction.
+// Rebuild trigger for EMA-72 live echo-cancellation routing.

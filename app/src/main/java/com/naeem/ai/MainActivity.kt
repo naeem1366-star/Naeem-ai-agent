@@ -561,10 +561,10 @@ private fun AppIntegrationIntro(isEnglish: Boolean = false, onEnter: () -> Unit)
                 Spacer(Modifier.height(16.dp))
                 Text(if (page == 0) {
                     if (isEnglish) "With your permission, EMA saves lasting interests and preferences from your conversations in your personal Digital DNA, helping it understand and support you better over time. DNA information is stored on your phone, and access is protected by your fingerprint or secure screen lock. The microphone is active only when you tap to record; there is no background listening."
-                    else "با اجازه تو، ایما از گفتگوهایت علایق و ترجیحات ماندگار را در DNA شخصی‌ات ثبت می‌کند تا به‌مرور تو را بهتر بشناسد و بهتر کمکت کند. اطلاعات DNA روی گوشی خودت ذخیره می‌شوند و ورود به این بخش با اثر انگشت یا قفل امن گوشی محافظت می‌شود. میکروفون فقط با لمس خودت برای ضبط پیام فعال می‌شود؛ شنود پس‌زمینه نداریم."
+                    else "با صحبت‌های روزمره‌ات، ایما علایق، عادت‌ها و خواسته‌هایت را بهتر می‌شناسد؛ مثلاً اگر بگویی «من قهوه دوست دارم»، می‌تواند این علاقه را در دی‌اِن‌اِی تو ثبت کند. میکروفون فقط هنگام ضبطی که خودت شروع می‌کنی فعال است؛ شنود پس‌زمینه نداریم."
                 } else {
                     if (isEnglish) "A single conversation can become useful information across EMA: meals in Health, workouts in Sports, plans in Travel, and lasting likes, interests, and working preferences in your private Digital DNA. You stay in control: important actions require your confirmation, and you can review or delete saved DNA insights. As EMA learns from what you explicitly share, it can understand you better day by day. The microphone is active only during a recording you start; there is no background listening."
-                    else "یک گفت‌وگو می‌تواند به اطلاعات کاربردی در بخش‌های مختلف ایما تبدیل شود: وعده غذایی در سلامت، تمرین در ورزش، برنامه سفر در بخش سفر و علاقه‌ها، سلیقه‌ها و روش همکاری ماندگار در «DNA من». کنترل اطلاعات دست خودت است؛ عملیات مهم با تأیید تو انجام می‌شود و شناخت‌های ذخیره‌شده را می‌توانی ببینی یا حذف کنی. ایما با چیزهایی که آگاهانه با آن در میان می‌گذاری، هر روز تو را بهتر می‌شناسد. میکروفون فقط هنگام ضبطی که خودت شروع می‌کنی فعال است؛ شنود پس‌زمینه نداریم."
+                    else "اطلاعاتی که در گفت‌وگوهایت می‌گویی، می‌توانند به بخش‌های سلامت، اهداف، سفر و بخش‌های دیگر ایما وصل شوند. با شناخت بهتر تو، ایما می‌تواند طبق اجازه‌ها و تنظیماتت برنامه ورزشی، پیگیری کالری و برنامه‌ریزی کارهای روزمره را انجام دهد. اقدامات مهم با تأیید تو انجام می‌شوند و می‌توانی اطلاعات ثبت‌شده را ببینی یا حذف کنی."
                 }, color = muted, style = MaterialTheme.typography.bodyLarge, lineHeight = 29.sp,
                     textAlign = if (isEnglish) TextAlign.Start else TextAlign.End)
                 Spacer(Modifier.height(24.dp))
@@ -771,6 +771,7 @@ fun NaeemApp(
 ) {
     val context = LocalContext.current
     val profilePrefs = remember { context.getSharedPreferences("naeem_user_profile", Context.MODE_PRIVATE) }
+    val toolbarTutorialPrefs = remember { context.getSharedPreferences("naeem_app_state", Context.MODE_PRIVATE) }
     var appLanguage by remember { mutableStateOf(context.getSharedPreferences("naeem_app_state", Context.MODE_PRIVATE).getString("app_language", "en") ?: "en") }
     val isEnglish = appLanguage == "en"
     val userName = remember { profilePrefs.getString("user_name", "").orEmpty() }
@@ -782,6 +783,7 @@ fun NaeemApp(
     var micTargetBounds by remember { mutableStateOf(Rect.Zero) }
     var inputTargetBounds by remember { mutableStateOf(Rect.Zero) }
     var sendTargetBounds by remember { mutableStateOf(Rect.Zero) }
+    var dnaTargetBounds by remember { mutableStateOf(Rect.Zero) }
     var menuTargetBounds by remember { mutableStateOf(Rect.Zero) }
     var showSettings by remember { mutableStateOf(false) }
     var showPcControl by remember { mutableStateOf(false) }
@@ -889,6 +891,26 @@ fun NaeemApp(
     var showEmaSocial by remember { mutableStateOf(false) }
     var showLiveConversation by remember { mutableStateOf(false) }
     var showGisooStudio by remember { mutableStateOf(false) }
+    var showToolbarTutorial by remember { mutableStateOf(false) }
+    var toolbarTutorialStep by remember { mutableIntStateOf(0) }
+    var toolbarModelBounds by remember { mutableStateOf<Rect?>(null) }
+    var toolbarWalletBounds by remember { mutableStateOf<Rect?>(null) }
+    var toolbarAppsBounds by remember { mutableStateOf<Rect?>(null) }
+    var toolbarLiveBounds by remember { mutableStateOf<Rect?>(null) }
+    var toolbarPlusBounds by remember { mutableStateOf<Rect?>(null) }
+    var toolbarAttachBounds by remember { mutableStateOf<Rect?>(null) }
+    var toolbarImageBounds by remember { mutableStateOf<Rect?>(null) }
+    var toolbarMicBounds by remember { mutableStateOf<Rect?>(null) }
+    var toolbarInputBounds by remember { mutableStateOf<Rect?>(null) }
+    var toolbarSendBounds by remember { mutableStateOf<Rect?>(null) }
+    LaunchedEffect(Unit) {
+        delay(650)
+        if (!onboardingPrefs.getBoolean("guided_tour_completed_v2", false)) {
+            tutorialStep = 0
+        } else if (!toolbarTutorialPrefs.getBoolean("top_toolbar_tutorial_v4_done", false)) {
+            showToolbarTutorial = true
+        }
+    }
     var gisooInitialCategory by remember { mutableStateOf("home") }
     var showVoiceChanger by remember { mutableStateOf(false) }
     var selectedVoiceChangerModel by remember { mutableStateOf("gisoo:eleven-multilingual-sts-v2") }
@@ -929,7 +951,7 @@ fun NaeemApp(
         if (biometricManager.canAuthenticate(authenticators) != BiometricManager.BIOMETRIC_SUCCESS) {
             Toast.makeText(
                 context,
-                "برای ورود امن به DNA، ابتدا اثر انگشت یا قفل صفحه گوشی را در تنظیمات فعال کن.",
+                "برای ورود امن به بخش شناخت دیجیتال، ابتدا اثر انگشت یا قفل صفحه گوشی را در تنظیمات فعال کن.",
                 Toast.LENGTH_LONG
             ).show()
             return
@@ -951,13 +973,13 @@ fun NaeemApp(
                     if (errorCode != BiometricPrompt.ERROR_USER_CANCELED &&
                         errorCode != BiometricPrompt.ERROR_CANCELED
                     ) {
-                        Toast.makeText(context, "ورود به DNA انجام نشد: $errString", Toast.LENGTH_LONG).show()
+                        Toast.makeText(context, "ورود به شناخت دیجیتال انجام نشد: $errString", Toast.LENGTH_LONG).show()
                     }
                 }
             }
         )
         val promptInfo = BiometricPrompt.PromptInfo.Builder()
-            .setTitle("ورود امن به DNA شخصی")
+            .setTitle("ورود امن به شناخت دیجیتال")
             .setSubtitle("برای مشاهده اطلاعات خصوصی، هویتت را تأیید کن.")
             .setAllowedAuthenticators(authenticators)
             .build()
@@ -1152,13 +1174,10 @@ fun NaeemApp(
             }
         }
     }
-    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
-            // Keep a durable read grant so cloud-backed gallery providers remain readable
-            // while the image is decoded and prepared for the chat request.
-            runCatching {
-                context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }
+            // GetContent grants temporary read access to gallery, photo-picker and cloud providers.
+            // Decode immediately while the activity result grant is active.
             scope.launch {
                 try {
                     val source = withContext(Dispatchers.IO) { decodeSampledImage(context, uri, 1600) }
@@ -1700,6 +1719,9 @@ fun NaeemApp(
                         NavigationDrawerItem(label = { Text(appText("فضاهای من و ابزارها", isEnglish)) }, selected = false,
                             icon = { Icon(Icons.Default.Apps, contentDescription = null) },
                             onClick = { scope.launch { drawerState.close(); showHub = true } })
+                        NavigationDrawerItem(label = { Text(appText("شارژ اعتبار", isEnglish)) }, selected = false,
+                            icon = { Icon(Icons.Default.AccountBalanceWallet, contentDescription = null, tint = Gold) },
+                            onClick = { scope.launch { drawerState.close(); showWallet = true } })
                         NavigationDrawerItem(label = { Text(appText("گفتگوی صوتی زنده", isEnglish)) }, selected = false,
                             icon = { Icon(Icons.Default.GraphicEq, contentDescription = null, tint = Color(0xFF73E6BD)) },
                             onClick = { scope.launch { drawerState.close(); showLiveConversation = true } })
@@ -1766,8 +1788,11 @@ fun NaeemApp(
                         }
                     },
                     actions = {
-                        IconButton(onClick = { requestDnaAccess() }) {
-                            Icon(Icons.Default.Fingerprint, contentDescription = if (isEnglish) "My Digital DNA" else "DNA من", tint = Color(0xFF55E6A5))
+                                        IconButton(
+                            onClick = { showWallet = true },
+                            modifier = Modifier.onGloballyPositioned { toolbarWalletBounds = it.boundsInWindow() }
+                        ) {
+                            Icon(Icons.Default.AccountBalanceWallet, contentDescription = if (isEnglish) "EMA Wallet" else "کیف پول ایما", tint = Gold)
                         }
                         IconButton(onClick = { showSettings = true }) {
                             Icon(Icons.Default.Settings, contentDescription = if (isEnglish) "Settings" else "تنظیمات", tint = Gold)
@@ -1838,7 +1863,10 @@ fun NaeemApp(
                             )
                         }
                         if (imageMode) {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                                TextButton(onClick = { if (!busy) { imageMode = false; selectedImage = null; selectedImageBase64 = null } }, enabled = !busy, contentPadding = PaddingValues(horizontal = 6.dp)) {
+                                    Text("×", color = Color(0xFFFF9B9B), style = MaterialTheme.typography.titleMedium)
+                                }
                                 TextButton(onClick = {
                                     gisooInitialCategory = "image"
                                     showGisooStudio = true
@@ -1871,7 +1899,8 @@ fun NaeemApp(
                                 enabled = !busy,
                                 color = Color(0xFF1B3048),
                                 shape = RoundedCornerShape(13.dp),
-                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x558DE6C3))
+                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x558DE6C3)),
+                                modifier = Modifier.onGloballyPositioned { toolbarModelBounds = it.boundsInWindow() }
                             ) {
                                 Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Icon(Icons.Default.Psychology, null, tint = Color(0xFF8DE6C3), modifier = Modifier.size(17.dp))
@@ -1889,20 +1918,26 @@ fun NaeemApp(
                                 IconButton(
                                     onClick = { showHub = true },
                                     enabled = !busy,
-                                    modifier = Modifier.size(38.dp)
+                                    modifier = Modifier.size(38.dp).onGloballyPositioned { toolbarAppsBounds = it.boundsInWindow() }
                                 ) {
                                     Icon(Icons.Default.Apps, contentDescription = if (isEnglish) "My spaces and tools" else "فضاهای من و مرکز فرماندهی امکانات", tint = Color(0xFF8DE6C3))
                                 }
                                 IconButton(
+                                    onClick = { requestDnaAccess() },
+                                    modifier = Modifier.size(38.dp).onGloballyPositioned { dnaTargetBounds = it.boundsInWindow() }
+                                ) {
+                                    Icon(Icons.Default.Fingerprint, contentDescription = if (isEnglish) "My Digital DNA" else "شناخت دیجیتال من", tint = Color(0xFF55E6A5))
+                                }
+                                IconButton(
                                     onClick = { showLiveConversation = true },
-                                    modifier = Modifier.size(38.dp)
+                                    modifier = Modifier.size(38.dp).onGloballyPositioned { toolbarLiveBounds = it.boundsInWindow() }
                                 ) {
                                     Icon(Icons.Default.GraphicEq, contentDescription = if (isEnglish) "EMA Live" else "ایما لایو؛ گفتگوی زنده با ایما", tint = Color(0xFF73E6BD))
                                 }
                                 IconButton(
                                     onClick = { showGisooStudio = true },
                                     enabled = !busy,
-                                    modifier = Modifier.size(38.dp)
+                                    modifier = Modifier.size(38.dp).onGloballyPositioned { toolbarPlusBounds = it.boundsInWindow() }
                                 ) {
                                     Icon(Icons.Default.AutoAwesome, contentDescription = "EMA Plus", tint = Color(0xFF8DE6C3))
                                 }
@@ -1919,7 +1954,7 @@ fun NaeemApp(
                                 title = { Text("انتخاب مدل گفت‌وگوی EMA", color = Gold) },
                                 text = {
                                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        Text("مدل اصلی EMA یا یکی از تمام مدل‌های گفت‌وگوی فعال گیسو را انتخاب کن.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                                        Text("مدل اصلی ایما یا یکی از مدل‌های فعال گفت‌وگو را انتخاب کن.", color = Muted, style = MaterialTheme.typography.bodySmall)
                                         OutlinedTextField(
                                             value = emaChatModelSearch,
                                             onValueChange = { emaChatModelSearch = it },
@@ -1985,7 +2020,7 @@ fun NaeemApp(
                                                         Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                                                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                                                 Text(option.name, color = Color.White, fontWeight = FontWeight.SemiBold)
-                                                                Text(option.provider, color = Muted, style = MaterialTheme.typography.labelSmall)
+                                                                Text("مدل ارائه‌شده در ایما", color = Muted, style = MaterialTheme.typography.labelSmall)
                                                                 Text(option.id, color = Color(0xFF8FA2B5), style = MaterialTheme.typography.labelSmall)
                                                             }
                                                             if (model == option.id) Icon(Icons.Default.CheckCircle, null, tint = Color(0xFF8DE6C3))
@@ -2199,7 +2234,7 @@ fun NaeemApp(
                                 IconButton(
                                     onClick = { showComposerMenu = true },
                                     enabled = !busy,
-                                    modifier = Modifier.size(32.dp)
+                                    modifier = Modifier.size(32.dp).onGloballyPositioned { toolbarAttachBounds = it.boundsInWindow() }
                                  ) { Icon(Icons.Default.Add, contentDescription = "پیوست و ابزارها", tint = Gold, modifier = Modifier.size(22.dp)) }
                                 DropdownMenu(
                                     expanded = showComposerMenu,
@@ -2240,9 +2275,9 @@ fun NaeemApp(
                                 }
                             }
                             IconButton(
-                                onClick = { imagePicker.launch(arrayOf("image/jpeg", "image/png", "image/webp", "image/heic", "image/*")) },
+                                onClick = { imagePicker.launch("image/*") },
                                 enabled = !busy,
-                                modifier = Modifier.size(32.dp)
+                                modifier = Modifier.size(32.dp).onGloballyPositioned { toolbarImageBounds = it.boundsInWindow() }
                              ) { Icon(Icons.Default.Image, contentDescription = "افزودن تصویر", tint = Gold, modifier = Modifier.size(20.dp)) }
                             IconButton(
                                 onClick = {
@@ -2255,7 +2290,7 @@ fun NaeemApp(
                                     }
                                 },
                                 enabled = !busy || conversationMode,
-                                modifier = Modifier.size(34.dp).background(if (conversationMode || listening) Gold else Panel, CircleShape).onGloballyPositioned { micTargetBounds = it.boundsInWindow() }
+                                modifier = Modifier.size(34.dp).background(if (conversationMode || listening) Gold else Panel, CircleShape).onGloballyPositioned { micTargetBounds = it.boundsInWindow(); toolbarMicBounds = it.boundsInWindow() }
                             ) {
                                 Icon(
                                     if (listening) Icons.Default.Stop else Icons.Default.Mic,
@@ -2286,7 +2321,7 @@ fun NaeemApp(
                             }
                             OutlinedTextField(
                                 value = prompt, onValueChange = { prompt = it },
-                                modifier = Modifier.weight(1f).heightIn(min = 44.dp).onGloballyPositioned { inputTargetBounds = it.boundsInWindow() },
+                                modifier = Modifier.weight(1f).heightIn(min = 44.dp).onGloballyPositioned { inputTargetBounds = it.boundsInWindow(); toolbarInputBounds = it.boundsInWindow() },
                                 placeholder = { Text(appText(if (imageMode) "توضیح تصویری که می‌خواهی بسازم…" else if (conversationMode) "در حال ضبط پیام صوتی…" else "پیامت رو بنویس…", isEnglish), color = Muted) },
                                 minLines = 1, maxLines = 4, shape = RoundedCornerShape(22.dp),
                                 colors = OutlinedTextFieldDefaults.colors(
@@ -2297,7 +2332,7 @@ fun NaeemApp(
                             IconButton(
                                 onClick = { sendMessage(false) },
                                 enabled = !busy && (prompt.isNotBlank() || !selectedImageBase64.isNullOrBlank() || !selectedFileText.isNullOrBlank()),
-                                modifier = Modifier.size(36.dp).background(if (!busy && (prompt.isNotBlank() || !selectedImageBase64.isNullOrBlank() || !selectedFileText.isNullOrBlank())) Gold else Panel, CircleShape).onGloballyPositioned { sendTargetBounds = it.boundsInWindow() }
+                                modifier = Modifier.size(36.dp).background(if (!busy && (prompt.isNotBlank() || !selectedImageBase64.isNullOrBlank() || !selectedFileText.isNullOrBlank())) Gold else Panel, CircleShape).onGloballyPositioned { sendTargetBounds = it.boundsInWindow(); toolbarSendBounds = it.boundsInWindow() }
                             ) {
                                 Icon(Icons.Default.Send, contentDescription = if (imageMode) "ساخت تصویر" else "ارسال", tint = if (!busy && (prompt.isNotBlank() || !selectedImageBase64.isNullOrBlank() || !selectedFileText.isNullOrBlank())) Ink else Muted)
                             }
@@ -2370,7 +2405,7 @@ fun NaeemApp(
                     Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF3A2425)), modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
                         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(error, color = Color(0xFFFFC4C4), style = MaterialTheme.typography.bodySmall)
-                            if (error.contains("403") || error.contains("مدل گیسو") || error.contains("تشخیص گفتار")) {
+                            if (error.contains("403") || error.contains("مدل گفت‌وگو") || error.contains("تشخیص گفتار")) {
                                 OutlinedButton(
                                     onClick = {
                                         gisooInitialCategory = "audio_stt"
@@ -2470,14 +2505,6 @@ fun NaeemApp(
                                     Text(if (msg.fromUser) "شما" else "ایما", color = Gold, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                                     Spacer(Modifier.height(5.dp))
                                     Text(msg.text, color = Color(0xFFE7ECF2), style = MaterialTheme.typography.bodyLarge)
-                                    if (!msg.fromUser && !msg.provider.isNullOrBlank()) {
-                                        Text(
-                                            "موتور پاسخ: ${msg.provider}",
-                                            color = Color(0xFF9EBBE5),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            modifier = Modifier.padding(top = 7.dp)
-                                        )
-                                    }
                                     if (msg.fromUser && msg.dnaSaved) {
                                         var showDnaBadge by remember(msg.text) { mutableStateOf(true) }
                                         val dnaBadgeAlpha by animateFloatAsState(
@@ -2490,15 +2517,13 @@ fun NaeemApp(
                                             showDnaBadge = false
                                         }
                                         if (dnaBadgeAlpha > 0.01f) {
-                                            Row(
-                                                Modifier.fillMaxWidth().padding(top = 7.dp).graphicsLayer { alpha = dnaBadgeAlpha },
-                                                horizontalArrangement = Arrangement.End,
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                Text("در DNA من ثبت شد", color = Color(0xFF9BE0C1), style = MaterialTheme.typography.labelSmall)
-                                                Spacer(Modifier.width(6.dp))
-                                                DnaGlyph(Modifier.size(19.dp), Color(0xFF9BE0C1))
-                                            }
+                                            Text(
+                                                "در دی‌اِن‌اِی تو ثبت شد",
+                                                color = Color(0xFF9BE0C1),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                modifier = Modifier.fillMaxWidth().padding(top = 5.dp).graphicsLayer { alpha = dnaBadgeAlpha },
+                                                textAlign = TextAlign.End
+                                            )
                                         }
                                     }
                                     msg.image?.let { image ->
@@ -2562,18 +2587,17 @@ fun NaeemApp(
 
         if (tutorialStep >= 0) {
             val target = when (guidedTourItems[tutorialStep].target) {
-                "میکروفون" -> micTargetBounds
-                "کادر نوشتن پیام" -> inputTargetBounds
-                "ارسال پیام" -> sendTargetBounds
-                "منوی فضاها" -> menuTargetBounds
+                "شناخت دیجیتال" -> dnaTargetBounds
                 else -> Rect.Zero
             }
             GuidedTourOverlay(step = tutorialStep, targetBounds = target, isEnglish = isEnglish,
                 onPrevious = { if (tutorialStep > 0) tutorialStep-- },
                 onNext = {
                     if (tutorialStep >= guidedTourItems.lastIndex) {
-                        onboardingPrefs.edit().putBoolean("guided_tour_completed", true).apply()
+                        onboardingPrefs.edit().putBoolean("guided_tour_completed_v2", true).apply()
                         tutorialStep = -1
+                        toolbarTutorialStep = 0
+                        showToolbarTutorial = true
                     } else tutorialStep++
                 }
             )
@@ -2684,6 +2708,153 @@ fun NaeemApp(
                         isEnglish = isEnglish,
                         onClose = { showVoiceChanger = false }
                     )
+                }
+            }
+        }
+
+
+        if (showToolbarTutorial) {
+            val tutorialTarget = when (toolbarTutorialStep) {
+                0 -> toolbarModelBounds
+                1 -> toolbarWalletBounds
+                2 -> dnaTargetBounds
+                3 -> toolbarAppsBounds
+                4 -> toolbarLiveBounds
+                else -> toolbarPlusBounds
+            }
+            val tutorialTitle = if (isEnglish) when (toolbarTutorialStep) {
+                0 -> "Choose your AI model"
+                1 -> "EMA Wallet"
+                2 -> "My Digital DNA"
+                3 -> "My spaces"
+                4 -> "EMA Live"
+                else -> "EMA Plus · creative studio"
+            } else when (toolbarTutorialStep) {
+                0 -> "انتخاب مدل هوش مصنوعی"
+                1 -> "کیف پول ایما"
+                2 -> "شناخت دیجیتال من"
+                3 -> "فضاهای من"
+                4 -> "گفت‌وگوی زنده ایما"
+                else -> "ستاره جادویی؛ EMA Plus"
+            }
+            val tutorialDescription = if (isEnglish) when (toolbarTutorialStep) {
+                0 -> "Choose which AI model answers your text conversations. You can switch models whenever you like."
+                1 -> "Open your EMA Wallet to review your balance, purchases, and subscription or payment options."
+                2 -> "Your green fingerprint opens Digital DNA: EMA's private, editable understanding of your interests, goals, tastes, skills, and preferences, built from what you choose to share."
+                3 -> "This is your personal command center. Open My Spaces to find health, finance, travel, journal, memory, and your other tools."
+                4 -> "Start a natural, two-way live voice conversation with EMA. Choose the conversation quality inside the Live screen."
+                else -> "The star opens EMA Plus: your creative studio for AI images, videos, music, and other advanced creation tools."
+            } else when (toolbarTutorialStep) {
+                0 -> "از این قسمت مدل هوش مصنوعیِ پاسخ‌گوی گفت‌وگوهای متنی را انتخاب می‌کنی. هر زمان بخواهی می‌توانی مدل را تغییر بدهی."
+                1 -> "از این آیکون وارد کیف پول ایما می‌شوی؛ موجودی، خریدها و گزینه‌های پرداخت و اشتراک را اینجا می‌بینی."
+                2 -> "اثر انگشت سبزرنگ، بخش شناخت دیجیتال تو را باز می‌کند؛ تصویری خصوصی و قابل‌ویرایش از علایق، هدف‌ها، سلیقه‌ها و مهارت‌هایت که با گفت‌وگوهایت به‌مرور کامل‌تر می‌شود."
+                3 -> "این دکمه مرکز فرماندهی شخصی توست. در «فضاهای من» بخش‌هایی مثل سلامت، مالی، سفر، روزنگار، حافظه و ابزارهای دیگر را پیدا می‌کنی."
+                4 -> "با این دکمه وارد گفت‌وگوی صوتی زنده و دوطرفه با ایما می‌شوی. کیفیت مکالمه را داخل صفحه لایو انتخاب می‌کنی."
+                else -> "ستاره، استودیوی خلاقانه EMA Plus را باز می‌کند؛ جایی برای ساخت تصویر، ویدیو، موسیقی و استفاده از ابزارهای پیشرفته تولید محتوا."
+            }
+            val finishToolbarTutorial = {
+                showToolbarTutorial = false
+                toolbarTutorialPrefs.edit().putBoolean("top_toolbar_tutorial_v4_done", true).apply()
+            }
+            Dialog(
+                onDismissRequest = { finishToolbarTutorial() },
+                properties = DialogProperties(usePlatformDefaultWidth = false)
+            ) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Canvas(
+                        Modifier.fillMaxSize().graphicsLayer {
+                            compositingStrategy = CompositingStrategy.Offscreen
+                        }
+                    ) {
+                        drawRect(Color(0x66000812))
+                        tutorialTarget?.let { target ->
+                            val left = target.left.coerceIn(0f, size.width)
+                            val top = target.top.coerceIn(0f, size.height)
+                            val right = target.right.coerceIn(left, size.width)
+                            val bottom = target.bottom.coerceIn(top, size.height)
+                            val targetTopLeft = Offset(left, (top - 26.dp.toPx()).coerceAtLeast(0f))
+                            val targetSize = androidx.compose.ui.geometry.Size(right - left, bottom - top)
+                            val corner = androidx.compose.ui.geometry.CornerRadius(16.dp.toPx())
+                            drawRoundRect(
+                                color = Color.Transparent,
+                                topLeft = targetTopLeft,
+                                size = targetSize,
+                                cornerRadius = corner,
+                                blendMode = BlendMode.Clear
+                            )
+                            drawRoundRect(
+                                color = Color(0xFF8DE6C3),
+                                topLeft = targetTopLeft,
+                                size = targetSize,
+                                cornerRadius = corner,
+                                style = Stroke(width = 2.dp.toPx())
+                            )
+                        }
+                    }
+                    Surface(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 22.dp),
+                        color = Color(0xFF14263B),
+                        shape = RoundedCornerShape(24.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x668DE6C3)),
+                        shadowElevation = 18.dp
+                    ) {
+                        Column(
+                            Modifier.fillMaxWidth().padding(22.dp),
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            Text(
+                                if (isEnglish) "TOP TOOLBAR GUIDE" else "راهنمای دکمه‌های بالای صفحه",
+                                color = Color(0xFF8DE6C3),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                tutorialTitle,
+                                color = Color.White,
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                tutorialDescription,
+                                color = Color(0xFFD3DFEC),
+                                style = MaterialTheme.typography.bodyMedium,
+                                lineHeight = 25.sp
+                            )
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    if (isEnglish) "${toolbarTutorialStep + 1} of 4" else "مرحله ${toolbarTutorialStep + 1} از ۴",
+                                    color = Color(0xFF9FB2C8),
+                                    style = MaterialTheme.typography.labelMedium
+                                )
+                                Spacer(Modifier.weight(1f))
+                                TextButton(onClick = { finishToolbarTutorial() }) {
+                                    Text(if (isEnglish) "Skip" else "رد کردن", color = Color(0xFFB8C8D9))
+                                }
+                                Button(
+                                    onClick = {
+                                        if (toolbarTutorialStep < 3) toolbarTutorialStep++ else finishToolbarTutorial()
+                                    },
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = Color(0xFF8DE6C3),
+                                        contentColor = Color(0xFF092019)
+                                    ),
+                                    shape = RoundedCornerShape(14.dp)
+                                ) {
+                                    Text(
+                                        if (toolbarTutorialStep < 3) {
+                                            if (isEnglish) "Next" else "بعدی"
+                                        } else {
+                                            if (isEnglish) "Finish" else "پایان آموزش"
+                                        },
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -3710,24 +3881,21 @@ private fun assistantActionPreview(action: AssistantAction): String {
 private data class GuidedTourItem(val target: String, val title: String, val description: String)
 
 private val guidedTourItems = listOf(
-    GuidedTourItem("گوی هوشمند", "گفت‌وگو و درک درخواست", "سؤال بپرس، درباره روزت حرف بزن یا تصویر بفرست. دستیار موضوع را تشخیص می‌دهد و از ابزارهای متصل کمک می‌گیرد."),
-    GuidedTourItem("دستیار صوتی ایما", "آماده‌باش و شنود هوشمند", "با روشن‌کردن کنترل موج صوتی، ایما در حالت آماده‌باش می‌ماند. بگو «ایما» تا پاسخ «در خدمتم» را بشنوی؛ سپس «ایما، به گوش باش» را برای فعال‌کردن شنود هوشمند بگو. برای توقف بگو «ایما، شنود رو خاموش کن». فعلاً ثبت صوتی غذا و تمرین فعال است و تحلیل سایر موضوعات در حال توسعه است."),
-    GuidedTourItem("منوی فضاها", "ابزار مناسب هر موضوع", "ورزش، تغذیه، مالی، سفر، اتاق فکر، حافظه و بقیه فضاها را از اینجا باز کن. برای نمونه، می‌توانی یک روایت روزانه بگویی تا بخش‌های مختلفش در روزنگار دسته‌بندی شوند."),
-    GuidedTourItem("تأیید و گزارش", "اطلاعاتت را مرور کن", "پیش از عملیات مهم، جزئیات را بررسی و تأیید کن. از «روایت هفته و ماه» جمع‌بندی داده‌های ثبت‌شده را ببین؛ دکمه راهنما هم همیشه برای مرور دوباره در دسترس است.")
+    GuidedTourItem(
+        "شناخت دیجیتال",
+        "درس اول: شناخت دیجیتال تو",
+        "شناخت دیجیتال، تصویری خصوصی و قابل‌ویرایش از علایق، هدف‌ها، سلیقه‌ها و مهارت‌های توست. هرچه در گفت‌وگوها یا پیام‌های صوتیِ ارسالی با ایما در میان بگذاری، این شناخت کامل‌تر می‌شود. ایما از آن برای پاسخ‌ها و پیشنهادهای متناسب‌تر استفاده می‌کند؛ هر زمان هم می‌توانی اطلاعاتش را ببینی، اصلاح یا حذف کنی."
+    )
 )
-
 
 @Composable
 private fun GuidedTourOverlay(step: Int, targetBounds: Rect, isEnglish: Boolean, onPrevious: () -> Unit, onNext: () -> Unit) {
     val index = step.coerceIn(guidedTourItems.indices)
     val item = guidedTourItems[index]
-    val targetsEn = listOf("Smart orb", "Microphone", "Your spaces", "Review & confirm")
-    val titlesEn = listOf("Conversation & understanding", "Speak, don't just type", "The right tool for every topic", "Review your information")
+    val targetsEn = listOf("Digital DNA")
+    val titlesEn = listOf("Lesson 1: How your Digital DNA grows")
     val descriptionsEn = listOf(
-        "Ask a question, talk about your day, or share an image. EMA identifies the topic and uses connected tools when available.",
-        "Turn on EMA voice standby from the sound-wave control. Say “EMA” to hear “I’m here,” then “be on the lookout” to enable smart listening. Say “EMA, stop listening” to return to standby. Spoken food and workout logging are currently supported; broader smart analysis is still in development.",
-        "Open sports, nutrition, finance, travel, think room, memory, and other spaces here. For example, tell EMA about your day and review the organized entries in your journal.",
-        "Review and confirm important actions before they are saved. Use Weekly & monthly review to see summaries of recorded information. You can reopen this guide whenever you need."
+        "EMA’s Digital DNA is not biological or genetic DNA. It is a private, editable understanding built from what you choose to share over time: lasting interests, goals, tastes, skills, experience, lifestyle, and work or collaboration preferences. You do not need long forms. Talk naturally or deliberately send a voice message: “I love Japanese architecture,” “I am developing a new business,” or “I prefer clear, direct answers.” Clear, repeated preferences help EMA understand you. A one-time event belongs in your journal or a relevant space, not automatically in your lasting profile. EMA uses this understanding to tailor answers, plans, ideas, and collaboration suggestions, so you do not need to repeat the same context. You can review, correct, or delete what is saved in My Digital DNA."
     )
     val targetText = if (isEnglish) targetsEn[index] else item.target
     val titleText = if (isEnglish) titlesEn[index] else item.title
@@ -3736,11 +3904,11 @@ private fun GuidedTourOverlay(step: Int, targetBounds: Rect, isEnglish: Boolean,
         Dialog(onDismissRequest = {}, properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnBackPress = false, dismissOnClickOutside = false)) {
             Box(Modifier.fillMaxSize()) {
                 Canvas(Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
-                    drawRect(Color(0x88070B12))
+                    drawRect(Color(0x66070B12))
                     if (targetBounds != Rect.Zero) {
                         val pad = 9.dp.toPx()
                         val left = targetBounds.left - pad
-                        val top = targetBounds.top - pad
+                        val top = (targetBounds.top - pad - 22.dp.toPx()).coerceAtLeast(0f)
                         val width = targetBounds.width + pad * 2
                         val height = targetBounds.height + pad * 2
                         drawRoundRect(Color.Transparent, Offset(left, top), androidx.compose.ui.geometry.Size(width, height), androidx.compose.ui.geometry.CornerRadius(20.dp.toPx()), blendMode = BlendMode.Clear)
@@ -3750,8 +3918,8 @@ private fun GuidedTourOverlay(step: Int, targetBounds: Rect, isEnglish: Boolean,
                 Card(Modifier.align(Alignment.Center).fillMaxWidth().widthIn(max = 480.dp).padding(horizontal = 18.dp).heightIn(max = 560.dp), shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF14263B)), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF66758D).copy(alpha = 0.65f))) {
                     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text(if (isEnglish) "Quick app tour" else "آموزش سریع برنامه", color = Color(0xFFDCE3ED), fontWeight = FontWeight.Bold)
-                            Text(if (isEnglish) "Step ${index + 1} of ${guidedTourItems.size}" else listOf("مرحله یک از چهار", "مرحله دو از چهار", "مرحله سه از چهار", "مرحله چهار از چهار")[index], color = Color(0xFF9EACC0), style = MaterialTheme.typography.labelMedium)
+                            Text(if (isEnglish) "EMA guide · Digital DNA first" else "آموزش ایما · شناخت دیجیتال", color = Color(0xFFDCE3ED), fontWeight = FontWeight.Bold)
+                            Text(if (isEnglish) "Lesson ${index + 1} of ${guidedTourItems.size}" else "درس ${index + 1} از ${guidedTourItems.size}", color = Color(0xFF9EACC0), style = MaterialTheme.typography.labelMedium)
                         }
                         LinearProgressIndicator(progress = { (index + 1).toFloat() / guidedTourItems.size }, modifier = Modifier.fillMaxWidth().height(3.dp), color = Color(0xFF9CB9F4), trackColor = Color(0xFF303847))
                         Text(targetText, color = Color(0xFFBFD2FF), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
