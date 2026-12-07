@@ -856,6 +856,7 @@ fun NaeemApp(
     var showArchivedConversations by remember { mutableStateOf(false) }
     var conversationRefresh by remember { mutableStateOf(0) }
     var cloudConversationSyncStatus by remember { mutableStateOf("") }
+    var cloudConversationSyncReady by remember { mutableStateOf(false) }
     var renameConversationId by remember { mutableStateOf<String?>(null) }
     var deleteConversationTarget by remember { mutableStateOf<StoredConversation?>(null) }
     var renameConversationDraft by remember { mutableStateOf("") }
@@ -871,6 +872,7 @@ fun NaeemApp(
     var cloudMemoryLoading by remember { mutableStateOf(false) }
     LaunchedEffect(userEmail, chatAccessToken) {
         if (userEmail.isNotBlank() && chatAccessToken.isNotBlank()) {
+            cloudConversationSyncReady = false
             cloudConversationSyncStatus = "در حال همگام‌سازی گفت‌وگوها…"
             runCatching {
                 val syncToken = chatAccessTokenProvider()
@@ -900,6 +902,7 @@ fun NaeemApp(
                 }
             }.onSuccess { cloudConversationSyncStatus = "گفت‌وگوها با حساب ایما همگام هستند." }
                 .onFailure { cloudConversationSyncStatus = "همگام‌سازی گفت‌وگوها فعلاً انجام نشد؛ نسخه محلی حفظ شده است." }
+            cloudConversationSyncReady = true
         }
     }
     var albumImages by remember { mutableStateOf(dataStore.images()) }
@@ -1711,9 +1714,9 @@ fun NaeemApp(
         }
     }
 
-    LaunchedEffect(activeConversationId, messages.size, conversationRefresh, userEmail, chatAccessToken) {
+    LaunchedEffect(activeConversationId, messages.size, conversationRefresh, userEmail, chatAccessToken, cloudConversationSyncReady) {
         conversationStore.save(activeConversationId, messages)
-        if (userEmail.isNotBlank() && chatAccessToken.isNotBlank()) {
+        if (cloudConversationSyncReady && userEmail.isNotBlank() && chatAccessToken.isNotBlank()) {
             runCatching {
                 val syncToken = chatAccessTokenProvider()
                 if (syncToken.isBlank()) throw IllegalStateException("نشست حساب در دسترس نیست.")
