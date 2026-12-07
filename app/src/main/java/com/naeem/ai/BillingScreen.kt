@@ -34,6 +34,9 @@ fun BillingScreen(accessToken:String,gatewayUrl:String,isEnglish:Boolean,onClose
     val client=remember(gatewayUrl) { BillingClient(gatewayUrl) }
     val scope= rememberCoroutineScope()
     val context=LocalContext.current
+    var hiddenRejectedOrderIds by remember {
+        mutableStateOf(context.getSharedPreferences("ema_wallet_ui", 0).getStringSet("hidden_rejected_orders", emptySet())?.toSet().orEmpty())
+    }
     var snapshot by remember { mutableStateOf<BillingSnapshot?>(null) }
     var activeAccessToken by remember(accessToken) { mutableStateOf(accessToken) }
     var liveImagePricing by remember { mutableStateOf<JSONObject?>(null) }
@@ -241,7 +244,7 @@ fun BillingScreen(accessToken:String,gatewayUrl:String,isEnglish:Boolean,onClose
                 } else {
                     Text(if(isEnglish) "DEPOSIT HISTORY" else "سوابق واریزی‌ها",color=Color.White,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleMedium)
                     if(data.orders.isEmpty()) Text(if(isEnglish) "No deposits yet." else "هنوز واریزی ثبت نکرده‌ای.",color=Color.LightGray)
-                    data.orders.forEach { order ->
+                    data.orders.filterNot { it.status == "rejected" && it.id in hiddenRejectedOrderIds }.forEach { order ->
                         Card(colors=CardDefaults.cardColors(containerColor=panel),shape=RoundedCornerShape(16.dp)) {
                             Column(Modifier.fillMaxWidth().padding(14.dp),horizontalAlignment=Alignment.End,verticalArrangement=Arrangement.spacedBy(7.dp)) {
                                 Text(money(order.amountToman),color=Color.White,fontWeight=FontWeight.Bold)
@@ -252,6 +255,17 @@ fun BillingScreen(accessToken:String,gatewayUrl:String,isEnglish:Boolean,onClose
                                     Text(order.rejectionReason,color=Color.White,textAlign=TextAlign.End)
                                 }
                                 if(order.status=="receipt_submitted") Text(if(isEnglish) "We will review your receipt within 24 hours." else "رسید شما حداکثر تا ۲۴ ساعت بررسی می‌شود.",color=Color.LightGray,style=MaterialTheme.typography.bodySmall)
+                                if(order.status=="rejected") {
+                                    TextButton(
+                                        onClick = {
+                                            hiddenRejectedOrderIds = (hiddenRejectedOrderIds + order.id).toSet()
+                                            context.getSharedPreferences("ema_wallet_ui", 0).edit()
+                                                .putStringSet("hidden_rejected_orders", hiddenRejectedOrderIds)
+                                                .apply()
+                                        },
+                                        contentPadding = PaddingValues(horizontal = 4.dp)
+                                    ) { Text(if(isEnglish) "Remove from history" else "پاک کردن از سوابق", color = Color(0xFFFFB2A8)) }
+                                }
                             }
                         }
                     }
