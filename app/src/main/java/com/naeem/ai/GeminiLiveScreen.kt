@@ -77,9 +77,6 @@ private class GeminiLiveClient(private val context: Context) {
     @Volatile private var player: AudioTrack? = null
     @Volatile private var echoCanceler: AcousticEchoCanceler? = null
     @Volatile private var noiseSuppressor: NoiseSuppressor? = null
-    @Volatile private var audioManager: AudioManager? = null
-    @Volatile private var previousAudioMode: Int? = null
-    @Volatile private var previousSpeakerphoneState: Boolean? = null
     @Volatile private var recording = false
     @Volatile private var playbackRunning = false
     private val audioQueue = ArrayBlockingQueue<ByteArray>(64)
@@ -385,20 +382,13 @@ private class GeminiLiveClient(private val context: Context) {
             onFailure("دسترسی میکروفون داده نشده است.")
             return
         }
-        // Put both capture and playback on Android's voice-communication route so the
-        // platform acoustic echo canceller can hear the actual speaker reference signal.
-        runCatching {
-            val manager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-            audioManager = manager
-            if (previousAudioMode == null) previousAudioMode = manager.mode
-            if (previousSpeakerphoneState == null) previousSpeakerphoneState = manager.isSpeakerphoneOn
-            manager.mode = AudioManager.MODE_IN_COMMUNICATION
-            manager.isSpeakerphoneOn = true
-        }
+        // Keep EMA Live in the normal media-audio route (not phone-call mode).
+        // The output track is explicitly preferred on the built-in loudspeaker below.
+        // Voice recognition capture plus the available platform AEC/NS effects handle echo.
         val minBuffer = AudioRecord.getMinBufferSize(16000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
         if (minBuffer <= 0) { onFailure("میکروفون این دستگاه در دسترس نیست."); return }
         val audioRecord = AudioRecord(
-            MediaRecorder.AudioSource.VOICE_COMMUNICATION, 16000,
+            MediaRecorder.AudioSource.VOICE_RECOGNITION, 16000,
             AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, max(minBuffer, 6400)
         )
         if (audioRecord.state != AudioRecord.STATE_INITIALIZED) {
@@ -425,10 +415,9 @@ private class GeminiLiveClient(private val context: Context) {
         val outputTrack = runCatching {
             AudioTrack.Builder()
                 .setAudioAttributes(AudioAttributes.Builder()
-                    // Match the output stream to VOICE_COMMUNICATION capture so Android's
-                    // hardware AEC can use the speaker reference and suppress EMA's own voice.
-                    // USAGE_MEDIA can bypass the communication echo-cancellation path.
-                    .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
+                    // Normal media playback keeps EMA on the phone's loudspeaker,
+                    // rather than the earpiece used by communication/phone-call routing.
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                     .build())
                 .setAudioFormat(AudioFormat.Builder()
@@ -453,6 +442,14 @@ private class GeminiLiveClient(private val context: Context) {
             return
         }
         outputTrack.setVolume(1.0f)
+        // Prefer the built-in loudspeaker without switching AudioManager into
+        // MODE_IN_COMMUNICATION or changing the phone's global communication route.
+        runCatching {
+            val speaker = (context.getSystemService(Context.AUDIO_SERVICE) as AudioManager)
+                .getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+                .firstOrNull { it.type == android.media.AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
+            if (speaker != null) outputTrack.setPreferredDevice(speaker)
+        }
         outputTrack.play()
         player = outputTrack
         audioQueue.clear()
@@ -548,14 +545,6 @@ private class GeminiLiveClient(private val context: Context) {
         runCatching { noiseSuppressor?.enabled = false }
         runCatching { noiseSuppressor?.release() }
         noiseSuppressor = null
-        runCatching {
-            val manager = audioManager
-            previousAudioMode?.let { manager?.mode = it }
-            previousSpeakerphoneState?.let { manager?.isSpeakerphoneOn = it }
-        }
-        previousAudioMode = null
-        previousSpeakerphoneState = null
-        audioManager = null
         runCatching { player?.pause() }
         runCatching { player?.flush() }
         runCatching { player?.stop() }
