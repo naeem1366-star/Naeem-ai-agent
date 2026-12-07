@@ -505,9 +505,8 @@ private class GeminiLiveClient(private val context: Context) {
                     } else {
                         JSONObject().put("type", "input_audio_buffer.append").put("audio", encoded)
                     }
-                    // Keep the microphone stream continuous, as in the previously working
-                    // live implementation. Hardware AEC/NoiseSuppressor handle speaker echo;
-                    // half-duplex gating prevented the model from hearing the user after replies.
+                    // Forward microphone frames only after EMA output has drained.
+                    // This avoids echo-triggered VAD interruptions without changing speaker routing.
                     if (!webSocket.send(audio.toString())) break
                 }
             }
