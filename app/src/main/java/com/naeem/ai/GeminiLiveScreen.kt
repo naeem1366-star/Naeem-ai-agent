@@ -769,7 +769,7 @@ fun GeminiLiveScreen(
                         selectedLiveModel == "gpt-realtime-2.1" ->
                             "GPT Realtime 2.1 · صدای Cedar · ممکن است هزینه بیشتری داشته باشد"
                         else ->
-                            "Qwen Realtime گیسو · صدای پیش‌فرض مدل · گزینه اقتصادی"
+                            "مدل زنده اقتصادی · صدای پیش‌فرض مدل"
                     },
                     color = when {
                         selectedLiveModel.startsWith("gemini-") -> Color(0xFFD8C3FF)
@@ -779,6 +779,14 @@ fun GeminiLiveScreen(
                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
                     maxLines = 2
                 )
+                if (selectedLiveModel.startsWith("gemini-")) {
+                    Text(
+                        "توجه: بعضی از سرویس‌های گوگل در این نرم‌افزار، به دلیل محدودیت‌ها و تحریم‌های موجود، فقط با روشن بودن فیلترشکن قابل استفاده هستند.",
+                        color = Color(0xFFFFD18B),
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                        maxLines = 3
+                    )
+                }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(if (unlimitedAccess) "دسترسی نامحدود مدیر کل" else "نوبت باقی‌مانده: $remainingSessions", color = Color(0xFFB6FFE1), style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp))
                     Text("میکروفون با اجازه شما", color = Color(0xFF839D9C), style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp))
