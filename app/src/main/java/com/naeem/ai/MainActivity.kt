@@ -1948,7 +1948,7 @@ fun NaeemApp(
                                 title = { Text("انتخاب مدل گفت‌وگوی EMA", color = Gold) },
                                 text = {
                                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        Text("مدل اصلی EMA یا یکی از تمام مدل‌های گفت‌وگوی فعال گیسو را انتخاب کن.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                                        Text("مدل اصلی ایما یا یکی از مدل‌های فعال گفت‌وگو را انتخاب کن.", color = Muted, style = MaterialTheme.typography.bodySmall)
                                         OutlinedTextField(
                                             value = emaChatModelSearch,
                                             onValueChange = { emaChatModelSearch = it },
@@ -2014,7 +2014,7 @@ fun NaeemApp(
                                                         Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                                                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                                                 Text(option.name, color = Color.White, fontWeight = FontWeight.SemiBold)
-                                                                Text(option.provider, color = Muted, style = MaterialTheme.typography.labelSmall)
+                                                                Text("مدل ارائه‌شده در ایما", color = Muted, style = MaterialTheme.typography.labelSmall)
                                                                 Text(option.id, color = Color(0xFF8FA2B5), style = MaterialTheme.typography.labelSmall)
                                                             }
                                                             if (model == option.id) Icon(Icons.Default.CheckCircle, null, tint = Color(0xFF8DE6C3))
@@ -2399,7 +2399,7 @@ fun NaeemApp(
                     Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF3A2425)), modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
                         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(error, color = Color(0xFFFFC4C4), style = MaterialTheme.typography.bodySmall)
-                            if (error.contains("403") || error.contains("مدل گیسو") || error.contains("تشخیص گفتار")) {
+                            if (error.contains("403") || error.contains("مدل گفت‌وگو") || error.contains("تشخیص گفتار")) {
                                 OutlinedButton(
                                     onClick = {
                                         gisooInitialCategory = "audio_stt"
