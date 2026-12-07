@@ -763,30 +763,11 @@ fun GeminiLiveScreen(
                     ) { Text("فوق‌پیشرفته", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
                 }
                 Text(
-                    when {
-                        selectedLiveModel.startsWith("gemini-") ->
-                            "Google Gemini 4 Live · صدای Charon · اتصال مستقیم به گوگل"
-                        selectedLiveModel == "gpt-realtime-2.1" ->
-                            "GPT Realtime 2.1 · صدای Cedar · ممکن است هزینه بیشتری داشته باشد"
-                        else ->
-                            "مدل زنده اقتصادی · صدای پیش‌فرض مدل"
-                    },
-                    color = when {
-                        selectedLiveModel.startsWith("gemini-") -> Color(0xFFD8C3FF)
-                        selectedLiveModel == "gpt-realtime-2.1" -> Color(0xFFFFD18B)
-                        else -> Color(0xFF9DDCC5)
-                    },
+                    "توجه: ممکن است به‌دلیل محدودیت دسترسی، فعال‌سازی بعضی از بخش‌های ایما به VPN نیاز داشته باشد.",
+                    color = Color(0xFFFFD18B),
                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
                     maxLines = 2
                 )
-                if (selectedLiveModel.startsWith("gemini-")) {
-                    Text(
-                        "توجه: بعضی از سرویس‌های گوگل در این نرم‌افزار، به دلیل محدودیت‌ها و تحریم‌های موجود، فقط با روشن بودن فیلترشکن قابل استفاده هستند.",
-                        color = Color(0xFFFFD18B),
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
-                        maxLines = 3
-                    )
-                }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(if (unlimitedAccess) "دسترسی نامحدود مدیر کل" else "نوبت باقی‌مانده: $remainingSessions", color = Color(0xFFB6FFE1), style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp))
                     Text("میکروفون با اجازه شما", color = Color(0xFF839D9C), style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp))
