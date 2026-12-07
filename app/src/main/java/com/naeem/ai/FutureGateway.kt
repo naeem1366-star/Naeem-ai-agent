@@ -62,7 +62,7 @@ fun FutureGatewayScreen(onClose:()->Unit,gatewayUrl:String,accessToken:String){
  var error by remember { mutableStateOf("") }
  var busy by remember { mutableStateOf(false) }
  var showCreator by remember { mutableStateOf(false) }
- Column(Modifier.fillMaxSize().background(FutureBg).safeDrawingPadding().padding(horizontal=16.dp)){
+ Column(Modifier.fillMaxSize().background(FutureBg).imePadding().padding(horizontal=16.dp)){
   Row(Modifier.fillMaxWidth().padding(top=12.dp,bottom=10.dp),verticalAlignment=Alignment.CenterVertically){
    IconButton(onClick={if(selected==null) onClose() else {selected=null;answer="";error=""}}){Icon(Icons.Default.ArrowBack,null,tint=FutureText)}
    Column(Modifier.weight(1f)){
@@ -131,7 +131,7 @@ fun FutureGatewayScreen(onClose:()->Unit,gatewayUrl:String,accessToken:String){
       finally{busy=false}
      }
     }
-   },enabled=!busy&&input.isNotBlank(),modifier=Modifier.fillMaxWidth().padding(top=8.dp,bottom=14.dp),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFD9DDE5),contentColor=Color(0xFF151922))){
+   },enabled=!busy&&input.isNotBlank(),modifier=Modifier.fillMaxWidth().padding(top=6.dp,bottom=6.dp),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFD9DDE5),contentColor=Color(0xFF151922))){
     if(busy)CircularProgressIndicator(Modifier.size(18.dp),strokeWidth=2.dp) else Icon(Icons.Default.Send,null)
     Spacer(Modifier.width(8.dp));Text(if(busy)"در حال پردازش…" else "شروع تجربه")
    }
