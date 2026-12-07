@@ -96,7 +96,7 @@ class EmaConversationSyncClient {
     }
 
     private fun endpoint(gatewayUrl: String): String {
-        val root = gatewayUrl.trim().trimEnd('/')
+        val root = gatewayUrl.trim().trimEnd('/').removeSuffix("/functions/v1/smooth-service")
         require(root.startsWith("https://") && root.contains("supabase.co")) { "نشانی همگام‌سازی ایما معتبر نیست." }
         return root + "/functions/v1/ema-sync/v1/conversations"
     }
