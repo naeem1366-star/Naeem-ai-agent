@@ -49,6 +49,21 @@ jobs:
           name: EMA-${{ env.VERSION_NAME }}
           path: app/build/outputs/apk/debug/${{ env.APK_NAME }}
           if-no-files-found: error
+      - name: Publish EMA Android release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/feature/ema-toolbar-tour-live-fix-20261206'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ema-v${{ env.VERSION_NAME }}
+          name: EMA Android ${{ env.VERSION_NAME }}
+          body: |
+            EMA Android version ${{ env.VERSION_NAME }}.
+            The official website reads the latest published APK and version automatically.
+          draft: false
+          prerelease: false
+          overwrite_files: true
+          files: app/build/outputs/apk/debug/${{ env.APK_NAME }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Publish Android APK download
         if: github.event_name == 'push' && github.ref == 'refs/heads/feature/pc-bridge-mvp'
         uses: softprops/action-gh-release@v2
