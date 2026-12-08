@@ -239,19 +239,27 @@ fun ImageStudioDashboard(
     val referenceLimit = imageReferenceLimit(caps).takeIf { it > 0 } ?: if (supportsReferences) 4 else 0
     val sizes = imageCapabilityArray(caps, "sizes").ifEmpty { listOf("1024x1024") }
     val qualities = imageCapabilityArray(caps, "quality", "qualities").ifEmpty {
-        listOf(if (model?.id?.startsWith("gemini-3") == true) "1K" else "medium")
+        when {
+            model?.id?.startsWith("gemini-3") == true -> listOf("1K")
+            model?.id?.startsWith("gpt-image") == true -> listOf("low", "medium", "high")
+            else -> listOf("medium")
+        }
     }
     val formats = imageCapabilityArray(caps, "output_formats", "output_format").ifEmpty { listOf("png") }
-    val supportsTransparent = imageCapabilityFlag(caps, "transparent_background", "supports_transparent_background") ||
-        model?.id in setOf("gpt-image-1-mini", "gpt-image-1.5")
+    val supportsTransparent = (
+        imageCapabilityFlag(caps, "transparent_background", "supports_transparent_background") ||
+            model?.id in setOf("gpt-image-1-mini", "gpt-image-1.5")
+        ) && formats.any { it.lowercase() in setOf("png", "webp") }
     val maxOutputs = caps.optInt("max_outputs", 10).coerceIn(1, 10)
     val perImage = model?.pricingRates?.get("per_image") ?: model?.pricingRates?.get("image_per_image") ?: 0.0
     val perRequest = model?.pricingRates?.get("per_request") ?: 0.0
     val outputRate = model?.pricingRates?.get("output_per_million") ?: model?.pricingRates?.get("image_output_per_million") ?: 0.0
+    val inputRate = model?.pricingRates?.get("input_per_million") ?: model?.pricingRates?.get("image_input_per_million") ?: 0.0
     val estimate = when {
         perImage > 0 -> perImage * outputCount
         perRequest > 0 -> perRequest * outputCount
-        outputRate > 0 -> outputRate * 8000.0 * outputCount / 1_000_000.0
+        outputRate > 0 -> outputRate * 8000.0 * outputCount / 1_000_000.0 +
+            inputRate * 1200.0 * references.size / 1_000_000.0
         else -> 0.0
     }
     val estimatedCredits = kotlin.math.ceil(estimate).toLong().coerceAtLeast(if (estimate > 0) 1L else 0L)
@@ -388,7 +396,9 @@ fun ImageStudioDashboard(
                     pendingModel = model
                     pendingSize = size
                     pendingQuality = quality
-                    pendingFormat = if (transparentBackground) "png" else outputFormat
+                    pendingFormat = if (transparentBackground) {
+                        if (formats.any { it.equals("png", true) }) "png" else "webp"
+                    } else outputFormat
                     pendingCount = outputCount
                     pendingTransparent = transparentBackground
                     confirmCost = true
