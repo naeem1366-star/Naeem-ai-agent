@@ -348,9 +348,57 @@ h1{font-size:clamp(34px,4.9vw,62px)}
 
 </style>
 
+
+/* EMA visual analytics showcase */
+.analytics-section{padding:68px 0 76px}
+.analytics-head{max-width:760px;text-align:center;margin:0 auto 28px}
+.analytics-head h2{font-size:clamp(25px,3vw,37px);margin:0 0 10px}
+.analytics-head p{font-size:13px;line-height:2;color:#b9c7dc;margin:0}
+.analytics-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.analytics-card{position:relative;overflow:hidden;border:1px solid #a9baff26;border-radius:23px;padding:21px;background:linear-gradient(145deg,#17263eeF,#10172beF);box-shadow:0 20px 50px #0004}
+.analytics-card:before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 95% 0%,#8c83ff18,transparent 45%)}
+.analytics-card>*{position:relative}
+.analytics-card-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.analytics-card h3{font-size:17px;margin:9px 0 5px}
+.analytics-card p{font-size:11px;line-height:1.9;color:#aebbd2;margin:0}
+.analytics-kicker{font-size:9px;letter-spacing:.3px;color:#a8f4e9;border:1px solid #83e9db44;border-radius:30px;padding:5px 9px;background:#72e9d50c;white-space:nowrap}
+.analytics-tag{font-size:9px;color:#bdb0ff;background:#a18bff14;border:1px solid #b69aff33;padding:5px 8px;border-radius:30px}
+.radar-wrap{display:grid;grid-template-columns:170px 1fr;gap:14px;align-items:center;margin-top:12px}
+.radar-chart{width:100%;max-width:180px;overflow:visible}
+.radar-labels{display:grid;gap:10px}
+.radar-label{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:10px;color:#cbd6e8}
+.radar-label b{color:#e5dcff;font-weight:600}
+.market-top{display:flex;align-items:baseline;gap:10px;margin:10px 0 0}
+.market-price{font-size:25px;font-weight:700;color:#e8f4ff;letter-spacing:.3px}
+.market-change{font-size:10px;color:#8cebd9;background:#68e0ce13;border-radius:20px;padding:5px 8px}
+.market-chart{width:100%;height:auto;display:block;margin:10px 0 0}
+.chart-axis{display:flex;justify-content:space-between;color:#8495b1;font-size:9px;margin-top:3px}
+.chart-legend{display:flex;gap:14px;flex-wrap:wrap;font-size:9px;color:#aebbd2;margin-top:10px}
+.legend-dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-left:5px;background:#80e7d5}
+.legend-dot.violet{background:#b69aff}
+.macro-bars{display:grid;gap:13px;margin-top:18px}
+.macro-row{display:grid;grid-template-columns:72px 1fr 35px;align-items:center;gap:9px;font-size:10px;color:#cbd6e8}
+.macro-track{height:9px;border-radius:20px;background:#ffffff13;overflow:hidden}
+.macro-track i{height:100%;display:block;border-radius:20px;background:linear-gradient(90deg,#65dccc,#a58cff)}
+.macro-row:nth-child(2) .macro-track i{background:linear-gradient(90deg,#77aaff,#a69aff)}
+.macro-row:nth-child(3) .macro-track i{background:linear-gradient(90deg,#f1bd76,#e98fb5)}
+.week-bars{height:120px;display:flex;align-items:end;gap:11px;padding:10px 6px 0;border-bottom:1px solid #ffffff24;margin-top:12px}
+.week-bars span{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:end;height:100%;gap:7px;color:#92a1bb;font-size:9px}
+.week-bars i{display:block;width:min(25px,75%);height:var(--h);border-radius:7px 7px 2px 2px;background:linear-gradient(180deg,#b49aff,#61dccc);box-shadow:0 0 16px #8f8bff22}
+.finance-donut{width:104px;height:104px;flex:0 0 104px;border-radius:50%;background:conic-gradient(#7ce8da 0 42%,#9d8aff 42% 73%,#f0bd79 73% 88%,#ffffff20 88% 100%);display:grid;place-items:center;box-shadow:0 0 26px #8e8aff20}
+.finance-donut:after{content:"نمونه";width:68px;height:68px;border-radius:50%;background:#172039;display:grid;place-items:center;color:#cbd8ef;font-size:10px}
+.finance-layout{display:flex;align-items:center;gap:20px;margin-top:15px}
+.finance-legend{display:grid;gap:9px;flex:1}
+.finance-legend div{display:flex;justify-content:space-between;gap:8px;font-size:10px;color:#c4d0e4}
+.finance-legend b{font-weight:600;color:#e9f2ff}
+.analytics-foot{font-size:9px!important;color:#8292ae!important;border-top:1px solid #ffffff12;padding-top:10px;margin-top:13px!important}
+@media(max-width:850px){.analytics-grid{grid-template-columns:1fr 1fr}.radar-wrap{grid-template-columns:1fr}.radar-chart{max-width:150px;margin:auto}.radar-labels{grid-template-columns:1fr 1fr}}
+@media(max-width:560px){.analytics-section{padding:48px 0}.analytics-grid{grid-template-columns:1fr;gap:12px}.analytics-card{padding:16px;border-radius:19px}.analytics-card h3{font-size:15px}.analytics-head p{font-size:11px}.radar-wrap{grid-template-columns:140px 1fr;gap:8px}.radar-labels{grid-template-columns:1fr}.market-price{font-size:22px}.week-bars{height:105px}}
+
 </head>
 <body>
 <canvas id="particles"></canvas>
+<canvas id="code-rain" aria-hidden="true"></canvas>
 <div class="wrap">
 <header><nav class="nav"><a href="#how-it-works">قابلیت‌ها</a><button onclick="showAbout()">ایما چیست؟</button></nav></header>
 <main>
@@ -381,6 +429,107 @@ h1{font-size:clamp(34px,4.9vw,62px)}
 <article class="demo-panel compact-panel"><span class="demo-label">✺ استودیوی خلاقیت</span><h3>از ایده تا محتوای خلاقانه</h3><p class="demo-muted">برای تصویر، ویدیو، صدا، موسیقی و محتوای تبلیغاتی ایده‌پردازی کن و با سرویس‌های متصل، مسیر تولید را پیش ببر.</p><div class="project-steps"><span>تصویر</span><span>ویدیو</span><span>صدا</span></div></article>
 <article class="demo-panel compact-panel"><span class="demo-label">⌕ تحقیق و مدل‌های هوش مصنوعی</span><h3>پژوهش و انتخاب ابزار مناسب</h3><p class="demo-muted">منابع را جست‌وجو و مقایسه کن، گزارش مستند بساز و برای متن، تحلیل، تصویر، ویدیو یا کدنویسی از میان ابزارهای واقعاً متصل انتخاب کن.</p><div class="project-steps"><span>منابع</span><span>تحلیل</span><span>مدل‌ها</span></div></article>
 </div>
+
+<section class="analytics-section" aria-labelledby="analytics-title">
+  <div class="analytics-head">
+    <div class="eyebrow">INSIGHTS · VISUAL ANALYTICS</div>
+    <h2 id="analytics-title">اطلاعاتت را به تصویر تبدیل کن</h2>
+    <p>ایما می‌تواند داده‌های بخش‌های مختلف را به نمودارهای قابل فهم تبدیل کند؛ از شناخت ترجیحات و روند سلامتی تا بودجه، تمرین و تحلیل بازار. این‌ها نمونه‌های نمایشی از شکل گزارش‌ها هستند.</p>
+  </div>
+  <div class="analytics-grid">
+    <article class="analytics-card">
+      <div class="analytics-card-head"><span class="analytics-kicker">◉ DNA شخصی و خودشناسی</span><span class="analytics-tag">نمونهٔ نمایشی</span></div>
+      <h3>نقشهٔ ترجیحات و ویژگی‌های شخصی</h3>
+      <p>پاسخ‌های پرسش‌نامه و ارزیابی‌های خوداظهاری می‌توانند به شکل نمودار چندبُعدی نمایش داده شوند.</p>
+      <div class="radar-wrap">
+        <svg class="radar-chart" viewBox="0 0 200 190" role="img" aria-label="نمودار راداری نمایشی ویژگی‌های خوداظهاری">
+          <g fill="none" stroke="#ffffff25" stroke-width="1">
+            <polygon points="100,18 169,68 143,150 57,150 31,68"/>
+            <polygon points="100,38 151,75 132,135 68,135 49,75"/>
+            <polygon points="100,58 134,82 121,120 79,120 66,82"/>
+            <path d="M100 18V170M31 68L169 68M57 150L143 150M31 68L143 150M169 68L57 150"/>
+          </g>
+          <polygon points="100,34 151,76 128,132 70,137 53,82" fill="#a98aff35" stroke="#c1a8ff" stroke-width="2.5"/>
+          <g fill="#e7dcff" stroke="#241e46" stroke-width="2"><circle cx="100" cy="34" r="4"/><circle cx="151" cy="76" r="4"/><circle cx="128" cy="132" r="4"/><circle cx="70" cy="137" r="4"/><circle cx="53" cy="82" r="4"/></g>
+          <g fill="#aebbd2" font-size="9" text-anchor="middle"><text x="100" y="10">یادگیری</text><text x="181" y="68">اجتماعی</text><text x="151" y="169">برنامه‌ریزی</text><text x="47" y="169">خلاقیت</text><text x="17" y="68">تمرکز</text></g>
+        </svg>
+        <div class="radar-labels">
+          <div class="radar-label"><span>یادگیری</span><b>۸۲٪</b></div>
+          <div class="radar-label"><span>تعامل اجتماعی</span><b>۶۸٪</b></div>
+          <div class="radar-label"><span>برنامه‌ریزی</span><b>۷۴٪</b></div>
+          <div class="radar-label"><span>خلاقیت</span><b>۸۸٪</b></div>
+          <div class="radar-label"><span>تمرکز</span><b>۶۱٪</b></div>
+        </div>
+      </div>
+      <p class="analytics-foot">اعداد کاملاً فرضی‌اند؛ این نمودار تست بالینی یا تشخیص شخصیت نیست و فقط نمونهٔ نمایش داده‌های خوداظهاری است.</p>
+    </article>
+    <article class="analytics-card">
+      <div class="analytics-card-head"><span class="analytics-kicker">₿ تحلیل بازار و رمزارز</span><span class="analytics-tag">سناریوی نمونه</span></div>
+      <h3>تحلیل روند بیت‌کوین</h3>
+      <p>بررسی روند، نوسان، محدوده‌های مهم و ساخت سناریوهای احتمالی با کمک داده‌های بازار و ابزارهای تحلیلی متصل.</p>
+      <div class="market-top"><strong class="market-price">$67,420</strong><span class="market-change">+۲٫۸٪ · نمایشی</span></div>
+      <svg class="market-chart" viewBox="0 0 520 175" role="img" aria-label="نمودار فرضی روند قیمت بیت کوین">
+        <defs><linearGradient id="btcArea" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#72e5d6" stop-opacity=".35"/><stop offset="1" stop-color="#72e5d6" stop-opacity="0"/></linearGradient></defs>
+        <g stroke="#ffffff14" stroke-width="1"><path d="M15 25H505M15 65H505M15 105H505M15 145H505"/></g>
+        <path d="M15 130 L48 118 L80 125 L112 96 L145 108 L178 84 L210 93 L242 60 L275 75 L308 54 L340 66 L372 38 L405 52 L438 29 L470 40 L505 17 L505 150 L15 150Z" fill="url(#btcArea)"/>
+        <path d="M15 130 L48 118 L80 125 L112 96 L145 108 L178 84 L210 93 L242 60 L275 75 L308 54 L340 66 L372 38 L405 52 L438 29 L470 40 L505 17" fill="none" stroke="#82eadc" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="505" cy="17" r="5" fill="#eaffff" stroke="#70e7d7" stroke-width="3"/>
+        <g fill="#8293ad" font-size="10"><text x="15" y="168">روز ۱</text><text x="245" y="168">روز ۱۵</text><text x="480" y="168">روز ۳۰</text></g>
+      </svg>
+      <div class="chart-legend"><span><i class="legend-dot"></i>روند فرضی قیمت</span><span><i class="legend-dot violet"></i>تحلیل سناریوها</span></div>
+      <p class="analytics-foot">قیمت و نمودار ساختگی و صرفاً برای نمایش طراحی‌اند؛ دادهٔ زنده یا پیش‌بینی واقعی نیستند. تحلیل آینده قطعی نیست و به اتصال منبع داده و سرویس تحلیلی نیاز دارد.</p>
+    </article>
+    <article class="analytics-card">
+      <div class="analytics-card-head"><span class="analytics-kicker">♡ سلامت و تغذیه</span><span class="analytics-tag">گزارش نمونه</span></div>
+      <h3>نمای روزانهٔ انرژی و درشت‌مغذی‌ها</h3>
+      <p>گزارش ساده از دریافت غذایی و مقایسهٔ آن با هدف روزانه؛ مقدارها برآوردی‌اند و با اطلاعات وعده‌ها تغییر می‌کنند.</p>
+      <div class="health-grid">
+        <div class="health-metric"><strong>۱٬۸۶۰</strong><small>کیلوکالری</small></div>
+        <div class="health-metric"><strong>۱۱۲ g</strong><small>پروتئین</small></div>
+        <div class="health-metric"><strong>۷۲٪</strong><small>هدف روزانه</small></div>
+      </div>
+      <div class="macro-bars">
+        <div class="macro-row"><span>پروتئین</span><div class="macro-track"><i style="width:76%"></i></div><b>۷۶٪</b></div>
+        <div class="macro-row"><span>کربوهیدرات</span><div class="macro-track"><i style="width:64%"></i></div><b>۶۴٪</b></div>
+        <div class="macro-row"><span>چربی</span><div class="macro-track"><i style="width:58%"></i></div><b>۵۸٪</b></div>
+      </div>
+      <p class="analytics-foot">اعداد فرضی‌اند؛ محاسبهٔ واقعی به نوع و مقدار غذای ثبت‌شده وابسته است.</p>
+    </article>
+    <article class="analytics-card">
+      <div class="analytics-card-head"><span class="analytics-kicker">♧ ورزش و عملکرد</span><span class="analytics-tag">گزارش نمونه</span></div>
+      <h3>روند فعالیت در طول هفته</h3>
+      <p>مدت تمرین، تعداد جلسات و پیشرفت هدف‌ها را در یک نگاه دنبال کن و برنامهٔ هفتهٔ بعد را بهتر تنظیم کن.</p>
+      <div class="week-bars" role="img" aria-label="نمودار فرضی مدت فعالیت هفتگی">
+        <span><i style="--h:45%"></i>ش</span><span><i style="--h:75%"></i>ی</span><span><i style="--h:55%"></i>د</span><span><i style="--h:90%"></i>س</span><span><i style="--h:62%"></i>چ</span><span><i style="--h:35%"></i>پ</span><span><i style="--h:82%"></i>ج</span>
+      </div>
+      <div class="chart-legend"><span><i class="legend-dot"></i>دقایق فعالیت روزانه</span><span>هدف هفتگی: ۱۵۰ دقیقه</span></div>
+      <p class="analytics-foot">نمودار نمایشی است؛ در نسخهٔ واقعی از فعالیت‌های ثبت‌شده یا منابع متصل استفاده می‌شود.</p>
+    </article>
+    <article class="analytics-card">
+      <div class="analytics-card-head"><span class="analytics-kicker">◈ مدیریت مالی</span><span class="analytics-tag">گزارش نمونه</span></div>
+      <h3>ترکیب هزینه‌های ماهانه</h3>
+      <p>دسته‌بندی مخارج، دیدن سهم هر گروه و مقایسهٔ هزینه‌ها با بودجهٔ تعیین‌شده.</p>
+      <div class="finance-layout">
+        <div class="finance-donut" role="img" aria-label="نمودار فرضی دسته‌بندی هزینه‌ها"></div>
+        <div class="finance-legend"><div><span>خانه و قبوض</span><b>۴۲٪</b></div><div><span>خرید و خوراک</span><b>۳۱٪</b></div><div><span>رفت‌وآمد</span><b>۱۵٪</b></div><div><span>سایر</span><b>۱۲٪</b></div></div>
+      </div>
+      <p class="analytics-foot">درصدها فرضی‌اند و فقط برای نمایش نوع گزارش هستند.</p>
+    </article>
+    <article class="analytics-card">
+      <div class="analytics-card-head"><span class="analytics-kicker">⌘ پروژه‌ها و هدف‌ها</span><span class="analytics-tag">پیشرفت نمونه</span></div>
+      <h3>از ایده تا نتیجه، مرحله‌به‌مرحله</h3>
+      <p>پیشرفت پروژه‌ها، کارهای انجام‌شده و موعدهای نزدیک را در یک نمای گرافیکی ببین.</p>
+      <div class="health-grid">
+        <div class="health-metric"><strong>۱۲</strong><small>کار انجام‌شده</small></div>
+        <div class="health-metric"><strong>۴</strong><small>در حال انجام</small></div>
+        <div class="health-metric"><strong>۷۵٪</strong><small>پیشرفت نمونه</small></div>
+      </div>
+      <div class="macro-track" style="height:12px;margin-top:16px"><i style="width:75%;height:100%;display:block;border-radius:20px;background:linear-gradient(90deg,#65dccc,#a58cff)"></i></div>
+      <p class="analytics-foot">شاخص‌ها فرضی‌اند؛ گزارش واقعی از وضعیت وظایف و پروژه‌های خودت ساخته می‌شود.</p>
+    </article>
+  </div>
+</section>
+
 <div class="demo-feature-note"><b>حریم خصوصی و شفافیت:</b> اطلاعات شخصی با اجازه و کنترل تو نگهداری می‌شوند. می‌توانی موارد ذخیره‌شده را مرور و اصلاح کنی؛ قابلیت‌های هر بخش نیز به اتصال‌ها و سرویس‌های فعال وابسته است.</div>
 </section>
 <section class="section" style="padding-top:0"><div class="band"><div><h2>یک فضای واحد برای زندگی هوشمندتر</h2><p>وارد نسخهٔ وب شو و از گفت‌وگو، حافظه، دفتر مالی، سلامت، تحقیق و استودیوی تصویر استفاده کن. بعضی ابزارها به سرویس یا اعتبار فعال نیاز دارند و قابلیت‌های در حال توسعه به‌عنوان امکانات آماده معرفی نمی‌شوند.</p></div><a class="btn btn-main" href="app.html">شروع با ایما ↗</a></div></section>
@@ -392,6 +541,43 @@ h1{font-size:clamp(34px,4.9vw,62px)}
 <script>
 document.querySelectorAll('.feature').forEach(card=>card.addEventListener('click',()=>{document.getElementById('detailIcon').textContent=card.dataset.icon;document.getElementById('detailTitle').textContent=card.dataset.title;document.getElementById('detailText').textContent=card.dataset.desc;document.getElementById('detailVeil').classList.add('open')}));
 function closeDetail(){document.getElementById('detailVeil').classList.remove('open')}function showAbout(){document.getElementById('aboutVeil').classList.add('open')}function hideAbout(){document.getElementById('aboutVeil').classList.remove('open')}
+/* Living Code Universe: ambient code layer, deliberately low-contrast */
+const codeCanvas=document.getElementById('code-rain'),codeCtx=codeCanvas.getContext('2d');
+let codeW=0,codeH=0,codeDrops=[],codeFont=14,codeStep=20,codeFrame=0;
+const codeGlyphs='01アイウエオカキクケコサシスセソタチツテトナニヌネノ<>[]{}()/\\\\=+-_*#$%';
+const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function resizeCodeRain(){
+  const ratio=Math.min(devicePixelRatio||1,1.5);
+  codeW=innerWidth;codeH=innerHeight;
+  codeCanvas.width=codeW*ratio;codeCanvas.height=codeH*ratio;
+  codeCanvas.style.width=codeW+'px';codeCanvas.style.height=codeH+'px';
+  codeCtx.setTransform(ratio,0,0,ratio,0,0);
+  codeStep=codeW<600?27:21;codeFont=codeW<600?11:13;
+  codeDrops=Array.from({length:Math.ceil(codeW/codeStep)},()=>({y:Math.random()*codeH,speed:.35+Math.random()*.75,tick:0,trail:Array.from({length:10},()=>codeGlyphs[Math.floor(Math.random()*codeGlyphs.length)])}));
+}
+function drawCodeRain(){
+  if(document.hidden)return;
+  codeCtx.clearRect(0,0,codeW,codeH);
+  codeCtx.font=codeFont+'px ui-monospace, SFMono-Regular, Consolas, monospace';
+  codeCtx.textBaseline='top';
+  for(let i=0;i<codeDrops.length;i++){
+    const d=codeDrops[i],x=i*codeStep;
+    d.tick++;
+    if(d.tick%7===0)d.trail[Math.floor(Math.random()*d.trail.length)]=codeGlyphs[Math.floor(Math.random()*codeGlyphs.length)];
+    for(let j=0;j<d.trail.length;j++){
+      const alpha=(.42-j*.034)*(codeW<600?.75:1);
+      codeCtx.fillStyle=j===0?'rgba(190,255,207,.72)':'rgba(69,255,133,'+alpha+')';
+      codeCtx.fillText(d.trail[j],x,d.y-j*codeFont);
+    }
+    d.y+=d.speed*(codeW<600?1.05:1.35);
+    if(d.y>codeH+codeFont*10){d.y=-Math.random()*codeH*.35;d.speed=.35+Math.random()*.75;}
+  }
+  codeFrame=requestAnimationFrame(drawCodeRain);
+}
+addEventListener('resize',resizeCodeRain);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!reduceMotion)drawCodeRain()});
+resizeCodeRain();
+if(!reduceMotion)drawCodeRain();
 const canvas=document.getElementById('particles'),ctx=canvas.getContext('2d');let pts=[],w=0,h=0,raf=0;
 function resize(){const d=Math.min(devicePixelRatio||1,2);w=innerWidth;h=innerHeight;canvas.width=w*d;canvas.height=h*d;canvas.style.width=w+'px';canvas.style.height=h+'px';ctx.setTransform(d,0,0,d,0,0);pts=Array.from({length:Math.min(75,Math.floor(w/17))},()=>({x:Math.random()*w,y:Math.random()*h,r:Math.random()*1.5+.3,v:Math.random()*.22+.05,a:Math.random()*.35+.08}))}
 function draw(){ctx.clearRect(0,0,w,h);for(const p of pts){p.y-=p.v;if(p.y<0)p.y=h;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fillStyle='rgba(177,223,255,'+p.a+')';ctx.fill()}raf=requestAnimationFrame(draw)}
@@ -436,6 +622,34 @@ addEventListener('resize',resize);resize();draw();if('serviceWorker'in navigator
   50%{transform:translate(-50%,-50%) rotateX(76deg) rotateY(132deg) rotateZ(180deg)}
   75%{transform:translate(-50%,-50%) rotateX(76deg) rotateY(222deg) rotateZ(270deg)}
   100%{transform:translate(-50%,-50%) rotateX(76deg) rotateY(312deg) rotateZ(360deg)}
+}
+
+/* Living Code Universe — atmosphere stays behind content */
+#code-rain{
+  position:fixed;inset:0;z-index:-1;pointer-events:none;
+  opacity:.22;mix-blend-mode:screen;
+  mask-image:linear-gradient(to bottom,transparent 0%,#000 9%,#000 88%,transparent 100%);
+}
+#particles{opacity:.34}
+.demo-panel,.analytics-card,.band,.detail{
+  background-color:rgba(8,15,28,.88);
+  backdrop-filter:blur(16px);
+  -webkit-backdrop-filter:blur(16px);
+}
+.demo-panel{border-color:rgba(123,255,166,.14)}
+.analytics-card{border-color:rgba(123,255,166,.16)}
+.demo-muted,.analytics-card p,.section-head p,.lead{ text-shadow:0 1px 10px rgba(0,0,0,.45)}
+@media(max-width:600px){
+  #code-rain{opacity:.13}
+  #particles{opacity:.2}
+  .demo-panel,.analytics-card,.band,.detail{
+    background-color:rgba(7,13,25,.94);
+    backdrop-filter:blur(18px);
+    -webkit-backdrop-filter:blur(18px);
+  }
+}
+@media(prefers-reduced-motion:reduce){
+  #code-rain{display:none}
 }
 </style>
 </body></html>
