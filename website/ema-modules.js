@@ -52,7 +52,7 @@ musiccreation:"شرح را به پرامپت حرفه‌ای موسیقی تبد
 professionalvideo:"شرح را به پرامپت ویدیویی تبدیل کن: سوژه، حرکت، قاب، لنز، نور، محیط، تداوم، زمان‌بندی و صدا. فایل تولیدشده ادعا نکن.",
 freevideo:"شرح را به پرامپت ویدیویی ساده تبدیل کن؛ فایل تولیدشده ادعا نکن."
 };
-let active="",data={},loaded=false,recognition=null;
+let active="",data={},loaded=false,recognition=null,productMarket="iran",productResults={iran:[],global:[]},productInfo=null;
 const localKey="ema_web_workspace_backup";
 async function load(){if(loaded)return;try{const r=await emaRequest("/v1/workspace/data");data=r.data||{};window.emaWorkspaceSync=r.syncEnabled===false?"همگام‌سازی خاموش است":"از حساب EMA بارگیری شد";}catch(e){try{data=JSON.parse(localStorage.getItem(localKey)||"{}")}catch{data={}}window.emaWorkspaceSync="ذخیره محلی؛ همگام‌سازی ناموفق: "+e.message}loaded=true;}
 async function sync(){try{await emaRequest("/v1/workspace/data",{method:"PUT",body:JSON.stringify({data})});window.emaWorkspaceSync="همگام‌سازی ابری انجام شد";return true}catch(e){try{localStorage.setItem(localKey,JSON.stringify(data))}catch{}window.emaWorkspaceSync="فقط پشتیبان محلی؛ خطای همگام‌سازی: "+e.message;return false}}
@@ -154,7 +154,7 @@ if(id==="tts"){const t=v("emaInput");if(!t)return toast("متن را وارد ک
 if(id==="productlens"){
 const f=$("emaProductImage")?.files?.[0];if(!f)return toast("تصویر محصول را انتخاب کن.");if(f.size>4*1024*1024)return toast("حجم تصویر بیش از ۴ مگابایت است.");
 $("emaToolResult").textContent="در حال شناسایی تصویر از درگاه امن…";
-try{const image=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(f)});const d=await emaRequest("/v1/vision/product",{method:"POST",body:JSON.stringify({image})});let text=d.identification||JSON.stringify(d);try{text=Object.entries(JSON.parse(text)).map(x=>x[0]+": "+x[1]).join("\n")}catch{}await result(text);await add(id,{title:"شناسایی محصول",detail:f.name,output:text})}catch(e){$("emaToolResult").textContent="شناسایی ناموفق: "+e.message}return;
+try{const image=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(f)});const d=await emaRequest("/v1/vision/product",{method:"POST",body:JSON.stringify({image})});let obj={};try{obj=JSON.parse(d.identification||"{}")}catch{obj={visual_description:d.identification||""}}productInfo=obj;const query=obj.search_query||[obj.brand,obj.product_name,obj.model].filter(Boolean).join(" ")||obj.visual_description||f.name;productResults.iran=[];productResults.global=[];$("emaToolResult").textContent="محصول شناسایی شد؛ در حال جست‌وجوی قیمت بازار ایران و جهان…";await compareProductMarkets(query);await add(id,{title:obj.product_name||"شناسایی محصول",detail:query,output:JSON.stringify(obj)})}catch(e){$("emaToolResult").textContent="شناسایی ناموفق: "+e.message}return;
 }
 if(id==="podcast"){const title=v("emaTitle"),url=v("emaRss");if(!title||!url)return toast("نام و RSS را وارد کن.");await add(id,{title,detail:url,url});$("emaToolResult").innerHTML='فید ذخیره شد. <a target="_blank" rel="noopener" href="'+esc(url)+'">باز کردن RSS</a>';return}
 if(["planner","medication","sport","travel","trail","journal","dna","emasocial","pccontrol"].includes(id)){const o=collect(id);if(!o)return toast("فیلدهای ضروری را کامل کن.");if((id==="planner"||id==="medication")&&"Notification"in window&&Notification.permission==="default"){o.notificationPermission=await Notification.requestPermission()}await add(id,o);if(id==="planner")schedulePlanner(o);if(id==="medication")scheduleMedication(o);$("emaToolResult").textContent="اطلاعات ثبت شد.";return}
@@ -166,6 +166,40 @@ if(ai.has(id)){return runAI(prompts[id]+"\n\nورودی کاربر:\n"+p)}
 $("emaToolResult").textContent="این عملیات هنوز به سرویس وب متصل نشده است.";
 }
 async function runAI(p){$("emaToolResult").textContent="در حال پردازش توسط هسته امن EMA…";try{const answer=await ask(p);await result(answer);await add(active,{title:defs[active]?.[0]||active,detail:p.slice(0,220),output:answer})}catch(e){$("emaToolResult").textContent="خطا: "+e.message}}
+function extractProductPrice(text){
+const normalized=String(text||"").replace(/[۰-۹]/g,d=>String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).replace(/[٠-٩]/g,d=>String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
+const m=normalized.match(/([0-9][0-9,٬. ]{1,15})\s*(تومان|تومن|ریال|rial|irr|usd|eur|دلار|\$|€)|(\$|€)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)/i);if(!m)return null;
+const raw=(m[2]||m[3]||"").toLowerCase(),num=(m[1]||m[4]||"").trim().replace(/[ ,٬]/g,"");
+let currency="";if(raw.includes("ریال")||raw==="rial"||raw==="irr"||raw.includes("تومان")||raw.includes("تومن"))currency="تومان";else if(raw==="usd"||raw==="دلار"||raw==="$")currency="USD";else if(raw==="eur"||raw==="€")currency="EUR";else return null;
+let amount=Number(currency==="تومان"?num.replace(/\./g,""):num);if(raw.includes("ریال")||raw==="rial"||raw==="irr")amount/=10;if(!Number.isFinite(amount)||amount<=0)return null;
+return {amount,currency,label:currency==="تومان"?Math.round(amount).toLocaleString("fa-IR")+" تومان":amount.toLocaleString("en-US",{maximumFractionDigits:2})+" "+currency};
+}
+async function searchProductMarket(query,market){
+const phrase=market==="iran"?query+" قیمت خرید تومان ترب ایمالز دیجی‌کالا فروشگاه ایرانی":query+" price buy USD EUR Amazon eBay official store";
+const d=await emaRequest("/v1/search/web",{method:"POST",body:JSON.stringify({query:phrase,count:10})});
+return (d.results||[]).map(x=>({title:x.title,url:x.url,snippet:x.snippet,price:extractProductPrice(x.title+" "+x.snippet)}));
+}
+async function compareProductMarkets(query){
+const results=await Promise.allSettled([searchProductMarket(query,"iran"),searchProductMarket(query,"global")]);
+productResults.iran=results[0].status==="fulfilled"?results[0].value:[];
+productResults.global=results[1].status==="fulfilled"?results[1].value:[];
+productMarket=productResults.iran.length?"iran":"global";
+renderProductCompare(query);
+}
+function renderProductCompare(query){
+const box=$("emaToolResult");box.innerHTML="";
+const h=document.createElement("h4");h.textContent=[productInfo?.brand,productInfo?.product_name,productInfo?.model].filter(Boolean).join(" ")||"محصول شناسایی‌شده";box.appendChild(h);
+const p=document.createElement("p");p.className="hint";p.textContent="عبارت جست‌وجو: "+query;box.appendChild(p);
+const tabs=document.createElement("div");tabs.className="ema-inline-actions";
+[["iran","بازار ایران"],["global","بازار جهانی"]].forEach(([id,label])=>{const b=document.createElement("button");b.className="btn "+(productMarket===id?"":"secondary");b.textContent=label;b.onclick=()=>{productMarket=id;renderProductCompare(query)};tabs.appendChild(b)});box.appendChild(tabs);
+const rows=productResults[productMarket]||[];
+const prices=rows.filter(x=>x.price);const currency=productMarket==="iran"?"تومان":(prices.some(x=>x.price.currency==="USD")?"USD":"EUR");
+const comparable=prices.filter(x=>x.price.currency===currency).sort((a,b)=>a.price.amount-b.price.amount);
+if(comparable.length){const best=document.createElement("div");best.className="ema-success";best.textContent="کمترین قیمت قابل استخراج از متن نتایج: "+comparable[0].price.label+" · قیمت را در فروشنده کنترل کن.";box.appendChild(best)}
+if(!rows.length){const empty=document.createElement("p");empty.className="hint";empty.textContent="نتیجه‌ای از این بازار دریافت نشد؛ عبارت جست‌وجو را تغییر بده.";box.appendChild(empty)}
+rows.forEach(x=>{const a=document.createElement("a");a.className="ema-record";a.href=x.url;a.target="_blank";a.rel="noopener";const d=document.createElement("div");const b=document.createElement("b");b.textContent=x.title;const s=document.createElement("small");s.textContent=x.price?.label||x.snippet||x.url;d.append(b,s);a.appendChild(d);box.appendChild(a)});
+const foot=document.createElement("p");foot.className="hint";foot.textContent="قیمت‌ها از متن نتایج وب استخراج شده‌اند و ممکن است قدیمی یا مربوط به مدل دیگری باشند. قیمت نهایی، موجودی، هزینه ارسال و اصالت کالا را در سایت فروشنده بررسی کن.";box.appendChild(foot);
+}
 async function searchMusic(){
 const q=val("emaMusicQuery");if(!q)return toast("نام آهنگ یا هنرمند را وارد کن.");
 const box=$("emaToolResult");box.textContent="در حال جست‌وجو در کاتالوگ موسیقی…";
