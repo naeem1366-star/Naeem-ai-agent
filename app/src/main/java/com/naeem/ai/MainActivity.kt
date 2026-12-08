@@ -1765,7 +1765,7 @@ fun NaeemApp(
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                             Column(Modifier.weight(1f)) {
                                 Text(appText("خوش‌آمدگویی صوتی", isEnglish), color = Color.White, fontWeight = FontWeight.Medium)
-                                Text(appText("پخش هنگام ورود به ایما", isEnglish), color = Muted, style = MaterialTheme.typography.labelSmall)
+                                Text(if (isEnglish) "On-device voice · no EMA credits" else "با صدای گوشی · بدون کسر کردیت", color = Muted, style = MaterialTheme.typography.labelSmall)
                             }
                             Switch(checked = welcomeAudioEnabled, onCheckedChange = {
                                 welcomeAudioEnabled = it
