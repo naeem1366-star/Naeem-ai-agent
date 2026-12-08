@@ -1944,7 +1944,8 @@ fun NaeemApp(
                                                         Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                                                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                                                 Text(option.name, color = Color.White, fontWeight = FontWeight.SemiBold)
-                                                                Text("مدل ارائه‌شده در ایما", color = Muted, style = MaterialTheme.typography.labelSmall)
+                                                                Text(if (option.price.isNotBlank()) "پولی · کسر اعتبار طبق تعرفه مدل" else "تعرفه این مدل مشخص نیست", color = if (option.price.isNotBlank()) Color(0xFFFFCC80) else Color(0xFFFF8A80), style = MaterialTheme.typography.labelSmall)
+                                                                if (option.price.isNotBlank()) Text(option.price, color = Muted, style = MaterialTheme.typography.labelSmall)
                                                                 Text(option.id, color = Color(0xFF8FA2B5), style = MaterialTheme.typography.labelSmall)
                                                             }
                                                             if (model == option.id) Icon(Icons.Default.CheckCircle, null, tint = Color(0xFF8DE6C3))
