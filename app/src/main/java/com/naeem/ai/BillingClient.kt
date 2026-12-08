@@ -56,9 +56,7 @@ class BillingClient(private val gatewayUrl:String) {
 
     suspend fun hasPaidAccess(token:String):Boolean {
         val catalog = call("/v1/billing/catalog", token)
-        val subscription = catalog.optJSONObject("subscription")
-        return catalog.optLong("balanceCredits") > 0L ||
-            !subscription?.optString("plan_name").isNullOrBlank()
+        return catalog.optLong("balanceCredits") > 0L
     }
 
     suspend fun load(token:String):BillingSnapshot {
