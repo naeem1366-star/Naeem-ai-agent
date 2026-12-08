@@ -111,7 +111,7 @@ Deno.serve(async (request: Request) => {
       const profileConsent = body?.profileProcessingConsent === true;
       const semanticConsent = body?.semanticMatchingConsent === true;
       const discoverable = body?.discoverable === true;
-      if (discoverable && !(aiConsent && profileConsent && semanticConsent && visibility !== "private")) {
+      if (discoverable && !(aiConsent && profileConsent && semanticConsent && visibility === "public")) {
         return reply({ error: { code: "CONSENT_REQUIRED", message: "برای قابل‌کشف شدن پروفایل، رضایت پردازش پروفایل، تطبیق هوشمند و تطبیق معنایی را جداگانه تأیید و نمایش عمومی را انتخاب کن." } }, 400);
       }
       const payload = {
