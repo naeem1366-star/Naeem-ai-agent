@@ -12,6 +12,8 @@ import android.media.MediaPlayer
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import android.os.Handler
 import android.os.Looper
 import androidx.fragment.app.FragmentActivity
@@ -1155,6 +1157,25 @@ fun NaeemApp(
         speechCaptionVisibleWords = 0
     }
 
+    fun playLocalWelcomeGreeting() {
+        val greeting = "به ایما خوش اومدی. همین الان در مورد علایقت به من بگو تا بهتر بشناسمت."
+        lateinit var engine: TextToSpeech
+        engine = TextToSpeech(context) { status ->
+            if (status == TextToSpeech.SUCCESS) {
+                val languageResult = engine.setLanguage(java.util.Locale("fa", "IR"))
+                if (languageResult == TextToSpeech.LANG_MISSING_DATA || languageResult == TextToSpeech.LANG_NOT_SUPPORTED) {
+                    engine.setLanguage(java.util.Locale("fa"))
+                }
+                engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                    override fun onStart(utteranceId: String?) {}
+                    override fun onDone(utteranceId: String?) { engine.shutdown() }
+                    override fun onError(utteranceId: String?) { engine.shutdown() }
+                })
+                engine.speak(greeting, TextToSpeech.QUEUE_FLUSH, null, "ema-local-welcome")
+            } else engine.shutdown()
+        }
+    }
+
     fun playAnswer(text: String, continueListening: Boolean = false) {
         stopSpeech()
         speechJob = scope.launch {
@@ -1459,7 +1480,7 @@ fun NaeemApp(
     LaunchedEffect(Unit) {
         if (welcomeAudioEnabled && BuildConfig.CHAT_GATEWAY_URL.isNotBlank() && chatAccessToken.isNotBlank()) {
             delay(850)
-            if (!busy && !speechPlaying) playAnswer("به ایما خوش اومدی. همین الان در مورد علایقت به من بگو تا بهتر بشناسمت.")
+            if (!busy && !speechPlaying) playLocalWelcomeGreeting()
         }
     }
 
