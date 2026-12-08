@@ -286,6 +286,32 @@ class ChatClient {
         }
     }
 
+    suspend fun estimateChatModel(
+        gatewayUrl: String, accessToken: String, model: String, prompt: String
+    ): JSONObject = withContext(Dispatchers.IO) {
+        val root = gatewayUrl.trim().trimEnd('/')
+        require(root.startsWith("https://", ignoreCase = true)) { "نشانی درگاه امن هوش مصنوعی تنظیم نشده است." }
+        require(accessToken.isNotBlank()) { "برای برآورد هزینه وارد حساب ایما شو." }
+        val payload = JSONObject().put("model", model).put("prompt", prompt)
+        val request = Request.Builder()
+            .url("$root/v1/billing/estimate-chat-model")
+            .header("apikey", EmaSupabaseConfig.PUBLISHABLE_KEY)
+            .header("Authorization", "Bearer $accessToken")
+            .header("Accept", "application/json")
+            .post(payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
+            .build()
+        http.newCall(request).execute().use { response ->
+            val raw = response.body?.string().orEmpty()
+            val json = runCatching { JSONObject(raw) }.getOrElse { JSONObject() }
+            if (!response.isSuccessful) {
+                val detail = json.optJSONObject("error")?.optString("message")
+                    ?.takeIf { it.isNotBlank() } ?: "برآورد هزینه مدل گفت‌وگو دریافت نشد."
+                throw ChatGatewayException(response.code, detail)
+            }
+            json
+        }
+    }
+
     suspend fun estimatePaidGateway(
         gatewayUrl: String, accessToken: String, feature: String, model: String, prompt: String
     ): JSONObject = withContext(Dispatchers.IO) {
