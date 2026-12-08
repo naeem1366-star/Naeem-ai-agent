@@ -2332,7 +2332,21 @@ Deno.serve(async (request: Request) => {
           const item = (catalog.data || []).find((entry: any) => entry.id === gisooModel);
           if (!item) return reply({ error: { code: "GISOO_MUSIC_MODEL_NOT_ALLOWED", message: "مدل موسیقی در فهرست مجاز کلید گیسو نیست." } }, 403);
           const pricing = item.pricing || {};
+          const caps = item.capabilities || {};
           const seconds = Number(body?.seconds || 0);
+          const isElevenModel = gisooModel.toLowerCase().includes("eleven-");
+          const isSoundEffectModel = gisooModel.toLowerCase().includes("sound-effects");
+          const allowedSeconds = Array.isArray(caps.seconds) ? caps.seconds.map((value: unknown) => Number(value)) : [];
+          const minSeconds = Number(caps.min_seconds || (isSoundEffectModel ? 0.5 : isElevenModel ? 3 : 0));
+          const maxSeconds = Number(caps.max_seconds || (isSoundEffectModel ? 30 : isElevenModel ? 300 : 0));
+          const supportsDuration = isElevenModel || allowedSeconds.length > 0 || minSeconds > 0 || maxSeconds > 0;
+          if (body?.seconds != null && (!supportsDuration || !Number.isFinite(seconds) || seconds < minSeconds || seconds > maxSeconds ||
+              (allowedSeconds.length > 0 && !allowedSeconds.includes(seconds)))) {
+            return reply({ error: { code: "MUSIC_DURATION_UNSUPPORTED", message: "این مدل از مدت انتخاب‌شده پشتیبانی نمی‌کند." } }, 400);
+          }
+          if (body?.seconds == null && (Number(pricing.per_second || 0) > 0 || Number(pricing.per_minute || 0) > 0)) {
+            return reply({ error: { code: "MUSIC_DURATION_REQUIRED", message: "برای این مدل باید مدت خروجی را مشخص کنی." } }, 400);
+          }
           const perRequest = Number(pricing.per_request || 0);
           const perMinute = Number(pricing.per_minute || 0);
           const perSecond = Number(pricing.per_second || 0);
