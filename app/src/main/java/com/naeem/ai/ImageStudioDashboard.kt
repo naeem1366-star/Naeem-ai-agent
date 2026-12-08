@@ -64,7 +64,7 @@ private fun imageCapabilityFlag(caps: JSONObject, vararg keys: String): Boolean 
     keys.any { key -> caps.has(key) && caps.optBoolean(key, false) }
 
 private fun imageReferenceLimit(caps: JSONObject): Int {
-    val value = listOf("max_reference_images", "max_images", "max_input_images")
+    val value = listOf("max_reference_images", "max_input_images")
         .firstNotNullOfOrNull { key -> if (caps.has(key)) caps.optInt(key, 0) else null } ?: 0
     return value.coerceIn(0, 4)
 }
