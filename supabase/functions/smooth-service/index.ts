@@ -1231,6 +1231,9 @@ Deno.serve(async (request: Request) => {
               (allowedFormats.length && !allowedFormats.includes(outputFormat))) {
             return reply({ error: { code: "IMAGE_OPTION_UNSUPPORTED", message: "یکی از تنظیمات انتخاب‌شده برای این مدل پشتیبانی نمی‌شود." } }, 400);
           }
+          if (background === "transparent" && !["png", "webp"].includes(outputFormat)) {
+            return reply({ error: { code: "IMAGE_TRANSPARENT_FORMAT_UNSUPPORTED", message: "پس‌زمینه شفاف فقط با خروجی PNG یا WebP قابل تولید است." } }, 400);
+          }
           if (background === "transparent" && caps.transparent_background !== true &&
               caps.supports_transparent_background !== true && !options(caps.backgrounds).includes("transparent") &&
               !["gpt-image-1-mini", "gpt-image-1.5"].includes(gisooModel)) {
