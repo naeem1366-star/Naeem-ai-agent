@@ -133,9 +133,9 @@ fun BillingScreen(accessToken:String,gatewayUrl:String,isEnglish:Boolean,onClose
             snapshot?.let { data ->
                 Card(colors=CardDefaults.cardColors(containerColor=panel),shape=RoundedCornerShape(24.dp),border=BorderStroke(1.dp,accent.copy(alpha=.35f))) {
                     Column(Modifier.fillMaxWidth().padding(20.dp),horizontalAlignment=Alignment.End,verticalArrangement=Arrangement.spacedBy(7.dp)) {
-                        Text(if(isEnglish) "AVAILABLE AI CREDITS" else "اعتبار فعلی حساب",color=Color(0xFFB9C8D9),style=MaterialTheme.typography.labelMedium)
+                        Text(if(isEnglish) "EMA CREDIT BALANCE" else "موجودی کردیت ایما",color=Color(0xFFB9C8D9),style=MaterialTheme.typography.labelMedium)
                         Text(NumberFormat.getNumberInstance(Locale.US).format(data.catalog.balanceCredits),color=Color.White,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.headlineLarge)
-                        Text(if(isEnglish) "Credits available in your EMA wallet" else "کردیت قابل استفاده در خدمات هوشمند ایما",color=accent,style=MaterialTheme.typography.bodySmall)
+                        Text(if(isEnglish) "Available across EMA services" else "قابل استفاده برای خدمات پولی ایما",color=accent,style=MaterialTheme.typography.bodySmall)
                     }
                 }
                 if(page=="home") {
@@ -158,14 +158,23 @@ fun BillingScreen(accessToken:String,gatewayUrl:String,isEnglish:Boolean,onClose
                             }
                         }
                     }
+                    Card(onClick={page="usage"},colors=CardDefaults.cardColors(containerColor=panel),shape=RoundedCornerShape(20.dp),border=BorderStroke(1.dp,Color(0xFFFFC078).copy(alpha=.3f))) {
+                        Row(Modifier.fillMaxWidth().padding(18.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)) {
+                            Icon(Icons.Default.Refresh,null,tint=Color(0xFFFFC078),modifier=Modifier.size(30.dp))
+                            Column(Modifier.weight(1f),horizontalAlignment=Alignment.End) {
+                                Text(if(isEnglish) "Credit usage" else "ریز مصرف کردیت",color=Color.White,fontWeight=FontWeight.Bold)
+                                Text(if(isEnglish) "See which tools used your credits" else "میزان مصرف هر ابزار را ببین",color=Color.LightGray,style=MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
                 } else if(page=="deposit") {
                     Text(if(isEnglish) "CHOOSE YOUR CREDIT PACKAGE" else "بسته مناسب خودت را انتخاب کن",color=Color.White,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleMedium)
                     Text(if(isEnglish) "Four clear packages. One wallet for all EMA services." else "چهار بسته مشخص برای استفاده از خدمات هوشمند ایما؛ اعتبار خریداری‌شده در کیف پولت ثبت می‌شود.",color=Color.LightGray,textAlign=TextAlign.End)
                     val packages = listOf(
-                        listOf("1000000","۱ میلیون تومان","۵۰۰ هزار تومان اعتبار متناظر","۲۸۰ پیام · ۱۳۰ تصویر · ۵ ویدئو · ۲۹ آهنگ"),
-                        listOf("2000000","۲ میلیون تومان","۱ میلیون تومان اعتبار متناظر","۵۷۰ پیام · ۲۶۰ تصویر · ۱۰ ویدئو · ۵۸ آهنگ"),
-                        listOf("6000000","۶ میلیون تومان","۳ میلیون تومان اعتبار متناظر","۱٬۷۰۰ پیام · ۷۹۰ تصویر · ۳۱ ویدئو · ۱۷۰ آهنگ"),
-                        listOf("10000000","۱۰ میلیون تومان","۵ میلیون تومان اعتبار متناظر","۲٬۸۰۰ پیام · ۱٬۳۰۰ تصویر · ۵۳ ویدئو · ۲۹۰ آهنگ")
+                        listOf("1000000","۱ میلیون تومان","۱٬۰۰۰٬۰۰۰ کردیت"),
+                        listOf("2000000","۲ میلیون تومان","۲٬۰۰۰٬۰۰۰ کردیت"),
+                        listOf("6000000","۶ میلیون تومان","۶٬۰۰۰٬۰۰۰ کردیت"),
+                        listOf("10000000","۱۰ میلیون تومان","۱۰٬۰۰۰٬۰۰۰ کردیت")
                     )
                     packages.forEachIndexed { index, item ->
                         val selected = topupAmount == item[0]
@@ -195,10 +204,8 @@ fun BillingScreen(accessToken:String,gatewayUrl:String,isEnglish:Boolean,onClose
                                     Text(item[1], color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
                                     Text(if (selected) "✓" else "○", color = if (selected) Color(0xFF9BE7C4) else Color.LightGray, style = MaterialTheme.typography.titleLarge)
                                 }
-                                Text(item[2], color = accent, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End)
+                                Text((if (isEnglish) "Receive: " else "دریافت: ") + item[2], color = accent, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End)
                                 HorizontalDivider(color = Color(0x33536B86))
-                                Text(item[3], color = Color(0xFFD8E1EC), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.End)
-                                Text(if (isEnglish) "Estimated usage · varies by model and quality" else "تعداد خدمات تقریبی است و با مدل و کیفیت انتخابی تغییر می‌کند.", color = Color(0xFF9EADBF), style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.End)
                             }
                         }
                     }
@@ -241,6 +248,42 @@ fun BillingScreen(accessToken:String,gatewayUrl:String,isEnglish:Boolean,onClose
                         }
                     }
                     if(!data.catalog.creditPurchaseEnabled) Text(if(isEnglish) "Deposits are temporarily unavailable." else "شارژ کیف پول موقتاً غیرفعال است؛ تنظیمات اعتبار باید توسط مدیر تکمیل شود.",color=Color(0xFFFFD18A),textAlign=TextAlign.End)
+                } else if (page=="usage") {
+                    Text(if(isEnglish) "CREDIT USAGE" else "ریز مصرف کردیت",color=Color.White,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleMedium)
+                    if (data.ledger.none { it.entryType == "ai_charge" }) {
+                        Text(if(isEnglish) "No credit usage recorded yet." else "هنوز مصرفی از کیف پول ایما ثبت نشده است.",color=Color.LightGray)
+                    }
+                    data.ledger.forEach { entry ->
+                        val title = when(entry.feature) {
+                            "gisoo_live" -> if(isEnglish) "Live conversation" else "گفت‌وگوی زنده"
+                            "product_vision", "real_price_vision" -> if(isEnglish) "Product image analysis" else "تحلیل تصویر محصول"
+                            "gisoo_image", "ai_image" -> if(isEnglish) "Image generation" else "ساخت تصویر"
+                            "gisoo_video", "professional_video" -> if(isEnglish) "Video generation" else "ساخت ویدیو"
+                            "gisoo_music", "ai_music" -> if(isEnglish) "Music generation" else "ساخت موسیقی"
+                            "gisoo_tts", "audio_tts" -> if(isEnglish) "Voice generation" else "تبدیل متن به گفتار"
+                            "gisoo_stt", "audio_stt" -> if(isEnglish) "Speech recognition" else "تبدیل گفتار به متن"
+                            "gisoo_chat", "ai_chat" -> if(isEnglish) "Advanced chat" else "گفت‌وگوی پیشرفته"
+                            else -> when(entry.entryType) {
+                                "topup" -> if(isEnglish) "Credit top-up" else "شارژ کیف پول"
+                                "subscription_credit" -> if(isEnglish) "Subscription credits" else "اعتبار اشتراک"
+                                "signup_gift" -> if(isEnglish) "Welcome gift" else "هدیه ثبت‌نام"
+                                "admin_adjustment" -> if(isEnglish) "Account adjustment" else "اصلاح موجودی"
+                                "ai_refund" -> if(isEnglish) "Returned credits" else "بازگشت کردیت"
+                                else -> if(isEnglish) "EMA service" else "خدمات ایما"
+                            }
+                        }
+                        val positive = entry.amountCredits > 0
+                        Card(colors=CardDefaults.cardColors(containerColor=panel),shape=RoundedCornerShape(15.dp)) {
+                            Row(Modifier.fillMaxWidth().padding(14.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                                Text((if(positive) "+" else "") + NumberFormat.getNumberInstance(Locale.US).format(entry.amountCredits) + (if(isEnglish) " credits" else " کردیت"),color=if(positive) Color(0xFF9BE7C4) else Color(0xFFFFB2A8),fontWeight=FontWeight.Bold)
+                                Column(Modifier.weight(1f),horizontalAlignment=Alignment.End,verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                                    Text(title,color=Color.White,fontWeight=FontWeight.SemiBold)
+                                    if(entry.description.isNotBlank() && entry.entryType != "ai_charge") Text(entry.description,color=Color.LightGray,style=MaterialTheme.typography.bodySmall)
+                                    Text(entry.createdAt.replace("T"," ").take(16),color=Color(0xFF9EADBF),style=MaterialTheme.typography.labelSmall)
+                                }
+                            }
+                        }
+                    }
                 } else {
                     Text(if(isEnglish) "DEPOSIT HISTORY" else "سوابق واریزی‌ها",color=Color.White,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleMedium)
                     if(data.orders.isEmpty()) Text(if(isEnglish) "No deposits yet." else "هنوز واریزی ثبت نکرده‌ای.",color=Color.LightGray)
