@@ -31,16 +31,16 @@ import androidx.compose.ui.unit.dp
 
 /** Shared SUPRA visual language. Keep effects translucent and inexpensive for mid-range phones. */
 object SupraGlass {
-    val Night = Color(0xFF050B16)
-    val Deep = Color(0xFF09172B)
-    val Navy = Color(0xFF102744)
-    val Ice = Color(0xFFB9D8FF)
-    val Silver = Color(0xFFE7F0FC)
-    val Muted = Color(0xFFA8BBD2)
-    val Glass = Color(0x16D7E9FF)
-    val GlassStrong = Color(0x25D7E9FF)
-    val Edge = Color(0x45D7E9FF)
-    val Glow = Color(0x6655A9FF)
+    val Night = Color(0xFF080D1B)
+    val Deep = Color(0xFF0B1021)
+    val Navy = Color(0xFF101A2D)
+    val Ice = Color(0xFF76EADC)
+    val Silver = Color(0xFFF4F7FF)
+    val Muted = Color(0xFFAAB7CF)
+    val Glass = Color(0x16101A2D)
+    val GlassStrong = Color(0x2576EADC)
+    val Edge = Color(0x4576EADC)
+    val Glow = Color(0x6678B8FF)
 }
 
 @Composable
@@ -54,14 +54,14 @@ fun SupraGlassBackdrop(content: @Composable BoxScope.() -> Unit) {
     )
     Box(
         Modifier.fillMaxSize().background(
-            Brush.verticalGradient(listOf(SupraGlass.Night, SupraGlass.Deep, Color(0xFF0B1C34), SupraGlass.Night))
+            Brush.verticalGradient(listOf(SupraGlass.Night, SupraGlass.Deep, Color(0xFF111A31), SupraGlass.Night))
         )
     ) {
         Canvas(Modifier.fillMaxSize()) {
             val radius = size.maxDimension * 0.72f
             drawCircle(
                 Brush.radialGradient(
-                    listOf(Color(0x6654A8FF), Color(0x223A78C4), Color.Transparent),
+                    listOf(Color(0x559C8BFF), Color(0x224FE8DF), Color.Transparent),
                     center = Offset(size.width * drift, size.height * 0.20f),
                     radius = radius
                 ),
@@ -70,7 +70,7 @@ fun SupraGlassBackdrop(content: @Composable BoxScope.() -> Unit) {
             )
             drawCircle(
                 Brush.radialGradient(
-                    listOf(Color(0x333F8DDA), Color(0x113F8DDA), Color.Transparent),
+                    listOf(Color(0x334FE8DF), Color(0x11589BFF), Color.Transparent),
                     center = Offset(size.width * 0.88f, size.height * 0.82f),
                     radius = size.maxDimension * 0.55f
                 ),
@@ -79,7 +79,7 @@ fun SupraGlassBackdrop(content: @Composable BoxScope.() -> Unit) {
             )
             // Fine orbital arcs give the background a restrained, recognizable SUPRA signature.
             drawCircle(
-                color = Color(0x1C9CCBFF),
+                color = Color(0x1C9CEFE5),
                 radius = size.minDimension * 0.31f,
                 center = Offset(size.width * 0.83f, size.height * 0.18f),
                 style = Stroke(width = 1.dp.toPx())
@@ -98,7 +98,7 @@ fun SupraGlassPanel(
     val shape = RoundedCornerShape(radius)
     Surface(
         modifier = modifier
-            .shadow(14.dp, shape, ambientColor = Color(0x553B8FE8), spotColor = Color(0x553B8FE8))
+            .shadow(14.dp, shape, ambientColor = Color(0x5567B9FF), spotColor = Color(0x553B8FE8))
             .border(1.dp, Brush.linearGradient(listOf(Color(0x70FFFFFF), SupraGlass.Edge, Color(0x18FFFFFF))), shape),
         shape = shape,
         color = SupraGlass.Glass,
