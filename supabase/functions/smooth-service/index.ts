@@ -3030,6 +3030,39 @@ Deno.serve(async (request: Request) => {
         });
       }
 
+      if (request.method === "POST" && route === "/v1/billing/estimate-chat-model") {
+        const body = await jsonBody(request);
+        const model = String(body?.model || "").trim();
+        const prompt = String(body?.prompt || "");
+        if (!model || model.length > 180 || !prompt.trim() || prompt.length > 12000) {
+          return reply({ error: { code: "INVALID_REQUEST", message: "مدل یا متن درخواست برای برآورد معتبر نیست." } }, 400);
+        }
+        const catalog = await fetchGisooCatalog("chat");
+        const selected = (catalog?.data || []).find((item: any) => String(item?.id || "") === model);
+        if (!selected) return reply({ error: { code: "GISOO_MODEL_NOT_ALLOWED", message: "مدل انتخاب‌شده در فهرست مجاز نیست." } }, 403);
+        const pricing = selected.pricing || {};
+        const inputRate = Number(pricing.input_per_million || pricing.input_usd_per_million || pricing.prompt_per_million || 0);
+        const outputRate = Number(pricing.output_per_million || pricing.output_usd_per_million || pricing.completion_per_million || 0);
+        if (!(inputRate > 0 || outputRate > 0)) return reply({ error: { code: "GISOO_MODEL_PRICE_MISSING", message: "تعرفه این مدل دریافت نشد." } }, 503);
+        const [billingRows, walletRows] = await Promise.all([
+          serviceFetch("ema_billing_settings?select=ai_billing_enabled,usd_to_toman,markup_bps,credits_per_toman&singleton=eq.true&limit=1"),
+          serviceFetch("ema_credit_wallets?select=balance_credits&user_id=eq." + userId + "&limit=1"),
+        ]);
+        const billing = billingRows?.[0] || {};
+        const usdToToman = Number(billing.usd_to_toman || 0);
+        const creditsPerToman = Number(billing.credits_per_toman || 0);
+        const markupBps = Math.max(0, Number(billing.markup_bps || 0));
+        if (billing.ai_billing_enabled !== true || !(usdToToman > 0) || !(creditsPerToman > 0)) {
+          return reply({ error: { code: "AI_BILLING_NOT_ENABLED", message: "تعرفه و نرخ تبدیل کردیت هنوز آماده نیست." } }, 503);
+        }
+        const maxTokens = 2400;
+        const estimatedInputTokens = Math.max(1, Math.ceil((prompt.length + 6000) / 3) + 64);
+        const estimateUsd = ((estimatedInputTokens * inputRate) + (maxTokens * outputRate)) / 1_000_000;
+        const estimatedCredits = Math.max(1, Math.ceil(estimateUsd * usdToToman * (1 + markupBps / 10000) * creditsPerToman));
+        const balanceCredits = Number(walletRows?.[0]?.balance_credits || 0);
+        return reply({ model, estimatedCredits, balanceCredits, canAfford: balanceCredits >= estimatedCredits, note: "برآورد شامل فضای احتمالی حافظه و زمینه گفت‌وگو است؛ هزینه نهایی بر اساس مصرف واقعی محاسبه می‌شود." });
+      }
+
       if (request.method === "POST" && route === "/v1/billing/estimate-paid-chat") {
         const body = await jsonBody(request);
         const feature = String(body?.feature || "");
