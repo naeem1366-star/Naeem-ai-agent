@@ -437,6 +437,16 @@ private fun MusicCreationPanel(modifier:Modifier=Modifier,gatewayUrl:String,acce
         }
     }
 
+    val selectedMusicPrice = musicPrices[model]
+    val durationForEstimate = secondsText.toDoubleOrNull() ?: 60.0
+    val estimatedMusicCredits = selectedMusicPrice?.let { price ->
+        when {
+            price.perSecondCredits > 0 -> price.perSecondCredits * durationForEstimate
+            price.perMinuteCredits > 0 -> price.perMinuteCredits * durationForEstimate / 60.0
+            else -> price.perRequestCredits
+        }
+    } ?: 0.0
+
     Column(modifier.verticalScroll(rememberScrollState()).padding(bottom=28.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
         Card(colors=CardDefaults.cardColors(containerColor=SupraGlass.Glass),shape=RoundedCornerShape(16.dp)){
             Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
@@ -500,7 +510,7 @@ private fun MusicCreationPanel(modifier:Modifier=Modifier,gatewayUrl:String,acce
                 OutlinedTextField(value=seedText,onValueChange={seedText=it.filter{ch->ch.isDigit()||ch=='-'}.take(18)},modifier=Modifier.fillMaxWidth(),label={Text("Seed (اختیاری برای خروجی نزدیک‌تر)")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number))
             }else Text("پارامترهای تنوع و Seed فقط برای مدل‌های OpenRouter اعمال می‌شوند.",color=Color(0xFFA8ADB8),style=MaterialTheme.typography.bodySmall)
         }
-        Text("هزینه: مدل‌های Lyria به‌ازای هر قطعه و مدل‌های ElevenLabs بر اساس مدت انتخابی محاسبه می‌شوند. قبل از تولید، موجودی حساب نت‌ارز را بررسی کن؛ قیمت نهایی به مدل وابسته است.",color=Color(0xFFFFD28A),style=MaterialTheme.typography.bodySmall)
+        Text(if (estimatedMusicCredits > 0) "برآورد هزینه این اجرا: حدود " + String.format(java.util.Locale.US, "%.0f", kotlin.math.ceil(estimatedMusicCredits)) + " کردیت" else "تعرفه این مدل در دسترس نیست؛ تا مشخص‌شدن هزینه امکان تولید وجود ندارد.",color=if(estimatedMusicCredits>0) Color(0xFFFFD28A) else Color(0xFFFFB4A9),style=MaterialTheme.typography.bodySmall)
         Button(
             onClick={
                 val duration=secondsText.toDoubleOrNull()
@@ -521,28 +531,11 @@ private fun MusicCreationPanel(modifier:Modifier=Modifier,gatewayUrl:String,acce
                     if(vocal=="جلوه صوتی")append("Generate only the sound effect, no music bed. ")
                     if(extraPrompt.isNotBlank())append("Additional direction: $extraPrompt")
                 }.take(4000)
-                generating=true;status="در حال ارسال درخواست ساخت موسیقی…";generated=null;stopPreview()
-                scope.launch{
-                    runCatching{
-                        api.generateMusic(
-                            model=model,
-                            prompt=prompt,
-                            seconds=if(model.contains("eleven-"))duration else null,
-                            temperature=if(model.contains("openrouter/"))temperature.toDouble() else null,
-                            seed=if(model.contains("openrouter/"))seedText.toLongOrNull() else null
-                        )
-                    }.onSuccess{result->
-                        generated=result
-                        val file=java.io.File(context.cacheDir,"ima_music_${System.currentTimeMillis()}.${result.format}")
-                        withContext(Dispatchers.IO){file.writeBytes(result.bytes)}
-                        tempFile=file
-                        status="ساخت موسیقی کامل شد • ${result.bytes.size/1024} KB • ${result.format.uppercase()}"
-                        onMessage("فایل موسیقی جدید آماده شد.")
-                    }.onFailure{err->status=err.message?:"ساخت موسیقی ناموفق بود."}
-                    generating=false
-                }
+                pendingPrompt=prompt
+                pendingDuration=if(model.contains("eleven-"))duration else null
+                showCostConfirm=true
             },
-            enabled=!generating&&accessToken.isNotBlank()&&extraPrompt.length+lyrics.length<3900,
+            enabled=!generating&&accessToken.isNotBlank()&&extraPrompt.length+lyrics.length<3900&&estimatedMusicCredits>0,
             modifier=Modifier.fillMaxWidth()
         ){
             if(generating){CircularProgressIndicator(Modifier.size(18.dp),strokeWidth=2.dp);Spacer(Modifier.width(8.dp));Text("در حال ساخت…")}
@@ -577,5 +570,29 @@ private fun MusicCreationPanel(modifier:Modifier=Modifier,gatewayUrl:String,acce
                 }
             }
         }
+    }
+    if(showCostConfirm){
+        AlertDialog(
+            onDismissRequest={showCostConfirm=false},
+            title={Text("تأیید هزینه ساخت موسیقی")},
+            text={Text("مدل: " + model.substringAfter("gisoo:") + "\nبرآورد هزینه: حدود " + String.format(java.util.Locale.US,"%.0f",kotlin.math.ceil(estimatedMusicCredits)) + " کردیت\nهزینه نهایی بر اساس مصرف واقعی محاسبه و از کیف پول ایما کسر می‌شود.")},
+            confirmButton={TextButton(onClick={
+                showCostConfirm=false
+                generating=true;status="در حال ارسال درخواست ساخت موسیقی…";generated=null;stopPreview()
+                scope.launch{
+                    try{
+                        val result=api.generateMusic(model=model,prompt=pendingPrompt,seconds=pendingDuration,temperature=if(model.contains("openrouter/"))temperature.toDouble() else null,seed=if(model.contains("openrouter/"))seedText.toLongOrNull() else null)
+                        generated=result
+                        val file=java.io.File(context.cacheDir,"ima_music_"+System.currentTimeMillis()+"."+result.format)
+                        withContext(Dispatchers.IO){file.writeBytes(result.bytes)}
+                        tempFile=file
+                        status="ساخت موسیقی کامل شد • "+(result.bytes.size/1024)+" KB • "+result.format.uppercase()
+                        onMessage("فایل موسیقی جدید آماده شد.")
+                    }catch(err:Exception){status=err.message?:"ساخت موسیقی ناموفق بود."}
+                    finally{generating=false}
+                }
+            }){Text("تأیید و ساخت")}},
+            dismissButton={TextButton(onClick={showCostConfirm=false}){Text("انصراف")}}
+        )
     }
 }
