@@ -3313,10 +3313,10 @@ Deno.serve(async (request: Request) => {
     const paidProviderNames: Record<string, string> = {
       gemini: "Gemini", zai: "Z.ai", netarz: "NetArz", gapgpt: "GapGPT",
     };
-    if (paidProviderNames[requestedProvider] && !superAdminChatAccess) {
+    if (paidProviderNames[requestedProvider]) {
       return reply({ error: {
         code: "PROVIDER_REQUIRES_PAID_BILLING",
-        message: "این موتور از مسیر پولی استفاده می‌کند. تا وقتی تعرفه و رزرو امن کیف پول برای انتخاب مستقیم آن فعال نشده، برای جلوگیری از هزینه ناخواسته اجرا نمی‌شود؛ لطفاً از مسیر رایگان استفاده کن یا کیف پول را پس از فعال‌شدن تعرفه شارژ کن."
+        message: "تعرفه و کسر اعتبار این موتور هنوز در کیف پول ایما تعریف نشده است؛ برای جلوگیری از استفاده بدون محاسبه هزینه، فعلاً اجرا نمی‌شود. از پلن رایگان ایما یا ابزار پولی دارای تعرفه استفاده کن."
       } }, 402);
     }
     const candidates = aiProviderConfigs().filter((provider) =>
