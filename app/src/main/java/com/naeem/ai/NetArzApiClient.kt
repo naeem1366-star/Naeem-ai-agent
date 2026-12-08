@@ -22,6 +22,8 @@ data class NetArzVideoJob(
     val error: String?
 )
 
+data class NetArzMusicPrice(val id:String,val perRequestCredits:Double,val perSecondCredits:Double,val perMinuteCredits:Double,val pricingUnit:String)
+
 data class NetArzVideoModel(
     val id: String,
     val name: String,
