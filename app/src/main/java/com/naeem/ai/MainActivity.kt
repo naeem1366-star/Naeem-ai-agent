@@ -1994,7 +1994,7 @@ fun NaeemApp(
                                 onDismissRequest = { showImageCostConfirm = false },
                                 containerColor = Panel,
                                 title = { Text("تأیید هزینه ساخت تصویر", color = Gold) },
-                                text = { Text("برآورد هزینه این تصویر: حدود " + NumberFormat.getNumberInstance(Locale.US).format(pendingImageEstimateCredits) + " کردیت. قبل از شروع رزرو می‌شود و پس از مشخص‌شدن مصرف واقعی تسویه خواهد شد.") },
+                                text = { Text("برآورد هزینه این تصویر: حدود " + java.text.NumberFormat.getNumberInstance(java.util.Locale.US).format(pendingImageEstimateCredits) + " کردیت. قبل از شروع رزرو می‌شود و پس از مشخص‌شدن مصرف واقعی تسویه خواهد شد.") },
                                 confirmButton = { TextButton(onClick = {
                                     showImageCostConfirm = false
                                     sendMessage(questionOverride = pendingImagePrompt, imageConfirmed = true)
