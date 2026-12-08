@@ -553,7 +553,7 @@ function resizeCodeRain(){
   codeCanvas.style.width=codeW+'px';codeCanvas.style.height=codeH+'px';
   codeCtx.setTransform(ratio,0,0,ratio,0,0);
   codeStep=codeW<600?27:21;codeFont=codeW<600?11:13;
-  codeDrops=Array.from({length:Math.ceil(codeW/codeStep)},()=>({y:Math.random()*codeH, speed:.35+Math.random()*.75, tick:Math.random()*8}));
+  codeDrops=Array.from({length:Math.ceil(codeW/codeStep)},()=>({y:Math.random()*codeH,speed:.35+Math.random()*.75,tick:0,trail:Array.from({length:10},()=>codeGlyphs[Math.floor(Math.random()*codeGlyphs.length)])}));
 }
 function drawCodeRain(){
   if(document.hidden)return;
@@ -563,13 +563,14 @@ function drawCodeRain(){
   for(let i=0;i<codeDrops.length;i++){
     const d=codeDrops[i],x=i*codeStep;
     d.tick++;
-    const glyph=codeGlyphs[Math.floor(Math.random()*codeGlyphs.length)];
-    const alpha=(.12+Math.random()*.22)*(codeW<600?.65:1);
-    codeCtx.fillStyle='rgba(69,255,133,'+alpha+')';
-    codeCtx.fillText(glyph,x,d.y);
-    if(d.tick%5===0)codeCtx.fillStyle='rgba(173,255,193,'+(alpha*.75)+')';
+    if(d.tick%7===0)d.trail[Math.floor(Math.random()*d.trail.length)]=codeGlyphs[Math.floor(Math.random()*codeGlyphs.length)];
+    for(let j=0;j<d.trail.length;j++){
+      const alpha=(.42-j*.034)*(codeW<600?.75:1);
+      codeCtx.fillStyle=j===0?'rgba(190,255,207,.72)':'rgba(69,255,133,'+alpha+')';
+      codeCtx.fillText(d.trail[j],x,d.y-j*codeFont);
+    }
     d.y+=d.speed*(codeW<600?1.05:1.35);
-    if(d.y>codeH+30){d.y=-Math.random()*codeH*.35;d.speed=.35+Math.random()*.75;}
+    if(d.y>codeH+codeFont*10){d.y=-Math.random()*codeH*.35;d.speed=.35+Math.random()*.75;}
   }
   codeFrame=requestAnimationFrame(drawCodeRain);
 }
