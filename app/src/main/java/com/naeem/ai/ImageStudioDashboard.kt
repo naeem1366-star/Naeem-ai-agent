@@ -248,7 +248,7 @@ fun ImageStudioDashboard(
     val formats = imageCapabilityArray(caps, "output_formats", "output_format").ifEmpty { listOf("png") }
     val supportsTransparent = (
         imageCapabilityFlag(caps, "transparent_background", "supports_transparent_background") ||
-            model?.id in setOf("gpt-image-1-mini", "gpt-image-1.5")
+            model?.id == "gpt-image-1-mini" || model?.id == "gpt-image-1.5"
         ) && formats.any { it.lowercase() in setOf("png", "webp") }
     val maxOutputs = caps.optInt("max_outputs", 10).coerceIn(1, 10)
     val perImage = model?.pricingRates?.get("per_image") ?: model?.pricingRates?.get("image_per_image") ?: 0.0
