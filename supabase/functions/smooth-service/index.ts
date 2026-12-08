@@ -2493,6 +2493,20 @@ Deno.serve(async (request: Request) => {
           if (!item) return reply({ error: { code: "GISOO_VIDEO_MODEL_NOT_ALLOWED", message: "مدل ویدیو در فهرست مجاز کلید گیسو نیست." } }, 403);
           const pricing = item.pricing || {};
           const caps = item.capabilities || {};
+          const seedanceReferenceModels = new Set([
+            "bytedance/seedance-2.0", "bytedance/seedance-2.0-fast", "bytedance/seedance-2.0-mini",
+            "bytedance/seedance-2.5", "bytedance/seedance-2.5-flash",
+          ]);
+          const isSeedanceReferenceModel = seedanceReferenceModels.has(gisooModel);
+          const supportsStartImage = caps.image_input === true || caps.input_image === true || gisooModel.toLowerCase().includes("veo");
+          const supportsReferenceImages = caps.reference_images === true || caps.supports_reference_images === true || isSeedanceReferenceModel;
+          const supportsReferenceVideo = caps.reference_video === true || caps.supports_reference_video === true || isSeedanceReferenceModel;
+          const supportsReferenceAudio = caps.reference_audio === true || caps.supports_reference_audio === true || isSeedanceReferenceModel;
+          const allowedSeconds = Array.isArray(caps.seconds) ? caps.seconds.map((value: unknown) => Number(value)) : [];
+          const allowedSizes = Array.isArray(caps.sizes) ? caps.sizes.map((value: unknown) => String(value)) : [];
+          if ((allowedSeconds.length && !allowedSeconds.includes(seconds)) || (allowedSizes.length && !allowedSizes.includes(size))) {
+            return reply({ error: { code: "VIDEO_OPTION_UNSUPPORTED", message: "مدت یا ابعاد انتخاب‌شده برای این مدل پشتیبانی نمی‌شود." } }, 400);
+          }
           const multiplier = Number(caps.size_multipliers?.[size] || 1);
           const perSecond = Number(pricing.per_second || 0);
           const perMinute = Number(pricing.per_minute || 0);
@@ -2511,12 +2525,20 @@ Deno.serve(async (request: Request) => {
           const payload: Record<string, unknown> = { model: gisooModel, prompt, seconds: String(seconds), size };
           const image = typeof body?.image === "string" ? body.image.trim() : "";
           const referenceImages = Array.isArray(body?.reference_images)
-            ? body.reference_images.filter((value: unknown) => typeof value === "string" && String(value).trim().length > 0).slice(0, 3) as string[]
+            ? body.reference_images.filter((value: unknown) => typeof value === "string" && String(value).trim().length > 0) as string[]
             : [];
           const referenceVideo = typeof body?.reference_video === "string" ? body.reference_video.trim() : "";
           const referenceAudio = Array.isArray(body?.reference_audio)
-            ? body.reference_audio.filter((value: unknown) => typeof value === "string" && String(value).trim().length > 0).slice(0, 3) as string[]
+            ? body.reference_audio.filter((value: unknown) => typeof value === "string" && String(value).trim().length > 0) as string[]
             : [];
+          if (image && !supportsStartImage) return await rejectVideoInput("VIDEO_START_IMAGE_UNSUPPORTED", "این مدل تصویر آغازین را پشتیبانی نمی‌کند.", 400);
+          if (referenceImages.length && (!supportsReferenceImages || referenceImages.length > Math.max(0, Math.min(3, Number(caps.max_reference_images || 3))))) {
+            return await rejectVideoInput("VIDEO_REFERENCE_IMAGES_UNSUPPORTED", "این مدل از تعداد تصاویر مرجع انتخاب‌شده پشتیبانی نمی‌کند.", 400);
+          }
+          if (referenceVideo && !supportsReferenceVideo) return await rejectVideoInput("VIDEO_REFERENCE_VIDEO_UNSUPPORTED", "این مدل ورودی ویدیوی مرجع را پشتیبانی نمی‌کند.", 400);
+          if (referenceAudio.length && (!supportsReferenceAudio || referenceAudio.length > Math.max(0, Math.min(3, Number(caps.max_reference_audio || 3))))) {
+            return await rejectVideoInput("VIDEO_REFERENCE_AUDIO_UNSUPPORTED", "این مدل از تعداد فایل‌های صوتی مرجع انتخاب‌شده پشتیبانی نمی‌کند.", 400);
+          }
           if (image && (referenceImages.length || referenceVideo || referenceAudio.length)) {
             if (access.reservationId) await serviceFetch("rpc/ema_release_credits", {
               method: "POST", body: JSON.stringify({ p_reservation_id: access.reservationId, p_reason: "gisoo_video_reference_conflict" }),
