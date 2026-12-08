@@ -166,6 +166,16 @@ body:not(.authenticated) .shell,body:not(.authenticated) .mobilebar{display:none
 @media(max-width:700px){#app-code-rain{opacity:.24}}
 @media(prefers-reduced-motion:reduce){#app-code-rain{opacity:.12}}
 
+.parity-intro{margin-bottom:14px;padding:14px}.parity-filters{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
+.parity-domain{grid-column:1/-1;background:rgba(17,26,48,.78);border:1px solid var(--line);border-radius:16px;padding:12px}
+.parity-domain-head{display:flex;justify-content:space-between;align-items:center;padding:2px 4px 10px}.parity-domain-head small,.parity-tool small{color:var(--muted)}
+.parity-tool{display:flex;align-items:center;gap:10px;width:100%;text-align:right;background:transparent;border:0;border-top:1px solid var(--line);padding:11px 5px;color:var(--text)}
+.parity-tool:hover{background:#ffffff08}.parity-symbol{width:34px;height:34px;flex:0 0 34px;border-radius:11px;display:grid;place-items:center;background:#6d8dff20;color:#a8b8ff;font-size:18px}
+.parity-copy{display:grid;gap:3px;flex:1;min-width:0}.parity-copy b{font-size:13px}.parity-copy small{font-size:11px;line-height:1.6}
+.parity-status{font-size:10px;white-space:nowrap;padding:5px 7px;border-radius:8px;background:#ffffff0b;color:#f1d49a}.parity-status.partial{color:#86e2c7;background:#65e8d21a}.parity-detail{margin-top:14px;padding:16px}
+@media(max-width:600px){.parity-tool{align-items:flex-start;flex-wrap:wrap}.parity-status{margin-right:44px}.parity-copy{width:calc(100% - 54px)}}
+
+
 </style></head>
 <body>
 <canvas id="app-code-rain" aria-hidden="true"></canvas>
@@ -184,6 +194,7 @@ body:not(.authenticated) .shell,body:not(.authenticated) .mobilebar{display:none
 <div class="brand"><div><strong>EMA</strong><small>YOUR LIFE · ONE INTELLIGENCE</small></div><img src="ema-mark.svg" alt="EMA"></div>
 <nav class="nav" id="nav">
 <button class="active" data-view="home"><span class="ico">⌂</span><span class="txt">خانه</span></button>
+<button data-view="hub"><span class="ico">▦</span><span class="txt">همه ابزارها</span></button>
 <button data-view="chat"><span class="ico">✧</span><span class="txt">گفت‌وگوی هوشمند</span></button>
 <button data-view="finance"><span class="ico">◈</span><span class="txt">دفتر مالی</span></button>
 <button data-view="health"><span class="ico">♡</span><span class="txt">سلامت و تغذیه</span></button>
@@ -203,6 +214,9 @@ body:not(.authenticated) .shell,body:not(.authenticated) .mobilebar{display:none
 <div class="heroapp"><div><span class="tag">YOUR LIFE · ONE INTELLIGENCE</span><h2>زندگی‌ات را به ایما بسپار؛<br>با کنترل کامل خودت.</h2><p>گفت‌وگو، حافظه، سلامت، امور مالی، جست‌وجو و ابزارهای خلاقانه در یک فضای یکپارچه. ایما اطلاعاتت را فقط با اجازهٔ تو به خاطر می‌سپارد.</p><div style="display:flex;gap:9px;flex-wrap:wrap"><button class="btn" onclick="go('chat')">شروع گفت‌وگو با ایما ✦</button><button class="btn secondary" onclick="go('settings')">وضعیت موتور مرکزی</button></div></div><div class="orb" aria-label="EMA AI"></div></div>
 <div class="grid stats"><div class="card stat"><label>یادداشت‌های حافظه</label><strong id="statMemory">۰</strong><small>همگام‌شده با حساب ایما</small></div><div class="card stat"><label>تراکنش‌های مالی</label><strong id="statFinance">۰</strong><small>ثبت‌شده در دفتر مالی</small></div><div class="card stat"><label>روزهای ثبت سلامت</label><strong id="statHealth">۰</strong><small>دفتر سلامت تو</small></div><div class="card stat"><label>تصاویر آلبوم</label><strong id="statAlbum">۰</strong><small>آثار ذخیره‌شده</small></div></div>
 <div class="sectiontitle"><h3>فضاهای ایما</h3><span>همه‌چیز از همین‌جا در دسترس است</span></div>
+<div class="card" style="margin:0 0 14px;padding:14px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+<div><b>تمام ابزارهای نسخه اندروید</b><div class="hint">فهرست کامل قابلیت‌ها و وضعیت انتقال به وب</div></div>
+<button class="btn secondary" onclick="go('hub')">مشاهده همه ابزارها ←</button></div>
 <div class="grid modules">
 <div class="card module" onclick="go('chat')"><div class="symbol">✧</div><b>دستیار هوشمند</b><small>گفت‌وگو و تحلیل چندرسانه‌ای</small></div>
 <div class="card module" onclick="go('finance')"><div class="symbol">◈</div><b>دفتر مالی</b><small>درآمد، هزینه و گزارش ماهانه</small></div>
@@ -213,6 +227,11 @@ body:not(.authenticated) .shell,body:not(.authenticated) .mobilebar{display:none
 <div class="card module" onclick="go('album')"><div class="symbol">▧</div><b>آلبوم تصاویر</b><small>آرشیو شخصی آثار</small></div>
 <div class="card module" onclick="go('games')"><div class="symbol">♧</div><b>بازی‌ها</b><small>چالش‌های کوتاه ذهنی</small></div>
 </div></section>
+<section class="view" id="view-hub">
+<div class="sectiontitle"><h3>همه ابزارهای ایما</h3><span>فهرست مرجع قابلیت‌های اندروید نسخه ۸۳</span></div>
+<div class="card parity-intro"><b>پوشش کامل قابلیت‌ها</b><p class="hint">این فهرست از کد نسخه اندروید استخراج شده است. ابزارهایی که صفحه وب معادل دارند از همین‌جا باز می‌شوند؛ سایر موارد تا زمان انتقال کامل، با وضعیت شفاف مشخص شده‌اند و به‌عنوان قابلیت آماده معرفی نمی‌شوند.</p></div>
+<div class="parity-filters" id="parityFilters"></div><div class="grid modules" id="parityGrid"></div>
+<div class="card parity-detail" id="parityDetail" hidden></div></section>
 <section class="view" id="view-chat"><div class="chatlayout"><div class="card chatbox"><div class="messages" id="messages"><div class="msg ai">سلام! من ایما هستم. 🌙<br>برای شروع وارد حساب ایما شو؛ بعد از آن به هستهٔ هوشمند مرکزی وصل می‌شوی و نیازی به واردکردن API Key نداری.</div></div><div class="compose"><input id="chatImage" type="file" accept="image/*" hidden><button class="btn secondary" title="پیوست تصویر" onclick="document.getElementById('chatImage').click()">＋</button><button class="btn secondary" title="گفتار به متن" onclick="voiceInput()">🎙</button><textarea id="prompt" placeholder="پیامت را برای ایما بنویس… (Enter برای ارسال)" rows="1"></textarea><button class="btn" id="sendBtn">ارسال ↗</button></div><div class="hint">گفت‌وگو از درگاه امن مرکزی ایما انجام می‌شود. کلیدهای سرویس در مرورگر یا گوشی تو نمایش داده نمی‌شوند.</div></div><div class="card"><h3 style="margin-top:0">گفت‌وگوی ایما</h3><p class="hint">ایما به‌صورت خودکار از موتورهای مجاز و در دسترس استفاده می‌کند. گفت‌وگوها با ورود به حساب همگام می‌شوند.</p><button class="btn secondary" style="width:100%" onclick="newChat()">گفت‌وگوی تازه</button><div class="sectiontitle"><h3>ابزارها</h3></div><button class="btn secondary" style="width:100%;margin-bottom:8px" onclick="go('research')">⌕ جست‌وجوی عمیق</button><button class="btn secondary" style="width:100%" onclick="go('studio')">✺ ساخت تصویر</button></div></div></section>
 <section class="view" id="view-finance"><div class="grid stats"><div class="card stat"><label>درآمد این ماه</label><strong id="incomeTotal">۰</strong><small>تومان</small></div><div class="card stat"><label>هزینه این ماه</label><strong id="expenseTotal">۰</strong><small>تومان</small></div><div class="card stat"><label>مانده خالص</label><strong id="netTotal">۰</strong><small>تومان</small></div><div class="card stat"><label>تعداد تراکنش</label><strong id="financeCount">۰</strong><small>در این مرورگر</small></div></div><div class="card"><h3>ثبت تراکنش جدید</h3><div class="formgrid"><select class="field" id="finType"><option value="expense">هزینه</option><option value="income">درآمد</option></select><input class="field" id="finAmount" type="number" min="1" placeholder="مبلغ به تومان"><input class="field" id="finCategory" placeholder="دسته‌بندی؛ مثلاً خوراک، خانه"><input class="field" id="finNote" placeholder="شرح تراکنش"></div><button class="btn" style="margin-top:12px" onclick="addFinance()">ثبت در دفتر مالی</button></div><div class="sectiontitle"><h3>تراکنش‌های اخیر</h3><span>اطلاعات با حساب ایما همگام می‌شود</span></div><div class="list" id="financeList"></div></section>
 <section class="view" id="view-health"><div class="grid stats"><div class="card stat"><label>وزن آخر</label><strong id="weightNow">—</strong><small>کیلوگرم</small></div><div class="card stat"><label>کالری امروز</label><strong id="calNow">۰</strong><small>کیلوکالری ثبت‌شده</small></div><div class="card stat"><label>پروتئین امروز</label><strong id="proteinNow">۰</strong><small>گرم</small></div><div class="card stat"><label>فعالیت امروز</label><strong id="activityNow">۰</strong><small>دقیقه</small></div></div><div class="card"><h3>ثبت اطلاعات سلامت</h3><div class="formgrid"><select class="field" id="healthType"><option value="food">غذا</option><option value="weight">وزن</option><option value="activity">فعالیت</option></select><input class="field" id="healthName" placeholder="مثلاً ناهار، پیاده‌روی…"><input class="field" id="healthAmount" type="number" min="0" placeholder="مقدار / کالری / وزن"><input class="field" id="healthProtein" type="number" min="0" placeholder="پروتئین (گرم) - اختیاری"></div><button class="btn" style="margin-top:12px" onclick="addHealth()">ثبت در دفتر سلامت</button><p class="hint">این دفتر برای ثبت و پیگیری شخصی است و جایگزین نظر پزشک یا متخصص تغذیه نیست.</p></div><div class="sectiontitle"><h3>سوابق اخیر</h3></div><div class="list" id="healthList"></div></section>
@@ -246,10 +265,79 @@ let deferredInstallPrompt=null;window.addEventListener("beforeinstallprompt",e=>
 const read=(k,d=[])=>{try{return JSON.parse(localStorage.getItem("ema_"+k))??d}catch{return d}};
 const write=(k,v)=>localStorage.setItem("ema_"+k,JSON.stringify(v));
 let messages=read("messages",[]),finance=read("finance"),health=read("health"),memories=read("memories"),album=read("album"),math={a:7,b:5},chatId=crypto.randomUUID(),attachedImage=null;
-const titles={home:["فضای هوشمند تو","یک نقطهٔ شروع برای تمام بخش‌های زندگی"],chat:["گفت‌وگوی هوشمند","با ایما گفت‌وگو کن؛ ایده‌ها را به حرکت تبدیل کن"],finance:["دفتر مالی","درآمد، هزینه و گزارش شخصی"],health:["سلامت و تغذیه","ثبت غذا، وزن و فعالیت روزانه"],memory:["حافظه هوشمند","اطلاعاتی که خودت انتخاب می‌کنی نگه داری"],studio:["استودیوی تصویر","از توصیف تا خلق تصویر"],research:["جست‌وجوی عمیق","تحقیق و تحلیل ساختاریافته"],album:["آلبوم تصاویر","آرشیو شخصی آثار تو"],games:["بازی‌ها","تمرین‌های کوتاه ذهنی"],discover:["کشف و سرگرمی","فیلم، موسیقی و موضوعات تازه"],settings:["تنظیمات","اتصال سرویس‌ها و مدیریت حساب"]};
+const titles={home:["فضای هوشمند تو","یک نقطهٔ شروع برای تمام بخش‌های زندگی"],hub:["همه ابزارهای ایما","فهرست کامل قابلیت‌های نسخه اندروید و وضعیت انتقال به وب"],chat:["گفت‌وگوی هوشمند","با ایما گفت‌وگو کن؛ ایده‌ها را به حرکت تبدیل کن"],finance:["دفتر مالی","درآمد، هزینه و گزارش شخصی"],health:["سلامت و تغذیه","ثبت غذا، وزن و فعالیت روزانه"],memory:["حافظه هوشمند","اطلاعاتی که خودت انتخاب می‌کنی نگه داری"],studio:["استودیوی تصویر","از توصیف تا خلق تصویر"],research:["جست‌وجوی عمیق","تحقیق و تحلیل ساختاریافته"],album:["آلبوم تصاویر","آرشیو شخصی آثار تو"],games:["بازی‌ها","تمرین‌های کوتاه ذهنی"],discover:["کشف و سرگرمی","فیلم، موسیقی و موضوعات تازه"],settings:["تنظیمات","اتصال سرویس‌ها و مدیریت حساب"]};
 function toast(t){$("toast").textContent=t;$("toast").style.display="block";setTimeout(()=>$("toast").style.display="none",3200)}
 function go(v){if(!document.body.classList.contains("authenticated")){openAuth();return}document.querySelectorAll(".view").forEach(x=>x.classList.remove("active"));$("view-"+v).classList.add("active");document.querySelectorAll(".nav button").forEach(x=>x.classList.toggle("active",x.dataset.view===v));$("pageTitle").textContent=titles[v][0];$("pageSub").textContent=titles[v][1];if(v==="finance")renderFinance();if(v==="health")renderHealth();if(v==="memory")renderMemory();if(v==="album")renderAlbum();window.scrollTo(0,0)}
 document.querySelectorAll(".nav button").forEach(b=>b.onclick=()=>go(b.dataset.view));
+
+const parityDomains=[
+["leisure","اوقات فراغت",[
+["music","گوش دادن به موسیقی","کشف آهنگ و هنرمند، جست‌وجو و پیش‌نمایش موسیقی","discover"],
+["cinema","فیلم و سینما","مرور فیلم و سریال و پخش عنوان‌های رایگان و قانونی","discover"],
+["podcast","پادکست","کشف پادکست رایگان، افزودن RSS و پخش قسمت‌ها",null],
+["games","بازی‌ها و سرگرمی","پانتومیم و سرگرمی تعاملی؛ بازی‌های داستانی بیشتر در حال توسعه","games"]]],
+["smart","هوشمندی و ابزارهای فکری",[
+["thinkroom","اتاق فکر","ایده‌پردازی، نقد چندجانبه و تبدیل ایده به پروژه",null],
+["appbuilder","ساخت اپلیکیشن","طراحی و ساخت اپلیکیشن با ابزارهای هوشمند",null],
+["semantic","جست‌وجوی معنایی","پیدا کردن اطلاعات بر اساس مفهوم و معنا","research"],
+["safety","بررسی ایمنی محتوا","بررسی و پالایش محتوای متنی و چندرسانه‌ای",null],
+["markets","نبض بازار","قیمت‌ها، روند ۲۴ساعته و هفتگی، حجم و ریسک دارایی‌ها",null],
+["finance","دفتر مالی","ثبت درآمد و هزینه، دسته‌بندی و گزارش مالی","finance"],
+["instagram","تحلیل اینستاگرام","تحلیل بازدید، تعامل و عملکرد محتوا و پیشنهاد رشد",null],
+["news","اخبار مهم","پیگیری خبرهای ایران و جهان همراه منبع و زمان انتشار",null],
+["settings","تنظیمات EMA","مدیریت اتصال‌ها، مدل‌ها و حریم خصوصی","settings"],
+["dna","DNA من","شناخت علایق و ترجیحات با تأیید کاربر",null],
+["planner","نوت‌بوک و برنامه‌ریز","ثبت کارها، تاریخ و ساعت و دریافت اعلان یادآوری",null],
+["future","آزمایشگاه آینده","۱۲ تجربه فکری برای نقد، خلاقیت و تصمیم‌گیری",null],
+["productlens","Real Price؛ لنز محصول","شناسایی کالا از تصویر و مقایسه قیمت فروشگاه‌ها",null],
+["pccontrol","اتصال به کامپیوتر","اتصال امن به Desktop Bridge و اجرای فرمان‌های مجاز",null]]],
+["create","خلق محتوا و رسانه",[
+["image","استودیوی تصویر","ساخت و ویرایش تصویر با مدل‌های تصویری","studio"],
+["professionalvideo","ساخت ویدیوی پیشرفته","تولید ویدئو با مدل‌های حرفه‌ای و ورودی‌های مرجع",null],
+["freevideo","ساخت ویدیو رایگان مبتدی","ساخت ویدئوی ساده از متن یا تصویر با سهمیه محدود",null],
+["video","استودیو ایما؛ تدوین ویدئو","وارد کردن چند کلیپ، پیش‌نمایش، جابه‌جایی و خروجی MP4",null],
+["musiccreation","ساخت موسیقی با هوش مصنوعی","ساخت قطعه موسیقی و جلوه‌های صوتی",null],
+["album","آلبوم تصاویر من","نگهداری و مدیریت تصاویر و آثار ساخته‌شده","album"]]],
+["voice","گفت‌وگو و ابزارهای صدا",[
+["chat","گفت‌وگوی متنی","گفت‌وگو با مدل‌های متصل به EMA","chat"],
+["live","مکالمه زنده","گفت‌وگوی صوتی زنده و دوطرفه",null],
+["stt","تبدیل گفتار به متن","تبدیل فایل یا صدای گفتاری به نوشته",null],
+["tts","تبدیل متن به گفتار","خواندن متن با صدای مصنوعی",null],
+["voicechanger","تغییر و پردازش صدا","تغییر، تبدیل و پردازش صدای ورودی",null]]],
+["life","زندگی و فضای شخصی",[
+["health","سلامت و تغذیه","ثبت وعده و مقدار غذا، کالری و مراقبت‌های روزانه","health"],
+["medication","یادآور دارو","ثبت دارو و ساعت مصرف و دریافت اعلان روزانه",null],
+["sport","باشگاه ورزش","ثبت تمرین، نوع فعالیت، مدت، مسافت و سوابق",null],
+["travel","سفر و هم‌سفرها","ثبت مقصد، تاریخ، همراهان و هزینه‌ها",null],
+["trail","Naeem Trail؛ طبیعت‌گردی","برنامه مسیر و مقصد طبیعت‌گردی و ثبت GPS",null],
+["journal","روزنگار من","مرور اتفاق‌ها و ثبت‌های روزانه به ترتیب زمان",null],
+["memory","حافظه هوشمند","ثبت نکته‌های مهم با تأیید کاربر","memory"],
+["emasocial","شبکه اجتماعی EMA","شناخت علایق و مهارت‌ها و پیشنهاد ارتباط با رضایت کاربران",null],
+["wrapped","روایت هفته و ماه","گزارش هفتگی و ماهانه از داده‌های ثبت‌شده",null]]]
+];
+function parityRender(){
+ const filters=document.getElementById("parityFilters"),grid=document.getElementById("parityGrid");if(!filters||!grid)return;
+ filters.innerHTML="";const all=document.createElement("button");all.className="btn small secondary";all.textContent="همه ابزارها";all.onclick=()=>parityRender();filters.appendChild(all);
+ parityDomains.forEach(domain=>{const b=document.createElement("button");b.className="btn small secondary";b.textContent=domain[1];b.onclick=()=>parityRenderDomain(domain[0]);filters.appendChild(b)});
+ parityRenderDomain("all");
+}
+function parityRenderDomain(id){
+ const grid=document.getElementById("parityGrid");if(!grid)return;grid.innerHTML="";
+ parityDomains.filter(d=>id==="all"||d[0]===id).forEach(d=>{
+ const wrap=document.createElement("div");wrap.className="parity-domain";
+ const head=document.createElement("div");head.className="parity-domain-head";head.innerHTML="<b></b><small></small>";head.querySelector("b").textContent=d[1];head.querySelector("small").textContent=d[2].length+" ابزار";wrap.appendChild(head);
+ d[2].forEach(t=>{const b=document.createElement("button");b.className="parity-tool";b.innerHTML='<span class="parity-symbol">✦</span><span class="parity-copy"><b></b><small></small></span><span class="parity-status"></span>';b.querySelector(".parity-copy b").textContent=t[1];b.querySelector(".parity-copy small").textContent=t[2];const st=b.querySelector(".parity-status");st.textContent=t[3]?"بخشی از وب فعال":"در صف انتقال کامل";if(t[3])st.classList.add("partial");b.onclick=()=>parityOpen(t);wrap.appendChild(b)});
+ grid.appendChild(wrap)});
+}
+function parityOpen(t){
+ if(t[3]){go(t[3]);return}
+ const box=document.getElementById("parityDetail");box.hidden=false;box.innerHTML="";
+ const title=document.createElement("b");title.textContent=t[1];box.appendChild(title);
+ const p=document.createElement("p");p.className="hint";p.textContent=t[2];box.appendChild(p);
+ const note=document.createElement("p");note.className="hint";note.textContent="این قابلیت در نسخه اندروید وجود دارد؛ صفحه، گردش‌کار و اتصال اختصاصی آن هنوز در نسخه وب پیاده‌سازی و آزمون نشده است. بنابراین به‌عنوان ابزار فعال نمایش داده نمی‌شود.";box.appendChild(note);
+ const btn=document.createElement("button");btn.className="btn secondary";btn.textContent="رفتن به گفت‌وگو برای راهنمایی";btn.onclick=()=>go("chat");box.appendChild(btn);box.scrollIntoView({behavior:"smooth",block:"nearest"});
+}
+
 function fmt(n){return Number(n||0).toLocaleString("fa-IR")}
 function renderStats(){$("statMemory").textContent=fmt(memories.length);$("statFinance").textContent=fmt(finance.length);$("statHealth").textContent=fmt(new Set(health.map(x=>x.date)).size);$("statAlbum").textContent=fmt(album.length)}
 function addFinance(){const amount=Number($("finAmount").value);if(!amount||amount<1)return toast("مبلغ معتبر وارد کن.");finance.unshift({id:crypto.randomUUID(),type:$("finType").value,amount,category:$("finCategory").value||"متفرقه",note:$("finNote").value,date:new Date().toISOString()});write("finance",finance);$("finAmount").value="";$("finNote").value="";renderFinance();renderStats();syncCloudJournal().catch(e=>toast("همگام‌سازی مالی: "+e.message));toast("تراکنش ثبت شد.")}
@@ -297,7 +385,7 @@ async function loadCloudJournal(){try{const {data:{session}}=await sb.auth.getSe
 async function syncCloudJournal(){const {data:{session}}=await sb.auth.getSession();if(!session)return;const d=await emaRequest("/v1/memory/profile");const p=d.profile?.preferences||{};p.web_finance=finance;p.web_health=health;await emaRequest("/v1/memory/profile",{method:"PATCH",body:JSON.stringify({preferences:p})});if($("syncStatus"))$("syncStatus").textContent="دفتر مالی و سلامت با حساب ایما همگام شد."}
 async function loadCloudMemory(){try{const d=await emaRequest("/v1/memory/items");memories=(d.items||[]).map(x=>({id:x.id,text:x.content,date:x.updated_at,type:x.memory_type}));write("memories",memories);renderMemory();renderStats();if($("syncStatus"))$("syncStatus").textContent="حافظه با حساب ایما همگام شد."}catch(e){if($("syncStatus"))$("syncStatus").textContent=e.message}}
 async function loadSupabaseClient(){if(window.supabase?.createClient)return true;const sources=["https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js","https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.js"];for(const src of sources){const ok=await new Promise(resolve=>{const s=document.createElement("script");let settled=false;const finish=value=>{if(settled)return;settled=true;clearTimeout(timer);if(!value)s.remove();resolve(value)};const timer=setTimeout(()=>finish(false),9000);s.src=src;s.async=true;s.onload=()=>finish(!!window.supabase?.createClient);s.onerror=()=>finish(false);document.head.appendChild(s)});if(ok)return true}return !!window.supabase?.createClient}
-async function init(){if(/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1))$("installBtn").style.display="inline-flex";settings();renderStats();renderFinance();renderHealth();renderMemory();renderAlbum();const ready=await ensureAuthReady();if(!ready){$("connection").textContent="● سرویس ورود در دسترس نیست";$("engineStatus").textContent="کتابخانهٔ ورود از دو مسیر بارگذاری نشد؛ اتصال اینترنت را بررسی کن."}else{loadImageModels().catch(()=>{});}if(messages.length){$("messages").innerHTML="";messages.slice(-30).forEach(m=>addMsg(m.content,m.role==="user"?"user":"ai"))}newMath();if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{})}
+async function init(){if(/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1))$("installBtn").style.display="inline-flex";settings();parityRender();renderStats();renderFinance();renderHealth();renderMemory();renderAlbum();const ready=await ensureAuthReady();if(!ready){$("connection").textContent="● سرویس ورود در دسترس نیست";$("engineStatus").textContent="کتابخانهٔ ورود از دو مسیر بارگذاری نشد؛ اتصال اینترنت را بررسی کن."}else{loadImageModels().catch(()=>{});}if(messages.length){$("messages").innerHTML="";messages.slice(-30).forEach(m=>addMsg(m.content,m.role==="user"?"user":"ai"))}newMath();if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{})}
 
 /* EMA Matrix rain for the sign-in screen and workspace */
 (function initAppCodeRain(){
