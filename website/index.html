@@ -124,89 +124,109 @@ footer{padding:28px 0 34px;border-top:1px solid #ffffff12;color:#8391aa;font-siz
 .features{grid-template-columns:1fr;gap:20px}.feature{min-height:370px;border-radius:25px}.feature-photo{opacity:.68;background-position:center 42%}.feature-content{inset:auto 30px 26px;max-width:680px}.feature-icon{width:48px;height:48px;font-size:23px}.feature h3{font-size:23px}.feature p{font-size:14px;max-width:660px}.feature .more{font-size:12px}
 .model-panel{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.model-panel>div{border:1px solid #ffffff1b;border-radius:18px;background:linear-gradient(145deg,#17263bcf,#11182bcf);padding:21px}.model-panel h3{font-size:16px;margin:0 0 8px;color:#c5fff3}.model-panel p{font-size:12px;line-height:2;color:#b8c5dc;margin:0}
 @media(max-width:850px){.story-grid{grid-template-columns:1fr 1fr}.model-panel{grid-template-columns:1fr 1fr}}
-@media(max-width:560px){.brand-symbol{width:39px;height:39px}.orb img{width:82px;height:82px;border-radius:22px;padding:6px}.story-grid{grid-template-columns:1fr;gap:14px}.story-image{height:180px}.story-card>div:last-child{padding:16px 17px 19px}.story-card h3{font-size:16px}.story-card p{font-size:12px}.features{gap:14px}.feature{min-height:300px;border-radius:20px}.feature-content{inset:auto 18px 18px}.feature h3{font-size:19px}.feature p{font-size:12px}.model-panel{grid-template-columns:1fr;gap:10px}.model-panel>div{padding:17px}.model-panel h3{font-size:15px}.model-panel p{font-size:11px}}</style>
+@media(max-width:560px){.brand-symbol{width:39px;height:39px}.orb img{width:82px;height:82px;border-radius:22px;padding:6px}.story-grid{grid-template-columns:1fr;gap:14px}.story-image{height:180px}.story-card>div:last-child{padding:16px 17px 19px}.story-card h3{font-size:16px}.story-card p{font-size:12px}.features{gap:14px}.feature{min-height:300px;border-radius:20px}.feature-content{inset:auto 18px 18px}.feature h3{font-size:19px}.feature p{font-size:12px}.model-panel{grid-template-columns:1fr;gap:10px}.model-panel>div{padding:17px}.model-panel h3{font-size:15px}.model-panel p{font-size:11px}}
+/* 2026-12 responsive hero orb and compact landing layout */
+.visual{height:470px;min-width:0;overflow:visible;isolation:isolate}
+.visual .orb{width:190px;z-index:3;animation:orbTurn 14s ease-in-out infinite;transform-style:preserve-3d}
+.visual .orbit{width:300px;height:118px;z-index:2}
+.visual .orbit.two{width:360px;height:142px;z-index:2}
+.visual .orbit.three{width:420px;height:166px;z-index:2}
+.visual .float-tag,.visual .spark{display:none!important}
+.visual .hero-actions{position:absolute;bottom:2px;left:50%;transform:translateX(-50%);width:min(100%,520px);margin:0;z-index:6}
+@keyframes orbTurn{0%,100%{transform:translateY(0) rotateY(0deg) rotateZ(-3deg)}50%{transform:translateY(-8px) rotateY(180deg) rotateZ(3deg)}}
+.demo-section{padding:58px 0 62px}
+.demo-intro{margin-bottom:24px}
+.main-demo{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:center;margin-bottom:16px}
+.main-demo h3{font-size:18px;line-height:1.9}
+.main-demo .demo-muted{margin-bottom:0}
+.compact-records{margin-top:0}
+.capability-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.compact-panel{min-height:0;padding:18px}
+.compact-panel h3{font-size:16px;margin:10px 0 5px}
+.compact-panel .demo-muted{font-size:11px;line-height:1.85;margin:0}
+.compact-panel .project-steps{margin-top:10px}
+.compact-panel .project-steps span{font-size:9px;padding:5px 8px}
+.compact-stats{display:flex;gap:7px;margin-top:12px}
+.compact-stats b{flex:1;text-align:center;padding:7px 4px;border:1px solid #ffffff19;border-radius:9px;background:#ffffff08;color:#b9f7ed;font-size:10px}
+.demo-feature-note{margin-top:14px}
+@media(max-width:850px){
+ .visual{height:390px}
+ .visual .orb{width:160px}
+ .visual .orbit{width:250px;height:98px}
+ .visual .orbit.two{width:300px;height:118px}
+ .visual .orbit.three{width:350px;height:138px}
+ .main-demo{grid-template-columns:1fr}
+ .capability-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:560px){
+ .visual{height:310px;overflow:visible}
+ .visual .orb{width:128px}
+ .visual .orbit{width:190px;height:74px}
+ .visual .orbit.two{width:230px;height:90px}
+ .visual .orbit.three{width:270px;height:106px}
+ .visual .hero-actions{bottom:0;gap:7px;width:100%}
+ .visual .hero-actions .btn{font-size:10px;min-height:48px;padding:0 7px}
+ .demo-section{padding:38px 0 44px}
+ .demo-intro{margin-bottom:17px}
+ .demo-intro h2{font-size:24px}
+ .demo-intro p{font-size:11px;line-height:1.9}
+ .main-demo{padding:14px;gap:12px}
+ .main-demo h3{font-size:14px;line-height:1.9}
+ .compact-records{gap:6px}
+ .compact-records .record-item{padding:8px;gap:7px}
+ .compact-records .record-icon{width:25px;height:25px;flex-basis:25px;font-size:12px}
+ .compact-records .record-item b{font-size:10px}
+ .compact-records .record-item small{font-size:9px}
+ .compact-records .record-check{font-size:8px}
+ .capability-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ .compact-panel{padding:12px;border-radius:15px}
+ .compact-panel h3{font-size:13px;line-height:1.6}
+ .compact-panel .demo-muted{font-size:10px;line-height:1.8}
+ .compact-panel .demo-label{font-size:8px;padding:5px 7px}
+ .compact-panel .project-steps{gap:4px}
+ .compact-panel .project-steps span{font-size:8px;padding:4px 6px}
+ .compact-stats{gap:4px}
+ .compact-stats b{font-size:8px;padding:6px 2px}
+ .demo-feature-note{font-size:10px;line-height:1.8;padding:12px}
+}
+@media(max-width:370px){.capability-grid{grid-template-columns:1fr}}
+</style>
 </head>
 <body>
 <canvas id="particles"></canvas>
 <div class="wrap">
-<header><nav class="nav"><a href="#features">قابلیت‌ها</a><button onclick="showAbout()">ایما چیست؟</button></nav></header>
+<header><nav class="nav"><a href="#how-it-works">قابلیت‌ها</a><button onclick="showAbout()">ایما چیست؟</button></nav></header>
 <main>
 <section class="hero">
 <div class="hero-copy"><div class="eyebrow"><span class="dot"></span> YOUR LIFE · ONE INTELLIGENCE</div><h1>تو زندگی کن؛<br><span>ایما حواسش هست.</span></h1><p class="lead">ایما فقط یک چت‌بات برای جواب‌دادن نیست؛ یک همراه هوشمند و چندابزاری است. با او حرف می‌زنی، ایده‌ها و اتفاق‌های روزمره‌ات را تعریف می‌کنی و با اجازهٔ تو، اطلاعات مهم در حافظه و بخش‌های مرتبط زندگی‌ات ثبت می‌شوند. هرچه شناخت دقیق‌تر و اطلاعاتت کامل‌تر شود، پیشنهادها و راهنمایی‌های ایما هم می‌توانند مرتبط‌تر و کاربردی‌تر شوند.</p><p class="hero-tagline">همراه هوشمند برای فکر کردن، خلق کردن و انجام دادن.</p><div class="micro">یک حساب کاربری · تجربهٔ وب و اندروید · طراحی‌شده برای همراهی روزمره</div></div>
 <div class="visual" aria-label="گوی هوشمند ایما"><div class="halo"></div><div class="orbit"></div><div class="orbit two"></div><div class="orbit three"></div><div class="orb" aria-hidden="true"></div><span class="spark s1"></span><span class="spark s2"></span><div class="float-tag tag-a">✧ هوش مرکزی</div><div class="float-tag tag-b">◉ حافظهٔ شخصی</div><div class="hero-actions"><a class="btn btn-main" href="https://github.com/naeem1366-star/Naeem-ai-agent/releases/download/ema-asi-platform-2.0.0-alpha34/EMA-ASI-PLATFORM-v2.0.0-alpha34.apk">دانلود اپلیکیشن موبایل <span>↓</span></a><a class="btn btn-ghost" href="app.html">ورود به وب‌اپ <span>↗</span></a></div></div>
 </section>
-<section class="section" id="story"><div class="section-head"><div class="eyebrow">MORE THAN A CHATBOT</div><h2>ایما چطور تو را می‌شناسد؟</h2><p>زندگی‌ات را لازم نیست هر بار از اول توضیح بدهی. با اجازهٔ تو، گفت‌وگوها و ثبت‌های روزانه می‌توانند به یک تصویر منسجم از نیازها، هدف‌ها و علایقت تبدیل شوند.</p></div><div class="story-grid">
-<article class="story-card"><div class="story-image" style="background-image:url('https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=1200&q=85')"></div><div><span>01 · گفت‌وگو</span><h3>فقط حرف بزن؛ از همان‌جا شروع می‌شود.</h3><p>بگو امروز چه کردی، چه چیزی ذهنت را مشغول کرده، چه هدفی داری یا برای فردا چه برنامه‌ای می‌خواهی. می‌توانی متن، صدا و تصویر را وارد تجربه‌ات کنی.</p></div></article>
-<article class="story-card"><div class="story-image" style="background-image:url('https://images.unsplash.com/photo-1499750310107-5fef28a66643?auto=format&fit=crop&w=1200&q=85')"></div><div><span>02 · حافظه و DNA شخصی</span><h3>اطلاعات مهم، در جای درست ثبت می‌شوند.</h3><p>با اجازه و تأیید تو، اطلاعات می‌توانند در حافظهٔ شخصی و پروندهٔ موضوعی‌ات قرار بگیرند؛ از عادت‌ها و علاقه‌ها تا هدف‌ها، برنامه‌ها و یادداشت‌ها. تو کنترل می‌کنی چه چیزی ذخیره شود.</p></div></article>
-<article class="story-card"><div class="story-image" style="background-image:url('https://images.unsplash.com/photo-1521737711867-e3b97375f902?auto=format&fit=crop&w=1200&q=85')"></div><div><span>03 · اقدام و راهنمایی</span><h3>از شناخت، به پیشنهادهای کاربردی برس.</h3><p>وقتی اطلاعات کافی داشته باشد، ایما می‌تواند برای برنامه‌ریزی، پیگیری هدف‌ها، ایده‌پردازی و تصمیم‌گیری به تو کمک کند؛ پیشنهادها بر اساس اطلاعات ثبت‌شده و امکانات فعال ارائه می‌شوند.</p></div></article>
-</div></section>
 <section class="demo-section" id="how-it-works">
-<div class="demo-intro"><div class="eyebrow">SEE EMA IN ACTION</div><h2>یک جمله می‌گویی؛ ایما آن را به چند بخش زندگی‌ات وصل می‌کند</h2><p>قرار نیست خودت بین چند دفتر و فرم جابه‌جا شوی. در یک گفت‌وگو تعریف می‌کنی چه اتفاقی افتاده؛ ایما موضوع را تشخیص می‌دهد، محل مناسب ثبت را پیشنهاد می‌کند و قبل از ثبت اطلاعات حساس یا تخمینی، امکان بررسی و تأیید را به تو می‌دهد.</p></div>
-<div class="demo-layout">
-<article class="demo-panel"><span class="demo-label">✧ نمونهٔ نمایشی گفت‌وگو</span><h3>از حرف روزمره تا ثبت مرتب</h3><p class="demo-muted">فرض کن این پیام را برای ایما می‌فرستی:</p>
-<div class="chat-window"><div class="chat-top"><span>گفت‌وگو با ایما</span><span class="chat-status"><i></i> نمونهٔ تعاملی</span></div>
-<div class="chat-bubble user">امروز ۴۵ دقیقه تمرین بدنسازی داشتم. صبح یک قهوه خوردم و برای ناهار ۲۰۰ گرم مرغ با برنج خوردم. می‌خوام منظم‌تر ورزش کنم.</div>
-<div class="chat-bubble ai">عالی؛ از حرفت چند موضوع جدا می‌شود. این موارد را برای ثبت به تو پیشنهاد می‌کنم:</div>
-<div class="chat-note">پیش‌نمایش محل ثبت اطلاعات</div>
-<div class="record-list">
-<div class="record-item"><div class="record-icon">◉</div><div><b>در DNA شخصی ثبت شد</b><small>هدف: منظم‌تر ورزش کردن · علاقه به پیگیری تمرین</small></div><span class="record-check">تأیید تو</span></div>
-<div class="record-item"><div class="record-icon">▤</div><div><b>در روزنگار امروز ثبت شد</b><small>تمرین بدنسازی، قهوهٔ صبح و ناهار</small></div><span class="record-check">آمادهٔ ثبت</span></div>
-<div class="record-item"><div class="record-icon">♡</div><div><b>در بخش سلامت ثبت شد</b><small>غذا و فعالیت؛ کالری و مواد مغذی به‌صورت تخمینی</small></div><span class="record-check">نیازمند تأیید</span></div>
-<div class="record-item"><div class="record-icon">↗</div><div><b>در برنامهٔ ورزشی لحاظ شد</b><small>هدف تمرین منظم‌تر برای پیشنهاد برنامهٔ هفتگی</small><span class="record-check">پیشنهاد ایما</span></div></div>
-</div></div>
-<p class="demo-disclaimer">این یک مثال آموزشی با دادهٔ فرضی است؛ چیزی بدون اجازه و تأیید تو به‌طور خودکار ثبت نمی‌شود. مقدار کالری و مواد مغذی نیز تخمینی است و به جزئیات غذا و روش آماده‌سازی بستگی دارد.</p></article>
-<div class="demo-stack">
-<article class="demo-panel dna-card"><span class="demo-label">◉ DNA شخصی · شناخت تدریجی</span><div class="dna-top"><div><h3>شناختی که به مرور کامل‌تر می‌شود</h3><p class="demo-muted">ترکیبی از علایق، هدف‌ها، ترجیحات و پاسخ‌های خوداظهاری تو</p></div><div class="dna-score"><div><strong>۷۸٪</strong><small>نمونهٔ نمایشی</small></div></div></div>
-<div class="trait"><span>برون‌گرایی</span><div class="trait-track"><i style="width:78%"></i></div><em>۷۸</em></div>
-<div class="trait"><span>کنجکاوی</span><div class="trait-track"><i style="width:88%"></i></div><em>۸۸</em></div>
-<div class="trait"><span>برنامه‌مندی</span><div class="trait-track"><i style="width:64%"></i></div><em>۶۴</em></div>
-<div class="trait"><span>انعطاف‌پذیری</span><div class="trait-track"><i style="width:72%"></i></div><em>۷۲</em></div>
-<div class="suggestion">مثلاً اگر پاسخ‌ها و انتخاب‌هایت نشان دهند از تجربه‌های تازه و تعامل گروهی لذت می‌بری، ایما می‌تواند پیشنهادهایش را با این ترجیحات هماهنگ کند. اگر بخش پرسش‌نامه و خودشناسی را تکمیل کنی، پاسخ‌ها می‌توانند در کنار ترجیحات و هدف‌هایت به شکل نمودار و توضیح قابل فهم نمایش داده شوند.</div>
-<p class="demo-disclaimer">نمودارها صرفاً نمونهٔ فرضی‌اند، نه نتیجهٔ آزمون واقعی یا تشخیص روان‌شناختی. تحلیل شخصیت باید بر اساس پرسش‌نامهٔ تکمیل‌شده و با توضیح محدودیت‌ها نمایش داده شود.</p></article>
-<article class="demo-panel"><span class="demo-label">♡ سلامت و تغذیه</span><h3>تصویر روشن‌تری از روند روزانه</h3><p class="demo-muted">نمونهٔ یک روز فرضی در پروندهٔ سلامت</p>
-<div class="health-grid"><div class="health-metric"><strong>۱٬۸۵۰</strong><small>کالری دریافتی</small></div><div class="health-metric"><strong>۹۶ g</strong><small>پروتئین</small></div><div class="health-metric"><strong>۴۵ min</strong><small>فعالیت</small></div></div>
-<div class="mini-bars"><i style="height:40%"></i><i style="height:65%"></i><i style="height:52%"></i><i style="height:82%"></i><i style="height:70%"></i><i style="height:92%"></i><i style="height:62%"></i></div><div class="mini-days"><span>ش</span><span>ی</span><span>د</span><span>س</span><span>چ</span><span>پ</span><span>ج</span></div>
-<div class="suggestion">پیشنهاد نمونه: برای رسیدن به هدف پروتئین، می‌توانی در وعدهٔ بعدی از تخم‌مرغ، ماست یونانی یا حبوبات استفاده کنی. مقدار دقیق با توجه به هدف و اطلاعات بدنی تنظیم می‌شود.</div><p class="demo-disclaimer">اعداد و نمودارها فرضی‌اند و توصیهٔ پزشکی محسوب نمی‌شوند.</p></article>
-</div></div>
-<div class="demo-wide">
-<article class="demo-panel"><span class="demo-label">▣ روزنگار</span><h3>اتفاق‌های روزت، مرتب و قابل مرور</h3><p class="demo-muted">نمونهٔ ثبت‌های روزانه</p>
-<div class="day-entry"><span class="day-time">۰۸:۳۰</span><p>قهوهٔ صبح · ثبت در عادت‌های روزانه</p></div><div class="day-entry"><span class="day-time">۱۳:۰۰</span><p>ناهار · ۲۰۰ گرم مرغ و برنج</p></div><div class="day-entry"><span class="day-time">۱۸:۰۰</span><p>۴۵ دقیقه بدنسازی · ثبت فعالیت</p></div><div class="day-entry"><span class="day-time">۲۱:۰۰</span><p>هدف فردا · تمرین منظم‌تر</p></div></article>
-<article class="demo-panel"><span class="demo-label">♧ برنامهٔ تمرینی</span><h3>برنامه‌ای متناسب با هدف تو</h3><p class="demo-muted">نمونهٔ برنامهٔ یک جلسهٔ مبتدی تا متوسط</p>
-<div class="workout-list"><div class="exercise"><div class="exercise-pic">🏋️</div><div><b>پرس سینه</b><small>۳ ست · ۱۰ تکرار</small></div><em>قدرتی</em></div><div class="exercise"><div class="exercise-pic">↗</div><div><b>لت سیم‌کش</b><small>۳ ست · ۱۲ تکرار</small></div><em>پشت</em></div><div class="exercise"><div class="exercise-pic">◉</div><div><b>اسکوات</b><small>۳ ست · ۱۰ تکرار</small></div><em>پا</em></div></div><p class="demo-disclaimer">برنامهٔ واقعی باید با سطح آمادگی، محدودیت‌ها و هدف کاربر تنظیم شود.</p></article>
-<article class="demo-panel"><span class="demo-label">◈ مدیریت مالی</span><h3>ثبت خرج‌ها و دیدن الگوها</h3><p class="demo-muted">نمونهٔ دفتر مالی در یک روز</p>
-<div class="finance-line"><span>خرید روزانه</span><strong>۳۵۰٬۰۰۰ تومان</strong></div><div class="finance-line"><span>حمل‌ونقل</span><strong>۹۰٬۰۰۰ تومان</strong></div><div class="finance-line"><span>دریافتی</span><strong>۲٬۵۰۰٬۰۰۰ تومان</strong></div><div class="suggestion">ایما می‌تواند هزینه‌ها را دسته‌بندی کند، روندها را نشان دهد و برای بودجه‌بندی به تو کمک کند.</div></article>
+<div class="demo-intro"><div class="eyebrow">SEE EMA IN ACTION</div><h2>یک گفت‌وگو؛ چند بخش هماهنگ از زندگی تو</h2><p>اتفاق‌ها، هدف‌ها و سؤال‌هایت را به زبان خودت می‌گویی. ایما موضوع را مرتب می‌کند و برای ثبت در بخش مناسب، با امکان بررسی و تأیید تو پیشنهاد می‌دهد.</p></div>
+<article class="demo-panel main-demo">
+<div class="main-demo-copy"><span class="demo-label">✧ یک نمونه از گفت‌وگو با ایما</span><h3>«امروز تمرین کردم، قهوه خوردم و برای ناهار مرغ و برنج خوردم؛ می‌خواهم منظم‌تر ورزش کنم.»</h3><p class="demo-muted">ایما می‌تواند موضوعات مختلف یک پیام را از هم تفکیک کند و آن‌ها را به بخش مرتبط پیشنهاد دهد:</p></div>
+<div class="record-list compact-records">
+<div class="record-item"><div class="record-icon">◉</div><div><b>DNA شخصی</b><small>هدف و علاقه به تمرین منظم‌تر</small></div><span class="record-check">برای تأیید</span></div>
+<div class="record-item"><div class="record-icon">▤</div><div><b>روزنگار امروز</b><small>تمرین، قهوه و وعدهٔ ناهار</small></div><span class="record-check">برای تأیید</span></div>
+<div class="record-item"><div class="record-icon">♡</div><div><b>سلامت و تغذیه</b><small>غذا، فعالیت و برآورد مواد مغذی</small></div><span class="record-check">برای تأیید</span></div>
+<div class="record-item"><div class="record-icon">↗</div><div><b>برنامهٔ ورزشی</b><small>پیشنهاد برای پیگیری هدف تمرین</small></div><span class="record-check">پیشنهاد</span></div>
 </div>
-<div class="demo-wide">
-<article class="demo-panel"><span class="demo-label">⌘ پروژه‌ها و کارها</span><h3>حرف‌ها و ایده‌ها به قدم بعدی تبدیل می‌شوند</h3><p class="demo-muted">مثلاً می‌گویی: «برای پروژهٔ جدیدم تا آخر ماه یک نمونهٔ اولیه می‌خواهم.»</p><div class="project-steps"><span>تعریف هدف</span><span>تقسیم کارها</span><span>تعیین مهلت</span><span>پیگیری پیشرفت</span></div><div class="suggestion">ایما می‌تواند موضوع را در فضای پروژه نگه دارد و بعداً برای ادامهٔ کار، تصمیم‌ها و قدم بعدی را به تو یادآوری کند.</div></article>
-<article class="demo-panel"><span class="demo-label">✈ برنامه‌ریزی سفر</span><h3>سفر بر اساس سلیقه و شرایط تو</h3><p class="demo-muted">مقصد، بودجه، مدت سفر و سبک مورد علاقه‌ات را می‌گویی.</p><div class="project-steps"><span>برنامهٔ روزانه</span><span>مسیرها</span><span>هزینه‌ها</span><span>چک‌لیست سفر</span></div><div class="suggestion">اگر قبلاً گفته باشی سفر آرام و طبیعت‌گردی را ترجیح می‌دهی، ایما می‌تواند این ترجیح را در پیشنهادهای بعدی لحاظ کند.</div></article>
-<article class="demo-panel"><span class="demo-label">✺ خلاقیت و تولید محتوا</span><h3>از توضیح ساده تا خروجی خلاقانه</h3><p class="demo-muted">ایده، عکس مرجع یا متن را وارد می‌کنی و بر اساس ابزارهای فعال، مسیر ساخت را انتخاب می‌کنی.</p><div class="project-steps"><span>تصویر</span><span>ویدیو</span><span>صدا و موسیقی</span><span>محتوای تبلیغاتی</span></div><div class="suggestion">ایما می‌تواند در نوشتن سناریو، آماده‌سازی پرامپت و ساخت محتوا با سرویس‌های متصل همراهت باشد.</div></article>
-
-<div class="demo-wide">
-<article class="demo-panel"><span class="demo-label">⌕ تحقیق و دانش</span><h3>از یک سؤال تا یک گزارش مستند</h3><p class="demo-muted">مثلاً می‌پرسی: «برای انتخاب متریال این پروژه چه گزینه‌هایی دارم؟»</p><div class="project-steps"><span>جست‌وجوی منابع</span><span>مقایسهٔ گزینه‌ها</span><span>خلاصهٔ یافته‌ها</span><span>فهرست ارجاعات</span></div><div class="suggestion">ایما می‌تواند اطلاعات را دسته‌بندی کند، نکته‌های مهم را کنار هم بگذارد و گزارش قابل بررسی آماده کند.</div></article>
-<article class="demo-panel"><span class="demo-label">✧ انتخاب مدل هوش مصنوعی</span><h3>برای هر کار، ابزار مناسب را انتخاب کن</h3><p class="demo-muted">یک مدل برای گفت‌وگو، مدلی دیگر برای تصویر یا ویدیو؛ انتخاب بر اساس کاری که می‌خواهی انجام بدهی.</p><div class="project-steps"><span>متن و تحلیل</span><span>تصویر</span><span>ویدیو</span><span>صدا و موسیقی</span><span>کدنویسی</span></div><div class="suggestion">نام مدل‌ها و ابزارها به‌عنوان نمونه نمایش داده می‌شوند؛ گزینه‌های واقعاً قابل انتخاب به اتصال‌های فعال و اعتبار حساب بستگی دارند.</div></article>
-<article class="demo-panel"><span class="demo-label">◉ حافظه و یادداشت‌ها</span><h3>چیزهای مهم را گم نکن</h3><p class="demo-muted">ترجیحات، تصمیم‌ها، یادداشت‌های پروژه و نکته‌هایی که می‌خواهی در گفت‌وگوهای بعدی به یاد آورده شوند.</p><div class="day-entry"><span class="day-time">ترجیح</span><p>پاسخ کوتاه و مرحله‌به‌مرحله</p></div><div class="day-entry"><span class="day-time">هدف</span><p>پیشبرد پروژه تا پایان ماه</p></div><div class="suggestion">هر مورد با انتخاب و کنترل خودت نگهداری می‌شود؛ می‌توانی آن را مرور یا اصلاح کنی.</div></article>
+<p class="demo-disclaimer">این مثال نمایشی است. اطلاعات بدون اجازهٔ تو ذخیره نمی‌شوند و محاسبات تغذیه‌ای تقریبی‌اند.</p>
+</article>
+<div class="capability-grid">
+<article class="demo-panel compact-panel"><span class="demo-label">◉ DNA و حافظهٔ شخصی</span><h3>شناخت تدریجی، با کنترل خودت</h3><p class="demo-muted">علایق، هدف‌ها، ترجیحات و پاسخ‌های پرسش‌نامه را در یک پروندهٔ قابل مرور نگه دار. نمودارها می‌توانند روند پاسخ‌های خوداظهاری را نشان دهند؛ نه تشخیص روان‌شناختی.</p><div class="project-steps"><span>علایق</span><span>هدف‌ها</span><span>ترجیحات</span></div></article>
+<article class="demo-panel compact-panel"><span class="demo-label">♡ سلامت و تغذیه</span><h3>غذا، فعالیت و روند سلامتی</h3><p class="demo-muted">وعده‌ها و فعالیت‌ها را ثبت کن؛ کالری و درشت‌مغذی‌ها را به‌صورت تخمینی ببین و پیشنهادهای غذایی متناسب با هدف خودت دریافت کن.</p><div class="compact-stats"><b>کالری</b><b>پروتئین</b><b>فعالیت</b></div></article>
+<article class="demo-panel compact-panel"><span class="demo-label">♧ ورزش و تمرین</span><h3>برنامه‌ای متناسب با هدفت</h3><p class="demo-muted">برنامهٔ تمرین، حرکات، ست و تکرار و روند پیشرفت را مدیریت کن؛ پیشنهادها باید با سطح آمادگی و محدودیت‌هایت هماهنگ شوند.</p><div class="project-steps"><span>برنامه</span><span>ثبت تمرین</span><span>پیشرفت</span></div></article>
+<article class="demo-panel compact-panel"><span class="demo-label">▤ روزنگار</span><h3>روزت را فراموش نکن</h3><p class="demo-muted">اتفاق‌ها، یادداشت‌ها، قرارها و عادت‌های روزانه را در یک خط زمانی مرتب کن و بعداً به‌سادگی مرورشان کن.</p><div class="project-steps"><span>یادداشت</span><span>عادت‌ها</span><span>رویدادها</span></div></article>
+<article class="demo-panel compact-panel"><span class="demo-label">◈ مدیریت مالی</span><h3>درآمد و هزینه، شفاف‌تر</h3><p class="demo-muted">دریافتی‌ها و پرداختی‌ها را دسته‌بندی کن، گزارش بگیر و برای بودجه و تصمیم‌های مالی تصویر روشن‌تری داشته باش.</p><div class="project-steps"><span>هزینه</span><span>درآمد</span><span>گزارش</span></div></article>
+<article class="demo-panel compact-panel"><span class="demo-label">⌘ پروژه‌ها و کارها</span><h3>ایده را به قدم بعدی تبدیل کن</h3><p class="demo-muted">برای هر پروژه هدف، وظیفه، زمان‌بندی و وضعیت پیشرفت تعریف کن و تصمیم‌ها و یادداشت‌های مهم را کنار همان پروژه نگه دار.</p><div class="project-steps"><span>هدف</span><span>وظایف</span><span>مهلت</span></div></article>
+<article class="demo-panel compact-panel"><span class="demo-label">✈ برنامه‌ریزی سفر</span><h3>سفری هماهنگ با سلیقه‌ات</h3><p class="demo-muted">مقصد، بودجه و مدت سفر را مشخص کن و برنامهٔ روزانه، مسیرها، هزینه‌ها و چک‌لیست سفر را یک‌جا ببین.</p><div class="project-steps"><span>مسیر</span><span>بودجه</span><span>برنامه</span></div></article>
+<article class="demo-panel compact-panel"><span class="demo-label">✺ استودیوی خلاقیت</span><h3>از ایده تا محتوای خلاقانه</h3><p class="demo-muted">برای تصویر، ویدیو، صدا، موسیقی و محتوای تبلیغاتی ایده‌پردازی کن و با سرویس‌های متصل، مسیر تولید را پیش ببر.</p><div class="project-steps"><span>تصویر</span><span>ویدیو</span><span>صدا</span></div></article>
+<article class="demo-panel compact-panel"><span class="demo-label">⌕ تحقیق و مدل‌های هوش مصنوعی</span><h3>پژوهش و انتخاب ابزار مناسب</h3><p class="demo-muted">منابع را جست‌وجو و مقایسه کن، گزارش مستند بساز و برای متن، تحلیل، تصویر، ویدیو یا کدنویسی از میان ابزارهای واقعاً متصل انتخاب کن.</p><div class="project-steps"><span>منابع</span><span>تحلیل</span><span>مدل‌ها</span></div></article>
 </div>
-</div>
-<div class="demo-feature-note"><b>یک نکتهٔ مهم:</b> DNA شخصی به معنی حدس‌زدن پنهانی دربارهٔ تو نیست. این پرونده از اطلاعاتی شکل می‌گیرد که خودت وارد می‌کنی، به ذخیره‌شدنشان اجازه می‌دهی یا در پرسش‌نامه‌ها پاسخ می‌دهی. می‌توانی اطلاعات را مرور و اصلاح کنی؛ نمودارها و تحلیل‌ها هم باید با منبع و میزان اطمینانشان مشخص شوند.</div>
+<div class="demo-feature-note"><b>حریم خصوصی و شفافیت:</b> اطلاعات شخصی با اجازه و کنترل تو نگهداری می‌شوند. می‌توانی موارد ذخیره‌شده را مرور و اصلاح کنی؛ قابلیت‌های هر بخش نیز به اتصال‌ها و سرویس‌های فعال وابسته است.</div>
 </section>
-
-<section class="section" id="features"><div class="section-head"><div class="eyebrow">ONE CONNECTED SPACE</div><h2>همراه تو در بخش‌های مختلف زندگی</h2><p>هر بخش یک فضای مستقل با اطلاعات و ابزارهای خودش دارد. کارت‌ها را باز کن و ببین ایما کجا می‌تواند کمکت کند.</p></div>
-<div class="features">
-<article class="feature" data-title="سلامت و تغذیه" data-icon="♡" data-desc="وقتی می‌گویی امروز پیاده‌روی کردی، تمرین داشتی یا چه غذایی خوردی، می‌توانی این موارد را در پروندهٔ سلامت ثبت کنی. ایما می‌تواند به پیگیری کالری، پروتئین، آب، وزن و فعالیت کمک کند و بر اساس هدف و اطلاعاتی که ثبت کرده‌ای، برای برنامهٔ تمرین و تغذیه پیشنهاد بدهد. ثبت خودکار فقط در صورت فعال‌بودن اتصال یا تأیید تو انجام می‌شود." data-photo="health"><div class="feature-photo" style="background-image:url('https://images.unsplash.com/photo-1534438327276-14e5300c3a48?auto=format&fit=crop&w=900&q=85')"></div><div class="feature-content"><div class="feature-icon">♡</div><h3>سلامت و تغذیه</h3><p>از خوراک روزانه تا فعالیت و روند سلامتی</p><span class="more">مشاهدهٔ جزئیات ←</span></div></article>
-<article class="feature" data-title="دستیار هوشمند" data-icon="✧" data-desc="گفت‌وگو با هستهٔ مرکزی ایما و مدل‌های متصل؛ برای پرسیدن، فکرکردن، نوشتن و حل مسئله. برای استفاده از خدمات مرکزی باید وارد حساب شوی." data-photo="ai"><div class="feature-photo" style="background-image:url('https://images.unsplash.com/photo-1677442136019-21780ecad995?auto=format&fit=crop&w=900&q=85')"></div><div class="feature-content"><div class="feature-icon">✧</div><h3>دستیار هوشمند</h3><p>گفت‌وگو، تحلیل و همراهی در کارهای روزمره</p><span class="more">مشاهدهٔ جزئیات ←</span></div></article>
-<article class="feature" data-title="استودیوی خلاقیت" data-icon="✺" data-desc="از ایده و متن تا تصویر، ویدیو، صدا، موسیقی و محتوای تبلیغاتی. در اکوسیستم هوش مصنوعی ابزارهایی مانند Sora، Google Veo، Kling، Runway، Pika، Hailuo، Nano Banana، Imagen و مدل‌های تولید تصویر و ویدیو وجود دارند؛ دسترسی هرکدام در EMA به اتصال و فعال‌بودن سرویس مربوط بستگی دارد." data-photo="create"><div class="feature-photo" style="background-image:url('https://images.unsplash.com/photo-1547891654-e66ed7ebb968?auto=format&fit=crop&w=900&q=85')"></div><div class="feature-content"><div class="feature-icon">✺</div><h3>استودیوی خلاقیت</h3><p>ایده‌هایت را به تصویر و تجربه تبدیل کن</p><span class="more">مشاهدهٔ جزئیات ←</span></div></article>
-<article class="feature" data-title="مدیریت مالی" data-icon="◈" data-desc="ثبت درآمد و هزینه، دسته‌بندی تراکنش‌ها و مشاهدهٔ مانده و گزارش‌های مالی؛ دفتر مالی شخصی در کنار دیگر بخش‌های زندگی." data-photo="finance"><div class="feature-photo" style="background-image:url('https://images.unsplash.com/photo-1554224155-6726b3ff858f?auto=format&fit=crop&w=900&q=85')"></div><div class="feature-content"><div class="feature-icon">◈</div><h3>مدیریت مالی</h3><p>درآمد، هزینه و تصویر روشن‌تر از تصمیم‌ها</p><span class="more">مشاهدهٔ جزئیات ←</span></div></article>
-<article class="feature" data-title="حافظهٔ شخصی" data-icon="◉" data-desc="یادداشت‌ها، ترجیحات و تصمیم‌هایی که خودت انتخاب می‌کنی در حافظهٔ ایما ثبت می‌شوند تا در گفت‌وگوهای بعدی به کارت بیایند." data-photo="memory"><div class="feature-photo" style="background-image:url('https://images.unsplash.com/photo-1455390582262-044c02f3f5e6?auto=format&fit=crop&w=900&q=85')"></div><div class="feature-content"><div class="feature-icon">◉</div><h3>حافظهٔ شخصی</h3><p>یادداشت‌ها و دانسته‌های مهم، با اجازهٔ تو</p><span class="more">مشاهدهٔ جزئیات ←</span></div></article>
-<article class="feature" data-title="تحقیق و کشف" data-icon="⌕" data-desc="جست‌وجوی وب، گردآوری منابع و آماده‌سازی گزارش‌های ساختاریافته برای یادگیری و تصمیم‌گیری آگاهانه‌تر." data-photo="research"><div class="feature-photo" style="background-image:url('https://images.unsplash.com/photo-1456324504439-367cee3b3c32?auto=format&fit=crop&w=900&q=85')"></div><div class="feature-content"><div class="feature-icon">⌕</div><h3>تحقیق و کشف</h3><p>جست‌وجو، منابع و تحلیل موضوعات پیچیده</p><span class="more">مشاهدهٔ جزئیات ←</span></div></article>
-</div></section>
-<section class="section" id="models" style="padding-top:0"><div class="section-head"><div class="eyebrow">A WORLD OF AI MODELS</div><h2>یک درگاه؛ دسترسی به دنیای مدل‌های هوش مصنوعی</h2><p>مدل‌ها و ابزارهای قابل استفاده به اتصال‌های فعال، ارائه‌دهنده‌ها و اعتبار حساب وابسته‌اند؛ نام‌های زیر نمونه‌هایی از اکوسیستم هوش مصنوعی هستند، نه تضمین فعال‌بودن همهٔ آن‌ها در حساب تو.</p></div><div class="model-panel">
-<div><h3>متن، تحلیل و کدنویسی</h3><p>نمونه‌ها: GPT، Claude، Gemini، DeepSeek، Qwen و Llama.</p></div>
-<div><h3>تصویر و طراحی</h3><p>نمونه‌ها: Nano Banana، Imagen، FLUX، Midjourney و ابزارهای ویرایش تصویر.</p></div>
-<div><h3>ویدیو و سینما</h3><p>نمونه‌ها: OpenAI Sora، Google Veo، Kling، Runway، Pika، Hailuo و ابزارهای ساخت ویدیو.</p></div>
-<div><h3>صدا و موسیقی</h3><p>نمونه‌ها: ElevenLabs، Whisper، Suno و ابزارهای گفتار، تبدیل گفتار به متن و ساخت موسیقی.</p></div>
-<div><h3>ساخت اپلیکیشن و محصول</h3><p>از طراحی ایده و رابط کاربری تا نوشتن کد، ساخت نمونهٔ اولیه، بررسی خطا و توسعهٔ محصول با کمک مدل‌های کدنویسی.</p></div>
-<div><h3>سفر و برنامه‌ریزی</h3><p>برنامهٔ سفر، مسیرها، زمان‌بندی، چک‌لیست و پیشنهادهای متناسب با سلیقه و بودجهٔ ثبت‌شدهٔ تو.</p></div>
-</div></section><section class="section" style="padding-top:0"><div class="band"><div><h2>یک فضای واحد برای زندگی هوشمندتر</h2><p>وارد نسخهٔ وب شو و از گفت‌وگو، حافظه، دفتر مالی، سلامت، تحقیق و استودیوی تصویر استفاده کن. بعضی ابزارها به سرویس یا اعتبار فعال نیاز دارند و قابلیت‌های در حال توسعه به‌عنوان امکانات آماده معرفی نمی‌شوند.</p></div><a class="btn btn-main" href="app.html">شروع با ایما ↗</a></div></section>
+<section class="section" style="padding-top:0"><div class="band"><div><h2>یک فضای واحد برای زندگی هوشمندتر</h2><p>وارد نسخهٔ وب شو و از گفت‌وگو، حافظه، دفتر مالی، سلامت، تحقیق و استودیوی تصویر استفاده کن. بعضی ابزارها به سرویس یا اعتبار فعال نیاز دارند و قابلیت‌های در حال توسعه به‌عنوان امکانات آماده معرفی نمی‌شوند.</p></div><a class="btn btn-main" href="app.html">شروع با ایما ↗</a></div></section>
 </main>
 <footer><span>EMA PLATFORM · PRIVATE BY DESIGN</span><span>© 2026 EMA</span><span><a href="app.html">ورود به نسخهٔ وب ↗</a></span></footer>
 </div>
