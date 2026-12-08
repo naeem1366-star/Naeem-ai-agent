@@ -41,7 +41,8 @@ data class NetArzVideoModel(
     val referenceVideo: Boolean = false,
     val referenceAudio: Boolean = false,
     val maxReferenceImages: Int = 0,
-    val maxReferenceAudio: Int = 0
+    val maxReferenceAudio: Int = 0,
+    val supportsNegativePrompt: Boolean = false
 )
 
 data class NetArzMusicResult(
