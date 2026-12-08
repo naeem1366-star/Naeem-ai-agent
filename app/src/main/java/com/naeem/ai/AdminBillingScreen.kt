@@ -177,7 +177,7 @@ fun AdminBillingScreen(client: BillingClient, accessToken: String, isEnglish: Bo
                         }
                     }
                     TextButton(onClick = { section = "users" }, modifier = Modifier.align(Alignment.End)) { Text(if (isEnglish) "Open complete user directory" else "مشاهده فهرست کامل کاربران", color = accent) }
-                    MetricCard(if (isEnglish) "Total user wallet balances" else "مجموع اعتبار باقی‌مانده کاربران", money(s.optLong("wallet_balance_total_toman")), accent, panel)
+                    MetricCard(if (isEnglish) "Total customer EMA credits" else "مجموع کردیت کیف پول مشتریان", NumberFormat.getNumberInstance(Locale.US).format(data.users.sumOf { it.optLong("balance_credits") }), accent, panel)
                     MetricCard(if (isEnglish) "Confirmed revenue · all time" else "کل پرداخت‌های تأییدشده", money(s.optLong("paid_revenue_total_toman")), Color(0xFF9BE7C4), panel)
                     MetricCard(if (isEnglish) "Confirmed revenue · this month" else "درآمد تأییدشده این ماه", money(s.optLong("paid_revenue_month_toman")), Color(0xFF9BE7C4), panel)
                     MetricCard(if (isEnglish) "Active subscriptions" else "اشتراک‌های فعال", NumberFormat.getNumberInstance(Locale.US).format(s.optLong("subscriptions_active")), accent, panel)
@@ -288,7 +288,7 @@ fun AdminBillingScreen(client: BillingClient, accessToken: String, isEnglish: Bo
                                     Text((if (isEnglish) "Account status: " else "وضعیت حساب: ") + user.optString("status"), color = muted, style = MaterialTheme.typography.bodySmall)
                                     Text((if (isEnglish) "Registered: " else "تاریخ عضویت: ") + user.optString("created_at").replace("T", " ").take(19), color = muted, style = MaterialTheme.typography.bodySmall)
                                     Text((if (isEnglish) "Confirmed payments: " else "پرداخت‌های تأییدشده: ") + user.optLong("paid_orders_count") + " · " + (if (isEnglish) "Total: " else "مجموع: ") + money(user.optLong("total_paid_toman")), color = muted, style = MaterialTheme.typography.bodySmall)
-                                    Text((if (isEnglish) "Credits: " else "اعتبار: ") + user.optLong("balance_credits") + " · " + (if (isEnglish) "Wallet: " else "کیف پول: ") + money(user.optLong("balance_toman")), color = muted, style = MaterialTheme.typography.bodySmall)
+                                    Text((if (isEnglish) "EMA customer credits: " else "کردیت کیف پول EMA: ") + NumberFormat.getNumberInstance(Locale.US).format(user.optLong("balance_credits")), color = accent, fontWeight = FontWeight.SemiBold)
                                     if (user.optLong("active_subscriptions") > 0) {
                                         Text((if (isEnglish) "Active plan: " else "اشتراک فعال: ") + user.optString("active_plan_name"), color = Color(0xFF9BE7C4))
                                         Text((if (isEnglish) "Expires: " else "پایان اشتراک: ") + user.optString("subscription_ends_at").replace("T", " ").take(19), color = muted, style = MaterialTheme.typography.bodySmall)
