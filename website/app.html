@@ -73,6 +73,7 @@ img,svg,video,canvas{max-width:100%}
 
 
 /* Account-first entry and compact, phone-native app layout */
+.modal{z-index:100}
 body:not(.authenticated) .shell,body:not(.authenticated) .mobilebar{display:none!important}
 .auth-gate{position:fixed;inset:0;z-index:80;display:grid;place-items:center;overflow:auto;padding:24px 18px calc(24px + env(safe-area-inset-bottom));background:radial-gradient(ellipse at 50% 20%,#183b5540,transparent 48%),linear-gradient(180deg,#070b18e8,#080d1bf5)}
 .authenticated .auth-gate{display:none}
