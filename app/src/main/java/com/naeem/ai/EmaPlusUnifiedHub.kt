@@ -220,7 +220,7 @@ fun EmaPlusUnifiedHub(isEnglish:Boolean,onClose:()->Unit,onWallet:()->Unit,acces
                     )
                     Text(
                         if(selectedDomain==null) { if(isEnglish) "Choose a category to see its tools" else "یک دسته را انتخاب کن تا ابزارهایش را ببینی" }
-                        else if(isEnglish) selectedDomain.hintEn else selectedDomain.hintFa,
+                        else if(isEnglish) selectedDomain.hintEn else "برای جابه‌جایی، کارت را چند لحظه نگه دار و بکش",
                         color=Color(0xFF9FB5C8),fontSize=10.sp,maxLines=1
                     )
                 }
