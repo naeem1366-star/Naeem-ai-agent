@@ -1033,10 +1033,11 @@ Deno.serve(async (request: Request) => {
           : "";
       };
 
+      const forcePaid = body?.force_paid === true;
       const groqKey = Deno.env.get("GROQ_API_KEY") || "";
       const groqModel = Deno.env.get("GROQ_VISION_MODEL") || "qwen/qwen3.8-27b";
       let groqFailure = groqKey ? "GROQ_VISION_FAILED" : "GROQ_NOT_CONFIGURED";
-      if (groqKey) {
+      if (groqKey && !forcePaid) {
         try {
           const upstream = await fetch("https://api.groq.com/openai/v1/chat/completions", {
             method: "POST",
@@ -1077,7 +1078,7 @@ Deno.serve(async (request: Request) => {
       }
 
       // Never spend Gisoo balance unless the user explicitly opted in on this request.
-      if (body?.allow_paid_fallback !== true) {
+      if (!forcePaid && body?.allow_paid_fallback !== true) {
         return reply({
           error: {
             code: groqFailure,
