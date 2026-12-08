@@ -1050,10 +1050,28 @@ Deno.serve(async (request: Request) => {
         });
         const raw = await upstream.text();
         if (!upstream.ok) {
+          const providerErrorText = raw.slice(0, 1200);
+          let providerErrorCode = "";
+          let providerErrorMessage = "";
+          try {
+            const parsedError = JSON.parse(providerErrorText);
+            providerErrorCode = String(parsedError?.error?.code || parsedError?.code || "").slice(0, 120);
+            providerErrorMessage = String(parsedError?.error?.message || parsedError?.message || "").slice(0, 400);
+          } catch {
+            providerErrorMessage = providerErrorText.replace(/Bearer\\s+\\S+/gi, "[redacted]").slice(0, 400);
+          }
+          console.error("EMA NetArz vision upstream rejected request", {
+            status: upstream.status, model,
+            provider_code: providerErrorCode,
+            provider_message: providerErrorMessage.replace(/(?:sk-[A-Za-z0-9_-]{12,}|[A-Za-z0-9_-]{32,})/g, "[redacted]"),
+          });
           if (reservationId) await serviceFetch("rpc/ema_release_credits", {
             method: "POST", body: JSON.stringify({ p_reservation_id: reservationId, p_reason: `netarz_vision_http_${upstream.status}` }),
           });
-          return reply({ error: { code: "VISION_PROVIDER_ERROR", message: "تشخیص تصویر با NetArz ناموفق بود (HTTP " + upstream.status + ")." } }, 502);
+          const message = upstream.status === 401 || upstream.status === 403
+            ? "NetArz درخواست تحلیل تصویر را رد کرد (HTTP " + upstream.status + "). کلید API باید مجوز استفاده از مدل بینایی و مسیر chat/completions را داشته باشد."
+            : "تشخیص تصویر با NetArz ناموفق بود (HTTP " + upstream.status + ").";
+          return reply({ error: { code: "VISION_PROVIDER_ERROR", message, upstream_status: upstream.status } }, 502);
         }
         const data: any = JSON.parse(raw);
         const messageContent = data?.choices?.[0]?.message?.content;
