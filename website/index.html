@@ -45,6 +45,77 @@ footer{padding:28px 0 34px;border-top:1px solid #ffffff12;color:#8391aa;font-siz
 @keyframes float{0%,100%{transform:translateY(0) rotateY(-7deg)}50%{transform:translateY(-13px) rotateY(7deg)}}@keyframes orbit{to{rotate:360deg}}@keyframes breathe{50%{transform:scale(1.13);opacity:.7}}@keyframes pulse{50%{opacity:.35;box-shadow:0 0 4px #79eddb}} 
 @media(max-width:850px){.hero{grid-template-columns:1fr;gap:0;padding:38px 0 48px;text-align:center}.hero-copy{margin:auto;order:2}.visual{height:420px;order:1}.lead{margin-left:auto;margin-right:auto}.features{grid-template-columns:repeat(2,minmax(0,1fr))}.feature{min-height:220px}.band{flex-direction:column;text-align:center}}
 @media(max-width:560px){.wrap{width:calc(100% - 32px)}header{height:58px}.nav{gap:7px}.nav a,.nav button{font-size:11px;padding:9px 11px}.hero{padding:10px 0 42px}.visual{height:330px}.orb{width:154px}.orbit{width:235px;height:88px}.orbit.two{width:290px;height:110px}.orbit.three{width:330px;height:128px}.float-tag{font-size:10px;padding:8px 10px}.tag-a{top:8%;right:0}.tag-b{bottom:35%;left:0}.hero-actions{gap:8px;margin-top:16px}.hero-actions .btn{min-height:54px;font-size:11px;padding:0 8px;border-radius:12px}.hero-tagline{font-size:13px;margin-bottom:18px}h1{font-size:37px;line-height:1.35;margin:16px 0 9px}.lead{font-size:13px;line-height:2;margin-bottom:19px}.btn{min-height:47px;font-size:12px;padding:0 15px}.section{padding:48px 0}.section-head{margin-bottom:22px}.section-head h2{font-size:25px}.section-head p{font-size:12px}.features{gap:11px}.feature{min-height:190px;border-radius:17px}.feature-content{inset:auto 13px 13px}.feature-icon{width:35px;height:35px;border-radius:11px;font-size:18px;margin-bottom:8px}.feature h3{font-size:14px}.feature p{font-size:10px;line-height:1.75}.feature .more{font-size:10px;margin-top:6px}.band{padding:23px 17px;border-radius:20px}.band h2{font-size:21px}.band p{font-size:12px}.detail{padding:21px}.detail h3{font-size:21px}.detail p{font-size:12px}footer{font-size:10px;justify-content:center;text-align:center}}
+
+/* EMA orbit: rings travel around the sphere in 3D, not spin flat in place */
+.visual .orb{z-index:3;width:238px;background:radial-gradient(circle at 29% 22%,#fff 0%,#edffff 5%,#a9fff5 13%,#65d9ee 27%,#7069e8 52%,#28205f 76%,#090d20 100%);box-shadow:inset -28px -32px 58px #030817bb,inset 14px 14px 38px #ffffff77,0 0 42px #78f5edaa,0 0 100px #67b9ff88,0 0 180px #9b78ff55;filter:saturate(1.18)}
+.visual .orb:before{content:"";position:absolute;inset:13%;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffffff66,transparent 58%);filter:blur(7px)}
+.visual .halo{background:radial-gradient(circle,#9c8bff55 0%,#4fe8df3d 34%,#589bff20 52%,transparent 72%);filter:blur(20px);opacity:.95}
+.visual .orbit{top:50%;left:50%;width:340px;height:135px;border:1.5px solid #a9fff0b8;border-radius:50%;transform:translate(-50%,-50%) rotateX(68deg) rotateZ(0deg);transform-style:preserve-3d;z-index:4;box-shadow:0 0 13px #66f5e866,inset 0 0 12px #66f5e822;animation:orbit 9s linear infinite}
+.visual .orbit:after{content:"";position:absolute;left:50%;top:-6px;width:13px;height:13px;border-radius:50%;background:#eaffff;box-shadow:0 0 8px 3px #8fffff,0 0 22px 8px #64e6ff;transform:translateX(-50%)}
+.visual .orbit.two{width:415px;height:170px;border-color:#c5a5ffad;box-shadow:0 0 16px #a77cff55;transform:translate(-50%,-50%) rotateX(72deg) rotateZ(58deg);animation:orbitTwo 13s linear infinite}
+.visual .orbit.two:after{background:#e7d8ff;box-shadow:0 0 9px 3px #c5a5ff,0 0 24px 8px #9c78ff}
+.visual .orbit.three{width:485px;height:200px;border-color:#80aaff75;box-shadow:0 0 14px #83aaff44;transform:translate(-50%,-50%) rotateX(76deg) rotateZ(-55deg);animation:orbitThree 17s linear infinite}
+.visual .orbit.three:after{width:9px;height:9px;background:#d8e7ff;box-shadow:0 0 8px 3px #9fc2ff,0 0 20px 7px #7b9cff}
+@keyframes orbit{from{transform:translate(-50%,-50%) rotateX(68deg) rotateZ(0deg)}to{transform:translate(-50%,-50%) rotateX(68deg) rotateZ(360deg)}}
+@keyframes orbitTwo{from{transform:translate(-50%,-50%) rotateX(72deg) rotateZ(58deg)}to{transform:translate(-50%,-50%) rotateX(72deg) rotateZ(418deg)}}
+@keyframes orbitThree{from{transform:translate(-50%,-50%) rotateX(76deg) rotateZ(-55deg)}to{transform:translate(-50%,-50%) rotateX(76deg) rotateZ(305deg)}}
+.visual .spark{z-index:5;filter:brightness(1.35)}
+/* Explain the product through realistic, clearly-labelled sample screens */
+.demo-section{padding:76px 0 82px}
+.demo-intro{max-width:760px;margin:0 auto 34px;text-align:center}
+.demo-intro h2{font-size:clamp(27px,3.2vw,40px);margin:0 0 12px}
+.demo-intro p{font-size:14px;line-height:2.1;color:#b9c7dc;margin:0}
+.demo-layout{display:grid;grid-template-columns:1.12fr .88fr;gap:18px;align-items:stretch}
+.demo-panel{position:relative;overflow:hidden;border:1px solid #9fbaff28;border-radius:24px;padding:22px;background:linear-gradient(145deg,#17263eeF,#10172beF);box-shadow:0 22px 55px #0004}
+.demo-panel:before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 90% 0%,#8c83ff19,transparent 44%)}
+.demo-panel>*{position:relative}
+.demo-label{display:inline-flex;align-items:center;gap:7px;border:1px solid #83e9db55;border-radius:30px;padding:6px 11px;color:#a8f4e9;font-size:10px;background:#72e9d50e}
+.demo-panel h3{font-size:20px;margin:12px 0 7px}
+.demo-muted{color:#aebbd2;font-size:12px;line-height:1.9;margin:0 0 17px}
+.chat-window{border:1px solid #ffffff19;border-radius:18px;padding:15px;background:#090f1d99}
+.chat-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:15px;color:#dce7fa;font-size:11px}
+.chat-status{display:flex;align-items:center;gap:6px;color:#8ce9d9}.chat-status i{width:6px;height:6px;border-radius:50%;background:#8ce9d9;box-shadow:0 0 9px #8ce9d9}
+.chat-bubble{max-width:93%;padding:12px 14px;border-radius:15px;font-size:12px;line-height:2;margin:9px 0}
+.chat-bubble.user{margin-right:auto;background:linear-gradient(120deg,#354d79,#29395e);border:1px solid #9dbbff30;color:#f2f6ff;border-bottom-right-radius:4px}
+.chat-bubble.ai{margin-left:auto;background:#173c42;border:1px solid #77e7d533;color:#dffff8;border-bottom-left-radius:4px}
+.chat-note{font-size:10px;color:#9eabc1;text-align:center;margin:12px 0 8px}
+.record-list{display:grid;gap:8px;margin-top:12px}
+.record-item{display:flex;align-items:center;gap:10px;padding:10px 11px;border:1px solid #ffffff17;border-radius:12px;background:#ffffff08}
+.record-icon{width:30px;height:30px;flex:0 0 30px;border-radius:9px;display:grid;place-items:center;background:#80e7d51a;color:#a8f6e8;font-size:15px}
+.record-item b{display:block;font-size:11px;color:#e8f4ff;margin-bottom:2px}.record-item small{display:block;font-size:10px;color:#9eacc4;line-height:1.7}
+.record-check{margin-right:auto;color:#8debd9;font-size:10px;white-space:nowrap}
+.demo-disclaimer{font-size:10px;color:#8f9db6;line-height:1.8;margin:13px 0 0}
+.demo-stack{display:grid;gap:18px}
+.dna-card{background:linear-gradient(145deg,#241e46,#121a31)}
+.dna-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.dna-score{width:82px;height:82px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle,#201a40 57%,transparent 59%),conic-gradient(#b79aff 0 78%,#ffffff17 78% 100%);box-shadow:0 0 25px #a58aff2c;flex:0 0 82px}
+.dna-score strong{font-size:21px;color:#e5d9ff}.dna-score small{display:block;font-size:8px;color:#b8a9e5;text-align:center}
+.trait{display:grid;grid-template-columns:90px 1fr 30px;align-items:center;gap:8px;margin:11px 0;font-size:10px;color:#c5cde0}
+.trait-track{height:7px;border-radius:20px;background:#ffffff15;overflow:hidden}.trait-track i{height:100%;display:block;border-radius:20px;background:linear-gradient(90deg,#7ce8da,#a990ff)}
+.trait em{font-style:normal;color:#e2d9ff;text-align:left;font-size:10px}
+.health-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:13px 0}
+.health-metric{border:1px solid #ffffff17;background:#ffffff08;border-radius:13px;padding:10px 8px;text-align:center}
+.health-metric strong{display:block;font-size:18px;color:#b7fff0}.health-metric small{font-size:9px;color:#aebbd2}
+.mini-bars{height:80px;display:flex;align-items:end;gap:8px;padding:8px 4px 0;border-bottom:1px solid #ffffff22}
+.mini-bars i{display:block;flex:1;border-radius:6px 6px 2px 2px;background:linear-gradient(180deg,#9d8aff,#5ad9ce);box-shadow:0 0 13px #8f8bff25}
+.mini-days{display:flex;justify-content:space-around;font-size:9px;color:#9eacc3;margin-top:7px}
+.suggestion{border:1px solid #8ce8d83a;border-radius:12px;background:#70dfce0c;padding:11px 12px;margin-top:13px;font-size:11px;line-height:1.9;color:#d4e9e9}
+.workout-list{display:grid;gap:9px;margin-top:14px}
+.exercise{display:flex;align-items:center;gap:10px;padding:9px;border-radius:12px;background:#ffffff08;border:1px solid #ffffff14}
+.exercise-pic{width:52px;height:48px;flex:0 0 52px;border-radius:9px;background:linear-gradient(145deg,#416b80,#172d43);display:grid;place-items:center;font-size:20px}
+.exercise b{font-size:11px;display:block}.exercise small{font-size:9px;color:#aebbd2}
+.exercise em{font-style:normal;margin-right:auto;font-size:10px;color:#a5f2e7}
+.demo-wide{margin-top:18px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.demo-wide .demo-panel{min-height:240px}
+.day-entry{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid #ffffff14;font-size:11px}
+.day-entry:last-child{border:0}.day-time{color:#91e8dc;min-width:48px}.day-entry p{margin:0;color:#d3dced;line-height:1.8}
+.project-steps{display:flex;flex-wrap:wrap;gap:7px;margin-top:13px}.project-steps span{font-size:10px;border:1px solid #ffffff20;background:#ffffff08;border-radius:9px;padding:7px 9px;color:#d6e5f4}
+.finance-line{display:flex;justify-content:space-between;padding:11px 0;border-bottom:1px solid #ffffff16;font-size:11px;color:#c8d3e5}.finance-line strong{color:#b4f4e7}
+.demo-feature-note{border:1px solid #a18bff35;border-radius:18px;padding:16px 18px;margin-top:18px;background:linear-gradient(100deg,#8c7bff10,#62e7d60c);font-size:12px;line-height:2;color:#c6d1e5}
+@media(max-width:850px){.demo-layout{grid-template-columns:1fr}.demo-wide{grid-template-columns:1fr 1fr}}
+@media(max-width:560px){.demo-section{padding:48px 0}.demo-panel{padding:16px;border-radius:19px}.demo-panel h3{font-size:18px}.demo-intro p{font-size:12px}.demo-wide{grid-template-columns:1fr;gap:12px}.demo-wide .demo-panel{min-height:unset}.dna-top{align-items:flex-start}.dna-score{width:72px;height:72px;flex-basis:72px}.trait{grid-template-columns:78px 1fr 27px}.chat-bubble{font-size:11px}.record-item{padding:9px}.record-check{font-size:9px}}
+@media(prefers-reduced-motion:reduce){.visual .orbit,.visual .orb,.visual .halo{animation:none!important}}
+
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
 .brand{gap:12px}.brand-symbol{width:48px;height:48px;object-fit:contain;filter:drop-shadow(0 0 17px #9d7cff88)}.brand strong{font-size:20px;letter-spacing:0}
 .orb{background:radial-gradient(circle at 30% 23%,#fff 0%,#d7c7ff 8%,#a77cff 24%,#6841bb 52%,#211744 78%,#090d20 100%);box-shadow:inset -25px -30px 55px #030817aa,inset 12px 12px 35px #ffffff66,0 0 60px #a77cff88,0 0 150px #667dff44}
@@ -68,7 +139,52 @@ footer{padding:28px 0 34px;border-top:1px solid #ffffff12;color:#8391aa;font-siz
 <article class="story-card"><div class="story-image" style="background-image:url('https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=1200&q=85')"></div><div><span>01 · گفت‌وگو</span><h3>فقط حرف بزن؛ از همان‌جا شروع می‌شود.</h3><p>بگو امروز چه کردی، چه چیزی ذهنت را مشغول کرده، چه هدفی داری یا برای فردا چه برنامه‌ای می‌خواهی. می‌توانی متن، صدا و تصویر را وارد تجربه‌ات کنی.</p></div></article>
 <article class="story-card"><div class="story-image" style="background-image:url('https://images.unsplash.com/photo-1499750310107-5fef28a66643?auto=format&fit=crop&w=1200&q=85')"></div><div><span>02 · حافظه و DNA شخصی</span><h3>اطلاعات مهم، در جای درست ثبت می‌شوند.</h3><p>با اجازه و تأیید تو، اطلاعات می‌توانند در حافظهٔ شخصی و پروندهٔ موضوعی‌ات قرار بگیرند؛ از عادت‌ها و علاقه‌ها تا هدف‌ها، برنامه‌ها و یادداشت‌ها. تو کنترل می‌کنی چه چیزی ذخیره شود.</p></div></article>
 <article class="story-card"><div class="story-image" style="background-image:url('https://images.unsplash.com/photo-1521737711867-e3b97375f902?auto=format&fit=crop&w=1200&q=85')"></div><div><span>03 · اقدام و راهنمایی</span><h3>از شناخت، به پیشنهادهای کاربردی برس.</h3><p>وقتی اطلاعات کافی داشته باشد، ایما می‌تواند برای برنامه‌ریزی، پیگیری هدف‌ها، ایده‌پردازی و تصمیم‌گیری به تو کمک کند؛ پیشنهادها بر اساس اطلاعات ثبت‌شده و امکانات فعال ارائه می‌شوند.</p></div></article>
-</div></section><section class="section" id="features"><div class="section-head"><div class="eyebrow">ONE CONNECTED SPACE</div><h2>همراه تو در بخش‌های مختلف زندگی</h2><p>هر بخش یک فضای مستقل با اطلاعات و ابزارهای خودش دارد. کارت‌ها را باز کن و ببین ایما کجا می‌تواند کمکت کند.</p></div>
+</div></section>
+<section class="demo-section" id="how-it-works">
+<div class="demo-intro"><div class="eyebrow">SEE EMA IN ACTION</div><h2>یک جمله می‌گویی؛ ایما آن را به چند بخش زندگی‌ات وصل می‌کند</h2><p>قرار نیست خودت بین چند دفتر و فرم جابه‌جا شوی. در یک گفت‌وگو تعریف می‌کنی چه اتفاقی افتاده؛ ایما موضوع را تشخیص می‌دهد، محل مناسب ثبت را پیشنهاد می‌کند و قبل از ثبت اطلاعات حساس یا تخمینی، امکان بررسی و تأیید را به تو می‌دهد.</p></div>
+<div class="demo-layout">
+<article class="demo-panel"><span class="demo-label">✧ نمونهٔ نمایشی گفت‌وگو</span><h3>از حرف روزمره تا ثبت مرتب</h3><p class="demo-muted">فرض کن این پیام را برای ایما می‌فرستی:</p>
+<div class="chat-window"><div class="chat-top"><span>گفت‌وگو با ایما</span><span class="chat-status"><i></i> نمونهٔ تعاملی</span></div>
+<div class="chat-bubble user">امروز ۴۵ دقیقه تمرین بدنسازی داشتم. صبح یک قهوه خوردم و برای ناهار ۲۰۰ گرم مرغ با برنج خوردم. می‌خوام منظم‌تر ورزش کنم.</div>
+<div class="chat-bubble ai">عالی؛ از حرفت چند موضوع جدا می‌شود. این موارد را برای ثبت به تو پیشنهاد می‌کنم:</div>
+<div class="chat-note">پیش‌نمایش محل ثبت اطلاعات</div>
+<div class="record-list">
+<div class="record-item"><div class="record-icon">◉</div><div><b>در DNA شخصی ثبت شد</b><small>هدف: منظم‌تر ورزش کردن · علاقه به پیگیری تمرین</small></div><span class="record-check">تأیید تو</span></div>
+<div class="record-item"><div class="record-icon">▤</div><div><b>در روزنگار امروز ثبت شد</b><small>تمرین بدنسازی، قهوهٔ صبح و ناهار</small></div><span class="record-check">آمادهٔ ثبت</span></div>
+<div class="record-item"><div class="record-icon">♡</div><div><b>در بخش سلامت ثبت شد</b><small>غذا و فعالیت؛ کالری و مواد مغذی به‌صورت تخمینی</small></div><span class="record-check">نیازمند تأیید</span></div>
+<div class="record-item"><div class="record-icon">↗</div><div><b>در برنامهٔ ورزشی لحاظ شد</b><small>هدف تمرین منظم‌تر برای پیشنهاد برنامهٔ هفتگی</small><span class="record-check">پیشنهاد ایما</span></div></div>
+</div></div>
+<p class="demo-disclaimer">این یک مثال آموزشی با دادهٔ فرضی است؛ چیزی بدون اجازه و تأیید تو به‌طور خودکار ثبت نمی‌شود. مقدار کالری و مواد مغذی نیز تخمینی است و به جزئیات غذا و روش آماده‌سازی بستگی دارد.</p></article>
+<div class="demo-stack">
+<article class="demo-panel dna-card"><span class="demo-label">◉ DNA شخصی · شناخت تدریجی</span><div class="dna-top"><div><h3>شناختی که به مرور کامل‌تر می‌شود</h3><p class="demo-muted">ترکیبی از علایق، هدف‌ها، ترجیحات و پاسخ‌های خوداظهاری تو</p></div><div class="dna-score"><div><strong>۷۸٪</strong><small>نمونهٔ نمایشی</small></div></div></div>
+<div class="trait"><span>برون‌گرایی</span><div class="trait-track"><i style="width:78%"></i></div><em>۷۸</em></div>
+<div class="trait"><span>کنجکاوی</span><div class="trait-track"><i style="width:88%"></i></div><em>۸۸</em></div>
+<div class="trait"><span>برنامه‌مندی</span><div class="trait-track"><i style="width:64%"></i></div><em>۶۴</em></div>
+<div class="trait"><span>انعطاف‌پذیری</span><div class="trait-track"><i style="width:72%"></i></div><em>۷۲</em></div>
+<div class="suggestion">مثلاً اگر پاسخ‌ها و انتخاب‌هایت نشان دهند از تجربه‌های تازه و تعامل گروهی لذت می‌بری، ایما می‌تواند پیشنهادهایش را با این ترجیحات هماهنگ کند.</div>
+<p class="demo-disclaimer">نمودارها صرفاً نمونهٔ فرضی‌اند، نه نتیجهٔ آزمون واقعی یا تشخیص روان‌شناختی. تحلیل شخصیت باید بر اساس پرسش‌نامهٔ تکمیل‌شده و با توضیح محدودیت‌ها نمایش داده شود.</p></article>
+<article class="demo-panel"><span class="demo-label">♡ سلامت و تغذیه</span><h3>تصویر روشن‌تری از روند روزانه</h3><p class="demo-muted">نمونهٔ یک روز فرضی در پروندهٔ سلامت</p>
+<div class="health-grid"><div class="health-metric"><strong>۱٬۸۵۰</strong><small>کالری دریافتی</small></div><div class="health-metric"><strong>۹۶ g</strong><small>پروتئین</small></div><div class="health-metric"><strong>۴۵ min</strong><small>فعالیت</small></div></div>
+<div class="mini-bars"><i style="height:40%"></i><i style="height:65%"></i><i style="height:52%"></i><i style="height:82%"></i><i style="height:70%"></i><i style="height:92%"></i><i style="height:62%"></i></div><div class="mini-days"><span>ش</span><span>ی</span><span>د</span><span>س</span><span>چ</span><span>پ</span><span>ج</span></div>
+<div class="suggestion">پیشنهاد نمونه: برای رسیدن به هدف پروتئین، می‌توانی در وعدهٔ بعدی از تخم‌مرغ، ماست یونانی یا حبوبات استفاده کنی. مقدار دقیق با توجه به هدف و اطلاعات بدنی تنظیم می‌شود.</div><p class="demo-disclaimer">اعداد و نمودارها فرضی‌اند و توصیهٔ پزشکی محسوب نمی‌شوند.</p></article>
+</div></div>
+<div class="demo-wide">
+<article class="demo-panel"><span class="demo-label">▣ روزنگار</span><h3>اتفاق‌های روزت، مرتب و قابل مرور</h3><p class="demo-muted">نمونهٔ ثبت‌های روزانه</p>
+<div class="day-entry"><span class="day-time">۰۸:۳۰</span><p>قهوهٔ صبح · ثبت در عادت‌های روزانه</p></div><div class="day-entry"><span class="day-time">۱۳:۰۰</span><p>ناهار · ۲۰۰ گرم مرغ و برنج</p></div><div class="day-entry"><span class="day-time">۱۸:۰۰</span><p>۴۵ دقیقه بدنسازی · ثبت فعالیت</p></div><div class="day-entry"><span class="day-time">۲۱:۰۰</span><p>هدف فردا · تمرین منظم‌تر</p></div></article>
+<article class="demo-panel"><span class="demo-label">♧ برنامهٔ تمرینی</span><h3>برنامه‌ای متناسب با هدف تو</h3><p class="demo-muted">نمونهٔ برنامهٔ یک جلسهٔ مبتدی تا متوسط</p>
+<div class="workout-list"><div class="exercise"><div class="exercise-pic">🏋️</div><div><b>پرس سینه</b><small>۳ ست · ۱۰ تکرار</small></div><em>قدرتی</em></div><div class="exercise"><div class="exercise-pic">↗</div><div><b>لت سیم‌کش</b><small>۳ ست · ۱۲ تکرار</small></div><em>پشت</em></div><div class="exercise"><div class="exercise-pic">◉</div><div><b>اسکوات</b><small>۳ ست · ۱۰ تکرار</small></div><em>پا</em></div></div><p class="demo-disclaimer">برنامهٔ واقعی باید با سطح آمادگی، محدودیت‌ها و هدف کاربر تنظیم شود.</p></article>
+<article class="demo-panel"><span class="demo-label">◈ مدیریت مالی</span><h3>ثبت خرج‌ها و دیدن الگوها</h3><p class="demo-muted">نمونهٔ دفتر مالی در یک روز</p>
+<div class="finance-line"><span>خرید روزانه</span><strong>۳۵۰٬۰۰۰ تومان</strong></div><div class="finance-line"><span>حمل‌ونقل</span><strong>۹۰٬۰۰۰ تومان</strong></div><div class="finance-line"><span>دریافتی</span><strong>۲٬۵۰۰٬۰۰۰ تومان</strong></div><div class="suggestion">ایما می‌تواند هزینه‌ها را دسته‌بندی کند، روندها را نشان دهد و برای بودجه‌بندی به تو کمک کند.</div></article>
+</div>
+<div class="demo-wide">
+<article class="demo-panel"><span class="demo-label">⌘ پروژه‌ها و کارها</span><h3>حرف‌ها و ایده‌ها به قدم بعدی تبدیل می‌شوند</h3><p class="demo-muted">مثلاً می‌گویی: «برای پروژهٔ جدیدم تا آخر ماه یک نمونهٔ اولیه می‌خواهم.»</p><div class="project-steps"><span>تعریف هدف</span><span>تقسیم کارها</span><span>تعیین مهلت</span><span>پیگیری پیشرفت</span></div><div class="suggestion">ایما می‌تواند موضوع را در فضای پروژه نگه دارد و بعداً برای ادامهٔ کار، تصمیم‌ها و قدم بعدی را به تو یادآوری کند.</div></article>
+<article class="demo-panel"><span class="demo-label">✈ برنامه‌ریزی سفر</span><h3>سفر بر اساس سلیقه و شرایط تو</h3><p class="demo-muted">مقصد، بودجه، مدت سفر و سبک مورد علاقه‌ات را می‌گویی.</p><div class="project-steps"><span>برنامهٔ روزانه</span><span>مسیرها</span><span>هزینه‌ها</span><span>چک‌لیست سفر</span></div><div class="suggestion">اگر قبلاً گفته باشی سفر آرام و طبیعت‌گردی را ترجیح می‌دهی، ایما می‌تواند این ترجیح را در پیشنهادهای بعدی لحاظ کند.</div></article>
+<article class="demo-panel"><span class="demo-label">✺ خلاقیت و تولید محتوا</span><h3>از توضیح ساده تا خروجی خلاقانه</h3><p class="demo-muted">ایده، عکس مرجع یا متن را وارد می‌کنی و بر اساس ابزارهای فعال، مسیر ساخت را انتخاب می‌کنی.</p><div class="project-steps"><span>تصویر</span><span>ویدیو</span><span>صدا و موسیقی</span><span>محتوای تبلیغاتی</span></div><div class="suggestion">ایما می‌تواند در نوشتن سناریو، آماده‌سازی پرامپت و ساخت محتوا با سرویس‌های متصل همراهت باشد.</div></article>
+</div>
+<div class="demo-feature-note"><b>یک نکتهٔ مهم:</b> DNA شخصی به معنی حدس‌زدن پنهانی دربارهٔ تو نیست. این پرونده از اطلاعاتی شکل می‌گیرد که خودت وارد می‌کنی، به ذخیره‌شدنشان اجازه می‌دهی یا در پرسش‌نامه‌ها پاسخ می‌دهی. می‌توانی اطلاعات را مرور و اصلاح کنی؛ نمودارها و تحلیل‌ها هم باید با منبع و میزان اطمینانشان مشخص شوند.</div>
+</section>
+
+<section class="section" id="features"><div class="section-head"><div class="eyebrow">ONE CONNECTED SPACE</div><h2>همراه تو در بخش‌های مختلف زندگی</h2><p>هر بخش یک فضای مستقل با اطلاعات و ابزارهای خودش دارد. کارت‌ها را باز کن و ببین ایما کجا می‌تواند کمکت کند.</p></div>
 <div class="features">
 <article class="feature" data-title="سلامت و تغذیه" data-icon="♡" data-desc="وقتی می‌گویی امروز پیاده‌روی کردی، تمرین داشتی یا چه غذایی خوردی، می‌توانی این موارد را در پروندهٔ سلامت ثبت کنی. ایما می‌تواند به پیگیری کالری، پروتئین، آب، وزن و فعالیت کمک کند و بر اساس هدف و اطلاعاتی که ثبت کرده‌ای، برای برنامهٔ تمرین و تغذیه پیشنهاد بدهد. ثبت خودکار فقط در صورت فعال‌بودن اتصال یا تأیید تو انجام می‌شود." data-photo="health"><div class="feature-photo" style="background-image:url('https://images.unsplash.com/photo-1534438327276-14e5300c3a48?auto=format&fit=crop&w=900&q=85')"></div><div class="feature-content"><div class="feature-icon">♡</div><h3>سلامت و تغذیه</h3><p>از خوراک روزانه تا فعالیت و روند سلامتی</p><span class="more">مشاهدهٔ جزئیات ←</span></div></article>
 <article class="feature" data-title="دستیار هوشمند" data-icon="✧" data-desc="گفت‌وگو با هستهٔ مرکزی ایما و مدل‌های متصل؛ برای پرسیدن، فکرکردن، نوشتن و حل مسئله. برای استفاده از خدمات مرکزی باید وارد حساب شوی." data-photo="ai"><div class="feature-photo" style="background-image:url('https://images.unsplash.com/photo-1677442136019-21780ecad995?auto=format&fit=crop&w=900&q=85')"></div><div class="feature-content"><div class="feature-icon">✧</div><h3>دستیار هوشمند</h3><p>گفت‌وگو، تحلیل و همراهی در کارهای روزمره</p><span class="more">مشاهدهٔ جزئیات ←</span></div></article>
