@@ -772,6 +772,12 @@ fun NaeemApp(
     var pendingPaidFeatureForConfirm by remember { mutableStateOf("") }
     var pendingPaidEstimateCredits by remember { mutableLongStateOf(0L) }
     var pendingPaidCanAfford by remember { mutableStateOf(false) }
+    var showSpeechCostConfirm by remember { mutableStateOf(false) }
+    var pendingSpeechText by remember { mutableStateOf("") }
+    var pendingSpeechContinueListening by remember { mutableStateOf(false) }
+    var pendingSpeechEstimateCredits by remember { mutableLongStateOf(0L) }
+    var pendingSpeechCanAfford by remember { mutableStateOf(false) }
+    var speechEstimateLoading by remember { mutableStateOf(false) }
     var prompt by remember { mutableStateOf("") }
     var selectedFileText by remember { mutableStateOf<String?>(null) }
     var selectedFileName by remember { mutableStateOf<String?>(null) }
@@ -1176,7 +1182,24 @@ fun NaeemApp(
         }
     }
 
-    fun playAnswer(text: String, continueListening: Boolean = false) {
+    fun playAnswer(text: String, continueListening: Boolean = false, costConfirmed: Boolean = false) {
+        if (!costConfirmed) {
+            pendingSpeechText = text
+            pendingSpeechContinueListening = continueListening
+            speechEstimateLoading = true
+            scope.launch {
+                try {
+                    val token = chatAccessTokenProvider()
+                    val estimate = audioClient.estimateViaGateway(BuildConfig.CHAT_GATEWAY_URL, token, text, store.speechModel())
+                    pendingSpeechEstimateCredits = estimate.optLong("estimatedCredits", 0L)
+                    pendingSpeechCanAfford = estimate.optBoolean("canAfford", false)
+                    if (pendingSpeechEstimateCredits <= 0L) throw IllegalStateException("تعرفه صدای انتخاب‌شده مشخص نیست؛ برای جلوگیری از هزینه نامعلوم اجرا نشد.")
+                    showSpeechCostConfirm = true
+                } catch (e: Exception) { error = e.message ?: "برآورد هزینه گفتار ناموفق بود." }
+                finally { speechEstimateLoading = false }
+            }
+            return
+        }
         stopSpeech()
         speechJob = scope.launch {
             speechPlaying = true
@@ -2047,6 +2070,19 @@ fun NaeemApp(
                                     sendMessage(questionOverride = pendingImagePrompt, imageConfirmed = true)
                                 }) { Text("تأیید و ساخت", color = Gold) } },
                                 dismissButton = { TextButton(onClick = { showImageCostConfirm = false }) { Text("انصراف") } }
+                            )
+                        }
+                        if (showSpeechCostConfirm) {
+                            AlertDialog(
+                                onDismissRequest = { showSpeechCostConfirm = false },
+                                containerColor = Panel,
+                                title = { Text("تأیید هزینه صدای فارسی", color = Gold) },
+                                text = { Text("برآورد هزینه خواندن این پاسخ: حدود " + java.text.NumberFormat.getNumberInstance(java.util.Locale.US).format(pendingSpeechEstimateCredits) + " کردیت. قبل از ساخت صدا رزرو می‌شود و پس از مصرف واقعی تسویه خواهد شد." + if (pendingSpeechCanAfford) "" else "\n\nموجودی کیف پول کافی نیست؛ ابتدا آن را شارژ کن.") },
+                                confirmButton = { TextButton(enabled = pendingSpeechCanAfford, onClick = {
+                                    showSpeechCostConfirm = false
+                                    playAnswer(pendingSpeechText, pendingSpeechContinueListening, costConfirmed = true)
+                                }) { Text("تأیید و پخش", color = if (pendingSpeechCanAfford) Gold else Muted) } },
+                                dismissButton = { TextButton(onClick = { showSpeechCostConfirm = false }) { Text("انصراف") } }
                             )
                         }
                         if (showPaidCostConfirm) {
