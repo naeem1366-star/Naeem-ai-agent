@@ -14,6 +14,7 @@ interface Env {
   CHAT_PRIMARY_BASE_URL?: string;
   CHAT_PRIMARY_MODEL?: string;
   CHAT_VISION_MODEL?: string;
+  CHAT_VISION_SECONDARY_MODEL?: string;
   CHAT_PRIMARY_API_KEY?: string;
   CHAT_SECONDARY_BASE_URL?: string;
   CHAT_SECONDARY_MODEL?: string;
@@ -175,18 +176,20 @@ async function visionProduct(request: Request, env: Env): Promise<Response> {
 
   const primaryBase = (env.CHAT_PRIMARY_BASE_URL || "https://netarz.ir/api/ai/v1").replace(/\/+$/, "");
   const primaryKey = env.CHAT_PRIMARY_API_KEY || "";
-  const visionModel = env.CHAT_VISION_MODEL || "gpt-4o-mini";
+  const configuredVisionModel = (env.CHAT_VISION_MODEL || "").trim();
   const secondaryBase = (env.CHAT_SECONDARY_BASE_URL || "https://api.gapgpt.ir/v1").replace(/\/+$/, "");
   const secondaryKey = env.CHAT_SECONDARY_API_KEY || "";
-  const secondaryModel = env.CHAT_SECONDARY_MODEL || visionModel;
   if (!primaryKey || !primaryBase.startsWith("https://")) {
     return json({ error: { code: "VISION_GATEWAY_NOT_CONFIGURED", message: "سرویس تحلیل تصویر روی سرور تنظیم نشده است." } }, 503);
   }
 
   const [settings, pricing] = await Promise.all([
     env.DB.prepare("SELECT ai_billing_enabled, usd_to_toman, markup_bps FROM billing_settings WHERE id = 1").first<any>(),
-    env.DB.prepare("SELECT unit_price_usd FROM pricing_rules WHERE model = ? AND feature = 'vision' AND enabled = 1 AND billing_unit = 'request'").bind(visionModel).first<any>()
+    env.DB.prepare("SELECT model, unit_price_usd FROM pricing_rules WHERE feature = 'vision' AND enabled = 1 AND billing_unit = 'request' AND (? = '' OR model = ?) ORDER BY updated_at DESC LIMIT 1")
+      .bind(configuredVisionModel, configuredVisionModel).first<any>()
   ]);
+  const visionModel = typeof pricing?.model === "string" ? pricing.model : "";
+  const secondaryModel = env.CHAT_VISION_SECONDARY_MODEL || visionModel;
   const unitPriceUsd = Number(pricing?.unit_price_usd || 0);
   const fx = Number(settings?.usd_to_toman || 0);
   const markupBps = Number(settings?.markup_bps || 0);
