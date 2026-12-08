@@ -26,12 +26,12 @@ body{position:relative;isolation:isolate}
 .heroapp{position:relative;isolation:isolate;grid-template-columns:minmax(0,1.15fr) minmax(150px,.85fr);gap:clamp(10px,2vw,24px)}
 .heroapp>*{min-width:0}
 .heroapp .orb{position:relative;justify-self:center;align-self:center;width:clamp(150px,19vw,225px);max-width:100%;aspect-ratio:1;border-radius:50%;grid-row:auto;
- background:radial-gradient(circle at 34% 28%,#e0fff8 0 2%,#8df8e8 5%,#39c9d1 18%,#245b91 43%,#161d4d 68%,#090d24 83%);
- box-shadow:inset -22px -18px 38px #020617cc,inset 10px 8px 26px #d5fff477,0 0 34px #4de8d477,0 0 85px #6b7bff44;
+ background:radial-gradient(circle at 34% 28%,#f0fff9 0 2%,#c9ffea 5%,#65e8d2 18%,#269b7e 43%,#145447 68%,#071d1b 83%);
+ box-shadow:inset -22px -18px 38px #031b17cc,inset 10px 8px 26px #e0fff477,0 0 34px #65e8d288,0 0 85px #39c99b55;
  animation:emaSphereFloat 5s ease-in-out infinite;transform-style:preserve-3d}
-.heroapp .orb:before,.heroapp .orb:after{content:"";position:absolute;inset:-13%;border:1px solid #6be8d99a;border-radius:50%;pointer-events:none;transform-style:preserve-3d}
+.heroapp .orb:before,.heroapp .orb:after{content:"";position:absolute;inset:-13%;border:1px solid #65e8d2b8;border-radius:50%;pointer-events:none;transform-style:preserve-3d}
 .heroapp .orb:before{inset:-17% -8%;transform:rotateX(68deg) rotateZ(-24deg);box-shadow:0 0 16px #62e9d744;animation:emaRingOrbit 8s linear infinite}
-.heroapp .orb:after{inset:-22% -4%;transform:rotateY(67deg) rotateZ(22deg);border-color:#a58cff99;box-shadow:0 0 15px #987cff55;animation:emaRingOrbit 11s linear infinite reverse}
+.heroapp .orb:after{inset:-22% -4%;transform:rotateY(67deg) rotateZ(22deg);border-color:#9af5d5aa;box-shadow:0 0 15px #65e8d266;animation:emaRingOrbit 11s linear infinite reverse}
 @keyframes emaSphereFloat{0%,100%{translate:0 0}50%{translate:0 -9px}}
 @keyframes emaRingOrbit{from{rotate:0deg}to{rotate:360deg}}
 .heroapp .orb{z-index:0}
