@@ -2111,7 +2111,33 @@ Deno.serve(async (request: Request) => {
       const supportedTypes = ["chat", "image", "video", "music", "audio_stt", "audio_tts", "audio_sts", "embedding", "moderation"];
       if (!supportedTypes.includes(type)) return reply({ error: { code: "INVALID_GISOO_MODEL_TYPE", message: "دسته مدل معتبر نیست." } }, 400);
       try {
-        return reply(await fetchGisooCatalog(type));
+        const [catalog, rate, billingRows] = await Promise.all([
+          fetchGisooCatalog(type),
+          getLiveUsdToToman().catch(() => 0),
+          serviceFetch("ema_billing_settings?select=markup_bps,credits_per_toman&singleton=eq.true&limit=1"),
+        ]);
+        const billing = billingRows?.[0] || {};
+        const creditsPerToman = Number(billing.credits_per_toman || 0);
+        const markup = Math.max(0, Number(billing.markup_bps || 0));
+        const convertPricing = (pricing: any) => {
+          const result: Record<string, number> = {};
+          if (!(rate > 0) || !(creditsPerToman > 0)) return result;
+          for (const [key, value] of Object.entries(pricing || {})) {
+            const amount = Number(value);
+            if (Number.isFinite(amount) && amount > 0) {
+              result[key] = Math.max(1, Math.ceil(amount * rate * (1 + markup / 10000) * creditsPerToman));
+            }
+          }
+          return result;
+        };
+        return reply({
+          ...catalog,
+          billing_unit: "EMA_CREDITS",
+          data: (catalog?.data || []).map((item: any) => ({
+            ...item,
+            ema_pricing_credits: convertPricing(item?.pricing || {}),
+          })),
+        });
       } catch (error) {
         const detail = error instanceof Error ? error.message : "GISOO_CATALOG_FAILED";
         console.error("EMA Gisoo model catalogue failed", detail.slice(0, 220));
