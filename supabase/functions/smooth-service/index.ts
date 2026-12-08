@@ -1249,8 +1249,8 @@ Deno.serve(async (request: Request) => {
           const inputRate = nestedPrice(pricing.input_per_million || pricing.image_input_per_million);
           const estimateUsd = perImage > 0 ? perImage * count :
             perRequest > 0 ? perRequest :
-            outputRate > 0 ? (outputRate * 1200 * count / 1_000_000) +
-              (inputRate > 0 ? inputRate * 900 * inputImages.length / 1_000_000 : 0) : 0;
+            outputRate > 0 ? (outputRate * 8000 * count / 1_000_000) +
+              (inputRate > 0 ? inputRate * 1200 * inputImages.length / 1_000_000 : 0) : 0;
           if (!(estimateUsd > 0)) return reply({ error: { code: "GISOO_IMAGE_PRICE_MISSING", message: "قیمت مدل تصویر از گیسو دریافت نشد؛ برای جلوگیری از هزینه ناخواسته اجرا متوقف شد." } }, 503);
           access = await getGisooMediaAccess("gisoo_image", gisooModel, estimateUsd);
           const upstreamPayload: Record<string, unknown> = {
