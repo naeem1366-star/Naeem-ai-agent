@@ -20,7 +20,7 @@ data class BillingCatalog(val balanceCredits:Long,val creditsPerToman:Double,val
 data class BillingAdminOrder(val id:String,val userId:String,val amountToman:Long,val purpose:String,val reference:String,val createdAt:String)
 data class BillingLedgerEntry(val id:String,val entryType:String,val feature:String,val model:String,val amountCredits:Long,val balanceAfterCredits:Long?,val description:String,val createdAt:String)
 data class BillingSnapshot(val catalog:BillingCatalog,val orders:List<BillingOrder>,val ledger:List<BillingLedgerEntry>)
-data class BillingPaymentSettings(val instructions:String,val minTopupToman:Long,val maxTopupToman:Long)
+data class BillingPaymentSettings(val instructions:String,val minTopupToman:Long,val maxTopupToman:Long,val creditsPerToman:Double)
 data class BillingAdminDashboard(val summary:JSONObject,val users:List<JSONObject>,val orders:List<JSONObject>,val subscriptions:List<JSONObject>,val providerCosts:List<JSONObject>,val paymentStatus:List<JSONObject>,val recentAudit:List<JSONObject>,val providerAccounts:List<JSONObject>)
 
 class BillingClient(private val gatewayUrl:String) {
@@ -156,11 +156,12 @@ class BillingClient(private val gatewayUrl:String) {
     suspend fun adminPaymentSettings(token:String):BillingPaymentSettings {
         val json=call("/v1/billing/admin/payment-settings",token)
         val s=json.optJSONObject("settings") ?: JSONObject()
-        return BillingPaymentSettings(s.optString("instructions"),s.optLong("min_topup_toman",500000),s.optLong("max_topup_toman",50000000))
+        return BillingPaymentSettings(s.optString("instructions"),s.optLong("min_topup_toman",500000),s.optLong("max_topup_toman",50000000),s.optDouble("credits_per_toman",1.0))
     }
 
-    suspend fun savePaymentInstructions(token:String,instructions:String) {
-        call("/v1/billing/admin/payment-settings",token,"PATCH",JSONObject().put("instructions",instructions.trim()))
+    suspend fun savePaymentInstructions(token:String,instructions:String,creditsPerToman:Double) {
+        call("/v1/billing/admin/payment-settings",token,"PATCH",
+            JSONObject().put("instructions",instructions.trim()).put("creditsPerToman",creditsPerToman))
     }
 
     suspend fun grantUserCredits(token:String,userId:String,amountCredits:Long,reason:String) {
