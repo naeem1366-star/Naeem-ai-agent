@@ -156,6 +156,26 @@ class NetArzMediaGatewayClient(
         }
     }
 
+    suspend fun musicModelPricing(): List<NetArzMusicPrice> = withContext(Dispatchers.IO) {
+        http.newCall(request("/v1/gisoo/models?type=music").get().build()).execute().use { response ->
+            val body = response.body?.string().orEmpty()
+            if (!response.isSuccessful) throw IllegalStateException(errorMessage(response.code, body))
+            val data = JSONObject(body).optJSONArray("data") ?: return@withContext emptyList()
+            (0 until data.length()).mapNotNull { index ->
+                val item = data.optJSONObject(index) ?: return@mapNotNull null
+                val id = item.optString("id").takeIf(String::isNotBlank) ?: return@mapNotNull null
+                val pricing = item.optJSONObject("ema_pricing_credits") ?: JSONObject()
+                NetArzMusicPrice(
+                    id = "gisoo:" + id,
+                    perRequestCredits = pricing.optDouble("per_request", 0.0),
+                    perSecondCredits = pricing.optDouble("per_second", 0.0),
+                    perMinuteCredits = pricing.optDouble("per_minute", 0.0),
+                    pricingUnit = item.optString("pricing_unit"),
+                )
+            }
+        }
+    }
+
     suspend fun generateMusic(
         model: String,
         prompt: String,
