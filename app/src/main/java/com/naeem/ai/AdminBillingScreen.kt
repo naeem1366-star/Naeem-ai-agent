@@ -46,6 +46,7 @@ fun AdminBillingScreen(client: BillingClient, accessToken: String, isEnglish: Bo
     var previewLoading by remember { mutableStateOf(false) }
     var previewError by remember { mutableStateOf("") }
     var paymentInstructions by remember { mutableStateOf("") }
+    var creditsPerTomanText by remember { mutableStateOf("1") }
     var paymentSaving by remember { mutableStateOf(false) }
     var grantUserId by remember { mutableStateOf("") }
     var grantAmountText by remember { mutableStateOf("") }
@@ -63,7 +64,10 @@ fun AdminBillingScreen(client: BillingClient, accessToken: String, isEnglish: Bo
             error = ""
             try {
                 dashboard = client.adminDashboard(accessToken)
-                paymentInstructions = runCatching { client.adminPaymentSettings(accessToken).instructions }.getOrDefault(paymentInstructions)
+                runCatching { client.adminPaymentSettings(accessToken) }.getOrNull()?.let { settings ->
+                    paymentInstructions = settings.instructions
+                    creditsPerTomanText = settings.creditsPerToman.toString()
+                }
                 socialControl = runCatching { socialClient.adminControl(accessToken) }.getOrNull()
                 socialControl?.maintenanceMessage?.takeIf { it.isNotBlank() }?.let { socialMessage = it }
             }
@@ -124,20 +128,31 @@ fun AdminBillingScreen(client: BillingClient, accessToken: String, isEnglish: Bo
                         placeholder = { Text(if (isEnglish) "Bank: ...\nCard number: ...\nAccount holder: ...\nAfter transfer, upload the receipt in EMA." else "بانک: ...\nشماره کارت یا شبا: ...\nبه نام: ...\nپس از واریز، تصویر رسید را در همین صفحه ارسال کنید.") },
                         colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedBorderColor = accent, unfocusedBorderColor = muted, focusedLabelColor = accent, unfocusedLabelColor = muted)
                     )
+                    OutlinedTextField(
+                        value = creditsPerTomanText,
+                        onValueChange = { value -> creditsPerTomanText = value.filter { it.isDigit() || it == '.' }.take(16) },
+                        modifier = Modifier.fillMaxWidth(), singleLine = true,
+                        label = { Text(if (isEnglish) "EMA credits per toman" else "تعداد کردیت EMA به‌ازای هر تومان") },
+                        colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedBorderColor = accent, unfocusedBorderColor = muted)
+                    )
+                    Text(
+                        if (isEnglish) "This rate controls the credits granted after payment approval. Example: 0.5 means 500,000 credits for a 1,000,000 toman payment; 1.0 means 1,000,000 credits. Confirm the actual Gisoo credit conversion before changing it." else "این نرخ تعداد کردیت پس از تأیید پرداخت را تعیین می‌کند. مثال: نرخ ۰٫۵ یعنی پرداخت یک میلیون تومان، ۵۰۰ هزار کردیت می‌دهد؛ نرخ ۱ یعنی یک میلیون کردیت. قبل از تغییر، نرخ واقعی تبدیل شارژ در گیسو را بررسی کن.",
+                        color = Color(0xFFFFD18A), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.End
+                    )
                     Button(
                         onClick = {
                             scope.launch {
                                 paymentSaving = true
                                 error = ""
                                 try {
-                                    client.savePaymentInstructions(accessToken, paymentInstructions)
+                                    client.savePaymentInstructions(accessToken, paymentInstructions, creditsPerTomanText.toDouble())
                                     notice = if (isEnglish) "Payment instructions saved and published to the app." else "اطلاعات واریز ذخیره شد و در بخش پرداخت کاربران نمایش داده می‌شود."
                                 } catch (e: Exception) {
                                     error = e.message ?: "ذخیره اطلاعات واریز ناموفق بود."
                                 } finally { paymentSaving = false }
                             }
                         },
-                        enabled = !paymentSaving && paymentInstructions.trim().length >= 10,
+                        enabled = !paymentSaving && paymentInstructions.trim().length >= 10 && (creditsPerTomanText.toDoubleOrNull() ?: 0.0) > 0.0,
                         modifier = Modifier.fillMaxWidth()
                     ) { Text(if (paymentSaving) "…" else if (isEnglish) "Save payment details" else "ذخیره اطلاعات واریز") }
                     Text(if (isEnglish) "Keep this information current. EMA does not verify the bank transfer automatically; the owner checks the receipt and approves it manually." else "اطلاعات کارت را دقیق وارد کن. ایما واریز را خودکار تشخیص نمی‌دهد؛ شما رسید را با گردش حساب تطبیق می‌دهی و بعد دکمه تأیید را می‌زنی.", color = Color(0xFFFFD18A), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.End)
