@@ -73,3 +73,14 @@ jobs:
           files: app/build/outputs/apk/debug/${{ env.APK_NAME }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish public EMA-82 APK download
+        if: github.ref == 'refs/heads/release/ema-82-20261209'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ema-82-test
+          name: EMA-82 Android APK (Test Build)
+          prerelease: true
+          overwrite_files: true
+          files: app/build/outputs/apk/debug/${{ env.APK_NAME }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
