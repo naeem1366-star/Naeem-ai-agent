@@ -247,8 +247,6 @@ fun ProductLensDashboard(onClose: () -> Unit, gatewayUrl: String, accessToken: S
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    Switch(checked = paidAnalysisEnabled, onCheckedChange = { paidAnalysisEnabled = it }, enabled = !loading)
-                }
                     Button(onClick = { showCamera = true }, modifier = Modifier.weight(1f), enabled = !loading) {
                         Icon(Icons.Default.CameraAlt, null); Spacer(Modifier.width(5.dp)); Text("عکس گرفتن")
                     }
@@ -264,6 +262,9 @@ fun ProductLensDashboard(onClose: () -> Unit, gatewayUrl: String, accessToken: S
                         Text(if (paidAnalysisEnabled) "تحلیل پیشرفته · با کسر کردیت" else "تحلیل تصویر · رایگان ایما", color = if (paidAnalysisEnabled) Color(0xFFFFD28A) else Color(0xFF9BE7C4), fontWeight = FontWeight.SemiBold)
                         Text(if (paidAnalysisEnabled) "هزینه قبل از اجرا نمایش داده می‌شود." else "با محدودیت؛ بدون برداشت از کیف پول", color = Color(0xFF9EACBD), style = MaterialTheme.typography.labelSmall)
                     }
+                    Switch(checked = paidAnalysisEnabled, onCheckedChange = { paidAnalysisEnabled = it }, enabled = !loading)
+                }
+                
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
