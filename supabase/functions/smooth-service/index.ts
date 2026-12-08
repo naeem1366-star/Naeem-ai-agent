@@ -2997,7 +2997,7 @@ Deno.serve(async (request: Request) => {
               let usage: any = null;
               let usageStatus = "unavailable";
               try {
-                const usageResponse = await fetch(gisooBase + "/usage", {
+                const usageResponse = await fetch(gisooBase + "/usage?scope=key", {
                   headers: { Authorization: "Bearer " + gisooKey, Accept: "application/json" },
                   signal: AbortSignal.timeout(12000),
                 });
