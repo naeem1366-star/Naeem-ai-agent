@@ -1778,6 +1778,7 @@ Deno.serve(async (request: Request) => {
         });
         access.reservationId = null;
       } else {
+        throw new Error("CREDIT_RESERVATION_REQUIRED");
         const events = await serviceFetch("ema_usage_events?select=id", {
           method: "POST", headers: { Prefer: "return=representation" },
           body: JSON.stringify({
@@ -2731,7 +2732,7 @@ Deno.serve(async (request: Request) => {
           if (!reservationId) {
             return reply({ error: { code: "AI_RESERVATION_FAILED", message: "رزرو کردیت هوش مصنوعی انجام نشد." } }, 503);
           }
-        } else if (!hasActiveSubscription) {
+        } else {
           return reply({
             error: {
               code: reservation?.code || "INSUFFICIENT_AI_CREDIT",
@@ -3314,7 +3315,7 @@ Deno.serve(async (request: Request) => {
         }
         return reply({ ...data, ema_provider: { name: "Gisoo", model: requestedModel }, ema_billing: {
           provider_cost_usd: actualUsd, input_tokens: inputTokens, output_tokens: outputTokens,
-          charged_by_ema_wallet: !superAdmin, super_admin_bypass: superAdmin,
+          charged_by_ema_wallet: true, super_admin_bypass: false,
         } });
       } catch (error) {
         if (reservationId) await serviceFetch("rpc/ema_release_credits", {
