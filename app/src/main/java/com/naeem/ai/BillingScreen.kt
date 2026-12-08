@@ -253,7 +253,7 @@ fun BillingScreen(accessToken:String,gatewayUrl:String,isEnglish:Boolean,onClose
                     if (data.ledger.none { it.entryType == "ai_charge" }) {
                         Text(if(isEnglish) "No credit usage recorded yet." else "هنوز مصرفی از کیف پول ایما ثبت نشده است.",color=Color.LightGray)
                     }
-                    data.ledger.forEach { entry ->
+                    data.ledger.filter { it.entryType == "ai_charge" || it.entryType == "ai_refund" }.forEach { entry ->
                         val title = when(entry.feature) {
                             "gisoo_live" -> if(isEnglish) "Live conversation" else "گفت‌وگوی زنده"
                             "product_vision", "real_price_vision" -> if(isEnglish) "Product image analysis" else "تحلیل تصویر محصول"
