@@ -1202,7 +1202,7 @@ Deno.serve(async (request: Request) => {
           (background && background !== "transparent")) {
         return reply({ error: { code: "INVALID_IMAGE_REQUEST", message: "مدل، توضیح یا تنظیمات تصویر معتبر نیست." } }, 400);
       }
-      if (inputImages.length > 4 || inputImages.some((value) =>
+      if (inputImages.length > 4 || inputImages.reduce((total, value) => total + value.length, 0) > 5_500_000 || inputImages.some((value) =>
         value.length > 5_500_000 || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=\s]+$/i.test(value))) {
         return reply({ error: { code: "INVALID_IMAGE_REFERENCES", message: "حداکثر چهار تصویر مرجع با فرمت JPEG، PNG یا WebP و حجم مناسب مجاز است." } }, 400);
       }
@@ -1219,7 +1219,7 @@ Deno.serve(async (request: Request) => {
           const supportsReferences = caps.image_input === true || caps.input_image === true ||
             caps.reference_images === true || caps.supports_reference_images === true ||
             ["gemini-3.1-flash-image", "gemini-3-pro-image", "gemini-3.1-flash-lite-image"].includes(gisooModel);
-          const maxReferenceImages = Math.max(0, Math.min(4, Number(caps.max_reference_images || caps.max_images || 4)));
+          const maxReferenceImages = Math.max(0, Math.min(4, Number(caps.max_reference_images || caps.max_input_images || 4)));
           if (inputImages.length && (!supportsReferences || inputImages.length > maxReferenceImages)) {
             return reply({ error: { code: "IMAGE_REFERENCES_UNSUPPORTED", message: "این مدل از تعداد تصاویر مرجع انتخاب‌شده پشتیبانی نمی‌کند." } }, 400);
           }
