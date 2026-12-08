@@ -3761,9 +3761,9 @@ private fun ThinkingOrb(
         ),
         label = "ema-website-orb-breathe"
     )
-    val ice = Color(0xFFEFFFFF)
-    val cyan = Color(0xFF65D9EE)
-    val lavender = Color(0xFFB69AFF)
+    val ice = Color(0xFFF0FFF7)
+    val cyan = Color(0xFF55D6A5)
+    val lavender = Color(0xFF9AF0C4)
     val orbModifier = Modifier.size(diameter)
         .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
 
@@ -3772,16 +3772,16 @@ private fun ThinkingOrb(
         val radius = size.minDimension * 0.315f * breathe
         val halo = radius * 2.45f
 
-        // Website-matched atmospheric glow: violet, cyan and blue on EMA's deep-navy canvas.
+        // EMA green atmospheric glow, with a soft breathing intensity and rotating orbital rings.
         drawCircle(
             Brush.radialGradient(
-                listOf(Color(0x669C8BFF), Color(0x554FE8DF), Color(0x20589BFF), Color.Transparent),
+                listOf(Color(0x6655D6A5), Color(0x4476EADC), Color(0x2055B987), Color.Transparent),
                 c, halo
             ), halo, c
         )
         drawCircle(
             Brush.radialGradient(
-                listOf(Color(0x4478F5ED), Color(0x1F67B9FF), Color.Transparent),
+                listOf(Color(0x4476EADC), Color(0x1F55D69A), Color.Transparent),
                 c, radius * 2.05f
             ), radius * 2.05f, c
         )
@@ -3803,7 +3803,7 @@ private fun ThinkingOrb(
                 val y = c.y + px * sa + py * ca
                 if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
             }
-            val ringColor = when (orbit) { 0 -> cyan; 1 -> lavender; else -> Color(0xFF8DAAFF) }
+            val ringColor = when (orbit) { 0 -> cyan; 1 -> lavender; else -> Color(0xFFB5F5D0) }
             drawPath(path, ringColor.copy(alpha = 0.18f), style = Stroke(width = 6.dp.toPx()))
             drawPath(
                 path,
@@ -3820,17 +3820,17 @@ private fun ThinkingOrb(
             drawCircle(ringColor.copy(alpha = 0.28f), radius * 0.11f, Offset(c.x + px, c.y + py))
         }
 
-        // Luminous glass sphere, using the exact turquoise-to-indigo color direction of the site.
+        // Luminous glass sphere in EMA's existing green and mint color family.
         drawCircle(
             Brush.radialGradient(
                 colorStops = arrayOf(
                     0.00f to Color(0xFFFFFFFF),
-                    0.05f to Color(0xFFEDFFFF),
-                    0.13f to Color(0xFFA9FFF5),
-                    0.27f to Color(0xFF65D9EE),
-                    0.52f to Color(0xFF7069E8),
-                    0.76f to Color(0xFF28205F),
-                    1.00f to Color(0xFF090D20)
+                    0.05f to Color(0xFFE8FFF2),
+                    0.13f to Color(0xFFB8F7D1),
+                    0.27f to Color(0xFF65D99B),
+                    0.52f to Color(0xFF269B68),
+                    0.76f to Color(0xFF14543D),
+                    1.00f to Color(0xFF071B16)
                 ),
                 center = Offset(c.x - radius * 0.42f, c.y - radius * 0.48f),
                 radius = radius * 1.58f
@@ -3838,14 +3838,14 @@ private fun ThinkingOrb(
         )
         drawCircle(
             Brush.radialGradient(
-                listOf(Color(0x66FFFFFF), Color(0x2299F5EC), Color.Transparent),
+                listOf(Color(0x66FFFFFF), Color(0x2276EADC), Color.Transparent),
                 Offset(c.x - radius * 0.18f, c.y + radius * 0.18f),
                 radius * 1.12f
             ), radius * 0.96f, c
         )
         drawOval(
             Brush.linearGradient(
-                listOf(Color(0xCFFFFFFF), Color(0x66E8FFFF), Color(0x00E8FAFF)),
+                listOf(Color(0xCFFFFFFF), Color(0x66E7FFF0), Color(0x00D5FFE5)),
                 start = Offset(c.x - radius * 0.72f, c.y - radius * 0.82f),
                 end = Offset(c.x + radius * 0.10f, c.y - radius * 0.12f)
             ),
