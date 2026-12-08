@@ -1804,8 +1804,7 @@ Deno.serve(async (request: Request) => {
         });
       } else {
         throw new Error("CREDIT_RESERVATION_REQUIRED");
-    
-
+      }
     }
 
     async function getMediaCatalog (type: "chat" | "image" | "video" | "music" | "embedding" | "audio_stt" | "audio_tts" | "moderation") {
