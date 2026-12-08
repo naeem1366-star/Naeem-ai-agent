@@ -163,14 +163,6 @@ class BillingClient(private val gatewayUrl:String) {
         call("/v1/billing/admin/payment-settings",token,"PATCH",JSONObject().put("instructions",instructions.trim()))
     }
 
-    suspend fun adminOperations(token:String):JSONObject =
-        call("/v1/billing/admin/operations",token)
-
-    suspend fun recordProviderTopup(token:String,amountToman:Long,description:String) {
-        call("/v1/billing/admin/operations/provider-topups",token,"POST",
-            JSONObject().put("amountToman",amountToman).put("description",description.trim()))
-    }
-
     suspend fun grantUserCredits(token:String,userId:String,amountCredits:Long,reason:String) {
         call("/v1/billing/admin/operations/credit-grants",token,"POST",
             JSONObject().put("userId",userId).put("amountCredits",amountCredits).put("reason",reason.trim()))
