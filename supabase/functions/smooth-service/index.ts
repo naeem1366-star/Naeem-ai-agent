@@ -2989,6 +2989,53 @@ Deno.serve(async (request: Request) => {
         });
       }
 
+      if (request.method === "POST" && route === "/v1/billing/estimate-paid-chat") {
+        const body = await jsonBody(request);
+        const feature = String(body?.feature || "");
+        if (!new Set(["think_room", "future_gateway", "social_analytics"]).has(feature)) {
+          return reply({ error: { code: "PAID_FEATURE_NOT_ALLOWED", message: "این قابلیت در فهرست خدمات پولی ایما تعریف نشده است." } }, 403);
+        }
+        if (!Array.isArray(body?.messages) || body.messages.length < 1 || body.messages.length > 30) {
+          return reply({ error: { code: "INVALID_REQUEST", message: "متن درخواست برای برآورد معتبر نیست." } }, 400);
+        }
+        const providers = aiProviderConfigs();
+        const primary = providers.find((provider) => provider.name === "NetArz");
+        if (!primary?.key) return reply({ error: { code: "NETARZ_NOT_CONFIGURED", message: "موتور این قابلیت روی سرور تنظیم نشده است." } }, 503);
+        const model = String(Deno.env.get("CHAT_PRIMARY_MODEL") || body?.model || primary.model || "gpt-4o-mini").trim();
+        const [catalog, billingRows, walletRows, liveRate] = await Promise.all([
+          getMediaCatalog("chat"),
+          serviceFetch("ema_billing_settings?select=ai_billing_enabled,usd_to_toman,markup_bps,credits_per_toman&singleton=eq.true&limit=1"),
+          serviceFetch("ema_credit_wallets?select=balance_credits&user_id=eq." + userId + "&limit=1"),
+          getLiveUsdToToman().catch(() => 0),
+        ]);
+        const item = (catalog?.data || []).find((entry: any) => String(entry?.id || "") === model);
+        const pricing = item?.pricing || {};
+        const inputRate = Number(pricing.input_per_million || pricing.input_usd_per_million || 0);
+        const outputRate = Number(pricing.output_per_million || pricing.output_usd_per_million || 0);
+        if (!item || !(inputRate + outputRate > 0)) {
+          return reply({ error: { code: "AI_MODEL_PRICING_MISSING", message: "تعرفه مدل برای برآورد هزینه دریافت نشد؛ اجرا متوقف شد." } }, 503);
+        }
+        const billing = billingRows?.[0] || {};
+        const usdToToman = liveRate > 0 ? liveRate : Number(billing.usd_to_toman || 0);
+        const creditsPerToman = Number(billing.credits_per_toman || 0);
+        const markupBps = Math.max(0, Number(billing.markup_bps || 0));
+        if (billing.ai_billing_enabled !== true || !(usdToToman > 0) || !(creditsPerToman > 0)) {
+          return reply({ error: { code: "AI_BILLING_NOT_ENABLED", message: "تعرفه و نرخ تبدیل کردیت هنوز آماده نیست." } }, 503);
+        }
+        const maxTokens = Math.max(1, Math.min(1600, Number(body?.max_tokens) || 1200));
+        const estimatedInputTokens = Math.max(1, Math.ceil(JSON.stringify(body.messages).length / 3) + 64);
+        const estimateUsd = ((estimatedInputTokens * inputRate) + (maxTokens * outputRate)) / 1_000_000;
+        const estimateToman = Math.max(1, Math.ceil(estimateUsd * usdToToman * (1 + markupBps / 10000)));
+        const estimatedCredits = Math.max(1, Math.ceil(estimateToman * creditsPerToman));
+        const balanceCredits = Number(walletRows?.[0]?.balance_credits || 0);
+        return reply({
+          feature, model, estimatedCredits, balanceCredits,
+          canAfford: balanceCredits >= estimatedCredits,
+          maxTokens, estimatedInputTokens,
+          note: "برآورد اولیه است؛ هزینه نهایی بر اساس مصرف واقعی محاسبه می‌شود.",
+        });
+      }
+
       if (request.method === "GET" && route === "/v1/billing/ledger") {
         const [ledgerRows, usageRows] = await Promise.all([
           serviceFetch("ema_credit_ledger?select=id,entry_type,amount_credits,balance_after_credits,reference,description,metadata,created_at&user_id=eq." + userId + "&order=created_at.desc&limit=100"),
