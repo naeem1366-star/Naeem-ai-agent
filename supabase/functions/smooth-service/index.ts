@@ -655,8 +655,8 @@ Deno.serve(async (request: Request) => {
         return reply({ error: { code: "LIVE_MODEL_NOT_ALLOWED", message: "مدل انتخاب‌شده در فهرست مدل‌های Realtime گیسو نیست." } }, 400);
       }
       const superAdmin = await isSuperAdmin();
-      // Paid Gisoo remains fail-closed for ordinary users until a tariff and
-      // wallet reservation flow are configured. Super Admin is exempt.
+      // Paid Gisoo remains fail-closed for every account until a tariff and
+      // wallet reservation flow are configured.
       const livePricePerMinute = Number(Deno.env.get("EMA_LIVE_PRICE_PER_MINUTE_TOMAN") || 0);
       const liveWalletBillingReady = Deno.env.get("EMA_LIVE_WALLET_BILLING_READY") === "true";
       if (!Number.isFinite(livePricePerMinute) || livePricePerMinute <= 0 || !liveWalletBillingReady) {
@@ -692,8 +692,7 @@ Deno.serve(async (request: Request) => {
         return reply({ error: { code: "LIVE_MODEL_NOT_ALLOWED", message: "مدل انتخاب‌شده برای اتصال زنده مجاز نیست." } }, 400);
       }
       const superAdmin = await isSuperAdmin();
-      // Repeat the paid-route gate at the socket boundary; only server-verified
-      // Super Admin accounts bypass tariff/wallet checks.
+      // Repeat the paid-route gate at the socket boundary for every account.
       const livePricePerMinute = Number(Deno.env.get("EMA_LIVE_PRICE_PER_MINUTE_TOMAN") || 0);
       const liveWalletBillingReady = Deno.env.get("EMA_LIVE_WALLET_BILLING_READY") === "true";
       if (!Number.isFinite(livePricePerMinute) || livePricePerMinute <= 0 || !liveWalletBillingReady) {
@@ -864,7 +863,7 @@ Deno.serve(async (request: Request) => {
           }
         })();
       };
-      // Ordinary users are limited to five minutes; Super Admin is unlimited.
+      // Every account is limited to five minutes per live session.
       sessionTimer = setTimeout(() => closeBoth(1000, "EMA Live five-minute limit reached"), 300000);
 
       clientSocket.onmessage = (event) => {
