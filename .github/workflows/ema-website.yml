@@ -21,6 +21,22 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Validate EMA web scripts
+        run: |
+          node --check website/ema-modules.js
+          node --check website/ema-account.js
+          node <<'NODE'
+          const fs = require('node:fs');
+          const vm = require('node:vm');
+          const html = fs.readFileSync('website/app.html', 'utf8');
+          for (const asset of ['ema-modules.js', 'ema-account.js', 'ema-modules.css', 'ema-account.css']) {
+            if (!fs.existsSync('website/' + asset) || !html.includes(asset)) throw new Error('Missing web asset: ' + asset);
+          }
+          if (!html.includes('id="view-tool-workspace"')) throw new Error('Missing module workspace view');
+          const scripts = [...html.matchAll(/<script(?![^>]*\\bsrc=)[^>]*>([\\s\\S]*?)<\\/script>/gi)].map(x => x[1]).filter(x => x.trim());
+          scripts.forEach((source, i) => new vm.Script(source, { filename: 'app.html inline script ' + (i + 1) }));
+          console.log('EMA web JavaScript validation passed.');
+          NODE
       - uses: actions/configure-pages@v5
         with:
           enablement: true
