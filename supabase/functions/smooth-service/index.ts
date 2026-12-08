@@ -201,6 +201,94 @@ Deno.serve(async (request: Request) => {
       }, lastStatus >= 400 && lastStatus < 600 ? lastStatus : 502);
     }
 
+    // Account profile, explicit memory items and cross-device web workspace data.
+    if (route === "/v1/memory/profile" && request.method === "GET") {
+      const rows = await serviceFetch(`ema_profiles?select=user_id,email,phone,display_name,preferences,memory_sync_enabled&user_id=eq.${userId}&limit=1`);
+      const profile = rows?.[0] || null;
+      return reply({ profile: profile ? {
+        user_id: profile.user_id, email: profile.email, phone: profile.phone,
+        display_name: profile.display_name, preferences: profile.preferences || {},
+        memory_sync_enabled: profile.memory_sync_enabled !== false,
+      } : null });
+    }
+
+    if (route === "/v1/memory/profile" && request.method === "PATCH") {
+      const body = await jsonBody(request);
+      const current = await serviceFetch(`ema_profiles?select=preferences,display_name,phone,memory_sync_enabled&user_id=eq.${userId}&limit=1`);
+      const existing = current?.[0] || {};
+      const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
+      if (body?.preferences && typeof body.preferences === "object" && !Array.isArray(body.preferences)) {
+        const merged = { ...(existing.preferences || {}), ...body.preferences };
+        if (JSON.stringify(merged).length > 500_000) return reply({ error: { code: "PROFILE_TOO_LARGE", message: "اطلاعات فضای شخصی بیش از حد مجاز است." } }, 413);
+        patch.preferences = merged;
+      }
+      if (typeof body?.display_name === "string") patch.display_name = body.display_name.trim().slice(0, 100);
+      if (typeof body?.phone === "string") patch.phone = body.phone.trim().slice(0, 32);
+      if (typeof body?.memory_sync_enabled === "boolean") patch.memory_sync_enabled = body.memory_sync_enabled;
+      const rows = await serviceFetch(`ema_profiles?user_id=eq.${userId}&select=user_id,preferences,display_name,phone,memory_sync_enabled`, {
+        method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify(patch),
+      });
+      return reply({ profile: rows?.[0] || null });
+    }
+
+    if (route === "/v1/workspace/data" && request.method === "GET") {
+      const rows = await serviceFetch(`ema_profiles?select=preferences,memory_sync_enabled&user_id=eq.${userId}&limit=1`);
+      const profile = rows?.[0] || {};
+      return reply({ data: profile.preferences?.web_workspace || {}, syncEnabled: profile.memory_sync_enabled !== false });
+    }
+
+    if (route === "/v1/workspace/data" && request.method === "PUT") {
+      const body = await jsonBody(request);
+      if (!body?.data || typeof body.data !== "object" || Array.isArray(body.data)) {
+        return reply({ error: { code: "INVALID_WORKSPACE_DATA", message: "ساختار اطلاعات فضای کاری معتبر نیست." } }, 400);
+      }
+      if (JSON.stringify(body.data).length > 500_000) return reply({ error: { code: "WORKSPACE_TOO_LARGE", message: "حجم اطلاعات فضای کاری بیش از حد مجاز است." } }, 413);
+      const current = await serviceFetch(`ema_profiles?select=preferences,memory_sync_enabled&user_id=eq.${userId}&limit=1`);
+      const profile = current?.[0] || {};
+      if (profile.memory_sync_enabled === false) return reply({ error: { code: "SYNC_DISABLED", message: "همگام‌سازی فضای شخصی در تنظیمات حساب خاموش است." } }, 409);
+      const preferences = { ...(profile.preferences || {}), web_workspace: body.data };
+      const rows = await serviceFetch(`ema_profiles?user_id=eq.${userId}&select=user_id`, {
+        method: "PATCH", headers: { Prefer: "return=representation" },
+        body: JSON.stringify({ preferences, updated_at: new Date().toISOString() }),
+      });
+      return reply({ ok: true, saved: Array.isArray(rows) && rows.length > 0 });
+    }
+
+    if (route === "/v1/memory/items" && request.method === "GET") {
+      const rows = await serviceFetch(`ema_memory_items?select=id,memory_type,content,normalized_key,confidence,source,sensitivity,pinned,last_used_at,created_at,updated_at&user_id=eq.${userId}&order=pinned.desc,updated_at.desc&limit=200`);
+      return reply({ items: rows || [] });
+    }
+
+    if (route === "/v1/memory/items" && request.method === "POST") {
+      const body = await jsonBody(request);
+      const content = String(body?.content || "").trim();
+      const allowedTypes = ["preference", "fact", "project", "decision", "note", "correction"];
+      const allowedSources = ["user_explicit", "user_correction", "assistant_suggested", "imported"];
+      const memoryType = allowedTypes.includes(body?.memoryType) ? body.memoryType : "note";
+      const source = allowedSources.includes(body?.source) ? body.source : "user_explicit";
+      if (!content || content.length > 4000) return reply({ error: { code: "INVALID_MEMORY", message: "متن حافظه باید بین ۱ تا ۴۰۰۰ نویسه باشد." } }, 400);
+      const inserted = await serviceFetch("ema_memory_items?select=id,memory_type,content,confidence,source,sensitivity,pinned,created_at,updated_at", {
+        method: "POST", headers: { Prefer: "return=representation" },
+        body: JSON.stringify({
+          user_id: userId, content, memory_type: memoryType, source,
+          normalized_key: String(body?.normalizedKey || "").trim().slice(0, 180),
+          confidence: Math.min(1, Math.max(0, Number(body?.confidence ?? 0.8))),
+          sensitivity: body?.sensitivity === "sensitive" ? "sensitive" : "normal",
+          pinned: body?.pinned === true,
+        }),
+      });
+      return reply({ item: inserted?.[0] || null }, 201);
+    }
+
+    const memoryDeleteMatch = route.match(/^\/v1\/memory\/items\/([0-9a-f-]{36})$/i);
+    if (request.method === "DELETE" && memoryDeleteMatch) {
+      const deleted = await serviceFetch(`ema_memory_items?id=eq.${memoryDeleteMatch[1]}&user_id=eq.${userId}&select=id`, {
+        method: "DELETE", headers: { Prefer: "return=representation" },
+      });
+      if (!deleted?.length) return reply({ error: { code: "MEMORY_NOT_FOUND", message: "یادداشت پیدا نشد." } }, 404);
+      return reply({ ok: true, id: memoryDeleteMatch[1] });
+    }
+
     // Billing routes are served by this same function so Android can use one secure gateway URL.
     if (route.startsWith("/v1/billing/")) {
       if (request.method === "GET" && route === "/v1/billing/catalog") {
