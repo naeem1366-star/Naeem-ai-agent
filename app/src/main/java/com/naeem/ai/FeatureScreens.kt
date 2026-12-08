@@ -328,8 +328,9 @@ fun FeatureHub(
         entries.firstOrNull { it.title == entry.title || englishNames[it.title] == entry.title }?.title ?: entry.title
     fun groupFor(entry: Entry): String = when (originalTitle(entry)) {
         "باشگاه ورزش", "سلامت و تغذیه", "DNA من", "یادآور دارو", "Naeem Trail" -> "wellbeing"
-        "بازی‌ها", "سینما", "پادکست", "آلبوم تصاویر", "استودیو ایما", "ساخت ویدیو رایگان مبتدی",
-        "ساخت ویدیوی پیشرفته", "موسیقی", "ساخت موسیقی با هوش مصنوعی" -> "creative"
+        "بازی‌ها", "سینما", "پادکست", "موسیقی" -> "leisure"
+        "آلبوم تصاویر", "استودیو ایما", "ساخت ویدیو رایگان مبتدی",
+        "ساخت ویدیوی پیشرفته", "ساخت موسیقی با هوش مصنوعی" -> "creative"
         "نبض بازار", "دفتر مالی", "کیف پول و اشتراک", "تحلیل اینستاگرام" -> "business"
         "سفر و هم‌سفرها", "نوت‌بوک", "روایت هفته و ماه", "روزنگار من", "اخبار مهم" -> "daily"
         "اتاق فکر", "به آینده وارد شو", "حافظه هوشمند" -> "knowledge"
@@ -340,8 +341,9 @@ fun FeatureHub(
         val icon: androidx.compose.ui.graphics.vector.ImageVector, val accent: Color
     )
     val groups = listOf(
-        HubCategory("wellbeing", hubText("سلامت و خودشناسی", "Health & self-discovery"), hubText("بدن، ورزش، تغذیه و DNA", "Body, fitness, nutrition & DNA"), Icons.Default.Favorite, Color(0xFF61C79A)),
-        HubCategory("creative", hubText("سرگرمی و خلاقیت", "Entertainment & creativity"), hubText("ویدئو، موسیقی، بازی و سینما", "Video, music, games & cinema"), Icons.Default.AutoAwesome, Color(0xFFB18BFF)),
+        HubCategory("wellbeing", hubText("سلامت و خودشناسی", "Health & self-discovery"), hubText("بدن، ورزش، تغذیه و شناخت دیجیتال", "Body, fitness, nutrition & digital identity"), Icons.Default.Favorite, Color(0xFF61C79A)),
+        HubCategory("leisure", hubText("سرگرمی و اوقات فراغت", "Entertainment & leisure"), hubText("موسیقی، پادکست، سینما و بازی", "Music, podcasts, cinema and games"), Icons.Default.Theaters, Color(0xFFB18BFF)),
+        HubCategory("creative", hubText("خلق محتوا و خلاقیت", "Content creation & creativity"), hubText("ساخت تصویر، ویدئو و موسیقی", "Create images, videos and music"), Icons.Default.AutoAwesome, Color(0xFF9A8BE8)),
         HubCategory("ai", hubText("هوش مصنوعی و ابزارها", "AI & smart tools"), hubText("تحلیل تصویر و ابزارهای هوشمند", "Image analysis and smart tools"), Icons.Default.Psychology, Color(0xFF65A9F4)),
         HubCategory("business", hubText("کسب‌وکار و امور مالی", "Business & finance"), hubText("بازار، کیف پول و مدیریت مالی", "Markets, wallet and finance"), Icons.Default.AccountBalanceWallet, Color(0xFFE7BD70)),
         HubCategory("daily", hubText("زندگی روزمره", "Everyday life"), hubText("سفر، برنامه‌ریزی و روزنگار", "Travel, planning and journal"), Icons.Default.CalendarMonth, Color(0xFF62C6D0)),
