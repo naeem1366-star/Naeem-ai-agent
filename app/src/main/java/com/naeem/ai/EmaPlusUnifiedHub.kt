@@ -1,6 +1,8 @@
 package com.naeem.ai
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -9,6 +11,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -16,6 +21,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import android.content.Context
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 
 private data class EmaPlusTool(val id:String,val fa:String,val en:String,val hintFa:String,val hintEn:String,val paid:Boolean=false)
 
@@ -156,6 +165,17 @@ fun EmaPlusUnifiedHub(isEnglish:Boolean,onClose:()->Unit,onWallet:()->Unit,acces
         "news" to "امکانات برنامه‌ریزی‌شده: گردآوری خبر از منابع معتبر، حذف تکراری‌ها، دسته‌بندی و خلاصه همراه منبع و زمان انتشار؛ دریافت زنده خبر هنوز فعال نشده است.",
         "pccontrol" to "امکانات: اتصال به برنامه Desktop Bridge روی رایانه، مشاهده وضعیت اتصال و ارسال فرمان‌های مجاز از گوشی."
     ) }
+    val context = LocalContext.current
+    val orderPreferences = remember(context) { context.getSharedPreferences("ema_hub_preferences", Context.MODE_PRIVATE) }
+    var domainOrder by remember {
+        mutableStateOf(orderPreferences.getString("domain_order", "").orEmpty().split(",").filter { id -> id.isNotBlank() && domains.any { it.id == id } })
+    }
+    val orderedDomains = remember(domains, domainOrder) {
+        domainOrder.mapNotNull { id -> domains.firstOrNull { it.id == id } } + domains.filterNot { domain -> domainOrder.contains(domain.id) }
+    }
+    val domainListState = rememberLazyListState()
+    var draggingDomainId by remember { mutableStateOf<String?>(null) }
+    var dragOffsetY by remember { mutableStateOf(0f) }
     var query by remember { mutableStateOf("") }
     var selectedDomainId by remember { mutableStateOf<String?>(null) }
     var paidAccess by remember { mutableStateOf(false) }
