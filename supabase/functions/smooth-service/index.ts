@@ -2354,9 +2354,9 @@ Deno.serve(async (request: Request) => {
           if (!(estimateUsd > 0)) return reply({ error: { code: "GISOO_MUSIC_PRICE_MISSING", message: "قیمت مدل موسیقی از گیسو دریافت نشد؛ اجرا متوقف شد." } }, 503);
           access = await getGisooMediaAccess("gisoo_music", gisooModel, estimateUsd);
           const payload: Record<string, unknown> = { model: gisooModel, prompt };
-          if (body?.seconds != null) payload.seconds = body.seconds;
-          if (body?.temperature != null) payload.temperature = body.temperature;
-          if (body?.seed != null) payload.seed = body.seed;
+          if (body?.seconds != null) payload.seconds = seconds;
+          if (!isElevenModel && body?.temperature != null) payload.temperature = Math.min(1, Math.max(0, Number(body.temperature)));
+          if (!isElevenModel && body?.seed != null) payload.seed = Number(body.seed);
           const upstream = await fetch(gisooBase + "/audio/music", {
             method: "POST",
             headers: { Authorization: "Bearer " + gisooKey, "Content-Type": "application/json", Accept: "application/json" },
