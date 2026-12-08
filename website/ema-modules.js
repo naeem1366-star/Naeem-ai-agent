@@ -1,0 +1,174 @@
+(() => {
+"use strict";
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const defs={
+thinkroom:["اتاق فکر","ایده‌پردازی چندجانبه، نقد فرض‌ها و تبدیل ایده به برنامه اجرایی","ایده یا مسئله","بررسی از منظر فرصت، ریسک، کاربر، اجرا و هزینه"],
+appbuilder:["ساخت اپلیکیشن","طراحی نیازمندی، نقشه صفحات، مدل داده و معماری اولیه اپلیکیشن","شرح اپلیکیشن و کاربران هدف","سند محصول و فنی؛ نه انتشار خودکار اپ"],
+semantic:["جست‌وجوی معنایی","تحلیل مفهومی پرسش و استخراج مفاهیم مرتبط؛ بدون ادعای اتصال به ایندکس اختصاصی","عبارت یا پرسش معنایی","پاسخ مفهومی و مفاهیم مرتبط"],
+safety:["بررسی ایمنی محتوا","بررسی ریسک، حریم خصوصی، فریب، امنیت و پیشنهاد اصلاح","متن مورد بررسی","گزارش ریسک"],
+markets:["نبض بازار","تحلیل دارایی و سناریوها؛ فید قیمت زنده مستقل هنوز متصل نیست","نماد دارایی و داده‌های بازار در اختیار تو","تحلیل و ریسک؛ بدون قیمت‌سازی"],
+instagram:["تحلیل اینستاگرام","تحلیل دستی آمار پیج؛ اتصال رسمی Meta هنوز برقرار نیست","نام حساب و آمار پیج","نرخ تعامل و پیشنهاد رشد"],
+dna:["DNA من","ثبت علایق، مهارت‌ها و هدف‌ها با کنترل خود کاربر","علایق، مهارت‌ها، هدف‌ها و ترجیحات","پروفایل شخصی"],
+planner:["نوت‌بوک و برنامه‌ریز","ثبت کار، موعد و اولویت؛ اعلان مرورگر با اجازه کاربر","عنوان کار، تاریخ و ساعت و اولویت","فهرست کارها"],
+future:["آزمایشگاه آینده","۱۲ تمرین فکری برای نقد، خلاقیت و تصمیم‌گیری","تمرین و مسئله","خروجی تمرین"],
+productlens:["Real Price؛ لنز محصول","شناسایی محصول از تصویر با درگاه امن بینایی","عکس واضح محصول","مشخصات شناسایی‌شده؛ مقایسه فروشگاه‌ها نیازمند اتصال جداگانه"],
+pccontrol:["اتصال به کامپیوتر","آماده‌سازی تنظیم Desktop Bridge؛ اجرای فرمان از وب هنوز فعال نیست","آدرس Bridge و نام رایانه","تنظیمات اتصال"],
+podcast:["پادکست","ذخیره فید RSS و بازکردن آن؛ پخش داخلی به CORS وابسته است","نام پادکست و نشانی RSS","فهرست پادکست‌ها"],
+professionalvideo:["ساخت ویدیوی پیشرفته","ساخت پرامپت و مشخصات ویدئو؛ موتور تولید هنوز به وب وصل نشده است","شرح صحنه، سبک، نسبت تصویر و مدت","پرامپت تولید"],
+freevideo:["ساخت ویدیوی رایگان مبتدی","آماده‌سازی پرامپت ویدیوی ساده؛ موتور تولید هنوز به وب وصل نشده است","شرح ویدئو و نسبت تصویر","پرامپت تولید"],
+video:["استودیو ایما؛ تدوین ویدئو","انتخاب و پیش‌نمایش کلیپ‌ها؛ ترکیب و خروجی MP4 چندکلیپی هنوز فعال نیست","فایل‌های ویدئویی","پیش‌نمایش کلیپ‌ها"],
+musiccreation:["ساخت موسیقی با هوش مصنوعی","تبدیل شرح موسیقی به پرامپت حرفه‌ای؛ موتور تولید هنوز متصل نیست","سبک، حس، سازها و تمپو","پرامپت موسیقی"],
+live:["مکالمه زنده","دیکته پیام با میکروفون و ارسال به گفت‌وگو؛ تماس زنده دوطرفه هنوز فعال نیست","متن یا گفتار برای ارسال","گفت‌وگو"],
+stt:["تبدیل گفتار به متن","تشخیص گفتار در مرورگرهای پشتیبانی‌شده","صدای گفتاری","متن پیاده‌سازی‌شده"],
+tts:["تبدیل متن به گفتار","خواندن متن با صدای مرورگر","متن برای خواندن","پخش گفتار"],
+voicechanger:["تغییر و پردازش صدا","اتصال موتور تغییر صدا هنوز در وب فعال نشده است","نوع تغییر صدا","وضعیت سرویس"],
+medication:["یادآور دارو","ثبت برنامه مصرف؛ اعلان وب به اجازه مرورگر و فعال بودن آن وابسته است","نام دارو، مقدار و ساعت مصرف","برنامه یادآوری"],
+sport:["باشگاه ورزش","ثبت تمرین و سابقه فعالیت","نوع فعالیت، مدت، مسافت و شرح","گزارش تمرین"],
+travel:["سفر و هم‌سفرها","ثبت مقصد، تاریخ، همراهان و بودجه و ساخت برنامه اولیه","مقصد، تاریخ، همراهان و بودجه","برنامه سفر"],
+trail:["Naeem Trail؛ طبیعت‌گردی","ثبت مسیر و نقاط توقف؛ GPS پس‌زمینه و نقشه آفلاین وب هنوز فعال نیست","مبدأ، مقصد و نقاط توقف","برنامه مسیر"],
+journal:["روزنگار من","ثبت رویداد و یادداشت روزانه به ترتیب زمان","عنوان و شرح اتفاق","روزنگار"],
+emasocial:["شبکه اجتماعی EMA","ساخت پروفایل همکاری؛ تطبیق واقعی نیازمند پایگاه کاربران و رضایت دوطرفه است","مهارت‌ها، علایق و هدف ارتباط","پروفایل همکاری"],
+wrapped:["روایت هفته و ماه","گزارش از داده‌های ثبت‌شده؛ داده‌های ناموجود حدس زده نمی‌شوند","بازه گزارش","خلاصه عملکرد"],
+news:["اخبار مهم","خلاصه‌سازی موضوع و متن خبر؛ فید زنده مستقل هنوز متصل نیست","موضوع، بازه زمانی و متن/لینک خبر","خلاصه و تحلیل"]
+};
+const ai=new Set(["thinkroom","appbuilder","semantic","safety","markets","instagram","future","news","travel","sport","journal","emasocial","wrapped","musiccreation","professionalvideo","freevideo"]);
+const prompts={
+thinkroom:"ایده را از منظر فرصت، ریسک، کاربر، اجرا، هزینه و دیدگاه مخالف بررسی کن. فرض‌ها را جدا کن و در پایان تصمیم پیشنهادی، جایگزین و برنامه ۵ مرحله‌ای بده.",
+appbuilder:"سند محصول و فنی کامل آماده کن: مسئله، کاربران، سناریوها، نقشه صفحات، جزئیات صفحات، مدل داده، API، امنیت، MVP، تست‌ها و انتشار. ادعای ساخت یا انتشار واقعی نکن.",
+semantic:"پرسش را مفهومی تحلیل کن و مفاهیم مرتبط را استخراج کن. اگر پایگاه داده یا منبع بیرونی متصل نیست، صریح اعلام کن.",
+safety:"متن را از نظر حریم خصوصی، فریب، کلاهبرداری، خشونت، خودآسیبی، نفرت‌پراکنی و ریسک قانونی بررسی کن. شدت، دلیل و اصلاح پیشنهادی را جدا بنویس.",
+markets:"تحلیل ریسک و سناریو ارائه کن. اگر قیمت یا منبع زنده در ورودی نیست، عدد و تغییرات را حدس نزن. توصیه قطعی خرید و فروش نده.",
+instagram:"از اعداد ورودی نرخ تعامل تقریبی را محاسبه کن؛ محدودیت داده را توضیح بده و پیشنهاد رشد بده. ادعای اتصال به Meta نکن.",
+future:"تمرین فکری را اجرا کن: فرضیه‌ها، پرسش‌های کلیدی، سناریوها، خطاهای شناختی، ریسک و اقدام کوچک.",
+news:"اگر منبع یا متن ارائه شده، آن را خلاصه و اعتبارسنجی کن. اگر داده زنده در دسترس نیست، خبر یا منبع نساز.",
+travel:"برنامه اولیه روزبه‌روز، چک‌لیست و دسته‌های هزینه را بساز. قیمت، ساعت باز بودن یا رزرو را حدس نزن.",
+sport:"تمرین را مرتب کن و حجم تمرین و نکات عمومی را توضیح بده. کالری یا داده پزشکی را بدون داده کافی قطعی نگو.",
+journal:"یادداشت را بدون افزودن واقعیت یا احساس نگفته، مرتب و خوانا کن.",
+emasocial:"از روی پروفایل، حوزه‌های مکمل همکاری، پرسش شروع گفتگو و نشانه‌های سازگاری پیشنهاد بده. افراد واقعی یا تطبیق کاربران را جعل نکن.",
+wrapped:"فقط داده‌های ارائه‌شده را جمع‌بندی کن؛ موارد خالی را خالی اعلام کن و فعالیت حدس نزن.",
+musiccreation:"شرح را به پرامپت حرفه‌ای موسیقی تبدیل کن: سبک، تمپو، سازها، ساختار، حس و کیفیت میکس.",
+professionalvideo:"شرح را به پرامپت ویدیویی تبدیل کن: سوژه، حرکت، قاب، لنز، نور، محیط، تداوم، زمان‌بندی و صدا. فایل تولیدشده ادعا نکن.",
+freevideo:"شرح را به پرامپت ویدیویی ساده تبدیل کن؛ فایل تولیدشده ادعا نکن."
+};
+let active="",data={},loaded=false,recognition=null;
+const localKey="ema_web_workspace_backup";
+async function load(){if(loaded)return;try{const r=await emaRequest("/v1/workspace/data");data=r.data||{};window.emaWorkspaceSync=r.syncEnabled===false?"همگام‌سازی خاموش است":"از حساب EMA بارگیری شد";}catch(e){try{data=JSON.parse(localStorage.getItem(localKey)||"{}")}catch{data={}}window.emaWorkspaceSync="ذخیره محلی؛ همگام‌سازی ناموفق: "+e.message}loaded=true;}
+async function sync(){try{await emaRequest("/v1/workspace/data",{method:"PUT",body:JSON.stringify({data})});window.emaWorkspaceSync="همگام‌سازی ابری انجام شد";return true}catch(e){try{localStorage.setItem(localKey,JSON.stringify(data))}catch{}window.emaWorkspaceSync="فقط پشتیبان محلی؛ خطای همگام‌سازی: "+e.message;return false}}
+function records(id){return Array.isArray(data[id])?data[id]:[]}
+function val(id){return $(id)?.value?.trim()||""}
+function input(label,id,placeholder,type){return '<label class="ema-field"><span>'+esc(label)+'</span><input id="'+id+'" type="'+(type||"text")+'" placeholder="'+esc(placeholder||"")+'"></label>'}
+function area(label,id,placeholder){return '<label class="ema-field"><span>'+esc(label)+'</span><textarea id="'+id+'" rows="5" placeholder="'+esc(placeholder||"")+'"></textarea></label>'}
+function select(label,id,opts){return '<label class="ema-field"><span>'+esc(label)+'</span><select id="'+id+'">'+opts.map(x=>'<option value="'+esc(x[0])+'">'+esc(x[1])+'</option>').join("")+'</select></label>'}
+function form(id){
+switch(id){
+case "thinkroom":case "semantic":case "safety":return area("ورودی","emaInput","ایده، پرسش یا متن را با جزئیات بنویس…");
+case "appbuilder":return area("ایده اپلیکیشن","emaInput","چه مشکلی را برای چه کسانی حل می‌کند؟") + select("پلتفرم","emaPlatform",[["android","اندروید"],["web","وب"],["both","اندروید و وب"]])+area("امکانات ضروری","emaFeatures","هر امکان در یک خط…");
+case "markets":return input("نماد دارایی","emaAsset","BTC، ETH، طلا…")+area("داده قیمت و بازار","emaInput","قیمت و تغییرات در صورت دسترسی…")+select("افق","emaHorizon",[["day","کوتاه‌مدت"],["week","میان‌مدت"],["long","بلندمدت"]]);
+case "instagram":return input("نام حساب","emaAccount","@username")+input("دنبال‌کننده","emaFollowers","عدد","number")+input("بازدید میانگین","emaViews","عدد","number")+input("لایک میانگین","emaLikes","عدد","number")+input("کامنت میانگین","emaComments","عدد","number")+input("بازه","emaPeriod","مثلاً ۳۰ روز");
+case "dna":return area("علایق","emaInterests","علایق مهم…")+area("مهارت‌ها","emaSkills","مهارت‌ها…")+area("هدف‌ها","emaGoals","هدف‌ها…")+area("ترجیحات","emaPrefs","ترجیحات ارتباط و همکاری…");
+case "planner":return input("عنوان کار","emaTitle","عنوان")+input("موعد","emaDue","","datetime-local")+select("اولویت","emaPriority",[["low","کم"],["normal","معمولی"],["high","زیاد"]])+area("توضیحات","emaNotes","جزئیات…");
+case "future":return select("تمرین","emaExperiment",[["premortem","پیش‌مرگ پروژه"],["inversion","تفکر معکوس"],["first-principles","اصول اولیه"],["second-order","پیامدهای مرتبه دوم"],["scenario","سناریونویسی"],["red-team","تیم قرمز"],["opportunity","کشف فرصت"],["decision","تصمیم‌گیری"],["creative","ترکیب خلاقانه"],["assumption","آزمون فرضیه"],["risk","نقشه ریسک"],["vision","چشم‌انداز ده‌ساله"]])+area("مسئله","emaInput","موضوع را شرح بده…");
+case "productlens":return '<label class="ema-field"><span>تصویر محصول</span><input id="emaProductImage" type="file" accept="image/*"></label><div id="emaProductPreview" class="ema-preview"></div>';
+case "pccontrol":return input("نشانی Desktop Bridge","emaBridgeUrl","http://192.168.1.x:PORT")+input("نام رایانه","emaPcName","کامپیوتر شخصی");
+case "podcast":return input("نام پادکست","emaTitle","نام")+input("RSS","emaRss","https://example.com/feed.xml","url");
+case "professionalvideo":case "freevideo":return area("شرح ویدئو","emaInput","صحنه، حرکت دوربین، نور و سوژه…")+select("نسبت تصویر","emaRatio",[["9:16","عمودی 9:16"],["16:9","افقی 16:9"],["1:1","مربع"]])+select("مدت","emaDuration",[["5","۵ ثانیه"],["8","۸ ثانیه"],["10","۱۰ ثانیه"]]);
+case "video":return '<label class="ema-field"><span>فایل‌های ویدئویی</span><input id="emaVideoFiles" type="file" accept="video/*" multiple></label><div id="emaVideoList" class="ema-preview"></div>';
+case "musiccreation":return area("شرح موسیقی","emaInput","سبک، حس، ساز، تمپو و کاربرد…")+select("حال‌وهوا","emaMood",[["cinematic","سینمایی"],["calm","آرام"],["energetic","انرژی‌بخش"],["ambient","امبینت"],["pop","پاپ"]]);
+case "live":return area("پیام برای دستیار","emaInput","متن را وارد یا دیکته کن…");
+case "stt":return '<button class="btn" type="button" onclick="emaStartSpeech()">شروع تشخیص گفتار</button><button class="btn secondary" type="button" onclick="emaStopSpeech()">توقف</button>'+area("متن تشخیص داده‌شده","emaInput","متن…");
+case "tts":return area("متن برای خواندن","emaInput","متن فارسی یا انگلیسی…");
+case "voicechanger":return input("نوع تغییر صدا","emaVoiceStyle","مثلاً گویندگی");
+case "medication":return input("نام دارو","emaTitle","نام دارو")+input("مقدار یا دوز","emaDose","طبق نسخه")+input("ساعت","emaTime","08:00","time")+input("تاریخ شروع","emaStartDate","","date")+input("تاریخ پایان","emaEndDate","","date")+area("یادداشت","emaNotes","توضیحات");
+case "sport":return select("فعالیت","emaActivity",[["gym","باشگاه"],["walking","پیاده‌روی"],["running","دویدن"],["cycling","دوچرخه‌سواری"],["swimming","شنا"],["other","سایر"]])+input("مدت (دقیقه)","emaDuration","45","number")+input("مسافت (کیلومتر)","emaDistance","اختیاری","number")+area("شرح تمرین","emaNotes","ست‌ها، تکرارها و توضیحات…");
+case "travel":return input("مقصد","emaDestination","شهر یا کشور")+input("تاریخ رفت","emaStartDate","","date")+input("تاریخ برگشت","emaEndDate","","date")+input("همراهان","emaCompanions","تعداد","number")+input("بودجه (تومان)","emaBudget","اختیاری","number")+area("جزئیات","emaNotes","علایق و خواسته‌ها…");
+case "trail":return input("نام مسیر","emaTitle","مقصد")+input("مبدأ","emaOrigin","نقطه شروع")+input("مقصد","emaDestination","نقطه پایان")+area("نقاط توقف و نکات ایمنی","emaNotes","نقاط توقف، آب، سختی مسیر…")+'<button class="btn secondary" type="button" onclick="emaGetLocation()">دریافت موقعیت فعلی</button><div id="emaLocationResult" class="hint"></div>';
+case "journal":return input("عنوان","emaTitle","عنوان اتفاق")+area("شرح","emaInput","امروز چه اتفاقی افتاد؟")+select("حال و هوا","emaMood",[["great","عالی"],["good","خوب"],["neutral","معمولی"],["hard","سخت"],["sad","غمگین"]]);
+case "emasocial":return input("نام نمایشی","emaName","نام")+area("مهارت‌ها","emaSkills","مهارت‌ها…")+area("علایق","emaInterests","علایق…")+area("هدف ارتباط","emaGoals","دوستی، یادگیری، همکاری…")+select("آمادگی","emaAvailability",[["open","آماده همکاری"],["learn","یادگیری و شبکه‌سازی"],["later","فعلاً فقط پروفایل"]]);
+case "wrapped":return select("بازه","emaPeriod",[["week","هفت روز اخیر"],["month","ماه جاری"]])+area("یادداشت","emaNotes","توضیحات تکمیلی…");
+case "news":return input("موضوع","emaTopic","مثلاً فناوری")+select("بازه زمانی","emaPeriod",[["today","امروز"],["week","هفته اخیر"],["month","ماه اخیر"]])+area("متن یا لینک منبع","emaInput","در صورت وجود…");
+default:return area("ورودی","emaInput","اطلاعات موردنیاز…");
+}}
+function render(){
+const root=$("emaToolContent");if(!root)return;
+const d=defs[active]||[active,"ابزار EMA","ورودی","نتیجه"];
+let html='<div class="ema-tool-head"><div><div class="tag">EMA · PERSONAL WORKSPACE</div><h2>'+esc(d[0])+'</h2><p>'+esc(d[1])+'</p></div><span class="ema-sync" id="emaSyncStatus">'+esc(window.emaWorkspaceSync||"")+'</span></div>';
+html+='<div class="ema-tool-layout"><section class="card ema-tool-form"><div class="ema-section-title">اطلاعات و ورودی</div>'+form(active)+'<div class="ema-form-actions"><button class="btn" type="button" onclick="emaRunTool()">'+esc(buttonLabel(active))+'</button><button class="btn secondary" type="button" onclick="emaSaveTool()">ذخیره</button></div><p class="hint ema-platform-note">'+esc(note(active))+'</p></section><section class="card ema-tool-result"><div class="ema-section-title">'+esc(d[3])+'</div><div id="emaToolResult" class="ema-result-body"><div class="ema-empty">برای شروع اطلاعات را وارد کن.</div></div></section></div>';
+html+='<section class="card ema-tool-history"><div class="ema-section-title">سوابق ذخیره‌شده</div><div id="emaToolRecords">'+list(active)+'</div></section>';
+root.innerHTML=html;
+if(active==="productlens")$("emaProductImage").addEventListener("change",previewProduct);
+if(active==="video")$("emaVideoFiles").addEventListener("change",previewVideos);
+}
+function buttonLabel(id){return ({productlens:"شناسایی محصول",podcast:"ذخیره فید",planner:"ثبت برنامه",medication:"ثبت یادآور",sport:"ثبت تمرین",travel:"ساخت برنامه سفر",trail:"ذخیره مسیر",journal:"ثبت روزنگار",dna:"ذخیره پروفایل",emasocial:"ذخیره پروفایل",wrapped:"ساخت گزارش",pccontrol:"ذخیره تنظیم اتصال",stt:"شروع تشخیص گفتار",tts:"پخش متن",live:"ارسال به چت",video:"بررسی کلیپ‌ها"})[id]||"اجرای ابزار"}
+function note(id){if(["professionalvideo","freevideo","musiccreation","voicechanger","live","pccontrol","video"].includes(id))return "محدودیت انتقال: این بخش به سرویس یا قابلیت بومی متکی است. تا اتصال معادل وب، فقط کارکردهای مشخص‌شده در این صفحه فعال‌اند.";if(["markets","news","semantic","instagram"].includes(id))return "شفافیت داده: فید زنده یا اتصال رسمی خارجی در این ماژول فعال نیست؛ خروجی مدل جایگزین داده زنده نیست.";return "اطلاعات در فضای شخصی حساب EMA ذخیره می‌شود؛ وضعیت همگام‌سازی بالای صفحه نمایش داده می‌شود."}
+function list(id){const a=records(id);if(!a.length)return '<div class="ema-empty">هنوز موردی ثبت نشده است.</div>';return '<div class="ema-records">'+a.map(r=>'<article class="ema-record"><div><b>'+esc(r.title||r.name||r.text||r.destination||"ثبت جدید")+'</b><small>'+esc(r.detail||r.description||r.due||r.createdAt||"")+'</small><small>'+new Date(r.createdAt||Date.now()).toLocaleString("fa-IR")+'</small></div><button class="btn secondary small" onclick="emaDeleteRecord(\''+id+'\',\''+r.id+'\')">حذف</button></article>').join("")+'</div>'}
+async function add(id,obj){data[id]=[{id:crypto.randomUUID(),createdAt:new Date().toISOString(),...obj},...records(id)].slice(0,500);const ok=await sync();render();if(typeof toast==="function")toast(ok?"در فضای شخصی EMA ذخیره شد.":"پشتیبان محلی ذخیره شد؛ همگام‌سازی ابری ناموفق بود.")}
+async function del(id,rid){data[id]=records(id).filter(x=>x.id!==rid);await sync();render()}
+async function ask(prompt){const d=await emaRequest("/v1/chat/completions",{method:"POST",body:JSON.stringify({provider:"auto",messages:[{role:"system",content:"تو دستیار تخصصی EMA هستی. فارسی دقیق و ساختاریافته پاسخ بده. واقعیت و فرض را جدا کن. هیچ اقدام یا داده زنده‌ای را که انجام نشده ادعا نکن."},{role:"user",content:prompt}],temperature:.35,max_tokens:1600})});return d.choices?.[0]?.message?.content||"پاسخی دریافت نشد."}
+async function result(text){const box=$("emaToolResult");box.textContent=text;const b=document.createElement("button");b.className="btn secondary small";b.textContent="کپی نتیجه";b.onclick=()=>navigator.clipboard?.writeText(text).then(()=>toast("کپی شد."));box.appendChild(document.createElement("br"));box.appendChild(b)}
+function buildPrompt(id){
+const v=k=>val(k);
+const map={
+thinkroom:v("emaInput"),
+appbuilder:"ایده: "+v("emaInput")+"\nپلتفرم: "+v("emaPlatform")+"\nامکانات: "+v("emaFeatures"),
+semantic:v("emaInput"),safety:v("emaInput"),
+markets:"دارایی: "+v("emaAsset")+"\nداده: "+v("emaInput")+"\nافق: "+v("emaHorizon"),
+instagram:"حساب: "+v("emaAccount")+"\nفالوئر: "+v("emaFollowers")+"\nبازدید: "+v("emaViews")+"\nلایک: "+v("emaLikes")+"\nکامنت: "+v("emaComments")+"\nبازه: "+v("emaPeriod"),
+future:"تمرین: "+v("emaExperiment")+"\nموضوع: "+v("emaInput"),
+news:"موضوع: "+v("emaTopic")+"\nبازه: "+v("emaPeriod")+"\nمنبع: "+v("emaInput"),
+musiccreation:"شرح: "+v("emaInput")+"\nحال‌وهوا: "+v("emaMood"),
+professionalvideo:"شرح: "+v("emaInput")+"\nنسبت: "+v("emaRatio")+"\nمدت: "+v("emaDuration"),
+freevideo:"شرح: "+v("emaInput")+"\nنسبت: "+v("emaRatio"),
+travel:"مقصد: "+v("emaDestination")+"\nرفت: "+v("emaStartDate")+"\nبرگشت: "+v("emaEndDate")+"\nهمراهان: "+v("emaCompanions")+"\nبودجه: "+v("emaBudget")+"\nجزئیات: "+v("emaNotes"),
+sport:"فعالیت: "+v("emaActivity")+"\nمدت: "+v("emaDuration")+"\nمسافت: "+v("emaDistance")+"\nشرح: "+v("emaNotes"),
+journal:"عنوان: "+v("emaTitle")+"\nشرح: "+v("emaInput")+"\nحال: "+v("emaMood"),
+emasocial:"نام: "+v("emaName")+"\nمهارت: "+v("emaSkills")+"\nعلایق: "+v("emaInterests")+"\nهدف: "+v("emaGoals")
+};
+return map[id]||v("emaInput");
+}
+function collect(id){
+const v=k=>val(k),o={};
+if(id==="planner"){o.title=v("emaTitle");o.due=v("emaDue");o.priority=v("emaPriority");o.detail=v("emaNotes");if(!o.title||!o.due)return null}
+if(id==="medication"){o.title=v("emaTitle");o.dose=v("emaDose");o.time=v("emaTime");o.start=v("emaStartDate");o.end=v("emaEndDate");o.detail=v("emaNotes");if(!o.title||!o.time)return null}
+if(id==="sport"){o.title=v("emaActivity");o.duration=Number(v("emaDuration")||0);o.distance=Number(v("emaDistance")||0);o.detail=v("emaNotes");if(!o.duration&&!o.detail)return null}
+if(id==="travel"){o.title=v("emaDestination");o.destination=v("emaDestination");o.start=v("emaStartDate");o.end=v("emaEndDate");o.companions=Number(v("emaCompanions")||0);o.budget=Number(v("emaBudget")||0);o.detail=v("emaNotes");if(!o.destination)return null}
+if(id==="trail"){o.title=v("emaTitle");o.origin=v("emaOrigin");o.destination=v("emaDestination");o.detail=v("emaNotes");if(!o.title)return null}
+if(id==="journal"){o.title=v("emaTitle");o.text=v("emaInput");o.mood=v("emaMood");o.detail=o.text;if(!o.text)return null}
+if(id==="dna"){o.title="DNA من";o.interests=v("emaInterests");o.skills=v("emaSkills");o.goals=v("emaGoals");o.preferences=v("emaPrefs");o.detail="پروفایل ثبت‌شده با ورودی مستقیم کاربر";if(!o.interests&&!o.skills&&!o.goals)return null}
+if(id==="emasocial"){o.title=v("emaName")||"پروفایل اجتماعی";o.skills=v("emaSkills");o.interests=v("emaInterests");o.goals=v("emaGoals");o.availability=v("emaAvailability");o.detail="هنوز در شبکه کاربران منتشر نشده است.";if(!o.skills&&!o.interests)return null}
+if(id==="pccontrol"){o.title=v("emaPcName")||"Desktop Bridge";o.url=v("emaBridgeUrl");o.detail="آدرس ذخیره شد؛ اتصال واقعی هنوز فعال نیست.";if(!o.url)return null}
+return o;
+}
+function wrapped(){
+const read=k=>{try{return JSON.parse(localStorage.getItem(k)||"[]")}catch{return[]}};
+const days=val("emaPeriod")==="week"?7:31,from=Date.now()-days*86400000;
+return {days,finance:read("finance").filter(x=>new Date(x.date).getTime()>=from),health:read("health").filter(x=>new Date(x.date).getTime()>=from),planner:records("planner").filter(x=>new Date(x.createdAt).getTime()>=from),sport:records("sport").filter(x=>new Date(x.createdAt).getTime()>=from),journal:records("journal").filter(x=>new Date(x.createdAt).getTime()>=from)};
+}
+async function run(){
+const id=active,v=k=>val(k);
+if(id==="stt"){startSpeech();return}
+if(id==="tts"){const t=v("emaInput");if(!t)return toast("متن را وارد کن.");if(!window.speechSynthesis)return toast("مرورگر از گفتار پشتیبانی نمی‌کند.");speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang="fa-IR";speechSynthesis.speak(u);await add(id,{title:t.slice(0,60),detail:"پخش با موتور مرورگر"});return}
+if(id==="productlens"){
+const f=$("emaProductImage")?.files?.[0];if(!f)return toast("تصویر محصول را انتخاب کن.");if(f.size>4*1024*1024)return toast("حجم تصویر بیش از ۴ مگابایت است.");
+$("emaToolResult").textContent="در حال شناسایی تصویر از درگاه امن…";
+try{const image=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(f)});const d=await emaRequest("/v1/vision/product",{method:"POST",body:JSON.stringify({image})});let text=d.identification||JSON.stringify(d);try{text=Object.entries(JSON.parse(text)).map(x=>x[0]+": "+x[1]).join("\n")}catch{}await result(text);await add(id,{title:"شناسایی محصول",detail:f.name,output:text})}catch(e){$("emaToolResult").textContent="شناسایی ناموفق: "+e.message}return;
+}
+if(id==="podcast"){const title=v("emaTitle"),url=v("emaRss");if(!title||!url)return toast("نام و RSS را وارد کن.");await add(id,{title,detail:url,url});$("emaToolResult").innerHTML='فید ذخیره شد. <a target="_blank" rel="noopener" href="'+esc(url)+'">باز کردن RSS</a>';return}
+if(["planner","medication","sport","travel","trail","journal","dna","emasocial","pccontrol"].includes(id)){const o=collect(id);if(!o)return toast("فیلدهای ضروری را کامل کن.");if(id==="planner"&&"Notification"in window&&Notification.permission==="default"){o.notificationPermission=await Notification.requestPermission()}await add(id,o);$("emaToolResult").textContent="اطلاعات ثبت شد.";return}
+if(id==="wrapped"){const p="گزارش دوره‌ای را با اعداد دقیق و بدون حدس تحلیل کن:\n"+JSON.stringify(wrapped())+"\n"+v("emaNotes");return runAI(p)}
+if(id==="live"){if(!v("emaInput"))return toast("پیام را وارد کن.");$("prompt").value=v("emaInput");go("chat");return}
+if(id==="video"){const files=[...($("emaVideoFiles")?.files||[])];if(!files.length)return toast("کلیپ انتخاب کن.");await add(id,{title:files.length+" کلیپ",detail:files.map(f=>f.name).join("، ")});$("emaToolResult").textContent="پیش‌نمایش محلی فعال است؛ ترکیب و خروجی MP4 چندکلیپی هنوز پیاده‌سازی نشده است.";return}
+const p=buildPrompt(id);if(!p)return toast("ورودی لازم را کامل کن.");
+if(ai.has(id)){return runAI(prompts[id]+"\n\nورودی کاربر:\n"+p)}
+$("emaToolResult").textContent="این عملیات هنوز به سرویس وب متصل نشده است.";
+}
+async function runAI(p){$("emaToolResult").textContent="در حال پردازش توسط هسته امن EMA…";try{const answer=await ask(p);await result(answer);await add(active,{title:defs[active]?.[0]||active,detail:p.slice(0,220),output:answer})}catch(e){$("emaToolResult").textContent="خطا: "+e.message}}
+function previewProduct(e){const f=e.target.files?.[0];if(!f)return;if(f.size>4*1024*1024){toast("حجم تصویر کمتر از ۴ مگابایت باشد.");return}const r=new FileReader();r.onload=()=>{$("emaProductPreview").innerHTML='<img src="'+r.result+'" alt="پیش‌نمایش محصول">'};r.readAsDataURL(f)}
+function previewVideos(e){const box=$("emaVideoList");box.innerHTML="";[...e.target.files].slice(0,12).forEach(f=>{const u=URL.createObjectURL(f),el=document.createElement("div");el.className="ema-video-item";el.innerHTML="<b></b><small></small><video controls></video>";el.querySelector("b").textContent=f.name;el.querySelector("small").textContent=(f.size/1048576).toFixed(1)+" MB";el.querySelector("video").src=u;box.appendChild(el)})}
+function startSpeech(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return toast("تشخیص گفتار در این مرورگر پشتیبانی نمی‌شود.");recognition=new SR();recognition.lang="fa-IR";recognition.interimResults=true;recognition.onresult=e=>{let s="";for(let i=e.resultIndex;i<e.results.length;i++)s+=e.results[i][0].transcript;$("emaInput").value=s};recognition.onerror=()=>toast("دریافت صدا ناموفق بود.");recognition.start()}
+function stopSpeech(){recognition?.stop();recognition=null}
+function getLocation(){const box=$("emaLocationResult");if(!navigator.geolocation){box.textContent="موقعیت مکانی پشتیبانی نمی‌شود.";return}box.textContent="در حال دریافت موقعیت…";navigator.geolocation.getCurrentPosition(p=>box.textContent="عرض: "+p.coords.latitude.toFixed(5)+" · طول: "+p.coords.longitude.toFixed(5)+" · دقت: "+Math.round(p.coords.accuracy)+" متر",e=>box.textContent="خطا: "+e.message,{enableHighAccuracy:true,timeout:12000})}
+async function save(){const id=active;if(["planner","medication","sport","travel","trail","journal","dna","emasocial","pccontrol"].includes(id)){const o=collect(id);if(!o)return toast("فیلدهای ضروری را کامل کن.");await add(id,o);return}const p=buildPrompt(id);if(!p)return toast("ورودی برای ذخیره وارد کن.");await add(id,{title:defs[id]?.[0]||id,detail:p.slice(0,300),text:p})}
+function open(id){active=id;load().then(()=>{if(id==="chat"||id==="finance"||id==="health"||id==="memory"||id==="album"||id==="studio"||id==="research"||id==="games"||id==="settings"||id==="discover"){go(id);return}if(id==="music"||id==="cinema"){go("discover");if($("discoverType"))$("discoverType").value=id==="cinema"?"movie":"music";return}go("tool-workspace");if($("pageTitle"))$("pageTitle").textContent=defs[id]?.[0]||id;if($("pageSub"))$("pageSub").textContent="ابزار نسخه اندروید · فضای وب EMA";render()})}
+window.emaOpenTool=open;window.emaRunTool=run;window.emaSaveTool=save;window.emaDeleteRecord=del;window.emaStartSpeech=startSpeech;window.emaStopSpeech=stopSpeech;window.emaGetLocation=getLocation;
+})();
