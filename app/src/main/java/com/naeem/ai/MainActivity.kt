@@ -3805,7 +3805,7 @@ private val guidedTourItems = listOf(
     GuidedTourItem(
         "شناخت دیجیتال",
         "درس اول: شناخت دیجیتال تو",
-        "شناخت دیجیتال، تصویری خصوصی و قابل‌ویرایش از علایق، هدف‌ها، سلیقه‌ها و مهارت‌های توست. هرچه در گفت‌وگوها یا پیام‌های صوتیِ ارسالی با ایما در میان بگذاری، این شناخت کامل‌تر می‌شود. ایما از آن برای پاسخ‌ها و پیشنهادهای متناسب‌تر استفاده می‌کند؛ هر زمان هم می‌توانی اطلاعاتش را ببینی، اصلاح یا حذف کنی."
+        "شناخت دیجیتال، تصویر زنده و خصوصی ایما از چیزهایی است که خودت درباره علایق، هدف‌ها، سلیقه‌ها، مهارت‌ها و تجربه‌هایت با او در میان می‌گذاری. لازم نیست فرم‌های طولانی پر کنی؛ کافی است طبیعی با ایما حرف بزنی یا پیام صوتی بفرستی. مثلاً بگویی به معماری ژاپنی علاقه داری، روی یک کسب‌وکار تازه کار می‌کنی یا پاسخ‌های کوتاه و مستقیم را ترجیح می‌دهی. ایما از این نشانه‌ها برای شناخت بهتر تو و ارائه پاسخ‌ها، برنامه‌ها و پیشنهادهای مرتبط‌تر استفاده می‌کند؛ نه برای قضاوت یا ساختن حدس‌های بی‌پایه. اتفاق‌های روزمره هم لزوماً به پروفایل دائمی اضافه نمی‌شوند. هر زمان بخواهی می‌توانی شناخت‌های ثبت‌شده را ببینی، اصلاح کنی یا پاک کنی؛ کنترل این تصویر دیجیتال همیشه دست خودت است."
     )
 )
 
@@ -3816,7 +3816,7 @@ private fun GuidedTourOverlay(step: Int, targetBounds: Rect, isEnglish: Boolean,
     val targetsEn = listOf("Digital DNA")
     val titlesEn = listOf("Lesson 1: How your Digital DNA grows")
     val descriptionsEn = listOf(
-        "EMA’s Digital DNA is not biological or genetic DNA. It is a private, editable understanding built from what you choose to share over time: lasting interests, goals, tastes, skills, experience, lifestyle, and work or collaboration preferences. You do not need long forms. Talk naturally or deliberately send a voice message: “I love Japanese architecture,” “I am developing a new business,” or “I prefer clear, direct answers.” Clear, repeated preferences help EMA understand you. A one-time event belongs in your journal or a relevant space, not automatically in your lasting profile. EMA uses this understanding to tailor answers, plans, ideas, and collaboration suggestions, so you do not need to repeat the same context. You can review, correct, or delete what is saved in My Digital DNA."
+        "EMA’s Digital DNA is a private, evolving picture of the interests, goals, tastes, skills, and experience you choose to share. There is no long form to complete: simply talk naturally or send a voice message. You might say that you enjoy Japanese architecture, are building a new business, or prefer concise and direct answers. EMA uses these signals to make conversations, plans, ideas, and suggestions more relevant, without judging you or inventing unsupported assumptions. A one-time event does not automatically become part of your lasting profile. You stay in control: you can review, correct, or delete saved insights whenever you want."
     )
     val targetText = if (isEnglish) targetsEn[index] else item.target
     val titleText = if (isEnglish) titlesEn[index] else item.title
@@ -3843,6 +3843,9 @@ private fun GuidedTourOverlay(step: Int, targetBounds: Rect, isEnglish: Boolean,
                             Text(if (isEnglish) "Lesson ${index + 1} of ${guidedTourItems.size}" else "درس ${index + 1} از ${guidedTourItems.size}", color = Color(0xFF9EACC0), style = MaterialTheme.typography.labelMedium)
                         }
                         LinearProgressIndicator(progress = { (index + 1).toFloat() / guidedTourItems.size }, modifier = Modifier.fillMaxWidth().height(3.dp), color = Color(0xFF9CB9F4), trackColor = Color(0xFF303847))
+                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            DnaAnimatedVisual(Modifier.size(112.dp))
+                        }
                         Text(targetText, color = Color(0xFFBFD2FF), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                         Text(titleText, color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Text(descriptionText, color = Color(0xFFB8C2CE), style = MaterialTheme.typography.bodySmall, lineHeight = MaterialTheme.typography.bodySmall.lineHeight * 1.35)
