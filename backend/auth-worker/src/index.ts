@@ -13,6 +13,7 @@ interface Env {
   DEFAULT_KEY_LIMIT_USD?: string;
   CHAT_PRIMARY_BASE_URL?: string;
   CHAT_PRIMARY_MODEL?: string;
+  CHAT_VISION_MODEL?: string;
   CHAT_PRIMARY_API_KEY?: string;
   CHAT_SECONDARY_BASE_URL?: string;
   CHAT_SECONDARY_MODEL?: string;
@@ -151,6 +152,149 @@ function decodeBase64Url(value: string): Uint8Array {
   return Uint8Array.from(binary, c => c.charCodeAt(0));
 }
 
+
+
+async function visionProduct(request: Request, env: Env): Promise<Response> {
+  const user = await authenticatedUser(request, env);
+  if (!user || user.status !== "active") {
+    return json({ error: { code: "UNAUTHORIZED", message: "برای تحلیل تصویر ابتدا وارد حساب شو." } }, 401);
+  }
+
+  const rawBody = await request.text();
+  if (encoder.encode(rawBody).length > 5_000_000) {
+    return json({ error: { code: "REQUEST_TOO_LARGE", message: "حجم تصویر بیش از حد مجاز است." } }, 413);
+  }
+  let body: any = null;
+  try { body = JSON.parse(rawBody); } catch {
+    return json({ error: { code: "INVALID_JSON", message: "ساختار درخواست تصویر معتبر نیست." } }, 400);
+  }
+  const image = typeof body?.image === "string" ? body.image : "";
+  if (!/^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=_-]+$/i.test(image)) {
+    return json({ error: { code: "INVALID_IMAGE", message: "تصویر معتبر نیست؛ لطفاً عکس JPG، PNG یا WebP انتخاب کن." } }, 400);
+  }
+
+  const primaryBase = (env.CHAT_PRIMARY_BASE_URL || "https://netarz.ir/api/ai/v1").replace(/\/+$/, "");
+  const primaryKey = env.CHAT_PRIMARY_API_KEY || "";
+  const visionModel = env.CHAT_VISION_MODEL || "gpt-4o-mini";
+  const secondaryBase = (env.CHAT_SECONDARY_BASE_URL || "https://api.gapgpt.ir/v1").replace(/\/+$/, "");
+  const secondaryKey = env.CHAT_SECONDARY_API_KEY || "";
+  const secondaryModel = env.CHAT_SECONDARY_MODEL || visionModel;
+  if (!primaryKey || !primaryBase.startsWith("https://")) {
+    return json({ error: { code: "VISION_GATEWAY_NOT_CONFIGURED", message: "سرویس تحلیل تصویر روی سرور تنظیم نشده است." } }, 503);
+  }
+
+  const [settings, pricing] = await Promise.all([
+    env.DB.prepare("SELECT ai_billing_enabled, usd_to_toman, markup_bps FROM billing_settings WHERE id = 1").first<any>(),
+    env.DB.prepare("SELECT unit_price_usd FROM pricing_rules WHERE model = ? AND feature = 'vision' AND enabled = 1 AND billing_unit = 'request'").bind(visionModel).first<any>()
+  ]);
+  const unitPriceUsd = Number(pricing?.unit_price_usd || 0);
+  const fx = Number(settings?.usd_to_toman || 0);
+  const markupBps = Number(settings?.markup_bps || 0);
+  if (Number(settings?.ai_billing_enabled) !== 1 || fx <= 0 || !Number.isFinite(unitPriceUsd) || unitPriceUsd <= 0) {
+    return json({ error: { code: "VISION_BILLING_NOT_CONFIGURED", message: "تحلیل تصویر از نظر فنی آماده است، اما تعرفه امن این سرویس هنوز در پنل مالی ایما فعال نشده؛ برای جلوگیری از هزینه بدون صورتحساب، درخواست ارسال نشد." } }, 503);
+  }
+  const reserveToman = Math.max(1, Math.ceil(unitPriceUsd * fx * (1 + markupBps / 10000)));
+  if (!Number.isSafeInteger(reserveToman) || reserveToman > 100000000) {
+    return json({ error: { code: "VISION_RESERVATION_INVALID", message: "هزینه تحلیل تصویر از سقف مجاز هر درخواست بیشتر است." } }, 400);
+  }
+
+  const now = Math.floor(Date.now() / 1000);
+  const reservationId = crypto.randomUUID();
+  const reserveRef = "vision-reserve:" + reservationId;
+  const reserveResults = await env.DB.batch([
+    env.DB.prepare("UPDATE users SET wallet_balance_toman = wallet_balance_toman - ? WHERE id = ? AND status = 'active' AND wallet_balance_toman >= ?")
+      .bind(reserveToman, user.id, reserveToman),
+    env.DB.prepare("INSERT INTO wallet_transactions (id, user_id, type, amount_toman, balance_after_toman, description, reference, created_at) SELECT ?, id, 'ai_reserve', ?, wallet_balance_toman, 'رزرو هزینه تحلیل تصویر', ?, ? FROM users WHERE id = ? AND changes() = 1")
+      .bind(crypto.randomUUID(), -reserveToman, reserveRef, now, user.id),
+    env.DB.prepare("INSERT INTO usage_reservations (id, user_id, feature, model, reserved_toman, settled_toman, status, created_at, updated_at) SELECT ?, ?, 'vision', ?, ?, 0, 'reserved', ?, ? WHERE EXISTS (SELECT 1 FROM wallet_transactions WHERE reference = ?)")
+      .bind(reservationId, user.id, visionModel, reserveToman, now, now, reserveRef)
+  ]);
+  if ((reserveResults[0]?.meta?.changes || 0) !== 1) {
+    const wallet = await env.DB.prepare("SELECT wallet_balance_toman FROM users WHERE id = ?").bind(user.id).first<any>();
+    return json({ error: { code: "INSUFFICIENT_AI_CREDIT", message: "اعتبار کیف پول برای تحلیل تصویر کافی نیست." }, balanceToman: wallet?.wallet_balance_toman || 0, requiredToman: reserveToman }, 402);
+  }
+
+  const releaseReservation = async () => {
+    const releaseRef = "vision-release:" + reservationId;
+    await env.DB.batch([
+      env.DB.prepare("UPDATE users SET wallet_balance_toman = wallet_balance_toman + ? WHERE id = ? AND EXISTS (SELECT 1 FROM usage_reservations WHERE id = ? AND status = 'reserved')")
+        .bind(reserveToman, user.id, reservationId),
+      env.DB.prepare("INSERT INTO wallet_transactions (id, user_id, type, amount_toman, balance_after_toman, description, reference, created_at) SELECT ?, id, 'ai_refund', ?, wallet_balance_toman, 'آزادسازی رزرو تحلیل تصویر ناموفق', ?, ? FROM users WHERE id = ? AND changes() = 1")
+        .bind(crypto.randomUUID(), reserveToman, releaseRef, Math.floor(Date.now()/1000), user.id),
+      env.DB.prepare("UPDATE usage_reservations SET status = 'released', updated_at = ? WHERE id = ? AND status = 'reserved' AND EXISTS (SELECT 1 FROM wallet_transactions WHERE reference = ?)")
+        .bind(Math.floor(Date.now()/1000), reservationId, releaseRef)
+    ]);
+  };
+
+  const prompt = "تو یک سامانه دقیق تشخیص بصری کالا هستی. تصویر را واقعاً بررسی کن. اگر کالا/محصول قابل خرید است، نام دقیق یا نزدیک‌ترین نام قابل دفاع، برند فقط در صورت مشاهده شواهد، دسته‌بندی، ویژگی‌های ظاهری و عبارت جست‌وجوی مناسب بازار را استخراج کن. اگر تصویر کالا نیست یا جزئیات کافی ندارد، حدس نزن و صریحاً is_product را false قرار بده و visual_description را توضیح بده. فقط JSON معتبر و بدون Markdown با کلیدهای is_product (boolean), product_name, brand, category, visual_description, search_query برگردان.";
+  const messages = [{
+    role: "user",
+    content: [
+      { type: "text", text: prompt },
+      { type: "image_url", image_url: { url: image, detail: "high" } }
+    ]
+  }];
+  const providers = [
+    { name: "netarz", base: primaryBase, key: primaryKey, model: visionModel },
+    ...(secondaryKey && secondaryBase.startsWith("https://")
+      ? [{ name: "gapgpt", base: secondaryBase, key: secondaryKey, model: secondaryModel }]
+      : [])
+  ];
+  let upstream: Response | null = null;
+  let selected = providers[0];
+  let lastFailure = "";
+  for (const provider of providers) {
+    try {
+      const response = await fetch(provider.base + "/chat/completions", {
+        method: "POST",
+        headers: { "Authorization": "Bearer " + provider.key, "Content-Type": "application/json", "Accept": "application/json" },
+        body: JSON.stringify({ model: provider.model, messages, temperature: 0.1, max_tokens: 700, stream: false }),
+        signal: AbortSignal.timeout(85000)
+      });
+      if (response.ok) {
+        upstream = response;
+        selected = provider;
+        break;
+      }
+      lastFailure = "HTTP_" + response.status;
+      if (![401, 403, 408, 429, 500, 502, 503, 504].includes(response.status)) {
+        const detail = (await response.text()).slice(0, 500);
+        await releaseReservation();
+        return json({ error: { code: "VISION_PROVIDER_REJECTED", message: "سرویس تحلیل تصویر درخواست را نپذیرفت. مدل انتخاب‌شده باید ورودی تصویر را پشتیبانی کند.", detail } }, 502);
+      }
+    } catch (error) {
+      lastFailure = error instanceof Error ? error.name : "NETWORK_ERROR";
+    }
+  }
+  if (!upstream) {
+    await releaseReservation();
+    return json({ error: { code: "VISION_PROVIDERS_UNAVAILABLE", message: "سرویس تحلیل تصویر فعلاً پاسخگو نیست؛ اعتبار رزروشده آزاد شد.", detail: lastFailure } }, 503);
+  }
+
+  let parsed: any = null;
+  try { parsed = await upstream.json(); } catch { parsed = null; }
+  const messageContent = parsed?.choices?.[0]?.message?.content;
+  const identification = typeof messageContent === "string"
+    ? messageContent
+    : Array.isArray(messageContent)
+      ? messageContent.map((part: any) => typeof part?.text === "string" ? part.text : "").join("\n")
+      : "";
+  if (!identification.trim()) {
+    await releaseReservation();
+    return json({ error: { code: "VISION_EMPTY_RESPONSE", message: "مدل تصویر را دریافت کرد اما پاسخ قابل‌خواندنی برنگرداند؛ اعتبار رزروشده آزاد شد." } }, 502);
+  }
+
+  const settleRef = "vision-settlement:" + reservationId;
+  await env.DB.batch([
+    env.DB.prepare("UPDATE usage_reservations SET status = 'settled', settled_toman = ?, provider_request_id = ?, updated_at = ? WHERE id = ? AND status = 'reserved'")
+      .bind(reserveToman, String(parsed?.id || "").slice(0, 180), Math.floor(Date.now()/1000), reservationId),
+    env.DB.prepare("INSERT INTO provider_cost_ledger (id, usage_reservation_id, user_id, provider, provider_cost_microusd, exchange_rate_toman, markup_bps, user_charge_toman, created_at) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM usage_reservations WHERE id = ? AND status = 'settled')")
+      .bind(crypto.randomUUID(), reservationId, user.id, selected.name, Math.ceil(unitPriceUsd * 1000000), fx, markupBps, reserveToman, Math.floor(Date.now()/1000), reservationId),
+    env.DB.prepare("INSERT INTO usage_events (id, user_id, feature, model, input_tokens, output_tokens, provider_cost_usd, charge_toman, status, created_at) SELECT ?, ?, 'vision', ?, 0, 0, ?, ?, 'success', ? WHERE EXISTS (SELECT 1 FROM usage_reservations WHERE id = ? AND status = 'settled')")
+      .bind(crypto.randomUUID(), user.id, selected.model, unitPriceUsd.toFixed(6), reserveToman, Math.floor(Date.now()/1000), reservationId)
+  ]);
+  return json({ identification, model: selected.model, provider: selected.name });
+}
 
 async function chatCompletion(request: Request, env: Env): Promise<Response> {
   const user = await authenticatedUser(request, env);
@@ -951,6 +1095,7 @@ export default {
       if (request.method === "POST" && providerTransferMatch) return withHeaders(await adminMarkProviderTransfer(request, env, providerTransferMatch[1]), headers);
       const paymentReviewMatch = url.pathname.match(/^\/v1\/admin\/payments\/([^/]+)\/review$/);
       if (request.method === "POST" && paymentReviewMatch) return withHeaders(await adminReviewPayment(request, env, paymentReviewMatch[1]), headers);
+      if (request.method === "POST" && url.pathname === "/v1/vision/product") return withHeaders(await visionProduct(request, env), headers);
       if (request.method === "POST" && url.pathname === "/v1/chat/completions") return withHeaders(await chatCompletion(request, env), headers);
       if (request.method === "GET" && url.pathname === "/v1/wallet") return withHeaders(await walletSummary(request, env), headers);
       if (request.method === "POST" && url.pathname === "/v1/admin/billing/ai-enabled") return withHeaders(await adminSetAiBilling(request, env), headers);
