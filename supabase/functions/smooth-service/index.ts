@@ -201,6 +201,84 @@ Deno.serve(async (request: Request) => {
       }, lastStatus >= 400 && lastStatus < 600 ? lastStatus : 502);
     }
 
+    // Read-only provider inventory and capabilities; never expose provider secrets.
+    if (request.method === "GET" && route === "/v1/ai/providers") {
+      const freeKey = Deno.env.get("CHAT_SECONDARY_API_KEY") || Deno.env.get("CHAT_SECONDARY_APLIKEY") || "";
+      const freeBase = Deno.env.get("CHAT_SECONDARY_BASE_URL") || "https://api.gapgpt.app/v1";
+      const freeModel = Deno.env.get("CHAT_FREE_MODEL") || Deno.env.get("CHAT_SECONDARY_MODEL") || "gpt-4o-mini";
+      const primaryKey = Deno.env.get("CHAT_PRIMARY_API_KEY") || Deno.env.get("Netarz") || "";
+      const primaryBase = Deno.env.get("CHAT_PRIMARY_BASE_URL") || "https://netarz.ir/api/ai/v1";
+      return reply({
+        chat: freeKey && freeBase.startsWith("https://") ? [{ id: "auto", model: freeModel, role: "free", enabled: true }] : [],
+        image: primaryKey && primaryBase.startsWith("https://") ? [{ id: "image_gateway", model: Deno.env.get("CHAT_IMAGE_MODEL") || "gpt-image-1-mini", enabled: false, note: "قیمت‌گذاری و رزرو اعتبار هنوز تنظیم نشده است." }] : [],
+        speech: Boolean(primaryKey || freeKey),
+      });
+    }
+
+    if (request.method === "GET" && route === "/v1/ai/capabilities") {
+      const freeKey = Deno.env.get("CHAT_SECONDARY_API_KEY") || Deno.env.get("CHAT_SECONDARY_APLIKEY") || "";
+      const primaryKey = Deno.env.get("CHAT_PRIMARY_API_KEY") || Deno.env.get("Netarz") || "";
+      return reply({
+        chat: Boolean(freeKey),
+        webSearch: true,
+        memorySync: true,
+        productVision: Boolean(primaryKey),
+        imageGeneration: false,
+        liveConversation: false,
+        videoGeneration: false,
+        musicGeneration: false,
+        reason: "قابلیت‌های پولی فقط پس از تنظیم تعرفه و مسیر رزرو اعتبار فعال می‌شوند.",
+      });
+    }
+
+    if (request.method === "POST" && route === "/v1/search/web") {
+      const body = await jsonBody(request);
+      const query = String(body?.query || "").trim().slice(0, 500);
+      const count = Math.min(10, Math.max(1, Number(body?.count) || 8));
+      if (!query) return reply({ error: { code: "EMPTY_SEARCH_QUERY", message: "عبارت جست‌وجو را وارد کن." } }, 400);
+      const searchUrl = "https://html.duckduckgo.com/html/?q=" + encodeURIComponent(query);
+      const upstream = await fetch(searchUrl, {
+        headers: {
+          "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/124 Safari/537.36",
+          "Accept": "text/html,application/xhtml+xml",
+          "Accept-Language": "fa,en;q=0.8",
+        },
+        signal: AbortSignal.timeout(22000),
+      }).catch(() => null);
+      if (!upstream?.ok) return reply({ error: { code: "WEB_SEARCH_UNAVAILABLE", message: "موتور جست‌وجوی وب موقتاً پاسخگو نیست." } }, 503);
+      const html = await upstream.text();
+      const decode = (value: string) => value
+        .replace(/<[^>]*>/g, " ")
+        .replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;|&#x27;/g, "'")
+        .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&nbsp;/g, " ")
+        .replace(/&#(\d+);/g, (_m, n) => String.fromCodePoint(Number(n)))
+        .replace(/\s+/g, " ").trim();
+      const results: Array<{ title: string; url: string; snippet: string }> = [];
+      const anchors = /<a\b([^>]*)>([\s\S]*?)<\/a>/gi;
+      let match: RegExpExecArray | null;
+      while ((match = anchors.exec(html)) !== null && results.length < count) {
+        const attrs = match[1];
+        if (!/class=["'][^"']*result__a/i.test(attrs)) continue;
+        const hrefMatch = attrs.match(/href=["']([^"']+)["']/i);
+        if (!hrefMatch) continue;
+        let target = decode(hrefMatch[1]);
+        try {
+          if (target.startsWith("//")) target = "https:" + target;
+          const parsed = new URL(target);
+          const redirect = parsed.searchParams.get("uddg");
+          if (redirect) target = redirect;
+        } catch { continue; }
+        if (!target.startsWith("https://") || target.includes("duckduckgo.com/l/?")) continue;
+        const title = decode(match[2]);
+        if (!title) continue;
+        const tail = html.slice(anchors.lastIndex, anchors.lastIndex + 1800);
+        const snippetMatch = tail.match(/class=["'][^"']*result__snippet[^"']*["'][^>]*>([\s\S]*?)<\/(?:a|div|span)>/i);
+        const snippet = snippetMatch ? decode(snippetMatch[1]).slice(0, 700) : "";
+        if (!results.some(x => x.url === target)) results.push({ title, url: target, snippet });
+      }
+      return reply({ query, results });
+    }
+
     // Account profile, explicit memory items and cross-device web workspace data.
     if (route === "/v1/memory/profile" && request.method === "GET") {
       const rows = await serviceFetch(`ema_profiles?select=user_id,email,phone,display_name,preferences,memory_sync_enabled&user_id=eq.${userId}&limit=1`);
@@ -222,9 +300,9 @@ Deno.serve(async (request: Request) => {
         if (JSON.stringify(merged).length > 500_000) return reply({ error: { code: "PROFILE_TOO_LARGE", message: "اطلاعات فضای شخصی بیش از حد مجاز است." } }, 413);
         patch.preferences = merged;
       }
-      if (typeof body?.display_name === "string") patch.display_name = body.display_name.trim().slice(0, 100);
+      if (typeof body?.display_name === "string" || typeof body?.displayName === "string") patch.display_name = String(body.display_name ?? body.displayName).trim().slice(0, 100);
       if (typeof body?.phone === "string") patch.phone = body.phone.trim().slice(0, 32);
-      if (typeof body?.memory_sync_enabled === "boolean") patch.memory_sync_enabled = body.memory_sync_enabled;
+      if (typeof body?.memory_sync_enabled === "boolean" || typeof body?.memorySyncEnabled === "boolean") patch.memory_sync_enabled = body.memory_sync_enabled ?? body.memorySyncEnabled;
       const rows = await serviceFetch(`ema_profiles?user_id=eq.${userId}&select=user_id,preferences,display_name,phone,memory_sync_enabled`, {
         method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify(patch),
       });
@@ -340,6 +418,24 @@ Deno.serve(async (request: Request) => {
         method: "PATCH", body: JSON.stringify({ updated_at: new Date().toISOString() }),
       });
       return reply({ message: inserted?.[0] || null }, 201);
+    }
+
+    if (route === "/v1/memory/learning-events" && request.method === "GET") {
+      const events = await serviceFetch(`ema_learning_events?select=id,event_type,summary,status,created_at,reviewed_at&user_id=eq.${userId}&order=created_at.desc&limit=100`);
+      return reply({ events: events || [] });
+    }
+
+    if (route === "/v1/memory/learning-events" && request.method === "POST") {
+      const body = await jsonBody(request);
+      const types = ["correction", "preference_signal", "task_outcome", "memory_review", "user_feedback"];
+      const eventType = types.includes(body?.eventType) ? body.eventType : "";
+      const summary = String(body?.summary || "").trim().slice(0, 1800);
+      if (!eventType || !summary) return reply({ error: { code: "INVALID_LEARNING_EVENT", message: "نوع و شرح رویداد یادگیری معتبر نیست." } }, 400);
+      const rows = await serviceFetch("ema_learning_events?select=id,event_type,summary,status,created_at", {
+        method: "POST", headers: { Prefer: "return=representation" },
+        body: JSON.stringify({ user_id: userId, event_type: eventType, summary, status: "pending" }),
+      });
+      return reply({ event: rows?.[0] || null }, 201);
     }
 
     // Billing routes are served by this same function so Android can use one secure gateway URL.
