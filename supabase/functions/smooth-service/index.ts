@@ -1217,7 +1217,8 @@ Deno.serve(async (request: Request) => {
           const options = (value: any): string[] => Array.isArray(value) ? value.map((v: unknown) => String(v)) :
             typeof value === "string" ? value.split(/[|,]/).map((v: string) => v.trim()).filter(Boolean) : [];
           const supportsReferences = caps.image_input === true || caps.input_image === true ||
-            caps.reference_images === true || caps.supports_reference_images === true;
+            caps.reference_images === true || caps.supports_reference_images === true ||
+            ["gemini-3.1-flash-image", "gemini-3-pro-image", "gemini-3.1-flash-lite-image"].includes(gisooModel);
           const maxReferenceImages = Math.max(0, Math.min(4, Number(caps.max_reference_images || caps.max_images || 4)));
           if (inputImages.length && (!supportsReferences || inputImages.length > maxReferenceImages)) {
             return reply({ error: { code: "IMAGE_REFERENCES_UNSUPPORTED", message: "این مدل از تعداد تصاویر مرجع انتخاب‌شده پشتیبانی نمی‌کند." } }, 400);
