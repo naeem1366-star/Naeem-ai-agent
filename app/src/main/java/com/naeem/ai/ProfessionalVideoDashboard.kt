@@ -312,7 +312,7 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
 
             if (model.imageInput) {
                 Text("تصویر آغازین ویدئو", color = Color.White, fontWeight = FontWeight.Bold)
-                OutlinedButton(onClick = { imagePicker.launch("image/*") }, enabled = !running, modifier = Modifier.fillMaxWidth()) {
+                OutlinedButton(onClick = { imagePicker.launch("image/*") }, enabled = !running && referenceImagesData.isEmpty() && referenceVideoUrl.isNullOrBlank() && referenceAudioData.isEmpty(), modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Default.ImageIcon, null); Spacer(Modifier.width(7.dp)); Text(if (imageUri == null) "انتخاب تصویر آغازین" else "تعویض تصویر آغازین")
                 }
                 if (imageUri != null) TextButton(onClick = { imageUri = null; imageData = null }) { Text("حذف تصویر") }
@@ -320,7 +320,7 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
             }
             if (model.referenceImages) {
                 Text("تصاویر مرجع (حداکثر ${model.maxReferenceImages})", color = Color.White, fontWeight = FontWeight.Bold)
-                OutlinedButton(onClick = { referenceImagesPicker.launch("image/*") }, enabled = !running, modifier = Modifier.fillMaxWidth()) {
+                OutlinedButton(onClick = { referenceImagesPicker.launch("image/*") }, enabled = !running && imageData == null, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Default.ImageIcon, null); Spacer(Modifier.width(7.dp)); Text(if (referenceImageUris.isEmpty()) "انتخاب تصاویر مرجع" else "تعویض تصاویر مرجع")
                 }
                 if (referenceImageUris.isNotEmpty()) {
@@ -330,7 +330,7 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
             }
             if (model.referenceVideo) {
                 Text("ویدیوی مرجع (یک فایل)", color = Color.White, fontWeight = FontWeight.Bold)
-                OutlinedButton(onClick = { videoPicker.launch(arrayOf("video/mp4", "video/quicktime", "video/*")) }, enabled = !running && !videoUploading, modifier = Modifier.fillMaxWidth()) {
+                OutlinedButton(onClick = { videoPicker.launch(arrayOf("video/mp4", "video/quicktime", "video/*")) }, enabled = !running && !videoUploading && imageData == null, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Default.CloudDownload, null); Spacer(Modifier.width(7.dp))
                     Text(if (videoUri == null) "انتخاب ویدیوی مرجع" else "تعویض ویدیوی مرجع")
                 }
@@ -343,7 +343,7 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
             }
             if (model.referenceAudio) {
                 Text("صدای مرجع (حداکثر ${model.maxReferenceAudio} فایل)", color = Color.White, fontWeight = FontWeight.Bold)
-                OutlinedButton(onClick = { referenceAudioPicker.launch("audio/*") }, enabled = !running, modifier = Modifier.fillMaxWidth()) {
+                OutlinedButton(onClick = { referenceAudioPicker.launch("audio/*") }, enabled = !running && (referenceImagesData.isNotEmpty() || !referenceVideoUrl.isNullOrBlank()), modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Default.CloudDownload, null); Spacer(Modifier.width(7.dp)); Text("انتخاب فایل‌های صوتی MP3/WAV")
                 }
                 if (referenceAudioUris.isNotEmpty()) {
@@ -356,8 +356,10 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
                 Text("برچسب فایل‌های مرجع مثل [Video 1] و [Image 1] و [Audio 1] به‌صورت خودکار به توضیح اضافه می‌شوند تا مدل بداند هر فایل چه نقشی دارد.", color = Color(0xFF9BD2A9), style = MaterialTheme.typography.labelSmall)
                 Text("فایل‌ها در فضای خصوصی EMA ذخیره می‌شوند و فقط لینک HTTPS زمان‌دار برای پردازش دریافت می‌کنند.", color = muted, style = MaterialTheme.typography.labelSmall)
             }
-            Text("پرامپت منفی (اختیاری)", color = Color.White, fontWeight = FontWeight.Bold)
-            OutlinedTextField(negativePrompt, { negativePrompt = it.take(2000) }, modifier = Modifier.fillMaxWidth(), minLines = 2, placeholder = { Text("مواردی که نباید در خروجی دیده شوند؛ مثلاً متن، واترمارک…") }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedBorderColor = silver, unfocusedBorderColor = Color(0xFF46515F)))
+            if (model.supportsNegativePrompt) {
+                Text("پرامپت منفی (اختیاری)", color = Color.White, fontWeight = FontWeight.Bold)
+                OutlinedTextField(negativePrompt, { negativePrompt = it.take(2000) }, modifier = Modifier.fillMaxWidth(), minLines = 2, placeholder = { Text("مواردی که نباید در خروجی دیده شوند؛ مثلاً متن، واترمارک…") }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedBorderColor = silver, unfocusedBorderColor = Color(0xFF46515F)))
+            }
 
             Text("تنظیمات خروجی", color = Color.White, fontWeight = FontWeight.Bold)
             Surface(color = panel, shape = RoundedCornerShape(13.dp)) {
