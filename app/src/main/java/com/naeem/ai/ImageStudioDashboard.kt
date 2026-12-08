@@ -86,16 +86,16 @@ private suspend fun prepareImageReference(context: android.content.Context, uri:
         } ?: throw IllegalStateException("خواندن تصویر انتخاب‌شده ناموفق بود.")
         val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
             ?: throw IllegalStateException("فرمت تصویر انتخاب‌شده قابل‌خواندن نیست.")
-        val scale = minOf(1f, 1536f / maxOf(decoded.width, decoded.height).toFloat())
+        val scale = minOf(1f, 1280f / maxOf(decoded.width, decoded.height).toFloat())
         val bitmap = if (scale < 1f) Bitmap.createScaledBitmap(
             decoded, (decoded.width * scale).toInt().coerceAtLeast(1),
             (decoded.height * scale).toInt().coerceAtLeast(1), true
         ) else decoded
         val output = java.io.ByteArrayOutputStream()
-        check(bitmap.compress(Bitmap.CompressFormat.JPEG, 88, output)) { "آماده‌سازی تصویر مرجع ناموفق بود." }
+        check(bitmap.compress(Bitmap.CompressFormat.JPEG, 82, output)) { "آماده‌سازی تصویر مرجع ناموفق بود." }
         if (bitmap !== decoded) decoded.recycle()
         val compressed = output.toByteArray()
-        require(compressed.size <= 3_000_000) { "حجم تصویر مرجع پس از آماده‌سازی باید کمتر از ۳ مگابایت باشد." }
+        require(compressed.size <= 900_000) { "حجم تصویر مرجع پس از فشرده‌سازی باید کمتر از ۹۰۰ کیلوبایت باشد؛ تصویر سبک‌تری انتخاب کن." }
         val name = context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
             if (cursor.moveToFirst()) cursor.getString(0) else null
         }?.takeIf(String::isNotBlank) ?: "reference-image.jpg"
