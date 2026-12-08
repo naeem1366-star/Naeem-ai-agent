@@ -46,6 +46,7 @@ fun AdminBillingScreen(client: BillingClient, accessToken: String, isEnglish: Bo
     var previewLoading by remember { mutableStateOf(false) }
     var previewError by remember { mutableStateOf("") }
     var paymentInstructions by remember { mutableStateOf("") }
+    var creditsPerToman by remember { mutableDoubleStateOf(1.0) }
     var paymentSaving by remember { mutableStateOf(false) }
     var rejectOrderId by remember { mutableStateOf("") }
     var rejectionReason by remember { mutableStateOf("") }
@@ -59,7 +60,10 @@ fun AdminBillingScreen(client: BillingClient, accessToken: String, isEnglish: Bo
             error = ""
             try {
                 dashboard = client.adminDashboard(accessToken)
-                paymentInstructions = runCatching { client.adminPaymentSettings(accessToken).instructions }.getOrDefault(paymentInstructions)
+                runCatching { client.adminPaymentSettings(accessToken) }.getOrNull()?.let { settings ->
+                    paymentInstructions = settings.instructions
+                    creditsPerToman = settings.creditsPerToman
+                }
                 socialControl = runCatching { socialClient.adminControl(accessToken) }.getOrNull()
                 socialControl?.maintenanceMessage?.takeIf { it.isNotBlank() }?.let { socialMessage = it }
             }
@@ -126,7 +130,7 @@ fun AdminBillingScreen(client: BillingClient, accessToken: String, isEnglish: Bo
                                 paymentSaving = true
                                 error = ""
                                 try {
-                                    client.savePaymentInstructions(accessToken, paymentInstructions)
+                                    client.savePaymentInstructions(accessToken, paymentInstructions, creditsPerToman)
                                     notice = if (isEnglish) "Payment instructions saved and published to the app." else "اطلاعات واریز ذخیره شد و در بخش پرداخت کاربران نمایش داده می‌شود."
                                 } catch (e: Exception) {
                                     error = e.message ?: "ذخیره اطلاعات واریز ناموفق بود."
