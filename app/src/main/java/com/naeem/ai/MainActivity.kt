@@ -475,16 +475,15 @@ private fun AppIntegrationIntro(isEnglish: Boolean = false, onEnter: () -> Unit)
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(11.dp)) {
                     if (page == 0) {
-                        DnaAnimatedVisual(Modifier.size(112.dp))
+                        DnaAnimatedVisual(Modifier.size(64.dp))
                     } else {
                         Image(painter = painterResource(R.drawable.ic_brain_mark), contentDescription = "EMA", modifier = Modifier.size(58.dp))
                     }
-                    Text(if (isEnglish) { if (page == 0) "Your Digital DNA" else "EMA tools" } else { if (page == 0) "DNA شخصی تو" else "ابزارهای ایما" },
+                    Text(if (page == 0) "شناخت دیجیتال تو" else if (isEnglish) "EMA tools" else "ابزارهای ایما",
                         color = silver, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                     Text(
                         if (page == 0) {
-                            if (isEnglish) "Your Digital DNA is a private, evolving picture of what matters to you: your interests, goals, tastes, skills, experience, and the way you like to work. You do not need to fill out long forms. Just talk naturally or send a voice message. For example, tell EMA what kind of design you enjoy, what you are working toward, or how you prefer answers to be written. With your permission, EMA can remember useful details and use them to make future conversations, plans, and suggestions more relevant. A passing event is not automatically stored as a lasting preference. You can review, correct, or delete saved details at any time. Your information stays under your control, and EMA never listens in the background."
-                            else "DNA شخصی تو، تصویری خصوصی و زنده از چیزهایی است که برایت اهمیت دارند؛ از علایق، هدف‌ها و سلیقه‌ها تا مهارت‌ها، تجربه‌ها و شیوه‌ای که دوست داری کارها را پیش ببری. لازم نیست فرم طولانی پر کنی؛ کافی است طبیعی با ایما حرف بزنی یا پیام صوتی بفرستی. مثلاً درباره سبک طراحی موردعلاقه‌ات، کاری که در حال انجامش هستی یا نوع پاسخی که ترجیح می‌دهی صحبت کنی. ایما فقط با اجازه تو نکته‌های مفید و ماندگار را به خاطر می‌سپارد تا در گفت‌وگوها، برنامه‌ریزی‌ها و پیشنهادهای بعدی بهتر کمکت کند. هر اتفاق روزمره‌ای خودکار به شناخت دائمی تبدیل نمی‌شود. هر زمان بخواهی می‌توانی اطلاعات ثبت‌شده را ببینی، اصلاح یا حذف کنی. کنترل اطلاعات همیشه دست خودت است و ایما در پس‌زمینه به صدایت گوش نمی‌دهد."
+                            "شناخت دیجیتال تو، تصویری خصوصی و زنده از علایق، هدف‌ها، سلیقه‌ها، مهارت‌ها و تجربه‌هایی است که خودت با ایما در میان می‌گذاری. لازم نیست فرم طولانی پر کنی؛ کافی است طبیعی با ایما حرف بزنی یا پیام صوتی بفرستی. مثلاً درباره سبک طراحی موردعلاقه‌ات، کاری که در حال انجامش هستی یا نوع پاسخی که ترجیح می‌دهی صحبت کنی. ایما فقط با اجازه تو نکته‌های مفید و ماندگار را به خاطر می‌سپارد تا در گفت‌وگوها، برنامه‌ریزی‌ها و پیشنهادهای بعدی بهتر کمکت کند. اتفاق‌های روزمره خودکار به شناخت دائمی تبدیل نمی‌شوند. هر زمان بخواهی می‌توانی اطلاعات ثبت‌شده را ببینی، اصلاح یا حذف کنی. کنترل اطلاعات همیشه دست خودت است و ایما در پس‌زمینه به صدایت گوش نمی‌دهد."
                         } else {
                             if (isEnglish) "EMA brings your everyday tools together in one personal workspace. Talk with your assistant, research ideas, plan projects, create images, videos and music, or start a natural voice conversation. You can also keep track of health and fitness, organize travel and daily tasks, manage your finances, save memories, and review your activity. Each space has its own purpose, so information stays organized instead of getting lost in one long chat. Start with the tools you need today and explore the others whenever you are ready."
                             else "ایما ابزارهای روزمره‌ات را در یک فضای شخصی کنار هم جمع می‌کند. می‌توانی گفت‌وگو کنی، تحقیق و ایده‌پردازی انجام بدهی، پروژه‌ها را برنامه‌ریزی کنی، تصویر و ویدئو و موسیقی بسازی یا مکالمه صوتی زنده داشته باشی. فضاهای سلامت و ورزش، سفر، کارهای روزانه، امور مالی، حافظه و روزنگار هم کمک می‌کنند اطلاعات هر بخش منظم و قابل پیگیری بماند و همه‌چیز میان پیام‌های پراکنده گم نشود. لازم نیست همه ابزارها را یک‌باره یاد بگیری؛ از بخشی که امروز به آن نیاز داری شروع کن و هر زمان خواستی سراغ بقیه برو."
@@ -866,9 +865,9 @@ fun NaeemApp(
     var toolbarSendBounds by remember { mutableStateOf<Rect?>(null) }
     LaunchedEffect(Unit) {
         delay(650)
-        if (!onboardingPrefs.getBoolean("guided_tour_completed_v2", false)) {
-            tutorialStep = 0
-        } else if (!toolbarTutorialPrefs.getBoolean("top_toolbar_tutorial_v4_done", false)) {
+        // Digital DNA is already explained in the welcome screen; do not repeat it on app entry.
+        onboardingPrefs.edit().putBoolean("guided_tour_completed_v2", true).apply()
+        if (!toolbarTutorialPrefs.getBoolean("top_toolbar_tutorial_v4_done", false)) {
             showToolbarTutorial = true
         }
     }
@@ -2508,24 +2507,6 @@ fun NaeemApp(
                     }
                 },
                 confirmButton = { TextButton(onClick = { showCreatorInfo = false }) { Text(appText("بستن", isEnglish), color = Gold) } })
-        }
-
-        if (tutorialStep >= 0) {
-            val target = when (guidedTourItems[tutorialStep].target) {
-                "شناخت دیجیتال" -> dnaTargetBounds
-                else -> Rect.Zero
-            }
-            GuidedTourOverlay(step = tutorialStep, targetBounds = target, isEnglish = isEnglish,
-                onPrevious = { if (tutorialStep > 0) tutorialStep-- },
-                onNext = {
-                    if (tutorialStep >= guidedTourItems.lastIndex) {
-                        onboardingPrefs.edit().putBoolean("guided_tour_completed_v2", true).apply()
-                        tutorialStep = -1
-                        toolbarTutorialStep = 0
-                        showToolbarTutorial = true
-                    } else tutorialStep++
-                }
-            )
         }
 
         if (showPcControl) {
