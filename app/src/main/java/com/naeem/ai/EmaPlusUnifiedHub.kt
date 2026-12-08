@@ -239,15 +239,62 @@ fun EmaPlusUnifiedHub(isEnglish:Boolean,onClose:()->Unit,onWallet:()->Unit,acces
                 )
             )
             if(selectedDomain==null && q.isBlank()) {
-                LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(12.dp),
+                LazyColumn(state=domainListState,modifier=Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(12.dp),
                     contentPadding=PaddingValues(bottom=10.dp)) {
-                    items(domains,key={it.id}) { domain ->
+                    items(orderedDomains,key={it.id}) { domain ->
                         val accent=domainColor(domain.id)
+                        val isDragging = draggingDomainId == domain.id
+                        val cardScale by animateFloatAsState(
+                            targetValue = if (isDragging) 1.035f else 1f,
+                            animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                            label = "domain-card-scale"
+                        )
                         Surface(
-                            onClick={ selectedDomainId=domain.id; query="" },
-                            modifier=Modifier.fillMaxWidth(),
-                            color=Color(0xAA17283D),shape=RoundedCornerShape(20.dp),
-                            border=androidx.compose.foundation.BorderStroke(1.dp,accent.copy(alpha=.42f))
+                            onClick={ if (draggingDomainId == null) { selectedDomainId=domain.id; query="" } },
+                            modifier=Modifier.fillMaxWidth()
+                                .graphicsLayer {
+                                    scaleX = cardScale
+                                    scaleY = cardScale
+                                    translationY = if (isDragging) dragOffsetY else 0f
+                                    shadowElevation = if (isDragging) 24.dp.toPx() else 2.dp.toPx()
+                                }
+                                .pointerInput(domain.id, orderedDomains) {
+                                    detectDragGesturesAfterLongPress(
+                                        onDragStart = { draggingDomainId = domain.id; dragOffsetY = 0f },
+                                        onDragEnd = { draggingDomainId = null; dragOffsetY = 0f },
+                                        onDragCancel = { draggingDomainId = null; dragOffsetY = 0f },
+                                        onDrag = { change, amount ->
+                                            change.consume()
+                                            if (draggingDomainId == domain.id) {
+                                                dragOffsetY += amount.y
+                                                val visibleItems = domainListState.layoutInfo.visibleItemsInfo
+                                                val draggedInfo = visibleItems.firstOrNull { it.key == domain.id }
+                                                val fromIndex = orderedDomains.indexOfFirst { it.id == domain.id }
+                                                if (draggedInfo != null && fromIndex >= 0) {
+                                                    val draggedCenter = draggedInfo.offset + draggedInfo.size / 2 + dragOffsetY
+                                                    val targetInfo = visibleItems.firstOrNull { info ->
+                                                        info.key != domain.id && if (dragOffsetY > 0f) {
+                                                            info.index > draggedInfo.index && draggedCenter > info.offset + info.size / 2
+                                                        } else {
+                                                            info.index < draggedInfo.index && draggedCenter < info.offset + info.size / 2
+                                                        }
+                                                    }
+                                                    if (targetInfo != null) {
+                                                        val mutable = orderedDomains.toMutableList()
+                                                        val moved = mutable.removeAt(fromIndex)
+                                                        mutable.add(targetInfo.index.coerceIn(0, mutable.size), moved)
+                                                        domainOrder = mutable.map { it.id }
+                                                        orderPreferences.edit().putString("domain_order", domainOrder.joinToString(",")).apply()
+                                                        dragOffsetY = 0f
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    )
+                                },
+                            color=if(isDragging) Color(0xEE203B55) else Color(0xAA17283D),shape=RoundedCornerShape(20.dp),
+                            border=androidx.compose.foundation.BorderStroke(if(isDragging) 2.dp else 1.dp,accent.copy(alpha=if(isDragging) .85f else .42f)),
+                            shadowElevation=if(isDragging) 18.dp else 2.dp
                         ) {
                             Row(Modifier.fillMaxWidth().padding(15.dp),verticalAlignment=Alignment.CenterVertically,
                                 horizontalArrangement=Arrangement.spacedBy(13.dp)) {
@@ -260,6 +307,7 @@ fun EmaPlusUnifiedHub(isEnglish:Boolean,onClose:()->Unit,onWallet:()->Unit,acces
                                     Text(domain.tools.size.toString()+" "+(if(isEnglish) "tools" else "ابزار"),
                                         color=accent,fontSize=10.sp,fontWeight=FontWeight.Bold)
                                 }
+                                Icon(Icons.Default.DragHandle,null,tint=accent.copy(alpha=.9f),modifier=Modifier.size(23.dp))
                                 Icon(Icons.Default.ChevronLeft,null,tint=accent,modifier=Modifier.size(24.dp))
                             }
                         }
