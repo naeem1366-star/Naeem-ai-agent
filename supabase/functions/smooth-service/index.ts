@@ -1779,19 +1779,6 @@ Deno.serve(async (request: Request) => {
         access.reservationId = null;
       } else {
         throw new Error("CREDIT_RESERVATION_REQUIRED");
-        const events = await serviceFetch("ema_usage_events?select=id", {
-          method: "POST", headers: { Prefer: "return=representation" },
-          body: JSON.stringify({
-            user_id: userId, reservation_id: null, feature, provider: "Gisoo", model,
-            input_tokens: inputTokens, output_tokens: outputTokens, provider_cost_usd: safeUsd,
-            charged_toman: 0, metadata: { access: "super_admin", ...metadata },
-          }),
-        });
-        const eventId = events?.[0]?.id;
-        if (eventId) await serviceFetch("ema_provider_cost_ledger", {
-          method: "POST", headers: { Prefer: "return=minimal" },
-          body: JSON.stringify({ user_id: userId, usage_event_id: eventId, provider: "Gisoo", model, cost_usd: safeUsd }),
-        });
       }
     }
 
@@ -1816,20 +1803,7 @@ Deno.serve(async (request: Request) => {
           }),
         });
       } else {
-        const events = await serviceFetch("ema_usage_events?select=id", {
-          method: "POST", headers: { Prefer: "return=representation" },
-          body: JSON.stringify({
-            user_id: userId, reservation_id: null, feature, provider: "NetArz", model,
-            input_tokens: 0, output_tokens: 0, provider_cost_usd: safeUsd, charged_toman: 0,
-            metadata: { access: isAdmin ? "admin" : hasSubscription ? "subscription" : "wallet", ...metadata },
-          }),
-        });
-        const eventId = events?.[0]?.id;
-        if (eventId) await serviceFetch("ema_provider_cost_ledger", {
-          method: "POST", headers: { Prefer: "return=minimal" },
-          body: JSON.stringify({ user_id: userId, usage_event_id: eventId, provider: "NetArz", model, cost_usd: safeUsd }),
-        });
-      }
+        throw new Error("CREDIT_RESERVATION_REQUIRED");
     
 
     }
