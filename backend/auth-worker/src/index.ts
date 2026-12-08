@@ -15,6 +15,7 @@ interface Env {
   CHAT_PRIMARY_MODEL?: string;
   CHAT_VISION_MODEL?: string;
   CHAT_VISION_SECONDARY_MODEL?: string;
+  CHAT_VISION_SECONDARY_MODEL?: string;
   CHAT_PRIMARY_API_KEY?: string;
   CHAT_SECONDARY_BASE_URL?: string;
   CHAT_SECONDARY_MODEL?: string;
@@ -177,26 +178,35 @@ async function visionProduct(request: Request, env: Env): Promise<Response> {
   const primaryBase = (env.CHAT_PRIMARY_BASE_URL || "https://netarz.ir/api/ai/v1").replace(/\/+$/, "");
   const primaryKey = env.CHAT_PRIMARY_API_KEY || "";
   const configuredVisionModel = (env.CHAT_VISION_MODEL || "").trim();
+  const visionModel = configuredVisionModel || env.CHAT_PRIMARY_MODEL || "gpt-4o-mini";
   const secondaryBase = (env.CHAT_SECONDARY_BASE_URL || "https://api.gapgpt.ir/v1").replace(/\/+$/, "");
   const secondaryKey = env.CHAT_SECONDARY_API_KEY || "";
+  const secondaryModel = env.CHAT_VISION_SECONDARY_MODEL || visionModel;
   if (!primaryKey || !primaryBase.startsWith("https://")) {
     return json({ error: { code: "VISION_GATEWAY_NOT_CONFIGURED", message: "سرویس تحلیل تصویر روی سرور تنظیم نشده است." } }, 503);
   }
 
   const [settings, pricing] = await Promise.all([
     env.DB.prepare("SELECT ai_billing_enabled, usd_to_toman, markup_bps FROM billing_settings WHERE id = 1").first<any>(),
-    env.DB.prepare("SELECT model, unit_price_usd FROM pricing_rules WHERE feature = 'vision' AND enabled = 1 AND billing_unit = 'request' AND (? = '' OR model = ?) ORDER BY updated_at DESC LIMIT 1")
-      .bind(configuredVisionModel, configuredVisionModel).first<any>()
+    env.DB.prepare("SELECT feature, billing_unit, unit_price_usd, input_price_per_million_usd, output_price_per_million_usd FROM pricing_rules WHERE model = ? AND feature IN ('vision','chat') AND enabled = 1 ORDER BY CASE WHEN feature = 'vision' THEN 0 ELSE 1 END LIMIT 1")
+      .bind(visionModel).first<any>()
   ]);
-  const visionModel = typeof pricing?.model === "string" ? pricing.model : "";
-  const secondaryModel = env.CHAT_VISION_SECONDARY_MODEL || visionModel;
   const unitPriceUsd = Number(pricing?.unit_price_usd || 0);
+  const inputRate = Number(pricing?.input_price_per_million_usd || 0);
+  const outputRate = Number(pricing?.output_price_per_million_usd || 0);
+  const fixedRequestPrice = pricing?.billing_unit === "request" && unitPriceUsd > 0;
+  const hasTokenPrice = inputRate > 0 || outputRate > 0;
   const fx = Number(settings?.usd_to_toman || 0);
   const markupBps = Number(settings?.markup_bps || 0);
-  if (Number(settings?.ai_billing_enabled) !== 1 || fx <= 0 || !Number.isFinite(unitPriceUsd) || unitPriceUsd <= 0) {
-    return json({ error: { code: "VISION_BILLING_NOT_CONFIGURED", message: "تحلیل تصویر از نظر فنی آماده است، اما تعرفه امن این سرویس هنوز در پنل مالی ایما فعال نشده؛ برای جلوگیری از هزینه بدون صورتحساب، درخواست ارسال نشد." } }, 503);
+  if (Number(settings?.ai_billing_enabled) !== 1 || fx <= 0 || (!fixedRequestPrice && !hasTokenPrice)) {
+    return json({ error: { code: "VISION_BILLING_NOT_CONFIGURED", message: "تعرفه تحلیل تصویر هنوز در پنل مالی فعال نشده است؛ برای جلوگیری از هزینه بدون صورتحساب، درخواست ارسال نشد." } }, 503);
   }
-  const reserveToman = Math.max(1, Math.ceil(unitPriceUsd * fx * (1 + markupBps / 10000)));
+  const estimatedInputTokens = 4096;
+  const estimatedOutputTokens = 700;
+  const reserveUsd = fixedRequestPrice
+    ? unitPriceUsd
+    : (estimatedInputTokens * inputRate + estimatedOutputTokens * outputRate) / 1000000;
+  const reserveToman = Math.max(1, Math.ceil(reserveUsd * fx * (1 + markupBps / 10000)));
   if (!Number.isSafeInteger(reserveToman) || reserveToman > 100000000) {
     return json({ error: { code: "VISION_RESERVATION_INVALID", message: "هزینه تحلیل تصویر از سقف مجاز هر درخواست بیشتر است." } }, 400);
   }
@@ -239,7 +249,7 @@ async function visionProduct(request: Request, env: Env): Promise<Response> {
   }];
   const providers = [
     { name: "netarz", base: primaryBase, key: primaryKey, model: visionModel },
-    ...(secondaryKey && secondaryBase.startsWith("https://")
+    ...(secondaryKey && secondaryBase.startsWith("https://") && (fixedRequestPrice || secondaryModel === visionModel)
       ? [{ name: "gapgpt", base: secondaryBase, key: secondaryKey, model: secondaryModel }]
       : [])
   ];
@@ -287,14 +297,45 @@ async function visionProduct(request: Request, env: Env): Promise<Response> {
     return json({ error: { code: "VISION_EMPTY_RESPONSE", message: "مدل تصویر را دریافت کرد اما پاسخ قابل‌خواندنی برنگرداند؛ اعتبار رزروشده آزاد شد." } }, 502);
   }
 
-  await env.DB.batch([
-    env.DB.prepare("UPDATE usage_reservations SET status = 'settled', settled_toman = ?, provider_request_id = ?, updated_at = ? WHERE id = ? AND status = 'reserved'")
-      .bind(reserveToman, String(parsed?.id || "").slice(0, 180), Math.floor(Date.now()/1000), reservationId),
-    env.DB.prepare("INSERT INTO provider_cost_ledger (id, usage_reservation_id, user_id, provider, provider_cost_microusd, exchange_rate_toman, markup_bps, user_charge_toman, created_at) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM usage_reservations WHERE id = ? AND status = 'settled')")
-      .bind(crypto.randomUUID(), reservationId, user.id, selected.name, Math.ceil(unitPriceUsd * 1000000), fx, markupBps, reserveToman, Math.floor(Date.now()/1000), reservationId),
-    env.DB.prepare("INSERT INTO usage_events (id, user_id, feature, model, input_tokens, output_tokens, provider_cost_usd, charge_toman, status, created_at) SELECT ?, ?, 'vision', ?, 0, 0, ?, ?, 'success', ? WHERE EXISTS (SELECT 1 FROM usage_reservations WHERE id = ? AND status = 'settled')")
-      .bind(crypto.randomUUID(), user.id, selected.model, unitPriceUsd.toFixed(6), reserveToman, Math.floor(Date.now()/1000), reservationId)
-  ]);
+  const usage = parsed?.usage || null;
+  const inputTokens = Number(usage?.prompt_tokens);
+  const outputTokens = Number(usage?.completion_tokens);
+  const hasUsage = Number.isSafeInteger(inputTokens) && inputTokens >= 0 &&
+    Number.isSafeInteger(outputTokens) && outputTokens >= 0;
+  if (!fixedRequestPrice && !hasUsage) {
+    await env.DB.prepare("INSERT INTO usage_events (id, user_id, feature, model, input_tokens, output_tokens, provider_cost_usd, charge_toman, status, created_at) VALUES (?, ?, 'vision', ?, 0, 0, '0', ?, 'usage_missing', ?)")
+      .bind(crypto.randomUUID(), user.id, selected.model, reserveToman, Math.floor(Date.now()/1000)).run().catch(() => undefined);
+    await env.DB.prepare("UPDATE usage_reservations SET status = 'settled', settled_toman = ?, provider_request_id = ?, updated_at = ? WHERE id = ? AND status = 'reserved'")
+      .bind(reserveToman, String(parsed?.id || "").slice(0, 180), Math.floor(Date.now()/1000), reservationId).run();
+    return json({ identification, model: selected.model, provider: selected.name });
+  }
+
+  const providerCostUsd = fixedRequestPrice
+    ? unitPriceUsd
+    : (inputTokens * inputRate + outputTokens * outputRate) / 1000000;
+  const calculatedCharge = Math.max(1, Math.ceil(providerCostUsd * fx * (1 + markupBps / 10000)));
+  const finalCharge = fixedRequestPrice ? reserveToman : calculatedCharge;
+  const walletDelta = reserveToman - finalCharge;
+  const settlementId = crypto.randomUUID();
+  const settlementRef = "vision-settlement:" + reservationId;
+  const walletAdjust = walletDelta >= 0
+    ? env.DB.prepare("UPDATE users SET wallet_balance_toman = wallet_balance_toman + ? WHERE id = ? AND status = 'active' AND EXISTS (SELECT 1 FROM usage_reservations WHERE id = ? AND status = 'reserved')").bind(walletDelta, user.id, reservationId)
+    : env.DB.prepare("UPDATE users SET wallet_balance_toman = wallet_balance_toman - ? WHERE id = ? AND status = 'active' AND wallet_balance_toman >= ? AND EXISTS (SELECT 1 FROM usage_reservations WHERE id = ? AND status = 'reserved')").bind(-walletDelta, user.id, -walletDelta, reservationId);
+  try {
+    await env.DB.batch([
+      walletAdjust,
+      env.DB.prepare("INSERT INTO wallet_transactions (id, user_id, type, amount_toman, balance_after_toman, description, reference, created_at) SELECT ?, id, 'ai_settlement', ?, wallet_balance_toman, 'تسویه هزینه تحلیل تصویر', ?, ? FROM users WHERE id = ? AND changes() = 1")
+        .bind(settlementId, walletDelta, settlementRef, Math.floor(Date.now()/1000), user.id),
+      env.DB.prepare("UPDATE usage_reservations SET status = 'settled', settled_toman = ?, provider_request_id = ?, updated_at = ? WHERE id = ? AND status = 'reserved' AND EXISTS (SELECT 1 FROM wallet_transactions WHERE reference = ?)")
+        .bind(finalCharge, String(parsed?.id || "").slice(0, 180), Math.floor(Date.now()/1000), reservationId, settlementRef),
+      env.DB.prepare("INSERT INTO provider_cost_ledger (id, usage_reservation_id, user_id, provider, provider_cost_microusd, exchange_rate_toman, markup_bps, user_charge_toman, created_at) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM usage_reservations WHERE id = ? AND status = 'settled')")
+        .bind(crypto.randomUUID(), reservationId, user.id, selected.name, Math.ceil(providerCostUsd * 1000000), fx, markupBps, finalCharge, Math.floor(Date.now()/1000), reservationId),
+      env.DB.prepare("INSERT INTO usage_events (id, user_id, feature, model, input_tokens, output_tokens, provider_cost_usd, charge_toman, status, created_at) SELECT ?, ?, 'vision', ?, ?, ?, ?, ?, 'success', ? WHERE EXISTS (SELECT 1 FROM usage_reservations WHERE id = ? AND status = 'settled')")
+        .bind(crypto.randomUUID(), user.id, selected.model, hasUsage ? inputTokens : 0, hasUsage ? outputTokens : 0, providerCostUsd.toFixed(6), finalCharge, Math.floor(Date.now()/1000), reservationId)
+    ]);
+  } catch {
+    // Keep the reservation in place if settlement fails so an administrator can reconcile it.
+  }
   return json({ identification, model: selected.model, provider: selected.name });
 }
 
