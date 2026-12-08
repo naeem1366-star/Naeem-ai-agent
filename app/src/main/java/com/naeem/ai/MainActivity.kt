@@ -1183,7 +1183,63 @@ fun NaeemApp(
         }
     }
 
-    fun playAnswer(text: String, continueListening: Boolean = false, costConfirmed: Boolean = false) {
+    suspend fun speakWithDeviceTts(text: String) {
+        suspendCancellableCoroutine<Unit> { continuation ->
+            lateinit var engine: TextToSpeech
+            var finished = false
+            fun finish(failure: Throwable? = null) {
+                if (finished) return
+                finished = true
+                runCatching { engine.shutdown() }
+                if (continuation.isActive) {
+                    if (failure == null) continuation.resume(Unit)
+                    else continuation.resumeWithException(failure)
+                }
+            }
+            engine = TextToSpeech(context) { status ->
+                if (status != TextToSpeech.SUCCESS) {
+                    finish(IllegalStateException("موتور گفتار گوشی آماده نشد."))
+                    return@TextToSpeech
+                }
+                var languageResult = engine.setLanguage(java.util.Locale("fa", "IR"))
+                if (languageResult == TextToSpeech.LANG_MISSING_DATA || languageResult == TextToSpeech.LANG_NOT_SUPPORTED) {
+                    languageResult = engine.setLanguage(java.util.Locale("fa"))
+                }
+                if (languageResult == TextToSpeech.LANG_MISSING_DATA || languageResult == TextToSpeech.LANG_NOT_SUPPORTED) {
+                    // Last-resort device voice: keep the answer audible even when no Persian voice pack is installed.
+                    engine.setLanguage(java.util.Locale.getDefault())
+                }
+                engine.setSpeechRate(0.96f)
+                engine.setPitch(1.0f)
+                engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                    override fun onStart(utteranceId: String?) {}
+                    override fun onDone(utteranceId: String?) { finish() }
+                    override fun onError(utteranceId: String?) {
+                        finish(IllegalStateException("خواندن پاسخ با صدای گوشی ناموفق بود."))
+                    }
+                })
+                val result = engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "ema-device-tts-${System.currentTimeMillis()}")
+                if (result == TextToSpeech.ERROR) finish(IllegalStateException("موتور گفتار گوشی نتوانست متن را بخواند."))
+            }
+            continuation.invokeOnCancellation {
+                runCatching { engine.stop() }
+                runCatching { engine.shutdown() }
+            }
+        }
+    }
+
+    fun isSpeechCreditError(failure: Throwable): Boolean {
+        val detail = generateSequence(failure) { it.cause }.joinToString(" ") { it.message.orEmpty() }
+        return listOf("HTTP 402", "INSUFFICIENT_AI_CREDIT", "PAID_ACCESS_REQUIRED", "اعتبار کیف پول", "اعتبار برای ساخت صدا کافی نیست")
+            .any { detail.contains(it, ignoreCase = true) }
+    }
+
+    fun playAnswer(
+        text: String,
+        continueListening: Boolean = false,
+        costConfirmed: Boolean = false,
+        localOnly: Boolean = false
+    ) {
         if (!costConfirmed) {
             pendingSpeechText = text
             pendingSpeechContinueListening = continueListening
@@ -1191,13 +1247,29 @@ fun NaeemApp(
             scope.launch {
                 try {
                     val token = chatAccessTokenProvider()
+                    if (token.isBlank()) {
+                        playAnswer(text, continueListening, costConfirmed = true, localOnly = true)
+                        return@launch
+                    }
                     val estimate = audioClient.estimateViaGateway(BuildConfig.CHAT_GATEWAY_URL, token, text, store.speechModel())
                     pendingSpeechEstimateCredits = estimate.optLong("estimatedCredits", 0L)
                     pendingSpeechCanAfford = estimate.optBoolean("canAfford", false)
+                    if (!pendingSpeechCanAfford) {
+                        // No wallet credit (or not enough for this answer): use Android's on-device TTS at no EMA credit cost.
+                        playAnswer(text, continueListening, costConfirmed = true, localOnly = true)
+                        return@launch
+                    }
                     if (pendingSpeechEstimateCredits <= 0L) throw IllegalStateException("تعرفه صدای انتخاب‌شده مشخص نیست؛ برای جلوگیری از هزینه نامعلوم اجرا نشد.")
                     showSpeechCostConfirm = true
-                } catch (e: Exception) { error = e.message ?: "برآورد هزینه گفتار ناموفق بود." }
-                finally { speechEstimateLoading = false }
+                } catch (e: Exception) {
+                    if (isSpeechCreditError(e) || e.message.orEmpty().contains("HTTP 401")) {
+                        playAnswer(text, continueListening, costConfirmed = true, localOnly = true)
+                    } else {
+                        error = e.message ?: "برآورد هزینه گفتار ناموفق بود."
+                    }
+                } finally {
+                    speechEstimateLoading = false
+                }
             }
             return
         }
@@ -1211,15 +1283,46 @@ fun NaeemApp(
                 val textChunks = audioClient.splitText(text)
                 for (textChunk in textChunks) {
                     if (!isActive) break
-                    // Speech is generated by the secure EMA gateway; provider keys never need to be stored on the phone.
+                    if (localOnly) {
+                        speakWithDeviceTts(textChunk)
+                        speechCaptionVisibleWords = (speechCaptionVisibleWords + textChunk.trim().split(Regex("\\s+")).size)
+                            .coerceAtMost(speechCaption.split(Regex("\\s+")).size)
+                        continue
+                    }
+                    // Paid speech uses the selected Gisoo TTS model (Gemini 3.8 Flash TTS by default).
                     val audioBytes = try {
                         val freshToken = chatAccessTokenProvider()
+                        if (freshToken.isBlank()) {
+                            speakWithDeviceTts(textChunk)
+                            speechCaptionVisibleWords = (speechCaptionVisibleWords + textChunk.trim().split(Regex("\\s+")).size)
+                                .coerceAtMost(speechCaption.split(Regex("\\s+")).size)
+                            continue
+                        }
                         audioClient.synthesizeViaGateway(BuildConfig.CHAT_GATEWAY_URL, freshToken, textChunk, store.speechModel())
                     } catch (first: Exception) {
+                        if (isSpeechCreditError(first)) {
+                            speakWithDeviceTts(textChunk)
+                            speechCaptionVisibleWords = (speechCaptionVisibleWords + textChunk.trim().split(Regex("\\s+")).size)
+                                .coerceAtMost(speechCaption.split(Regex("\\s+")).size)
+                            continue
+                        }
                         if (!first.message.orEmpty().contains("HTTP 401")) throw first
                         val refreshedToken = chatAccessTokenRefreshProvider()
-                        check(refreshedToken.isNotBlank()) { "نشست ورود منقضی شده؛ دوباره وارد حساب شو." }
-                        audioClient.synthesizeViaGateway(BuildConfig.CHAT_GATEWAY_URL, refreshedToken, textChunk, store.speechModel())
+                        if (refreshedToken.isBlank()) {
+                            speakWithDeviceTts(textChunk)
+                            speechCaptionVisibleWords = (speechCaptionVisibleWords + textChunk.trim().split(Regex("\\s+")).size)
+                                .coerceAtMost(speechCaption.split(Regex("\\s+")).size)
+                            continue
+                        }
+                        try {
+                            audioClient.synthesizeViaGateway(BuildConfig.CHAT_GATEWAY_URL, refreshedToken, textChunk, store.speechModel())
+                        } catch (retry: Exception) {
+                            if (!isSpeechCreditError(retry)) throw retry
+                            speakWithDeviceTts(textChunk)
+                            speechCaptionVisibleWords = (speechCaptionVisibleWords + textChunk.trim().split(Regex("\\s+")).size)
+                                .coerceAtMost(speechCaption.split(Regex("\\s+")).size)
+                            continue
+                        }
                     }
                     val generatedFile = File(context.cacheDir, "naeem_tts_${System.currentTimeMillis()}.mp3")
                     generatedFile.writeBytes(audioBytes)
