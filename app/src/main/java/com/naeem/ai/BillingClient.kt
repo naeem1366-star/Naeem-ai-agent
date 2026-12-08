@@ -16,9 +16,10 @@ import java.util.concurrent.TimeUnit
 
 data class BillingPlan(val id:String,val name:String,val durationDays:Int,val priceToman:Long,val aiCreditPercent:Int)
 data class BillingOrder(val id:String,val amountToman:Long,val purpose:String,val status:String,val receiptSubmitted:Boolean,val rejectionReason:String)
-data class BillingCatalog(val balanceCredits:Long,val plans:List<BillingPlan>,val paymentInstructions:String,val creditPurchaseEnabled:Boolean,val minTopupToman:Long,val maxTopupToman:Long,val subscriptionName:String?,val isAdmin:Boolean)
+data class BillingCatalog(val balanceCredits:Long,val creditsPerToman:Double,val plans:List<BillingPlan>,val paymentInstructions:String,val creditPurchaseEnabled:Boolean,val minTopupToman:Long,val maxTopupToman:Long,val subscriptionName:String?,val isAdmin:Boolean)
 data class BillingAdminOrder(val id:String,val userId:String,val amountToman:Long,val purpose:String,val reference:String,val createdAt:String)
-data class BillingSnapshot(val catalog:BillingCatalog,val orders:List<BillingOrder>)
+data class BillingLedgerEntry(val id:String,val entryType:String,val feature:String,val model:String,val amountCredits:Long,val balanceAfterCredits:Long?,val description:String,val createdAt:String)
+data class BillingSnapshot(val catalog:BillingCatalog,val orders:List<BillingOrder>,val ledger:List<BillingLedgerEntry>)
 data class BillingPaymentSettings(val instructions:String,val minTopupToman:Long,val maxTopupToman:Long)
 data class BillingAdminDashboard(val summary:JSONObject,val users:List<JSONObject>,val orders:List<JSONObject>,val subscriptions:List<JSONObject>,val providerCosts:List<JSONObject>,val paymentStatus:List<JSONObject>,val recentAudit:List<JSONObject>,val providerAccounts:List<JSONObject>)
 
@@ -55,15 +56,13 @@ class BillingClient(private val gatewayUrl:String) {
 
     suspend fun hasPaidAccess(token:String):Boolean {
         val catalog = call("/v1/billing/catalog", token)
-        val subscription = catalog.optJSONObject("subscription")
-        return catalog.optBoolean("isAdmin", false) ||
-            catalog.optLong("balanceCredits") > 0L ||
-            !subscription?.optString("plan_name").isNullOrBlank()
+        return catalog.optLong("balanceCredits") > 0L
     }
 
     suspend fun load(token:String):BillingSnapshot {
         val catalogJson=call("/v1/billing/catalog",token)
         val ordersJson=call("/v1/billing/orders",token)
+        val ledgerJson=runCatching { call("/v1/billing/ledger",token) }.getOrElse { JSONObject() }
         val plansJson=catalogJson.optJSONArray("plans") ?: JSONArray()
         val plans=(0 until plansJson.length()).mapNotNull { i -> plansJson.optJSONObject(i)?.let { p ->
             BillingPlan(p.optString("id"),p.optString("name"),p.optInt("duration_days"),p.optLong("price_toman"),p.optInt("ai_credit_percent",50))
@@ -71,7 +70,7 @@ class BillingClient(private val gatewayUrl:String) {
         val payment=catalogJson.optJSONObject("payment") ?: JSONObject()
         val subscription=catalogJson.optJSONObject("subscription")
         val catalog=BillingCatalog(
-            catalogJson.optLong("balanceCredits"),plans,payment.optString("instructions"),payment.optBoolean("creditPurchaseEnabled",false),
+            catalogJson.optLong("balanceCredits"),catalogJson.optDouble("creditsPerToman",0.0),plans,payment.optString("instructions"),payment.optBoolean("creditPurchaseEnabled",false),
             payment.optLong("minTopupToman",500000),payment.optLong("maxTopupToman",50000000),
             subscription?.optString("plan_name")?.takeIf { it.isNotBlank() },
             catalogJson.optBoolean("isAdmin",false)
@@ -81,7 +80,16 @@ class BillingClient(private val gatewayUrl:String) {
             BillingOrder(o.optString("id"),o.optLong("amount_toman"),o.optString("purpose"),o.optString("status"),
                 o.optLong("receipt_submitted_at")>0,o.optString("rejection_reason"))
         } }
-        return BillingSnapshot(catalog,orders)
+        val ledgerArray=ledgerJson.optJSONArray("entries") ?: JSONArray()
+        val ledger=(0 until ledgerArray.length()).mapNotNull { i -> ledgerArray.optJSONObject(i)?.let { e ->
+            BillingLedgerEntry(
+                e.optString("id"), e.optString("entry_type"), e.optString("feature"),
+                e.optString("model"), e.optLong("amount_credits"),
+                if (e.has("balance_after_credits") && !e.isNull("balance_after_credits")) e.optLong("balance_after_credits") else null,
+                e.optString("description"), e.optString("created_at")
+            )
+        } }
+        return BillingSnapshot(catalog,orders,ledger)
     }
 
     suspend fun createOrder(token:String,purpose:String,amountToman:Long=0,planId:String?=null,idempotencyKey:String=UUID.randomUUID().toString()) {

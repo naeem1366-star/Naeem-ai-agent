@@ -79,6 +79,7 @@ private class GeminiLiveClient(private val context: Context) {
     @Volatile private var noiseSuppressor: NoiseSuppressor? = null
     @Volatile private var recording = false
     @Volatile private var playbackRunning = false
+    @Volatile private var outputPlaying = false
     private val audioQueue = ArrayBlockingQueue<ByteArray>(64)
     @Volatile private var ready = false
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -453,6 +454,7 @@ private class GeminiLiveClient(private val context: Context) {
         outputTrack.play()
         player = outputTrack
         audioQueue.clear()
+        outputPlaying = false
         playbackRunning = true
         // Keep WebSocket callbacks free: blocking AudioTrack writes here used to
         // stall incoming audio deltas and create audible gaps/cut-offs.
@@ -461,6 +463,7 @@ private class GeminiLiveClient(private val context: Context) {
             while (playbackRunning) {
                 val chunk = try { audioQueue.poll(100, TimeUnit.MILLISECONDS) } catch (_: InterruptedException) { null }
                 if (chunk != null) {
+                    outputPlaying = true
                     var offset = 0
                     while (playbackRunning && offset < chunk.size) {
                         val written = outputTrack.write(chunk, offset, chunk.size - offset, AudioTrack.WRITE_BLOCKING)
@@ -476,8 +479,8 @@ private class GeminiLiveClient(private val context: Context) {
                     continue
                 }
 
-                // Keep receiving the user's microphone while audio is playing.
-                // The platform AEC and NoiseSuppressor are enabled on AudioRecord.
+                val playedFrames = outputTrack.playbackHeadPosition.toLong() and 0xFFFFFFFFL
+                if (playedFrames >= totalFramesWritten) outputPlaying = false
             }
         }, "EMA-Live-Playback").start()
         recording = true
@@ -487,6 +490,9 @@ private class GeminiLiveClient(private val context: Context) {
             while (recording && ready) {
                 val count = audioRecord.read(samples, 0, samples.size, AudioRecord.READ_BLOCKING)
                 if (count > 0) {
+                    // Do not feed EMA's own loudspeaker voice back into server VAD.
+                    // Capture continues locally; only uplink pauses until playback drains.
+                    if (outputPlaying) continue
                     val bytes = ByteArray(count * 2)
                     for (i in 0 until count) {
                         bytes[i * 2] = (samples[i].toInt() and 0xff).toByte()
@@ -499,9 +505,8 @@ private class GeminiLiveClient(private val context: Context) {
                     } else {
                         JSONObject().put("type", "input_audio_buffer.append").put("audio", encoded)
                     }
-                    // Keep the microphone stream continuous, as in the previously working
-                    // live implementation. Hardware AEC/NoiseSuppressor handle speaker echo;
-                    // half-duplex gating prevented the model from hearing the user after replies.
+                    // Forward microphone frames only after EMA output has drained.
+                    // This avoids echo-triggered VAD interruptions without changing speaker routing.
                     if (!webSocket.send(audio.toString())) break
                 }
             }
@@ -518,6 +523,8 @@ private class GeminiLiveClient(private val context: Context) {
             // The playback worker reopens the mic only after AudioTrack has actually drained.
             if (!audioQueue.offer(bytes.copyOf())) {
                 onFailure("صف پخش صوتی پر شد؛ مکالمه را دوباره شروع کن.")
+            } else {
+                outputPlaying = true
             }
         }
     }
@@ -535,6 +542,7 @@ private class GeminiLiveClient(private val context: Context) {
     private fun stopAudio() {
         recording = false
         playbackRunning = false
+        outputPlaying = false
         audioQueue.clear()
         runCatching { recorder?.stop() }
         runCatching { recorder?.release() }

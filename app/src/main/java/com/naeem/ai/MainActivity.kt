@@ -12,6 +12,8 @@ import android.media.MediaPlayer
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import android.os.Handler
 import android.os.Looper
 import androidx.fragment.app.FragmentActivity
@@ -104,42 +106,6 @@ import kotlinx.coroutines.CompletableDeferred
 import com.naeem.ai.core.assistant.*
 import java.io.File
 
-internal fun pinEmaModuleShortcut(context: Context, moduleTitle: String, shortcutLabel: String) {
-    if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.O) {
-        android.widget.Toast.makeText(context, "میانبر صفحه اصلی در این نسخه اندروید پشتیبانی نمی‌شود.", android.widget.Toast.LENGTH_LONG).show()
-        return
-    }
-    val manager = context.getSystemService(android.content.pm.ShortcutManager::class.java)
-    if (manager == null || !manager.isRequestPinShortcutSupported) {
-        android.widget.Toast.makeText(context, "لانچر گوشی اجازه افزودن میانبر را نمی‌دهد.", android.widget.Toast.LENGTH_LONG).show()
-        return
-    }
-    val safeId = moduleTitle.lowercase().map { if (it.isLetterOrDigit()) it else '_' }.joinToString("").take(35)
-    val launch = Intent(context, MainActivity::class.java).apply {
-        action = "com.naeem.ai.OPEN_EMA_MODULE"
-        putExtra("ema_shortcut_module", moduleTitle)
-        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-    }
-    val shortcut = android.content.pm.ShortcutInfo.Builder(context, "ema_module_$safeId")
-        .setShortLabel(shortcutLabel.take(25))
-        .setLongLabel("EMA · $shortcutLabel")
-        .setIcon(android.graphics.drawable.Icon.createWithResource(context, R.mipmap.ic_launcher_round))
-        .setIntent(launch)
-        .build()
-    runCatching { manager.requestPinShortcut(shortcut, null) }
-        .onSuccess { accepted ->
-            val message = if (accepted) {
-                "درخواست میانبر ارسال شد؛ در پنجره گوشی «افزودن به صفحه اصلی» را تأیید کن."
-            } else {
-                "لانچر گوشی درخواست ساخت میانبر را نپذیرفت."
-            }
-            android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
-        }
-        .onFailure {
-            android.widget.Toast.makeText(context, "افزودن میانبر ناموفق بود: ${it.message ?: "خطا"}", android.widget.Toast.LENGTH_LONG).show()
-        }
-}
-
 @Composable
 private fun GeminiStyleBackdrop(content: @Composable () -> Unit) {
     SupraGlassBackdrop { content() }
@@ -171,24 +137,6 @@ private fun ModuleScreenBackdrop(
         "social", "music", "podcast" -> R.drawable.bg_art
         else -> R.drawable.bg_abstract
     }
-    val context = LocalContext.current
-    val shortcutTarget = when (module.lowercase()) {
-        "markets" -> "نبض بازار"
-        "health" -> "سلامت و تغذیه"
-        "finance" -> "دفتر مالی"
-        "travel" -> "سفر و هم‌سفرها"
-        "trail" -> "Naeem Trail"
-        "sports" -> "باشگاه ورزش"
-        "discover", "news" -> "اخبار مهم"
-        "journal" -> "روزنگار من"
-        "wrapped" -> "روایت هفته و ماه"
-        "music" -> "موسیقی"
-        "podcast" -> "پادکست"
-        "games" -> "بازی‌ها"
-        "social" -> "شبکه اجتماعی ایما"
-        "hub" -> "مرکز ابزارها"
-        else -> module
-    }
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(palette))) {
         Image(painter = painterResource(backdropRes), contentDescription = null,
             modifier = Modifier.fillMaxSize().graphicsLayer { alpha = 0.34f }.blur(8.dp),
@@ -212,23 +160,6 @@ private fun ModuleScreenBackdrop(
             drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.055f), Color.Transparent), second, size.maxDimension * 0.58f), size.maxDimension * 0.58f, second)
         }
         content()
-        Surface(
-            modifier = Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 12.dp)
-                .clickable { pinEmaModuleShortcut(context, shortcutTarget, shortcutTarget) },
-            shape = RoundedCornerShape(18.dp),
-            color = Color(0xCC17283D),
-            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x557EA9D8)),
-            shadowElevation = 5.dp
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Icon(Icons.Default.Add, contentDescription = null, tint = Color(0xFFD7E8FF), modifier = Modifier.size(17.dp))
-                Text("افزودن میانبر", color = Color(0xFFEAF2FF), style = MaterialTheme.typography.labelMedium)
-            }
-        }
     }
 }
 
@@ -273,17 +204,8 @@ data class ChatMessage(val text: String, val fromUser: Boolean, val image: andro
 
 class MainActivity : FragmentActivity() {
     private val introCompleted = mutableStateOf(false)
-    private val shortcutModule = mutableStateOf<String?>(null)
-
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        setIntent(intent)
-        shortcutModule.value = intent.getStringExtra("ema_shortcut_module")
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        shortcutModule.value = intent.getStringExtra("ema_shortcut_module")
         window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
 
         DailyPulseReminder.ensureChannel(this)
@@ -406,7 +328,6 @@ class MainActivity : FragmentActivity() {
                     } else {
                         NaeemApp(
                             store,
-                            requestedModule = shortcutModule.value,
                             onExternalActivityStarted = {},
                             onExternalActivityReturned = {},
                             userEmail = authSession.value?.email.orEmpty(),
@@ -532,115 +453,124 @@ private fun AppIntegrationIntro(isEnglish: Boolean = false, onEnter: () -> Unit)
     val muted = Color(0xFFB9C5D5)
     Box(Modifier.fillMaxSize().background(Color.Transparent)) {
         Image(painter = painterResource(R.drawable.bg_mountain), contentDescription = null,
-            modifier = Modifier.fillMaxSize().graphicsLayer { alpha = 0.58f }.blur(5.dp), contentScale = ContentScale.Crop)
-        Box(Modifier.fillMaxSize().background(Color(0x77050B16)))
+            modifier = Modifier.fillMaxSize().graphicsLayer { alpha = 0.48f }.blur(6.dp), contentScale = ContentScale.Crop)
+        Box(Modifier.fillMaxSize().background(Color(0x99050B16)))
         if (page == -1) {
             Column(Modifier.align(Alignment.Center).fillMaxWidth().padding(horizontal = 24.dp).offset(y = (-8).dp),
                 horizontalAlignment = Alignment.CenterHorizontally) {
                 Image(painter = painterResource(R.drawable.ic_brain_mark), contentDescription = "EMA",
-                    modifier = Modifier.fillMaxWidth(0.86f).height(190.dp), contentScale = ContentScale.Fit)
-                Spacer(Modifier.height(24.dp))
+                    modifier = Modifier.fillMaxWidth(0.82f).height(176.dp), contentScale = ContentScale.Fit)
+                Spacer(Modifier.height(22.dp))
                 Text(if (isEnglish) "Live your life; EMA has your back." else "تو زندگی کن؛ ایما حواسش هست.",
                     color = Color.White, style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 2)
             }
             Surface(onClick = { page = 0 }, modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
-                .padding(horizontal = 34.dp, vertical = 28.dp).fillMaxWidth().height(54.dp),
+                .padding(horizontal = 28.dp, vertical = 22.dp).fillMaxWidth().height(54.dp),
                 shape = RoundedCornerShape(18.dp), color = Color(0x773A5676), contentColor = Color.White,
                 border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x889DBDE5))) {
                 Box(contentAlignment = Alignment.Center) { Text(appText("شروع", isEnglish), color = Color.White, fontWeight = FontWeight.SemiBold) }
             }
         } else {
-            Column(Modifier.fillMaxSize().navigationBarsPadding().verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 26.dp), horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center) {
-                Image(painter = painterResource(R.drawable.ic_brain_mark), contentDescription = "EMA", modifier = Modifier.size(74.dp))
-                Spacer(Modifier.height(18.dp))
-                Text(appText(if (page == 0) "دی‌اِن‌اِی تو؛ شناختی که با گفت‌وگو کامل‌تر می‌شود" else "فضاها و ابزارهای ایما", isEnglish),
-                    color = silver, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                Spacer(Modifier.height(16.dp))
-                Text(if (page == 0) {
-                    if (isEnglish) "EMA gets to know you through the things you naturally share in conversation. With your permission, it can remember meaningful interests, preferences, habits, skills, and goals in your personal Digital DNA, so you do not have to explain the same things again and again. For example, simply saying “I enjoy coffee” can help EMA remember that preference. Over time, this understanding can make its answers and suggestions more relevant and can connect with other spaces in EMA, such as Health, Goals, and Travel. You stay in control: you can review, correct, or delete saved information. The microphone is active only when you start a voice feature; EMA does not listen in the background."
-                    else "ایما با چیزهایی که در گفت‌وگوهای طبیعی‌ات با او در میان می‌گذاری، کم‌کم تو را بهتر می‌شناسد. با اجازه تو، علاقه‌ها، سلیقه‌ها، عادت‌ها، مهارت‌ها و هدف‌های مهمت در دی‌اِن‌اِی شخصی‌ات ثبت می‌شوند تا لازم نباشد هر بار خودت را از اول توضیح بدهی. مثلاً کافی است بگویی «از قهوه خوشم میاد»؛ ایما می‌تواند این علاقه را به خاطر بسپارد. با گذشت زمان، این شناخت به پاسخ‌ها و پیشنهادهای دقیق‌تر کمک می‌کند و می‌تواند به فضاهای دیگر ایما مثل سلامت، هدف‌ها و سفر وصل شود. کنترل اطلاعات دست خودت است؛ هر زمان بخواهی می‌توانی موارد ثبت‌شده را ببینی، اصلاح یا حذف کنی. میکروفون فقط هنگام استفاده از قابلیت صوتی که خودت شروع می‌کنی فعال است و ایما در پس‌زمینه به حرف‌هایت گوش نمی‌دهد."
-                } else {
-                    if (isEnglish) "A single conversation can become useful information across EMA: meals in Health, workouts in Sports, plans in Travel, and lasting likes, interests, and working preferences in your private Digital DNA. You stay in control: important actions require your confirmation, and you can review or delete saved DNA insights. As EMA learns from what you explicitly share, it can understand you better day by day. The microphone is active only during a recording you start; there is no background listening."
-                    else "اطلاعاتی که در گفت‌وگوهایت می‌گویی، می‌توانند به بخش‌های سلامت، اهداف، سفر و بخش‌های دیگر ایما وصل شوند. با شناخت بهتر تو، ایما می‌تواند طبق اجازه‌ها و تنظیماتت برنامه ورزشی، پیگیری کالری و برنامه‌ریزی کارهای روزمره را انجام دهد. اقدامات مهم با تأیید تو انجام می‌شوند و می‌توانی اطلاعات ثبت‌شده را ببینی یا حذف کنی."
-                }, color = muted, style = MaterialTheme.typography.bodyLarge, lineHeight = 29.sp,
-                    textAlign = if (isEnglish) TextAlign.Start else TextAlign.End)
-                if (page == 0) {
-                    Spacer(Modifier.height(18.dp))
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(20.dp),
-                        color = Color(0x55304760),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x668EB5D8))
-                    ) {
-                        Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                DnaGlyph(Modifier.size(27.dp), Color(0xFF8FE0BD))
-                                Text(if (isEnglish) "A simple example" else "یک نمونه ساده", color = Color.White, fontWeight = FontWeight.SemiBold)
+            Column(Modifier.fillMaxSize().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 14.dp),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceBetween) {
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                    if (page == 0) {
+                        DnaAnimatedVisual(Modifier.size(64.dp))
+                    } else {
+                        Image(painter = painterResource(R.drawable.ic_brain_mark), contentDescription = "EMA", modifier = Modifier.size(58.dp))
+                    }
+                    Text(if (page == 0) "شناخت دیجیتال تو" else if (isEnglish) "EMA tools" else "ابزارهای ایما",
+                        color = silver, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                    Text(
+                        if (page == 0) {
+                            "شناخت دیجیتال تو، تصویری خصوصی و زنده از علایق، هدف‌ها، سلیقه‌ها، مهارت‌ها و تجربه‌هایی است که خودت با ایما در میان می‌گذاری. لازم نیست فرم طولانی پر کنی؛ کافی است طبیعی با ایما حرف بزنی یا پیام صوتی بفرستی. مثلاً درباره سبک طراحی موردعلاقه‌ات، کاری که در حال انجامش هستی یا نوع پاسخی که ترجیح می‌دهی صحبت کنی. ایما فقط با اجازه تو نکته‌های مفید و ماندگار را به خاطر می‌سپارد تا در گفت‌وگوها، برنامه‌ریزی‌ها و پیشنهادهای بعدی بهتر کمکت کند. اتفاق‌های روزمره خودکار به شناخت دائمی تبدیل نمی‌شوند. هر زمان بخواهی می‌توانی اطلاعات ثبت‌شده را ببینی، اصلاح یا حذف کنی. کنترل اطلاعات همیشه دست خودت است و ایما در پس‌زمینه به صدایت گوش نمی‌دهد."
+                        } else {
+                            if (isEnglish) "EMA brings your everyday tools together in one personal workspace. Talk with your assistant, research ideas, plan projects, create images, videos and music, or start a natural voice conversation. You can also keep track of health and fitness, organize travel and daily tasks, manage your finances, save memories, and review your activity. Each space has its own purpose, so information stays organized instead of getting lost in one long chat. Start with the tools you need today and explore the others whenever you are ready."
+                            else "ایما ابزارهای روزمره‌ات را در یک فضای شخصی کنار هم جمع می‌کند. می‌توانی گفت‌وگو کنی، تحقیق و ایده‌پردازی انجام بدهی، پروژه‌ها را برنامه‌ریزی کنی، تصویر و ویدئو و موسیقی بسازی یا مکالمه صوتی زنده داشته باشی. فضاهای سلامت و ورزش، سفر، کارهای روزانه، امور مالی، حافظه و روزنگار هم کمک می‌کنند اطلاعات هر بخش منظم و قابل پیگیری بماند و همه‌چیز میان پیام‌های پراکنده گم نشود. لازم نیست همه ابزارها را یک‌باره یاد بگیری؛ از بخشی که امروز به آن نیاز داری شروع کن و هر زمان خواستی سراغ بقیه برو."
+                        },
+                        color = muted, style = MaterialTheme.typography.bodyMedium, lineHeight = 23.sp, textAlign = TextAlign.Center)
+                    if (page == 0) {
+                        Surface(Modifier.fillMaxWidth().padding(top = 5.dp), shape = RoundedCornerShape(22.dp),
+                            color = Color(0x66304760), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x668EB5D8))) {
+                            Column(Modifier.fillMaxWidth().padding(vertical = 18.dp, horizontal = 16.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                                Icon(Icons.Default.Fingerprint, contentDescription = null, tint = Color(0xFF9BE0C1), modifier = Modifier.size(48.dp))
+                                Text(if (isEnglish) "“I enjoy coffee”" else "«از قهوه خوشم میاد»", color = Color.White,
+                                    fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium)
+                                Surface(color = Color(0x443D9B78), shape = RoundedCornerShape(30.dp)) {
+                                    Text(if (isEnglish) "✓ Saved to your DNA" else "✓ با اجازه تو در DNA ثبت شد",
+                                        color = Color(0xFF9BE0C1), style = MaterialTheme.typography.labelMedium,
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp))
+                                }
                             }
-                            Surface(
-                                modifier = Modifier.fillMaxWidth(0.92f).align(Alignment.End),
-                                shape = RoundedCornerShape(16.dp, 16.dp, 5.dp, 16.dp),
-                                color = Color(0x553D86C8)
-                            ) {
-                                Text(if (isEnglish) "I enjoy coffee" else "از قهوه خوشم میاد",
-                                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp),
-                                    color = Color(0xFFF0F5FC), style = MaterialTheme.typography.bodyMedium,
-                                    textAlign = if (isEnglish) TextAlign.Start else TextAlign.End)
+                        }
+                    } else {
+                        Column(Modifier.fillMaxWidth().padding(top = 3.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                                IntroFeatureCard(Icons.Default.Psychology, if (isEnglish) "Smart tools" else "هوشمندی و تحلیل",
+                                    if (isEnglish) "Research and planning" else "جست‌وجو و تصمیم‌سازی", Modifier.weight(1f))
+                                IntroFeatureCard(Icons.Default.Palette, if (isEnglish) "Create" else "خلق محتوا",
+                                    if (isEnglish) "Images, video, music" else "تصویر، ویدئو و موسیقی", Modifier.weight(1f))
                             }
-                            Text(if (isEnglish) "✓ Saved to your Digital DNA" else "✓ در دی‌اِن‌اِی تو ثبت شد",
-                                modifier = Modifier.fillMaxWidth().padding(end = 4.dp),
-                                color = Color(0xFF9BE0C1), style = MaterialTheme.typography.labelSmall,
-                                textAlign = if (isEnglish) TextAlign.End else TextAlign.Start)
-                            Text(if (isEnglish) "A small detail can help EMA make future conversations, plans, and suggestions feel more personal." else "همین نکته کوچک می‌تواند به ایما کمک کند در گفت‌وگوها، برنامه‌ریزی‌ها و پیشنهادهای بعدی، تو را بهتر در نظر بگیرد.",
-                                color = muted, style = MaterialTheme.typography.bodySmall, lineHeight = 20.sp,
-                                textAlign = if (isEnglish) TextAlign.Start else TextAlign.End)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                                IntroFeatureCard(Icons.Default.GraphicEq, if (isEnglish) "Live voice" else "گفت‌وگوی صوتی",
+                                    if (isEnglish) "Talk naturally" else "مکالمه زنده و گفتار", Modifier.weight(1f))
+                                IntroFeatureCard(Icons.Default.Favorite, if (isEnglish) "Your spaces" else "زندگی و کارها",
+                                    if (isEnglish) "Health, travel, goals" else "سلامت، سفر و برنامه‌ها", Modifier.weight(1f))
+                            }
                         }
                     }
                 }
-                Spacer(Modifier.height(24.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                    repeat(2) { index -> Box(Modifier.padding(horizontal = 4.dp).size(if (page == index) 9.dp else 7.dp)
-                        .background(if (page == index) Color(0xFFDCE8FA) else Color(0x667D97BA), CircleShape)) }
-                }
-                Spacer(Modifier.height(18.dp))
-                if (page == 0) Button(onClick = { page = 1 }, modifier = Modifier.fillMaxWidth().height(54.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDCE8FA), contentColor = Color(0xFF101A2A)),
-                    shape = RoundedCornerShape(17.dp)) { Text(appText("ادامه", isEnglish), fontWeight = FontWeight.Bold) }
-                else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedButton(onClick = { page = 0 }, modifier = Modifier.weight(1f).height(54.dp), shape = RoundedCornerShape(17.dp)) {
-                        Text(appText("قبلی", isEnglish), color = silver)
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                        repeat(2) { index -> Box(Modifier.padding(horizontal = 4.dp).size(if (page == index) 9.dp else 7.dp)
+                            .background(if (page == index) Color(0xFFDCE8FA) else Color(0x667D97BA), CircleShape)) }
                     }
-                    Button(onClick = onEnter, modifier = Modifier.weight(1f).height(54.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDCE8FA), contentColor = Color(0xFF101A2A)),
-                        shape = RoundedCornerShape(17.dp)) { Text(appText("ورود به ایما", isEnglish), fontWeight = FontWeight.Bold) }
-                }
-                Spacer(Modifier.height(6.dp))
-                val context = LocalContext.current
-                TextButton(
-                    onClick = {
-                        context.getSharedPreferences("naeem_app_state", Context.MODE_PRIVATE)
-                            .edit()
-                            .putBoolean("blind_accessibility_mode", true)
-                            .putBoolean("blind_accessibility_setup_pending", true)
-                            .apply()
+                    Spacer(Modifier.height(12.dp))
+                    if (page == 0) {
+                        Button(onClick = { page = 1 }, modifier = Modifier.fillMaxWidth().height(52.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDCE8FA), contentColor = Color(0xFF101A2A)),
+                            shape = RoundedCornerShape(17.dp)) { Text(appText("ادامه", isEnglish), fontWeight = FontWeight.Bold) }
+                    } else {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            OutlinedButton(onClick = { page = 0 }, modifier = Modifier.weight(1f).height(52.dp), shape = RoundedCornerShape(17.dp)) {
+                                Text(appText("قبلی", isEnglish), color = silver)
+                            }
+                            Button(onClick = onEnter, modifier = Modifier.weight(1f).height(52.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDCE8FA), contentColor = Color(0xFF101A2A)),
+                                shape = RoundedCornerShape(17.dp)) { Text(appText("ورود به ایما", isEnglish), fontWeight = FontWeight.Bold) }
+                        }
+                    }
+                    val context = LocalContext.current
+                    TextButton(onClick = {
+                        context.getSharedPreferences("naeem_app_state", Context.MODE_PRIVATE).edit()
+                            .putBoolean("blind_accessibility_mode", true).putBoolean("blind_accessibility_setup_pending", true).apply()
                         onEnter()
-                    },
-                    modifier = Modifier.heightIn(min = 48.dp)
-                ) {
-                    Text(
-                        if (isEnglish) "I am blind" else "من نابینا هستم",
-                        color = Color(0xFF9EACC0),
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Normal
-                    )
+                    }, modifier = Modifier.heightIn(min = 36.dp)) {
+                        Text(if (isEnglish) "I am blind" else "من نابینا هستم", color = Color(0xFF9EACC0), style = MaterialTheme.typography.labelSmall)
+                    }
                 }
             }
         }
     }
 }
+
+@Composable
+private fun IntroFeatureCard(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, subtitle: String, modifier: Modifier = Modifier) {
+    Surface(modifier = modifier.height(104.dp), color = Color(0x66304760), shape = RoundedCornerShape(17.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x446F9FC4))) {
+        Column(Modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(icon, contentDescription = null, tint = Color(0xFF9BE0C1), modifier = Modifier.size(25.dp))
+            Spacer(Modifier.height(5.dp))
+            Text(title, color = Color.White, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelLarge,
+                textAlign = TextAlign.Center, maxLines = 1)
+            Text(subtitle, color = Color(0xFFB9C5D5), style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center, maxLines = 1)
+        }
+    }
+}
+
 private val Ink = SupraGlass.Night
 private val Panel = Color(0xFF14263B)
 private val Gold = SupraGlass.Ice
@@ -792,7 +722,6 @@ private fun appText(value: String, english: Boolean): String {
 @Composable
 fun NaeemApp(
     store: SecureConfigStore,
-    requestedModule: String? = null,
     onExternalActivityStarted: () -> Unit,
     onExternalActivityReturned: () -> Unit,
     onSignOut: () -> Unit = {},
@@ -835,6 +764,20 @@ fun NaeemApp(
     var selectedImageBase64 by remember { mutableStateOf<String?>(null) }
     var selectedImage by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
     var imageMode by remember { mutableStateOf(false) }
+    var showImageCostConfirm by remember { mutableStateOf(false) }
+    var pendingImagePrompt by remember { mutableStateOf("") }
+    var pendingImageEstimateCredits by remember { mutableLongStateOf(0L) }
+    var showPaidCostConfirm by remember { mutableStateOf(false) }
+    var pendingPaidPrompt by remember { mutableStateOf("") }
+    var pendingPaidFeatureForConfirm by remember { mutableStateOf("") }
+    var pendingPaidEstimateCredits by remember { mutableLongStateOf(0L) }
+    var pendingPaidCanAfford by remember { mutableStateOf(false) }
+    var showSpeechCostConfirm by remember { mutableStateOf(false) }
+    var pendingSpeechText by remember { mutableStateOf("") }
+    var pendingSpeechContinueListening by remember { mutableStateOf(false) }
+    var pendingSpeechEstimateCredits by remember { mutableLongStateOf(0L) }
+    var pendingSpeechCanAfford by remember { mutableStateOf(false) }
+    var speechEstimateLoading by remember { mutableStateOf(false) }
     var prompt by remember { mutableStateOf("") }
     var selectedFileText by remember { mutableStateOf<String?>(null) }
     var selectedFileName by remember { mutableStateOf<String?>(null) }
@@ -845,7 +788,7 @@ fun NaeemApp(
     var selectedChatProvider by remember {
         val prefs = context.getSharedPreferences("ema_provider_preferences", Context.MODE_PRIVATE)
         val savedProvider = prefs.getString("chat_provider", null)
-        val initialProvider = if (savedProvider.isNullOrBlank() || savedProvider == "auto") "gisoo" else savedProvider
+        val initialProvider = if (savedProvider.isNullOrBlank() || savedProvider == "gisoo" || savedProvider == "auto") "auto" else savedProvider
         prefs.edit().putString("chat_provider", initialProvider)
             .putBoolean("chat_provider_auto_default_v1", true).apply()
         mutableStateOf(initialProvider)
@@ -938,9 +881,9 @@ fun NaeemApp(
     var toolbarSendBounds by remember { mutableStateOf<Rect?>(null) }
     LaunchedEffect(Unit) {
         delay(650)
-        if (!onboardingPrefs.getBoolean("guided_tour_completed_v2", false)) {
-            tutorialStep = 0
-        } else if (!toolbarTutorialPrefs.getBoolean("top_toolbar_tutorial_v4_done", false)) {
+        // Digital DNA is already explained in the welcome screen; do not repeat it on app entry.
+        onboardingPrefs.edit().putBoolean("guided_tour_completed_v2", true).apply()
+        if (!toolbarTutorialPrefs.getBoolean("top_toolbar_tutorial_v4_done", false)) {
             showToolbarTutorial = true
         }
     }
@@ -961,6 +904,7 @@ fun NaeemApp(
     var showVideoCreator by remember { mutableStateOf(false) }
     var showBeginnerVideo by remember { mutableStateOf(false) }
     var showProfessionalVideo by remember { mutableStateOf(false) }
+    var showImageStudio by remember { mutableStateOf(false) }
     var selectedProfessionalVideoModel by remember { mutableStateOf("") }
     var showTravel by remember { mutableStateOf(false) }
     var showSports by remember { mutableStateOf(false) }
@@ -1025,42 +969,6 @@ fun NaeemApp(
     var showPlanner by remember { mutableStateOf(false) }
     var showThinkRoom by remember { mutableStateOf(false) }
     var showFutureGateway by remember { mutableStateOf(false) }
-    LaunchedEffect(requestedModule) {
-        when (requestedModule) {
-            "سفر و هم‌سفرها" -> showTravel = true
-            "Naeem Trail" -> showTrail = true
-            "باشگاه ورزش" -> showSports = true
-            "نبض بازار" -> showMarkets = true
-            "اتاق فکر" -> showThinkRoom = true
-            "به آینده وارد شو" -> showFutureGateway = true
-            "اخبار مهم" -> showNews = true
-            "یادآور دارو" -> showMedication = true
-            "نوت‌بوک" -> showPlanner = true
-            "دفتر مالی" -> { showFinance = true; ledgerEntries = ledgerStore.entries() }
-            "روایت هفته و ماه" -> showWrapped = true
-            "روزنگار من" -> showJournal = true
-            "سلامت و تغذیه" -> showHealth = true
-            "حافظه هوشمند" -> { showMemory = true; memories = dataStore.memories() }
-            "DNA من" -> requestDnaAccess()
-            "نبض روزانه" -> showDailyPulse = true
-            "آلبوم تصاویر" -> { showAlbum = true; albumImages = dataStore.images() }
-            "بازی‌ها" -> showGames = true
-            "سینما" -> showDiscover = true
-            "پادکست" -> showPodcast = true
-            "تحلیل عکس", "Real Price" -> showProductLens = true
-            "استودیو ایما" -> showVideoCreator = true
-            "ساخت ویدیو رایگان مبتدی" -> showBeginnerVideo = true
-            "ساخت ویدیوی پیشرفته" -> showProfessionalVideo = true
-            "موسیقی" -> { showMusic = true; musicCreationStart = false }
-            "ساخت موسیقی با هوش مصنوعی" -> { showMusic = true; musicCreationStart = true }
-            "تحلیل اینستاگرام" -> showSocialAnalytics = true
-            "تنظیمات" -> showSettings = true
-            "اتصال به کامپیوتر" -> showPcControl = true
-            "کیف پول و اشتراک" -> showWallet = true
-            "شبکه اجتماعی ایما" -> showEmaSocial = true
-            "گفتگوی زنده" -> showLiveConversation = true
-        }
-    }
     var memoryDraft by remember { mutableStateOf("") }
     var searchMode by remember { mutableStateOf(false) }
     var speechPaused by remember { mutableStateOf(false) }
@@ -1256,7 +1164,43 @@ fun NaeemApp(
         speechCaptionVisibleWords = 0
     }
 
-    fun playAnswer(text: String, continueListening: Boolean = false) {
+    fun playLocalWelcomeGreeting() {
+        val greeting = "به ایما خوش اومدی. همین الان در مورد علایقت به من بگو تا بهتر بشناسمت."
+        lateinit var engine: TextToSpeech
+        engine = TextToSpeech(context) { status ->
+            if (status == TextToSpeech.SUCCESS) {
+                val languageResult = engine.setLanguage(java.util.Locale("fa", "IR"))
+                if (languageResult == TextToSpeech.LANG_MISSING_DATA || languageResult == TextToSpeech.LANG_NOT_SUPPORTED) {
+                    engine.setLanguage(java.util.Locale("fa"))
+                }
+                engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                    override fun onStart(utteranceId: String?) {}
+                    override fun onDone(utteranceId: String?) { engine.shutdown() }
+                    override fun onError(utteranceId: String?) { engine.shutdown() }
+                })
+                engine.speak(greeting, TextToSpeech.QUEUE_FLUSH, null, "ema-local-welcome")
+            } else engine.shutdown()
+        }
+    }
+
+    fun playAnswer(text: String, continueListening: Boolean = false, costConfirmed: Boolean = false) {
+        if (!costConfirmed) {
+            pendingSpeechText = text
+            pendingSpeechContinueListening = continueListening
+            speechEstimateLoading = true
+            scope.launch {
+                try {
+                    val token = chatAccessTokenProvider()
+                    val estimate = audioClient.estimateViaGateway(BuildConfig.CHAT_GATEWAY_URL, token, text, store.speechModel())
+                    pendingSpeechEstimateCredits = estimate.optLong("estimatedCredits", 0L)
+                    pendingSpeechCanAfford = estimate.optBoolean("canAfford", false)
+                    if (pendingSpeechEstimateCredits <= 0L) throw IllegalStateException("تعرفه صدای انتخاب‌شده مشخص نیست؛ برای جلوگیری از هزینه نامعلوم اجرا نشد.")
+                    showSpeechCostConfirm = true
+                } catch (e: Exception) { error = e.message ?: "برآورد هزینه گفتار ناموفق بود." }
+                finally { speechEstimateLoading = false }
+            }
+            return
+        }
         stopSpeech()
         speechJob = scope.launch {
             speechPlaying = true
@@ -1558,14 +1502,14 @@ fun NaeemApp(
     }
 
     LaunchedEffect(Unit) {
-        if (welcomeAudioEnabled && BuildConfig.CHAT_GATEWAY_URL.isNotBlank() && chatAccessToken.isNotBlank()) {
+        if (welcomeAudioEnabled) {
             delay(850)
-            if (!busy && !speechPlaying) playAnswer("به ایما خوش اومدی. همین الان در مورد علایقت به من بگو تا بهتر بشناسمت.")
+            if (!busy && !speechPlaying) playLocalWelcomeGreeting()
         }
     }
 
-    fun sendMessage(speakAnswer: Boolean = false) {
-        val question = prompt.trim()
+    fun sendMessage(speakAnswer: Boolean = false, questionOverride: String? = null, imageConfirmed: Boolean = false, paidFeatureConfirmed: Boolean = false) {
+        val question = (questionOverride ?: prompt).trim()
         val imageToSend = selectedImageBase64
         val imagePreview = selectedImage
         val fileTextToSend = selectedFileText
@@ -1582,6 +1526,53 @@ fun NaeemApp(
         val fileContext = fileTextToSend?.let { "\n\nمحتوای فایل پیوست «${fileNameToSend ?: "فایل متنی"}»:\n$it" }.orEmpty()
         val finalQuestion = (question.ifBlank { if (imageToSend != null) "این تصویر را با جزئیات بررسی و تحلیل کن." else "این فایل را بررسی کن." } + fileContext).trim()
         val shouldGenerateImage = imageMode || (fileTextToSend == null && isImageGenerationRequest(finalQuestion))
+        if (shouldGenerateImage && !imageConfirmed) {
+            busy = true
+            error = ""
+            scope.launch {
+                try {
+                    val token = chatAccessTokenProvider()
+                    val catalog = GisooCatalogClient(BuildConfig.CHAT_GATEWAY_URL, token).models("image")
+                    val modelId = imageModel.removePrefix("gisoo:")
+                    val selected = catalog.firstOrNull { it.id == modelId || it.id == imageModel }
+                        ?: throw IllegalStateException("مدل انتخاب‌شده در فهرست مدل‌های تصویر پیدا نشد.")
+                    val rates = selected.pricingRates
+                    val estimate = rates["per_image"] ?: rates["image_per_image"] ?: rates["per_request"]
+                        ?: ((rates["output_per_million"] ?: rates["image_output_per_million"] ?: 0.0) * 1200.0 / 1_000_000.0)
+                    if (!(estimate > 0.0)) throw IllegalStateException("تعرفه این مدل دریافت نشد؛ برای جلوگیری از هزینه نامعلوم، تصویر ساخته نشد.")
+                    pendingImagePrompt = finalQuestion
+                    pendingImageEstimateCredits = kotlin.math.ceil(estimate).toLong().coerceAtLeast(1L)
+                    showImageCostConfirm = true
+                } catch (e: Exception) {
+                    error = e.message ?: "برآورد هزینه ساخت تصویر ناموفق بود."
+                } finally {
+                    busy = false
+                }
+            }
+            return
+        }
+        if (!shouldGenerateImage && !imageConfirmed && !paidFeatureConfirmed && (!pendingPaidFeature.isNullOrBlank() || selectedChatProvider == "gisoo")) {
+            val feature = pendingPaidFeature.orEmpty()
+            busy = true
+            error = ""
+            scope.launch {
+                try {
+                    val token = chatAccessTokenProvider()
+                    val estimate = if (feature.isNotBlank()) client.estimatePaidGateway(BuildConfig.CHAT_GATEWAY_URL, token, feature, model, finalQuestion) else client.estimateChatModel(BuildConfig.CHAT_GATEWAY_URL, token, model.removePrefix("gisoo:"), finalQuestion)
+                    pendingPaidPrompt = finalQuestion
+                    pendingPaidFeatureForConfirm = feature
+                    pendingPaidEstimateCredits = estimate.optLong("estimatedCredits", 0L)
+                    pendingPaidCanAfford = estimate.optBoolean("canAfford", false)
+                    if (pendingPaidEstimateCredits <= 0L) throw IllegalStateException("هزینه این قابلیت قابل برآورد نیست؛ اجرا متوقف شد.")
+                    showPaidCostConfirm = true
+                } catch (e: Exception) {
+                    error = e.message ?: "برآورد هزینه قابلیت پولی ناموفق بود."
+                } finally {
+                    busy = false
+                }
+            }
+            return
+        }
         prompt = ""
         selectedImageBase64 = null
         selectedImage = null
@@ -1600,14 +1591,14 @@ fun NaeemApp(
                     val bitmap = imageClient.generateViaGateway(
                         BuildConfig.CHAT_GATEWAY_URL,
                         chatAccessTokenProvider(),
-                        imageModel,
+                        if (imageModel.startsWith("gisoo:")) imageModel else "gisoo:" + imageModel,
                         finalQuestion
                     )
                     dataStore.saveImage(bitmap, finalQuestion)
                     albumImages = dataStore.images()
                     messages.add(ChatMessage("تصویر ساخته شد و در آلبوم ذخیره شد.", false, bitmap.asImageBitmap()))
                 } else {
-                    val featureForThisMessage = pendingPaidFeature
+                    val featureForThisMessage = pendingPaidFeature?.takeIf { it.isNotBlank() }
                     pendingPaidFeature = null
                     val actionReply = routeAssistantIntent(finalQuestion)
                     if (actionReply != null) {
@@ -1775,7 +1766,7 @@ fun NaeemApp(
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                             Column(Modifier.weight(1f)) {
                                 Text(appText("خوش‌آمدگویی صوتی", isEnglish), color = Color.White, fontWeight = FontWeight.Medium)
-                                Text(appText("پخش هنگام ورود به ایما", isEnglish), color = Muted, style = MaterialTheme.typography.labelSmall)
+                                Text(if (isEnglish) "On-device voice · no EMA credits" else "با صدای گوشی · بدون کسر کردیت", color = Muted, style = MaterialTheme.typography.labelSmall)
                             }
                             Switch(checked = welcomeAudioEnabled, onCheckedChange = {
                                 welcomeAudioEnabled = it
@@ -1939,7 +1930,7 @@ fun NaeemApp(
                                     Icon(Icons.Default.Psychology, null, tint = Color(0xFF8DE6C3), modifier = Modifier.size(17.dp))
                                     Spacer(Modifier.width(7.dp))
                                     Text(
-                                        if (selectedChatProvider == "gisoo") "EMA · ${model.substringAfterLast('/')}" else "EMA · مدل اصلی",
+                                        if (selectedChatProvider == "auto") "پلن: رایگان ایما" else "پلن: مدل انتخابی",
                                         color = Color.White, style = MaterialTheme.typography.labelLarge, maxLines = 1
                                     )
                                     Spacer(Modifier.width(5.dp))
@@ -2017,11 +2008,11 @@ fun NaeemApp(
                                                 item {
                                                     Surface(
                                                         onClick = {
-                                                            selectedChatProvider = "gisoo"
-                                                            context.getSharedPreferences("ema_provider_preferences", Context.MODE_PRIVATE).edit().putString("chat_provider", "gisoo").apply()
+                                                            selectedChatProvider = "auto"
+                                                            context.getSharedPreferences("ema_provider_preferences", Context.MODE_PRIVATE).edit().putString("chat_provider", "auto").apply()
                                                             model = store.model()
                                                             showEmaChatModelPicker = false
-                                                            providerTestStatus = "مدل اصلی EMA فعال شد."
+                                                            providerTestStatus = "پلن رایگان ایما فعال شد؛ استفاده از سهمیه رایگان سرویس‌های در دسترس."
                                                         },
                                                         color = Color(0xFF203B42), shape = RoundedCornerShape(10.dp),
                                                         border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x668DE6C3))
@@ -2030,10 +2021,10 @@ fun NaeemApp(
                                                             Icon(Icons.Default.AutoAwesome, null, tint = Color(0xFF8DE6C3))
                                                             Spacer(Modifier.width(9.dp))
                                                             Column(Modifier.weight(1f)) {
-                                                                Text("EMA · مدل اصلی", color = Color.White, fontWeight = FontWeight.SemiBold)
-                                                                Text("انتخاب پیش‌فرض ایما", color = Muted, style = MaterialTheme.typography.labelSmall)
+                                                                Text("رایگان ایما", color = Color.White, fontWeight = FontWeight.SemiBold)
+                                                                Text("با محدودیت · بدون کسر اعتبار از کیف پول", color = Muted, style = MaterialTheme.typography.labelSmall)
                                                             }
-                                                            if (selectedChatProvider == "gisoo") Icon(Icons.Default.CheckCircle, null, tint = Color(0xFF8DE6C3))
+                                                            if (selectedChatProvider == "auto") Icon(Icons.Default.CheckCircle, null, tint = Color(0xFF8DE6C3))
                                                         }
                                                     }
                                                 }
@@ -2053,8 +2044,8 @@ fun NaeemApp(
                                                         Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                                                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                                                 Text(option.name, color = Color.White, fontWeight = FontWeight.SemiBold)
-                                                                Text("مدل ارائه‌شده در ایما", color = Muted, style = MaterialTheme.typography.labelSmall)
-                                                                Text(option.id, color = Color(0xFF8FA2B5), style = MaterialTheme.typography.labelSmall)
+                                                                Text(if (option.price.isNotBlank()) "پولی · کسر اعتبار طبق تعرفه مدل" else "تعرفه این مدل مشخص نیست", color = if (option.price.isNotBlank()) Color(0xFFFFCC80) else Color(0xFFFF8A80), style = MaterialTheme.typography.labelSmall)
+                                                                if (option.price.isNotBlank()) Text(option.price, color = Muted, style = MaterialTheme.typography.labelSmall)
                                                             }
                                                             if (model == option.id) Icon(Icons.Default.CheckCircle, null, tint = Color(0xFF8DE6C3))
                                                         }
@@ -2067,6 +2058,46 @@ fun NaeemApp(
                                 },
                                 confirmButton = { TextButton(onClick = { showEmaChatModelPicker = false }) { Text("بستن", color = Gold) }
                                 }
+                            )
+                        }
+                        if (showImageCostConfirm) {
+                            AlertDialog(
+                                onDismissRequest = { showImageCostConfirm = false },
+                                containerColor = Panel,
+                                title = { Text("تأیید هزینه ساخت تصویر", color = Gold) },
+                                text = { Text("برآورد هزینه این تصویر: حدود " + java.text.NumberFormat.getNumberInstance(java.util.Locale.US).format(pendingImageEstimateCredits) + " کردیت. قبل از شروع رزرو می‌شود و پس از مشخص‌شدن مصرف واقعی تسویه خواهد شد.") },
+                                confirmButton = { TextButton(onClick = {
+                                    showImageCostConfirm = false
+                                    sendMessage(questionOverride = pendingImagePrompt, imageConfirmed = true)
+                                }) { Text("تأیید و ساخت", color = Gold) } },
+                                dismissButton = { TextButton(onClick = { showImageCostConfirm = false }) { Text("انصراف") } }
+                            )
+                        }
+                        if (showSpeechCostConfirm) {
+                            AlertDialog(
+                                onDismissRequest = { showSpeechCostConfirm = false },
+                                containerColor = Panel,
+                                title = { Text("تأیید هزینه صدای فارسی", color = Gold) },
+                                text = { Text("برآورد هزینه خواندن این پاسخ: حدود " + java.text.NumberFormat.getNumberInstance(java.util.Locale.US).format(pendingSpeechEstimateCredits) + " کردیت. قبل از ساخت صدا رزرو می‌شود و پس از مصرف واقعی تسویه خواهد شد." + if (pendingSpeechCanAfford) "" else "\n\nموجودی کیف پول کافی نیست؛ ابتدا آن را شارژ کن.") },
+                                confirmButton = { TextButton(enabled = pendingSpeechCanAfford, onClick = {
+                                    showSpeechCostConfirm = false
+                                    playAnswer(pendingSpeechText, pendingSpeechContinueListening, costConfirmed = true)
+                                }) { Text("تأیید و پخش", color = if (pendingSpeechCanAfford) Gold else Muted) } },
+                                dismissButton = { TextButton(onClick = { showSpeechCostConfirm = false }) { Text("انصراف") } }
+                            )
+                        }
+                        if (showPaidCostConfirm) {
+                            AlertDialog(
+                                onDismissRequest = { showPaidCostConfirm = false; pendingPaidFeature = null },
+                                containerColor = Panel,
+                                title = { Text("تأیید هزینه اجرای مدل", color = Gold) },
+                                text = { Text("برآورد هزینه این اجرا: حدود " + java.text.NumberFormat.getNumberInstance(java.util.Locale.US).format(pendingPaidEstimateCredits) + " کردیت. هزینه نهایی بر اساس مصرف واقعی محاسبه و از کیف پول ایما کسر می‌شود." + if (pendingPaidCanAfford) "" else "\n\nموجودی کیف پول برای این اجرا کافی نیست؛ ابتدا کیف پول را شارژ کن.") },
+                                confirmButton = { TextButton(enabled = pendingPaidCanAfford, onClick = {
+                                    showPaidCostConfirm = false
+                                    pendingPaidFeature = pendingPaidFeatureForConfirm
+                                    sendMessage(questionOverride = pendingPaidPrompt, paidFeatureConfirmed = true)
+                                }) { Text("تأیید و ادامه", color = if (pendingPaidCanAfford) Gold else Muted) } },
+                                dismissButton = { TextButton(onClick = { showPaidCostConfirm = false; pendingPaidFeature = null }) { Text("انصراف") } }
                             )
                         }
                         if (showExperientialModelsDialog) {
@@ -2291,9 +2322,9 @@ fun NaeemApp(
                                         )) }
                                     )
                                     DropdownMenuItem(
-                                        text = { Text(if (imageMode) "خاموش‌کردن ساخت تصویر" else "ساخت تصویر") },
+                                        text = { Text("استودیوی ساخت تصویر") },
                                         leadingIcon = { Icon(Icons.Default.AutoAwesome, contentDescription = null) },
-                                        onClick = { showComposerMenu = false; imageMode = !imageMode; if (imageMode) { selectedImage = null; selectedImageBase64 = null } }
+                                        onClick = { showComposerMenu = false; imageMode = false; selectedImage = null; selectedImageBase64 = null; showImageStudio = true; prompt = "" }
                                     )
                                     DropdownMenuItem(
                                         text = { Text(if (searchMode) "خاموش‌کردن جست‌وجوی وب" else "جست‌وجوی وب") },
@@ -2618,24 +2649,6 @@ fun NaeemApp(
                 confirmButton = { TextButton(onClick = { showCreatorInfo = false }) { Text(appText("بستن", isEnglish), color = Gold) } })
         }
 
-        if (tutorialStep >= 0) {
-            val target = when (guidedTourItems[tutorialStep].target) {
-                "شناخت دیجیتال" -> dnaTargetBounds
-                else -> Rect.Zero
-            }
-            GuidedTourOverlay(step = tutorialStep, targetBounds = target, isEnglish = isEnglish,
-                onPrevious = { if (tutorialStep > 0) tutorialStep-- },
-                onNext = {
-                    if (tutorialStep >= guidedTourItems.lastIndex) {
-                        onboardingPrefs.edit().putBoolean("guided_tour_completed_v2", true).apply()
-                        tutorialStep = -1
-                        toolbarTutorialStep = 0
-                        showToolbarTutorial = true
-                    } else tutorialStep++
-                }
-            )
-        }
-
         if (showPcControl) {
             Dialog(onDismissRequest = { showPcControl = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
                 Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF050B16)) {
@@ -2671,7 +2684,7 @@ fun NaeemApp(
                         isEnglish = isEnglish,
                         onClose = { showGisooStudio = false },
                         onChat = { showGisooStudio = false },
-                        onImage = { showGisooStudio = false; imageMode = true; prompt = "" },
+                        onImage = { showGisooStudio = false; imageMode = false; showImageStudio = true; prompt = "" },
                         onVideo = { selectedProfessionalVideoModel = ""; showGisooStudio = false; showProfessionalVideo = true },
                         onMusic = { showGisooStudio = false; musicCreationStart = true; showMusic = true },
                         onLive = { showGisooStudio = false; showLiveConversation = true },
@@ -2693,7 +2706,8 @@ fun NaeemApp(
                             imageModel = "gisoo:$selectedImageModel"
                             store.saveImageModel(imageModel)
                             showGisooStudio = false
-                            imageMode = true
+                            imageMode = false
+                            showImageStudio = true
                             prompt = ""
                             providerTestStatus = "مدل تصویر EMA انتخاب شد: $selectedImageModel"
                         },
@@ -2774,14 +2788,14 @@ fun NaeemApp(
                 0 -> "Choose which AI model answers your text conversations. You can switch models whenever you like."
                 1 -> "Open your EMA Wallet to review your balance, purchases, and subscription or payment options."
                 2 -> "Your green fingerprint opens Digital DNA: EMA's private, editable understanding of your interests, goals, tastes, skills, and preferences, built from what you choose to share."
-                3 -> "This is your personal command center. Open My Spaces to find health, finance, travel, journal, memory, and your other tools."
+                3 -> "My Spaces is your personal command center: one place for the tools and areas you use in everyday life. Explore health and nutrition, workouts, medication reminders, finance, markets, travel, outdoor routes, your journal, smart memory, weekly reports, creative tools, entertainment, and learning. Each space has its own purpose and visual identity, so related tools are easy to recognize. You can search by name, switch between all, free, and paid tools, and tap any tile to read what it does before opening it. Paid tools stay visible even when you do not have access, so you can understand the full platform before deciding what to activate."
                 4 -> "Start a natural, two-way live voice conversation with EMA. Choose the conversation quality inside the Live screen."
                 else -> "The star opens EMA Plus: your creative studio for AI images, videos, music, and other advanced creation tools."
             } else when (toolbarTutorialStep) {
                 0 -> "از این قسمت مدل هوش مصنوعیِ پاسخ‌گوی گفت‌وگوهای متنی را انتخاب می‌کنی. هر زمان بخواهی می‌توانی مدل را تغییر بدهی."
                 1 -> "از این آیکون وارد کیف پول ایما می‌شوی؛ موجودی، خریدها و گزینه‌های پرداخت و اشتراک را اینجا می‌بینی."
                 2 -> "اثر انگشت سبزرنگ، بخش شناخت دیجیتال تو را باز می‌کند؛ تصویری خصوصی و قابل‌ویرایش از علایق، هدف‌ها، سلیقه‌ها و مهارت‌هایت که با گفت‌وگوهایت به‌مرور کامل‌تر می‌شود."
-                3 -> "این دکمه مرکز فرماندهی شخصی توست. در «فضاهای من» بخش‌هایی مثل سلامت، مالی، سفر، روزنگار، حافظه و ابزارهای دیگر را پیدا می‌کنی."
+                3 -> "«فضاهای من» مرکز فرماندهی زندگی و کارهای تو در ایماست؛ جایی که ابزارهای مختلف بدون پراکندگی کنار هم قرار می‌گیرند. از سلامت و تغذیه، ورزش و یادآور دارو تا دفتر مالی، نبض بازار، سفر و طبیعت‌گردی، روزنگار، حافظه هوشمند و گزارش‌های هفتگی را اینجا پیدا می‌کنی. ابزارهای خلاقانه، موسیقی، ویدئو، سرگرمی و یادگیری هم در همین فضا در دسترس‌اند. هر گروه رنگ و هویت بصری خودش را دارد تا سریع‌تر پیدایش کنی. می‌توانی بین همه ابزارها، رایگان و پولی جابه‌جا شوی، نام ابزار را جست‌وجو کنی و با لمس هر مربع، پیش از ورود توضیحات کاملش را بخوانی. ابزارهای پولی هم همیشه قابل مشاهده‌اند؛ حتی اگر هنوز فعالشان نکرده باشی."
                 4 -> "با این دکمه وارد گفت‌وگوی صوتی زنده و دوطرفه با ایما می‌شوی. کیفیت مکالمه را داخل صفحه لایو انتخاب می‌کنی."
                 else -> "ستاره، استودیوی خلاقانه EMA Plus را باز می‌کند؛ جایی برای ساخت تصویر، ویدیو، موسیقی و استفاده از ابزارهای پیشرفته تولید محتوا."
             }
@@ -2921,7 +2935,7 @@ fun NaeemApp(
                             showHub = false
                             when (tool) {
                                 "chat" -> showHub = false
-                                "image" -> { imageMode = true; prompt = "" }
+                                "image" -> { imageMode = false; showImageStudio = true; prompt = "" }
                                 "professionalvideo" -> { selectedProfessionalVideoModel = ""; showProfessionalVideo = true }
                                 "freevideo" -> showBeginnerVideo = true
                                 "video" -> showVideoCreator = true
@@ -3194,6 +3208,28 @@ fun NaeemApp(
             Dialog(onDismissRequest = { showPodcast = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
                 Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF050B16)) {
                     ModuleScreenBackdrop("music") { PodcastDashboard(onClose = { showPodcast = false }) }
+                }
+            }
+        }
+        if (showImageStudio) {
+            Dialog(onDismissRequest = { showImageStudio = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF050B16)) {
+                    ModuleScreenBackdrop("image") {
+                        ImageStudioDashboard(
+                            gatewayUrl = BuildConfig.CHAT_GATEWAY_URL,
+                            accessToken = chatAccessToken,
+                            initialModelId = imageModel,
+                            onClose = { showImageStudio = false },
+                            onModelSelected = { selectedImageModel ->
+                                imageModel = selectedImageModel
+                                store.saveImageModel(selectedImageModel)
+                            },
+                            onImageCreated = { bitmap, imagePrompt ->
+                                dataStore.saveImage(bitmap, imagePrompt)
+                                albumImages = dataStore.images()
+                            }
+                        )
+                    }
                 }
             }
         }
@@ -3645,8 +3681,8 @@ fun NaeemApp(
                         Divider(color = Color(0xFF3A3D45), modifier = Modifier.padding(vertical = 5.dp))
                         Text(if (isEnglish) "Secure AI connection" else "اتصال امن هوش مصنوعی", color = Gold, fontWeight = FontWeight.SemiBold)
                         Text(
-                            if (isEnglish) "EMA chat uses its secure server gateway. Automatic mode uses only free routes: Experiential Labs, then EMA's internal engine (currently powered by Groq). You can manually select a free engine; paid engines are shown separately and remain blocked until wallet pricing and reservation are enabled. Provider-native free-tier rate limits may apply. IMA Live, image generation, image analysis, and speech synthesis use separate routes. Provider API keys stay on the secure server."
-                            else "چت ایما از درگاه امن سرور عبور می‌کند. حالت خودکار فقط از مسیرهای رایگان و تأییدشده استفاده می‌کند: ابتدا Experiential Labs و سپس موتور داخلی ایما (فعلاً با زیرساخت Groq). می‌توانی موتور رایگان را دستی انتخاب کنی؛ موتورهای پولی جدا نمایش داده می‌شوند و تا زمان فعال‌شدن تعرفه و رزرو امن کیف پول اجرا نمی‌شوند. محدودیت‌های رایگان خود ارائه‌دهنده ممکن است اعمال شود. گفت‌وگوی زنده، ساخت تصویر، تحلیل تصویر و تبدیل متن به گفتار مسیرهای جداگانه دارند. کلیدهای API فقط روی سرور امن نگهداری می‌شوند.",
+                            if (isEnglish) "EMA chat uses its secure server gateway. Automatic mode uses only free routes: Experiential Labs, then EMA's internal free engine. You can manually select a free engine; paid engines are shown separately and remain blocked until wallet pricing and reservation are enabled. Provider-native free-tier rate limits may apply. IMA Live, image generation, image analysis, and speech synthesis use separate routes. Provider API keys stay on the secure server."
+                            else "چت ایما از درگاه امن سرور عبور می‌کند. حالت خودکار فقط از مسیرهای رایگان و تأییدشده استفاده می‌کند: ابتدا Experiential Labs و سپس موتور رایگان داخلی ایما. می‌توانی موتور رایگان را دستی انتخاب کنی؛ موتورهای پولی جدا نمایش داده می‌شوند و تا زمان فعال‌شدن تعرفه و رزرو امن کیف پول اجرا نمی‌شوند. محدودیت‌های رایگان خود ارائه‌دهنده ممکن است اعمال شود. گفت‌وگوی زنده، ساخت تصویر، تحلیل تصویر و تبدیل متن به گفتار مسیرهای جداگانه دارند. کلیدهای API فقط روی سرور امن نگهداری می‌شوند.",
                             color = Color(0xFFB9E5C9), style = MaterialTheme.typography.bodySmall
                         )
                         Text(appText("شناسه مدل ساخت تصویر", isEnglish))
@@ -3917,7 +3953,7 @@ private val guidedTourItems = listOf(
     GuidedTourItem(
         "شناخت دیجیتال",
         "درس اول: شناخت دیجیتال تو",
-        "شناخت دیجیتال، تصویری خصوصی و قابل‌ویرایش از علایق، هدف‌ها، سلیقه‌ها و مهارت‌های توست. هرچه در گفت‌وگوها یا پیام‌های صوتیِ ارسالی با ایما در میان بگذاری، این شناخت کامل‌تر می‌شود. ایما از آن برای پاسخ‌ها و پیشنهادهای متناسب‌تر استفاده می‌کند؛ هر زمان هم می‌توانی اطلاعاتش را ببینی، اصلاح یا حذف کنی."
+        "شناخت دیجیتال، تصویر زنده و خصوصی ایما از چیزهایی است که خودت درباره علایق، هدف‌ها، سلیقه‌ها، مهارت‌ها و تجربه‌هایت با او در میان می‌گذاری. لازم نیست فرم‌های طولانی پر کنی؛ کافی است طبیعی با ایما حرف بزنی یا پیام صوتی بفرستی. مثلاً بگویی به معماری ژاپنی علاقه داری، روی یک کسب‌وکار تازه کار می‌کنی یا پاسخ‌های کوتاه و مستقیم را ترجیح می‌دهی. ایما از این نشانه‌ها برای شناخت بهتر تو و ارائه پاسخ‌ها، برنامه‌ها و پیشنهادهای مرتبط‌تر استفاده می‌کند؛ نه برای قضاوت یا ساختن حدس‌های بی‌پایه. اتفاق‌های روزمره هم لزوماً به پروفایل دائمی اضافه نمی‌شوند. هر زمان بخواهی می‌توانی شناخت‌های ثبت‌شده را ببینی، اصلاح کنی یا پاک کنی؛ کنترل این تصویر دیجیتال همیشه دست خودت است."
     )
 )
 
@@ -3928,7 +3964,7 @@ private fun GuidedTourOverlay(step: Int, targetBounds: Rect, isEnglish: Boolean,
     val targetsEn = listOf("Digital DNA")
     val titlesEn = listOf("Lesson 1: How your Digital DNA grows")
     val descriptionsEn = listOf(
-        "EMA’s Digital DNA is not biological or genetic DNA. It is a private, editable understanding built from what you choose to share over time: lasting interests, goals, tastes, skills, experience, lifestyle, and work or collaboration preferences. You do not need long forms. Talk naturally or deliberately send a voice message: “I love Japanese architecture,” “I am developing a new business,” or “I prefer clear, direct answers.” Clear, repeated preferences help EMA understand you. A one-time event belongs in your journal or a relevant space, not automatically in your lasting profile. EMA uses this understanding to tailor answers, plans, ideas, and collaboration suggestions, so you do not need to repeat the same context. You can review, correct, or delete what is saved in My Digital DNA."
+        "EMA’s Digital DNA is a private, evolving picture of the interests, goals, tastes, skills, and experience you choose to share. There is no long form to complete: simply talk naturally or send a voice message. You might say that you enjoy Japanese architecture, are building a new business, or prefer concise and direct answers. EMA uses these signals to make conversations, plans, ideas, and suggestions more relevant, without judging you or inventing unsupported assumptions. A one-time event does not automatically become part of your lasting profile. You stay in control: you can review, correct, or delete saved insights whenever you want."
     )
     val targetText = if (isEnglish) targetsEn[index] else item.target
     val titleText = if (isEnglish) titlesEn[index] else item.title
@@ -3955,6 +3991,9 @@ private fun GuidedTourOverlay(step: Int, targetBounds: Rect, isEnglish: Boolean,
                             Text(if (isEnglish) "Lesson ${index + 1} of ${guidedTourItems.size}" else "درس ${index + 1} از ${guidedTourItems.size}", color = Color(0xFF9EACC0), style = MaterialTheme.typography.labelMedium)
                         }
                         LinearProgressIndicator(progress = { (index + 1).toFloat() / guidedTourItems.size }, modifier = Modifier.fillMaxWidth().height(3.dp), color = Color(0xFF9CB9F4), trackColor = Color(0xFF303847))
+                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            DnaAnimatedVisual(Modifier.size(112.dp))
+                        }
                         Text(targetText, color = Color(0xFFBFD2FF), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                         Text(titleText, color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Text(descriptionText, color = Color(0xFFB8C2CE), style = MaterialTheme.typography.bodySmall, lineHeight = MaterialTheme.typography.bodySmall.lineHeight * 1.35)

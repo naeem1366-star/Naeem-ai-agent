@@ -191,7 +191,7 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
     }
     val referenceImagesPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
         if (uris.isNotEmpty()) scope.launch {
-            val chosen = uris.take(3)
+            val chosen = uris.take((selected?.maxReferenceImages ?: 3).coerceIn(1, 3))
             runCatching {
                 val uploaded = mutableListOf<String>()
                 for (uri in chosen) {
@@ -216,7 +216,7 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
     }
     val referenceAudioPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
         if (uris.isNotEmpty()) scope.launch {
-            val chosen = uris.take(3)
+            val chosen = uris.take((selected?.maxReferenceAudio ?: 3).coerceIn(1, 3))
             runCatching {
                 val uploaded = mutableListOf<String>()
                 for (uri in chosen) {
@@ -309,10 +309,15 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
             Text("توضیح ویدیو", color = Color.White, fontWeight = FontWeight.Bold)
             OutlinedTextField(prompt, { prompt = it.take(4000) }, modifier = Modifier.fillMaxWidth(), minLines = 4, placeholder = { Text("صحنه، سوژه، حرکت دوربین، نور و سبک ویدیو را توضیح بده…") }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedBorderColor = silver, unfocusedBorderColor = Color(0xFF46515F)))
             Text("${prompt.length}/4000 نویسه", color = muted, style = MaterialTheme.typography.labelSmall)
+            if (imageData != null) {
+                Text("حالت فریم آغازین فعاله؛ برای استفاده از تصاویر یا ویدیوی مرجع، اول تصویر آغازین رو حذف کن.", color = Color(0xFFFFD28A), style = MaterialTheme.typography.labelSmall)
+            } else if (referenceImagesData.isNotEmpty() || !referenceVideoUrl.isNullOrBlank()) {
+                Text("حالت فایل مرجع فعاله؛ برای استفاده از فریم آغازین، اول فایل‌های مرجع رو حذف کن.", color = Color(0xFFFFD28A), style = MaterialTheme.typography.labelSmall)
+            }
 
             if (model.imageInput) {
                 Text("تصویر آغازین ویدئو", color = Color.White, fontWeight = FontWeight.Bold)
-                OutlinedButton(onClick = { imagePicker.launch("image/*") }, enabled = !running, modifier = Modifier.fillMaxWidth()) {
+                OutlinedButton(onClick = { imagePicker.launch("image/*") }, enabled = !running && referenceImagesData.isEmpty() && referenceVideoUrl.isNullOrBlank() && videoUri == null && referenceAudioData.isEmpty(), modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Default.ImageIcon, null); Spacer(Modifier.width(7.dp)); Text(if (imageUri == null) "انتخاب تصویر آغازین" else "تعویض تصویر آغازین")
                 }
                 if (imageUri != null) TextButton(onClick = { imageUri = null; imageData = null }) { Text("حذف تصویر") }
@@ -320,7 +325,7 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
             }
             if (model.referenceImages) {
                 Text("تصاویر مرجع (حداکثر ${model.maxReferenceImages})", color = Color.White, fontWeight = FontWeight.Bold)
-                OutlinedButton(onClick = { referenceImagesPicker.launch("image/*") }, enabled = !running, modifier = Modifier.fillMaxWidth()) {
+                OutlinedButton(onClick = { referenceImagesPicker.launch("image/*") }, enabled = !running && imageData == null, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Default.ImageIcon, null); Spacer(Modifier.width(7.dp)); Text(if (referenceImageUris.isEmpty()) "انتخاب تصاویر مرجع" else "تعویض تصاویر مرجع")
                 }
                 if (referenceImageUris.isNotEmpty()) {
@@ -330,7 +335,7 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
             }
             if (model.referenceVideo) {
                 Text("ویدیوی مرجع (یک فایل)", color = Color.White, fontWeight = FontWeight.Bold)
-                OutlinedButton(onClick = { videoPicker.launch(arrayOf("video/mp4", "video/quicktime", "video/*")) }, enabled = !running && !videoUploading, modifier = Modifier.fillMaxWidth()) {
+                OutlinedButton(onClick = { videoPicker.launch(arrayOf("video/mp4", "video/quicktime", "video/*")) }, enabled = !running && !videoUploading && imageData == null, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Default.CloudDownload, null); Spacer(Modifier.width(7.dp))
                     Text(if (videoUri == null) "انتخاب ویدیوی مرجع" else "تعویض ویدیوی مرجع")
                 }
@@ -343,7 +348,10 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
             }
             if (model.referenceAudio) {
                 Text("صدای مرجع (حداکثر ${model.maxReferenceAudio} فایل)", color = Color.White, fontWeight = FontWeight.Bold)
-                OutlinedButton(onClick = { referenceAudioPicker.launch("audio/*") }, enabled = !running, modifier = Modifier.fillMaxWidth()) {
+                if (referenceImagesData.isEmpty() && referenceVideoUrl.isNullOrBlank()) {
+                    Text("برای فعال‌شدن انتخاب صدا، ابتدا حداقل یک تصویر یا ویدیوی مرجع اضافه کن.", color = muted, style = MaterialTheme.typography.labelSmall)
+                }
+                OutlinedButton(onClick = { referenceAudioPicker.launch("audio/*") }, enabled = !running && (referenceImagesData.isNotEmpty() || !referenceVideoUrl.isNullOrBlank()), modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Default.CloudDownload, null); Spacer(Modifier.width(7.dp)); Text("انتخاب فایل‌های صوتی MP3/WAV")
                 }
                 if (referenceAudioUris.isNotEmpty()) {
@@ -356,8 +364,10 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
                 Text("برچسب فایل‌های مرجع مثل [Video 1] و [Image 1] و [Audio 1] به‌صورت خودکار به توضیح اضافه می‌شوند تا مدل بداند هر فایل چه نقشی دارد.", color = Color(0xFF9BD2A9), style = MaterialTheme.typography.labelSmall)
                 Text("فایل‌ها در فضای خصوصی EMA ذخیره می‌شوند و فقط لینک HTTPS زمان‌دار برای پردازش دریافت می‌کنند.", color = muted, style = MaterialTheme.typography.labelSmall)
             }
-            Text("پرامپت منفی (اختیاری)", color = Color.White, fontWeight = FontWeight.Bold)
-            OutlinedTextField(negativePrompt, { negativePrompt = it.take(2000) }, modifier = Modifier.fillMaxWidth(), minLines = 2, placeholder = { Text("مواردی که نباید در خروجی دیده شوند؛ مثلاً متن، واترمارک…") }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedBorderColor = silver, unfocusedBorderColor = Color(0xFF46515F)))
+            if (model.supportsNegativePrompt) {
+                Text("پرامپت منفی (اختیاری)", color = Color.White, fontWeight = FontWeight.Bold)
+                OutlinedTextField(negativePrompt, { negativePrompt = it.take(2000) }, modifier = Modifier.fillMaxWidth(), minLines = 2, placeholder = { Text("مواردی که نباید در خروجی دیده شوند؛ مثلاً متن، واترمارک…") }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedBorderColor = silver, unfocusedBorderColor = Color(0xFF46515F)))
+            }
 
             Text("تنظیمات خروجی", color = Color.White, fontWeight = FontWeight.Bold)
             Surface(color = panel, shape = RoundedCornerShape(13.dp)) {
@@ -382,7 +392,7 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
             Button(
                 onClick = { confirm = true },
                 enabled = !running && accessToken.isNotBlank() && prompt.isNotBlank() &&
-                    (!model.id.startsWith("netarz:") || model.pricePerSecond > 0) &&
+                    (!model.id.startsWith("gisoo:") || (model.pricePerSecondCredits > 0 || model.pricePerMinuteCredits > 0 || model.pricePerRequestCredits > 0)) &&
                     (model.seconds.isEmpty() || seconds in model.seconds) &&
                     (model.sizes.isEmpty() || size in model.sizes) &&
                     (referenceAudioData.isEmpty() || imageData != null || referenceImagesData.isNotEmpty() || referenceVideoUrl != null) && !videoUploading,
@@ -451,7 +461,7 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
                                         if (item.videoInput) add("ورودی ویدیو")
                                         if (item.audio) add("همراه صدا")
                                         if (item.seconds.isNotEmpty()) add(item.seconds.joinToString("، ") + " ثانیه")
-                                        if (item.id.startsWith("gisoo:") && item.pricePerSecond > 0) add(String.format(java.util.Locale.US, "%.4f دلار/ثانیه", item.pricePerSecond))
+                                        if (item.id.startsWith("gisoo:") && (item.pricePerSecondCredits > 0 || item.pricePerMinuteCredits > 0 || item.pricePerRequestCredits > 0)) add(String.format(java.util.Locale.US, "%.0f کردیت/ثانیه", item.pricePerSecondCredits).takeIf { item.pricePerSecondCredits > 0 } ?: String.format(java.util.Locale.US, "%.0f کردیت/دقیقه", item.pricePerMinuteCredits).takeIf { item.pricePerMinuteCredits > 0 } ?: String.format(java.util.Locale.US, "%.0f کردیت/درخواست", item.pricePerRequestCredits))
                                     }.joinToString(" • ").ifBlank { "ساخت ویدیو از متن" },
                                     color = if (item.id.endsWith(":free")) Color(0xFFBCE4C5) else Color(0xFFB7C7D9),
                                     style = MaterialTheme.typography.labelSmall
@@ -474,9 +484,14 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
                 val charge = if (model.id.endsWith(":free")) {
                     "این مدل از سهمیه رایگان Experiential استفاده می‌کند. اگر سهمیه تمام شود، درخواست متوقف می‌شود و به مدل پولی منتقل نخواهد شد."
                 } else {
-                    val estimate = model.pricePerSecond * seconds
-                    if (estimate > 0) "برآورد اولیه هزینه: حدود ${String.format(java.util.Locale.US, "%.4f", estimate)} دلار؛ این مدل از اعتبار پولی EMA استفاده می‌کند."
-                    else "قیمت این مدل مشخص نیست؛ برای جلوگیری از هزینه نامعلوم، امکان شروع تولید غیرفعال است."
+                    val unitEstimate = when {
+                        model.pricePerSecondCredits > 0 -> model.pricePerSecondCredits * seconds
+                        model.pricePerMinuteCredits > 0 -> model.pricePerMinuteCredits * seconds / 60.0
+                        else -> model.pricePerRequestCredits
+                    }
+                    val estimate = unitEstimate * (model.sizeMultipliers[size] ?: 1.0)
+                    if (estimate > 0) "برآورد هزینه این ویدیو: حدود ${String.format(java.util.Locale.US, "%.0f", kotlin.math.ceil(estimate))} کردیت. قبل از شروع رزرو می‌شود و پس از مشخص‌شدن مصرف واقعی تسویه خواهد شد."
+                    else "تعرفه این مدل مشخص نیست؛ برای جلوگیری از هزینه نامعلوم، امکان شروع تولید غیرفعال است."
                 }
                 Text("مدل: ${model.name}\nمدت: $seconds ثانیه\nاندازه: $size\n\n$charge")
             },
@@ -495,7 +510,7 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
                                 model.id, finalPrompt, seconds, size, imageData,
                                 referenceImagesData, referenceVideoUrl, referenceAudioData, negativePrompt
                             )
-                            status = if (model.id.endsWith(":free")) "درخواست رایگان Experiential پذیرفته شد؛ در حال ساخت ویدیو…" else "درخواست پذیرفته شد؛ هزینه اعلام‌شده: ${job.estimatedUsd.ifBlank { "اعلام نشده" }} دلار."
+                            status = if (model.id.endsWith(":free")) "درخواست رایگان Experiential پذیرفته شد؛ در حال ساخت ویدیو…" else "درخواست پذیرفته شد؛ اعتبار لازم رزرو شد و پس از محاسبه مصرف واقعی تسویه می‌شود."
                             val bytes = api.waitForVideo(job.id) { update ->
                                 withContext(Dispatchers.Main) {
                                     progress = update.progress

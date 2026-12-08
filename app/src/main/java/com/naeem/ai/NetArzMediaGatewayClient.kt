@@ -68,22 +68,47 @@ class NetArzMediaGatewayClient(
                 fun strings(key: String) = caps.optJSONArray(key)?.let { array ->
                     (0 until array.length()).mapNotNull { array.optString(it).takeIf(String::isNotBlank) }
                 }.orEmpty()
-                val seedance = id.contains("seedance-2", ignoreCase = true)
+                // Prefer the live capability metadata returned by Gisoo. The Seedance
+                // fallback is only for older catalog responses that omit these fields;
+                // Gisoo's current video guide documents reference media for Seedance 2.x.
+                val seedanceReferenceFallback = id.contains("seedance-2", ignoreCase = true)
+                fun capabilityFlag(vararg keys: String, fallback: Boolean = false): Boolean {
+                    for (key in keys) if (caps.has(key) && !caps.isNull(key)) return caps.optBoolean(key, fallback)
+                    return fallback
+                }
+                fun capabilityLimit(vararg keys: String, fallback: Int): Int {
+                    for (key in keys) {
+                        if (caps.has(key) && !caps.isNull(key)) {
+                            val value = caps.optInt(key, fallback)
+                            return value.coerceIn(0, 20)
+                        }
+                    }
+                    return fallback
+                }
+                val creditPricing = item.optJSONObject("ema_pricing_credits") ?: JSONObject()
+                val sizeMultipliers = caps.optJSONObject("size_multipliers")?.let { obj -> obj.keys().asSequence().associateWith { key -> obj.optDouble(key, 1.0) } }.orEmpty()
+                val supportsReferenceImages = capabilityFlag("reference_images", "referenceImages", "supports_reference_images", fallback = seedanceReferenceFallback)
+                val supportsReferenceVideo = capabilityFlag("reference_video", "referenceVideo", "supports_reference_video", fallback = seedanceReferenceFallback)
+                val supportsReferenceAudio = capabilityFlag("reference_audio", "referenceAudio", "supports_reference_audio", fallback = seedanceReferenceFallback)
                 NetArzVideoModel(
                     id = "gisoo:" + id,
                     name = item.optString("name").ifBlank { id.substringAfterLast('/') },
                     description = item.optString("description"),
                     seconds = strings("seconds").mapNotNull { it.toIntOrNull() },
                     sizes = strings("sizes"),
-                    imageInput = !seedance && caps.optBoolean("image_input", id.contains("veo", true)),
-                    videoInput = caps.optBoolean("video_input", seedance),
-                    audio = caps.optBoolean("audio", false),
-                    pricePerSecond = item.optJSONObject("pricing")?.optDouble("per_second", 0.0) ?: 0.0,
-                    referenceImages = seedance,
-                    referenceVideo = seedance,
-                    referenceAudio = seedance,
-                    maxReferenceImages = if (seedance) 3 else 0,
-                    maxReferenceAudio = if (seedance) 3 else 0
+                    imageInput = capabilityFlag("image_input", "imageInput", "input_image", fallback = id.contains("veo", true)),
+                    videoInput = capabilityFlag("video_input", "videoInput", "input_video", fallback = false),
+                    audio = capabilityFlag("audio", "audio_output", "output_audio", fallback = false),
+                    pricePerSecondCredits = creditPricing.optDouble("per_second", 0.0),
+                    pricePerMinuteCredits = creditPricing.optDouble("per_minute", 0.0),
+                    pricePerRequestCredits = creditPricing.optDouble("per_request", 0.0),
+                    sizeMultipliers = sizeMultipliers,
+                    referenceImages = supportsReferenceImages,
+                    referenceVideo = supportsReferenceVideo,
+                    referenceAudio = supportsReferenceAudio,
+                    maxReferenceImages = if (supportsReferenceImages) capabilityLimit("max_reference_images", "maxReferenceImages", fallback = 3) else 0,
+                    maxReferenceAudio = if (supportsReferenceAudio) capabilityLimit("max_reference_audio", "maxReferenceAudio", fallback = 3) else 0,
+                    supportsNegativePrompt = capabilityFlag("negative_prompt", "supports_negative_prompt", fallback = id.contains("veo", ignoreCase = true))
                 )
             }
         }
@@ -151,6 +176,26 @@ class NetArzMediaGatewayClient(
         }
     }
 
+    suspend fun musicModelPricing(): List<NetArzMusicPrice> = withContext(Dispatchers.IO) {
+        http.newCall(request("/v1/gisoo/models?type=music").get().build()).execute().use { response ->
+            val body = response.body?.string().orEmpty()
+            if (!response.isSuccessful) throw IllegalStateException(errorMessage(response.code, body))
+            val data = JSONObject(body).optJSONArray("data") ?: return@withContext emptyList()
+            (0 until data.length()).mapNotNull { index ->
+                val item = data.optJSONObject(index) ?: return@mapNotNull null
+                val id = item.optString("id").takeIf(String::isNotBlank) ?: return@mapNotNull null
+                val pricing = item.optJSONObject("ema_pricing_credits") ?: JSONObject()
+                NetArzMusicPrice(
+                    id = "gisoo:" + id,
+                    perRequestCredits = pricing.optDouble("per_request", 0.0),
+                    perSecondCredits = pricing.optDouble("per_second", 0.0),
+                    perMinuteCredits = pricing.optDouble("per_minute", 0.0),
+                    pricingUnit = item.optString("pricing_unit"),
+                )
+            }
+        }
+    }
+
     suspend fun generateMusic(
         model: String,
         prompt: String,
@@ -198,6 +243,12 @@ class NetArzMediaGatewayClient(
         require(referenceImages.size <= 3) { "حداکثر سه تصویر مرجع مجاز است." }
         require(referenceAudio.size <= 3) { "حداکثر سه فایل صوتی مرجع مجاز است." }
         require(referenceVideoUrl.isNullOrBlank() || referenceVideoUrl.startsWith("https://")) { "ویدیوی مرجع باید نشانی HTTPS معتبر داشته باشد." }
+        require(imageBase64.isNullOrBlank() || (referenceImages.isEmpty() && referenceVideoUrl.isNullOrBlank() && referenceAudio.isEmpty())) {
+            "فریم آغازین را نمی‌توان هم‌زمان با فایل‌های مرجع ارسال کرد؛ یکی از دو روش ورودی را انتخاب کن."
+        }
+        require(referenceAudio.isEmpty() || referenceImages.isNotEmpty() || !referenceVideoUrl.isNullOrBlank()) {
+            "صدای مرجع به‌تنهایی قابل استفاده نیست؛ همراه آن دست‌کم یک تصویر یا ویدیوی مرجع انتخاب کن."
+        }
         val payload = JSONObject().put("model", model).put("prompt", prompt.trim())
             .put("seconds", seconds.toString()).put("size", size)
         if (!imageBase64.isNullOrBlank()) payload.put("image", "data:image/jpeg;base64,$imageBase64")

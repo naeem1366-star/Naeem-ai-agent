@@ -37,6 +37,7 @@ import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
+import org.json.JSONArray
 import java.util.concurrent.TimeUnit
 
 internal data class GisooCatalogModel(
@@ -45,8 +46,10 @@ internal data class GisooCatalogModel(
     val provider: String,
     val description: String,
     val price: String,
+    val pricingRates: Map<String, Double>,
     val pricingUnit: String,
-    val capabilities: String
+    val capabilities: String,
+    val capabilitiesJson: String = "{}"
 )
 
 internal class GisooCatalogClient(private val gatewayUrl: String, private val token: String) {
@@ -74,14 +77,21 @@ internal class GisooCatalogClient(private val gatewayUrl: String, private val to
                         (0 until array.length()).mapNotNull { i ->
                             val item = array.optJSONObject(i) ?: return@mapNotNull null
                             val id = item.optString("id").takeIf { it.isNotBlank() } ?: return@mapNotNull null
-                            val pricing = item.optJSONObject("pricing") ?: JSONObject()
+                            val pricing = item.optJSONObject("ema_pricing_credits") ?: JSONObject()
                             val caps = item.optJSONObject("capabilities") ?: JSONObject()
-                            val priceText = pricing.keys().asSequence().take(3).map { key -> "$key: ${pricing.optString(key)}" }.joinToString(" · ")
+                            fun maxPrice(value: Any?): Double = when (value) {
+                                is Number -> value.toDouble().coerceAtLeast(0.0)
+                                is JSONObject -> value.keys().asSequence().map { key -> maxPrice(value.opt(key)) }.maxOrNull() ?: 0.0
+                                is JSONArray -> (0 until value.length()).map { index -> maxPrice(value.opt(index)) }.maxOrNull() ?: 0.0
+                                else -> 0.0
+                            }
+                            val priceRates = pricing.keys().asSequence().associateWith { key -> maxPrice(pricing.opt(key)) }
+                            val priceText = priceRates.entries.take(3).joinToString(" · ") { (key, value) -> "$key: ${String.format(java.util.Locale.US, "%.0f", value)} کردیت" }
                             val capText = caps.keys().asSequence().filter { key -> caps.opt(key) !is JSONObject }.take(6)
                                 .map { key -> "$key: ${caps.optString(key)}" }.joinToString(" · ")
                             GisooCatalogModel(id, item.optString("name").ifBlank { id.substringAfterLast('/') },
                                 item.optString("owned_by").ifBlank { "EMA AI" }, item.optString("description"),
-                                priceText, item.optString("pricing_unit"), capText)
+                                priceText, priceRates, item.optString("pricing_unit"), capText, caps.toString())
                         }
                     }
                 }.getOrElse { failure ->
@@ -455,7 +465,11 @@ fun GisooStudioDashboard(
                                     }.padding(horizontal = 15.dp, vertical = 13.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text(model.name, color = Color.White, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f), maxLines = 1)
+                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        Text(model.name, color = Color.White, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium, style = MaterialTheme.typography.bodyLarge, maxLines = 1)
+                                        Text(if (model.price.isNotBlank()) (if (isEnglish) "Paid · EMA credits per unit" else "پولی · تعرفه به کردیت ایما") else (if (isEnglish) "Price not listed · unavailable until verified" else "تعرفه نامشخص · تا زمان تعیین هزینه اجرا نمی‌شود"), color = if (model.price.isNotBlank()) Color(0xFFFFD18A) else Color(0xFFFF8A80), style = MaterialTheme.typography.labelSmall)
+                                        if (model.price.isNotBlank()) Text(model.price, color = Color(0xFFADB8C6), style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                                    }
                                     if (isSelected) Icon(Icons.Default.ArrowForward, null, tint = Color(0xFF8DE6C3), modifier = Modifier.size(17.dp))
                                 }
                                 if (expandedModelId == model.id) {
@@ -493,6 +507,6 @@ fun GisooStudioDashboard(
                 shape = RoundedCornerShape(14.dp)
             ) { Text(if (isEnglish) "Open with selected model" else "ورود به ابزار با مدل انتخاب‌شده", fontWeight = FontWeight.Bold) }
         }
-        Text(if (isEnglish) "Provider prices are indicative. Final EMA credit usage is calculated server-side from actual usage and the current billing rules." else "هزینه نهایی مصرف اعتبار در سرور EMA بر اساس تعرفه و میزان استفاده محاسبه می‌شود.", color = Color(0xFF7F90A3), style = MaterialTheme.typography.labelSmall)
+        Text(if (isEnglish) "Provider prices are indicative. Final EMA credit usage is calculated server-side from actual usage and the current billing rules." else "مبلغ نمایش‌داده‌شده نرخ هر واحد است؛ هزینه نهایی با توجه به مدت یا تعداد خروجی قبل از اجرا تأیید می‌شود.", color = Color(0xFF7F90A3), style = MaterialTheme.typography.labelSmall)
     }
 }

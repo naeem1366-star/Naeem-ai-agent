@@ -39,11 +39,33 @@ fun GisooVoiceChangerScreen(
     var audioBytes by remember { mutableStateOf<ByteArray?>(null) }
     var voice by remember { mutableStateOf("george") }
     var removeNoise by remember { mutableStateOf(false) }
+    var voicePriceRates by remember { mutableStateOf<Map<String, Double>>(emptyMap()) }
+    var estimatedVoiceCredits by remember { mutableLongStateOf(0L) }
+    var showVoiceCostConfirm by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
     var error by remember { mutableStateOf("") }
     var resultFile by remember { mutableStateOf<File?>(null) }
     var player by remember { mutableStateOf<MediaPlayer?>(null) }
+
+    LaunchedEffect(gatewayUrl, accessToken, selectedModel, audioBytes) {
+        if (accessToken.isNotBlank()) {
+            runCatching { GisooCatalogClient(gatewayUrl, accessToken).models("audio_sts") }
+                .onSuccess { catalog ->
+                    val modelId = selectedModel.removePrefix("gisoo:")
+                    voicePriceRates = catalog.firstOrNull { it.id == modelId || it.id == selectedModel }?.pricingRates.orEmpty()
+                    val minutes = maxOf(1, kotlin.math.ceil((audioBytes?.size ?: 360000).toDouble() * 4.0 / 3.0 / 480000.0).toInt())
+                    val rates = voicePriceRates
+                    val estimate = when {
+                        (rates["per_minute"] ?: rates["per_minute_usd"] ?: rates["usd_per_minute"] ?: 0.0) > 0 -> (rates["per_minute"] ?: rates["per_minute_usd"] ?: rates["usd_per_minute"] ?: 0.0) * minutes
+                        (rates["per_second"] ?: 0.0) > 0 -> (rates["per_second"] ?: 0.0) * minutes * 60
+                        (rates["input_per_million"] ?: rates["output_per_million"] ?: 0.0) > 0 -> (rates["input_per_million"] ?: rates["output_per_million"] ?: 0.0) * 500 * minutes / 1_000_000.0
+                        else -> 0.0
+                    }
+                    estimatedVoiceCredits = kotlin.math.ceil(estimate).toLong().coerceAtLeast(0L)
+                }
+        }
+    }
 
     DisposableEffect(player) {
         onDispose {
@@ -95,7 +117,7 @@ fun GisooVoiceChangerScreen(
         Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF183C3B)), shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(if (isEnglish) "Transform a recording with EMA" else "یک فایل صوتی بده و صدای خروجی را با هوش مصنوعی EMA تغییر بده", color = Color.White, fontWeight = FontWeight.Bold)
-                Text(if (isEnglish) "The selected model and actual provider usage are billed through your EMA wallet. Super Admin bypasses EMA wallet charges." else "هزینه بر اساس مدل و مصرف واقعی محاسبه و از کیف پول EMA کسر می‌شود؛ مدیر کل از کسر کیف پول EMA مستثناست.", color = Color(0xFFC7D8D6), style = MaterialTheme.typography.bodySmall)
+                Text(if (isEnglish) "The selected model and actual usage are billed through your EMA wallet." else "هزینه بر اساس مدل و مدت فایل محاسبه و از کیف پول ایما کسر می‌شود؛ مدیر هم مانند سایر کاربران هزینه می‌پردازد.", color = Color(0xFFC7D8D6), style = MaterialTheme.typography.bodySmall)
             }
         }
 
@@ -114,32 +136,15 @@ fun GisooVoiceChangerScreen(
             Text(if (isEnglish) "Remove background noise" else "حذف نویز پس‌زمینه", color = Color.White)
         }
         Button(
-            onClick = {
-                val bytes = audioBytes ?: return@Button
-                scope.launch {
-                    loading = true
-                    error = ""
-                    status = if (isEnglish) "Sending audio to EMA…" else "در حال پردازش فایل صوتی…"
-                    runCatching {
-                        val output = client.convert(gatewayUrl, accessToken, selectedModel, voice, fileName, mimeType, bytes, removeNoise)
-                        val file = File(context.cacheDir, "ema_voice_changed_${System.currentTimeMillis()}.mp3")
-                        withContext(Dispatchers.IO) { file.writeBytes(output) }
-                        resultFile = file
-                        status = if (isEnglish) "Voice conversion complete · ${output.size / 1024} KB" else "تغییر صدا انجام شد · ${output.size / 1024} کیلوبایت"
-                    }.onFailure {
-                        error = it.message ?: "تبدیل صدا ناموفق بود."
-                        status = ""
-                    }
-                    loading = false
-                }
-            },
-            enabled = audioBytes != null && !loading && selectedModel.isNotBlank(),
+            onClick = { showVoiceCostConfirm = true },
+            enabled = audioBytes != null && !loading && selectedModel.isNotBlank() && estimatedVoiceCredits > 0,
             modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8DE6C3), contentColor = Color(0xFF09221D))
         ) {
             if (loading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
             else Text(if (isEnglish) "Convert voice" else "تغییر صدا", fontWeight = FontWeight.Bold)
         }
+        if (audioBytes != null) Text(if (estimatedVoiceCredits > 0) "برآورد هزینه: حدود " + java.text.NumberFormat.getNumberInstance(java.util.Locale.US).format(estimatedVoiceCredits) + " کردیت" else "تعرفه این مدل دریافت نشده؛ امکان اجرا وجود ندارد.", color = if (estimatedVoiceCredits > 0) Color(0xFFFFD28A) else Color(0xFFFFB4A9), style = MaterialTheme.typography.bodySmall)
         if (loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Color(0xFF8DE6C3))
         if (status.isNotBlank()) Text(status, color = Color(0xFFB9E5C9), style = MaterialTheme.typography.bodySmall)
         if (error.isNotBlank()) Text(error, color = Color(0xFFFFB4AB), style = MaterialTheme.typography.bodySmall)
@@ -163,5 +168,30 @@ fun GisooVoiceChangerScreen(
         }
         Spacer(Modifier.weight(1f))
         Text(if (isEnglish) "Audio files up to 24 MB are supported." else "فایل‌های صوتی تا حجم ۲۴ مگابایت پشتیبانی می‌شوند.", color = Color(0xFF7F90A3), style = MaterialTheme.typography.labelSmall)
+    }
+    if (showVoiceCostConfirm) {
+        AlertDialog(
+            onDismissRequest = { showVoiceCostConfirm = false },
+            title = { Text("تأیید هزینه تغییر صدا") },
+            text = { Text("برآورد هزینه این فایل: حدود " + java.text.NumberFormat.getNumberInstance(java.util.Locale.US).format(estimatedVoiceCredits) + " کردیت. قبل از ارسال فایل رزرو می‌شود و پس از مشخص‌شدن مصرف واقعی تسویه خواهد شد.") },
+            confirmButton = { TextButton(onClick = {
+                showVoiceCostConfirm = false
+                val bytes = audioBytes ?: return@TextButton
+                scope.launch {
+                    loading = true
+                    error = ""
+                    status = if (isEnglish) "Sending audio to EMA…" else "در حال پردازش فایل صوتی…"
+                    runCatching {
+                        val output = client.convert(gatewayUrl, accessToken, selectedModel, voice, fileName, mimeType, bytes, removeNoise)
+                        val file = File(context.cacheDir, "ema_voice_changed_" + System.currentTimeMillis() + ".mp3")
+                        withContext(Dispatchers.IO) { file.writeBytes(output) }
+                        resultFile = file
+                        status = if (isEnglish) "Voice conversion complete · " + (output.size / 1024) + " KB" else "تغییر صدا انجام شد · " + (output.size / 1024) + " کیلوبایت"
+                    }.onFailure { error = it.message ?: "تبدیل صدا ناموفق بود."; status = "" }
+                    loading = false
+                }
+            }) { Text("تأیید و تبدیل") } },
+            dismissButton = { TextButton(onClick = { showVoiceCostConfirm = false }) { Text("انصراف") } }
+        )
     }
 }

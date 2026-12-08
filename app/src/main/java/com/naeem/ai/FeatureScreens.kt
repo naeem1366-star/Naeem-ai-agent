@@ -166,12 +166,13 @@ fun FeatureHub(
     )
     var selectedEntry by remember { mutableStateOf<Entry?>(null) }
     val entries=listOf(
+        Entry("موسیقی","آهنگ و هنرمند","جست‌وجو و کشف موسیقی","حال‌وهوا، سبک یا هنرمند موردعلاقه‌ات را در گفتگو بگو؛ مغز هوشمند پیشنهاد می‌دهد و جست‌وجو و پیش‌نمایش موسیقی در همین بخش انجام می‌شود.","پیشنهاد از دستیار: از طریق گفتگو",Icons.Default.MusicNote,onMusic,"موسیقی آهنگ"),
         Entry("سفر و هم‌سفرها","برنامه‌ریزی سفر","سفرها، همراهان و مخارج","در گفتگو مقصد، تاریخ، همراهان یا هزینه‌ها را بگو. مغز هوشمند جزئیات را از حرف‌هایت استخراج می‌کند، اطلاعات ناقص را می‌پرسد و برای ثبت یا تغییر، خلاصه را به تأییدت می‌رساند.","اتصال دستیار: فعال",Icons.Default.Luggage,onTravel,"سفر مسافرت مقصد همسفر هزینه"),
         Entry("Naeem Trail","ناوبری طبیعت‌گردی","GPS، ثبت مسیر و فایل نقشه آفلاین","مسیر و مقصد طبیعت‌گردی را در گفتگو تعریف می‌کنی؛ هدف این است که مغز هوشمند برنامه و نکات مسیر را به این بخش وصل کند. ثبت و تحلیل خودکار مسیر و نقشه آفلاین هنوز کامل نشده‌اند.","اتصال دستیار: در حال توسعه",Icons.Default.Terrain,onTrail,"طبیعت گردی کوه پیمایی مسیر جی پی اس نقشه آفلاین پیمایش"),
         Entry("باشگاه ورزش","تمرین و آمادگی","تمرین، برنامه و رکوردها","تمرینت را با متن یا گفتار تعریف کن؛ مغز هوشمند نوع تمرین، مدت و مسافت را تشخیص می‌دهد، اگر چیزی مبهم باشد می‌پرسد و پس از تأیید، آن را در سوابق ورزشی ثبت می‌کند.","اتصال دستیار: فعال",Icons.Default.FitnessCenter,onSport,"ورزش تمرین قدرتی باشگاه فیتنس دویدن"),
         Entry("نبض بازار","تحلیل و پیشنهاد رمزارز","قیمت‌ها، رتبه‌بندی و بررسی فرصت‌های بازار","قیمت دارایی‌ها را ببین و در بخش «پیشنهاد خرید» رمزارزها را بر اساس روند ۲۴ساعته و ۷روزه، حجم معاملات، ارزش بازار و شدت نوسان رتبه‌بندی کن. هر پیشنهاد همراه با دلیل و ریسک نمایش داده می‌شود؛ تصمیم نهایی با خودت است.","قیمت بازار و غربالگری رمزارز با داده زنده؛ بدون تضمین سود",Icons.Default.TrendingUp,onMarkets,"بازار قیمت دلار طلا نقره بیت کوین رمزارز پیشنهاد خرید تحلیل ارز دیجیتال بورس ارز"),
-        Entry("اتاق فکر","هم‌فکری و مدیریت پروژه","از ایده تا اجرا","ایده‌ها را با چند شخصیت فکری بررسی کن، با گوگل جست‌وجو کن و نتیجه را به پروژه و قدم اجرایی تبدیل کن.","هوش مصنوعی پولی NetArz؛ جست‌وجوی گوگل درون‌برنامه‌ای",Icons.Default.Psychology,onThinkRoom,"اتاق فکر ایده پردازی طوفان فکری پروژه استراتژی نقد جستجو گوگل"),
-        Entry("به آینده وارد شو","آزمایشگاه تجربه‌های فکری","۱۲ تجربه برای خلق، نقد و تصمیم‌گیری","از شورای مخالفان و نسخه دوم خودت تا جهان‌های موازی، پرونده‌های حل‌نشده، آشوب خلاق و اتاق فرمان؛ هر تجربه را انتخاب کن و با مدل متصل‌شده پیش ببر.","هوش مصنوعی پولی NetArz؛ حافظه پایدار و زمان‌بندی خودکار هنوز مستقل پیاده‌سازی نشده‌اند",Icons.Default.AutoAwesome,onFuture,"آینده جهان موازی شورای مخالفان نسخه دوم خودم باستان‌شناس ذهن پرونده حل‌نشده ترکیب ایده مأموریت پیام آینده کالبدشکافی نقشه دانش آشوب خلاق اتاق فرمان"),
+        Entry("اتاق فکر","هم‌فکری و مدیریت پروژه","از ایده تا اجرا","ایده‌ها را با چند شخصیت فکری بررسی کن، با گوگل جست‌وجو کن و نتیجه را به پروژه و قدم اجرایی تبدیل کن.","هوش مصنوعی پولی؛ با کسر اعتبار از کیف پول ایما طبق تعرفه، جست‌وجوی گوگل جداگانه",Icons.Default.Psychology,onThinkRoom,"اتاق فکر ایده پردازی طوفان فکری پروژه استراتژی نقد جستجو گوگل"),
+        Entry("به آینده وارد شو","آزمایشگاه تجربه‌های فکری","۱۲ تجربه برای خلق، نقد و تصمیم‌گیری","از شورای مخالفان و نسخه دوم خودت تا جهان‌های موازی، پرونده‌های حل‌نشده، آشوب خلاق و اتاق فرمان؛ هر تجربه را انتخاب کن و با مدل متصل‌شده پیش ببر.","هوش مصنوعی پولی؛ با کسر اعتبار از کیف پول ایما طبق تعرفه، حافظه پایدار و زمان‌بندی خودکار هنوز مستقل پیاده‌سازی نشده‌اند",Icons.Default.AutoAwesome,onFuture,"آینده جهان موازی شورای مخالفان نسخه دوم خودم باستان‌شناس ذهن پرونده حل‌نشده ترکیب ایده مأموریت پیام آینده کالبدشکافی نقشه دانش آشوب خلاق اتاق فرمان"),
         Entry("اخبار مهم","خبرهای مهم ایران و جهان","تیترهای مهم، فوری و اثرگذار","مغز هوشمند باید خبرهای مهم را از منابع معتبر گردآوری کند، خبرهای تکراری را کنار بگذارد، آن‌ها را بر اساس موضوع و میزان اهمیت مرتب کند و خلاصه‌ای روشن همراه با منبع و زمان انتشار ارائه دهد. می‌توانی درباره هر خبر سؤال تکمیلی بپرسی.","بخش خبری و دریافت زنده خبر: هنوز پیاده‌سازی نشده",Icons.Default.Newspaper,onNews,"اخبار مهم خبر فوری ایران جهان سیاست اقتصاد فناوری جنگ بحران رویداد"),
         Entry("یادآور دارو","زمان‌بندی مصرف دارو","ثبت دارو و ساعت مصرف","برای هر دارو ساعت مصرف مشخص کن تا اعلان روزانه روی گوشی دریافت کنی.","یادآوری محلی با اعلان گوشی",Icons.Default.Medication,onMedication,"دارو یادآور قرص داروخانه مصرف"),
         Entry("نوت‌بوک","یادداشت‌ها و برنامه‌های من","ثبت کارها و اعلان","کارها را با تاریخ و ساعت ثبت کن؛ می‌توانی فهرست را مرور و موارد انجام‌شده را حذف کنی.","ذخیره محلی و اعلان زمان‌بندی‌شده",Icons.Default.CalendarMonth,onPlanner,"نوت بوک یادداشت کار برنامه ریزی فردا وظایف یادآوری"),
@@ -185,13 +186,12 @@ fun FeatureHub(
         Entry("بازی‌ها","چالش و سرگرمی","پانتومیم و تجربه‌های هوشمند آینده","در بازی‌های هوشمند، مغز گفتگو می‌تواند نقش را توضیح دهد، معما بسازد و روند بازی را هدایت کند. فعلاً پانتومیم فعال است و بازی‌های داستانی دیگر هنوز در حال توسعه‌اند.","بازی‌های متصل به AI: در حال توسعه",Icons.Default.SportsEsports,onGames,"بازی سرگرمی پانتومیم"),
         Entry("سینما","تماشای فیلم و سریال رایگان","پخش درون‌برنامه‌ای و تمام‌صفحه","سرویس‌های رایگان و قانونی را بدون ساخت حساب مرور کن؛ فیلم یا سریال را انتخاب کن و در پلیر درون‌برنامه‌ای تماشا کن. دسترسی بعضی عنوان‌ها به کشور و مجوز پخش وابسته است.","سرویس‌های عمومی رایگان؛ بدون اشتراک پولی",Icons.Default.Movie,onDiscover,"فیلم سینما پخش آنلاین پلیر سریال"),
         Entry("پادکست","شنیدن و کشف برنامه‌های صوتی","پادکست‌های رایگان، RSS و پخش درون‌برنامه‌ای","پادکست‌های رایگان با فید عمومی را پیدا کن، قسمت‌ها را داخل ایما پخش کن و موارد دلخواهت را برای بعد نگه دار. امکان افزودن فید RSS عمومی هم وجود دارد.","فیدهای عمومی رایگان؛ بدون اشتراک پولی",Icons.Default.Podcasts,onPodcast,"پادکست صوتی برنامه شنیداری RSS"),
-        Entry("Real Price","قیمت واقعی و مقایسه محصولات","شناسایی محصول و مقایسه بازار ایران و جهان","از محصول عکس بگیر یا تصویرش را انتخاب کن؛ ایما محصول را شناسایی می‌کند، فروشگاه‌های ایرانی و خارجی را جداگانه جست‌وجو می‌کند و کمترین قیمت قابل‌استخراج از نتایج را نشان می‌دهد.","تشخیص تصویر با GapGPT؛ جست‌وجوی قیمت از وب؛ قیمت نهایی را در سایت فروشنده بررسی کن",Icons.Default.PriceCheck,onProductLens,"Real Price قیمت واقعی مقایسه قیمت محصول فروشگاه ایرانی خارجی لنز تصویری شناسایی محصول دوربین خرید کالا"),
+        Entry("Real Price","قیمت واقعی و مقایسه محصولات","شناسایی محصول و مقایسه بازار ایران و جهان","از محصول عکس بگیر یا تصویرش را انتخاب کن؛ ایما محصول را شناسایی می‌کند، فروشگاه‌های ایرانی و خارجی را جداگانه جست‌وجو می‌کند و کمترین قیمت قابل‌استخراج از نتایج را نشان می‌دهد.","تحلیل تصویر پایه: رایگان ایما با محدودیت؛ مدل‌های پیشرفته فقط با انتخاب کاربر و کسر اعتبار؛ جست‌وجوی قیمت از وب",Icons.Default.PriceCheck,onProductLens,"Real Price قیمت واقعی مقایسه قیمت محصول فروشگاه ایرانی خارجی لنز تصویری شناسایی محصول دوربین خرید کالا"),
         Entry("استودیو ایما","تدوین حرفه‌ای ویدیو","تایم‌لاین و خروجی MP4","چند ویدیو را وارد کن، پیش‌نمایش بگیر، ترتیب کلیپ‌ها را تغییر بده و آن‌ها را روی گوشی به یک فایل MP4 تبدیل کن. ابزارهای تدوین پیشرفته در حال توسعه‌اند.","تدوین و خروجی محلی؛ بدون API",Icons.Default.MovieCreation,onVideo,"ویدیو تدوین ادیت مونتاژ تایم لاین کپ کات فیلم سازی"),
         Entry("ساخت ویدیو رایگان مبتدی","تولید ویدیوی ساده از متن یا تصویر","ابزار پایه برای ساخت ویدیو","برای ساخت ویدیوهای ساده از متن یا تصویر استفاده کن. این ابزار در مسیر رایگان و با سهمیه محدود سرویس ارائه می‌شود.","رایگان مبتدی؛ وابسته به سهمیه سرویس",Icons.Default.AutoAwesome,onFreeVideo,"ساخت ویدیو رایگان مبتدی هوش مصنوعی عکس به ویدیو text to video image to video"),
-        Entry("ساخت ویدیوی پیشرفته","تولید ویدیو با مدل‌های حرفه‌ای","مدل‌های پیشرفته ویدیوساز","با مدل‌های حرفه‌ای NetArz از متن، تصویر یا ویدیوی مرجع خروجی بساز. این بخش پولی است و هزینه آن از مسیر NetArz و بر اساس مدل و مدت ویدیو محاسبه می‌شود؛ به اشتراک فعال یا اعتبار کافی نیاز دارد.","پولی؛ اتصال مستقیم از درگاه امن NetArz",Icons.Default.MovieFilter,onProfessionalVideo,"ساخت ویدیوی پیشرفته پولی NetArz Sora Veo video generation"),
-        Entry("موسیقی","آهنگ و هنرمند","جست‌وجو و کشف موسیقی","حال‌وهوا، سبک یا هنرمند موردعلاقه‌ات را در گفتگو بگو؛ مغز هوشمند پیشنهاد می‌دهد و جست‌وجو و پیش‌نمایش موسیقی در همین بخش انجام می‌شود.","پیشنهاد از دستیار: از طریق گفتگو",Icons.Default.MusicNote,onMusic,"موسیقی آهنگ"),
-        Entry("ساخت موسیقی با هوش مصنوعی","تولید آهنگ و جلوه صوتی","ساخت قطعه با مدل‌های حرفه‌ای","موسیقی یا جلوه صوتی را با مدل‌های پولی NetArz بساز؛ جست‌وجو و شنیدن آهنگ‌های موجود در بخش رایگان موسیقی جداست.","هوش مصنوعی پولی NetArz",Icons.Default.GraphicEq,onMusicCreation,"ساخت موسیقی هوش مصنوعی تولید آهنگ Lyria ElevenLabs"),
-        Entry("تحلیل اینستاگرام","رشد و عملکرد پیج","اتصال حساب و تحلیل محتوا","آمار پیج را وارد کن تا مغز هوشمند نرخ تعامل، بازدید و عملکرد محتوا را بررسی و برای رشد پیشنهاد بدهد. تحلیل خودکار حساب پس از اتصال رسمی و دریافت مجوزهای Meta ممکن می‌شود.","تحلیل دستی: آماده؛ تحلیل هوشمند با NetArz؛ اتصال رسمی: نیازمند تنظیم Meta",Icons.Default.Insights,onSocial,"اینستاگرام شبکه اجتماعی تحلیل پیج رشد محتوا") ,
+        Entry("ساخت ویدیوی پیشرفته","تولید ویدیو با مدل‌های حرفه‌ای","مدل‌های پیشرفته ویدیوساز","با مدل‌های حرفه‌ای از متن، تصویر یا ویدیوی مرجع خروجی بساز. این بخش پولی است و هزینه بر اساس مدل و مدت ویدیو از اعتبار ایما کسر می‌شود؛ به اعتبار کافی نیاز دارد.","پولی؛ با کسر اعتبار از کیف پول ایما طبق مدل و مدت ویدیو",Icons.Default.MovieFilter,onProfessionalVideo,"ساخت ویدیوی پیشرفته پولی Sora Veo video generation"),
+        Entry("ساخت موسیقی با هوش مصنوعی","تولید آهنگ و جلوه صوتی","ساخت قطعه با مدل‌های حرفه‌ای","موسیقی یا جلوه صوتی را با مدل‌های حرفه‌ای بساز؛ هزینه ساخت با انتخاب مدل و تأیید کاربر از اعتبار ایما کسر می‌شود. جست‌وجو و شنیدن آهنگ‌های موجود در بخش رایگان موسیقی جداست.","هوش مصنوعی پولی؛ با کسر اعتبار از کیف پول ایما طبق تعرفه",Icons.Default.GraphicEq,onMusicCreation,"ساخت موسیقی هوش مصنوعی تولید آهنگ Lyria ElevenLabs"),
+        Entry("تحلیل اینستاگرام","رشد و عملکرد پیج","اتصال حساب و تحلیل محتوا","آمار پیج را وارد کن تا مغز هوشمند نرخ تعامل، بازدید و عملکرد محتوا را بررسی و برای رشد پیشنهاد بدهد. تحلیل خودکار حساب پس از اتصال رسمی و دریافت مجوزهای Meta ممکن می‌شود.","تحلیل دستی: آماده؛ تحلیل هوشمند پولی و با کسر اعتبار؛ اتصال رسمی: نیازمند تنظیم Meta",Icons.Default.Insights,onSocial,"اینستاگرام شبکه اجتماعی تحلیل پیج رشد محتوا") ,
         Entry("تنظیمات","اتصال و حریم خصوصی","مدیریت اتصال و امنیت","از اینجا مدل هوش مصنوعی، نشانی سرویس و کلید API را تنظیم می‌کنی؛ این اتصال، مسیر ارتباط مغز هوشمند با گفتگو و ابزارهای برنامه است.","مرکز تنظیمات مغز هوشمند",Icons.Default.Settings,onSettings,"تنظیمات اتصال"),
         Entry("اتصال به کامپیوتر","کنترل رایانه از گوشی","اتصال امن به برنامه دسکتاپ ایما","برنامه Desktop Bridge را روی رایانه اجرا کن و از این بخش وضعیت اتصال را ببین و فرمان‌های مجاز را از گوشی ارسال کن.","نیازمند اجرای برنامه دسکتاپ روی رایانه",Icons.Default.Computer,onPcControl,"کامپیوتر رایانه دسکتاپ کنترل از راه دور اتصال PC desktop bridge"),
         Entry("کیف پول و اشتراک","اعتبار AI و پلن حرفه‌ای","شارژ اعتبار مصرف هوش مصنوعی و مدیریت اشتراک EMA","موجودی اعتبار AI، سفارش شارژ، خرید اشتراک حرفه‌ای و پیگیری رسید پرداخت را از این بخش مدیریت کن. اعتبار AI و مدت اشتراک مستقل از هم هستند.","اتصال به کیف پول و سفارش‌های پرداخت سمت سرور",Icons.Default.AccountBalanceWallet,onWallet,"کیف پول اعتبار شارژ اشتراک پرداخت حساب AI"),
@@ -241,10 +241,10 @@ fun FeatureHub(
             "Live market data and crypto screening; no profit guarantee", "Live data"),
         "اتاق فکر" to Triple(
             "Explore ideas with different thinking perspectives, search the web, and turn the results into a project and actionable steps.",
-            "Paid AI via NetArz and in-app web research", "Available"),
+            "Paid AI with EMA wallet credits and in-app web research", "Available"),
         "به آینده وارد شو" to Triple(
             "Choose from 12 thought experiments, from a council of critics and your future self to parallel worlds, unsolved cases, creative chaos, and a command room.",
-            "Experiences use paid NetArz AI; persistent memory and independent scheduling are not yet implemented", "Partially available"),
+            "Experiences use paid AI with EMA wallet credits; persistent memory and independent scheduling are not yet implemented", "Partially available"),
         "اخبار مهم" to Triple(
             "The planned news service gathers important stories from reliable sources, removes duplicates, ranks them by topic and impact, and presents clear summaries with sources and publication times.",
             "Live news aggregation", "Not implemented yet"),
@@ -292,7 +292,7 @@ fun FeatureHub(
             "Recommendations through chat", "Available"),
         "تحلیل اینستاگرام" to Triple(
             "Enter account statistics to review engagement, views, and content performance and receive growth suggestions. Automatic account analysis requires official Meta authorization.",
-            "Manual analysis ready; AI analysis via NetArz; official connection requires Meta setup", "Partially available"),
+            "Manual analysis ready; AI analysis uses EMA wallet credits; official connection requires Meta setup", "Partially available"),
         "تنظیمات" to Triple(
             "Manage AI connection settings, service address, model, and privacy options. Provider credentials should be handled securely.",
             "AI connection and privacy center", "Available"),
@@ -328,8 +328,9 @@ fun FeatureHub(
         entries.firstOrNull { it.title == entry.title || englishNames[it.title] == entry.title }?.title ?: entry.title
     fun groupFor(entry: Entry): String = when (originalTitle(entry)) {
         "باشگاه ورزش", "سلامت و تغذیه", "DNA من", "یادآور دارو", "Naeem Trail" -> "wellbeing"
-        "بازی‌ها", "سینما", "پادکست", "آلبوم تصاویر", "استودیو ایما", "ساخت ویدیو رایگان مبتدی",
-        "ساخت ویدیوی پیشرفته", "موسیقی", "ساخت موسیقی با هوش مصنوعی" -> "creative"
+        "بازی‌ها", "سینما", "پادکست", "موسیقی" -> "leisure"
+        "آلبوم تصاویر", "استودیو ایما", "ساخت ویدیو رایگان مبتدی",
+        "ساخت ویدیوی پیشرفته", "ساخت موسیقی با هوش مصنوعی" -> "creative"
         "نبض بازار", "دفتر مالی", "کیف پول و اشتراک", "تحلیل اینستاگرام" -> "business"
         "سفر و هم‌سفرها", "نوت‌بوک", "روایت هفته و ماه", "روزنگار من", "اخبار مهم" -> "daily"
         "اتاق فکر", "به آینده وارد شو", "حافظه هوشمند" -> "knowledge"
@@ -340,8 +341,9 @@ fun FeatureHub(
         val icon: androidx.compose.ui.graphics.vector.ImageVector, val accent: Color
     )
     val groups = listOf(
-        HubCategory("wellbeing", hubText("سلامت و خودشناسی", "Health & self-discovery"), hubText("بدن، ورزش، تغذیه و DNA", "Body, fitness, nutrition & DNA"), Icons.Default.Favorite, Color(0xFF61C79A)),
-        HubCategory("creative", hubText("سرگرمی و خلاقیت", "Entertainment & creativity"), hubText("ویدئو، موسیقی، بازی و سینما", "Video, music, games & cinema"), Icons.Default.AutoAwesome, Color(0xFFB18BFF)),
+        HubCategory("leisure", hubText("موسیقی، سینما و اوقات فراغت", "Music, cinema & leisure"), hubText("گوش‌دادن به موسیقی، پادکست، فیلم و بازی", "Listen to music, podcasts, films and play games"), Icons.Default.Theaters, Color(0xFFF0A35E)),
+        HubCategory("wellbeing", hubText("سلامت و خودشناسی", "Health & self-discovery"), hubText("بدن، ورزش، تغذیه و شناخت دیجیتال", "Body, fitness, nutrition & digital identity"), Icons.Default.Favorite, Color(0xFF61C79A)),
+        HubCategory("creative", hubText("خلق محتوا و خلاقیت", "Content creation & creativity"), hubText("ساخت تصویر، ویدئو و موسیقی", "Create images, videos and music"), Icons.Default.AutoAwesome, Color(0xFF9A8BE8)),
         HubCategory("ai", hubText("هوش مصنوعی و ابزارها", "AI & smart tools"), hubText("تحلیل تصویر و ابزارهای هوشمند", "Image analysis and smart tools"), Icons.Default.Psychology, Color(0xFF65A9F4)),
         HubCategory("business", hubText("کسب‌وکار و امور مالی", "Business & finance"), hubText("بازار، کیف پول و مدیریت مالی", "Markets, wallet and finance"), Icons.Default.AccountBalanceWallet, Color(0xFFE7BD70)),
         HubCategory("daily", hubText("زندگی روزمره", "Everyday life"), hubText("سفر، برنامه‌ریزی و روزنگار", "Travel, planning and journal"), Icons.Default.CalendarMonth, Color(0xFF62C6D0)),
@@ -373,7 +375,7 @@ fun FeatureHub(
                         Text(hubText("ارتباط با مغز هوشمند", "AI integration"), color = Color(0xFFE0E6EE), fontWeight = FontWeight.SemiBold, textAlign = if (isEnglish) androidx.compose.ui.text.style.TextAlign.Start else androidx.compose.ui.text.style.TextAlign.End)
                         Text(entry.aiRole, style = MaterialTheme.typography.bodySmall, textAlign = if (isEnglish) androidx.compose.ui.text.style.TextAlign.Start else androidx.compose.ui.text.style.TextAlign.End)
                         Surface(color = Color(0xFF252D37), shape = RoundedCornerShape(10.dp)) {
-                            Text(entry.aiStatus, modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp), color = Color(0xFFD4DCE6), style = MaterialTheme.typography.labelSmall)
+                            Text(if (isPaid(entry)) hubText("پولی · با کسر اعتبار از کیف پول ایما طبق تعرفه", "Paid · EMA wallet credits are deducted by usage") else entry.aiStatus, modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp), color = if (isPaid(entry)) Color(0xFFFFD18A) else Color(0xFFD4DCE6), style = MaterialTheme.typography.labelSmall)
                         }
                         if (isPaid(entry) && !hasPaidAccess) {
                             Text(
@@ -398,25 +400,8 @@ fun FeatureHub(
                     }
                 },
                 dismissButton = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        TextButton(onClick = {
-                            val originalTitle = entries.firstOrNull { it.title == entry.title || englishNames[it.title] == entry.title }?.title ?: entry.title
-                            val shortcutName = when (originalTitle) {
-                                "موسیقی" -> "EMA Music"
-                                "ساخت موسیقی با هوش مصنوعی" -> "EMA Music AI"
-                                "ساخت ویدیوی پیشرفته" -> "EMA Video"
-                                "ساخت ویدیو رایگان مبتدی" -> "EMA Video Free"
-                                "استودیو ایما" -> "EMA Studio"
-                                "تحلیل عکس" -> "EMA Lens"
-                                else -> "EMA " + entry.title.take(18)
-                            }
-                            pinEmaModuleShortcut(context, originalTitle, shortcutName)
-                        }) {
-                            Icon(Icons.Default.Add, null, tint = Color(0xFFB9D8FF), modifier = Modifier.size(17.dp))
-                            Spacer(Modifier.width(5.dp))
-                            Text(hubText("افزودن میانبر", "Add shortcut"), color = Color(0xFFB9D8FF))
-                        }
-                        TextButton(onClick = { selectedEntry = null }) { Text(hubText("بستن", "Close"), color = Color(0xFF9BA7B5)) }
+                    TextButton(onClick = { selectedEntry = null }) {
+                        Text(hubText("بستن", "Close"), color = Color(0xFF9BA7B5))
                     }
                 }
             )
@@ -432,8 +417,7 @@ fun FeatureHub(
                         color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold
                     )
                     Text(
-                        if (selectedGroupId == null) hubText("هر گروه، فضای مستقل خودش را دارد.", "Each category opens its own focused space.")
-                        else hubText("ابزار موردنظرت را انتخاب کن.", "Choose a tool to open."),
+                        hubText("همه ابزارها یک‌جا؛ برای دیدن توضیحات هر ابزار روی مربع آن بزن.", "All tools in one place. Tap any tile to see its details."),
                         color = Color(0xFFAAB2BD), style = MaterialTheme.typography.bodySmall,
                         textAlign = if (isEnglish) androidx.compose.ui.text.style.TextAlign.Start else androidx.compose.ui.text.style.TextAlign.End
                     )
@@ -459,113 +443,89 @@ fun FeatureHub(
                 )
             )
             Spacer(Modifier.height(12.dp))
-            if (selectedGroupId != null || query.isNotBlank()) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(
-                        Triple("all", hubText("همه", "All"), Icons.Default.Apps),
-                        Triple("free", hubText("رایگان", "Free"), Icons.Default.CheckCircle),
-                        Triple("paid", hubText("پولی", "Paid"), Icons.Default.Lock)
-                    ).forEach { (category, label, icon) ->
-                        val selected = selectedCategory == category
-                        Surface(
-                            onClick = { selectedCategory = category; selectedEntry = null },
-                            modifier = Modifier.weight(1f).height(38.dp),
-                            shape = RoundedCornerShape(12.dp),
-                            color = if (selected) Color(0x553F6687) else Color(0x1AFFFFFF),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) Color(0xFF9BC8E8) else SupraGlass.Edge)
-                        ) {
-                            Row(Modifier.fillMaxSize().padding(horizontal = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                                Icon(icon, null, tint = if (selected) Color(0xFFEAF4FF) else Color(0xFFB9C9D8), modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text(label, color = if (selected) Color.White else Color(0xFFB9C9D8), style = MaterialTheme.typography.labelMedium, maxLines = 1)
-                            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(
+                    Triple("all", hubText("همه ابزارها", "All"), Icons.Default.Apps),
+                    Triple("free", hubText("رایگان", "Free"), Icons.Default.CheckCircle),
+                    Triple("paid", hubText("پولی", "Paid"), Icons.Default.Lock)
+                ).forEach { (category, label, icon) ->
+                    val selected = selectedCategory == category
+                    Surface(
+                        onClick = { selectedCategory = category; selectedEntry = null },
+                        modifier = Modifier.weight(1f).height(40.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (selected) Color(0x553F6687) else Color(0x1AFFFFFF),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) Color(0xFF9BC8E8) else SupraGlass.Edge)
+                    ) {
+                        Row(Modifier.fillMaxSize().padding(horizontal = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                            Icon(icon, null, tint = if (selected) Color(0xFFEAF4FF) else Color(0xFFB9C9D8), modifier = Modifier.size(15.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text(label, color = if (selected) Color.White else Color(0xFFB9C9D8), style = MaterialTheme.typography.labelMedium, maxLines = 1)
                         }
                     }
-                }
-                if (selectedCategory == "paid" && !hasPaidAccess) {
-                    Text(
-                        hubText("این ابزارها برای همه قابل مشاهده‌اند؛ برای استفاده باید حساب بخری یا کیف پولت را شارژ کنی.",
-                            "These tools are visible to everyone. A plan or wallet credit is required to use them."),
-                        color = Color(0xFFFFD18A), style = MaterialTheme.typography.bodySmall
-                    )
                 }
             }
-            Spacer(Modifier.height(8.dp))
-            if (selectedGroupId == null && query.isBlank()) {
-                Text(hubText("دسته‌بندی فضاها", "Explore categories"), color = champagne, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.height(7.dp))
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(2), modifier = Modifier.fillMaxWidth().weight(1f),
-                    contentPadding = PaddingValues(vertical = 7.dp, horizontal = 2.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    items(visibleGroups, key = { it.id }) { group ->
-                        val count = displayEntries.count { groupFor(it) == group.id }
-                        Surface(
-                            onClick = { selectedGroupId = group.id; selectedCategory = "all" },
-                            modifier = Modifier.fillMaxWidth().height(154.dp),
-                            shape = RoundedCornerShape(23.dp),
-                            color = SupraGlass.Glass,
-                            border = androidx.compose.foundation.BorderStroke(1.dp, group.accent.copy(alpha = .52f)),
-                            shadowElevation = 6.dp
-                        ) {
-                            Column(
-                                Modifier.fillMaxSize().background(
-                                    ComposeBrush.linearGradient(listOf(group.accent.copy(alpha = .28f), group.accent.copy(alpha = .09f), Color(0x0CFFFFFF)))
-                                ).padding(14.dp),
-                                verticalArrangement = Arrangement.SpaceBetween,
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Box(Modifier.size(46.dp).background(group.accent.copy(alpha = .22f), CircleShape), contentAlignment = Alignment.Center) {
-                                    Icon(group.icon, null, tint = group.accent, modifier = Modifier.size(25.dp))
-                                }
-                                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Text(group.title, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1, style = MaterialTheme.typography.titleSmall)
-                                    Text(group.subtitle, color = Color(0xFFBAC5D3), maxLines = 2, style = MaterialTheme.typography.labelSmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                                }
-                                Text(if (isEnglish) "$count tools" else "$count ابزار", color = group.accent, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                            }
-                        }
-                    }
-                }
-            } else if (filtered.isEmpty()) {
+            if (selectedCategory == "paid" && !hasPaidAccess) {
+                Text(
+                    hubText("ابزارهای پولی هم در همین صفحه دیده می‌شوند؛ برای استفاده، حساب فعال یا اعتبار کیف پول لازم است.",
+                        "Paid tools remain visible here; an active plan or wallet credit is required to use them."),
+                    color = Color(0xFFFFD18A), style = MaterialTheme.typography.bodySmall
+                )
+            }
+            Spacer(Modifier.height(2.dp))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    when (selectedCategory) {
+                        "paid" -> hubText("ابزارهای پولی", "Paid tools")
+                        "free" -> hubText("ابزارهای رایگان", "Free tools")
+                        else -> hubText("همه ابزارها و فضاهای تو", "All your tools & spaces")
+                    },
+                    color = champagne, fontWeight = FontWeight.SemiBold
+                )
+                Spacer(Modifier.weight(1f))
+                Text(if (isEnglish) "${filtered.size} tools" else "${filtered.size} ابزار", color = Color(0xFF8E98A5), style = MaterialTheme.typography.labelSmall)
+            }
+            if (filtered.isEmpty()) {
                 Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                     Text(hubText("قابلیتی با این نام پیدا نشد.", "No matching feature was found."), color = Color(0xFFAAB2BD))
                 }
             } else {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (query.isNotBlank()) hubText("نتایج جست‌وجو", "Search results") else hubText("ابزارهای این بخش", "Tools in this category"), color = champagne, fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.weight(1f))
-                    Text(if (isEnglish) "${filtered.size} items" else "${filtered.size} مورد", color = Color(0xFF8E98A5), style = MaterialTheme.typography.labelSmall)
-                }
                 LazyVerticalGrid(
-                    columns = GridCells.Fixed(2), modifier = Modifier.fillMaxWidth().weight(1f),
-                    contentPadding = PaddingValues(vertical = 8.dp, horizontal = 2.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)
+                    columns = GridCells.Fixed(3), modifier = Modifier.fillMaxWidth().weight(1f),
+                    contentPadding = PaddingValues(vertical = 7.dp, horizontal = 1.dp),
+                    horizontalArrangement = Arrangement.spacedBy(7.dp), verticalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
-                    items(filtered) { entry ->
+                    items(filtered, key = { it.title }) { entry ->
                         val accent = groups.firstOrNull { it.id == groupFor(entry) }?.accent ?: Color(0xFF65A9F4)
                         Surface(
-                            onClick = { if (isPaid(entry) && !hasPaidAccess) selectedEntry = entry else entry.action() },
-                            modifier = Modifier.fillMaxWidth().height(140.dp),
-                            shape = RoundedCornerShape(22.dp), color = SupraGlass.Glass,
-                            border = androidx.compose.foundation.BorderStroke(1.dp, accent.copy(alpha = .48f)), shadowElevation = 5.dp
+                            onClick = { selectedEntry = entry },
+                            modifier = Modifier.fillMaxWidth().height(116.dp),
+                            shape = RoundedCornerShape(17.dp), color = SupraGlass.Glass,
+                            border = androidx.compose.foundation.BorderStroke(1.dp, accent.copy(alpha = .52f)), shadowElevation = 3.dp
                         ) {
                             Column(
-                                Modifier.fillMaxSize().background(ComposeBrush.linearGradient(listOf(accent.copy(alpha = .24f), Color(0x228CC4FF), Color(0x0C8CC4FF)))).padding(13.dp),
+                                Modifier.fillMaxSize().background(
+                                    ComposeBrush.linearGradient(listOf(accent.copy(alpha = .25f), accent.copy(alpha = .08f), Color(0x0CFFFFFF)))
+                                ).padding(horizontal = 5.dp, vertical = 8.dp),
                                 verticalArrangement = Arrangement.SpaceBetween, horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                Box(Modifier.size(40.dp).background(accent.copy(alpha = .24f), CircleShape), contentAlignment = Alignment.Center) {
-                                    Icon(entry.icon, null, tint = Color.White, modifier = Modifier.size(21.dp))
+                                Box(Modifier.size(34.dp).background(accent.copy(alpha = .22f), CircleShape), contentAlignment = Alignment.Center) {
+                                    Icon(entry.icon, null, tint = accent, modifier = Modifier.size(20.dp))
                                 }
-                                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        Text(entry.title, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1, style = MaterialTheme.typography.titleSmall)
-                                        if (isPaid(entry)) Icon(Icons.Default.Lock, null, tint = Color(0xFFFFD18A), modifier = Modifier.size(13.dp))
+                                Text(
+                                    entry.title, color = Color.White, fontWeight = FontWeight.Bold,
+                                    maxLines = 2, minLines = 1, style = MaterialTheme.typography.labelMedium,
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                                )
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                                    if (isPaid(entry)) {
+                                        Icon(Icons.Default.Lock, null, tint = Color(0xFFFFD18A), modifier = Modifier.size(11.dp))
+                                        Spacer(Modifier.width(3.dp))
+                                        Text(hubText("با کسر اعتبار", "Uses credits"), color = Color(0xFFFFD18A), style = MaterialTheme.typography.labelSmall)
+                                    } else {
+                                        Text(hubText("رایگان", "Free"), color = accent, style = MaterialTheme.typography.labelSmall)
                                     }
-                                    Text(entry.subtitle, color = Color(0xFFBAC5D3), maxLines = 2, style = MaterialTheme.typography.labelSmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                                 }
-                                Text(hubText("ورود به بخش", "Open space"), color = accent, style = MaterialTheme.typography.labelSmall)
                             }
                         }
                     }

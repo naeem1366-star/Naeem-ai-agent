@@ -22,6 +22,8 @@ data class NetArzVideoJob(
     val error: String?
 )
 
+data class NetArzMusicPrice(val id:String,val perRequestCredits:Double,val perSecondCredits:Double,val perMinuteCredits:Double,val pricingUnit:String)
+
 data class NetArzVideoModel(
     val id: String,
     val name: String,
@@ -31,12 +33,16 @@ data class NetArzVideoModel(
     val imageInput: Boolean,
     val videoInput: Boolean,
     val audio: Boolean,
-    val pricePerSecond: Double = 0.0,
+    val pricePerSecondCredits: Double = 0.0,
+    val pricePerMinuteCredits: Double = 0.0,
+    val pricePerRequestCredits: Double = 0.0,
+    val sizeMultipliers: Map<String, Double> = emptyMap(),
     val referenceImages: Boolean = false,
     val referenceVideo: Boolean = false,
     val referenceAudio: Boolean = false,
     val maxReferenceImages: Int = 0,
-    val maxReferenceAudio: Int = 0
+    val maxReferenceAudio: Int = 0,
+    val supportsNegativePrompt: Boolean = false
 )
 
 data class NetArzMusicResult(

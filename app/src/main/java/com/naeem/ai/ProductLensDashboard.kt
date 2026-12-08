@@ -90,6 +90,10 @@ fun ProductLensDashboard(onClose: () -> Unit, gatewayUrl: String, accessToken: S
     var iranOffers by remember { mutableStateOf<List<ProductOffer>>(emptyList()) }
     var globalOffers by remember { mutableStateOf<List<ProductOffer>>(emptyList()) }
     var marketTab by remember { mutableStateOf("ایران") }
+    var paidAnalysisEnabled by remember { mutableStateOf(false) }
+    var showAnalysisCostConfirm by remember { mutableStateOf(false) }
+    var estimatedAnalysisCredits by remember { mutableLongStateOf(0L) }
+    var analysisCanAfford by remember { mutableStateOf(false) }
     var showCamera by remember { mutableStateOf(false) }
     val client = remember {
         OkHttpClient.Builder().connectTimeout(25, TimeUnit.SECONDS).readTimeout(90, TimeUnit.SECONDS)
@@ -143,7 +147,7 @@ fun ProductLensDashboard(onClose: () -> Unit, gatewayUrl: String, accessToken: S
         } else "$count نتیجه از جست‌وجوی ایران و بازار خارجی دریافت شد."
     }
 
-    fun identifyAndCompare() {
+    fun identifyAndCompare(forcePaid: Boolean = false) {
         val photo = bitmap ?: return
         if (accessToken.isBlank()) {
             status = "برای استفاده از شناسایی تصویر و جست‌وجوی قیمت وارد حساب شو."
@@ -165,7 +169,7 @@ fun ProductLensDashboard(onClose: () -> Unit, gatewayUrl: String, accessToken: S
                     check(scaled.compress(Bitmap.CompressFormat.JPEG, 82, out)) { "آماده‌سازی تصویر ناموفق بود." }
                     "data:image/jpeg;base64," + Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
                 }
-                val body = JSONObject().put("image", data).toString()
+                val body = JSONObject().put("image", data).put("force_paid", forcePaid).put("allow_paid_fallback", forcePaid).toString()
                     .toRequestBody("application/json; charset=utf-8".toMediaType())
                 val request = Request.Builder()
                     .url(gatewayUrl.trimEnd('/') + "/v1/vision/product")
@@ -189,13 +193,18 @@ fun ProductLensDashboard(onClose: () -> Unit, gatewayUrl: String, accessToken: S
                 val end = cleanRaw.lastIndexOf('}')
                 if (start < 0 || end < start) throw IllegalStateException("پاسخ مدل تصویر قابل‌خواندن نبود.")
                 val parsed = JSONObject(cleanRaw.substring(start, end + 1))
+                description = parsed.optString("visual_description")
+                if (!parsed.optBoolean("is_product", true)) {
+                    throw IllegalStateException(
+                        description.ifBlank { "تصویر دریافت شد، اما کالای قابل خریدی در آن شناسایی نشد. از خود محصول، با نور و وضوح بهتر عکس بگیر." }
+                    )
+                }
                 productName = parsed.optString("product_name")
                 brand = parsed.optString("brand")
                 category = parsed.optString("category")
-                description = parsed.optString("visual_description")
                 searchQuery = parsed.optString("search_query")
                     .ifBlank { listOf(brand, productName).filter { it.isNotBlank() }.joinToString(" ") }
-                if (productName.isBlank()) throw IllegalStateException("محصول دقیق تشخیص داده نشد؛ عکس واضح‌تری بگیر.")
+                if (productName.isBlank()) throw IllegalStateException("تصویر تحلیل شد، اما نام محصول با اطمینان کافی مشخص نشد؛ از نمای روبه‌رو و واضح‌تر عکس بگیر.")
                 compareMarkets(searchQuery.ifBlank { productName })
             } catch (failure: Exception) {
                 status = failure.message ?: "در شناسایی محصول خطایی رخ داد."
@@ -248,6 +257,14 @@ fun ProductLensDashboard(onClose: () -> Unit, gatewayUrl: String, accessToken: S
                         Icon(Icons.Default.PhotoLibrary, null); Spacer(Modifier.width(5.dp)); Text("گالری")
                     }
                 }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(if (paidAnalysisEnabled) "تحلیل پیشرفته · با کسر کردیت" else "تحلیل تصویر · رایگان ایما", color = if (paidAnalysisEnabled) Color(0xFFFFD28A) else Color(0xFF9BE7C4), fontWeight = FontWeight.SemiBold)
+                        Text(if (paidAnalysisEnabled) "هزینه قبل از اجرا نمایش داده می‌شود." else "با محدودیت؛ بدون برداشت از کیف پول", color = Color(0xFF9EACBD), style = MaterialTheme.typography.labelSmall)
+                    }
+                    Switch(checked = paidAnalysisEnabled, onCheckedChange = { paidAnalysisEnabled = it }, enabled = !loading)
+                }
+                
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
@@ -260,10 +277,28 @@ fun ProductLensDashboard(onClose: () -> Unit, gatewayUrl: String, accessToken: S
                     onClick = {
                         if (productName.isNotBlank() && searchQuery.isNotBlank()) {
                             loading = true
+                            scope.launch { try { compareMarkets(searchQuery) } finally { loading = false } }
+                        } else if (paidAnalysisEnabled) {
+                            loading = true
                             scope.launch {
-                                try { compareMarkets(searchQuery) } finally { loading = false }
+                                try {
+                                    val request = Request.Builder().url(gatewayUrl.trimEnd('/') + "/v1/vision/product/estimate")
+                                        .header("apikey", EmaSupabaseConfig.PUBLISHABLE_KEY).header("Authorization", "Bearer " + accessToken)
+                                        .post(JSONObject().toString().toRequestBody("application/json; charset=utf-8".toMediaType())).build()
+                                    val raw = withContext(Dispatchers.IO) { client.newCall(request).execute().use { response ->
+                                        val text = response.body?.string().orEmpty()
+                                        if (!response.isSuccessful) throw IllegalStateException(JSONObject(text).optJSONObject("error")?.optString("message") ?: "برآورد هزینه تحلیل تصویر ناموفق بود.")
+                                        text
+                                    } }
+                                    val estimate = JSONObject(raw)
+                                    estimatedAnalysisCredits = estimate.optLong("estimatedCredits", 0L)
+                                    analysisCanAfford = estimate.optBoolean("canAfford", false)
+                                    if (estimatedAnalysisCredits <= 0L) throw IllegalStateException("تعرفه تحلیل تصویر مشخص نیست.")
+                                    showAnalysisCostConfirm = true
+                                } catch (e: Exception) { status = e.message ?: "برآورد هزینه ناموفق بود." }
+                                finally { loading = false }
                             }
-                        } else identifyAndCompare()
+                        } else identifyAndCompare(forcePaid = false)
                     },
                     modifier = Modifier.fillMaxWidth(),
                     enabled = bitmap != null && !loading
@@ -276,6 +311,15 @@ fun ProductLensDashboard(onClose: () -> Unit, gatewayUrl: String, accessToken: S
             }
         }
 
+        if (showAnalysisCostConfirm) {
+            AlertDialog(
+                onDismissRequest = { showAnalysisCostConfirm = false },
+                title = { Text("تأیید هزینه تحلیل تصویر") },
+                text = { Text("برآورد هزینه تحلیل: حدود " + java.text.NumberFormat.getNumberInstance(java.util.Locale.US).format(estimatedAnalysisCredits) + " کردیت. هزینه نهایی بر اساس مصرف واقعی از کیف پول ایما کسر می‌شود." + if (analysisCanAfford) "" else "\n\nموجودی کیف پول کافی نیست؛ ابتدا آن را شارژ کن.") },
+                confirmButton = { TextButton(enabled = analysisCanAfford, onClick = { showAnalysisCostConfirm = false; identifyAndCompare(forcePaid = true) }) { Text("تأیید و تحلیل") } },
+                dismissButton = { TextButton(onClick = { showAnalysisCostConfirm = false }) { Text("انصراف") } }
+            )
+        }
         if (productName.isNotBlank()) {
             Surface(color = Color(0xFF111D2C), shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

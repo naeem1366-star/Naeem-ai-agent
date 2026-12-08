@@ -153,84 +153,138 @@ fun EmaPlusUnifiedHub(isEnglish:Boolean,onClose:()->Unit,onWallet:()->Unit,acces
         "pccontrol" to "امکانات: اتصال به برنامه Desktop Bridge روی رایانه، مشاهده وضعیت اتصال و ارسال فرمان‌های مجاز از گوشی."
     ) }
     var query by remember { mutableStateOf("") }
-    val expandedDomains = remember { mutableStateListOf<String>() }
-    var selectedToolId by remember { mutableStateOf<String?>(null) }
-    var filter by remember { mutableStateOf("all") }
+    var selectedDomainId by remember { mutableStateOf<String?>(null) }
     var paidAccess by remember { mutableStateOf(false) }
     LaunchedEffect(accessToken,gatewayUrl) {
         paidAccess=false
-        if(accessToken.isNotBlank() && gatewayUrl.isNotBlank()) paidAccess=runCatching { BillingClient(gatewayUrl).hasPaidAccess(accessToken) }.getOrDefault(false)
+        if(accessToken.isNotBlank() && gatewayUrl.isNotBlank()) {
+            paidAccess=runCatching { BillingClient(gatewayUrl).hasPaidAccess(accessToken) }.getOrDefault(false)
+        }
     }
     val allTools=domains.flatMap { d -> d.tools.map { d to it } }
+    val q=query.trim()
+    val selectedDomain=domains.firstOrNull { it.id==selectedDomainId }
     val visible=allTools.filter { (d,t) ->
-        val tierOk=filter=="all" || (filter=="paid" && t.paid) || (filter=="free" && !t.paid)
-        val q=query.trim()
-        tierOk && (q.isEmpty() || listOf(t.fa,t.en,t.hintFa,t.hintEn,d.fa,d.en,detailsFa[t.id].orEmpty()).any { it.contains(q,true) })
+        (selectedDomainId==null || d.id==selectedDomainId) &&
+            (q.isEmpty() || listOf(t.fa,t.en,t.hintFa,t.hintEn,d.fa,d.en,detailsFa[t.id].orEmpty()).any { it.contains(q,true) })
     }
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF0B1728),Color(0xFF07101D),Color(0xFF090D19)))).padding(horizontal=14.dp,vertical=10.dp)) {
-        Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(9.dp)) {
+
+    Box(
+        Modifier.fillMaxSize()
+            .background(Brush.verticalGradient(listOf(Color(0xFF0B1728),Color(0xFF07101D),Color(0xFF090D19))))
+            .padding(horizontal=16.dp,vertical=12.dp)
+    ) {
+        Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment=Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                        Surface(shape=RoundedCornerShape(12.dp),color=Color(0xFF17464A),border=androidx.compose.foundation.BorderStroke(1.dp,Color(0xFF65CFC4))) {
-                            Icon(Icons.Default.AutoAwesome,null,tint=Color(0xFF83E5D0),modifier=Modifier.padding(8.dp).size(22.dp))
-                        }
-                        Column(verticalArrangement=Arrangement.spacedBy(1.dp)) {
-                            Text("EMA PLUS",color=Color(0xFF83E5D0),fontSize=10.sp,fontWeight=FontWeight.Bold,letterSpacing=1.8.sp)
-                            Text(if(isEnglish) "Your personal command center" else "مرکز فرماندهی امکانات شما",color=Color.White,fontSize=17.sp,fontWeight=FontWeight.Bold)
-                        }
+                if(selectedDomain!=null) {
+                    IconButton(onClick={ selectedDomainId=null; query="" }) {
+                        Icon(Icons.Default.ArrowBack,null,tint=Color.White)
                     }
-                    Text(if(isEnglish) "Browse categories, then open a tool" else "دسته‌ها را باز کن و ابزارها را بررسی کن",color=Color(0xFF9FB5C8),fontSize=10.sp)
+                } else {
+                    Surface(shape=RoundedCornerShape(13.dp),color=Color(0xFF17464A),
+                        border=androidx.compose.foundation.BorderStroke(1.dp,Color(0xFF65CFC4))) {
+                        Icon(Icons.Default.AutoAwesome,null,tint=Color(0xFF83E5D0),modifier=Modifier.padding(9.dp).size(23.dp))
+                    }
+                }
+                Column(Modifier.weight(1f).padding(start=8.dp),verticalArrangement=Arrangement.spacedBy(2.dp)) {
+                    Text("EMA",color=Color(0xFF83E5D0),fontSize=10.sp,fontWeight=FontWeight.Bold,letterSpacing=1.8.sp)
+                    Text(
+                        if(selectedDomain==null) { if(isEnglish) "What do you need today?" else "امروز چه کاری داری؟" }
+                        else if(isEnglish) selectedDomain.en else selectedDomain.fa,
+                        color=Color.White,fontSize=18.sp,fontWeight=FontWeight.Bold,maxLines=1
+                    )
+                    Text(
+                        if(selectedDomain==null) { if(isEnglish) "Choose a category to see its tools" else "یک دسته را انتخاب کن تا ابزارهایش را ببینی" }
+                        else if(isEnglish) selectedDomain.hintEn else selectedDomain.hintFa,
+                        color=Color(0xFF9FB5C8),fontSize=10.sp,maxLines=1
+                    )
                 }
                 TextButton(onClick=onWallet) { Text(if(isEnglish) "Wallet" else "کیف پول",color=Color(0xFF83E5D0)) }
                 IconButton(onClick=onClose) { Icon(Icons.Default.Close,null,tint=Color.White) }
             }
-            OutlinedTextField(value=query,onValueChange={query=it},modifier=Modifier.fillMaxWidth(),singleLine=true,
-                placeholder={Text(if(isEnglish) "Search all tools" else "جست‌وجو در همه ابزارها")},leadingIcon={Icon(Icons.Default.Search,null)},
-                shape=RoundedCornerShape(14.dp),colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=Color(0xFF65CFC4),unfocusedBorderColor=Color(0x334E7891),focusedTextColor=Color.White,unfocusedTextColor=Color.White,focusedPlaceholderColor=Color(0xFF8297AA),unfocusedPlaceholderColor=Color(0xFF8297AA)))
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)) {
-                listOf("all" to if(isEnglish) "All tools" else "همه ابزارها","free" to if(isEnglish) "Free" else "رایگان","paid" to if(isEnglish) "Paid" else "پولی").forEach { (key,label) ->
-                    val selected=filter==key
-                    Surface(onClick={filter=key},modifier=Modifier.weight(1f),color=if(selected) Color(0xFF17464A) else Color(0x661A2A3D),shape=RoundedCornerShape(12.dp),border=androidx.compose.foundation.BorderStroke(1.dp,if(selected) Color(0xFF65CFC4) else Color(0x334E7891))) {
-                        Box(Modifier.padding(vertical=9.dp),contentAlignment=Alignment.Center) { Text(label,color=if(selected) Color.White else Color(0xFF9FB5C8),fontWeight=if(selected) FontWeight.Bold else FontWeight.Medium,style=MaterialTheme.typography.labelMedium) }
+            OutlinedTextField(
+                value=query,onValueChange={query=it},modifier=Modifier.fillMaxWidth(),singleLine=true,
+                placeholder={Text(if(isEnglish) "Search tools" else "نام ابزار را جست‌وجو کن")},
+                leadingIcon={Icon(Icons.Default.Search,null)},
+                trailingIcon={ if(query.isNotBlank()) IconButton(onClick={query=""}) { Icon(Icons.Default.Close,null) } },
+                shape=RoundedCornerShape(15.dp),
+                colors=OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor=Color(0xFF65CFC4),unfocusedBorderColor=Color(0x334E7891),
+                    focusedTextColor=Color.White,unfocusedTextColor=Color.White,
+                    focusedPlaceholderColor=Color(0xFF8297AA),unfocusedPlaceholderColor=Color(0xFF8297AA)
+                )
+            )
+            if(selectedDomain==null && q.isBlank()) {
+                LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(12.dp),
+                    contentPadding=PaddingValues(bottom=10.dp)) {
+                    items(domains,key={it.id}) { domain ->
+                        val accent=domainColor(domain.id)
+                        Surface(
+                            onClick={ selectedDomainId=domain.id; query="" },
+                            modifier=Modifier.fillMaxWidth(),
+                            color=Color(0xAA17283D),shape=RoundedCornerShape(20.dp),
+                            border=androidx.compose.foundation.BorderStroke(1.dp,accent.copy(alpha=.42f))
+                        ) {
+                            Row(Modifier.fillMaxWidth().padding(15.dp),verticalAlignment=Alignment.CenterVertically,
+                                horizontalArrangement=Arrangement.spacedBy(13.dp)) {
+                                Surface(shape=RoundedCornerShape(15.dp),color=accent.copy(alpha=.16f)) {
+                                    Icon(domainIcon(domain.id),null,tint=accent,modifier=Modifier.padding(13.dp).size(28.dp))
+                                }
+                                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                                    Text(if(isEnglish) domain.en else domain.fa,color=Color.White,fontSize=14.sp,fontWeight=FontWeight.Bold)
+                                    Text(if(isEnglish) domain.hintEn else domain.hintFa,color=Color(0xFFB4C4D3),fontSize=10.sp,maxLines=2)
+                                    Text(domain.tools.size.toString()+" "+(if(isEnglish) "tools" else "ابزار"),
+                                        color=accent,fontSize=10.sp,fontWeight=FontWeight.Bold)
+                                }
+                                Icon(Icons.Default.ChevronLeft,null,tint=accent,modifier=Modifier.size(24.dp))
+                            }
+                        }
                     }
                 }
-            }
-            LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(7.dp),contentPadding=PaddingValues(bottom=12.dp)) {
-                if(query.isBlank()) {
-                    domains.forEach { domain ->
-                        val tools=visible.filter { it.first.id==domain.id }.map { it.second }
-                        if(tools.isNotEmpty()) {
-                            item(key="header_${domain.id}") {
-                                Surface(onClick={ if(expandedDomains.contains(domain.id)) expandedDomains.remove(domain.id) else expandedDomains.add(domain.id) }, modifier=Modifier.fillMaxWidth(), color=Color(0x991A2B3E), shape=RoundedCornerShape(12.dp), border=androidx.compose.foundation.BorderStroke(1.dp,domainColor(domain.id).copy(alpha=.4f))) {
-                                    Row(Modifier.fillMaxWidth().padding(horizontal=10.dp,vertical=7.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                                        Surface(shape=RoundedCornerShape(8.dp),color=domainColor(domain.id).copy(alpha=.15f)) { Icon(domainIcon(domain.id),null,tint=domainColor(domain.id),modifier=Modifier.padding(6.dp).size(18.dp)) }
-                                        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(1.dp)) {
-                                            Text(if(isEnglish) domain.en else domain.fa,color=domainColor(domain.id),fontSize=13.sp,fontWeight=FontWeight.Bold)
-                                            Text(if(isEnglish) domain.hintEn else domain.hintFa,color=Color(0xFF9BAFC0),fontSize=9.sp,maxLines=1)
-                                        }
-                                        Text("${tools.size}",color=domainColor(domain.id),fontSize=10.sp,fontWeight=FontWeight.Bold)
-                                        Icon(if(expandedDomains.contains(domain.id)) Icons.Default.Remove else Icons.Default.Add,null,tint=domainColor(domain.id),modifier=Modifier.size(19.dp))
+            } else {
+                LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(9.dp),
+                    contentPadding=PaddingValues(bottom=10.dp)) {
+                    if(visible.isEmpty()) {
+                        item { Text(if(isEnglish) "No matching tools" else "ابزاری پیدا نشد",
+                            color=Color(0xFF9FB5C8),modifier=Modifier.padding(16.dp)) }
+                    } else {
+                        items(visible,key={it.second.id}) { (domain,tool) ->
+                            val accent=domainColor(domain.id)
+                            val locked=tool.paid && !paidAccess
+                            Surface(
+                                onClick={ if(locked) onWallet() else onOpenTool(tool.id) },
+                                modifier=Modifier.fillMaxWidth(),
+                                color=Color(0xAA17283D),shape=RoundedCornerShape(15.dp),
+                                border=androidx.compose.foundation.BorderStroke(1.dp,accent.copy(alpha=.24f))
+                            ) {
+                                Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=11.dp),
+                                    verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                                    Surface(shape=RoundedCornerShape(11.dp),color=accent.copy(alpha=.14f)) {
+                                        Icon(toolIcon(tool.id),null,tint=accent,modifier=Modifier.padding(9.dp).size(20.dp))
                                     }
-                                }
-                            }
-                            if(expandedDomains.contains(domain.id)) {
-                                items(tools,key={it.id}) { tool ->
-                                    ToolRow(tool,isEnglish,if(isEnglish) tool.hintEn else (detailsFa[tool.id] ?: tool.hintFa),tool.paid && !paidAccess,domainColor(domain.id),selectedToolId==tool.id,
-                                        onToggle={ selectedToolId=if(selectedToolId==tool.id) null else tool.id },
-                                        onOpen={ if(tool.paid && !paidAccess) onWallet() else onOpenTool(tool.id) })
+                                    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)) {
+                                        Text(if(isEnglish) tool.en else tool.fa,color=Color.White,fontSize=13.sp,fontWeight=FontWeight.SemiBold)
+                                        Text(
+                                            if(isEnglish) tool.hintEn else (detailsFa[tool.id] ?: tool.hintFa),
+                                            color=Color(0xFF9FB5C8),fontSize=10.sp,maxLines=2
+                                        )
+                                        if(q.isNotBlank() && selectedDomain==null) {
+                                            Text(if(isEnglish) domain.en else domain.fa,color=accent,fontSize=9.sp)
+                                        }
+                                    }
+                                    if(locked) Text(if(isEnglish) "PAID" else "پولی",color=Color(0xFFFFC875),fontSize=9.sp,fontWeight=FontWeight.Bold)
+                                    Icon(Icons.Default.ChevronLeft,null,tint=accent,modifier=Modifier.size(20.dp))
                                 }
                             }
                         }
                     }
-                } else {
-                    items(visible,key={it.second.id}) { (domain,tool) ->
-                        ToolRow(tool,isEnglish,if(isEnglish) tool.hintEn else (detailsFa[tool.id] ?: tool.hintFa),tool.paid && !paidAccess,domainColor(domain.id),selectedToolId==tool.id,onToggle={ selectedToolId=if(selectedToolId==tool.id) null else tool.id },onOpen={ if(tool.paid && !paidAccess) onWallet() else onOpenTool(tool.id) })
-                    }
-                    if(visible.isEmpty()) item { Text(if(isEnglish) "No matching tools" else "ابزاری پیدا نشد",color=Color(0xFF9FB5C8),modifier=Modifier.padding(16.dp)) }
                 }
             }
-            Text(if(isEnglish) "One tool · one home" else "هر قابلیت یک جای مشخص دارد؛ برای ورود روی عنوانش بزن",color=Color(0xFF7593A8),style=MaterialTheme.typography.labelSmall)
+            Text(
+                if(isEnglish) "Tap a category, then tap a tool to open it."
+                else "یک‌بار روی دسته و بعد روی ابزار بزن تا مستقیم باز شود.",
+                color=Color(0xFF7593A8),style=MaterialTheme.typography.labelSmall
+            )
         }
     }
 }
