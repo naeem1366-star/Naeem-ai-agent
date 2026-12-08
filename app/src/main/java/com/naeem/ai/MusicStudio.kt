@@ -388,7 +388,7 @@ private fun MusicCreationPanel(modifier:Modifier=Modifier,gatewayUrl:String,acce
     val scope=rememberCoroutineScope()
     var musicCatalogModels by remember{mutableStateOf<List<GisooCatalogModel>>(emptyList())}
     var model by remember{mutableStateOf("gisoo:lyria-3.5")}
-    var models by remember{mutableStateOf(listOf("lyria-3.5","lyria-3-pro-preview","lyria-3-clip-preview","openrouter/google/lyria-3-pro-preview","openrouter/google/lyria-3-clip-preview","eleven-music-v1","eleven-sound-effects-v3","eleven-sound-effects-v2"))}
+    var models by remember{mutableStateOf(listOf("gisoo:lyria-3.5","gisoo:lyria-3-pro-preview","gisoo:lyria-3-clip-preview","gisoo:openrouter/google/lyria-3-pro-preview","gisoo:openrouter/google/lyria-3-clip-preview","gisoo:eleven-music-v1","gisoo:eleven-sound-effects-v3","gisoo:eleven-sound-effects-v2"))}
     var modelsLoading by remember{mutableStateOf(false)}
     var musicPrices by remember{mutableStateOf<Map<String,NetArzMusicPrice>>(emptyMap())}
     var modelMenu by remember{mutableStateOf(false)}
@@ -439,7 +439,10 @@ private fun MusicCreationPanel(modifier:Modifier=Modifier,gatewayUrl:String,acce
                     models=liveIds
                     if(model !in liveIds)model=liveIds.first()
                 }
-            }.onFailure{status=it.message?: "فهرست زنده مدل‌های موسیقی دریافت نشد."}
+            }.onFailure{failure->
+                status=failure.message?: "فهرست زنده مدل‌های موسیقی دریافت نشد."
+                runCatching{api.musicModels()}.onSuccess{fallback->if(fallback.isNotEmpty()){models=fallback;if(model !in fallback)model=fallback.first()}}
+            }
             runCatching{api.musicModelPricing()}.onSuccess{prices->musicPrices=prices.associateBy{it.id}}
                 .onFailure{status=it.message?: "تعرفه مدل‌های موسیقی دریافت نشد."}
             modelsLoading=false
