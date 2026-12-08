@@ -54,7 +54,7 @@ fun GisooVoiceChangerScreen(
                 .onSuccess { catalog ->
                     val modelId = selectedModel.removePrefix("gisoo:")
                     voicePriceRates = catalog.firstOrNull { it.id == modelId || it.id == selectedModel }?.pricingRates.orEmpty()
-                    val minutes = maxOf(1, kotlin.math.ceil((audioBytes?.size ?: 480000).toDouble() / 480000.0).toInt())
+                    val minutes = maxOf(1, kotlin.math.ceil((audioBytes?.size ?: 360000).toDouble() * 4.0 / 3.0 / 480000.0).toInt())
                     val rates = voicePriceRates
                     val estimate = when {
                         (rates["per_minute"] ?: rates["per_minute_usd"] ?: rates["usd_per_minute"] ?: 0.0) > 0 -> (rates["per_minute"] ?: rates["per_minute_usd"] ?: rates["usd_per_minute"] ?: 0.0) * minutes
