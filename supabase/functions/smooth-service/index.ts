@@ -991,20 +991,31 @@ Deno.serve(async (request: Request) => {
           return capabilities.vision === true || capabilities.image_input === true ||
             capabilities.input_image === true || capabilities.image === true || modalities.includes("image");
         };
+        const modelRates = (item: any) => {
+          const pricing = item?.pricing || {};
+          return {
+            input: Number(pricing.input_per_million || pricing.text_input_per_million ||
+              pricing.input_usd_per_million || pricing.input_price_per_million_usd || 0),
+            output: Number(pricing.output_per_million || pricing.output_usd_per_million ||
+              pricing.output_price_per_million_usd || 0),
+          };
+        };
+        const hasPrice = (item: any) => {
+          const rates = modelRates(item);
+          return rates.input > 0 || rates.output > 0;
+        };
         // Provider catalogs are not fully consistent: some return "model" instead of "id",
-        // and some omit the explicit vision flag for known multimodal models.
+        // and some omit the explicit vision flag for a configured multimodal model.
         const selected = models.find((item: any) =>
           modelId(item) === configuredModel && item?.capabilities?.vision !== false &&
-          item?.capabilities?.image_input !== false && item?.capabilities?.input_image !== false
-        ) || models.find(supportsVision);
+          item?.capabilities?.image_input !== false && item?.capabilities?.input_image !== false && hasPrice(item)
+        ) || models.find((item: any) => supportsVision(item) && hasPrice(item));
         if (!selected) throw new Error("NETARZ_VISION_MODEL_UNAVAILABLE");
         const model = modelId(selected);
         if (!model) throw new Error("NETARZ_VISION_MODEL_UNAVAILABLE");
-        const pricing = selected.pricing || {};
-        const inputRate = Number(pricing.input_per_million || pricing.text_input_per_million ||
-          pricing.input_usd_per_million || pricing.input_price_per_million_usd || 0);
-        const outputRate = Number(pricing.output_per_million || pricing.output_usd_per_million ||
-          pricing.output_price_per_million_usd || 0);
+        const rates = modelRates(selected);
+        const inputRate = rates.input;
+        const outputRate = rates.output;
         if (!(inputRate > 0 || outputRate > 0)) throw new Error("NETARZ_VISION_PRICE_MISSING");
         const estimateUsd = (5000 * inputRate + 700 * outputRate) / 1_000_000;
         const access = await getMediaAccess("product_vision", model, estimateUsd);
@@ -1036,7 +1047,7 @@ Deno.serve(async (request: Request) => {
         const identification = typeof messageContent === "string"
           ? messageContent
           : Array.isArray(messageContent)
-            ? messageContent.map((part: any) => typeof part?.text === "string" ? part.text : "").join("\\n")
+            ? messageContent.map((part: any) => typeof part?.text === "string" ? part.text : "").join("\n")
             : "";
         if (!identification.trim()) throw new Error("VISION_EMPTY_RESULT");
         const usage = data?.usage || {};
@@ -1057,7 +1068,9 @@ Deno.serve(async (request: Request) => {
           code === "ACCOUNT_NOT_ACTIVE" ? 403 : 503;
         return reply({ error: { code, message: code === "PAID_ACCESS_REQUIRED" ? "برای شناسایی محصول باید کیف پولت را شارژ کنی." :
           code === "INSUFFICIENT_AI_CREDIT" ? "اعتبار کافی برای شناسایی محصول وجود ندارد." :
-          code === "NETARZ_VISION_MODEL_UNAVAILABLE" ? "در فهرست زنده NetArz مدل دارای قابلیت بینایی پیدا نشد." :
+          code === "NETARZ_VISION_MODEL_UNAVAILABLE" ? "در فهرست NetArz مدل بیناییِ قابل استفاده همراه با قیمت معتبر پیدا نشد." :
+          code === "NETARZ_VISION_PRICE_MISSING" ? "قیمت مدل تحلیل تصویر از سرویس‌دهنده دریافت نشد؛ برای جلوگیری از هزینه نامشخص، درخواست اجرا نشد." :
+          code.startsWith("NETARZ_MODEL_CATALOG_HTTP_") ? "دریافت فهرست مدل‌های بینایی NetArz ناموفق بود؛ اتصال سرویس‌دهنده را بررسی کن." :
           "سرویس تشخیص تصویر یا قیمت زنده NetArz در دسترس نیست." } }, status);
       }
     }
