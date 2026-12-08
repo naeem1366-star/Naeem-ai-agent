@@ -74,9 +74,9 @@ internal class GisooCatalogClient(private val gatewayUrl: String, private val to
                         (0 until array.length()).mapNotNull { i ->
                             val item = array.optJSONObject(i) ?: return@mapNotNull null
                             val id = item.optString("id").takeIf { it.isNotBlank() } ?: return@mapNotNull null
-                            val pricing = item.optJSONObject("pricing") ?: JSONObject()
+                            val pricing = item.optJSONObject("ema_pricing_credits") ?: JSONObject()
                             val caps = item.optJSONObject("capabilities") ?: JSONObject()
-                            val priceText = pricing.keys().asSequence().take(3).map { key -> "$key: ${pricing.optString(key)}" }.joinToString(" · ")
+                            val priceText = pricing.keys().asSequence().take(3).map { key -> "$key: ${pricing.optString(key)} کردیت" }.joinToString(" · ")
                             val capText = caps.keys().asSequence().filter { key -> caps.opt(key) !is JSONObject }.take(6)
                                 .map { key -> "$key: ${caps.optString(key)}" }.joinToString(" · ")
                             GisooCatalogModel(id, item.optString("name").ifBlank { id.substringAfterLast('/') },
@@ -457,7 +457,7 @@ fun GisooStudioDashboard(
                                 ) {
                                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                         Text(model.name, color = Color.White, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium, style = MaterialTheme.typography.bodyLarge, maxLines = 1)
-                                        Text(if (model.price.isNotBlank()) (if (isEnglish) "Paid · EMA wallet credits deducted by usage" else "پولی · با کسر اعتبار از کیف پول ایما") else (if (isEnglish) "Price not listed · unavailable until verified" else "تعرفه نامشخص · تا زمان تأیید هزینه اجرا نمی‌شود"), color = if (model.price.isNotBlank()) Color(0xFFFFD18A) else Color(0xFFFF8A80), style = MaterialTheme.typography.labelSmall)
+                                        Text(if (model.price.isNotBlank()) (if (isEnglish) "Paid · EMA credits per unit" else "پولی · تعرفه به کردیت ایما") else (if (isEnglish) "Price not listed · unavailable until verified" else "تعرفه نامشخص · تا زمان تعیین هزینه اجرا نمی‌شود"), color = if (model.price.isNotBlank()) Color(0xFFFFD18A) else Color(0xFFFF8A80), style = MaterialTheme.typography.labelSmall)
                                         if (model.price.isNotBlank()) Text(model.price, color = Color(0xFFADB8C6), style = MaterialTheme.typography.labelSmall, maxLines = 1)
                                     }
                                     if (isSelected) Icon(Icons.Default.ArrowForward, null, tint = Color(0xFF8DE6C3), modifier = Modifier.size(17.dp))
@@ -497,6 +497,6 @@ fun GisooStudioDashboard(
                 shape = RoundedCornerShape(14.dp)
             ) { Text(if (isEnglish) "Open with selected model" else "ورود به ابزار با مدل انتخاب‌شده", fontWeight = FontWeight.Bold) }
         }
-        Text(if (isEnglish) "Provider prices are indicative. Final EMA credit usage is calculated server-side from actual usage and the current billing rules." else "هزینه نهایی مصرف اعتبار در سرور EMA بر اساس تعرفه و میزان استفاده محاسبه می‌شود.", color = Color(0xFF7F90A3), style = MaterialTheme.typography.labelSmall)
+        Text(if (isEnglish) "Provider prices are indicative. Final EMA credit usage is calculated server-side from actual usage and the current billing rules." else "مبلغ نمایش‌داده‌شده نرخ هر واحد است؛ هزینه نهایی با توجه به مدت یا تعداد خروجی قبل از اجرا تأیید می‌شود.", color = Color(0xFF7F90A3), style = MaterialTheme.typography.labelSmall)
     }
 }
