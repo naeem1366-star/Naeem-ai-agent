@@ -189,8 +189,8 @@ fun FeatureHub(
         Entry("Real Price","قیمت واقعی و مقایسه محصولات","شناسایی محصول و مقایسه بازار ایران و جهان","از محصول عکس بگیر یا تصویرش را انتخاب کن؛ ایما محصول را شناسایی می‌کند، فروشگاه‌های ایرانی و خارجی را جداگانه جست‌وجو می‌کند و کمترین قیمت قابل‌استخراج از نتایج را نشان می‌دهد.","تحلیل تصویر پایه: رایگان ایما با محدودیت؛ مدل‌های پیشرفته فقط با انتخاب کاربر و کسر اعتبار؛ جست‌وجوی قیمت از وب",Icons.Default.PriceCheck,onProductLens,"Real Price قیمت واقعی مقایسه قیمت محصول فروشگاه ایرانی خارجی لنز تصویری شناسایی محصول دوربین خرید کالا"),
         Entry("استودیو ایما","تدوین حرفه‌ای ویدیو","تایم‌لاین و خروجی MP4","چند ویدیو را وارد کن، پیش‌نمایش بگیر، ترتیب کلیپ‌ها را تغییر بده و آن‌ها را روی گوشی به یک فایل MP4 تبدیل کن. ابزارهای تدوین پیشرفته در حال توسعه‌اند.","تدوین و خروجی محلی؛ بدون API",Icons.Default.MovieCreation,onVideo,"ویدیو تدوین ادیت مونتاژ تایم لاین کپ کات فیلم سازی"),
         Entry("ساخت ویدیو رایگان مبتدی","تولید ویدیوی ساده از متن یا تصویر","ابزار پایه برای ساخت ویدیو","برای ساخت ویدیوهای ساده از متن یا تصویر استفاده کن. این ابزار در مسیر رایگان و با سهمیه محدود سرویس ارائه می‌شود.","رایگان مبتدی؛ وابسته به سهمیه سرویس",Icons.Default.AutoAwesome,onFreeVideo,"ساخت ویدیو رایگان مبتدی هوش مصنوعی عکس به ویدیو text to video image to video"),
-        Entry("ساخت ویدیوی پیشرفته","تولید ویدیو با مدل‌های حرفه‌ای","مدل‌های پیشرفته ویدیوساز","با مدل‌های حرفه‌ای NetArz از متن، تصویر یا ویدیوی مرجع خروجی بساز. این بخش پولی است و هزینه آن از مسیر NetArz و بر اساس مدل و مدت ویدیو محاسبه می‌شود؛ به اشتراک فعال یا اعتبار کافی نیاز دارد.","پولی؛ با کسر اعتبار از کیف پول ایما طبق مدل و مدت ویدیو",Icons.Default.MovieFilter,onProfessionalVideo,"ساخت ویدیوی پیشرفته پولی NetArz Sora Veo video generation"),
-        Entry("ساخت موسیقی با هوش مصنوعی","تولید آهنگ و جلوه صوتی","ساخت قطعه با مدل‌های حرفه‌ای","موسیقی یا جلوه صوتی را با مدل‌های پولی NetArz بساز؛ جست‌وجو و شنیدن آهنگ‌های موجود در بخش رایگان موسیقی جداست.","هوش مصنوعی پولی؛ با کسر اعتبار از کیف پول ایما طبق تعرفه",Icons.Default.GraphicEq,onMusicCreation,"ساخت موسیقی هوش مصنوعی تولید آهنگ Lyria ElevenLabs"),
+        Entry("ساخت ویدیوی پیشرفته","تولید ویدیو با مدل‌های حرفه‌ای","مدل‌های پیشرفته ویدیوساز","با مدل‌های حرفه‌ای از متن، تصویر یا ویدیوی مرجع خروجی بساز. این بخش پولی است و هزینه بر اساس مدل و مدت ویدیو از اعتبار ایما کسر می‌شود؛ به اعتبار کافی نیاز دارد.","پولی؛ با کسر اعتبار از کیف پول ایما طبق مدل و مدت ویدیو",Icons.Default.MovieFilter,onProfessionalVideo,"ساخت ویدیوی پیشرفته پولی Sora Veo video generation"),
+        Entry("ساخت موسیقی با هوش مصنوعی","تولید آهنگ و جلوه صوتی","ساخت قطعه با مدل‌های حرفه‌ای","موسیقی یا جلوه صوتی را با مدل‌های حرفه‌ای بساز؛ هزینه ساخت با انتخاب مدل و تأیید کاربر از اعتبار ایما کسر می‌شود. جست‌وجو و شنیدن آهنگ‌های موجود در بخش رایگان موسیقی جداست.","هوش مصنوعی پولی؛ با کسر اعتبار از کیف پول ایما طبق تعرفه",Icons.Default.GraphicEq,onMusicCreation,"ساخت موسیقی هوش مصنوعی تولید آهنگ Lyria ElevenLabs"),
         Entry("تحلیل اینستاگرام","رشد و عملکرد پیج","اتصال حساب و تحلیل محتوا","آمار پیج را وارد کن تا مغز هوشمند نرخ تعامل، بازدید و عملکرد محتوا را بررسی و برای رشد پیشنهاد بدهد. تحلیل خودکار حساب پس از اتصال رسمی و دریافت مجوزهای Meta ممکن می‌شود.","تحلیل دستی: آماده؛ تحلیل هوشمند پولی و با کسر اعتبار؛ اتصال رسمی: نیازمند تنظیم Meta",Icons.Default.Insights,onSocial,"اینستاگرام شبکه اجتماعی تحلیل پیج رشد محتوا") ,
         Entry("تنظیمات","اتصال و حریم خصوصی","مدیریت اتصال و امنیت","از اینجا مدل هوش مصنوعی، نشانی سرویس و کلید API را تنظیم می‌کنی؛ این اتصال، مسیر ارتباط مغز هوشمند با گفتگو و ابزارهای برنامه است.","مرکز تنظیمات مغز هوشمند",Icons.Default.Settings,onSettings,"تنظیمات اتصال"),
         Entry("اتصال به کامپیوتر","کنترل رایانه از گوشی","اتصال امن به برنامه دسکتاپ ایما","برنامه Desktop Bridge را روی رایانه اجرا کن و از این بخش وضعیت اتصال را ببین و فرمان‌های مجاز را از گوشی ارسال کن.","نیازمند اجرای برنامه دسکتاپ روی رایانه",Icons.Default.Computer,onPcControl,"کامپیوتر رایانه دسکتاپ کنترل از راه دور اتصال PC desktop bridge"),
@@ -241,10 +241,10 @@ fun FeatureHub(
             "Live market data and crypto screening; no profit guarantee", "Live data"),
         "اتاق فکر" to Triple(
             "Explore ideas with different thinking perspectives, search the web, and turn the results into a project and actionable steps.",
-            "Paid AI via NetArz and in-app web research", "Available"),
+            "Paid AI with EMA wallet credits and in-app web research", "Available"),
         "به آینده وارد شو" to Triple(
             "Choose from 12 thought experiments, from a council of critics and your future self to parallel worlds, unsolved cases, creative chaos, and a command room.",
-            "Experiences use paid NetArz AI; persistent memory and independent scheduling are not yet implemented", "Partially available"),
+            "Experiences use paid AI with EMA wallet credits; persistent memory and independent scheduling are not yet implemented", "Partially available"),
         "اخبار مهم" to Triple(
             "The planned news service gathers important stories from reliable sources, removes duplicates, ranks them by topic and impact, and presents clear summaries with sources and publication times.",
             "Live news aggregation", "Not implemented yet"),
@@ -292,7 +292,7 @@ fun FeatureHub(
             "Recommendations through chat", "Available"),
         "تحلیل اینستاگرام" to Triple(
             "Enter account statistics to review engagement, views, and content performance and receive growth suggestions. Automatic account analysis requires official Meta authorization.",
-            "Manual analysis ready; AI analysis via NetArz; official connection requires Meta setup", "Partially available"),
+            "Manual analysis ready; AI analysis uses EMA wallet credits; official connection requires Meta setup", "Partially available"),
         "تنظیمات" to Triple(
             "Manage AI connection settings, service address, model, and privacy options. Provider credentials should be handled securely.",
             "AI connection and privacy center", "Available"),
