@@ -2992,13 +2992,14 @@ Deno.serve(async (request: Request) => {
 
       if (request.method === "GET" && route === "/v1/billing/ledger") {
         const [ledgerRows, usageRows] = await Promise.all([
-          serviceFetch("ema_credit_ledger?select=id,entry_type,amount_credits,balance_after_credits,description,metadata,created_at&user_id=eq." + userId + "&order=created_at.desc&limit=100"),
+          serviceFetch("ema_credit_ledger?select=id,entry_type,amount_credits,balance_after_credits,reference,description,metadata,created_at&user_id=eq." + userId + "&order=created_at.desc&limit=100"),
           serviceFetch("ema_usage_events?select=id,feature,model,metadata,created_at&user_id=eq." + userId + "&order=created_at.desc&limit=100"),
         ]);
         const entries: any[] = [];
         for (const row of (ledgerRows || [])) {
           const type = String(row.entry_type || "");
           if (type === "ai_reserve") continue;
+          if (type === "ai_refund" && String(row.reference || "").startsWith("credit-release:")) continue;
           entries.push({
             id: String(row.id), entry_type: type, feature: String(row.metadata?.feature || ""),
             model: "", amount_credits: Number(row.amount_credits || 0),
