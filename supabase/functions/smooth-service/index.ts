@@ -1002,14 +1002,13 @@ Deno.serve(async (request: Request) => {
       const rates = ratesFor(selected);
       const estimateUsd = (3000 * rates.input + 700 * rates.output) / 1_000_000;
       if (!(estimateUsd > 0)) return reply({ error: { code: "GISOO_VISION_PRICE_MISSING", message: "تعرفه مدل تحلیل تصویر دریافت نشد." } }, 503);
-      const [billingRows, walletRows, liveRate] = await Promise.all([
+      const [billingRows, walletRows] = await Promise.all([
         serviceFetch("ema_billing_settings?select=ai_billing_enabled,usd_to_toman,markup_bps,credits_per_toman&singleton=eq.true&limit=1"),
         serviceFetch("ema_credit_wallets?select=balance_credits&user_id=eq." + userId + "&limit=1"),
-        getLiveUsdToToman().catch(() => 0),
       ]);
       const billing = billingRows?.[0] || {};
-      const rate = liveRate > 0 ? liveRate : Number(billing.usd_to_toman || 0);
-        const effectiveRate = rate > 0 ? rate : Number(billing.usd_to_toman || 0);
+      const rate = Number(billing.usd_to_toman || 0);
+        const effectiveRate = Number(billing.usd_to_toman || 0) > 0 ? Number(billing.usd_to_toman) : rate;
       const creditsPerToman = Number(billing.credits_per_toman || 0);
       const markup = Math.max(0, Number(billing.markup_bps || 0));
       if (billing.ai_billing_enabled !== true || !(rate > 0) || !(creditsPerToman > 0)) {
