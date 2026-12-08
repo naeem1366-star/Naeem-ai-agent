@@ -14,7 +14,7 @@ return data;
 }
 function shell(){
 const root=$("emaToolContent");
-root.innerHTML='<div class="ema-tool-head"><div><div class="tag">EMA · CONSENT-BASED NETWORK</div><h2>شبکه اجتماعی EMA</h2><p>پروفایل حرفه‌ای، کشف افراد هم‌مسیر و درخواست ارتباط؛ نمایش اطلاعات فقط با رضایت روشن تو انجام می‌شود.</p></div><span class="ema-sync" id="emaSocialStatus">در حال بررسی وضعیت</span></div><div class="ema-social-tabs"><button class="btn secondary" onclick="emaSocialTab(\\'profile\\')">پروفایل من</button><button class="btn secondary" onclick="emaSocialTab(\\'discover\\')">کشف افراد</button><button class="btn secondary" onclick="emaSocialTab(\\'matches\\')">پیشنهادهای سازگار</button><button class="btn secondary" onclick="emaSocialTab(\\'requests\\')">درخواست‌های ارتباط</button></div><section class="card ema-social-panel" id="emaSocialPanel"></section>';
+root.innerHTML='<div class="ema-tool-head"><div><div class="tag">EMA · CONSENT-BASED NETWORK</div><h2>شبکه اجتماعی EMA</h2><p>پروفایل حرفه‌ای، کشف افراد هم‌مسیر و درخواست ارتباط؛ نمایش اطلاعات فقط با رضایت روشن تو انجام می‌شود.</p></div><span class="ema-sync" id="emaSocialStatus">در حال بررسی وضعیت</span></div><div class="ema-social-tabs"><button class="btn secondary" onclick="emaSocialTab(\'profile\')">پروفایل من</button><button class="btn secondary" onclick="emaSocialTab(\'discover\')">کشف افراد</button><button class="btn secondary" onclick="emaSocialTab(\'matches\')">پیشنهادهای سازگار</button><button class="btn secondary" onclick="emaSocialTab(\'requests\')">درخواست‌های ارتباط</button></div><section class="card ema-social-panel" id="emaSocialPanel"></section>';
 }
 function setStatus(text){const e=$("emaSocialStatus");if(e)e.textContent=text}
 async function open(){
@@ -72,63 +72,9 @@ panel.appendChild(card);
 }
 async function updateRequest(id,decision){try{await call("/v1/social/connections/requests/"+id,"PATCH",{decision});toast("وضعیت درخواست به‌روزرسانی شد.");await requests()}catch(e){toast(e.message)}}
 function wrap(id){if(id==="emasocial"){open();return}return original(id)}
-window.emaOpenTool=wrap;window.emaSocialTab=tab;window.emaSocialSave=save;
-window.emaSocialUpdateRequest=updateRequest;
-window.emaSocialSendRequest=sendRequest;
-window.emaSocialOpen= open;
-window.emaSocialUpdateRequest=updateRequest;
+window.emaOpenTool=wrap;
 window.emaSocialTab=tab;
 window.emaSocialSave=save;
-window.emaSocialOpenTicket=undefined;
-window.emaSocialSendRequest=sendRequest;
-window.emaSocialRequestAction=updateRequest;
 window.emaSocialUpdateRequest=updateRequest;
-window.emaSocialRun=save;
-window.emaSocialSend=sendRequest;
-window.emaSocialRequest=updateRequest;
-window.emaSocialOpenProfile=profile;
-window.emaSocialLoad=tab;
-window.emaSocialShow=people;
-window.emaSocialRefresh= open;
-window.emaSocialSaveProfile=save;
-window.emaSocialAccept=updateRequest;
-window.emaSocialReject=updateRequest;
-window.emaSocialCancel=updateRequest;
-window.emaSocialLoadRequests=requests;
-window.emaSocialDiscover=()=>people("discover");
-window.emaSocialMatches=()=>people("matches");
-window.emaSocialTab=tab;
-window.emaSocialSave=save;
-window.emaSocialOpen= open;
-window.emaSocialUpdate=updateRequest;
-window.emaSocialSend=sendRequest;
-window.emaSocialRun=save;
-window.emaSocialOpenTool=open;
-window.emaSocialSubmit=save;
-window.emaSocialClose=()=>{};
-window.emaSocialSetTab=tab;
-window.emaSocialRequest=updateRequest;
-window.emaSocialRequestSend=sendRequest;
-window.emaSocialRequestUpdate=updateRequest;
-window.emaSocialLoadProfile=profile;
-window.emaSocialLoadDiscover=()=>people("discover");
-window.emaSocialLoadMatches=()=>people("matches");
-window.emaSocialLoadRequests=requests;
-window.emaSocialSaveProfile=save;
-window.emaSocialShowTab=tab;
-window.emaSocialRunAction=save;
-window.emaSocialGetProfile=profile;
-window.emaSocialCreateRequest=sendRequest;
-window.emaSocialUpdateConnection=updateRequest;
-window.emaSocialSetActiveTab=tab;
-window.emaSocialLoadView=tab;
-window.emaSocialSubmitProfile=save;
-window.emaSocialView=tab;
-window.emaSocialSetView=tab;
-window.emaSocialRefreshProfile=profile;
-window.emaSocialLoadPeople=()=>people("discover");
-window.emaSocialLoadMatches=()=>people("matches");
-window.emaSocialLoadRequests=requests;
-window.emaSocialSendConnection=sendRequest;
-window.emaSocialDecideConnection=updateRequest;
+window.emaSocialSendRequest=sendRequest;
 })();
