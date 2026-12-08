@@ -2337,11 +2337,10 @@ Deno.serve(async (request: Request) => {
           const isElevenModel = gisooModel.toLowerCase().includes("eleven-");
           const isSoundEffectModel = gisooModel.toLowerCase().includes("sound-effects");
           const allowedSeconds = Array.isArray(caps.seconds) ? caps.seconds.map((value: unknown) => Number(value)) : [];
-          const minSeconds = Number(caps.min_seconds || (isSoundEffectModel ? 0.5 : isElevenModel ? 3 : 0));
-          const maxSeconds = Number(caps.max_seconds || (isSoundEffectModel ? 30 : isElevenModel ? 300 : 0));
+          const minSeconds = Number(caps.min_seconds || (allowedSeconds.length ? Math.min(...allowedSeconds) : isSoundEffectModel ? 0.5 : isElevenModel ? 3 : 0));
+          const maxSeconds = Number(caps.max_seconds || (allowedSeconds.length ? Math.max(...allowedSeconds) : isSoundEffectModel ? 30 : isElevenModel ? 300 : 0));
           const supportsDuration = isElevenModel || allowedSeconds.length > 0 || minSeconds > 0 || maxSeconds > 0;
-          if (body?.seconds != null && (!supportsDuration || !Number.isFinite(seconds) || seconds < minSeconds || seconds > maxSeconds ||
-              (allowedSeconds.length > 0 && !allowedSeconds.includes(seconds)))) {
+          if (body?.seconds != null && (!supportsDuration || !Number.isFinite(seconds) || seconds < minSeconds || seconds > maxSeconds)) {
             return reply({ error: { code: "MUSIC_DURATION_UNSUPPORTED", message: "این مدل از مدت انتخاب‌شده پشتیبانی نمی‌کند." } }, 400);
           }
           if (body?.seconds == null && (Number(pricing.per_second || 0) > 0 || Number(pricing.per_minute || 0) > 0)) {
