@@ -131,7 +131,9 @@ Deno.serve(async (request: Request) => {
       const own = await ownProfile();
       if (!own || !visibleProfile(own)) return reply({ error:{code:"PROFILE_NOT_DISCOVERABLE",message:"برای دیدن پیشنهادها، پروفایل خودت را تکمیل کن و با رضایت روشن قابل‌کشف کن."} },403);
       const candidates = await db("ema_social_profiles?select=user_id,display_name,headline,bio,city,interests,skills,goals,collaboration_modes,availability&discoverable=eq.true&visibility=eq.public&ai_matching_consent=eq.true&profile_processing_consent=eq.true&semantic_matching_consent=eq.true&user_id=neq."+encodeURIComponent(userId)+"&limit=200");
-      const people = (candidates||[]).map((p:any)=>person(p,own)).filter((p:any)=>route==="/v1/social/discover" || p.score>0).sort((a:any,b:any)=>b.score-a.score).slice(0,50);
+      const blockedRows = await db("ema_social_blocks?select=blocker_user_id,blocked_user_id&or=(blocker_user_id.eq."+userId+",blocked_user_id.eq."+userId+")");
+      const blockedIds = new Set((blockedRows||[]).map((r:any)=>r.blocker_user_id===userId?r.blocked_user_id:r.blocker_user_id));
+      const people = (candidates||[]).filter((p:any)=>!blockedIds.has(p.user_id)).map((p:any)=>person(p,own)).filter((p:any)=>route==="/v1/social/discover" || p.score>0).sort((a:any,b:any)=>b.score-a.score).slice(0,50);
       return reply({ people: route==="/v1/social/discover" ? people : undefined, matches: route==="/v1/social/matches" ? people.slice(0,20) : undefined, enabled:state.enabled });
     }
     if (route === "/v1/social/connections/requests" && request.method === "GET") {
