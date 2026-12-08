@@ -121,6 +121,7 @@ fun ImageStudioDashboard(
     var size by remember { mutableStateOf("1024x1024") }
     var quality by remember { mutableStateOf("medium") }
     var outputFormat by remember { mutableStateOf("png") }
+    var outputCount by remember { mutableIntStateOf(1) }
     var transparentBackground by remember { mutableStateOf(false) }
     var references by remember { mutableStateOf<List<ImageStudioReference>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
@@ -136,6 +137,7 @@ fun ImageStudioDashboard(
     var pendingSize by remember { mutableStateOf("1024x1024") }
     var pendingQuality by remember { mutableStateOf("medium") }
     var pendingFormat by remember { mutableStateOf("png") }
+    var pendingCount by remember { mutableIntStateOf(1) }
     var pendingTransparent by remember { mutableStateOf(false) }
 
     fun selectModel(model: GisooCatalogModel) {
@@ -147,6 +149,7 @@ fun ImageStudioDashboard(
         size = sizes.firstOrNull() ?: "1024x1024"
         quality = qualities.firstOrNull() ?: if (model.id.startsWith("gemini-3")) "1K" else "medium"
         outputFormat = imageCapabilityArray(caps, "output_formats", "output_format").firstOrNull() ?: "png"
+        outputCount = 1
         transparentBackground = false
         val supportsImageReference = imageCapabilityFlag(caps, "image_input", "input_image", "reference_images", "supports_reference_images") ||
             model.id in setOf("gemini-3.1-flash-image", "gemini-3-pro-image", "gemini-3.1-flash-lite-image")
@@ -238,14 +241,14 @@ fun ImageStudioDashboard(
     val formats = imageCapabilityArray(caps, "output_formats", "output_format").ifEmpty { listOf("png") }
     val supportsTransparent = imageCapabilityFlag(caps, "transparent_background", "supports_transparent_background") ||
         model?.id in setOf("gpt-image-1-mini", "gpt-image-1.5")
-    val maxOutputs = (caps.optInt("max_outputs", caps.optInt("max_images", 1))).coerceIn(1, 10)
+    val maxOutputs = caps.optInt("max_outputs", 10).coerceIn(1, 10)
     val perImage = model?.pricingRates?.get("per_image") ?: model?.pricingRates?.get("image_per_image") ?: 0.0
     val perRequest = model?.pricingRates?.get("per_request") ?: 0.0
     val outputRate = model?.pricingRates?.get("output_per_million") ?: model?.pricingRates?.get("image_output_per_million") ?: 0.0
     val estimate = when {
-        perImage > 0 -> perImage * 1
-        perRequest > 0 -> perRequest
-        outputRate > 0 -> outputRate * 8000.0 / 1_000_000.0
+        perImage > 0 -> perImage * outputCount
+        perRequest > 0 -> perRequest * outputCount
+        outputRate > 0 -> outputRate * 8000.0 * outputCount / 1_000_000.0
         else -> 0.0
     }
     val estimatedCredits = kotlin.math.ceil(estimate).toLong().coerceAtLeast(if (estimate > 0) 1L else 0L)
@@ -353,6 +356,15 @@ fun ImageStudioDashboard(
                 }
             }
 
+            if (maxOutputs > 1) {
+                Text("تعداد خروجی", color = SupraGlass.Muted, style = MaterialTheme.typography.labelSmall)
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    (1..maxOutputs).forEach { count ->
+                        FilterChip(selected = outputCount == count, onClick = { outputCount = count }, enabled = !generating, label = { Text("$count") })
+                    }
+                }
+            }
+
             if (supportsTransparent) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = transparentBackground, onCheckedChange = { transparentBackground = it }, enabled = !generating)
@@ -374,6 +386,7 @@ fun ImageStudioDashboard(
                     pendingSize = size
                     pendingQuality = quality
                     pendingFormat = if (transparentBackground) "png" else outputFormat
+                    pendingCount = outputCount
                     pendingTransparent = transparentBackground
                     confirmCost = true
                 },
@@ -452,7 +465,7 @@ fun ImageStudioDashboard(
                                 outputFormat = pendingFormat,
                                 background = if (pendingTransparent) "transparent" else null,
                                 referenceImages = references.map { it.dataUri },
-                                count = 1
+                                count = pendingCount
                             )
                         }.onSuccess { bitmap ->
                             result = bitmap
