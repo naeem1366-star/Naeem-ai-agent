@@ -3457,6 +3457,57 @@ Deno.serve(async (request: Request) => {
         return reply({ ok: true, settings: rows?.[0] || null });
       }
 
+      if (route === "/v1/billing/admin/operations" && request.method === "GET") {
+        await requireAdmin();
+        const [walletRows, ledgerRows] = await Promise.all([
+          serviceFetch("ema_provider_wallets?select=provider,balance_toman,updated_at&provider=eq.gisoo&limit=1"),
+          serviceFetch("ema_provider_wallet_ledger?select=id,entry_type,amount_toman,balance_after_toman,reference,description,created_at&provider=eq.gisoo&order=created_at.desc&limit=50"),
+        ]);
+        return reply({
+          providerWallet: walletRows?.[0] || { provider: "gisoo", balance_toman: 0 },
+          providerLedger: ledgerRows || [],
+        });
+      }
+
+      if (route === "/v1/billing/admin/operations/provider-topups" && request.method === "POST") {
+        await requireAdmin();
+        const body = await jsonBody(request);
+        const amount = Math.floor(Number(body?.amountToman || 0));
+        const description = String(body?.description || "").trim().slice(0, 500);
+        const reference = String(body?.reference || ("gisoo-topup:" + crypto.randomUUID())).trim().slice(0, 120);
+        if (!Number.isSafeInteger(amount) || amount <= 0) {
+          return reply({ error: { code: "INVALID_PROVIDER_TOPUP", message: "مبلغ شارژ گیسو باید عددی مثبت به تومان باشد." } }, 400);
+        }
+        const result = await serviceFetch("rpc/ema_admin_record_provider_topup", {
+          method: "POST",
+          body: JSON.stringify({
+            p_admin_id: userId, p_provider: "gisoo", p_amount_toman: amount,
+            p_reference: reference, p_description: description || "شارژ عملیاتی حساب گیسو",
+          }),
+        });
+        return reply(result);
+      }
+
+      if (route === "/v1/billing/admin/operations/credit-grants" && request.method === "POST") {
+        await requireAdmin();
+        const body = await jsonBody(request);
+        const targetUserId = String(body?.userId || "").trim();
+        const amount = Math.floor(Number(body?.amountCredits || 0));
+        const description = String(body?.reason || "").trim().slice(0, 500);
+        const reference = "admin-credit-grant:" + crypto.randomUUID();
+        if (!/^[0-9a-f-]{36}$/i.test(targetUserId) || !Number.isSafeInteger(amount) || amount <= 0 || description.length < 3) {
+          return reply({ error: { code: "INVALID_CREDIT_GRANT", message: "کاربر، تعداد کردیت و دلیل تخصیص را کامل و درست وارد کن." } }, 400);
+        }
+        const result = await serviceFetch("rpc/ema_admin_grant_user_credits", {
+          method: "POST",
+          body: JSON.stringify({
+            p_admin_id: userId, p_user_id: targetUserId, p_amount_credits: amount,
+            p_reference: reference, p_description: description,
+          }),
+        });
+        return reply(result);
+      }
+
       return reply({ error: { code: "NOT_FOUND", message: "مسیر پرداخت پیدا نشد." } }, 404);
     }
 
