@@ -659,7 +659,7 @@ Deno.serve(async (request: Request) => {
       // wallet reservation flow are configured. Super Admin is exempt.
       const livePricePerMinute = Number(Deno.env.get("EMA_LIVE_PRICE_PER_MINUTE_TOMAN") || 0);
       const liveWalletBillingReady = Deno.env.get("EMA_LIVE_WALLET_BILLING_READY") === "true";
-      if (!superAdmin && (!Number.isFinite(livePricePerMinute) || livePricePerMinute <= 0 || !liveWalletBillingReady)) {
+      if (!Number.isFinite(livePricePerMinute) || livePricePerMinute <= 0 || !liveWalletBillingReady) {
         return reply({ error: {
           code: "LIVE_PRICE_NOT_CONFIGURED",
           message: "گفت‌وگوی زندهٔ گیسو سرویس پولی است. برای جلوگیری از هزینهٔ ناخواسته، تا زمان تعیین تعرفه و فعال‌شدن رزرو اعتبار کیف پول، این قابلیت برای حساب‌های عادی فعال نیست."
@@ -667,15 +667,15 @@ Deno.serve(async (request: Request) => {
       }
       const gisooKey = Deno.env.get("GISOO_LIVE_API_KEY") || Deno.env.get("GISOO_API_KEY") || "";
       if (!gisooKey) return reply({ error: { code: "LIVE_NOT_CONFIGURED", message: "اتصال Realtime گیسو روی سرور EMA تنظیم نشده است." } }, 503);
-      const rows = superAdmin ? [] : await serviceFetch("ema_live_daily_usage?select=sessions_used,usage_date&user_id=eq." + userId + "&limit=1");
+      const rows = await serviceFetch("ema_live_daily_usage?select=sessions_used,usage_date&user_id=eq." + userId + "&limit=1");
       const used = Number(rows?.[0]?.sessions_used || 0);
       return reply({
         model,
-        session_limit_seconds: superAdmin ? 86400 : 300,
-        daily_limit_seconds: superAdmin ? 0 : 600,
+        session_limit_seconds: 300,
+        daily_limit_seconds: 600,
         sessions_used_today: used,
-        sessions_remaining_today: superAdmin ? 999 : Math.max(0, 2 - used),
-        unlimited: superAdmin,
+        sessions_remaining_today: Math.max(0, 2 - used),
+        unlimited: false,
         is_super_admin: superAdmin,
         quota_date: rows?.[0]?.usage_date || new Date().toISOString().slice(0, 10),
         transport: "ema_secure_websocket_proxy",
@@ -696,7 +696,7 @@ Deno.serve(async (request: Request) => {
       // Super Admin accounts bypass tariff/wallet checks.
       const livePricePerMinute = Number(Deno.env.get("EMA_LIVE_PRICE_PER_MINUTE_TOMAN") || 0);
       const liveWalletBillingReady = Deno.env.get("EMA_LIVE_WALLET_BILLING_READY") === "true";
-      if (!superAdmin && (!Number.isFinite(livePricePerMinute) || livePricePerMinute <= 0 || !liveWalletBillingReady)) {
+      if (!Number.isFinite(livePricePerMinute) || livePricePerMinute <= 0 || !liveWalletBillingReady) {
         return reply({ error: {
           code: "LIVE_PRICE_NOT_CONFIGURED",
           message: "گفت‌وگوی زندهٔ گیسو سرویس پولی است. برای جلوگیری از هزینهٔ ناخواسته، تا زمان تعیین تعرفه و فعال‌شدن رزرو اعتبار کیف پول، این قابلیت برای حساب‌های عادی فعال نیست."
@@ -709,7 +709,7 @@ Deno.serve(async (request: Request) => {
       if (!gisooKey) return reply({ error: { code: "LIVE_NOT_CONFIGURED", message: "کلید گیسو روی سرور EMA تنظیم نشده است." } }, 503);
 
       let quotaClaimed = false;
-      if (!superAdmin) {
+      {
         const claimResponse = await fetch(supabaseUrl + "/rest/v1/rpc/ema_consume_live_session", {
           method: "POST",
           headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey, "Content-Type": "application/json" },
@@ -731,7 +731,7 @@ Deno.serve(async (request: Request) => {
       let liveReserveCredits = 0;
       let liveRate = 0;
       let liveCreditsPerToman = 0;
-      if (!superAdmin) {
+      {
         const [walletRows, billingRows] = await Promise.all([
           serviceFetch("ema_credit_wallets?select=balance_credits&user_id=eq." + userId + "&limit=1"),
           serviceFetch("ema_billing_settings?select=ai_billing_enabled,usd_to_toman,credits_per_toman&singleton=eq.true&limit=1"),
@@ -854,7 +854,7 @@ Deno.serve(async (request: Request) => {
             if (superAdmin) {
               console.log("EMA SUPERADMIN GISOO LIVE SESSION AUDIT", {
                 user_id: userId, model, duration_seconds: durationSeconds,
-                ended_at: new Date().toISOString(), reason: reason.slice(0, 120), wallet_charged: false,
+                ended_at: new Date().toISOString(), reason: reason.slice(0, 120), wallet_charged: true,
               });
             }
           } catch (error) {
@@ -865,7 +865,7 @@ Deno.serve(async (request: Request) => {
         })();
       };
       // Ordinary users are limited to five minutes; Super Admin is unlimited.
-      if (!superAdmin) sessionTimer = setTimeout(() => closeBoth(1000, "EMA Live five-minute limit reached"), 300000);
+      sessionTimer = setTimeout(() => closeBoth(1000, "EMA Live five-minute limit reached"), 300000);
 
       clientSocket.onmessage = (event) => {
         if (upstream.readyState !== GisooWebSocket.OPEN) return;
@@ -934,7 +934,7 @@ Deno.serve(async (request: Request) => {
       const edgeRuntime = (globalThis as any).EdgeRuntime;
       if (edgeRuntime?.waitUntil) edgeRuntime.waitUntil(lifetime);
       console.log(superAdmin ? "EMA SUPERADMIN GISOO LIVE SESSION STARTED" : "EMA Gisoo Realtime session connected", {
-        user_id: userId, model, super_admin: superAdmin, wallet_charged: false,
+        user_id: userId, model, super_admin: superAdmin, wallet_charged: true,
       });
       return response;
     }
@@ -1697,12 +1697,12 @@ Deno.serve(async (request: Request) => {
       const markup = Math.max(0, Number(billing.markup_bps || 0));
       const creditsPerToman = Number(billing.credits_per_toman || 0);
       const billingReady = billing.ai_billing_enabled === true && rate > 0 && creditsPerToman > 0;
-      if (!isAdmin && !hasSubscription && walletBalance <= 0) throw new Error("PAID_ACCESS_REQUIRED");
-      if (!isAdmin && !hasSubscription && !billingReady) throw new Error("AI_BILLING_NOT_ENABLED");
+      if (walletBalance <= 0) throw new Error("PAID_ACCESS_REQUIRED");
+      if (!billingReady) throw new Error("AI_BILLING_NOT_ENABLED");
       let reservationId: string | null = null;
       let reserveToman = 0;
       let reserveCredits = 0;
-      if (!isAdmin && billingReady && walletBalance > 0) {
+      if (billingReady && walletBalance > 0) {
         if (!(estimateUsd > 0) || !Number.isFinite(estimateUsd)) throw new Error("MEDIA_MODEL_PRICE_MISSING");
         reserveToman = Math.max(1, Math.ceil(estimateUsd * rate * (1 + markup / 10000)));
         reserveCredits = Math.max(1, Math.ceil(reserveToman * creditsPerToman));
@@ -1715,7 +1715,7 @@ Deno.serve(async (request: Request) => {
         });
         if (reserved?.ok && reserved?.reservation_id) {
           reservationId = String(reserved.reservation_id);
-        } else if (!hasSubscription) {
+        } else {
           throw new Error("INSUFFICIENT_AI_CREDIT");
         }
       }
@@ -1740,12 +1740,12 @@ Deno.serve(async (request: Request) => {
       const markup = Math.max(0, Number(billing.markup_bps || 0));
       const creditsPerToman = Number(billing.credits_per_toman || 0);
       const billingReady = billing.ai_billing_enabled === true && rate > 0 && creditsPerToman > 0;
-      if (!superAdmin && walletBalance <= 0) throw new Error("PAID_ACCESS_REQUIRED");
-      if (!superAdmin && !billingReady) throw new Error("AI_BILLING_NOT_ENABLED");
+      if (walletBalance <= 0) throw new Error("PAID_ACCESS_REQUIRED");
+      if (!billingReady) throw new Error("AI_BILLING_NOT_ENABLED");
       if (!(estimateUsd > 0) || !Number.isFinite(estimateUsd)) throw new Error("GISOO_MODEL_PRICE_MISSING");
       let reservationId: string | null = null;
       let reserveCredits = 0;
-      if (!superAdmin) {
+      {
         const reserveToman = Math.max(1, Math.ceil(estimateUsd * rate * (1 + markup / 10000)));
         reserveCredits = Math.max(1, Math.ceil(reserveToman * creditsPerToman));
         if (walletBalance < reserveCredits) throw new Error("INSUFFICIENT_AI_CREDIT");
@@ -2692,7 +2692,7 @@ Deno.serve(async (request: Request) => {
       const markupBps = Math.max(0, Number(billing.markup_bps || 0));
       const walletBillingReady = billing.ai_billing_enabled === true && !!pricing &&
         inputRate >= 0 && outputRate >= 0 && (inputRate + outputRate) > 0 && usdToToman > 0 && creditsPerToman > 0;
-      if (!isAdmin && !hasActiveSubscription && walletBalance > 0 && !walletBillingReady) {
+      if (walletBalance > 0 && !walletBillingReady) {
         return reply({ error: { code: "AI_MODEL_PRICING_MISSING", message: "برای کسر امن کردیت، قیمت مدل، نرخ دلار و نرخ تبدیل تومان به کردیت باید در پنل مدیریت تنظیم شود." } }, 503);
       }
 
@@ -2712,13 +2712,13 @@ Deno.serve(async (request: Request) => {
       const reserveCredits = Math.max(primaryReserveCredits, fallbackReserveCredits, 1);
       const reservationKey = crypto.randomUUID();
       let reservationId: string | null = null;
-      if (!isAdmin && walletBalance > 0 && !hasActiveSubscription && !walletBillingReady) {
+      if (walletBalance > 0 && !walletBillingReady) {
         return reply({ error: { code: "AI_BILLING_NOT_ENABLED", message: "سامانه محاسبه و کسر کردیت هنوز توسط مدیر فعال نشده است." } }, 503);
       }
-      if (!isAdmin && walletBalance <= 0 && !hasActiveSubscription) {
+      if (walletBalance <= 0) {
         return reply({ error: { code: "PAID_ACCESS_REQUIRED", message: "کردیت شما تمام شده است؛ برای ادامه، کردیت بخرید." } }, 402);
       }
-      if (!isAdmin && walletBillingReady && walletBalance >= reserveCredits) {
+      if (walletBillingReady && walletBalance >= reserveCredits) {
         const reservation = await serviceFetch("rpc/ema_reserve_credits", {
           method: "POST",
           body: JSON.stringify({
@@ -2741,7 +2741,7 @@ Deno.serve(async (request: Request) => {
             },
           }, 402);
         }
-      } else if (!isAdmin && !hasActiveSubscription && walletBalance < reserveCredits) {
+      } else if (walletBalance < reserveCredits) {
         return reply({ error: { code: "INSUFFICIENT_AI_CREDIT", message: "کردیت کیف پول برای اجرای این درخواست کافی نیست؛ لطفاً کردیت بخرید." } }, 402);
       }
 
@@ -3252,17 +3252,17 @@ Deno.serve(async (request: Request) => {
         const usdToToman = Number(billing.usd_to_toman || 0);
         const creditsPerToman = Number(billing.credits_per_toman || 0);
         const markupBps = Math.max(0, Number(billing.markup_bps || 0));
-        if (!superAdmin && walletBalance <= 0) {
+        if (walletBalance <= 0) {
           return reply({ error: { code: "PAID_ACCESS_REQUIRED", message: "برای استفاده از مدل‌های پولی گیسو ابتدا کیف پول EMA را شارژ کن." } }, 402);
         }
-        if (!superAdmin && (billing.ai_billing_enabled !== true || !(usdToToman > 0) || !(creditsPerToman > 0))) {
+        if (billing.ai_billing_enabled !== true || !(usdToToman > 0) || !(creditsPerToman > 0)) {
           return reply({ error: { code: "AI_BILLING_NOT_ENABLED", message: "تعرفه و تبدیل دلار به کردیت هنوز در تنظیمات کیف پول فعال نشده است." } }, 503);
         }
         const maxTokens = Math.max(1, Math.min(4096, Number(body?.max_tokens) || 2400));
         const messageJson = JSON.stringify(body.messages);
         const estimatedInputTokens = Math.max(1, Math.ceil(messageJson.length / 3) + 64);
         const estimateUsd = ((estimatedInputTokens * inputRate) + (maxTokens * outputRate)) / 1_000_000;
-        if (!superAdmin) {
+        {
           reserveCredits = Math.max(1, Math.ceil(estimateUsd * usdToToman * (1 + markupBps / 10000) * creditsPerToman));
           if (walletBalance < reserveCredits) {
             return reply({ error: { code: "INSUFFICIENT_AI_CREDIT", message: "اعتبار کیف پول برای اجرای این مدل کافی نیست.", balance_credits: walletBalance, required_credits: reserveCredits } }, 402);
@@ -3299,7 +3299,7 @@ Deno.serve(async (request: Request) => {
         const outputTokens = Number(usage.completion_tokens || usage.output_tokens || 0);
         const measuredUsd = (inputTokens * inputRate + outputTokens * outputRate) / 1_000_000;
         const actualUsd = measuredUsd > 0 ? measuredUsd : estimateUsd;
-        if (!superAdmin && reservationId) {
+        if (reservationId) {
           if (!(actualUsd > 0)) throw new Error("GISOO_USAGE_MISSING");
           const actualToman = Math.max(0, Math.ceil(actualUsd * usdToToman * (1 + markupBps / 10000)));
           const actualCredits = Math.min(reserveCredits, Math.ceil(actualToman * creditsPerToman));
@@ -3361,7 +3361,7 @@ Deno.serve(async (request: Request) => {
     // Free text chat is limited to five successful-attempt slots per UTC day.
     // Paid model routes are handled above and do not consume this free allowance.
     let freeChatQuotaReserved = false;
-    if (!superAdminChatAccess && !containsImage) {
+    if (!containsImage) {
       const quota = await serviceFetch("rpc/ema_consume_free_chat_quota", {
         method: "POST",
         body: JSON.stringify({ p_user_id: userId, p_daily_limit: 5 }),
