@@ -26,18 +26,33 @@ class ImageGenerationClient {
         gatewayUrl: String,
         accessToken: String,
         model: String,
-        prompt: String
+        prompt: String,
+        size: String = "1024x1024",
+        quality: String = "medium",
+        outputFormat: String = "png",
+        background: String? = null,
+        referenceImages: List<String> = emptyList(),
+        count: Int = 1
     ): Bitmap = withContext(Dispatchers.IO) {
         val root = gatewayUrl.trim().trimEnd('/')
         require(root.startsWith("https://", ignoreCase = true)) { "نشانی درگاه امن ساخت تصویر تنظیم نشده است." }
         require(accessToken.isNotBlank()) { "برای ساخت تصویر وارد حساب شو." }
         require(prompt.isNotBlank()) { "توضیح تصویر را بنویس." }
+        require(referenceImages.size <= 4) { "حداکثر چهار تصویر مرجع مجاز است." }
+        require(count in 1..10) { "تعداد خروجی باید بین ۱ تا ۱۰ باشد." }
         val payload = JSONObject()
             .put("model", model.trim().ifBlank { "gpt-image-1-mini" })
             .put("prompt", prompt.trim())
-            .put("n", 1)
-            .put("size", "1024x1024")
-            .put("output_format", "png")
+            .put("n", count)
+            .put("size", size)
+            .put("quality", quality)
+            .put("output_format", outputFormat)
+        if (!background.isNullOrBlank()) payload.put("background", background)
+        if (referenceImages.isNotEmpty()) payload.put("image", JSONArray().apply {
+            referenceImages.forEach { encoded ->
+                put(if (encoded.startsWith("data:image/")) encoded else "data:image/jpeg;base64,$encoded")
+            }
+        })
         val request = Request.Builder()
             .url("$root/v1/images/generations")
             .header("apikey", EmaSupabaseConfig.PUBLISHABLE_KEY)
