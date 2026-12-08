@@ -1064,14 +1064,23 @@ Deno.serve(async (request: Request) => {
           method: "POST", body: JSON.stringify({ p_reservation_id: reservationId, p_reason: "netarz_vision_failed" }),
         }).catch(() => null);
         const code = error instanceof Error ? error.message : "NETARZ_VISION_FAILED";
+        // Log only the failure code, never provider credentials or request payloads.
+        console.error("EMA product vision failed", { code: code.slice(0, 180) });
         const status = code === "PAID_ACCESS_REQUIRED" || code === "INSUFFICIENT_AI_CREDIT" ? 402 :
           code === "ACCOUNT_NOT_ACTIVE" ? 403 : 503;
-        return reply({ error: { code, message: code === "PAID_ACCESS_REQUIRED" ? "برای شناسایی محصول باید کیف پولت را شارژ کنی." :
+        const message = code === "PAID_ACCESS_REQUIRED" ? "برای شناسایی محصول باید کیف پولت را شارژ کنی." :
           code === "INSUFFICIENT_AI_CREDIT" ? "اعتبار کافی برای شناسایی محصول وجود ندارد." :
+          code === "NETARZ_NOT_CONFIGURED" ? "کلید دسترسی یا آدرس سرویس NetArz در تنظیمات سرور ایما ثبت نشده است." :
           code === "NETARZ_VISION_MODEL_UNAVAILABLE" ? "در فهرست NetArz مدل بیناییِ قابل استفاده همراه با قیمت معتبر پیدا نشد." :
           code === "NETARZ_VISION_PRICE_MISSING" ? "قیمت مدل تحلیل تصویر از سرویس‌دهنده دریافت نشد؛ برای جلوگیری از هزینه نامشخص، درخواست اجرا نشد." :
-          code.startsWith("NETARZ_MODEL_CATALOG_HTTP_") ? "دریافت فهرست مدل‌های بینایی NetArz ناموفق بود؛ اتصال سرویس‌دهنده را بررسی کن." :
-          "سرویس تشخیص تصویر یا قیمت زنده NetArz در دسترس نیست." } }, status);
+          code.startsWith("NETARZ_MODEL_CATALOG_HTTP_401") || code.startsWith("NETARZ_MODEL_CATALOG_HTTP_403")
+            ? "کلید NetArz نامعتبر است یا دسترسی دریافت فهرست مدل‌ها را ندارد." :
+          code.startsWith("NETARZ_MODEL_CATALOG_HTTP_")
+            ? "NetArz در پاسخ به درخواست فهرست مدل‌ها خطا داد؛ کد خطا: " + (code.match(/HTTP_(\\d{3})/)?.[1] || "نامشخص") :
+          code.toLowerCase().includes("fetch failed") || code.toLowerCase().includes("timeout")
+            ? "ارتباط سرور ایما با NetArz برقرار نشد؛ آدرس سرویس یا دسترسی شبکه را بررسی کن." :
+          "سرویس تشخیص تصویر یا قیمت زنده NetArz در دسترس نیست.";
+        return reply({ error: { code, message } }, status);
       }
     }
 
