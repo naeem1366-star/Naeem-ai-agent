@@ -189,13 +189,18 @@ fun ProductLensDashboard(onClose: () -> Unit, gatewayUrl: String, accessToken: S
                 val end = cleanRaw.lastIndexOf('}')
                 if (start < 0 || end < start) throw IllegalStateException("پاسخ مدل تصویر قابل‌خواندن نبود.")
                 val parsed = JSONObject(cleanRaw.substring(start, end + 1))
+                description = parsed.optString("visual_description")
+                if (!parsed.optBoolean("is_product", true)) {
+                    throw IllegalStateException(
+                        description.ifBlank { "تصویر دریافت شد، اما کالای قابل خریدی در آن شناسایی نشد. از خود محصول، با نور و وضوح بهتر عکس بگیر." }
+                    )
+                }
                 productName = parsed.optString("product_name")
                 brand = parsed.optString("brand")
                 category = parsed.optString("category")
-                description = parsed.optString("visual_description")
                 searchQuery = parsed.optString("search_query")
                     .ifBlank { listOf(brand, productName).filter { it.isNotBlank() }.joinToString(" ") }
-                if (productName.isBlank()) throw IllegalStateException("محصول دقیق تشخیص داده نشد؛ عکس واضح‌تری بگیر.")
+                if (productName.isBlank()) throw IllegalStateException("تصویر تحلیل شد، اما نام محصول با اطمینان کافی مشخص نشد؛ از نمای روبه‌رو و واضح‌تر عکس بگیر.")
                 compareMarkets(searchQuery.ifBlank { productName })
             } catch (failure: Exception) {
                 status = failure.message ?: "در شناسایی محصول خطایی رخ داد."
