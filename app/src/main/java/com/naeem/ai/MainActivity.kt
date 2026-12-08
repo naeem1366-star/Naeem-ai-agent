@@ -1501,7 +1501,18 @@ fun NaeemApp(
         stopVoiceCapture = endListening
     }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(activeConversationId, conversationReload) {
+        // Show the full welcome message in the chat once, even when the existing conversation has history.
+        if (!profilePrefs.getBoolean("ema_welcome_message_shown_v1", false)) {
+            val welcomeMessage = if (isEnglish) {
+                "Welcome to EMA! In this chat, you can talk about yourself, your tastes, interests, and anything that matters to you. With your permission, EMA saves useful details in your personal Digital DNA, gradually getting to know you better and making future conversations more personal and intelligent. You stay in control of what is remembered."
+            } else {
+                "به ایما خوش آمدید! شما می‌توانید در بخش چت، درباره خودتان، سلیقه‌ها، علایق و موضوعاتی که برایتان مهم هستند صحبت کنید. ایما با اجازهٔ شما این اطلاعات را در DNA اختصاصی‌تان ذخیره می‌کند تا به‌مرور شناخت دقیق‌تری از شما پیدا کند و گفت‌وگوهایی شخصی‌تر و هوشمندانه‌تر داشته باشید. کنترل اطلاعات همیشه دست خودتان است."
+            }
+            messages.add(0, ChatMessage(welcomeMessage, false))
+            conversationStore.save(activeConversationId, messages)
+            profilePrefs.edit().putBoolean("ema_welcome_message_shown_v1", true).apply()
+        }
         if (welcomeAudioEnabled) {
             delay(850)
             if (!busy && !speechPlaying) playLocalWelcomeGreeting()
