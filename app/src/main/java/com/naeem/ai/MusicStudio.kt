@@ -539,7 +539,7 @@ private fun MusicCreationPanel(modifier:Modifier=Modifier,gatewayUrl:String,acce
             modifier=Modifier.fillMaxWidth()
         ){
             if(generating){CircularProgressIndicator(Modifier.size(18.dp),strokeWidth=2.dp);Spacer(Modifier.width(8.dp));Text("در حال ساخت…")}
-            else{Icon(Icons.Default.AutoAwesome,null);Spacer(Modifier.width(8.dp));Text("ساخت موسیقی با API پولی")}
+            else{Icon(Icons.Default.AutoAwesome,null);Spacer(Modifier.width(8.dp));Text("ساخت موسیقی با کسر کردیت")}
         }
         if(generating)LinearProgressIndicator(Modifier.fillMaxWidth())
         if(status.isNotBlank())Text(status,color=if(status.contains("ناموفق")||status.contains("خارج"))Color(0xFFFFB4A9) else Color(0xFFB9E5C9),style=MaterialTheme.typography.bodySmall)
@@ -547,7 +547,7 @@ private fun MusicCreationPanel(modifier:Modifier=Modifier,gatewayUrl:String,acce
             Card(colors=CardDefaults.cardColors(containerColor=SupraGlass.Glass),shape=RoundedCornerShape(16.dp)){
                 Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                     Text("خروجی آماده است",color=Color.White,fontWeight=FontWeight.Bold)
-                    Text("مدل: ${result.model} • حجم: ${result.bytes.size/1024} KB"+(result.seconds?.let{" • مدت: ${it.toInt()} ثانیه"}.orEmpty()),color=Color(0xFFBFC7D2),style=MaterialTheme.typography.bodySmall)
+                    Text("حجم: ${result.bytes.size/1024} KB"+(result.seconds?.let{" • مدت: ${it.toInt()} ثانیه"}.orEmpty()),color=Color(0xFFBFC7D2),style=MaterialTheme.typography.bodySmall)
                     if(result.text.isNotBlank())Text("متن/توضیح برگشتی مدل: ${result.text}",color=Color(0xFFD4D9E0),style=MaterialTheme.typography.bodySmall)
                     Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
                         OutlinedButton(onClick={
