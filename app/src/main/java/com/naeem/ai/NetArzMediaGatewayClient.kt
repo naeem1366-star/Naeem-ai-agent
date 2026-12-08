@@ -107,7 +107,8 @@ class NetArzMediaGatewayClient(
                     referenceVideo = supportsReferenceVideo,
                     referenceAudio = supportsReferenceAudio,
                     maxReferenceImages = if (supportsReferenceImages) capabilityLimit("max_reference_images", "maxReferenceImages", fallback = 3) else 0,
-                    maxReferenceAudio = if (supportsReferenceAudio) capabilityLimit("max_reference_audio", "maxReferenceAudio", fallback = 3) else 0
+                    maxReferenceAudio = if (supportsReferenceAudio) capabilityLimit("max_reference_audio", "maxReferenceAudio", fallback = 3) else 0,
+                    supportsNegativePrompt = capabilityFlag("negative_prompt", "supports_negative_prompt", fallback = id.contains("veo", ignoreCase = true))
                 )
             }
         }
