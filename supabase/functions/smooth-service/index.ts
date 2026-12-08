@@ -1008,7 +1008,6 @@ Deno.serve(async (request: Request) => {
       ]);
       const billing = billingRows?.[0] || {};
       const rate = Number(billing.usd_to_toman || 0);
-        const effectiveRate = Number(billing.usd_to_toman || 0) > 0 ? Number(billing.usd_to_toman) : rate;
       const creditsPerToman = Number(billing.credits_per_toman || 0);
       const markup = Math.max(0, Number(billing.markup_bps || 0));
       if (billing.ai_billing_enabled !== true || !(rate > 0) || !(creditsPerToman > 0)) {
