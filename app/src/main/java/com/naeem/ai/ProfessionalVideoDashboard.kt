@@ -317,7 +317,7 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
 
             if (model.imageInput) {
                 Text("تصویر آغازین ویدئو", color = Color.White, fontWeight = FontWeight.Bold)
-                OutlinedButton(onClick = { imagePicker.launch("image/*") }, enabled = !running && referenceImagesData.isEmpty() && referenceVideoUrl.isNullOrBlank() && referenceAudioData.isEmpty(), modifier = Modifier.fillMaxWidth()) {
+                OutlinedButton(onClick = { imagePicker.launch("image/*") }, enabled = !running && referenceImagesData.isEmpty() && referenceVideoUrl.isNullOrBlank() && videoUri == null && referenceAudioData.isEmpty(), modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Default.ImageIcon, null); Spacer(Modifier.width(7.dp)); Text(if (imageUri == null) "انتخاب تصویر آغازین" else "تعویض تصویر آغازین")
                 }
                 if (imageUri != null) TextButton(onClick = { imageUri = null; imageData = null }) { Text("حذف تصویر") }
