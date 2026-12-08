@@ -340,7 +340,7 @@ async function init(){const loaded=await loadSupabaseClient();if(loaded)sb=windo
         if(d.y>height+font*11){d.y=-Math.random()*height*.3;d.speed=.55+Math.random()*.75;}
       }
     });
-    if(!staticOnly&&!document.hidden)raf=requestAnimationFrame(drawMatrix);
+    if(!staticOnly&&!document.hidden)raf=requestAnimationFrame(()=>drawMatrix(false));
   }
   function startMatrix(){
     if(reduced){drawMatrix(true);return;}
