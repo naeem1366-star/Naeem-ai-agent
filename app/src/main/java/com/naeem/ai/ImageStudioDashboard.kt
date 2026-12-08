@@ -236,7 +236,8 @@ fun ImageStudioDashboard(
         listOf(if (model?.id?.startsWith("gemini-3") == true) "1K" else "medium")
     }
     val formats = imageCapabilityArray(caps, "output_formats", "output_format").ifEmpty { listOf("png") }
-    val supportsTransparent = imageCapabilityFlag(caps, "transparent_background", "supports_transparent_background")
+    val supportsTransparent = imageCapabilityFlag(caps, "transparent_background", "supports_transparent_background") ||
+        model?.id in setOf("gpt-image-1-mini", "gpt-image-1.5")
     val maxOutputs = (caps.optInt("max_outputs", caps.optInt("max_images", 1))).coerceIn(1, 10)
     val perImage = model?.pricingRates?.get("per_image") ?: model?.pricingRates?.get("image_per_image") ?: 0.0
     val perRequest = model?.pricingRates?.get("per_request") ?: 0.0
@@ -339,6 +340,15 @@ fun ImageStudioDashboard(
                         DropdownMenu(expanded = qualityMenu, onDismissRequest = { qualityMenu = false }) {
                             qualities.forEach { option -> DropdownMenuItem(text = { Text(option) }, onClick = { quality = option; qualityMenu = false }) }
                         }
+                    }
+                }
+            }
+            if (formats.size > 1) {
+                var formatMenu by remember { mutableStateOf(false) }
+                OutlinedButton(onClick = { formatMenu = true }, modifier = Modifier.fillMaxWidth(), enabled = !generating) {
+                    Text("قالب خروجی: $outputFormat", modifier = Modifier.weight(1f))
+                    DropdownMenu(expanded = formatMenu, onDismissRequest = { formatMenu = false }) {
+                        formats.forEach { option -> DropdownMenuItem(text = { Text(option.uppercase()) }, onClick = { outputFormat = option; formatMenu = false }) }
                     }
                 }
             }
