@@ -341,8 +341,8 @@ fun FeatureHub(
         val icon: androidx.compose.ui.graphics.vector.ImageVector, val accent: Color
     )
     val groups = listOf(
+        HubCategory("leisure", hubText("موسیقی، سینما و اوقات فراغت", "Music, cinema & leisure"), hubText("گوش‌دادن به موسیقی، پادکست، فیلم و بازی", "Listen to music, podcasts, films and play games"), Icons.Default.Theaters, Color(0xFFF0A35E)),
         HubCategory("wellbeing", hubText("سلامت و خودشناسی", "Health & self-discovery"), hubText("بدن، ورزش، تغذیه و شناخت دیجیتال", "Body, fitness, nutrition & digital identity"), Icons.Default.Favorite, Color(0xFF61C79A)),
-        HubCategory("leisure", hubText("سرگرمی و اوقات فراغت", "Entertainment & leisure"), hubText("موسیقی، پادکست، سینما و بازی", "Music, podcasts, cinema and games"), Icons.Default.Theaters, Color(0xFFB18BFF)),
         HubCategory("creative", hubText("خلق محتوا و خلاقیت", "Content creation & creativity"), hubText("ساخت تصویر، ویدئو و موسیقی", "Create images, videos and music"), Icons.Default.AutoAwesome, Color(0xFF9A8BE8)),
         HubCategory("ai", hubText("هوش مصنوعی و ابزارها", "AI & smart tools"), hubText("تحلیل تصویر و ابزارهای هوشمند", "Image analysis and smart tools"), Icons.Default.Psychology, Color(0xFF65A9F4)),
         HubCategory("business", hubText("کسب‌وکار و امور مالی", "Business & finance"), hubText("بازار، کیف پول و مدیریت مالی", "Markets, wallet and finance"), Icons.Default.AccountBalanceWallet, Color(0xFFE7BD70)),
