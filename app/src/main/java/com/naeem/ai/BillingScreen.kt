@@ -171,10 +171,10 @@ fun BillingScreen(accessToken:String,gatewayUrl:String,isEnglish:Boolean,onClose
                     Text(if(isEnglish) "CHOOSE YOUR CREDIT PACKAGE" else "بسته مناسب خودت را انتخاب کن",color=Color.White,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleMedium)
                     Text(if(isEnglish) "Four clear packages. One wallet for all EMA services." else "چهار بسته مشخص برای استفاده از خدمات هوشمند ایما؛ اعتبار خریداری‌شده در کیف پولت ثبت می‌شود.",color=Color.LightGray,textAlign=TextAlign.End)
                     val packages = listOf(
-                        listOf("1000000","۱ میلیون تومان","۱٬۰۰۰٬۰۰۰ کردیت"),
-                        listOf("2000000","۲ میلیون تومان","۲٬۰۰۰٬۰۰۰ کردیت"),
-                        listOf("6000000","۶ میلیون تومان","۶٬۰۰۰٬۰۰۰ کردیت"),
-                        listOf("10000000","۱۰ میلیون تومان","۱۰٬۰۰۰٬۰۰۰ کردیت")
+                        listOf("1000000","۱ میلیون تومان"),
+                        listOf("2000000","۲ میلیون تومان"),
+                        listOf("6000000","۶ میلیون تومان"),
+                        listOf("10000000","۱۰ میلیون تومان")
                     )
                     packages.forEachIndexed { index, item ->
                         val selected = topupAmount == item[0]
@@ -204,7 +204,7 @@ fun BillingScreen(accessToken:String,gatewayUrl:String,isEnglish:Boolean,onClose
                                     Text(item[1], color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
                                     Text(if (selected) "✓" else "○", color = if (selected) Color(0xFF9BE7C4) else Color.LightGray, style = MaterialTheme.typography.titleLarge)
                                 }
-                                Text((if (isEnglish) "Receive: " else "دریافت: ") + item[2], color = accent, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End)
+                                Text((if (isEnglish) "Receive: " else "دریافت: ") + NumberFormat.getNumberInstance(Locale.US).format(((item[0].toLongOrNull() ?: 0L) * data.catalog.creditsPerToman).toLong()) + (if (isEnglish) " credits" else " کردیت"), color = accent, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End)
                                 HorizontalDivider(color = Color(0x33536B86))
                             }
                         }
