@@ -71,6 +71,11 @@ jobs:
           }
           EOF
 
+      - name: Use current website from main
+        run: |
+          git fetch origin main --depth=1
+          git checkout origin/main -- website
+
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
         with:
