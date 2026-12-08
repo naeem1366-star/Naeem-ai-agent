@@ -382,7 +382,7 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
             Button(
                 onClick = { confirm = true },
                 enabled = !running && accessToken.isNotBlank() && prompt.isNotBlank() &&
-                    (!model.id.startsWith("netarz:") || model.pricePerSecond > 0) &&
+                    (!model.id.startsWith("netarz:") || (model.pricePerSecondCredits > 0 || model.pricePerMinuteCredits > 0 || model.pricePerRequestCredits > 0)) &&
                     (model.seconds.isEmpty() || seconds in model.seconds) &&
                     (model.sizes.isEmpty() || size in model.sizes) &&
                     (referenceAudioData.isEmpty() || imageData != null || referenceImagesData.isNotEmpty() || referenceVideoUrl != null) && !videoUploading,
@@ -451,7 +451,7 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
                                         if (item.videoInput) add("ورودی ویدیو")
                                         if (item.audio) add("همراه صدا")
                                         if (item.seconds.isNotEmpty()) add(item.seconds.joinToString("، ") + " ثانیه")
-                                        if (item.id.startsWith("gisoo:") && item.pricePerSecond > 0) add(String.format(java.util.Locale.US, "%.4f دلار/ثانیه", item.pricePerSecond))
+                                        if (item.id.startsWith("gisoo:") && (item.pricePerSecondCredits > 0 || item.pricePerMinuteCredits > 0 || item.pricePerRequestCredits > 0)) add(String.format(java.util.Locale.US, "%.0f کردیت/ثانیه", item.pricePerSecondCredits).takeIf { item.pricePerSecondCredits > 0 } ?: String.format(java.util.Locale.US, "%.0f کردیت/دقیقه", item.pricePerMinuteCredits).takeIf { item.pricePerMinuteCredits > 0 } ?: String.format(java.util.Locale.US, "%.0f کردیت/درخواست", item.pricePerRequestCredits))
                                     }.joinToString(" • ").ifBlank { "ساخت ویدیو از متن" },
                                     color = if (item.id.endsWith(":free")) Color(0xFFBCE4C5) else Color(0xFFB7C7D9),
                                     style = MaterialTheme.typography.labelSmall
@@ -474,9 +474,14 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
                 val charge = if (model.id.endsWith(":free")) {
                     "این مدل از سهمیه رایگان Experiential استفاده می‌کند. اگر سهمیه تمام شود، درخواست متوقف می‌شود و به مدل پولی منتقل نخواهد شد."
                 } else {
-                    val estimate = model.pricePerSecond * seconds
-                    if (estimate > 0) "برآورد اولیه هزینه: حدود ${String.format(java.util.Locale.US, "%.4f", estimate)} دلار؛ این مدل از اعتبار پولی EMA استفاده می‌کند."
-                    else "قیمت این مدل مشخص نیست؛ برای جلوگیری از هزینه نامعلوم، امکان شروع تولید غیرفعال است."
+                    val unitEstimate = when {
+                        model.pricePerSecondCredits > 0 -> model.pricePerSecondCredits * seconds
+                        model.pricePerMinuteCredits > 0 -> model.pricePerMinuteCredits * seconds / 60.0
+                        else -> model.pricePerRequestCredits
+                    }
+                    val estimate = unitEstimate * (model.sizeMultipliers[size] ?: 1.0)
+                    if (estimate > 0) "برآورد هزینه این ویدیو: حدود ${String.format(java.util.Locale.US, "%.0f", kotlin.math.ceil(estimate))} کردیت. قبل از شروع رزرو می‌شود و پس از مشخص‌شدن مصرف واقعی تسویه خواهد شد."
+                    else "تعرفه این مدل مشخص نیست؛ برای جلوگیری از هزینه نامعلوم، امکان شروع تولید غیرفعال است."
                 }
                 Text("مدل: ${model.name}\nمدت: $seconds ثانیه\nاندازه: $size\n\n$charge")
             },
@@ -495,7 +500,7 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
                                 model.id, finalPrompt, seconds, size, imageData,
                                 referenceImagesData, referenceVideoUrl, referenceAudioData, negativePrompt
                             )
-                            status = if (model.id.endsWith(":free")) "درخواست رایگان Experiential پذیرفته شد؛ در حال ساخت ویدیو…" else "درخواست پذیرفته شد؛ هزینه اعلام‌شده: ${job.estimatedUsd.ifBlank { "اعلام نشده" }} دلار."
+                            status = if (model.id.endsWith(":free")) "درخواست رایگان Experiential پذیرفته شد؛ در حال ساخت ویدیو…" else "درخواست پذیرفته شد؛ اعتبار لازم رزرو شد و پس از محاسبه مصرف واقعی تسویه می‌شود."
                             val bytes = api.waitForVideo(job.id) { update ->
                                 withContext(Dispatchers.Main) {
                                     progress = update.progress
