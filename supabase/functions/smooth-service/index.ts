@@ -2245,8 +2245,16 @@ Deno.serve(async (request: Request) => {
         const creditsPerToman = Number(billing.credits_per_toman || 0);
         const markup = Math.max(0, Number(billing.markup_bps || 0));
         const convertValue = (value: any): any => {
-          if (typeof value === "number" && Number.isFinite(value) && value > 0) {
-            return Math.max(1, Math.ceil(value * effectiveRate * (1 + markup / 10000) * creditsPerToman));
+          // Gisoo may serialize numeric tariffs as JSON numbers or numeric strings.
+          // Normalize both before converting USD rates into EMA credits; otherwise
+          // the Android catalog sees a zero price and blocks image generation.
+          const numeric = typeof value === "number"
+            ? value
+            : typeof value === "string" && /^[-+]?(?:\\d+\\.?\\d*|\\.\\d+)(?:e[-+]?\\d+)?$/i.test(value.trim())
+              ? Number(value.trim())
+              : Number.NaN;
+          if (Number.isFinite(numeric) && numeric > 0) {
+            return Math.max(1, Math.ceil(numeric * effectiveRate * (1 + markup / 10000) * creditsPerToman));
           }
           if (Array.isArray(value)) return value.map(convertValue);
           if (value && typeof value === "object") {

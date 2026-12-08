@@ -278,6 +278,14 @@ fun AdminBillingScreen(client: BillingClient, accessToken: String, isEnglish: Bo
                                     }
                                     Text((if (isEnglish) "User ID: " else "شناسه کاربر: ") + userId, color = muted, style = MaterialTheme.typography.labelSmall)
                                 } else {
+                                    Text(
+                                        (if (isEnglish) "Credit balance: " else "موجودی کردیت: ") +
+                                            NumberFormat.getNumberInstance(Locale.US).format(user.optLong("balance_credits")) +
+                                            (if (isEnglish) " credits" else " کردیت"),
+                                        color = accent,
+                                        fontWeight = FontWeight.Bold,
+                                        style = MaterialTheme.typography.bodyMedium
+                                    )
                                     Text(if (isEnglish) "Tap to view account details" else "برای دیدن تاریخ عضویت، پرداخت‌ها و وضعیت حساب لمس کن", color = muted, style = MaterialTheme.typography.labelSmall)
                                 }
                             }
