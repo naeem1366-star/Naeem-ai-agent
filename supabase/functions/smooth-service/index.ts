@@ -1197,7 +1197,7 @@ Deno.serve(async (request: Request) => {
           await settleGisooReservation(access, "gisoo_image", gisooModel, actualUsd,
             Number(usage?.input_tokens || 0), Number(usage?.output_tokens || 0), { prompt_chars: prompt.length });
           console.log("EMA Gisoo image generated", { user_id: userId, model: gisooModel, provider: "Gisoo", cost_usd: actualUsd });
-          return reply({ ...result, ema_provider: { name: "Gisoo", model: gisooModel }, ema_billing: { provider_cost_usd: actualUsd, charged_by_ema_wallet: !access.superAdmin } });
+          return reply({ ...result, ema_provider: { name: "Gisoo", model: gisooModel }, ema_billing: { provider_cost_usd: actualUsd, charged_by_ema_wallet: true } });
         } catch (error) {
           if (access?.reservationId) await serviceFetch("rpc/ema_release_credits", {
             method: "POST", body: JSON.stringify({ p_reservation_id: access.reservationId, p_reason: "gisoo_image_failed" }),
@@ -1293,7 +1293,7 @@ Deno.serve(async (request: Request) => {
           await settleGisooReservation(access, "gisoo_stt", gisooModel, actualUsd, 0, 0, { audio_bytes: audio.size });
           console.log("EMA Persian speech transcribed", { provider: "Gisoo", model: gisooModel, user_id: userId, audio_bytes: audio.size });
           return reply({ text: transcript, ema_provider: { name: "Gisoo", model: gisooModel },
-            ema_billing: { provider_cost_usd: actualUsd, charged_by_ema_wallet: !access.superAdmin } });
+            ema_billing: { provider_cost_usd: actualUsd, charged_by_ema_wallet: true } });
         } catch (error) {
           if (access?.reservationId) await serviceFetch("rpc/ema_release_credits", {
             method: "POST", body: JSON.stringify({ p_reservation_id: access.reservationId, p_reason: "gisoo_stt_failed" }),
@@ -2236,7 +2236,7 @@ Deno.serve(async (request: Request) => {
           const actualUsd = reportedUsd > 0 ? reportedUsd : estimateUsd;
           await settleGisooReservation(access, "gisoo_music", gisooModel, actualUsd, 0, 0, { request_id: result?.id || null, seconds });
           console.log("EMA Gisoo music completed", { user_id: userId, model: gisooModel, cost_usd: actualUsd });
-          return reply({ ...result, ema_provider: { name: "Gisoo", model: gisooModel }, ema_billing: { provider_cost_usd: actualUsd, charged_by_ema_wallet: !access.superAdmin } });
+          return reply({ ...result, ema_provider: { name: "Gisoo", model: gisooModel }, ema_billing: { provider_cost_usd: actualUsd, charged_by_ema_wallet: true } });
         } catch (error) {
           if (access?.reservationId) await serviceFetch("rpc/ema_release_credits", {
             method: "POST", body: JSON.stringify({ p_reservation_id: access.reservationId, p_reason: "gisoo_music_failed" }),
