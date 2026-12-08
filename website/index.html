@@ -318,6 +318,34 @@ h1{font-size:clamp(34px,4.9vw,62px)}
   .demo-muted{font-size:10px}
   .demo-feature-note{font-size:9px}
 }
+
+/* Refine English micro-labels: smaller, clean, and completely frameless */
+.hero-copy > .eyebrow,
+.demo-intro > .eyebrow{
+  display:inline-block;
+  padding:0!important;
+  margin:0 0 12px;
+  border:0!important;
+  border-radius:0!important;
+  background:transparent!important;
+  box-shadow:none!important;
+  backdrop-filter:none!important;
+  font-size:8px!important;
+  line-height:1.5;
+  font-weight:400;
+  letter-spacing:2.4px;
+  color:#9baac5;
+}
+.hero-copy > .eyebrow .dot{width:5px;height:5px}
+@media(max-width:560px){
+  .hero-copy > .eyebrow,
+  .demo-intro > .eyebrow{
+    font-size:7px!important;
+    letter-spacing:2px;
+    margin-bottom:9px;
+  }
+}
+
 </style>
 
 </head>
