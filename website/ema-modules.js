@@ -3,6 +3,7 @@
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const defs={
+music:["گوش دادن به موسیقی","جست‌وجوی آهنگ و هنرمند و شنیدن پیش‌نمایش‌های مجاز از کاتالوگ iTunes.","نام آهنگ، هنرمند یا آلبوم","نتایج جست‌وجو و پیش‌نمایش"],
 thinkroom:["اتاق فکر","ایده‌پردازی چندجانبه، نقد فرض‌ها و تبدیل ایده به برنامه اجرایی","ایده یا مسئله","بررسی از منظر فرصت، ریسک، کاربر، اجرا و هزینه"],
 appbuilder:["ساخت اپلیکیشن","طراحی نیازمندی، نقشه صفحات، مدل داده و معماری اولیه اپلیکیشن","شرح اپلیکیشن و کاربران هدف","سند محصول و فنی؛ نه انتشار خودکار اپ"],
 semantic:["جست‌وجوی معنایی","تحلیل مفهومی پرسش و استخراج مفاهیم مرتبط؛ بدون ادعای اتصال به ایندکس اختصاصی","عبارت یا پرسش معنایی","پاسخ مفهومی و مفاهیم مرتبط"],
@@ -62,6 +63,7 @@ function area(label,id,placeholder){return '<label class="ema-field"><span>'+esc
 function select(label,id,opts){return '<label class="ema-field"><span>'+esc(label)+'</span><select id="'+id+'">'+opts.map(x=>'<option value="'+esc(x[0])+'">'+esc(x[1])+'</option>').join("")+'</select></label>'}
 function form(id){
 switch(id){
+case "music":return input("نام آهنگ یا هنرمند","emaMusicQuery","مثلاً Coldplay یا نام آهنگ");
 case "thinkroom":case "semantic":case "safety":return area("ورودی","emaInput","ایده، پرسش یا متن را با جزئیات بنویس…");
 case "appbuilder":return area("ایده اپلیکیشن","emaInput","چه مشکلی را برای چه کسانی حل می‌کند؟") + select("پلتفرم","emaPlatform",[["android","اندروید"],["web","وب"],["both","اندروید و وب"]])+area("امکانات ضروری","emaFeatures","هر امکان در یک خط…");
 case "markets":return input("نماد دارایی","emaAsset","BTC، ETH، طلا…")+area("داده قیمت و بازار","emaInput","قیمت و تغییرات در صورت دسترسی…")+select("افق","emaHorizon",[["day","کوتاه‌مدت"],["week","میان‌مدت"],["long","بلندمدت"]]);
@@ -146,6 +148,7 @@ return {days,finance:read("finance").filter(x=>new Date(x.date).getTime()>=from)
 }
 async function run(){
 const id=active,v=k=>val(k);
+if(id==="music"){await searchMusic();return}
 if(id==="stt"){startSpeech();return}
 if(id==="tts"){const t=v("emaInput");if(!t)return toast("متن را وارد کن.");if(!window.speechSynthesis)return toast("مرورگر از گفتار پشتیبانی نمی‌کند.");speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang="fa-IR";speechSynthesis.speak(u);await add(id,{title:t.slice(0,60),detail:"پخش با موتور مرورگر"});return}
 if(id==="productlens"){
@@ -163,12 +166,31 @@ if(ai.has(id)){return runAI(prompts[id]+"\n\nورودی کاربر:\n"+p)}
 $("emaToolResult").textContent="این عملیات هنوز به سرویس وب متصل نشده است.";
 }
 async function runAI(p){$("emaToolResult").textContent="در حال پردازش توسط هسته امن EMA…";try{const answer=await ask(p);await result(answer);await add(active,{title:defs[active]?.[0]||active,detail:p.slice(0,220),output:answer})}catch(e){$("emaToolResult").textContent="خطا: "+e.message}}
+async function searchMusic(){
+const q=val("emaMusicQuery");if(!q)return toast("نام آهنگ یا هنرمند را وارد کن.");
+const box=$("emaToolResult");box.textContent="در حال جست‌وجو در کاتالوگ موسیقی…";
+try{
+const url="https://itunes.apple.com/search?term="+encodeURIComponent(q)+"&entity=song&limit=24";
+const response=await fetch(url);if(!response.ok)throw new Error("موتور جست‌وجوی موسیقی پاسخ نداد.");
+const d=await response.json();const tracks=d.results||[];box.innerHTML="";
+if(!tracks.length){box.textContent="نتیجه‌ای پیدا نشد.";return}
+tracks.forEach(t=>{
+const card=document.createElement("article");card.className="ema-record";
+const left=document.createElement("div");left.className="ema-track-info";
+if(t.artworkUrl100){const img=document.createElement("img");img.src=t.artworkUrl100;img.alt="";left.appendChild(img)}
+const details=document.createElement("div");const title=document.createElement("b");title.textContent=t.trackName||"بدون نام";const artist=document.createElement("small");artist.textContent=(t.artistName||"هنرمند نامشخص")+" · "+(t.collectionName||"");details.append(title,artist);left.appendChild(details);card.appendChild(left);
+const right=document.createElement("div");right.className="ema-track-actions";
+if(t.previewUrl){const audio=document.createElement("audio");audio.controls=true;audio.preload="none";audio.src=t.previewUrl;right.appendChild(audio)}
+const save=document.createElement("button");save.className="btn secondary small";save.textContent="ذخیره";save.onclick=()=>add("music",{title:t.trackName||"آهنگ",artist:t.artistName||"",album:t.collectionName||"",preview:t.previewUrl||"",detail:t.artistName||""});right.appendChild(save);card.appendChild(right);box.appendChild(card);
+});
+}catch(e){box.textContent="جست‌وجوی موسیقی ناموفق بود: "+e.message}
+}
 function previewProduct(e){const f=e.target.files?.[0];if(!f)return;if(f.size>4*1024*1024){toast("حجم تصویر کمتر از ۴ مگابایت باشد.");return}const r=new FileReader();r.onload=()=>{$("emaProductPreview").innerHTML='<img src="'+r.result+'" alt="پیش‌نمایش محصول">'};r.readAsDataURL(f)}
 function previewVideos(e){const box=$("emaVideoList");box.innerHTML="";[...e.target.files].slice(0,12).forEach(f=>{const u=URL.createObjectURL(f),el=document.createElement("div");el.className="ema-video-item";el.innerHTML="<b></b><small></small><video controls></video>";el.querySelector("b").textContent=f.name;el.querySelector("small").textContent=(f.size/1048576).toFixed(1)+" MB";el.querySelector("video").src=u;box.appendChild(el)})}
 function startSpeech(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return toast("تشخیص گفتار در این مرورگر پشتیبانی نمی‌شود.");recognition=new SR();recognition.lang="fa-IR";recognition.interimResults=true;recognition.onresult=e=>{let s="";for(let i=e.resultIndex;i<e.results.length;i++)s+=e.results[i][0].transcript;$("emaInput").value=s};recognition.onerror=()=>toast("دریافت صدا ناموفق بود.");recognition.start()}
 function stopSpeech(){recognition?.stop();recognition=null}
 function getLocation(){const box=$("emaLocationResult");if(!navigator.geolocation){box.textContent="موقعیت مکانی پشتیبانی نمی‌شود.";return}box.textContent="در حال دریافت موقعیت…";navigator.geolocation.getCurrentPosition(p=>box.textContent="عرض: "+p.coords.latitude.toFixed(5)+" · طول: "+p.coords.longitude.toFixed(5)+" · دقت: "+Math.round(p.coords.accuracy)+" متر",e=>box.textContent="خطا: "+e.message,{enableHighAccuracy:true,timeout:12000})}
 async function save(){const id=active;if(["planner","medication","sport","travel","trail","journal","dna","emasocial","pccontrol"].includes(id)){const o=collect(id);if(!o)return toast("فیلدهای ضروری را کامل کن.");await add(id,o);return}const p=buildPrompt(id);if(!p)return toast("ورودی برای ذخیره وارد کن.");await add(id,{title:defs[id]?.[0]||id,detail:p.slice(0,300),text:p})}
-function open(id){active=id;load().then(()=>{if(id==="chat"||id==="finance"||id==="health"||id==="memory"||id==="album"||id==="studio"||id==="research"||id==="games"||id==="settings"||id==="discover"){go(id);return}if(id==="music"||id==="cinema"){go("discover");if($("discoverType"))$("discoverType").value=id==="cinema"?"movie":"music";return}go("tool-workspace");if($("pageTitle"))$("pageTitle").textContent=defs[id]?.[0]||id;if($("pageSub"))$("pageSub").textContent="ابزار نسخه اندروید · فضای وب EMA";render()})}
+function open(id){active=id;load().then(()=>{if(id==="chat"||id==="finance"||id==="health"||id==="memory"||id==="album"||id==="studio"||id==="research"||id==="games"||id==="settings"||id==="discover"){go(id);return}if(id==="cinema"){go("discover");if($("discoverType"))$("discoverType").value="movie";return}go("tool-workspace");if($("pageTitle"))$("pageTitle").textContent=defs[id]?.[0]||id;if($("pageSub"))$("pageSub").textContent="ابزار نسخه اندروید · فضای وب EMA";render()})}
 window.emaOpenTool=open;window.emaRunTool=run;window.emaSaveTool=save;window.emaDeleteRecord=del;window.emaStartSpeech=startSpeech;window.emaStopSpeech=stopSpeech;window.emaGetLocation=getLocation;
 })();
