@@ -1501,7 +1501,7 @@ fun NaeemApp(
     }
 
     LaunchedEffect(Unit) {
-        if (welcomeAudioEnabled && BuildConfig.CHAT_GATEWAY_URL.isNotBlank() && chatAccessToken.isNotBlank()) {
+        if (welcomeAudioEnabled) {
             delay(850)
             if (!busy && !speechPlaying) playLocalWelcomeGreeting()
         }
