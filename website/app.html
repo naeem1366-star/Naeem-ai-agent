@@ -71,9 +71,99 @@ img,svg,video,canvas{max-width:100%}
  .heroapp .orb,.heroapp .orb:before,.heroapp .orb:after{animation:none}
 }
 
+
+/* Account-first entry and compact, phone-native app layout */
+body:not(.authenticated) .shell,body:not(.authenticated) .mobilebar{display:none!important}
+.auth-gate{position:fixed;inset:0;z-index:80;display:grid;place-items:center;overflow:auto;padding:24px 18px calc(24px + env(safe-area-inset-bottom));background:radial-gradient(ellipse at 50% 20%,#183b5540,transparent 48%),linear-gradient(180deg,#070b18e8,#080d1bf5)}
+.authenticated .auth-gate{display:none}
+.auth-gate-inner{width:min(520px,100%);display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px}
+.auth-gate-brand{display:flex;align-items:center;gap:10px;direction:ltr}
+.auth-gate-brand img{width:38px;height:38px;filter:drop-shadow(0 0 16px #75e9dd88)}
+.auth-gate-brand strong{font-size:25px;letter-spacing:5px}
+.auth-gate-brand small{display:block;color:#9eabc5;font-size:8px;letter-spacing:2px}
+.auth-gate-orb{width:clamp(112px,28vw,158px);aspect-ratio:1;border-radius:50%;position:relative;margin:10px 0 2px;background:radial-gradient(circle at 34% 27%,#eaffff 0 2%,#9af9ec 7%,#3bc9d2 22%,#245b91 48%,#171c4a 70%,#080d20 84%);box-shadow:inset -18px -18px 34px #020617cc,inset 8px 8px 22px #d5fff477,0 0 35px #4de8d477,0 0 85px #6b7bff44;animation:emaSphereFloat 5s ease-in-out infinite}
+.auth-gate-orb:before,.auth-gate-orb:after{content:"";position:absolute;inset:-15%;border:1px solid #6be8d99a;border-radius:50%;transform:rotateX(68deg) rotateZ(-24deg);animation:emaRingOrbit 9s linear infinite}
+.auth-gate-orb:after{inset:-22% -6%;border-color:#a58cff99;transform:rotateY(67deg) rotateZ(22deg);animation-duration:12s;animation-direction:reverse}
+.auth-gate h1{font-size:clamp(22px,6vw,30px);line-height:1.55;margin:5px 0 0}
+.auth-gate p{max-width:430px;color:#b8c5dc;font-size:12px;line-height:2;margin:0}
+.auth-gate .gate-note{font-size:10px;color:#8292ae}
+.auth-gate-actions{display:flex;justify-content:center;flex-wrap:wrap;gap:9px;margin-top:8px}
+.auth-gate-actions .btn{min-width:145px}
+.module{min-height:108px;padding:14px}
+.module .symbol{font-size:19px;line-height:1.1;margin-bottom:6px}
+.module b{font-size:12px}
+.module small{font-size:9px;line-height:1.7;display:block}
+.nav .ico{font-size:15px;width:22px}
+.nav button{font-size:12px}
+.view,.view>*{min-width:0;max-width:100%}
+.view .card,.view .grid,.view .list,.view .rowitem{min-width:0;max-width:100%}
+.rowitem{flex-wrap:wrap;overflow-wrap:anywhere}
+.view [style*="display:flex"]{flex-wrap:wrap;min-width:0}
+.view input,.view textarea,.view select{min-width:0;max-width:100%}
+.chatlayout{grid-template-columns:minmax(0,1fr) 240px;min-width:0}
+.chatbox{min-width:0;width:100%}
+.compose{min-width:0;max-width:100%}
+.compose>*{min-width:0}
+.compose textarea{width:100%;max-width:100%;min-width:0}
+@media(max-width:1000px){.chatlayout{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:700px){
+ html,body{width:100%;max-width:100%;overflow-x:clip}
+ .shell{width:100%;max-width:100%;min-height:100dvh;overflow-x:clip}
+ .main{width:100%;max-width:100%;min-width:0;padding:12px 10px calc(88px + env(safe-area-inset-bottom));overflow-x:clip}
+ .top,.top>div,.topright{min-width:0;max-width:100%}
+ .top{gap:8px;flex-wrap:wrap}
+ .top h1{font-size:18px}
+ .heroapp{width:100%;max-width:100%;grid-template-columns:minmax(0,1fr);padding:16px 13px}
+ .stats,.modules{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .module{min-height:96px;padding:11px}
+ .module .symbol{font-size:17px;margin-bottom:5px}
+ .module b{font-size:11px}
+ .module small{font-size:8px}
+ .chatlayout{width:100%;grid-template-columns:minmax(0,1fr);gap:9px}
+ .chatlayout>.card{width:100%;max-width:100%;min-width:0;padding:11px}
+ .chatbox{min-height:calc(100dvh - 175px);height:auto}
+ .messages{width:100%;min-width:0;min-height:180px;max-height:calc(100dvh - 300px);overflow-y:auto;overflow-x:hidden}
+ .msg{max-width:92%;overflow-wrap:anywhere;word-break:break-word}
+ .compose{display:grid;grid-template-columns:38px 38px minmax(0,1fr) auto;gap:5px;width:100%;padding:6px;position:sticky;bottom:calc(65px + env(safe-area-inset-bottom))}
+ .compose .btn{min-width:0;padding:8px 9px;font-size:11px}
+ .compose textarea{min-width:0;width:100%;font-size:12px;padding:7px 4px}
+ .formgrid{grid-template-columns:minmax(0,1fr)}
+ .view .card{padding:12px}
+ .view .field{width:100%;min-width:0}
+ .view [style*="display:flex"]>*{flex:1 1 130px;min-width:0}
+ .side{width:100%;max-width:100vw;overflow:hidden}
+ .nav{width:100%;min-width:0;max-width:100vw;overflow-x:auto;justify-content:flex-start}
+ .nav button{flex:0 0 58px;min-width:0;padding:5px 4px;min-height:51px}
+ .nav .ico{font-size:14px;width:auto}
+ .nav button .txt{font-size:8px;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+ .auth-gate{padding:20px 16px calc(20px + env(safe-area-inset-bottom))}
+ .auth-gate-inner{gap:10px}
+ .auth-gate-orb{width:min(34vw,132px);margin:7px 0}
+ .auth-gate h1{font-size:23px}
+ .auth-gate p{font-size:11px}
+}
+@media(max-width:360px){
+ .main{padding-left:8px;padding-right:8px}
+ .compose{grid-template-columns:34px 34px minmax(0,1fr) auto;gap:4px}
+ .compose .btn{padding:7px 6px}
+ .nav button{flex-basis:54px}
+ .module{padding:9px}
+}
+@media(prefers-reduced-motion:reduce){.auth-gate-orb,.auth-gate-orb:before,.auth-gate-orb:after{animation:none}}
+
 </style></head>
 <body>
 <canvas id="app-code-rain" aria-hidden="true"></canvas>
+<section class="auth-gate" id="authGate" aria-label="ورود به ایما">
+ <div class="auth-gate-inner">
+  <div class="auth-gate-brand"><div><strong>EMA</strong><small>YOUR LIFE · ONE INTELLIGENCE</small></div><img src="ema-mark.svg" alt="EMA"></div>
+  <div class="auth-gate-orb" aria-hidden="true"></div>
+  <h1>اول وارد دنیای ایما شو</h1>
+  <p>برای شروع، با ایمیلت حساب ایما را بساز یا وارد حساب قبلی‌ات شو. بعد از ورود، گفت‌وگو، حافظه، سلامت، امور مالی، جست‌وجوی عمیق و بقیهٔ ابزارها در دسترس تو قرار می‌گیرند.</p>
+  <div class="auth-gate-actions"><button class="btn" type="button" onclick="openAuth()">ورود یا ساخت حساب</button></div>
+  <div class="gate-note">حساب شخصی تو، فضای اختصاصی تو؛ امکانات بعد از ورود فعال می‌شوند.</div>
+ </div>
+</section>
 <div class="shell">
 <aside class="side">
 <div class="brand"><div><strong>EMA</strong><small>YOUR LIFE · ONE INTELLIGENCE</small></div><img src="ema-mark.svg" alt="EMA"></div>
@@ -143,7 +233,7 @@ const write=(k,v)=>localStorage.setItem("ema_"+k,JSON.stringify(v));
 let messages=read("messages",[]),finance=read("finance"),health=read("health"),memories=read("memories"),album=read("album"),math={a:7,b:5},chatId=crypto.randomUUID(),attachedImage=null;
 const titles={home:["فضای هوشمند تو","یک نقطهٔ شروع برای تمام بخش‌های زندگی"],chat:["گفت‌وگوی هوشمند","با ایما گفت‌وگو کن؛ ایده‌ها را به حرکت تبدیل کن"],finance:["دفتر مالی","درآمد، هزینه و گزارش شخصی"],health:["سلامت و تغذیه","ثبت غذا، وزن و فعالیت روزانه"],memory:["حافظه هوشمند","اطلاعاتی که خودت انتخاب می‌کنی نگه داری"],studio:["استودیوی تصویر","از توصیف تا خلق تصویر"],research:["جست‌وجوی عمیق","تحقیق و تحلیل ساختاریافته"],album:["آلبوم تصاویر","آرشیو شخصی آثار تو"],games:["بازی‌ها","تمرین‌های کوتاه ذهنی"],discover:["کشف و سرگرمی","فیلم، موسیقی و موضوعات تازه"],settings:["تنظیمات","اتصال سرویس‌ها و مدیریت حساب"]};
 function toast(t){$("toast").textContent=t;$("toast").style.display="block";setTimeout(()=>$("toast").style.display="none",3200)}
-function go(v){document.querySelectorAll(".view").forEach(x=>x.classList.remove("active"));$("view-"+v).classList.add("active");document.querySelectorAll(".nav button").forEach(x=>x.classList.toggle("active",x.dataset.view===v));$("pageTitle").textContent=titles[v][0];$("pageSub").textContent=titles[v][1];if(v==="finance")renderFinance();if(v==="health")renderHealth();if(v==="memory")renderMemory();if(v==="album")renderAlbum();window.scrollTo(0,0)}
+function go(v){if(!document.body.classList.contains("authenticated")){openAuth();return}document.querySelectorAll(".view").forEach(x=>x.classList.remove("active"));$("view-"+v).classList.add("active");document.querySelectorAll(".nav button").forEach(x=>x.classList.toggle("active",x.dataset.view===v));$("pageTitle").textContent=titles[v][0];$("pageSub").textContent=titles[v][1];if(v==="finance")renderFinance();if(v==="health")renderHealth();if(v==="memory")renderMemory();if(v==="album")renderAlbum();window.scrollTo(0,0)}
 document.querySelectorAll(".nav button").forEach(b=>b.onclick=()=>go(b.dataset.view));
 function fmt(n){return Number(n||0).toLocaleString("fa-IR")}
 function renderStats(){$("statMemory").textContent=fmt(memories.length);$("statFinance").textContent=fmt(finance.length);$("statHealth").textContent=fmt(new Set(health.map(x=>x.date)).size);$("statAlbum").textContent=fmt(album.length)}
@@ -182,9 +272,9 @@ function closeAuth(){$("authModal").classList.remove("show")}
 $("authBtn").onclick=openAuth;
 async function signIn(){let email=$("authEmail").value.trim(),password=$("authPassword").value;if(!email||!password)return $("authError").textContent="ایمیل و رمز عبور را وارد کن.";let {data,error}=await sb.auth.signInWithPassword({email,password});if(error){$("authError").textContent=error.message;return}authChanged(data.session);loadLatestConversation().catch(()=>{});closeAuth();toast("با موفقیت وارد شدی.")}
 async function signUp(){let email=$("authEmail").value.trim(),password=$("authPassword").value;if(!email||password.length<8)return $("authError").textContent="ایمیل معتبر و رمز حداقل ۸ کاراکتری وارد کن.";let {data,error}=await sb.auth.signUp({email,password});if(error){$("authError").textContent=error.message;return}if(data.session){authChanged(data.session);loadLatestConversation().catch(()=>{});closeAuth();toast("حساب ساخته شد.")}else $("authError").textContent="ایمیل تأیید برایت ارسال شد؛ صندوق ورودی را بررسی کن."}
-function authChanged(session){if(session){$("userLabel").textContent=session.user.email||"کاربر ایما";$("authLabel").textContent="حساب متصل";$("avatar").textContent=(session.user.email||"E")[0].toUpperCase();$("connection").textContent="● حساب متصل";loadCloudMemory().catch(()=>{});loadCloudJournal().catch(()=>{});loadImageModels().catch(()=>{});checkEngine().catch(()=>{})}else{$("userLabel").textContent="مهمان ایما";$("authLabel").textContent="حساب وارد نشده";$("avatar").textContent="E";$("connection").textContent="● ورود لازم است"}}
+function authChanged(session){document.body.classList.toggle("authenticated",!!session);if(session){$("userLabel").textContent=session.user.email||"کاربر ایما";$("authLabel").textContent="حساب متصل";$("avatar").textContent=(session.user.email||"E")[0].toUpperCase();$("connection").textContent="● حساب متصل";loadCloudMemory().catch(()=>{});loadCloudJournal().catch(()=>{});loadImageModels().catch(()=>{});checkEngine().catch(()=>{})}else{$("userLabel").textContent="مهمان ایما";$("authLabel").textContent="حساب وارد نشده";$("avatar").textContent="E";$("connection").textContent="● ورود لازم است"}}
 async function logout(){if(sb)await sb.auth.signOut();authChanged(null);toast("از حساب خارج شدی.")}
-async function initAuth(){if(!sb){$("connection").textContent="● اتصال ورود در دسترس نیست";return}let {data}=await sb.auth.getSession();authChanged(data.session);sb.auth.onAuthStateChange((_e,s)=>authChanged(s));if(data.session){checkEngine();loadLatestConversation().catch(()=>{})}}
+async function initAuth(){if(!sb){document.body.classList.remove("authenticated");$("connection").textContent="● اتصال ورود در دسترس نیست";return}let {data}=await sb.auth.getSession();authChanged(data.session);sb.auth.onAuthStateChange((_e,s)=>authChanged(s));if(data.session){checkEngine();loadLatestConversation().catch(()=>{})}}
 async function loadLatestConversation(){const {data:{session}}=await sb.auth.getSession();if(!session)return;const {data,error}=await sb.from("ema_conversations").select("id,messages,title").eq("user_id",session.user.id).is("archived_at",null).order("updated_at",{ascending:false}).limit(1).maybeSingle();if(error||!data?.messages?.length)return;chatId=data.id;messages=data.messages;write("messages",messages);$("messages").innerHTML="";messages.slice(-30).forEach(m=>addMsg(typeof m.content==="string"?m.content:"پیام چندرسانه‌ای",m.role==="user"?"user":"ai"))}
 async function loadCloudJournal(){try{const {data:{session}}=await sb.auth.getSession();if(!session)return;const d=await emaRequest("/v1/memory/profile");const p=d.profile?.preferences||{};const hasFinance=Array.isArray(p.web_finance),hasHealth=Array.isArray(p.web_health);if(hasFinance){finance=p.web_finance;write("finance",finance)}if(hasHealth){health=p.web_health;write("health",health)}if(!hasFinance||!hasHealth)await syncCloudJournal();renderFinance();renderHealth();renderStats();}catch(e){if($("syncStatus"))$("syncStatus").textContent=e.message}}
 async function syncCloudJournal(){const {data:{session}}=await sb.auth.getSession();if(!session)return;const d=await emaRequest("/v1/memory/profile");const p=d.profile?.preferences||{};p.web_finance=finance;p.web_health=health;await emaRequest("/v1/memory/profile",{method:"PATCH",body:JSON.stringify({preferences:p})});if($("syncStatus"))$("syncStatus").textContent="دفتر مالی و سلامت با حساب ایما همگام شد."}
