@@ -1009,6 +1009,7 @@ Deno.serve(async (request: Request) => {
       ]);
       const billing = billingRows?.[0] || {};
       const rate = liveRate > 0 ? liveRate : Number(billing.usd_to_toman || 0);
+        const effectiveRate = rate > 0 ? rate : Number(billing.usd_to_toman || 0);
       const creditsPerToman = Number(billing.credits_per_toman || 0);
       const markup = Math.max(0, Number(billing.markup_bps || 0));
       if (billing.ai_billing_enabled !== true || !(rate > 0) || !(creditsPerToman > 0)) {
@@ -2148,7 +2149,7 @@ Deno.serve(async (request: Request) => {
         const [catalog, rate, billingRows] = await Promise.all([
           fetchGisooCatalog(type),
           getLiveUsdToToman().catch(() => 0),
-          serviceFetch("ema_billing_settings?select=markup_bps,credits_per_toman&singleton=eq.true&limit=1"),
+          serviceFetch("ema_billing_settings?select=usd_to_toman,markup_bps,credits_per_toman&singleton=eq.true&limit=1"),
         ]);
         const billing = billingRows?.[0] || {};
         const creditsPerToman = Number(billing.credits_per_toman || 0);
