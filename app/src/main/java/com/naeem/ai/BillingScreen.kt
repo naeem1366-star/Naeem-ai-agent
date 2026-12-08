@@ -9,6 +9,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Chat
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.VideoLibrary
+import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material3.*
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -28,6 +32,79 @@ import java.util.Locale
 import java.util.UUID
 import org.json.JSONObject
 import org.json.JSONArray
+
+import kotlin.math.roundToInt
+
+private data class ProviderUsageEstimate(
+    val chats: Int,
+    val images: Int,
+    val videos: Int,
+    val songs: Int
+)
+
+private data class ProviderUsageTier(
+    val credits: Long,
+    val chats: Int,
+    val images: Int,
+    val videos: Int,
+    val songs: Int
+)
+
+private fun estimateProviderUsage(credits: Long): ProviderUsageEstimate {
+    val tiers = listOf(
+        ProviderUsageTier(500_000L, 280, 130, 5, 29),
+        GisooUsageTier(1_000_000L, 580, 260, 10, 58),
+        GisooUsageTier(3_000_000L, 1_700, 790, 32, 170),
+        GisooUsageTier(5_000_000L, 2_900, 1_300, 53, 290)
+    )
+    if (credits <= 0L) return ProviderUsageEstimate(0, 0, 0, 0)
+
+    fun estimate(value: (GisooUsageTier) -> Int): Int {
+        val first = tiers.first()
+        if (credits <= first.credits) {
+            return (value(first) * credits.toDouble() / first.credits).roundToInt().coerceAtLeast(0)
+        }
+        val upperIndex = tiers.indexOfFirst { it.credits >= credits }
+        val lower: GisooUsageTier
+        val upper: GisooUsageTier
+        if (upperIndex >= 0) {
+            lower = tiers[upperIndex - 1]
+            upper = tiers[upperIndex]
+        } else {
+            lower = tiers[tiers.lastIndex - 1]
+            upper = tiers.last()
+        }
+        val fraction = (credits - lower.credits).toDouble() / (upper.credits - lower.credits).toDouble()
+        return (value(lower) + (value(upper) - value(lower)) * fraction).roundToInt().coerceAtLeast(0)
+    }
+
+    return GisooUsageEstimate(
+        chats = estimate { it.chats },
+        images = estimate { it.images },
+        videos = estimate { it.videos },
+        songs = estimate { it.songs }
+    )
+}
+
+@Composable
+private fun UsageMetric(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, count: Int, tint: Color, modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier,
+        color = tint.copy(alpha = .09f),
+        shape = RoundedCornerShape(11.dp),
+        border = BorderStroke(1.dp, tint.copy(alpha = .20f))
+    ) {
+        Column(
+            Modifier.padding(horizontal = 4.dp, vertical = 7.dp).fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(16.dp))
+            Text(NumberFormat.getNumberInstance(Locale.US).format(count), color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium)
+            Text(label, color = Color(0xFFB9C8D9), style = MaterialTheme.typography.labelSmall, maxLines = 1)
+        }
+    }
+}
 
 @Composable
 fun BillingScreen(accessToken:String,gatewayUrl:String,isEnglish:Boolean,onClose:()->Unit,accessTokenProvider:suspend ()->String={accessToken},accessTokenRefreshProvider:suspend ()->String=accessTokenProvider) {
@@ -204,9 +281,40 @@ fun BillingScreen(accessToken:String,gatewayUrl:String,isEnglish:Boolean,onClose
                                     Text(item[1], color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
                                     Text(if (selected) "✓" else "○", color = if (selected) Color(0xFF9BE7C4) else Color.LightGray, style = MaterialTheme.typography.titleLarge)
                                 }
-                                Text((if (isEnglish) "Receive: " else "دریافت: ") + NumberFormat.getNumberInstance(Locale.US).format(((item[0].toLongOrNull() ?: 0L) * data.catalog.creditsPerToman).toLong()) + (if (isEnglish) " credits" else " کردیت"), color = accent, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End)
+                                val packageCredits = ((item[0].toLongOrNull() ?: 0L) * data.catalog.creditsPerToman).toLong()
+                                val usage = estimateProviderUsage(packageCredits)
+                                Text(
+                                    (if (isEnglish) "You receive: " else "اعتبار دریافتی: ") +
+                                        NumberFormat.getNumberInstance(Locale.US).format(packageCredits) +
+                                        (if (isEnglish) " EMA credits" else " کردیت ایما"),
+                                    color = accent, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End
+                                )
+                                Text(if (isEnglish) "Approximate usage with this package" else "برآورد تقریبی خدمات این بسته", color = Color(0xFFB9C8D9), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelMedium)
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    UsageMetric(Icons.Default.Chat, if (isEnglish) "Chats" else "گفت‌وگو", usage.chats, accent, Modifier.weight(1f))
+                                    UsageMetric(Icons.Default.Image, if (isEnglish) "Images" else "تصویر", usage.images, accent, Modifier.weight(1f))
+                                    UsageMetric(Icons.Default.VideoLibrary, if (isEnglish) "Videos" else "ویدیو", usage.videos, accent, Modifier.weight(1f))
+                                    UsageMetric(Icons.Default.MusicNote, if (isEnglish) "Music" else "آهنگ", usage.songs, accent, Modifier.weight(1f))
+                                }
                                 HorizontalDivider(color = Color(0x33536B86))
                             }
+                        }
+                    }
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFF172B42)),
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(1.dp, Color(0xFF8CC4FF).copy(alpha = .22f))
+                    ) {
+                        Column(Modifier.fillMaxWidth().padding(14.dp), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(if (isEnglish) "Important: usage estimates are approximate" else "توضیح مهم درباره تعداد خدمات", color = accent, fontWeight = FontWeight.Bold)
+                            Text(
+                                if (isEnglish)
+                                    "All chat, image, video and music counts are estimates, not guarantees. They are based on reference usage examples: ordinary chat with Gemini 3.8 Flash, a 1024×1024 square image at balanced quality, a 4-second video at economical quality, and a short music clip. Actual usage varies with the selected model, quality, prompt and response length, and generation settings. Free-labelled models do not consume credits; the chat estimate refers to paid models. EMA deducts credits according to actual usage. The provider's operational balance is separate and is never added to a customer's wallet."
+                                else
+                                    "تمام تعدادهای گفت‌وگو، تصویر، ویدیو و آهنگ تقریبی‌اند و تضمین‌شده نیستند. این برآورد بر اساس نمونه‌های مرجع مصرف تهیه شده است: گفت‌وگوی معمولی با Gemini 3.8 Flash، تصویر مربع ۱۰۲۴×۱۰۲۴ با کیفیت متعادل، ویدیوی ۴ ثانیه‌ای با کیفیت اقتصادی و آهنگ در اندازه یک کلیپ کوتاه. مصرف واقعی با توجه به مدل انتخابی، کیفیت، طول درخواست و پاسخ و تنظیمات تولید تغییر می‌کند. مدل‌هایی که برچسب «رایگان» دارند کردیت مصرف نمی‌کنند؛ تعداد گفت‌وگوها مربوط به مدل‌های پولی است. در EMA فقط مصرف واقعی از اعتبار کاربر کم می‌شود. موجودی عملیاتی ارائه‌دهنده سرویس جدا از کیف پول کاربران است و به حساب آن‌ها اضافه نمی‌شود.",
+                                color = Color(0xFFD6DFEA), style = MaterialTheme.typography.bodySmall,
+                                textAlign = TextAlign.End, lineHeight = MaterialTheme.typography.bodySmall.lineHeight * 1.35
+                            )
                         }
                     }
                     Button(
@@ -218,10 +326,21 @@ fun BillingScreen(accessToken:String,gatewayUrl:String,isEnglish:Boolean,onClose
                     ) {
                         Text(if (workingOrder.isNotEmpty()) "…" else if (isEnglish) "Continue to payment" else "ثبت سفارش و ادامه پرداخت", fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 5.dp))
                     }
-                    if(data.catalog.paymentInstructions.isNotBlank()) Card(colors=CardDefaults.cardColors(containerColor=panel),shape=RoundedCornerShape(18.dp)) {
+                    val cleanPaymentInstructions = data.catalog.paymentInstructions.lines()
+                        .filterNot { line ->
+                            val normalized = line.lowercase()
+                            normalized.contains("http://") || normalized.contains("https://") || normalized.contains("www.") ||
+                                normalized.contains("گیسو") || normalized.contains("gisoo") ||
+                                normalized.contains("۵۰۰ هزار") || normalized.contains("۱۰۰ هزار") ||
+                                normalized.contains("۵۰۰،۰۰۰") || normalized.contains("۱۰۰،۰۰۰") ||
+                                normalized.contains("۵۰۰٬۰۰۰") || normalized.contains("۱۰۰٬۰۰۰") ||
+                                normalized.contains("500,000") || normalized.contains("100,000") ||
+                                normalized.contains("500000") || normalized.contains("100000")
+                        }.joinToString("\n").trim()
+                    if(cleanPaymentInstructions.isNotBlank()) Card(colors=CardDefaults.cardColors(containerColor=panel),shape=RoundedCornerShape(18.dp)) {
                         Column(Modifier.fillMaxWidth().padding(16.dp),horizontalAlignment=Alignment.End,verticalArrangement=Arrangement.spacedBy(8.dp)) {
                             Text(if(isEnglish) "Bank transfer details" else "اطلاعات واریز",color=accent,fontWeight=FontWeight.Bold)
-                            Text(data.catalog.paymentInstructions,color=Color.White,textAlign=TextAlign.End)
+                            Text(cleanPaymentInstructions,color=Color.White,textAlign=TextAlign.End)
                         }
                     }
                     data.orders.filter { it.status=="pending" && !it.receiptSubmitted }.forEach { order ->

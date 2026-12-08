@@ -3438,23 +3438,58 @@ Deno.serve(async (request: Request) => {
 
       if (route === "/v1/billing/admin/payment-settings" && request.method === "GET") {
         await requireAdmin();
-        const rows = await serviceFetch("ema_payment_settings?select=instructions,min_topup_toman,max_topup_toman,updated_at&singleton=eq.true&limit=1");
-        return reply({ settings: rows?.[0] || { instructions: "", min_topup_toman: 500000, max_topup_toman: 50000000 } });
+        const [rows, billingRows] = await Promise.all([
+          serviceFetch("ema_payment_settings?select=instructions,min_topup_toman,max_topup_toman,updated_at&singleton=eq.true&limit=1"),
+          serviceFetch("ema_billing_settings?select=credits_per_toman&singleton=eq.true&limit=1"),
+        ]);
+        return reply({ settings: {
+          ...(rows?.[0] || { instructions: "", min_topup_toman: 500000, max_topup_toman: 50000000 }),
+          credits_per_toman: Number(billingRows?.[0]?.credits_per_toman || 0),
+        } });
       }
 
       if (route === "/v1/billing/admin/payment-settings" && request.method === "PATCH") {
         await requireAdmin();
         const body = await jsonBody(request);
         const instructions = String(body?.instructions || "").trim().slice(0, 1500);
+        const creditsPerToman = Number(body?.creditsPerToman);
         if (instructions.length < 10) {
           return reply({ error: { code: "PAYMENT_INSTRUCTIONS_REQUIRED", message: "اطلاعات واریز را کامل وارد کن." } }, 400);
+        }
+        if (!Number.isFinite(creditsPerToman) || creditsPerToman <= 0 || creditsPerToman > 1000000) {
+          return reply({ error: { code: "INVALID_CREDIT_CONVERSION", message: "نرخ کردیت به تومان باید عددی مثبت و معتبر باشد." } }, 400);
         }
         const rows = await serviceFetch("ema_payment_settings?singleton=eq.true", {
           method: "PATCH",
           headers: { Prefer: "return=representation" },
           body: JSON.stringify({ instructions, updated_at: new Date().toISOString() }),
         });
-        return reply({ ok: true, settings: rows?.[0] || null });
+        const billingRows = await serviceFetch("ema_billing_settings?singleton=eq.true", {
+          method: "PATCH",
+          headers: { Prefer: "return=representation" },
+          body: JSON.stringify({ credits_per_toman: creditsPerToman }),
+        });
+        return reply({ ok: true, settings: { ...(rows?.[0] || {}), credits_per_toman: Number(billingRows?.[0]?.credits_per_toman || creditsPerToman) } });
+      }
+
+      if (route === "/v1/billing/admin/operations/credit-grants" && request.method === "POST") {
+        await requireAdmin();
+        const body = await jsonBody(request);
+        const targetUserId = String(body?.userId || "").trim();
+        const amount = Math.floor(Number(body?.amountCredits || 0));
+        const description = String(body?.reason || "").trim().slice(0, 500);
+        const reference = "admin-credit-grant:" + crypto.randomUUID();
+        if (!/^[0-9a-f-]{36}$/i.test(targetUserId) || !Number.isSafeInteger(amount) || amount <= 0 || description.length < 3) {
+          return reply({ error: { code: "INVALID_CREDIT_GRANT", message: "کاربر، تعداد کردیت و دلیل تخصیص را کامل و درست وارد کن." } }, 400);
+        }
+        const result = await serviceFetch("rpc/ema_admin_grant_user_credits", {
+          method: "POST",
+          body: JSON.stringify({
+            p_admin_id: userId, p_user_id: targetUserId, p_amount_credits: amount,
+            p_reference: reference, p_description: description,
+          }),
+        });
+        return reply(result);
       }
 
       return reply({ error: { code: "NOT_FOUND", message: "مسیر پرداخت پیدا نشد." } }, 404);

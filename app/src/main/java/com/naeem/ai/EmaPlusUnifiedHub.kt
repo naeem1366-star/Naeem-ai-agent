@@ -1,6 +1,8 @@
 package com.naeem.ai
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -9,6 +11,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -16,6 +21,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import android.content.Context
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 
 private data class EmaPlusTool(val id:String,val fa:String,val en:String,val hintFa:String,val hintEn:String,val paid:Boolean=false)
 
@@ -156,6 +165,18 @@ fun EmaPlusUnifiedHub(isEnglish:Boolean,onClose:()->Unit,onWallet:()->Unit,acces
         "news" to "امکانات برنامه‌ریزی‌شده: گردآوری خبر از منابع معتبر، حذف تکراری‌ها، دسته‌بندی و خلاصه همراه منبع و زمان انتشار؛ دریافت زنده خبر هنوز فعال نشده است.",
         "pccontrol" to "امکانات: اتصال به برنامه Desktop Bridge روی رایانه، مشاهده وضعیت اتصال و ارسال فرمان‌های مجاز از گوشی."
     ) }
+    val context = LocalContext.current
+    val orderPreferences = remember(context) { context.getSharedPreferences("ema_hub_preferences", Context.MODE_PRIVATE) }
+    var domainOrder by remember {
+        mutableStateOf(orderPreferences.getString("domain_order", "").orEmpty().split(",").filter { id -> id.isNotBlank() && domains.any { it.id == id } })
+    }
+    val orderedDomains = remember(domains, domainOrder) {
+        domainOrder.mapNotNull { id -> domains.firstOrNull { it.id == id } } + domains.filterNot { domain -> domainOrder.contains(domain.id) }
+    }
+    val currentOrderedDomains by rememberUpdatedState(orderedDomains)
+    val domainListState = rememberLazyListState()
+    var draggingDomainId by remember { mutableStateOf<String?>(null) }
+    var dragOffsetY by remember { mutableStateOf(0f) }
     var query by remember { mutableStateOf("") }
     var selectedDomainId by remember { mutableStateOf<String?>(null) }
     var paidAccess by remember { mutableStateOf(false) }
@@ -199,7 +220,7 @@ fun EmaPlusUnifiedHub(isEnglish:Boolean,onClose:()->Unit,onWallet:()->Unit,acces
                     )
                     Text(
                         if(selectedDomain==null) { if(isEnglish) "Choose a category to see its tools" else "یک دسته را انتخاب کن تا ابزارهایش را ببینی" }
-                        else if(isEnglish) selectedDomain.hintEn else selectedDomain.hintFa,
+                        else if(isEnglish) selectedDomain.hintEn else "برای جابه‌جایی، کارت را چند لحظه نگه دار و بکش",
                         color=Color(0xFF9FB5C8),fontSize=10.sp,maxLines=1
                     )
                 }
@@ -219,15 +240,62 @@ fun EmaPlusUnifiedHub(isEnglish:Boolean,onClose:()->Unit,onWallet:()->Unit,acces
                 )
             )
             if(selectedDomain==null && q.isBlank()) {
-                LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(12.dp),
+                LazyColumn(state=domainListState,modifier=Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(12.dp),
                     contentPadding=PaddingValues(bottom=10.dp)) {
-                    items(domains,key={it.id}) { domain ->
+                    items(orderedDomains,key={it.id}) { domain ->
                         val accent=domainColor(domain.id)
+                        val isDragging = draggingDomainId == domain.id
+                        val cardScale by animateFloatAsState(
+                            targetValue = if (isDragging) 1.035f else 1f,
+                            animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                            label = "domain-card-scale"
+                        )
                         Surface(
-                            onClick={ selectedDomainId=domain.id; query="" },
-                            modifier=Modifier.fillMaxWidth(),
-                            color=Color(0xAA17283D),shape=RoundedCornerShape(20.dp),
-                            border=androidx.compose.foundation.BorderStroke(1.dp,accent.copy(alpha=.42f))
+                            onClick={ if (draggingDomainId == null) { selectedDomainId=domain.id; query="" } },
+                            modifier=Modifier.fillMaxWidth()
+                                .graphicsLayer {
+                                    scaleX = cardScale
+                                    scaleY = cardScale
+                                    translationY = if (isDragging) dragOffsetY else 0f
+                                    shadowElevation = if (isDragging) 24.dp.toPx() else 2.dp.toPx()
+                                }
+                                .pointerInput(domain.id) {
+                                    detectDragGesturesAfterLongPress(
+                                        onDragStart = { draggingDomainId = domain.id; dragOffsetY = 0f },
+                                        onDragEnd = { draggingDomainId = null; dragOffsetY = 0f },
+                                        onDragCancel = { draggingDomainId = null; dragOffsetY = 0f },
+                                        onDrag = { change, amount ->
+                                            change.consume()
+                                            if (draggingDomainId == domain.id) {
+                                                dragOffsetY += amount.y
+                                                val visibleItems = domainListState.layoutInfo.visibleItemsInfo
+                                                val draggedInfo = visibleItems.firstOrNull { it.key == domain.id }
+                                                val fromIndex = currentOrderedDomains.indexOfFirst { it.id == domain.id }
+                                                if (draggedInfo != null && fromIndex >= 0) {
+                                                    val draggedCenter = draggedInfo.offset + draggedInfo.size / 2 + dragOffsetY
+                                                    val targetInfo = visibleItems.firstOrNull { info ->
+                                                        info.key != domain.id && if (dragOffsetY > 0f) {
+                                                            info.index > draggedInfo.index && draggedCenter > info.offset + info.size / 2
+                                                        } else {
+                                                            info.index < draggedInfo.index && draggedCenter < info.offset + info.size / 2
+                                                        }
+                                                    }
+                                                    if (targetInfo != null) {
+                                                        val mutable = currentOrderedDomains.toMutableList()
+                                                        val moved = mutable.removeAt(fromIndex)
+                                                        mutable.add(targetInfo.index.coerceIn(0, mutable.size), moved)
+                                                        domainOrder = mutable.map { it.id }
+                                                        orderPreferences.edit().putString("domain_order", domainOrder.joinToString(",")).apply()
+                                                        dragOffsetY = 0f
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    )
+                                },
+                            color=if(isDragging) Color(0xEE203B55) else Color(0xAA17283D),shape=RoundedCornerShape(20.dp),
+                            border=androidx.compose.foundation.BorderStroke(if(isDragging) 2.dp else 1.dp,accent.copy(alpha=if(isDragging) .85f else .42f)),
+                            shadowElevation=if(isDragging) 18.dp else 2.dp
                         ) {
                             Row(Modifier.fillMaxWidth().padding(15.dp),verticalAlignment=Alignment.CenterVertically,
                                 horizontalArrangement=Arrangement.spacedBy(13.dp)) {
@@ -240,6 +308,7 @@ fun EmaPlusUnifiedHub(isEnglish:Boolean,onClose:()->Unit,onWallet:()->Unit,acces
                                     Text(domain.tools.size.toString()+" "+(if(isEnglish) "tools" else "ابزار"),
                                         color=accent,fontSize=10.sp,fontWeight=FontWeight.Bold)
                                 }
+                                Icon(Icons.Default.DragHandle,null,tint=accent.copy(alpha=.9f),modifier=Modifier.size(23.dp))
                                 Icon(Icons.Default.ChevronLeft,null,tint=accent,modifier=Modifier.size(24.dp))
                             }
                         }

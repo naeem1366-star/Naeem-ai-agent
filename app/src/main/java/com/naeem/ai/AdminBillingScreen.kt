@@ -46,7 +46,12 @@ fun AdminBillingScreen(client: BillingClient, accessToken: String, isEnglish: Bo
     var previewLoading by remember { mutableStateOf(false) }
     var previewError by remember { mutableStateOf("") }
     var paymentInstructions by remember { mutableStateOf("") }
+    var creditsPerTomanText by remember { mutableStateOf("1") }
     var paymentSaving by remember { mutableStateOf(false) }
+    var grantUserId by remember { mutableStateOf("") }
+    var grantAmountText by remember { mutableStateOf("") }
+    var grantReason by remember { mutableStateOf("") }
+    var grantSaving by remember { mutableStateOf(false) }
     var rejectOrderId by remember { mutableStateOf("") }
     var rejectionReason by remember { mutableStateOf("") }
     val accent = Color(0xFF8CC4FF)
@@ -59,7 +64,10 @@ fun AdminBillingScreen(client: BillingClient, accessToken: String, isEnglish: Bo
             error = ""
             try {
                 dashboard = client.adminDashboard(accessToken)
-                paymentInstructions = runCatching { client.adminPaymentSettings(accessToken).instructions }.getOrDefault(paymentInstructions)
+                runCatching { client.adminPaymentSettings(accessToken) }.getOrNull()?.let { settings ->
+                    paymentInstructions = settings.instructions
+                    creditsPerTomanText = settings.creditsPerToman.toString()
+                }
                 socialControl = runCatching { socialClient.adminControl(accessToken) }.getOrNull()
                 socialControl?.maintenanceMessage?.takeIf { it.isNotBlank() }?.let { socialMessage = it }
             }
@@ -120,20 +128,31 @@ fun AdminBillingScreen(client: BillingClient, accessToken: String, isEnglish: Bo
                         placeholder = { Text(if (isEnglish) "Bank: ...\nCard number: ...\nAccount holder: ...\nAfter transfer, upload the receipt in EMA." else "بانک: ...\nشماره کارت یا شبا: ...\nبه نام: ...\nپس از واریز، تصویر رسید را در همین صفحه ارسال کنید.") },
                         colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedBorderColor = accent, unfocusedBorderColor = muted, focusedLabelColor = accent, unfocusedLabelColor = muted)
                     )
+                    OutlinedTextField(
+                        value = creditsPerTomanText,
+                        onValueChange = { value -> creditsPerTomanText = value.filter { it.isDigit() || it == '.' }.take(16) },
+                        modifier = Modifier.fillMaxWidth(), singleLine = true,
+                        label = { Text(if (isEnglish) "EMA credits per toman" else "تعداد کردیت EMA به‌ازای هر تومان") },
+                        colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedBorderColor = accent, unfocusedBorderColor = muted)
+                    )
+                    Text(
+                        if (isEnglish) "This rate controls the credits granted after payment approval. Example: 0.5 means 500,000 credits for a 1,000,000 toman payment; 1.0 means 1,000,000 credits. Confirm the actual Gisoo credit conversion before changing it." else "این نرخ تعداد کردیت پس از تأیید پرداخت را تعیین می‌کند. مثال: نرخ ۰٫۵ یعنی پرداخت یک میلیون تومان، ۵۰۰ هزار کردیت می‌دهد؛ نرخ ۱ یعنی یک میلیون کردیت. قبل از تغییر، نرخ واقعی تبدیل شارژ در گیسو را بررسی کن.",
+                        color = Color(0xFFFFD18A), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.End
+                    )
                     Button(
                         onClick = {
                             scope.launch {
                                 paymentSaving = true
                                 error = ""
                                 try {
-                                    client.savePaymentInstructions(accessToken, paymentInstructions)
-                                    notice = if (isEnglish) "Payment instructions saved and published to the app." else "اطلاعات واریز ذخیره شد و در بخش پرداخت کاربران نمایش داده می‌شود."
+                                    client.savePaymentInstructions(accessToken, paymentInstructions, creditsPerTomanText.toDouble())
+                                    notice = if (isEnglish) "Payment instructions and EMA credit conversion rate saved." else "اطلاعات واریز و نرخ تبدیل کردیت EMA ذخیره شد."
                                 } catch (e: Exception) {
                                     error = e.message ?: "ذخیره اطلاعات واریز ناموفق بود."
                                 } finally { paymentSaving = false }
                             }
                         },
-                        enabled = !paymentSaving && paymentInstructions.trim().length >= 10,
+                        enabled = !paymentSaving && paymentInstructions.trim().length >= 10 && (creditsPerTomanText.toDoubleOrNull() ?: 0.0) > 0.0,
                         modifier = Modifier.fillMaxWidth()
                     ) { Text(if (paymentSaving) "…" else if (isEnglish) "Save payment details" else "ذخیره اطلاعات واریز") }
                     Text(if (isEnglish) "Keep this information current. EMA does not verify the bank transfer automatically; the owner checks the receipt and approves it manually." else "اطلاعات کارت را دقیق وارد کن. ایما واریز را خودکار تشخیص نمی‌دهد؛ شما رسید را با گردش حساب تطبیق می‌دهی و بعد دکمه تأیید را می‌زنی.", color = Color(0xFFFFD18A), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.End)
@@ -158,7 +177,7 @@ fun AdminBillingScreen(client: BillingClient, accessToken: String, isEnglish: Bo
                         }
                     }
                     TextButton(onClick = { section = "users" }, modifier = Modifier.align(Alignment.End)) { Text(if (isEnglish) "Open complete user directory" else "مشاهده فهرست کامل کاربران", color = accent) }
-                    MetricCard(if (isEnglish) "Total user wallet balances" else "مجموع اعتبار باقی‌مانده کاربران", money(s.optLong("wallet_balance_total_toman")), accent, panel)
+                    MetricCard(if (isEnglish) "Total customer EMA credits" else "مجموع کردیت کیف پول مشتریان", NumberFormat.getNumberInstance(Locale.US).format(data.users.sumOf { it.optLong("balance_credits") }), accent, panel)
                     MetricCard(if (isEnglish) "Confirmed revenue · all time" else "کل پرداخت‌های تأییدشده", money(s.optLong("paid_revenue_total_toman")), Color(0xFF9BE7C4), panel)
                     MetricCard(if (isEnglish) "Confirmed revenue · this month" else "درآمد تأییدشده این ماه", money(s.optLong("paid_revenue_month_toman")), Color(0xFF9BE7C4), panel)
                     MetricCard(if (isEnglish) "Active subscriptions" else "اشتراک‌های فعال", NumberFormat.getNumberInstance(Locale.US).format(s.optLong("subscriptions_active")), accent, panel)
@@ -269,7 +288,7 @@ fun AdminBillingScreen(client: BillingClient, accessToken: String, isEnglish: Bo
                                     Text((if (isEnglish) "Account status: " else "وضعیت حساب: ") + user.optString("status"), color = muted, style = MaterialTheme.typography.bodySmall)
                                     Text((if (isEnglish) "Registered: " else "تاریخ عضویت: ") + user.optString("created_at").replace("T", " ").take(19), color = muted, style = MaterialTheme.typography.bodySmall)
                                     Text((if (isEnglish) "Confirmed payments: " else "پرداخت‌های تأییدشده: ") + user.optLong("paid_orders_count") + " · " + (if (isEnglish) "Total: " else "مجموع: ") + money(user.optLong("total_paid_toman")), color = muted, style = MaterialTheme.typography.bodySmall)
-                                    Text((if (isEnglish) "Credits: " else "اعتبار: ") + user.optLong("balance_credits") + " · " + (if (isEnglish) "Wallet: " else "کیف پول: ") + money(user.optLong("balance_toman")), color = muted, style = MaterialTheme.typography.bodySmall)
+                                    Text((if (isEnglish) "EMA customer credits: " else "کردیت کیف پول EMA: ") + NumberFormat.getNumberInstance(Locale.US).format(user.optLong("balance_credits")), color = accent, fontWeight = FontWeight.SemiBold)
                                     if (user.optLong("active_subscriptions") > 0) {
                                         Text((if (isEnglish) "Active plan: " else "اشتراک فعال: ") + user.optString("active_plan_name"), color = Color(0xFF9BE7C4))
                                         Text((if (isEnglish) "Expires: " else "پایان اشتراک: ") + user.optString("subscription_ends_at").replace("T", " ").take(19), color = muted, style = MaterialTheme.typography.bodySmall)
@@ -277,6 +296,43 @@ fun AdminBillingScreen(client: BillingClient, accessToken: String, isEnglish: Bo
                                         Text(if (isEnglish) "Payment history exists · no active subscription" else "سابقه پرداخت دارد · اشتراک فعالی ندارد", color = muted, style = MaterialTheme.typography.bodySmall)
                                     }
                                     Text((if (isEnglish) "User ID: " else "شناسه کاربر: ") + userId, color = muted, style = MaterialTheme.typography.labelSmall)
+                                    HorizontalDivider(color = accent.copy(alpha = .2f))
+                                    Text(if (isEnglish) "Manual credit allocation" else "تخصیص دستی کردیت به این کاربر", color = Color.White, fontWeight = FontWeight.SemiBold)
+                                    Text(if (isEnglish) "Use this only after you have confirmed the customer payment or approved a goodwill grant. This changes only the selected EMA user wallet; it does not change Gisoo live provider balance." else "فقط بعد از تأیید پرداخت مشتری یا برای هدیه مدیریتی استفاده کن. این عملیات فقط کیف پول همین کاربر EMA را افزایش می‌دهد و موجودی زنده گیسو را تغییر نمی‌دهد.", color = muted, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.End)
+                                    OutlinedTextField(
+                                        value = if (grantUserId == userId) grantAmountText else "",
+                                        onValueChange = { grantUserId = userId; grantAmountText = it.filter { ch -> ch.isDigit() }.take(15) },
+                                        modifier = Modifier.fillMaxWidth(), singleLine = true,
+                                        label = { Text(if (isEnglish) "Credits to add" else "تعداد کردیت برای افزودن") },
+                                        colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedBorderColor = accent, unfocusedBorderColor = muted)
+                                    )
+                                    OutlinedTextField(
+                                        value = if (grantUserId == userId) grantReason else "",
+                                        onValueChange = { grantUserId = userId; grantReason = it.take(500) },
+                                        modifier = Modifier.fillMaxWidth(), minLines = 2, maxLines = 3,
+                                        label = { Text(if (isEnglish) "Reason / payment reference" else "دلیل تخصیص / شماره پیگیری پرداخت") },
+                                        colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedBorderColor = accent, unfocusedBorderColor = muted)
+                                    )
+                                    Button(
+                                        onClick = {
+                                            scope.launch {
+                                                grantSaving = true
+                                                error = ""
+                                                try {
+                                                    client.grantUserCredits(accessToken, userId, grantAmountText.toLong(), grantReason)
+                                                    notice = if (isEnglish) "Credits added to the selected user EMA wallet and recorded in the audit log." else "کردیت به کیف پول همین کاربر اضافه و در دفتر تراکنش‌ها و گزارش مدیریت ثبت شد."
+                                                    grantAmountText = ""
+                                                    grantReason = ""
+                                                    grantUserId = ""
+                                                    refresh()
+                                                } catch (e: Exception) {
+                                                    error = e.message ?: if (isEnglish) "Credit allocation failed." else "تخصیص کردیت ناموفق بود."
+                                                } finally { grantSaving = false }
+                                            }
+                                        },
+                                        enabled = !grantSaving && grantUserId == userId && (grantAmountText.toLongOrNull() ?: 0L) > 0L && grantReason.trim().length >= 3,
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) { Text(if (grantSaving) "…" else if (isEnglish) "Add credits to this user" else "افزودن کردیت به این کاربر") }
                                 } else {
                                     Text(
                                         (if (isEnglish) "Credit balance: " else "موجودی کردیت: ") +
