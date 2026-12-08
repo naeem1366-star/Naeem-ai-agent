@@ -983,134 +983,169 @@ Deno.serve(async (request: Request) => {
       });
     }
 
-    // Free media uses Experiential free-only lanes first. NetArz remains an explicit, paid fallback selected by the user.
+    // Real Price product vision: Groq is tried first. Gisoo is a paid fallback
+    // and is called only when the client explicitly sets allow_paid_fallback=true.
+    // NetArz remains a separate provider route and is never silently substituted here.
     if (request.method === "POST" && route === "/v1/vision/product") {
       const body = await jsonBody(request);
       const imageData = String(body?.image || "");
       if (!imageData.startsWith("data:image/") || imageData.length > 5_500_000) {
         return reply({ error: { code: "INVALID_PRODUCT_IMAGE", message: "عکس معتبر نیست یا حجم آن زیاد است." } }, 400);
       }
-      let reservationId: string | null = null;
+      const prompt = "تصویر را با دقت بصری بررسی کن. اگر یک کالای قابل خرید دیده می‌شود، فقط بر اساس شواهد قابل مشاهده نام محصول، برند و مدل را تشخیص بده؛ اگر مطمئن نیستی حدس نزن. اگر تصویر کالا نیست یا شناسایی قابل اتکا نیست، is_product را false قرار بده و در visual_description توضیح بده چه چیزی دیده می‌شود. فقط JSON معتبر و بدون Markdown با کلیدهای is_product (boolean), product_name, brand, model, category, visual_description, search_query, confidence برگردان. search_query باید عبارت مناسب جست‌وجوی خرید در بازار ایران و جهان باشد.";
+      const extractIdentification = (data: any) => {
+        const content = data?.choices?.[0]?.message?.content;
+        return typeof content === "string" ? content
+          : Array.isArray(content) ? content.map((part: any) => typeof part?.text === "string" ? part.text : "").join("\\n")
+          : "";
+      };
+
+      const groqKey = Deno.env.get("GROQ_API_KEY") || "";
+      const groqModel = Deno.env.get("GROQ_VISION_MODEL") || "qwen/qwen3.8-27b";
+      let groqFailure = groqKey ? "GROQ_VISION_FAILED" : "GROQ_NOT_CONFIGURED";
+      if (groqKey) {
+        try {
+          const upstream = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+            method: "POST",
+            headers: { Authorization: "Bearer " + groqKey, "Content-Type": "application/json", Accept: "application/json" },
+            body: JSON.stringify({
+              model: groqModel,
+              messages: [{ role: "user", content: [
+                { type: "text", text: prompt },
+                { type: "image_url", image_url: { url: imageData, detail: "high" } },
+              ] }],
+              max_tokens: 700,
+              temperature: 0.1,
+              response_format: { type: "json_object" },
+            }),
+            signal: AbortSignal.timeout(90000),
+          });
+          const raw = await upstream.text();
+          if (!upstream.ok) {
+            groqFailure = "GROQ_VISION_HTTP_" + upstream.status;
+            console.warn("EMA Groq product vision failed", {
+              status: upstream.status, model: groqModel,
+              detail: raw.replace(/Bearer\\s+\\S+/gi, "[redacted]").slice(0, 360)
+                .replace(/(?:gsk_[A-Za-z0-9_-]{12,}|sk-[A-Za-z0-9_-]{12,})/g, "[redacted]"),
+            });
+          } else {
+            const data = JSON.parse(raw);
+            const identification = extractIdentification(data);
+            if (identification.trim()) {
+              console.log("EMA product vision completed", { provider: "Groq", model: groqModel, user_id: userId });
+              return reply({ identification, provider: "Groq", model: groqModel });
+            }
+            groqFailure = "GROQ_VISION_EMPTY_RESULT";
+          }
+        } catch (error) {
+          groqFailure = error instanceof Error ? error.message.slice(0, 160) : "GROQ_VISION_NETWORK_ERROR";
+          console.warn("EMA Groq product vision unavailable", { model: groqModel, reason: groqFailure });
+        }
+      }
+
+      // Never spend Gisoo balance unless the user explicitly opted in on this request.
+      if (body?.allow_paid_fallback !== true) {
+        return reply({
+          error: {
+            code: groqFailure,
+            message: groqKey
+              ? "تحلیل تصویر با Groq انجام نشد. هیچ هزینه‌ای از کیف پول EMA کسر نشده؛ برای استفاده از مسیر پولی گیسو باید جایگزینی پولی را صریحاً فعال کنی."
+              : "کلید Groq برای تحلیل تصویر روی سرور تنظیم نشده است. هیچ هزینه‌ای از کیف پول EMA کسر نشده؛ مسیر پولی گیسو فقط با اجازه صریح قابل استفاده است.",
+          },
+        }, 503);
+      }
+
+      let gisooAccess: any = null;
       try {
-        const catalog = await getMediaCatalog("chat");
+        const catalog = await fetchGisooCatalog("chat");
         const models = Array.isArray(catalog?.data) ? catalog.data : [];
-        const configuredModel = Deno.env.get("NETARZ_VISION_MODEL") || Deno.env.get("CHAT_PRIMARY_VISION_MODEL") || "gpt-4o-mini";
-        const modelId = (item: any) => String(item?.id || item?.model || item?.slug || "").trim();
+        const modelId = (item: any) => String(item?.id || "").trim();
         const supportsVision = (item: any) => {
           const capabilities = item?.capabilities || {};
-          const modalities = Array.isArray(item?.input_modalities)
-            ? item.input_modalities.map((value: unknown) => String(value).toLowerCase())
-            : [];
           return capabilities.vision === true || capabilities.image_input === true ||
-            capabilities.input_image === true || capabilities.image === true || modalities.includes("image");
+            capabilities.input_image === true || capabilities.image === true;
         };
         const modelRates = (item: any) => {
           const pricing = item?.pricing || {};
+          const nested = (value: any): number => {
+            if (typeof value === "number") return value;
+            if (typeof value === "string") return Number(value) || 0;
+            if (value && typeof value === "object") return Number(value.per_million || value.usd_per_million || value.price || 0);
+            return 0;
+          };
           return {
-            input: Number(pricing.input_per_million || pricing.text_input_per_million ||
-              pricing.input_usd_per_million || pricing.input_price_per_million_usd || 0),
-            output: Number(pricing.output_per_million || pricing.output_usd_per_million ||
-              pricing.output_price_per_million_usd || 0),
+            input: nested(pricing.input_per_million || pricing.text_input_per_million || pricing.input_usd_per_million || pricing.input),
+            output: nested(pricing.output_per_million || pricing.output_usd_per_million || pricing.output),
           };
         };
-        const hasPrice = (item: any) => {
-          const rates = modelRates(item);
-          return rates.input > 0 || rates.output > 0;
-        };
-        // Provider catalogs are not fully consistent: some return "model" instead of "id",
-        // and some omit the explicit vision flag for a configured multimodal model.
-        const selected = models.find((item: any) =>
-          modelId(item) === configuredModel && item?.capabilities?.vision !== false &&
-          item?.capabilities?.image_input !== false && item?.capabilities?.input_image !== false && hasPrice(item)
-        ) || models.find((item: any) => supportsVision(item) && hasPrice(item));
-        if (!selected) throw new Error("NETARZ_VISION_MODEL_UNAVAILABLE");
+        const configuredGisooModel = Deno.env.get("GISOO_PRODUCT_VISION_MODEL") || "gpt-4.1-mini";
+        const selected = models.find((item: any) => modelId(item) === configuredGisooModel && supportsVision(item)) ||
+          models.find((item: any) => supportsVision(item) && (modelRates(item).input > 0 || modelRates(item).output > 0));
+        if (!selected) throw new Error("GISOO_VISION_MODEL_UNAVAILABLE");
         const model = modelId(selected);
-        if (!model) throw new Error("NETARZ_VISION_MODEL_UNAVAILABLE");
         const rates = modelRates(selected);
-        const inputRate = rates.input;
-        const outputRate = rates.output;
-        if (!(inputRate > 0 || outputRate > 0)) throw new Error("NETARZ_VISION_PRICE_MISSING");
-        const estimateUsd = (5000 * inputRate + 700 * outputRate) / 1_000_000;
-        const access = await getMediaAccess("product_vision", model, estimateUsd);
-        reservationId = access.reservationId;
-        const prompt = "تصویر را با دقت بصری بررسی کن. اگر یک کالای قابل خرید دیده می‌شود، فقط بر اساس شواهد قابل مشاهده نام محصول، برند و مدل را تشخیص بده؛ اگر مطمئن نیستی حدس نزن. اگر تصویر کالا نیست یا شناسایی قابل اتکا نیست، is_product را false قرار بده و در visual_description توضیح بده چه چیزی دیده می‌شود. فقط JSON معتبر و بدون Markdown با کلیدهای is_product (boolean), product_name, brand, model, category, visual_description, search_query, confidence برگردان. search_query باید عبارت مناسب جست‌وجوی خرید در بازار ایران و جهان باشد.";
-        const upstream = await mediaProviderFetch("/chat/completions", {
+        if (!model || !(rates.input > 0 || rates.output > 0)) throw new Error("GISOO_VISION_PRICE_MISSING");
+        const estimateUsd = (3000 * rates.input + 700 * rates.output) / 1_000_000;
+        gisooAccess = await getGisooMediaAccess("product_vision", model, estimateUsd);
+        const upstream = await fetch(gisooBase + "/chat/completions", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { Authorization: "Bearer " + gisooKey, "Content-Type": "application/json", Accept: "application/json" },
           body: JSON.stringify({
             model,
             messages: [{ role: "user", content: [
               { type: "text", text: prompt },
               { type: "image_url", image_url: { url: imageData, detail: "high" } },
             ] }],
-            max_tokens: 500,
+            max_tokens: 700,
             temperature: 0.1,
+            response_format: { type: "json_object" },
           }),
           signal: AbortSignal.timeout(90000),
         });
         const raw = await upstream.text();
         if (!upstream.ok) {
-          const providerErrorText = raw.slice(0, 1200);
-          let providerErrorCode = "";
-          let providerErrorMessage = "";
-          try {
-            const parsedError = JSON.parse(providerErrorText);
-            providerErrorCode = String(parsedError?.error?.code || parsedError?.code || "").slice(0, 120);
-            providerErrorMessage = String(parsedError?.error?.message || parsedError?.message || "").slice(0, 400);
-          } catch {
-            providerErrorMessage = providerErrorText.replace(/Bearer\\s+\\S+/gi, "[redacted]").slice(0, 400);
+          if (gisooAccess?.reservationId) {
+            await serviceFetch("rpc/ema_release_credits", {
+              method: "POST",
+              body: JSON.stringify({ p_reservation_id: gisooAccess.reservationId, p_reason: "gisoo_product_vision_http_" + upstream.status }),
+            }).catch(() => null);
+            gisooAccess.reservationId = null;
           }
-          console.error("EMA NetArz vision upstream rejected request", {
-            status: upstream.status, model,
-            provider_code: providerErrorCode,
-            provider_message: providerErrorMessage.replace(/(?:sk-[A-Za-z0-9_-]{12,}|[A-Za-z0-9_-]{32,})/g, "[redacted]"),
-          });
-          if (reservationId) await serviceFetch("rpc/ema_release_credits", {
-            method: "POST", body: JSON.stringify({ p_reservation_id: reservationId, p_reason: `netarz_vision_http_${upstream.status}` }),
-          });
-          const message = upstream.status === 401 || upstream.status === 403
-            ? "NetArz درخواست تحلیل تصویر را رد کرد (HTTP " + upstream.status + "). کلید API باید مجوز استفاده از مدل بینایی و مسیر chat/completions را داشته باشد."
-            : "تشخیص تصویر با NetArz ناموفق بود (HTTP " + upstream.status + ").";
-          return reply({ error: { code: "VISION_PROVIDER_ERROR", message, upstream_status: upstream.status } }, 502);
+          console.warn("EMA Gisoo product vision rejected request", { status: upstream.status, model, detail: raw.slice(0, 360) });
+          return reply({
+            error: { code: "GISOO_VISION_PROVIDER_ERROR", message: "گیسو درخواست تحلیل تصویر را نپذیرفت (HTTP " + upstream.status + "). اعتبار و مجوز مدل بینایی را بررسی کن." },
+          }, 502);
         }
-        const data: any = JSON.parse(raw);
-        const messageContent = data?.choices?.[0]?.message?.content;
-        const identification = typeof messageContent === "string"
-          ? messageContent
-          : Array.isArray(messageContent)
-            ? messageContent.map((part: any) => typeof part?.text === "string" ? part.text : "").join("\n")
-            : "";
-        if (!identification.trim()) throw new Error("VISION_EMPTY_RESULT");
+        const data = JSON.parse(raw);
+        const identification = extractIdentification(data);
+        if (!identification.trim()) throw new Error("GISOO_VISION_EMPTY_RESULT");
         const usage = data?.usage || {};
-        const inputTokens = Math.max(0, Number(usage.prompt_tokens || 5000));
-        const outputTokens = Math.max(0, Number(usage.completion_tokens || 500));
-        const measuredUsd = (inputTokens * inputRate + outputTokens * outputRate) / 1_000_000;
+        const inputTokens = Math.max(0, Number(usage.prompt_tokens || usage.input_tokens || 3000));
+        const outputTokens = Math.max(0, Number(usage.completion_tokens || usage.output_tokens || 700));
+        const measuredUsd = (inputTokens * rates.input + outputTokens * rates.output) / 1_000_000;
         const actualUsd = measuredUsd > 0 ? measuredUsd : estimateUsd;
-        await settleMediaReservation(reservationId, "product_vision", model, actualUsd, access.rate, access.markup,
-          access.isAdmin, access.hasSubscription, { input_tokens: inputTokens, output_tokens: outputTokens }, access.reserveCredits);
-        console.log("EMA product vision completed", { provider: "NetArz", model, user_id: userId });
-        return reply({ identification });
+        await settleGisooReservation(gisooAccess, "product_vision", model, actualUsd, inputTokens, outputTokens, {
+          fallback_from: "Groq", groq_failure: groqFailure,
+        });
+        console.log("EMA product vision completed", { provider: "Gisoo", model, fallback_from: "Groq", user_id: userId });
+        return reply({ identification, provider: "Gisoo", model, fallback_from: "Groq" });
       } catch (error) {
-        if (reservationId) await serviceFetch("rpc/ema_release_credits", {
-          method: "POST", body: JSON.stringify({ p_reservation_id: reservationId, p_reason: "netarz_vision_failed" }),
-        }).catch(() => null);
-        const code = error instanceof Error ? error.message : "NETARZ_VISION_FAILED";
-        // Log only the failure code, never provider credentials or request payloads.
-        console.error("EMA product vision failed", { code: code.slice(0, 180) });
+        if (gisooAccess?.reservationId) {
+          await serviceFetch("rpc/ema_release_credits", {
+            method: "POST",
+            body: JSON.stringify({ p_reservation_id: gisooAccess.reservationId, p_reason: "gisoo_product_vision_failed" }),
+          }).catch(() => null);
+        }
+        const code = error instanceof Error ? error.message : "GISOO_VISION_FAILED";
+        console.error("EMA Gisoo product vision failed", { code: code.slice(0, 180) });
         const status = code === "PAID_ACCESS_REQUIRED" || code === "INSUFFICIENT_AI_CREDIT" ? 402 :
           code === "ACCOUNT_NOT_ACTIVE" ? 403 : 503;
-        const message = code === "PAID_ACCESS_REQUIRED" ? "برای شناسایی محصول باید کیف پولت را شارژ کنی." :
-          code === "INSUFFICIENT_AI_CREDIT" ? "اعتبار کافی برای شناسایی محصول وجود ندارد." :
-          code === "NETARZ_NOT_CONFIGURED" ? "کلید دسترسی یا آدرس سرویس NetArz در تنظیمات سرور ایما ثبت نشده است." :
-          code === "NETARZ_VISION_MODEL_UNAVAILABLE" ? "در فهرست NetArz مدل بیناییِ قابل استفاده همراه با قیمت معتبر پیدا نشد." :
-          code === "NETARZ_VISION_PRICE_MISSING" ? "قیمت مدل تحلیل تصویر از سرویس‌دهنده دریافت نشد؛ برای جلوگیری از هزینه نامشخص، درخواست اجرا نشد." :
-          code.startsWith("NETARZ_MODEL_CATALOG_HTTP_401") || code.startsWith("NETARZ_MODEL_CATALOG_HTTP_403")
-            ? "کلید NetArz نامعتبر است یا دسترسی دریافت فهرست مدل‌ها را ندارد." :
-          code.startsWith("NETARZ_MODEL_CATALOG_HTTP_")
-            ? "NetArz در پاسخ به درخواست فهرست مدل‌ها خطا داد؛ کد خطا: " + (code.match(/HTTP_(\\d{3})/)?.[1] || "نامشخص") :
-          code.toLowerCase().includes("fetch failed") || code.toLowerCase().includes("timeout")
-            ? "ارتباط سرور ایما با NetArz برقرار نشد؛ آدرس سرویس یا دسترسی شبکه را بررسی کن." :
-          "سرویس تشخیص تصویر یا قیمت زنده NetArz در دسترس نیست.";
+        const message = code === "PAID_ACCESS_REQUIRED" ? "برای استفاده از مسیر پولی گیسو باید کیف پولت را شارژ کنی."
+          : code === "INSUFFICIENT_AI_CREDIT" ? "اعتبار کیف پول EMA برای تحلیل تصویر با گیسو کافی نیست."
+          : code === "GISOO_API_KEY_MISSING" ? "کلید گیسو روی سرور EMA تنظیم نشده است."
+          : code === "GISOO_VISION_MODEL_UNAVAILABLE" ? "مدل بینایی قابل استفاده در فهرست گیسو پیدا نشد."
+          : code === "GISOO_VISION_PRICE_MISSING" ? "قیمت مدل بینایی گیسو مشخص نیست؛ برای جلوگیری از هزینه نامعلوم درخواست اجرا نشد."
+          : "مسیر جایگزین پولی گیسو ناموفق بود؛ اعتبار، مدل و دسترسی کلید را بررسی کن.";
         return reply({ error: { code, message } }, status);
       }
     }
