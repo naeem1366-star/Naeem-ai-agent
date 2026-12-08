@@ -415,8 +415,7 @@ fun FeatureHub(
                         color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold
                     )
                     Text(
-                        if (selectedGroupId == null) hubText("هر گروه، فضای مستقل خودش را دارد.", "Each category opens its own focused space.")
-                        else hubText("ابزار موردنظرت را انتخاب کن.", "Choose a tool to open."),
+                        hubText("همه ابزارها یک‌جا؛ برای دیدن توضیحات هر ابزار روی مربع آن بزن.", "All tools in one place. Tap any tile to see its details."),
                         color = Color(0xFFAAB2BD), style = MaterialTheme.typography.bodySmall,
                         textAlign = if (isEnglish) androidx.compose.ui.text.style.TextAlign.Start else androidx.compose.ui.text.style.TextAlign.End
                     )
@@ -442,113 +441,89 @@ fun FeatureHub(
                 )
             )
             Spacer(Modifier.height(12.dp))
-            if (selectedGroupId != null || query.isNotBlank()) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(
-                        Triple("all", hubText("همه", "All"), Icons.Default.Apps),
-                        Triple("free", hubText("رایگان", "Free"), Icons.Default.CheckCircle),
-                        Triple("paid", hubText("پولی", "Paid"), Icons.Default.Lock)
-                    ).forEach { (category, label, icon) ->
-                        val selected = selectedCategory == category
-                        Surface(
-                            onClick = { selectedCategory = category; selectedEntry = null },
-                            modifier = Modifier.weight(1f).height(38.dp),
-                            shape = RoundedCornerShape(12.dp),
-                            color = if (selected) Color(0x553F6687) else Color(0x1AFFFFFF),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) Color(0xFF9BC8E8) else SupraGlass.Edge)
-                        ) {
-                            Row(Modifier.fillMaxSize().padding(horizontal = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                                Icon(icon, null, tint = if (selected) Color(0xFFEAF4FF) else Color(0xFFB9C9D8), modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text(label, color = if (selected) Color.White else Color(0xFFB9C9D8), style = MaterialTheme.typography.labelMedium, maxLines = 1)
-                            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(
+                    Triple("all", hubText("همه ابزارها", "All"), Icons.Default.Apps),
+                    Triple("free", hubText("رایگان", "Free"), Icons.Default.CheckCircle),
+                    Triple("paid", hubText("پولی", "Paid"), Icons.Default.Lock)
+                ).forEach { (category, label, icon) ->
+                    val selected = selectedCategory == category
+                    Surface(
+                        onClick = { selectedCategory = category; selectedEntry = null },
+                        modifier = Modifier.weight(1f).height(40.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (selected) Color(0x553F6687) else Color(0x1AFFFFFF),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) Color(0xFF9BC8E8) else SupraGlass.Edge)
+                    ) {
+                        Row(Modifier.fillMaxSize().padding(horizontal = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                            Icon(icon, null, tint = if (selected) Color(0xFFEAF4FF) else Color(0xFFB9C9D8), modifier = Modifier.size(15.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text(label, color = if (selected) Color.White else Color(0xFFB9C9D8), style = MaterialTheme.typography.labelMedium, maxLines = 1)
                         }
                     }
-                }
-                if (selectedCategory == "paid" && !hasPaidAccess) {
-                    Text(
-                        hubText("این ابزارها برای همه قابل مشاهده‌اند؛ برای استفاده باید حساب بخری یا کیف پولت را شارژ کنی.",
-                            "These tools are visible to everyone. A plan or wallet credit is required to use them."),
-                        color = Color(0xFFFFD18A), style = MaterialTheme.typography.bodySmall
-                    )
                 }
             }
-            Spacer(Modifier.height(8.dp))
-            if (selectedGroupId == null && query.isBlank()) {
-                Text(hubText("دسته‌بندی فضاها", "Explore categories"), color = champagne, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.height(7.dp))
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(2), modifier = Modifier.fillMaxWidth().weight(1f),
-                    contentPadding = PaddingValues(vertical = 7.dp, horizontal = 2.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    items(visibleGroups, key = { it.id }) { group ->
-                        val count = displayEntries.count { groupFor(it) == group.id }
-                        Surface(
-                            onClick = { selectedGroupId = group.id; selectedCategory = "all" },
-                            modifier = Modifier.fillMaxWidth().height(154.dp),
-                            shape = RoundedCornerShape(23.dp),
-                            color = SupraGlass.Glass,
-                            border = androidx.compose.foundation.BorderStroke(1.dp, group.accent.copy(alpha = .52f)),
-                            shadowElevation = 6.dp
-                        ) {
-                            Column(
-                                Modifier.fillMaxSize().background(
-                                    ComposeBrush.linearGradient(listOf(group.accent.copy(alpha = .28f), group.accent.copy(alpha = .09f), Color(0x0CFFFFFF)))
-                                ).padding(14.dp),
-                                verticalArrangement = Arrangement.SpaceBetween,
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Box(Modifier.size(46.dp).background(group.accent.copy(alpha = .22f), CircleShape), contentAlignment = Alignment.Center) {
-                                    Icon(group.icon, null, tint = group.accent, modifier = Modifier.size(25.dp))
-                                }
-                                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Text(group.title, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1, style = MaterialTheme.typography.titleSmall)
-                                    Text(group.subtitle, color = Color(0xFFBAC5D3), maxLines = 2, style = MaterialTheme.typography.labelSmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                                }
-                                Text(if (isEnglish) "$count tools" else "$count ابزار", color = group.accent, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                            }
-                        }
-                    }
-                }
-            } else if (filtered.isEmpty()) {
+            if (selectedCategory == "paid" && !hasPaidAccess) {
+                Text(
+                    hubText("ابزارهای پولی هم در همین صفحه دیده می‌شوند؛ برای استفاده، حساب فعال یا اعتبار کیف پول لازم است.",
+                        "Paid tools remain visible here; an active plan or wallet credit is required to use them."),
+                    color = Color(0xFFFFD18A), style = MaterialTheme.typography.bodySmall
+                )
+            }
+            Spacer(Modifier.height(2.dp))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    when (selectedCategory) {
+                        "paid" -> hubText("ابزارهای پولی", "Paid tools")
+                        "free" -> hubText("ابزارهای رایگان", "Free tools")
+                        else -> hubText("همه ابزارها و فضاهای تو", "All your tools & spaces")
+                    },
+                    color = champagne, fontWeight = FontWeight.SemiBold
+                )
+                Spacer(Modifier.weight(1f))
+                Text(if (isEnglish) "${filtered.size} tools" else "${filtered.size} ابزار", color = Color(0xFF8E98A5), style = MaterialTheme.typography.labelSmall)
+            }
+            if (filtered.isEmpty()) {
                 Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                     Text(hubText("قابلیتی با این نام پیدا نشد.", "No matching feature was found."), color = Color(0xFFAAB2BD))
                 }
             } else {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (query.isNotBlank()) hubText("نتایج جست‌وجو", "Search results") else hubText("ابزارهای این بخش", "Tools in this category"), color = champagne, fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.weight(1f))
-                    Text(if (isEnglish) "${filtered.size} items" else "${filtered.size} مورد", color = Color(0xFF8E98A5), style = MaterialTheme.typography.labelSmall)
-                }
                 LazyVerticalGrid(
-                    columns = GridCells.Fixed(2), modifier = Modifier.fillMaxWidth().weight(1f),
-                    contentPadding = PaddingValues(vertical = 8.dp, horizontal = 2.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)
+                    columns = GridCells.Fixed(3), modifier = Modifier.fillMaxWidth().weight(1f),
+                    contentPadding = PaddingValues(vertical = 7.dp, horizontal = 1.dp),
+                    horizontalArrangement = Arrangement.spacedBy(7.dp), verticalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
-                    items(filtered) { entry ->
+                    items(filtered, key = { it.title }) { entry ->
                         val accent = groups.firstOrNull { it.id == groupFor(entry) }?.accent ?: Color(0xFF65A9F4)
                         Surface(
-                            onClick = { if (isPaid(entry) && !hasPaidAccess) selectedEntry = entry else entry.action() },
-                            modifier = Modifier.fillMaxWidth().height(140.dp),
-                            shape = RoundedCornerShape(22.dp), color = SupraGlass.Glass,
-                            border = androidx.compose.foundation.BorderStroke(1.dp, accent.copy(alpha = .48f)), shadowElevation = 5.dp
+                            onClick = { selectedEntry = entry },
+                            modifier = Modifier.fillMaxWidth().height(116.dp),
+                            shape = RoundedCornerShape(17.dp), color = SupraGlass.Glass,
+                            border = androidx.compose.foundation.BorderStroke(1.dp, accent.copy(alpha = .52f)), shadowElevation = 3.dp
                         ) {
                             Column(
-                                Modifier.fillMaxSize().background(ComposeBrush.linearGradient(listOf(accent.copy(alpha = .24f), Color(0x228CC4FF), Color(0x0C8CC4FF)))).padding(13.dp),
+                                Modifier.fillMaxSize().background(
+                                    ComposeBrush.linearGradient(listOf(accent.copy(alpha = .25f), accent.copy(alpha = .08f), Color(0x0CFFFFFF)))
+                                ).padding(horizontal = 5.dp, vertical = 8.dp),
                                 verticalArrangement = Arrangement.SpaceBetween, horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                Box(Modifier.size(40.dp).background(accent.copy(alpha = .24f), CircleShape), contentAlignment = Alignment.Center) {
-                                    Icon(entry.icon, null, tint = Color.White, modifier = Modifier.size(21.dp))
+                                Box(Modifier.size(34.dp).background(accent.copy(alpha = .22f), CircleShape), contentAlignment = Alignment.Center) {
+                                    Icon(entry.icon, null, tint = accent, modifier = Modifier.size(20.dp))
                                 }
-                                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        Text(entry.title, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1, style = MaterialTheme.typography.titleSmall)
-                                        if (isPaid(entry)) Icon(Icons.Default.Lock, null, tint = Color(0xFFFFD18A), modifier = Modifier.size(13.dp))
+                                Text(
+                                    entry.title, color = Color.White, fontWeight = FontWeight.Bold,
+                                    maxLines = 2, minLines = 1, style = MaterialTheme.typography.labelMedium,
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                                )
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                                    if (isPaid(entry)) {
+                                        Icon(Icons.Default.Lock, null, tint = Color(0xFFFFD18A), modifier = Modifier.size(11.dp))
+                                        Spacer(Modifier.width(3.dp))
+                                        Text(hubText("پولی", "Paid"), color = Color(0xFFFFD18A), style = MaterialTheme.typography.labelSmall)
+                                    } else {
+                                        Text(hubText("توضیحات", "Details"), color = accent, style = MaterialTheme.typography.labelSmall)
                                     }
-                                    Text(entry.subtitle, color = Color(0xFFBAC5D3), maxLines = 2, style = MaterialTheme.typography.labelSmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                                 }
-                                Text(hubText("ورود به بخش", "Open space"), color = accent, style = MaterialTheme.typography.labelSmall)
                             }
                         }
                     }
