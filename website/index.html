@@ -245,6 +245,81 @@ footer{padding:28px 0 34px;border-top:1px solid #ffffff12;color:#8391aa;font-siz
 }
 
 </style>
+
+<style>
+/* EMA refinement: true intersecting 3D orbital planes and quieter typography */
+.visual{
+  perspective:1400px;
+  transform-style:preserve-3d;
+  isolation:auto;
+}
+.visual .orbit{
+  position:absolute;
+  top:50%;
+  left:50%;
+  z-index:auto!important;
+  transform-style:preserve-3d;
+  transform-origin:50% 50%;
+  backface-visibility:visible;
+  will-change:transform;
+  border-width:1.4px;
+  animation:emaTrueOrbit 12s linear infinite!important;
+}
+.visual .orbit.two{
+  animation:emaTrueOrbitTwo 17s linear infinite!important;
+}
+.visual .orbit.three{
+  animation:emaTrueOrbitThree 22s linear infinite!important;
+}
+.visual .orb{
+  position:relative;
+  z-index:auto!important;
+  transform:translateZ(0);
+  transform-style:preserve-3d;
+}
+@keyframes emaTrueOrbit{
+  from{transform:translate(-50%,-50%) rotateX(70deg) rotateY(0deg) rotateZ(0deg)}
+  to{transform:translate(-50%,-50%) rotateX(70deg) rotateY(360deg) rotateZ(360deg)}
+}
+@keyframes emaTrueOrbitTwo{
+  from{transform:translate(-50%,-50%) rotateX(70deg) rotateY(60deg) rotateZ(0deg)}
+  to{transform:translate(-50%,-50%) rotateX(70deg) rotateY(420deg) rotateZ(-360deg)}
+}
+@keyframes emaTrueOrbitThree{
+  from{transform:translate(-50%,-50%) rotateX(70deg) rotateY(-55deg) rotateZ(0deg)}
+  to{transform:translate(-50%,-50%) rotateX(70deg) rotateY(305deg) rotateZ(360deg)}
+}
+/* A slightly smaller, more refined type scale across the landing page */
+h1{font-size:clamp(34px,4.9vw,62px)}
+.hero-tagline{font-size:14px}
+.lead{font-size:15px;line-height:2}
+.section-head h2{font-size:clamp(24px,2.8vw,35px)}
+.section-head p,.demo-intro p{font-size:13px}
+.feature h3{font-size:16px}
+.band h2{font-size:24px}
+.demo-intro h2{font-size:clamp(25px,3vw,36px)}
+.demo-panel h3{font-size:18px}
+.compact-panel h3{font-size:15px}
+.demo-label{font-size:9px;letter-spacing:.15px;padding:5px 9px}
+.demo-muted{font-size:11px}
+.demo-feature-note{font-size:11px}
+@media(max-width:560px){
+  h1{font-size:33px;line-height:1.34}
+  .hero-tagline{font-size:12px}
+  .lead{font-size:12px;line-height:1.95}
+  .section-head h2{font-size:23px}
+  .section-head p,.demo-intro p{font-size:11px}
+  .feature h3{font-size:13px}
+  .band h2{font-size:19px}
+  .demo-intro h2{font-size:22px}
+  .demo-panel h3{font-size:16px}
+  .compact-panel h3{font-size:12px}
+  .demo-label{font-size:8px}
+  .demo-muted{font-size:10px}
+  .demo-feature-note{font-size:9px}
+}
+</style>
+
 </head>
 <body>
 <canvas id="particles"></canvas>
