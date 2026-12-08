@@ -146,7 +146,7 @@ fun AdminBillingScreen(client: BillingClient, accessToken: String, isEnglish: Bo
                                 error = ""
                                 try {
                                     client.savePaymentInstructions(accessToken, paymentInstructions, creditsPerTomanText.toDouble())
-                                    notice = if (isEnglish) "Payment instructions saved and published to the app." else "اطلاعات واریز ذخیره شد و در بخش پرداخت کاربران نمایش داده می‌شود."
+                                    notice = if (isEnglish) "Payment instructions and EMA credit conversion rate saved." else "اطلاعات واریز و نرخ تبدیل کردیت EMA ذخیره شد."
                                 } catch (e: Exception) {
                                     error = e.message ?: "ذخیره اطلاعات واریز ناموفق بود."
                                 } finally { paymentSaving = false }
