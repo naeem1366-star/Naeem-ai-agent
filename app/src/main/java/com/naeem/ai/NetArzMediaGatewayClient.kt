@@ -78,7 +78,7 @@ class NetArzMediaGatewayClient(
                     imageInput = !seedance && caps.optBoolean("image_input", id.contains("veo", true)),
                     videoInput = caps.optBoolean("video_input", seedance),
                     audio = caps.optBoolean("audio", false),
-                    pricePerSecond = item.optJSONObject("pricing")?.optDouble("per_second", 0.0) ?: 0.0,
+                    pricePerSecondCredits = item.optJSONObject("ema_pricing_credits")?.optDouble("per_second", 0.0) ?: 0.0,
                     referenceImages = seedance,
                     referenceVideo = seedance,
                     referenceAudio = seedance,
