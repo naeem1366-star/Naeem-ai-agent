@@ -982,18 +982,34 @@ Deno.serve(async (request: Request) => {
         const catalog = await getMediaCatalog("chat");
         const models = Array.isArray(catalog?.data) ? catalog.data : [];
         const configuredModel = Deno.env.get("NETARZ_VISION_MODEL") || Deno.env.get("CHAT_PRIMARY_VISION_MODEL") || "gpt-4o-mini";
-        const selected = models.find((item: any) => item?.id === configuredModel && item?.capabilities?.vision === true)
-          || models.find((item: any) => item?.capabilities?.vision === true);
+        const modelId = (item: any) => String(item?.id || item?.model || item?.slug || "").trim();
+        const supportsVision = (item: any) => {
+          const capabilities = item?.capabilities || {};
+          const modalities = Array.isArray(item?.input_modalities)
+            ? item.input_modalities.map((value: unknown) => String(value).toLowerCase())
+            : [];
+          return capabilities.vision === true || capabilities.image_input === true ||
+            capabilities.input_image === true || capabilities.image === true || modalities.includes("image");
+        };
+        // Provider catalogs are not fully consistent: some return "model" instead of "id",
+        // and some omit the explicit vision flag for known multimodal models.
+        const selected = models.find((item: any) =>
+          modelId(item) === configuredModel && item?.capabilities?.vision !== false &&
+          item?.capabilities?.image_input !== false && item?.capabilities?.input_image !== false
+        ) || models.find(supportsVision);
         if (!selected) throw new Error("NETARZ_VISION_MODEL_UNAVAILABLE");
-        const model = String(selected.id);
+        const model = modelId(selected);
+        if (!model) throw new Error("NETARZ_VISION_MODEL_UNAVAILABLE");
         const pricing = selected.pricing || {};
-        const inputRate = Number(pricing.input_per_million || pricing.text_input_per_million || 0);
-        const outputRate = Number(pricing.output_per_million || 0);
+        const inputRate = Number(pricing.input_per_million || pricing.text_input_per_million ||
+          pricing.input_usd_per_million || pricing.input_price_per_million_usd || 0);
+        const outputRate = Number(pricing.output_per_million || pricing.output_usd_per_million ||
+          pricing.output_price_per_million_usd || 0);
         if (!(inputRate > 0 || outputRate > 0)) throw new Error("NETARZ_VISION_PRICE_MISSING");
         const estimateUsd = (5000 * inputRate + 700 * outputRate) / 1_000_000;
         const access = await getMediaAccess("product_vision", model, estimateUsd);
         reservationId = access.reservationId;
-        const prompt = "Identify the main commercial product in this photo. Return concise Persian JSON only with keys product_name, brand, model, category, visual_description, search_query, confidence. Do not invent a brand or model; use empty string if uncertain. search_query should be a useful shopping search phrase in Persian and English.";
+        const prompt = "تصویر را با دقت بصری بررسی کن. اگر یک کالای قابل خرید دیده می‌شود، فقط بر اساس شواهد قابل مشاهده نام محصول، برند و مدل را تشخیص بده؛ اگر مطمئن نیستی حدس نزن. اگر تصویر کالا نیست یا شناسایی قابل اتکا نیست، is_product را false قرار بده و در visual_description توضیح بده چه چیزی دیده می‌شود. فقط JSON معتبر و بدون Markdown با کلیدهای is_product (boolean), product_name, brand, model, category, visual_description, search_query, confidence برگردان. search_query باید عبارت مناسب جست‌وجوی خرید در بازار ایران و جهان باشد.";
         const upstream = await mediaProviderFetch("/chat/completions", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -1016,8 +1032,13 @@ Deno.serve(async (request: Request) => {
           return reply({ error: { code: "VISION_PROVIDER_ERROR", message: "تشخیص تصویر با NetArz ناموفق بود (HTTP " + upstream.status + ")." } }, 502);
         }
         const data: any = JSON.parse(raw);
-        const identification = data?.choices?.[0]?.message?.content;
-        if (typeof identification !== "string" || !identification.trim()) throw new Error("VISION_EMPTY_RESULT");
+        const messageContent = data?.choices?.[0]?.message?.content;
+        const identification = typeof messageContent === "string"
+          ? messageContent
+          : Array.isArray(messageContent)
+            ? messageContent.map((part: any) => typeof part?.text === "string" ? part.text : "").join("\\n")
+            : "";
+        if (!identification.trim()) throw new Error("VISION_EMPTY_RESULT");
         const usage = data?.usage || {};
         const inputTokens = Math.max(0, Number(usage.prompt_tokens || 5000));
         const outputTokens = Math.max(0, Number(usage.completion_tokens || 500));
