@@ -33,7 +33,22 @@ class ImageGenerationClient {
         background: String? = null,
         referenceImages: List<String> = emptyList(),
         count: Int = 1
-    ): Bitmap = withContext(Dispatchers.IO) {
+    ): Bitmap = generateViaGatewayBatch(
+        gatewayUrl, accessToken, model, prompt, size, quality, outputFormat, background, referenceImages, count
+    ).firstOrNull() ?: throw IllegalStateException("سرویس تصویر خروجی قابل‌نمایش برنگرداند.")
+
+    suspend fun generateViaGatewayBatch(
+        gatewayUrl: String,
+        accessToken: String,
+        model: String,
+        prompt: String,
+        size: String = "1024x1024",
+        quality: String = "medium",
+        outputFormat: String = "png",
+        background: String? = null,
+        referenceImages: List<String> = emptyList(),
+        count: Int = 1
+    ): List<Bitmap> = withContext(Dispatchers.IO) {
         val root = gatewayUrl.trim().trimEnd('/')
         require(root.startsWith("https://", ignoreCase = true)) { "نشانی درگاه امن ساخت تصویر تنظیم نشده است." }
         require(accessToken.isNotBlank()) { "برای ساخت تصویر وارد حساب شو." }
@@ -73,24 +88,29 @@ class ImageGenerationClient {
             val responseJson = runCatching { JSONObject(raw) }.getOrElse {
                 throw IllegalStateException("پاسخ سرویس تصویر JSON معتبر نیست.")
             }
-            val imageItem = findImageObject(responseJson)
-                ?: throw IllegalStateException("پاسخ سرویس تصویر داده یا لینک تصویر ندارد.")
-            val encodedValue = firstString(imageItem, "b64_json", "image_base64", "base64", "image")
-            val encodedImage = encodedValue?.let { value ->
-                if (value.startsWith("data:image/", true)) value.substringAfter("base64,", "")
-                else value
-            }?.takeIf { it.isNotBlank() }
-            val imageUrl = firstString(imageItem, "url", "image_url", "imageUrl")
-                ?.replace("\\/", "/")?.trim()
-                ?.takeIf { it.startsWith("https://", true) || it.startsWith("http://", true) }
-            val bytes = when {
-                !encodedImage.isNullOrBlank() -> decodeBase64(encodedImage)
-                    ?: throw IllegalStateException("داده تصویر برگشتی قابل رمزگشایی نیست.")
-                !imageUrl.isNullOrBlank() -> downloadImage(imageUrl)
-                else -> throw IllegalStateException("پاسخ سرویس تصویر فاقد تصویر قابل استفاده است.")
+            val data = responseJson.optJSONArray("data")
+            val items = if (data != null) {
+                (0 until data.length()).mapNotNull { data.optJSONObject(it) }
+            } else listOfNotNull(findImageObject(responseJson))
+            if (items.isEmpty()) throw IllegalStateException("پاسخ سرویس تصویر داده یا لینک تصویر ندارد.")
+            items.map { imageItem ->
+                val encodedValue = firstString(imageItem, "b64_json", "image_base64", "base64", "image")
+                val encodedImage = encodedValue?.let { value ->
+                    if (value.startsWith("data:image/", true)) value.substringAfter("base64,", "")
+                    else value
+                }?.takeIf { it.isNotBlank() }
+                val imageUrl = firstString(imageItem, "url", "image_url", "imageUrl")
+                    ?.replace("\\/", "/")?.trim()
+                    ?.takeIf { it.startsWith("https://", true) || it.startsWith("http://", true) }
+                val bytes = when {
+                    !encodedImage.isNullOrBlank() -> decodeBase64(encodedImage)
+                        ?: throw IllegalStateException("داده یکی از تصویرهای برگشتی قابل رمزگشایی نیست.")
+                    !imageUrl.isNullOrBlank() -> downloadImage(imageUrl)
+                    else -> throw IllegalStateException("یکی از خروجی‌های سرویس تصویر قابل استفاده نیست.")
+                }
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                    ?: throw IllegalStateException("یکی از تصویرهای برگشتی قابل نمایش نیست.")
             }
-            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-                ?: throw IllegalStateException("تصویر برگشتی NetArz قابل نمایش نیست.")
         }
     }
 
