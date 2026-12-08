@@ -328,7 +328,7 @@ fun AdminBillingScreen(client: BillingClient, accessToken: String, isEnglish: Bo
                                 if (!account.isNull("gisoo_usage_30d_usd")) Text((if (isEnglish) "Gisoo last 30 days: $" else "مصرف گیسو در ۳۰ روز اخیر: $") + account.optString("gisoo_usage_30d_usd"), color = muted, style = MaterialTheme.typography.bodySmall)
                                 Text((if (isEnglish) "Project: " else "پروژه: ") + account.optString("project_name").ifBlank { "—" }, color = muted, style = MaterialTheme.typography.bodySmall)
                             }
-                            else if (provider in setOf("NetArz", "Gisoo")) {
+                            else if (provider in setOf("NetArz", "Gisoo") && status == "configured_balance_unavailable") {
                                 Text(
                                     if (isEnglish) "The provider key responded, but no balance value was returned. Check the live API response and key permissions."
                                     else "کلید سرویس پاسخ داده، اما مقدار موجودی از API دریافت نشده است. پاسخ زنده سرویس و دسترسی کلید باید بررسی شود.",
