@@ -48,7 +48,7 @@ Existing web views detected in `website/app.html`: Home, Chat, Finance, Health, 
 | Life | Naeem Trail | Route planning, waypoints, GPS/browser geolocation, map/offline limitations | Missing |
 | Life | Daily Journal | Chronological events and entries, add/edit/delete, history | Missing |
 | Life | Smart Memory | User-approved notes, review/edit/delete, use in future chats | Partial |
-| Life | EMA Social | Consent-based profile, interests/skills/goals, discovery/matching, connections | Missing |
+| Life | EMA Social | Consent-based profile, interests/skills/goals, discovery/matching, incoming/outgoing connection requests and decisions | Implemented web screen + authenticated `ema-social` Edge Function; end-to-end account test still pending |
 | Life | Weekly & Monthly Wrapped | Data-backed weekly/monthly reports from finance, fitness and journal | Missing |
 
 ## Additional Android-wide screens and flows
@@ -106,14 +106,14 @@ Existing web views detected in `website/app.html`: Home, Chat, Finance, Health, 
 ### Verified
 
 - JavaScript syntax checked for both module bundles and the inline web application script.
-- Supabase Edge Function `smooth-service` deployed successfully through version 114.
-- The latest website deployment before the music/reminder updates completed successfully; a newer deployment is queued after those updates.
+- Supabase Edge Function `smooth-service` deployed successfully through version 115; support/profile/workspace routes use the authenticated account identity.\n- EMA Social has a dedicated responsive web screen (`ema-social.js` / `ema-social.css`) connected to the active `ema-social` Edge Function: profile editing, separate consent controls, public discoverability gates, discovery/matches, and incoming/outgoing connection requests. The server requires all consents and public visibility before a profile can be discovered.\n- The account services use dedicated `ema-account.js` screens and the same authenticated server routes for wallet, payment receipts, support, agent intake, profile and conversation listing.
+- Latest website deployment for the module updates completed successfully: workflow run `48180217502` (commit `40a55e4e052a141cea482e7bdd36f37166fae61c`).
 - The website's account/workspace and module assets are committed to the default branch.
 
 ### Explicitly not marked complete
 
 - Image/video/music generation and paid AI routes remain blocked because the production billing switch is disabled and there are no active model price rows. The API now returns an explicit configuration message and does not debit a wallet.
-- Live two-way voice, voice conversion, social discovery/matching, PC remote control, background notifications after the browser is closed, native GPS background tracking/offline maps, and multi-clip MP4 export still require their native/server integrations.
+- Live two-way voice, voice conversion, PC remote control, background notifications after the browser is closed, native GPS background tracking/offline maps, and multi-clip MP4 export still require their native/server integrations. Social discovery/matching is implemented in the web flow but still needs authenticated end-to-end QA with real consenting accounts.
 - News and market modules currently provide AI-assisted analysis of supplied information; they do not claim a live verified news feed or market-price feed.
 - Product image identification works through the secure vision route; automatic multi-store price comparison still requires a product-search provider.
 - The agent currently persists tasks in its queue; queued tasks are not represented as executed or completed.
