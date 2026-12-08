@@ -77,6 +77,12 @@ internal class GisooCatalogClient(private val gatewayUrl: String, private val to
                             val id = item.optString("id").takeIf { it.isNotBlank() } ?: return@mapNotNull null
                             val pricing = item.optJSONObject("ema_pricing_credits") ?: JSONObject()
                             val caps = item.optJSONObject("capabilities") ?: JSONObject()
+                            fun maxPrice(value: Any?): Double = when (value) {
+                                is Number -> value.toDouble().coerceAtLeast(0.0)
+                                is JSONObject -> value.keys().asSequence().map { key -> maxPrice(value.opt(key)) }.maxOrNull() ?: 0.0
+                                is JSONArray -> (0 until value.length()).map { index -> maxPrice(value.opt(index)) }.maxOrNull() ?: 0.0
+                                else -> 0.0
+                            }
                             val priceRates = pricing.keys().asSequence().associateWith { key -> pricing.optDouble(key, 0.0) }
                             val priceText = pricing.keys().asSequence().take(3).map { key -> "$key: ${pricing.optString(key)} کردیت" }.joinToString(" · ")
                             val capText = caps.keys().asSequence().filter { key -> caps.opt(key) !is JSONObject }.take(6)
