@@ -62,7 +62,7 @@ class BillingClient(private val gatewayUrl:String) {
     suspend fun load(token:String):BillingSnapshot {
         val catalogJson=call("/v1/billing/catalog",token)
         val ordersJson=call("/v1/billing/orders",token)
-        val ledgerJson=call("/v1/billing/ledger",token)
+        val ledgerJson=runCatching { call("/v1/billing/ledger",token) }.getOrElse { JSONObject() }
         val plansJson=catalogJson.optJSONArray("plans") ?: JSONArray()
         val plans=(0 until plansJson.length()).mapNotNull { i -> plansJson.optJSONObject(i)?.let { p ->
             BillingPlan(p.optString("id"),p.optString("name"),p.optInt("duration_days"),p.optLong("price_toman"),p.optInt("ai_credit_percent",50))
