@@ -398,6 +398,7 @@ h1{font-size:clamp(34px,4.9vw,62px)}
 </head>
 <body>
 <canvas id="particles"></canvas>
+<canvas id="code-rain" aria-hidden="true"></canvas>
 <div class="wrap">
 <header><nav class="nav"><a href="#how-it-works">قابلیت‌ها</a><button onclick="showAbout()">ایما چیست؟</button></nav></header>
 <main>
@@ -540,6 +541,42 @@ h1{font-size:clamp(34px,4.9vw,62px)}
 <script>
 document.querySelectorAll('.feature').forEach(card=>card.addEventListener('click',()=>{document.getElementById('detailIcon').textContent=card.dataset.icon;document.getElementById('detailTitle').textContent=card.dataset.title;document.getElementById('detailText').textContent=card.dataset.desc;document.getElementById('detailVeil').classList.add('open')}));
 function closeDetail(){document.getElementById('detailVeil').classList.remove('open')}function showAbout(){document.getElementById('aboutVeil').classList.add('open')}function hideAbout(){document.getElementById('aboutVeil').classList.remove('open')}
+/* Living Code Universe: ambient code layer, deliberately low-contrast */
+const codeCanvas=document.getElementById('code-rain'),codeCtx=codeCanvas.getContext('2d');
+let codeW=0,codeH=0,codeDrops=[],codeFont=14,codeStep=20,codeFrame=0;
+const codeGlyphs='01アイウエオカキクケコサシスセソタチツテトナニヌネノ<>[]{}()/\\\\=+-_*#$%';
+const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function resizeCodeRain(){
+  const ratio=Math.min(devicePixelRatio||1,1.5);
+  codeW=innerWidth;codeH=innerHeight;
+  codeCanvas.width=codeW*ratio;codeCanvas.height=codeH*ratio;
+  codeCanvas.style.width=codeW+'px';codeCanvas.style.height=codeH+'px';
+  codeCtx.setTransform(ratio,0,0,ratio,0,0);
+  codeStep=codeW<600?27:21;codeFont=codeW<600?11:13;
+  codeDrops=Array.from({length:Math.ceil(codeW/codeStep)},()=>({y:Math.random()*codeH, speed:.35+Math.random()*.75, tick:Math.random()*8}));
+}
+function drawCodeRain(){
+  if(document.hidden)return;
+  codeCtx.clearRect(0,0,codeW,codeH);
+  codeCtx.font=codeFont+'px ui-monospace, SFMono-Regular, Consolas, monospace';
+  codeCtx.textBaseline='top';
+  for(let i=0;i<codeDrops.length;i++){
+    const d=codeDrops[i],x=i*codeStep;
+    d.tick++;
+    const glyph=codeGlyphs[Math.floor(Math.random()*codeGlyphs.length)];
+    const alpha=(.12+Math.random()*.22)*(codeW<600?.65:1);
+    codeCtx.fillStyle='rgba(69,255,133,'+alpha+')';
+    codeCtx.fillText(glyph,x,d.y);
+    if(d.tick%5===0)codeCtx.fillStyle='rgba(173,255,193,'+(alpha*.75)+')';
+    d.y+=d.speed*(codeW<600?1.05:1.35);
+    if(d.y>codeH+30){d.y=-Math.random()*codeH*.35;d.speed=.35+Math.random()*.75;}
+  }
+  codeFrame=requestAnimationFrame(drawCodeRain);
+}
+addEventListener('resize',resizeCodeRain);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!reduceMotion)drawCodeRain()});
+resizeCodeRain();
+if(!reduceMotion)drawCodeRain();
 const canvas=document.getElementById('particles'),ctx=canvas.getContext('2d');let pts=[],w=0,h=0,raf=0;
 function resize(){const d=Math.min(devicePixelRatio||1,2);w=innerWidth;h=innerHeight;canvas.width=w*d;canvas.height=h*d;canvas.style.width=w+'px';canvas.style.height=h+'px';ctx.setTransform(d,0,0,d,0,0);pts=Array.from({length:Math.min(75,Math.floor(w/17))},()=>({x:Math.random()*w,y:Math.random()*h,r:Math.random()*1.5+.3,v:Math.random()*.22+.05,a:Math.random()*.35+.08}))}
 function draw(){ctx.clearRect(0,0,w,h);for(const p of pts){p.y-=p.v;if(p.y<0)p.y=h;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fillStyle='rgba(177,223,255,'+p.a+')';ctx.fill()}raf=requestAnimationFrame(draw)}
@@ -584,6 +621,34 @@ addEventListener('resize',resize);resize();draw();if('serviceWorker'in navigator
   50%{transform:translate(-50%,-50%) rotateX(76deg) rotateY(132deg) rotateZ(180deg)}
   75%{transform:translate(-50%,-50%) rotateX(76deg) rotateY(222deg) rotateZ(270deg)}
   100%{transform:translate(-50%,-50%) rotateX(76deg) rotateY(312deg) rotateZ(360deg)}
+}
+
+/* Living Code Universe — atmosphere stays behind content */
+#code-rain{
+  position:fixed;inset:0;z-index:-1;pointer-events:none;
+  opacity:.22;mix-blend-mode:screen;
+  mask-image:linear-gradient(to bottom,transparent 0%,#000 9%,#000 88%,transparent 100%);
+}
+#particles{opacity:.34}
+.demo-panel,.analytics-card,.band,.detail{
+  background-color:rgba(8,15,28,.88);
+  backdrop-filter:blur(16px);
+  -webkit-backdrop-filter:blur(16px);
+}
+.demo-panel{border-color:rgba(123,255,166,.14)}
+.analytics-card{border-color:rgba(123,255,166,.16)}
+.demo-muted,.analytics-card p,.section-head p,.lead{ text-shadow:0 1px 10px rgba(0,0,0,.45)}
+@media(max-width:600px){
+  #code-rain{opacity:.13}
+  #particles{opacity:.2}
+  .demo-panel,.analytics-card,.band,.detail{
+    background-color:rgba(7,13,25,.94);
+    backdrop-filter:blur(18px);
+    -webkit-backdrop-filter:blur(18px);
+  }
+}
+@media(prefers-reduced-motion:reduce){
+  #code-rain{display:none}
 }
 </style>
 </body></html>
