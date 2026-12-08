@@ -245,7 +245,7 @@ fun ImageStudioDashboard(
     val estimate = when {
         perImage > 0 -> perImage * 1
         perRequest > 0 -> perRequest
-        outputRate > 0 -> outputRate * 1200.0 / 1_000_000.0
+        outputRate > 0 -> outputRate * 8000.0 / 1_000_000.0
         else -> 0.0
     }
     val estimatedCredits = kotlin.math.ceil(estimate).toLong().coerceAtLeast(if (estimate > 0) 1L else 0L)
