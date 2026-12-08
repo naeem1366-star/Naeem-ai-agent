@@ -247,11 +247,6 @@ fun ProductLensDashboard(onClose: () -> Unit, gatewayUrl: String, accessToken: S
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(if (paidAnalysisEnabled) "تحلیل پیشرفته · با کسر کردیت" else "تحلیل تصویر · رایگان ایما", color = if (paidAnalysisEnabled) Color(0xFFFFD28A) else Color(0xFF9BE7C4), fontWeight = FontWeight.SemiBold)
-                        Text(if (paidAnalysisEnabled) "هزینه قبل از اجرا نمایش داده می‌شود." else "با محدودیت؛ بدون برداشت از کیف پول", color = Color(0xFF9EACBD), style = MaterialTheme.typography.labelSmall)
-                    }
                     Switch(checked = paidAnalysisEnabled, onCheckedChange = { paidAnalysisEnabled = it }, enabled = !loading)
                 }
                     Button(onClick = { showCamera = true }, modifier = Modifier.weight(1f), enabled = !loading) {
@@ -264,6 +259,11 @@ fun ProductLensDashboard(onClose: () -> Unit, gatewayUrl: String, accessToken: S
                         Icon(Icons.Default.PhotoLibrary, null); Spacer(Modifier.width(5.dp)); Text("گالری")
                     }
                 }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(if (paidAnalysisEnabled) "تحلیل پیشرفته · با کسر کردیت" else "تحلیل تصویر · رایگان ایما", color = if (paidAnalysisEnabled) Color(0xFFFFD28A) else Color(0xFF9BE7C4), fontWeight = FontWeight.SemiBold)
+                        Text(if (paidAnalysisEnabled) "هزینه قبل از اجرا نمایش داده می‌شود." else "با محدودیت؛ بدون برداشت از کیف پول", color = Color(0xFF9EACBD), style = MaterialTheme.typography.labelSmall)
+                    }
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
