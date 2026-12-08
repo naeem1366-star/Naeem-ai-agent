@@ -20,12 +20,14 @@ import androidx.compose.ui.unit.sp
 private data class EmaPlusTool(val id:String,val fa:String,val en:String,val hintFa:String,val hintEn:String,val paid:Boolean=false)
 
 private fun domainColor(id:String):Color = when(id) {
+    "leisure" -> Color(0xFFFFB86B)
     "smart" -> Color(0xFFB69CFF)
     "create" -> Color(0xFFFF9DAD)
     "voice" -> Color(0xFF75C9FF)
     else -> Color(0xFF65D99A)
 }
 private fun domainIcon(id:String) = when(id) {
+    "leisure" -> Icons.Default.SportsEsports
     "smart" -> Icons.Default.Psychology
     "create" -> Icons.Default.Palette
     "voice" -> Icons.Default.GraphicEq
@@ -77,6 +79,12 @@ private data class EmaPlusDomain(val id:String,val fa:String,val en:String,val h
 fun EmaPlusUnifiedHub(isEnglish:Boolean,onClose:()->Unit,onWallet:()->Unit,accessToken:String,gatewayUrl:String,onOpenTool:(String)->Unit) {
     val domains = remember {
         listOf(
+            EmaPlusDomain("leisure","اوقات فراغت","Leisure","موسیقی، فیلم، پادکست و بازی؛ برای وقت آزاد و سرگرمی","Music, movies, podcasts and games for your free time", listOf(
+                EmaPlusTool("music","گوش دادن به موسیقی","Listen to music","کشف آهنگ و هنرمند، جست‌وجو و پیش‌نمایش موسیقی","Discover songs and artists, search and preview tracks"),
+                EmaPlusTool("cinema","فیلم و سینما","Movies & cinema","مرور فیلم و سریال و پخش عنوان‌های رایگان و قانونی","Browse movies and series and stream free legal titles"),
+                EmaPlusTool("podcast","پادکست","Podcasts","کشف پادکست رایگان، افزودن RSS و پخش قسمت‌ها","Discover podcasts, add RSS feeds and play episodes"),
+                EmaPlusTool("games","بازی‌ها و سرگرمی","Games & entertainment","پانتومیم و سرگرمی تعاملی؛ بازی‌های داستانی بیشتر در حال توسعه","Charades and interactive fun; more story games in development")
+            )),
             EmaPlusDomain("smart","هوشمندی و ابزارهای فکری","Smart tools & intelligence","تحلیل، برنامه‌ریزی، شناخت و تصمیم‌سازی","Analysis, planning and decisions", listOf(
                 EmaPlusTool("thinkroom","اتاق فکر","Think room","ایده‌پردازی، نقد چندجانبه و تبدیل ایده به پروژه","Brainstorming, critique and project planning",true),
                 EmaPlusTool("appbuilder","ساخت اپلیکیشن","App builder","طراحی و ساخت اپلیکیشن با ابزارهای هوشمند","Design and build apps with AI tools"),
@@ -99,10 +107,7 @@ fun EmaPlusUnifiedHub(isEnglish:Boolean,onClose:()->Unit,onWallet:()->Unit,acces
                 EmaPlusTool("freevideo","ساخت ویدیو رایگان مبتدی","Free beginner video","ساخت ویدئوی ساده از متن یا تصویر با سهمیه محدود","Create simple videos from text or images"),
                 EmaPlusTool("video","استودیو ایما؛ تدوین ویدئو","EMA video editor","وارد کردن چند کلیپ، پیش‌نمایش، جابه‌جایی و خروجی MP4","Import, preview, reorder and export MP4"),
                 EmaPlusTool("musiccreation","ساخت موسیقی با هوش مصنوعی","AI music creation","ساخت قطعه موسیقی و جلوه‌های صوتی با مدل‌های هوشمند","Create music and sound effects",true),
-                EmaPlusTool("music","موسیقی","Music","کشف آهنگ و هنرمند، جست‌وجو و پیش‌نمایش موسیقی","Discover songs and artists"),
-                EmaPlusTool("cinema","سینما","Cinema","مرور فیلم و سریال و پخش درون‌برنامه‌ای عنوان‌های رایگان و قانونی","Browse and stream free legal movies and series"),
-                EmaPlusTool("album","آلبوم تصاویر من","My image album","نگهداری و مدیریت تصاویر و آثار ساخته‌شده","Store and manage generated images"),
-                EmaPlusTool("podcast","پادکست","Podcasts","کشف پادکست رایگان، افزودن RSS و پخش قسمت‌ها","Discover podcasts, add RSS and play episodes")
+                EmaPlusTool("album","آلبوم تصاویر من","My image album","نگهداری و مدیریت تصاویر و آثار ساخته‌شده","Store and manage generated images")
             )),
             EmaPlusDomain("voice","گفت‌وگو و ابزارهای صدا","Conversation & voice","چت، مکالمه زنده و پردازش گفتار","Chat, live conversation and speech", listOf(
                 EmaPlusTool("chat","گفت‌وگوی متنی","Text chat","گفت‌وگو با مدل‌های متصل به EMA","Chat with EMA models"),
@@ -121,7 +126,6 @@ fun EmaPlusUnifiedHub(isEnglish:Boolean,onClose:()->Unit,onWallet:()->Unit,acces
                 EmaPlusTool("memory","حافظه هوشمند","Smart memory","ثبت نکته‌های مهم با تأیید کاربر و استفاده در گفت‌وگوهای بعدی","Save approved notes for future conversations"),
                 EmaPlusTool("emasocial","شبکه اجتماعی EMA","EMA social network","شناخت علایق و مهارت‌ها و پیشنهاد ارتباط و همکاری با رضایت کاربران","Match people for connection and collaboration"),
                 EmaPlusTool("wrapped","روایت هفته و ماه","Weekly & monthly recap","گزارش هفتگی و ماهانه از داده‌های مالی، ورزشی و روزنگار","Weekly and monthly summaries from saved data"),
-                EmaPlusTool("games","بازی‌ها و سرگرمی","Games & entertainment","پانتومیم و سرگرمی تعاملی؛ بازی‌های داستانی بیشتر در حال توسعه","Charades and interactive fun; more games in progress"),
             ))
         )
     }
