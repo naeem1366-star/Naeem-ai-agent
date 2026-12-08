@@ -274,6 +274,9 @@ fun ImageStudioDashboard(
             Column(Modifier.weight(1f)) {
                 Text("استودیوی تصویر EMA", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
                 Text(model?.name ?: "انتخاب مدل از فهرست زنده گیسو", color = SupraGlass.Muted, style = MaterialTheme.typography.bodySmall)
+                model?.description?.takeIf { it.isNotBlank() }?.let {
+                    Text(it, color = SupraGlass.Muted, maxLines = 2, style = MaterialTheme.typography.labelSmall)
+                }
             }
             IconButton(onClick = { loadModels() }, enabled = !loading && !generating) { Icon(Icons.Default.Refresh, "به‌روزرسانی", tint = SupraGlass.Silver) }
         }
