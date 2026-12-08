@@ -84,8 +84,8 @@ internal class GisooCatalogClient(private val gatewayUrl: String, private val to
                                 is JSONArray -> (0 until value.length()).map { index -> maxPrice(value.opt(index)) }.maxOrNull() ?: 0.0
                                 else -> 0.0
                             }
-                            val priceRates = pricing.keys().asSequence().associateWith { key -> pricing.optDouble(key, 0.0) }
-                            val priceText = pricing.keys().asSequence().take(3).map { key -> "$key: ${pricing.optString(key)} کردیت" }.joinToString(" · ")
+                            val priceRates = pricing.keys().asSequence().associateWith { key -> maxPrice(pricing.opt(key)) }
+                            val priceText = priceRates.entries.take(3).joinToString(" · ") { (key, value) -> "$key: ${String.format(java.util.Locale.US, "%.0f", value)} کردیت" }
                             val capText = caps.keys().asSequence().filter { key -> caps.opt(key) !is JSONObject }.take(6)
                                 .map { key -> "$key: ${caps.optString(key)}" }.joinToString(" · ")
                             GisooCatalogModel(id, item.optString("name").ifBlank { id.substringAfterLast('/') },
