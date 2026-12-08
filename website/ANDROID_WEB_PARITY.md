@@ -88,3 +88,39 @@ Existing web views detected in `website/app.html`: Home, Chat, Finance, Health, 
 - Do not delete or replace working web behavior without a regression test.
 - Do not mark unavailable backend integrations as complete with a visual mock.
 - Keep this register updated as each screen and acceptance gate is implemented and verified.
+
+## Implementation progress — 2026-12-09
+
+### Implemented in the web workspace
+
+- Added a searchable/category-based feature hub with 38 Android hub tools plus 9 account/system spaces.
+- Added responsive dedicated workspace layouts for the Android tools that did not previously have web routes. The workspace includes module-specific forms, validation, result panels, saved-record lists and deletion controls.
+- Added cloud workspace persistence through authenticated `ema_profiles.preferences.web_workspace`; if cloud sync fails, the page reports that and keeps a local browser backup rather than claiming cloud sync succeeded.
+- Added music discovery using the public iTunes Search API with preview playback and saved tracks.
+- Added browser speech recognition and speech synthesis where supported, product-image identification through the secure vision route, local video previews, geolocation capture, and browser notifications for tasks/medication while the site remains open.
+- Added account services: wallet catalog/orders/receipt submission, support ticket creation and replies, profile editing, administrator payment review (server-authorized), agent task intake, and conversation listing.
+- Added secure server routes for account profile, explicit memory items, learning events, workspace data, support tickets/messages, web search, AI provider/capability status, and explicit unavailable states for paid media routes.
+- Fixed Android/web-compatible profile field names so Android's camelCase profile payload and the website's snake_case payload are both accepted.
+- Updated the service-worker cache version and precached the module assets to prevent stale web code.
+
+### Verified
+
+- JavaScript syntax checked for both module bundles and the inline web application script.
+- Supabase Edge Function `smooth-service` deployed successfully through version 114.
+- The latest website deployment before the music/reminder updates completed successfully; a newer deployment is queued after those updates.
+- The website's account/workspace and module assets are committed to the default branch.
+
+### Explicitly not marked complete
+
+- Image/video/music generation and paid AI routes remain blocked because the production billing switch is disabled and there are no active model price rows. The API now returns an explicit configuration message and does not debit a wallet.
+- Live two-way voice, voice conversion, social discovery/matching, PC remote control, background notifications after the browser is closed, native GPS background tracking/offline maps, and multi-clip MP4 export still require their native/server integrations.
+- News and market modules currently provide AI-assisted analysis of supplied information; they do not claim a live verified news feed or market-price feed.
+- Product image identification works through the secure vision route; automatic multi-store price comparison still requires a product-search provider.
+- The agent currently persists tasks in its queue; queued tasks are not represented as executed or completed.
+
+### Next implementation sequence
+
+1. Finish browser parity for conversation history, profile/preferences, and the remaining account screens.
+2. Port the detailed media workflows once secure model catalog, price estimation, wallet reservation and provider execution are configured.
+3. Add real integrations for social discovery, Desktop Bridge, market/news feeds, maps and offline/background capabilities.
+4. Run end-to-end account-based tests for every module, including a second browser/device, session expiry, permissions, failed network, and data recovery.
