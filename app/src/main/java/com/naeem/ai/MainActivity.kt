@@ -772,7 +772,7 @@ fun NaeemApp(
     var selectedChatProvider by remember {
         val prefs = context.getSharedPreferences("ema_provider_preferences", Context.MODE_PRIVATE)
         val savedProvider = prefs.getString("chat_provider", null)
-        val initialProvider = if (savedProvider.isNullOrBlank() || savedProvider == "auto") "gisoo" else savedProvider
+        val initialProvider = if (savedProvider.isNullOrBlank() || savedProvider == "gisoo" || savedProvider == "auto") "auto" else savedProvider
         prefs.edit().putString("chat_provider", initialProvider)
             .putBoolean("chat_provider_auto_default_v1", true).apply()
         mutableStateOf(initialProvider)
@@ -1830,7 +1830,7 @@ fun NaeemApp(
                                     Icon(Icons.Default.Psychology, null, tint = Color(0xFF8DE6C3), modifier = Modifier.size(17.dp))
                                     Spacer(Modifier.width(7.dp))
                                     Text(
-                                        if (selectedChatProvider == "gisoo") "EMA · ${model.substringAfterLast('/')}" else "EMA · مدل اصلی",
+                                        if (selectedChatProvider == "auto") "پلن: رایگان ایما" else "پلن: مدل انتخابی",
                                         color = Color.White, style = MaterialTheme.typography.labelLarge, maxLines = 1
                                     )
                                     Spacer(Modifier.width(5.dp))
@@ -1908,11 +1908,11 @@ fun NaeemApp(
                                                 item {
                                                     Surface(
                                                         onClick = {
-                                                            selectedChatProvider = "gisoo"
-                                                            context.getSharedPreferences("ema_provider_preferences", Context.MODE_PRIVATE).edit().putString("chat_provider", "gisoo").apply()
+                                                            selectedChatProvider = "auto"
+                                                            context.getSharedPreferences("ema_provider_preferences", Context.MODE_PRIVATE).edit().putString("chat_provider", "auto").apply()
                                                             model = store.model()
                                                             showEmaChatModelPicker = false
-                                                            providerTestStatus = "مدل اصلی EMA فعال شد."
+                                                            providerTestStatus = "پلن رایگان ایما فعال شد؛ استفاده از سهمیه رایگان سرویس‌های در دسترس."
                                                         },
                                                         color = Color(0xFF203B42), shape = RoundedCornerShape(10.dp),
                                                         border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x668DE6C3))
@@ -1921,10 +1921,10 @@ fun NaeemApp(
                                                             Icon(Icons.Default.AutoAwesome, null, tint = Color(0xFF8DE6C3))
                                                             Spacer(Modifier.width(9.dp))
                                                             Column(Modifier.weight(1f)) {
-                                                                Text("EMA · مدل اصلی", color = Color.White, fontWeight = FontWeight.SemiBold)
-                                                                Text("انتخاب پیش‌فرض ایما", color = Muted, style = MaterialTheme.typography.labelSmall)
+                                                                Text("رایگان ایما", color = Color.White, fontWeight = FontWeight.SemiBold)
+                                                                Text("با محدودیت · بدون کسر اعتبار از کیف پول", color = Muted, style = MaterialTheme.typography.labelSmall)
                                                             }
-                                                            if (selectedChatProvider == "gisoo") Icon(Icons.Default.CheckCircle, null, tint = Color(0xFF8DE6C3))
+                                                            if (selectedChatProvider == "auto") Icon(Icons.Default.CheckCircle, null, tint = Color(0xFF8DE6C3))
                                                         }
                                                     }
                                                 }
