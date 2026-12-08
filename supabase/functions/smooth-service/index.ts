@@ -2581,6 +2581,11 @@ Deno.serve(async (request: Request) => {
             payload.reference_audio = referenceAudio;
           }
           const negativePrompt = typeof body?.negative_prompt === "string" ? body.negative_prompt.trim().slice(0, 2000) : "";
+          const supportsNegativePrompt = caps.negative_prompt === true || caps.supports_negative_prompt === true ||
+            gisooModel.toLowerCase().includes("veo");
+          if (negativePrompt && !supportsNegativePrompt) {
+            return await rejectVideoInput("VIDEO_NEGATIVE_PROMPT_UNSUPPORTED", "این مدل پرامپت منفی را پشتیبانی نمی‌کند.", 400);
+          }
           if (negativePrompt) payload.negative_prompt = negativePrompt;
           if (new TextEncoder().encode(JSON.stringify(payload)).length > 4_000_000) {
             if (access.reservationId) await serviceFetch("rpc/ema_release_credits", {
