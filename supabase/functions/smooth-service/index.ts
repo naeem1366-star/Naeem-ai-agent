@@ -985,6 +985,40 @@ Deno.serve(async (request: Request) => {
     // Real Price product vision: Groq is tried first. Gisoo is a paid fallback
     // and is called only when the client explicitly sets allow_paid_fallback=true.
     // NetArz remains a separate provider route and is never silently substituted here.
+    if (request.method === "POST" && route === "/v1/vision/product/estimate") {
+      const catalog = await fetchGisooCatalog("chat");
+      const models = Array.isArray(catalog?.data) ? catalog.data : [];
+      const vision = (item: any) => item?.capabilities?.vision === true || item?.capabilities?.image_input === true || item?.capabilities?.input_image === true || item?.capabilities?.image === true;
+      const ratesFor = (item: any) => {
+        const p = item?.pricing || {};
+        const value = (v: any) => typeof v === "number" ? v : typeof v === "string" ? Number(v) || 0 : v && typeof v === "object" ? Number(v.per_million || v.usd_per_million || v.price || 0) : 0;
+        return { input: value(p.input_per_million || p.text_input_per_million || p.input_usd_per_million || p.input),
+          output: value(p.output_per_million || p.output_usd_per_million || p.output) };
+      };
+      const configured = Deno.env.get("GISOO_PRODUCT_VISION_MODEL") || "gpt-4.1-mini";
+      const selected = models.find((item: any) => String(item?.id || "") === configured && vision(item)) ||
+        models.find((item: any) => vision(item) && (ratesFor(item).input > 0 || ratesFor(item).output > 0));
+      if (!selected) return reply({ error: { code: "GISOO_VISION_MODEL_UNAVAILABLE", message: "مدل بینایی قابل استفاده پیدا نشد." } }, 503);
+      const rates = ratesFor(selected);
+      const estimateUsd = (3000 * rates.input + 700 * rates.output) / 1_000_000;
+      if (!(estimateUsd > 0)) return reply({ error: { code: "GISOO_VISION_PRICE_MISSING", message: "تعرفه مدل تحلیل تصویر دریافت نشد." } }, 503);
+      const [billingRows, walletRows, liveRate] = await Promise.all([
+        serviceFetch("ema_billing_settings?select=ai_billing_enabled,usd_to_toman,markup_bps,credits_per_toman&singleton=eq.true&limit=1"),
+        serviceFetch("ema_credit_wallets?select=balance_credits&user_id=eq." + userId + "&limit=1"),
+        getLiveUsdToToman().catch(() => 0),
+      ]);
+      const billing = billingRows?.[0] || {};
+      const rate = liveRate > 0 ? liveRate : Number(billing.usd_to_toman || 0);
+      const creditsPerToman = Number(billing.credits_per_toman || 0);
+      const markup = Math.max(0, Number(billing.markup_bps || 0));
+      if (billing.ai_billing_enabled !== true || !(rate > 0) || !(creditsPerToman > 0)) {
+        return reply({ error: { code: "AI_BILLING_NOT_ENABLED", message: "تعرفه و نرخ تبدیل کردیت هنوز آماده نیست." } }, 503);
+      }
+      const estimatedCredits = Math.max(1, Math.ceil(estimateUsd * rate * (1 + markup / 10000) * creditsPerToman));
+      const balanceCredits = Number(walletRows?.[0]?.balance_credits || 0);
+      return reply({ model: String(selected.id), estimatedCredits, balanceCredits, canAfford: balanceCredits >= estimatedCredits });
+    }
+
     if (request.method === "POST" && route === "/v1/vision/product") {
       const body = await jsonBody(request);
       const imageData = String(body?.image || "");
