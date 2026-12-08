@@ -289,6 +289,59 @@ Deno.serve(async (request: Request) => {
       return reply({ ok: true, id: memoryDeleteMatch[1] });
     }
 
+    // Account-owned support tickets and replies.
+    if (route === "/v1/support/tickets" && request.method === "GET") {
+      const rows = await serviceFetch(`ema_support_tickets?select=id,subject,category,status,created_at,updated_at&user_id=eq.${userId}&order=updated_at.desc&limit=100`);
+      return reply({ tickets: rows || [] });
+    }
+
+    if (route === "/v1/support/tickets" && request.method === "POST") {
+      const body = await jsonBody(request);
+      const subject = String(body?.subject || "").trim().slice(0, 140);
+      const message = String(body?.message || "").trim().slice(0, 6000);
+      const categories = ["general", "account", "billing", "technical", "bug", "suggestion"];
+      const category = categories.includes(body?.category) ? body.category : "general";
+      if (subject.length < 3 || message.length < 1) return reply({ error: { code: "INVALID_SUPPORT_TICKET", message: "عنوان و متن پیام را کامل وارد کن." } }, 400);
+      const inserted = await serviceFetch("ema_support_tickets?select=id,subject,category,status,created_at,updated_at", {
+        method: "POST", headers: { Prefer: "return=representation" },
+        body: JSON.stringify({ user_id: userId, subject, category }),
+      });
+      const ticket = inserted?.[0];
+      if (!ticket?.id) return reply({ error: { code: "SUPPORT_TICKET_CREATE_FAILED", message: "ثبت درخواست پشتیبانی انجام نشد." } }, 502);
+      await serviceFetch("ema_support_messages", {
+        method: "POST", headers: { Prefer: "return=minimal" },
+        body: JSON.stringify({ ticket_id: ticket.id, sender_user_id: userId, sender_role: "user", body: message }),
+      });
+      return reply({ ticket }, 201);
+    }
+
+    const supportTicketMatch = route.match(/^\/v1\/support\/tickets\/([0-9a-f-]{36})$/i);
+    if (supportTicketMatch && request.method === "GET") {
+      const ticketId = supportTicketMatch[1];
+      const tickets = await serviceFetch(`ema_support_tickets?select=id,subject,category,status,created_at,updated_at&user_id=eq.${userId}&id=eq.${ticketId}&limit=1`);
+      if (!tickets?.length) return reply({ error: { code: "SUPPORT_TICKET_NOT_FOUND", message: "درخواست پشتیبانی پیدا نشد." } }, 404);
+      const messages = await serviceFetch(`ema_support_messages?select=id,sender_user_id,sender_role,body,created_at&ticket_id=eq.${ticketId}&order=created_at.asc&limit=200`);
+      return reply({ ticket: tickets[0], messages: messages || [] });
+    }
+
+    const supportMessageMatch = route.match(/^\/v1\/support\/tickets\/([0-9a-f-]{36})\/messages$/i);
+    if (supportMessageMatch && request.method === "POST") {
+      const ticketId = supportMessageMatch[1];
+      const body = await jsonBody(request);
+      const message = String(body?.body || "").trim().slice(0, 6000);
+      if (!message) return reply({ error: { code: "EMPTY_SUPPORT_MESSAGE", message: "متن پیام خالی است." } }, 400);
+      const tickets = await serviceFetch(`ema_support_tickets?select=id,status&user_id=eq.${userId}&id=eq.${ticketId}&limit=1`);
+      if (!tickets?.length || tickets[0].status === "closed") return reply({ error: { code: "SUPPORT_TICKET_CLOSED", message: "درخواست پیدا نشد یا بسته شده است." } }, 404);
+      const inserted = await serviceFetch("ema_support_messages?select=id,sender_user_id,sender_role,body,created_at", {
+        method: "POST", headers: { Prefer: "return=representation" },
+        body: JSON.stringify({ ticket_id: ticketId, sender_user_id: userId, sender_role: "user", body: message }),
+      });
+      await serviceFetch(`ema_support_tickets?id=eq.${ticketId}&user_id=eq.${userId}`, {
+        method: "PATCH", body: JSON.stringify({ updated_at: new Date().toISOString() }),
+      });
+      return reply({ message: inserted?.[0] || null }, 201);
+    }
+
     // Billing routes are served by this same function so Android can use one secure gateway URL.
     if (route.startsWith("/v1/billing/")) {
       if (request.method === "GET" && route === "/v1/billing/catalog") {
