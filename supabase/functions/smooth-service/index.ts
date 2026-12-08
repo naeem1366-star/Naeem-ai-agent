@@ -736,7 +736,7 @@ Deno.serve(async (request: Request) => {
           serviceFetch("ema_billing_settings?select=ai_billing_enabled,usd_to_toman,credits_per_toman&singleton=eq.true&limit=1"),
         ]);
         const billing = billingRows?.[0] || {};
-        const effectiveRate = Number(billing.usd_to_toman || 0) > 0 ? Number(billing.usd_to_toman) : rate;
+        const effectiveRate = Number(billing.usd_to_toman || 0);
         liveRate = Number(billing.usd_to_toman || 0);
         liveCreditsPerToman = Number(billing.credits_per_toman || 0);
         if (billing.ai_billing_enabled !== true || !(liveRate > 0) || !(liveCreditsPerToman > 0)) {
@@ -2181,9 +2181,9 @@ Deno.serve(async (request: Request) => {
       const supportedTypes = ["chat", "image", "video", "music", "audio_stt", "audio_tts", "audio_sts", "embedding", "moderation"];
       if (!supportedTypes.includes(type)) return reply({ error: { code: "INVALID_GISOO_MODEL_TYPE", message: "دسته مدل معتبر نیست." } }, 400);
       try {
-        const [catalog, rate, billingRows] = await Promise.all([
+        const [catalog, billingRows] = await Promise.all([
           fetchGisooCatalog(type),
-          getLiveUsdToToman().catch(() => 0),
+
           serviceFetch("ema_billing_settings?select=usd_to_toman,markup_bps,credits_per_toman&singleton=eq.true&limit=1"),
         ]);
         const billing = billingRows?.[0] || {};
@@ -3115,7 +3115,7 @@ Deno.serve(async (request: Request) => {
           getMediaCatalog("chat"),
           serviceFetch("ema_billing_settings?select=ai_billing_enabled,usd_to_toman,markup_bps,credits_per_toman&singleton=eq.true&limit=1"),
           serviceFetch("ema_credit_wallets?select=balance_credits&user_id=eq." + userId + "&limit=1"),
-          getLiveUsdToToman().catch(() => 0),
+
         ]);
         const item = (catalog?.data || []).find((entry: any) => String(entry?.id || "") === model);
         const pricing = item?.pricing || {};
