@@ -610,7 +610,7 @@ startCodeRain();
   function reveal(){
     if(finished)return;
     finished=true;
-    const wait=Math.max(0,1700-(performance.now()-started));
+    const wait=Math.max(0,4500-(performance.now()-started));
     setTimeout(()=>{loader.classList.add('is-leaving');setTimeout(()=>loader.remove(),850)},wait);
   }
   if(document.readyState==='complete')reveal();
@@ -667,8 +667,8 @@ addEventListener('resize',resize);resize();draw();if('serviceWorker'in navigator
 
 /* Living Code Universe — visible behind the page, while text stays above it */
 #code-rain{
-  position:fixed;inset:0;z-index:2;pointer-events:none;
-  opacity:.30;mix-blend-mode:screen;
+  position:fixed;inset:0;z-index:10001;pointer-events:none;
+  opacity:.38;mix-blend-mode:screen;
   mask-image:linear-gradient(to bottom,transparent 0%,#000 5%,#000 94%,transparent 100%);
 }
 .wrap{position:relative;z-index:3}
@@ -682,9 +682,9 @@ addEventListener('resize',resize);resize();draw();if('serviceWorker'in navigator
 .analytics-card{border-color:rgba(123,255,166,.16)}
 .demo-muted,.analytics-card p,.section-head p,.lead{text-shadow:0 1px 10px rgba(0,0,0,.45)}
 .ema-loader{
-  position:fixed;inset:0;z-index:10000;display:grid;place-items:center;overflow:hidden;
-  background:radial-gradient(ellipse at 50% 42%,rgba(28,66,79,.52),rgba(7,13,27,.70) 54%,rgba(5,9,20,.78));
-  backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);
+  position:fixed;inset:0;z-index:10002;display:grid;place-items:center;overflow:hidden;
+  background:radial-gradient(ellipse at 50% 42%,rgba(28,66,79,.22),rgba(7,13,27,.34) 54%,rgba(5,9,20,.48));
+  backdrop-filter:none;-webkit-backdrop-filter:none;
   opacity:1;visibility:visible;transition:opacity .8s ease,visibility .8s ease;
 }
 .ema-loader:before,.ema-loader:after{content:"";position:absolute;border:1px solid rgba(115,242,211,.16);border-radius:50%;pointer-events:none}
