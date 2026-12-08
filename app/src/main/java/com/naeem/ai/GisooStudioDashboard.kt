@@ -48,7 +48,8 @@ internal data class GisooCatalogModel(
     val price: String,
     val pricingRates: Map<String, Double>,
     val pricingUnit: String,
-    val capabilities: String
+    val capabilities: String,
+    val capabilitiesJson: String = "{}"
 )
 
 internal class GisooCatalogClient(private val gatewayUrl: String, private val token: String) {
@@ -90,7 +91,7 @@ internal class GisooCatalogClient(private val gatewayUrl: String, private val to
                                 .map { key -> "$key: ${caps.optString(key)}" }.joinToString(" · ")
                             GisooCatalogModel(id, item.optString("name").ifBlank { id.substringAfterLast('/') },
                                 item.optString("owned_by").ifBlank { "EMA AI" }, item.optString("description"),
-                                priceText, priceRates, item.optString("pricing_unit"), capText)
+                                priceText, priceRates, item.optString("pricing_unit"), capText, caps.toString())
                         }
                     }
                 }.getOrElse { failure ->
