@@ -1527,14 +1527,14 @@ fun NaeemApp(
             }
             return
         }
-        if (!shouldGenerateImage && !imageConfirmed && !paidFeatureConfirmed && !pendingPaidFeature.isNullOrBlank()) {
+        if (!shouldGenerateImage && !imageConfirmed && !paidFeatureConfirmed && (!pendingPaidFeature.isNullOrBlank() || selectedChatProvider == "gisoo")) {
             val feature = pendingPaidFeature.orEmpty()
             busy = true
             error = ""
             scope.launch {
                 try {
                     val token = chatAccessTokenProvider()
-                    val estimate = client.estimatePaidGateway(BuildConfig.CHAT_GATEWAY_URL, token, feature, model, finalQuestion)
+                    val estimate = if (feature.isNotBlank()) client.estimatePaidGateway(BuildConfig.CHAT_GATEWAY_URL, token, feature, model, finalQuestion) else client.estimateChatModel(BuildConfig.CHAT_GATEWAY_URL, token, model.removePrefix("gisoo:"), finalQuestion)
                     pendingPaidPrompt = finalQuestion
                     pendingPaidFeatureForConfirm = feature
                     pendingPaidEstimateCredits = estimate.optLong("estimatedCredits", 0L)
@@ -1574,7 +1574,7 @@ fun NaeemApp(
                     albumImages = dataStore.images()
                     messages.add(ChatMessage("تصویر ساخته شد و در آلبوم ذخیره شد.", false, bitmap.asImageBitmap()))
                 } else {
-                    val featureForThisMessage = pendingPaidFeature
+                    val featureForThisMessage = pendingPaidFeature?.takeIf { it.isNotBlank() }
                     pendingPaidFeature = null
                     val actionReply = routeAssistantIntent(finalQuestion)
                     if (actionReply != null) {
@@ -2022,7 +2022,6 @@ fun NaeemApp(
                                                                 Text(option.name, color = Color.White, fontWeight = FontWeight.SemiBold)
                                                                 Text(if (option.price.isNotBlank()) "پولی · کسر اعتبار طبق تعرفه مدل" else "تعرفه این مدل مشخص نیست", color = if (option.price.isNotBlank()) Color(0xFFFFCC80) else Color(0xFFFF8A80), style = MaterialTheme.typography.labelSmall)
                                                                 if (option.price.isNotBlank()) Text(option.price, color = Muted, style = MaterialTheme.typography.labelSmall)
-                                                                Text(option.id, color = Color(0xFF8FA2B5), style = MaterialTheme.typography.labelSmall)
                                                             }
                                                             if (model == option.id) Icon(Icons.Default.CheckCircle, null, tint = Color(0xFF8DE6C3))
                                                         }
@@ -2054,7 +2053,7 @@ fun NaeemApp(
                             AlertDialog(
                                 onDismissRequest = { showPaidCostConfirm = false; pendingPaidFeature = null },
                                 containerColor = Panel,
-                                title = { Text("تأیید هزینه قابلیت پولی", color = Gold) },
+                                title = { Text("تأیید هزینه اجرای مدل", color = Gold) },
                                 text = { Text("برآورد هزینه این اجرا: حدود " + java.text.NumberFormat.getNumberInstance(java.util.Locale.US).format(pendingPaidEstimateCredits) + " کردیت. هزینه نهایی بر اساس مصرف واقعی محاسبه و از کیف پول ایما کسر می‌شود." + if (pendingPaidCanAfford) "" else "\n\nموجودی کیف پول برای این اجرا کافی نیست؛ ابتدا کیف پول را شارژ کن.") },
                                 confirmButton = { TextButton(enabled = pendingPaidCanAfford, onClick = {
                                     showPaidCostConfirm = false
