@@ -2979,6 +2979,69 @@ Deno.serve(async (request: Request) => {
           }
         }
 
+        // Gisoo exposes read-only /me and /usage endpoints. These calls never spend credit.
+        if (!gisooKey || !gisooBaseAllowed) {
+          providerAccounts.push({ provider: "Gisoo", status: "not_configured", checked_at: checkedAt });
+        } else {
+          try {
+            const accountResponse = await fetch(gisooBase + "/me", {
+              headers: { Authorization: "Bearer " + gisooKey, Accept: "application/json" },
+              signal: AbortSignal.timeout(12000),
+            });
+            if (!accountResponse.ok) {
+              providerAccounts.push({ provider: "Gisoo", status: "error", http_status: accountResponse.status, checked_at: checkedAt });
+            } else {
+              const payload = await accountResponse.json();
+              const account = payload?.data ?? payload?.account ?? payload;
+              const balance = account?.balance || {};
+              let usage: any = null;
+              let usageStatus = "unavailable";
+              try {
+                const usageResponse = await fetch(gisooBase + "/usage", {
+                  headers: { Authorization: "Bearer " + gisooKey, Accept: "application/json" },
+                  signal: AbortSignal.timeout(12000),
+                });
+                if (usageResponse.ok) {
+                  usage = await usageResponse.json();
+                  usageStatus = "ok";
+                } else usageStatus = "error";
+              } catch { usageStatus = "error"; }
+              const balanceUsd = balance?.usd ?? null;
+              const fxRate = await getLiveUsdToToman().catch(() => 0);
+              providerAccounts.push({
+                provider: "Gisoo",
+                status: balanceUsd == null ? "configured_balance_unavailable" : String(account?.status || "active"),
+                balance_usd: balanceUsd,
+                balance_display: balance?.usd_display ?? null,
+                balance_toman_estimate: balanceUsd != null && fxRate > 0 ? Math.round(Number(balanceUsd) * fxRate) : null,
+                spent_usd: account?.key?.spent_usd ?? account?.totals?.spent_usd ?? null,
+                spend_limit_usd: account?.key?.spend_limit_usd ?? null,
+                usage_30d_usd: usage?.total_usd ?? null,
+                usage_status: usageStatus,
+                project_name: account?.project?.name ?? null,
+                key_name: account?.key?.name ?? null,
+                rpm_limit: account?.key?.rpm_limit ?? null,
+                checked_at: checkedAt,
+              });
+            }
+          } catch {
+            providerAccounts.push({ provider: "Gisoo", status: "unreachable", checked_at: checkedAt });
+          }
+        }
+
+        // Gisoo and NetArz document a shared prepaid balance. When both keys
+        // report the same amount, show one combined account card, not a double total.
+        const netarzAccount = providerAccounts.find((item) => item.provider === "NetArz" && item.balance_usd != null);
+        const gisooAccount = providerAccounts.find((item) => item.provider === "Gisoo" && item.balance_usd != null);
+        if (netarzAccount && gisooAccount && Math.abs(Number(netarzAccount.balance_usd) - Number(gisooAccount.balance_usd)) < 0.000001) {
+          netarzAccount.provider = "Gisoo / NetArz";
+          netarzAccount.shared_balance = true;
+          netarzAccount.gisoo_spent_usd = gisooAccount.spent_usd ?? null;
+          netarzAccount.gisoo_usage_30d_usd = gisooAccount.usage_30d_usd ?? null;
+          netarzAccount.gisoo_key_name = gisooAccount.key_name ?? null;
+          providerAccounts.splice(providerAccounts.indexOf(gisooAccount), 1);
+        }
+
         // GapGPT's balance endpoint is not verified. Report configuration only;
         // never infer a provider balance from EMA's internal cost ledger.
         const gapgptKey = Deno.env.get("CHAT_SECONDARY_API_KEY") || Deno.env.get("CHAT_SECONDARY_APLIKEY") || "";
