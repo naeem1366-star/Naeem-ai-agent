@@ -762,6 +762,9 @@ fun NaeemApp(
     var selectedImageBase64 by remember { mutableStateOf<String?>(null) }
     var selectedImage by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
     var imageMode by remember { mutableStateOf(false) }
+    var showImageCostConfirm by remember { mutableStateOf(false) }
+    var pendingImagePrompt by remember { mutableStateOf("") }
+    var pendingImageEstimateCredits by remember { mutableLongStateOf(0L) }
     var prompt by remember { mutableStateOf("") }
     var selectedFileText by remember { mutableStateOf<String?>(null) }
     var selectedFileName by remember { mutableStateOf<String?>(null) }
@@ -1455,8 +1458,8 @@ fun NaeemApp(
         }
     }
 
-    fun sendMessage(speakAnswer: Boolean = false) {
-        val question = prompt.trim()
+    fun sendMessage(speakAnswer: Boolean = false, questionOverride: String? = null, imageConfirmed: Boolean = false) {
+        val question = (questionOverride ?: prompt).trim()
         val imageToSend = selectedImageBase64
         val imagePreview = selectedImage
         val fileTextToSend = selectedFileText
@@ -1473,6 +1476,31 @@ fun NaeemApp(
         val fileContext = fileTextToSend?.let { "\n\nمحتوای فایل پیوست «${fileNameToSend ?: "فایل متنی"}»:\n$it" }.orEmpty()
         val finalQuestion = (question.ifBlank { if (imageToSend != null) "این تصویر را با جزئیات بررسی و تحلیل کن." else "این فایل را بررسی کن." } + fileContext).trim()
         val shouldGenerateImage = imageMode || (fileTextToSend == null && isImageGenerationRequest(finalQuestion))
+        if (shouldGenerateImage && !imageConfirmed) {
+            busy = true
+            error = ""
+            scope.launch {
+                try {
+                    val token = chatAccessTokenProvider()
+                    val catalog = GisooCatalogClient(BuildConfig.CHAT_GATEWAY_URL, token).models("image")
+                    val modelId = imageModel.removePrefix("gisoo:")
+                    val selected = catalog.firstOrNull { it.id == modelId || it.id == imageModel }
+                        ?: throw IllegalStateException("مدل انتخاب‌شده در فهرست مدل‌های تصویر پیدا نشد.")
+                    val rates = selected.pricingRates
+                    val estimate = rates["per_image"] ?: rates["image_per_image"] ?: rates["per_request"]
+                        ?: ((rates["output_per_million"] ?: rates["image_output_per_million"] ?: 0.0) * 1200.0 / 1_000_000.0)
+                    if (!(estimate > 0.0)) throw IllegalStateException("تعرفه این مدل دریافت نشد؛ برای جلوگیری از هزینه نامعلوم، تصویر ساخته نشد.")
+                    pendingImagePrompt = finalQuestion
+                    pendingImageEstimateCredits = kotlin.math.ceil(estimate).toLong().coerceAtLeast(1L)
+                    showImageCostConfirm = true
+                } catch (e: Exception) {
+                    error = e.message ?: "برآورد هزینه ساخت تصویر ناموفق بود."
+                } finally {
+                    busy = false
+                }
+            }
+            return
+        }
         prompt = ""
         selectedImageBase64 = null
         selectedImage = null
@@ -1491,7 +1519,7 @@ fun NaeemApp(
                     val bitmap = imageClient.generateViaGateway(
                         BuildConfig.CHAT_GATEWAY_URL,
                         chatAccessTokenProvider(),
-                        imageModel,
+                        if (imageModel.startsWith("gisoo:")) imageModel else "gisoo:" + imageModel,
                         finalQuestion
                     )
                     dataStore.saveImage(bitmap, finalQuestion)
@@ -1959,6 +1987,19 @@ fun NaeemApp(
                                 },
                                 confirmButton = { TextButton(onClick = { showEmaChatModelPicker = false }) { Text("بستن", color = Gold) }
                                 }
+                            )
+                        }
+                        if (showImageCostConfirm) {
+                            AlertDialog(
+                                onDismissRequest = { showImageCostConfirm = false },
+                                containerColor = Panel,
+                                title = { Text("تأیید هزینه ساخت تصویر", color = Gold) },
+                                text = { Text("برآورد هزینه این تصویر: حدود " + NumberFormat.getNumberInstance(Locale.US).format(pendingImageEstimateCredits) + " کردیت. قبل از شروع رزرو می‌شود و پس از مشخص‌شدن مصرف واقعی تسویه خواهد شد.") },
+                                confirmButton = { TextButton(onClick = {
+                                    showImageCostConfirm = false
+                                    sendMessage(questionOverride = pendingImagePrompt, imageConfirmed = true)
+                                }) { Text("تأیید و ساخت", color = Gold) } },
+                                dismissButton = { TextButton(onClick = { showImageCostConfirm = false }) { Text("انصراف") } }
                             )
                         }
                         if (showExperientialModelsDialog) {
