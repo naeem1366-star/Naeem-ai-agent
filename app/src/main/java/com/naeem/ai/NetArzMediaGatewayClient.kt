@@ -98,7 +98,7 @@ class NetArzMediaGatewayClient(
                     sizes = strings("sizes"),
                     imageInput = capabilityFlag("image_input", "imageInput", "input_image", fallback = id.contains("veo", true)),
                     videoInput = capabilityFlag("video_input", "videoInput", "input_video", fallback = false),
-                    audio = capabilityFlag("audio", "audio_input", "input_audio", fallback = false),
+                    audio = capabilityFlag("audio", "audio_output", "output_audio", fallback = false),
                     pricePerSecondCredits = creditPricing.optDouble("per_second", 0.0),
                     pricePerMinuteCredits = creditPricing.optDouble("per_minute", 0.0),
                     pricePerRequestCredits = creditPricing.optDouble("per_request", 0.0),
