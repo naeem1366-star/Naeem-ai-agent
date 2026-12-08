@@ -284,7 +284,6 @@ async function visionProduct(request: Request, env: Env): Promise<Response> {
     return json({ error: { code: "VISION_EMPTY_RESPONSE", message: "مدل تصویر را دریافت کرد اما پاسخ قابل‌خواندنی برنگرداند؛ اعتبار رزروشده آزاد شد." } }, 502);
   }
 
-  const settleRef = "vision-settlement:" + reservationId;
   await env.DB.batch([
     env.DB.prepare("UPDATE usage_reservations SET status = 'settled', settled_toman = ?, provider_request_id = ?, updated_at = ? WHERE id = ? AND status = 'reserved'")
       .bind(reserveToman, String(parsed?.id || "").slice(0, 180), Math.floor(Date.now()/1000), reservationId),
