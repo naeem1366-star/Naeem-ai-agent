@@ -31,7 +31,7 @@ data class NetArzVideoModel(
     val imageInput: Boolean,
     val videoInput: Boolean,
     val audio: Boolean,
-    val pricePerSecond: Double = 0.0,
+    val pricePerSecondCredits: Double = 0.0,
     val referenceImages: Boolean = false,
     val referenceVideo: Boolean = false,
     val referenceAudio: Boolean = false,
