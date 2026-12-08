@@ -2238,6 +2238,7 @@ Deno.serve(async (request: Request) => {
           serviceFetch("ema_billing_settings?select=usd_to_toman,markup_bps,credits_per_toman&singleton=eq.true&limit=1"),
         ]);
         const billing = billingRows?.[0] || {};
+        const effectiveRate = Number(billing.usd_to_toman || 0);
         const creditsPerToman = Number(billing.credits_per_toman || 0);
         const markup = Math.max(0, Number(billing.markup_bps || 0));
         const convertValue = (value: any): any => {
@@ -3256,11 +3257,10 @@ Deno.serve(async (request: Request) => {
         const primary = providers.find((provider) => provider.name === "NetArz");
         if (!primary?.key) return reply({ error: { code: "NETARZ_NOT_CONFIGURED", message: "موتور این قابلیت روی سرور تنظیم نشده است." } }, 503);
         const model = String(Deno.env.get("CHAT_PRIMARY_MODEL") || body?.model || primary.model || "gpt-4o-mini").trim();
-        const [catalog, billingRows, walletRows, liveRate] = await Promise.all([
+        const [catalog, billingRows, walletRows] = await Promise.all([
           getMediaCatalog("chat"),
           serviceFetch("ema_billing_settings?select=ai_billing_enabled,usd_to_toman,markup_bps,credits_per_toman&singleton=eq.true&limit=1"),
           serviceFetch("ema_credit_wallets?select=balance_credits&user_id=eq." + userId + "&limit=1"),
-
         ]);
         const item = (catalog?.data || []).find((entry: any) => String(entry?.id || "") === model);
         const pricing = item?.pricing || {};
@@ -3270,7 +3270,7 @@ Deno.serve(async (request: Request) => {
           return reply({ error: { code: "AI_MODEL_PRICING_MISSING", message: "تعرفه مدل برای برآورد هزینه دریافت نشد؛ اجرا متوقف شد." } }, 503);
         }
         const billing = billingRows?.[0] || {};
-        const usdToToman = liveRate > 0 ? liveRate : Number(billing.usd_to_toman || 0);
+        const usdToToman = Number(billing.usd_to_toman || 0);
         const creditsPerToman = Number(billing.credits_per_toman || 0);
         const markupBps = Math.max(0, Number(billing.markup_bps || 0));
         if (billing.ai_billing_enabled !== true || !(usdToToman > 0) || !(creditsPerToman > 0)) {
