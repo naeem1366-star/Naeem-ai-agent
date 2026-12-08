@@ -2493,11 +2493,7 @@ Deno.serve(async (request: Request) => {
           if (!item) return reply({ error: { code: "GISOO_VIDEO_MODEL_NOT_ALLOWED", message: "مدل ویدیو در فهرست مجاز کلید گیسو نیست." } }, 403);
           const pricing = item.pricing || {};
           const caps = item.capabilities || {};
-          const seedanceReferenceModels = new Set([
-            "bytedance/seedance-2.0", "bytedance/seedance-2.0-fast", "bytedance/seedance-2.0-mini",
-            "bytedance/seedance-2.5", "bytedance/seedance-2.5-flash",
-          ]);
-          const isSeedanceReferenceModel = seedanceReferenceModels.has(gisooModel);
+          const isSeedanceReferenceModel = gisooModel.toLowerCase().includes("seedance-2");
           const supportsStartImage = caps.image_input === true || caps.input_image === true || gisooModel.toLowerCase().includes("veo");
           const supportsReferenceImages = caps.reference_images === true || caps.supports_reference_images === true || isSeedanceReferenceModel;
           const supportsReferenceVideo = caps.reference_video === true || caps.supports_reference_video === true || isSeedanceReferenceModel;
