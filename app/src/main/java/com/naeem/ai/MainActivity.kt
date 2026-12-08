@@ -2662,14 +2662,14 @@ fun NaeemApp(
                 0 -> "Choose which AI model answers your text conversations. You can switch models whenever you like."
                 1 -> "Open your EMA Wallet to review your balance, purchases, and subscription or payment options."
                 2 -> "Your green fingerprint opens Digital DNA: EMA's private, editable understanding of your interests, goals, tastes, skills, and preferences, built from what you choose to share."
-                3 -> "This is your personal command center. Open My Spaces to find health, finance, travel, journal, memory, and your other tools."
+                3 -> "My Spaces is your personal command center: one place for the tools and areas you use in everyday life. Explore health and nutrition, workouts, medication reminders, finance, markets, travel, outdoor routes, your journal, smart memory, weekly reports, creative tools, entertainment, and learning. Each space has its own purpose and visual identity, so related tools are easy to recognize. You can search by name, switch between all, free, and paid tools, and tap any tile to read what it does before opening it. Paid tools stay visible even when you do not have access, so you can understand the full platform before deciding what to activate."
                 4 -> "Start a natural, two-way live voice conversation with EMA. Choose the conversation quality inside the Live screen."
                 else -> "The star opens EMA Plus: your creative studio for AI images, videos, music, and other advanced creation tools."
             } else when (toolbarTutorialStep) {
                 0 -> "از این قسمت مدل هوش مصنوعیِ پاسخ‌گوی گفت‌وگوهای متنی را انتخاب می‌کنی. هر زمان بخواهی می‌توانی مدل را تغییر بدهی."
                 1 -> "از این آیکون وارد کیف پول ایما می‌شوی؛ موجودی، خریدها و گزینه‌های پرداخت و اشتراک را اینجا می‌بینی."
                 2 -> "اثر انگشت سبزرنگ، بخش شناخت دیجیتال تو را باز می‌کند؛ تصویری خصوصی و قابل‌ویرایش از علایق، هدف‌ها، سلیقه‌ها و مهارت‌هایت که با گفت‌وگوهایت به‌مرور کامل‌تر می‌شود."
-                3 -> "این دکمه مرکز فرماندهی شخصی توست. در «فضاهای من» بخش‌هایی مثل سلامت، مالی، سفر، روزنگار، حافظه و ابزارهای دیگر را پیدا می‌کنی."
+                3 -> "«فضاهای من» مرکز فرماندهی زندگی و کارهای تو در ایماست؛ جایی که ابزارهای مختلف بدون پراکندگی کنار هم قرار می‌گیرند. از سلامت و تغذیه، ورزش و یادآور دارو تا دفتر مالی، نبض بازار، سفر و طبیعت‌گردی، روزنگار، حافظه هوشمند و گزارش‌های هفتگی را اینجا پیدا می‌کنی. ابزارهای خلاقانه، موسیقی، ویدئو، سرگرمی و یادگیری هم در همین فضا در دسترس‌اند. هر گروه رنگ و هویت بصری خودش را دارد تا سریع‌تر پیدایش کنی. می‌توانی بین همه ابزارها، رایگان و پولی جابه‌جا شوی، نام ابزار را جست‌وجو کنی و با لمس هر مربع، پیش از ورود توضیحات کاملش را بخوانی. ابزارهای پولی هم همیشه قابل مشاهده‌اند؛ حتی اگر هنوز فعالشان نکرده باشی."
                 4 -> "با این دکمه وارد گفت‌وگوی صوتی زنده و دوطرفه با ایما می‌شوی. کیفیت مکالمه را داخل صفحه لایو انتخاب می‌کنی."
                 else -> "ستاره، استودیوی خلاقانه EMA Plus را باز می‌کند؛ جایی برای ساخت تصویر، ویدیو، موسیقی و استفاده از ابزارهای پیشرفته تولید محتوا."
             }
