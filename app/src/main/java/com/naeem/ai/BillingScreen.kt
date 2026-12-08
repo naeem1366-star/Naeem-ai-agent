@@ -261,6 +261,7 @@ fun BillingScreen(accessToken:String,gatewayUrl:String,isEnglish:Boolean,onClose
                             "gisoo_video", "professional_video" -> if(isEnglish) "Video generation" else "ساخت ویدیو"
                             "gisoo_music", "ai_music" -> if(isEnglish) "Music generation" else "ساخت موسیقی"
                             "gisoo_tts", "audio_tts" -> if(isEnglish) "Voice generation" else "تبدیل متن به گفتار"
+                            "gisoo_sts" -> if(isEnglish) "Voice conversion" else "تغییر صدا"
                             "gisoo_stt", "audio_stt" -> if(isEnglish) "Speech recognition" else "تبدیل گفتار به متن"
                             "gisoo_chat", "ai_chat", "think_room" -> if(isEnglish) "Advanced chat" else "گفت‌وگوی پیشرفته"
                             "future_gateway" -> if(isEnglish) "Future analysis" else "تحلیل آینده"
