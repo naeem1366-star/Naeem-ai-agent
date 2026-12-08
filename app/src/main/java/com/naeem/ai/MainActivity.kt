@@ -765,6 +765,11 @@ fun NaeemApp(
     var showImageCostConfirm by remember { mutableStateOf(false) }
     var pendingImagePrompt by remember { mutableStateOf("") }
     var pendingImageEstimateCredits by remember { mutableLongStateOf(0L) }
+    var showPaidCostConfirm by remember { mutableStateOf(false) }
+    var pendingPaidPrompt by remember { mutableStateOf("") }
+    var pendingPaidFeatureForConfirm by remember { mutableStateOf("") }
+    var pendingPaidEstimateCredits by remember { mutableLongStateOf(0L) }
+    var pendingPaidCanAfford by remember { mutableStateOf(false) }
     var prompt by remember { mutableStateOf("") }
     var selectedFileText by remember { mutableStateOf<String?>(null) }
     var selectedFileName by remember { mutableStateOf<String?>(null) }
@@ -1458,7 +1463,7 @@ fun NaeemApp(
         }
     }
 
-    fun sendMessage(speakAnswer: Boolean = false, questionOverride: String? = null, imageConfirmed: Boolean = false) {
+    fun sendMessage(speakAnswer: Boolean = false, questionOverride: String? = null, imageConfirmed: Boolean = false, paidFeatureConfirmed: Boolean = false) {
         val question = (questionOverride ?: prompt).trim()
         val imageToSend = selectedImageBase64
         val imagePreview = selectedImage
@@ -1469,6 +1474,28 @@ fun NaeemApp(
         val parsedApiConfig = if (imageToSend.isNullOrBlank()) ApiConfigTextParser.parse(question) else null
         if (parsedApiConfig != null) {
             pendingApiConfig = parsedApiConfig
+        if (!shouldGenerateImage && !imageConfirmed && !paidFeatureConfirmed && !pendingPaidFeature.isNullOrBlank()) {
+            val feature = pendingPaidFeature.orEmpty()
+            busy = true
+            error = ""
+            scope.launch {
+                try {
+                    val token = chatAccessTokenProvider()
+                    val estimate = client.estimatePaidGateway(BuildConfig.CHAT_GATEWAY_URL, token, feature, model, finalQuestion)
+                    pendingPaidPrompt = finalQuestion
+                    pendingPaidFeatureForConfirm = feature
+                    pendingPaidEstimateCredits = estimate.optLong("estimatedCredits", 0L)
+                    pendingPaidCanAfford = estimate.optBoolean("canAfford", false)
+                    if (pendingPaidEstimateCredits <= 0L) throw IllegalStateException("هزینه این قابلیت قابل برآورد نیست؛ اجرا متوقف شد.")
+                    showPaidCostConfirm = true
+                } catch (e: Exception) {
+                    error = e.message ?: "برآورد هزینه قابلیت پولی ناموفق بود."
+                } finally {
+                    busy = false
+                }
+            }
+            return
+        }
             prompt = ""
             error = ""
             return
@@ -2000,6 +2027,20 @@ fun NaeemApp(
                                     sendMessage(questionOverride = pendingImagePrompt, imageConfirmed = true)
                                 }) { Text("تأیید و ساخت", color = Gold) } },
                                 dismissButton = { TextButton(onClick = { showImageCostConfirm = false }) { Text("انصراف") } }
+                            )
+                        }
+                        if (showPaidCostConfirm) {
+                            AlertDialog(
+                                onDismissRequest = { showPaidCostConfirm = false; pendingPaidFeature = null },
+                                containerColor = Panel,
+                                title = { Text("تأیید هزینه قابلیت پولی", color = Gold) },
+                                text = { Text("برآورد هزینه این اجرا: حدود " + java.text.NumberFormat.getNumberInstance(java.util.Locale.US).format(pendingPaidEstimateCredits) + " کردیت. هزینه نهایی بر اساس مصرف واقعی محاسبه و از کیف پول ایما کسر می‌شود." + if (pendingPaidCanAfford) "" else "\n\nموجودی کیف پول برای این اجرا کافی نیست؛ ابتدا کیف پول را شارژ کن.") },
+                                confirmButton = { TextButton(enabled = pendingPaidCanAfford, onClick = {
+                                    showPaidCostConfirm = false
+                                    pendingPaidFeature = pendingPaidFeatureForConfirm
+                                    sendMessage(questionOverride = pendingPaidPrompt, paidFeatureConfirmed = true)
+                                }) { Text("تأیید و ادامه", color = if (pendingPaidCanAfford) Gold else Muted) } },
+                                dismissButton = { TextButton(onClick = { showPaidCostConfirm = false; pendingPaidFeature = null }) { Text("انصراف") } }
                             )
                         }
                         if (showExperientialModelsDialog) {
