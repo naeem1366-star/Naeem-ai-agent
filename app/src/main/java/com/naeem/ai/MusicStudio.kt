@@ -137,10 +137,12 @@ fun MusicStudioDashboard(onClose:()->Unit,onAskAi:(String)->Unit,initialTab:Stri
     var loading by remember{mutableStateOf(false)}
     var message by remember{mutableStateOf("")}
     LaunchedEffect(gatewayUrl,accessToken){
-        hasPaidAccess = if(accessToken.isBlank()) false else runCatching{BillingClient(gatewayUrl).hasPaidAccess(accessToken)}.getOrDefault(false)
+        // Access to the studio requires a signed-in EMA account; the server checks
+        // the actual wallet balance and charges every generation like any other user.
+        hasPaidAccess = accessToken.isNotBlank()
         if(!hasPaidAccess && tab=="ساخت موسیقی"){
             tab="کشف آهنگ"
-            message="ساخت موسیقی با هوش مصنوعی به اشتراک فعال یا اعتبار کیف پول نیاز دارد."
+            message="برای ساخت موسیقی وارد حساب ایما شو؛ هزینه پیش از اجرا نمایش داده و از کیف پول کسر می‌شود."
         }
     }
     var clientId by remember{mutableStateOf(store.clientId())}
