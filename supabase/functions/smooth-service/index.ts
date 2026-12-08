@@ -3491,8 +3491,8 @@ Deno.serve(async (request: Request) => {
         !(requestedModelId && /^[a-zA-Z0-9._:/-]{1,180}$/.test(requestedModelId))) {
       return reply({ error: { code: "INVALID_PROVIDER_SELECTION", message: "موتور انتخاب‌شده معتبر نیست." } }, 400);
     }
-    // Server-verified Super Admin may explicitly select paid providers without EMA wallet debit.
-    // Ordinary accounts remain blocked until the paid tariff + wallet reservation flow is enabled.
+    // Direct paid providers stay blocked until their own EMA wallet tariff and reservation path is implemented.
+
     const superAdminChatAccess = await isSuperAdmin();
     const paidProviderNames: Record<string, string> = {
       gemini: "Gemini", zai: "Z.ai", netarz: "NetArz", gapgpt: "GapGPT",
