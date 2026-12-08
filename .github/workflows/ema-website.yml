@@ -25,11 +25,12 @@ jobs:
         run: |
           node --check website/ema-modules.js
           node --check website/ema-account.js
+          node --check website/ema-social.js
           node <<'NODE'
           const fs = require('node:fs');
           const vm = require('node:vm');
           const html = fs.readFileSync('website/app.html', 'utf8');
-          for (const asset of ['ema-modules.js', 'ema-account.js', 'ema-modules.css', 'ema-account.css']) {
+          for (const asset of ['ema-modules.js', 'ema-account.js', 'ema-social.js', 'ema-modules.css', 'ema-account.css', 'ema-social.css']) {
             if (!fs.existsSync('website/' + asset) || !html.includes(asset)) throw new Error('Missing web asset: ' + asset);
           }
           if (!html.includes('id="view-tool-workspace"')) throw new Error('Missing module workspace view');
