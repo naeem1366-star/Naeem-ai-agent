@@ -68,27 +68,46 @@ class NetArzMediaGatewayClient(
                 fun strings(key: String) = caps.optJSONArray(key)?.let { array ->
                     (0 until array.length()).mapNotNull { array.optString(it).takeIf(String::isNotBlank) }
                 }.orEmpty()
-                val seedance = id.contains("seedance-2", ignoreCase = true)
+                // Prefer the live capability metadata returned by Gisoo. The Seedance
+                // fallback is only for older catalog responses that omit these fields;
+                // Gisoo's current video guide documents reference media for Seedance 2.x.
+                val seedanceReferenceFallback = id.contains("seedance-2", ignoreCase = true)
+                fun capabilityFlag(vararg keys: String, fallback: Boolean = false): Boolean {
+                    for (key in keys) if (caps.has(key) && !caps.isNull(key)) return caps.optBoolean(key, fallback)
+                    return fallback
+                }
+                fun capabilityLimit(vararg keys: String, fallback: Int): Int {
+                    for (key in keys) {
+                        if (caps.has(key) && !caps.isNull(key)) {
+                            val value = caps.optInt(key, fallback)
+                            return value.coerceIn(0, 20)
+                        }
+                    }
+                    return fallback
+                }
                 val creditPricing = item.optJSONObject("ema_pricing_credits") ?: JSONObject()
                 val sizeMultipliers = caps.optJSONObject("size_multipliers")?.let { obj -> obj.keys().asSequence().associateWith { key -> obj.optDouble(key, 1.0) } }.orEmpty()
+                val supportsReferenceImages = capabilityFlag("reference_images", "referenceImages", "supports_reference_images", fallback = seedanceReferenceFallback)
+                val supportsReferenceVideo = capabilityFlag("reference_video", "referenceVideo", "supports_reference_video", fallback = seedanceReferenceFallback)
+                val supportsReferenceAudio = capabilityFlag("reference_audio", "referenceAudio", "supports_reference_audio", fallback = seedanceReferenceFallback)
                 NetArzVideoModel(
                     id = "gisoo:" + id,
                     name = item.optString("name").ifBlank { id.substringAfterLast('/') },
                     description = item.optString("description"),
                     seconds = strings("seconds").mapNotNull { it.toIntOrNull() },
                     sizes = strings("sizes"),
-                    imageInput = !seedance && caps.optBoolean("image_input", id.contains("veo", true)),
-                    videoInput = caps.optBoolean("video_input", seedance),
-                    audio = caps.optBoolean("audio", false),
+                    imageInput = capabilityFlag("image_input", "imageInput", "input_image", fallback = id.contains("veo", true)),
+                    videoInput = capabilityFlag("video_input", "videoInput", "input_video", fallback = false),
+                    audio = capabilityFlag("audio", "audio_input", "input_audio", fallback = false),
                     pricePerSecondCredits = creditPricing.optDouble("per_second", 0.0),
                     pricePerMinuteCredits = creditPricing.optDouble("per_minute", 0.0),
                     pricePerRequestCredits = creditPricing.optDouble("per_request", 0.0),
                     sizeMultipliers = sizeMultipliers,
-                    referenceImages = seedance,
-                    referenceVideo = seedance,
-                    referenceAudio = seedance,
-                    maxReferenceImages = if (seedance) 3 else 0,
-                    maxReferenceAudio = if (seedance) 3 else 0
+                    referenceImages = supportsReferenceImages,
+                    referenceVideo = supportsReferenceVideo,
+                    referenceAudio = supportsReferenceAudio,
+                    maxReferenceImages = if (supportsReferenceImages) capabilityLimit("max_reference_images", "maxReferenceImages", fallback = 3) else 0,
+                    maxReferenceAudio = if (supportsReferenceAudio) capabilityLimit("max_reference_audio", "maxReferenceAudio", fallback = 3) else 0
                 )
             }
         }
