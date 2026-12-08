@@ -3738,7 +3738,7 @@ fun NaeemApp(
 
 @Composable
 private fun ThinkingOrb(
-    diameter: androidx.compose.ui.unit.Dp = 118.dp,
+    diameter: androidx.compose.ui.unit.Dp = 106.dp,
     active: Boolean = true,
     onClick: (() -> Unit)? = null
 ) {
