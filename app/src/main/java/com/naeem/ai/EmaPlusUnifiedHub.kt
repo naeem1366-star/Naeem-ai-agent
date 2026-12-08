@@ -173,6 +173,7 @@ fun EmaPlusUnifiedHub(isEnglish:Boolean,onClose:()->Unit,onWallet:()->Unit,acces
     val orderedDomains = remember(domains, domainOrder) {
         domainOrder.mapNotNull { id -> domains.firstOrNull { it.id == id } } + domains.filterNot { domain -> domainOrder.contains(domain.id) }
     }
+    val currentOrderedDomains by rememberUpdatedState(orderedDomains)
     val domainListState = rememberLazyListState()
     var draggingDomainId by remember { mutableStateOf<String?>(null) }
     var dragOffsetY by remember { mutableStateOf(0f) }
@@ -258,7 +259,7 @@ fun EmaPlusUnifiedHub(isEnglish:Boolean,onClose:()->Unit,onWallet:()->Unit,acces
                                     translationY = if (isDragging) dragOffsetY else 0f
                                     shadowElevation = if (isDragging) 24.dp.toPx() else 2.dp.toPx()
                                 }
-                                .pointerInput(domain.id, orderedDomains) {
+                                .pointerInput(domain.id) {
                                     detectDragGesturesAfterLongPress(
                                         onDragStart = { draggingDomainId = domain.id; dragOffsetY = 0f },
                                         onDragEnd = { draggingDomainId = null; dragOffsetY = 0f },
@@ -269,7 +270,7 @@ fun EmaPlusUnifiedHub(isEnglish:Boolean,onClose:()->Unit,onWallet:()->Unit,acces
                                                 dragOffsetY += amount.y
                                                 val visibleItems = domainListState.layoutInfo.visibleItemsInfo
                                                 val draggedInfo = visibleItems.firstOrNull { it.key == domain.id }
-                                                val fromIndex = orderedDomains.indexOfFirst { it.id == domain.id }
+                                                val fromIndex = currentOrderedDomains.indexOfFirst { it.id == domain.id }
                                                 if (draggedInfo != null && fromIndex >= 0) {
                                                     val draggedCenter = draggedInfo.offset + draggedInfo.size / 2 + dragOffsetY
                                                     val targetInfo = visibleItems.firstOrNull { info ->
@@ -280,7 +281,7 @@ fun EmaPlusUnifiedHub(isEnglish:Boolean,onClose:()->Unit,onWallet:()->Unit,acces
                                                         }
                                                     }
                                                     if (targetInfo != null) {
-                                                        val mutable = orderedDomains.toMutableList()
+                                                        val mutable = currentOrderedDomains.toMutableList()
                                                         val moved = mutable.removeAt(fromIndex)
                                                         mutable.add(targetInfo.index.coerceIn(0, mutable.size), moved)
                                                         domainOrder = mutable.map { it.id }
