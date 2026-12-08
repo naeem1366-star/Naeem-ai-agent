@@ -1,0 +1,90 @@
+# EMA Android → Web parity register
+
+Baseline: Android release branch `release/ema-83-welcome-fix-20261209` (versionCode 83 / versionName 83), web app `website/app.html` on `main`.
+
+This register is the acceptance checklist for a faithful web port. A module is not considered migrated merely because its name or a placeholder card appears: its screens, inputs, validation, actions, persistence, error/loading/empty states, permissions, billing gates, and navigation must work on web.
+
+## Current web baseline
+
+Existing web views detected in `website/app.html`: Home, Chat, Finance, Health, Memory, Image Studio, Deep Research, Image Album, Games, Discover, Settings, Authentication. Existing cloud/auth and local persistence paths must be preserved and tested during migration.
+
+## Android tool hub inventory
+
+| Domain | Android tool | Required web parity | Initial web baseline |
+|---|---|---|---|
+| Leisure | Music listening | Discovery, search, artist/song details, preview/playback, favorites | Missing dedicated screen |
+| Leisure | Cinema | Catalog, title details, legal availability, player/fullscreen states | Missing |
+| Leisure | Podcasts | Search, RSS feed add, episode list, player, favorites | Missing |
+| Leisure | Games | Interactive games, charades, assistant-guided play, challenge states | Partial |
+| Smart | Think Room | Multi-perspective ideation, critique, web research, project/action plan | Missing |
+| Smart | App Builder | App brief, requirements, generation/build workflow, artifacts/status | Missing |
+| Smart | Semantic Search | Semantic query, result relevance, source/detail view | Missing |
+| Smart | Content Safety | Text/media submission, findings, severity, explanation | Missing |
+| Smart | Market Pulse | Asset prices, 24h/weekly trends, volume, risk, timestamps | Missing |
+| Smart | Finance | Income/expense entry, categories, confirmation, reports, history | Partial |
+| Smart | Instagram Analytics | Account metrics, engagement/reach analysis, recommendations, Meta connection status | Missing |
+| Smart | News | Source-backed news feed, deduplication, categories, timestamps | Missing |
+| Smart | EMA Settings | Providers, models, privacy, preferences, diagnostics | Partial |
+| Smart | Digital DNA | User-approved interests/preferences, source/confidence, review/edit/delete | Missing |
+| Smart | Notebook & Planner | Tasks, dates/times, reminders, completion, history | Missing |
+| Smart | Future Lab | 12 thought experiences, inputs, outputs, saved sessions | Missing |
+| Smart | Product Lens / Real Price | Image upload, product identification, Iranian/global price comparisons | Missing |
+| Smart | PC Control | Desktop Bridge pairing, connection status, permission-scoped actions | Missing |
+| Create | Image Studio | Model selection, prompt, references, generation, costs, results, save | Partial |
+| Create | Advanced Video Studio | Model selection, text/image/video references, duration, cost, job status, result | Missing |
+| Create | Free Beginner Video | Eligible free route, limits, generation status and result | Missing |
+| Create | EMA Video Editor | Multi-clip import, preview, reorder, local MP4 export | Missing |
+| Create | AI Music Creation | Prompt, model, duration/options, cost confirmation, generation/result | Missing |
+| Create | Image Album | Saved assets, preview, delete/manage | Partial |
+| Voice | Text Chat | Conversations, attachments, streaming, model/provider routing, history | Partial |
+| Voice | Live Conversation | Mic permission, live session, interrupt/stop, connection/error states | Missing |
+| Voice | Speech to Text | Audio/file input, transcription, language/status/result | Missing |
+| Voice | Text to Speech | Text input, voice/model selection, cost confirmation, playback/download | Missing |
+| Voice | Voice Changer | Audio input, model selection, conversion, playback/result | Missing |
+| Life | Health & Nutrition | Food/portion logs, nutrition values, daily care, history; no guessed values | Partial |
+| Life | Medication Reminders | Medication schedule, local/browser notification permission, reminder history | Missing |
+| Life | Sports & Fitness | Text/voice workout logging, activity/duration/distance, confirmation/history | Missing |
+| Life | Travel & Companions | Destination/date/companions/budget, clarification, saved itinerary | Missing |
+| Life | Naeem Trail | Route planning, waypoints, GPS/browser geolocation, map/offline limitations | Missing |
+| Life | Daily Journal | Chronological events and entries, add/edit/delete, history | Missing |
+| Life | Smart Memory | User-approved notes, review/edit/delete, use in future chats | Partial |
+| Life | EMA Social | Consent-based profile, interests/skills/goals, discovery/matching, connections | Missing |
+| Life | Weekly & Monthly Wrapped | Data-backed weekly/monthly reports from finance, fitness and journal | Missing |
+
+## Additional Android-wide screens and flows
+
+- Welcome/onboarding and guided tour; Persian/English language selection; accessibility setup.
+- Account/profile details, sign-in/sign-up/recovery/sign-out, session expiry and cross-device sync.
+- Main assistant composer, text/image/file attachments, voice input, deep search, image mode, streaming and conversation manager (new/rename/archive/restore/delete/search).
+- Provider/model configuration, secure settings, model catalogue, health/connection diagnostics.
+- Wallet, credits, subscriptions, feature pricing, explicit paid-action confirmation and transaction history.
+- Encrypted backup export and restore; preserve user data and explain web-specific file handling.
+- Generated-media album and asset lifecycle.
+- Support tickets, creator/about screen, welcome audio preference.
+- Gemini/live provider and GISOO studio integrations where the server gateway supports them.
+- Daily Pulse, Digital Twin, Crypto Advisor/Markets, Professional Video, Podcast, Music, Social Analytics, Product Lens, Travel, Sports, Trail, PC Bridge, support and admin/billing surfaces found in release 83 source.
+
+## Acceptance gates for every migrated module
+
+1. Inventory every Android screen, sub-screen, dialog, tab, menu, field, button, gesture, and navigation destination.
+2. Port the complete user flow, not only the visible first screen.
+3. Match validation, confirmations, loading, success, empty, offline, permission-denied, expired-session, and failure states.
+4. Use the same backend/data model and authenticated account where supported; never silently fork user data into browser-only storage.
+5. Keep API secrets server-side. Require explicit confirmation before paid actions and show the actual price/credit impact.
+6. Implement responsive desktop/mobile layouts, Persian RTL and English LTR, keyboard accessibility, and browser permission handling.
+7. Test each flow against Android release 83 behavior and verify persistence after refresh and a second device/session.
+8. Mark a feature complete only after implementation and verification; explicitly identify platform-only limitations such as Android local notifications, background services, biometric auth, and native GPS behavior.
+
+## Migration order
+
+1. Shared foundation: navigation, responsive design system, localization, auth/session, shared API client, error handling, state/persistence, billing/permissions.
+2. Core daily use: assistant/chat/history/attachments/voice, profile/DNA/memory/journal/planner, finance, health, sports, wrapped.
+3. Creative and research: image, video, music, podcast, cinema, deep/semantic search, think room, news, safety.
+4. Specialized spaces: social, travel/trail, markets/crypto, product lens, Instagram analytics, future lab, app builder, PC bridge, support/admin.
+5. Full parity QA: every route and state, mobile/desktop, data sync, auth expiry, offline/slow network, billing confirmation, accessibility.
+
+## Rules
+
+- Do not delete or replace working web behavior without a regression test.
+- Do not mark unavailable backend integrations as complete with a visual mock.
+- Keep this register updated as each screen and acceptance gate is implemented and verified.
