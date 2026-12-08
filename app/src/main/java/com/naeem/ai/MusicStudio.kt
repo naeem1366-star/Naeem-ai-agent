@@ -514,7 +514,7 @@ private fun MusicCreationPanel(modifier:Modifier=Modifier,gatewayUrl:String,acce
         Button(
             onClick={
                 val duration=secondsText.toDoubleOrNull()
-                if(model.startsWith("eleven-")){
+                if(model.contains("eleven-")){
                     val min=if(model.contains("sound-effects"))0.5 else 3.0
                     val max=if(model.contains("sound-effects"))30.0 else 300.0
                     if(duration==null||duration !in min..max){status="مدت انتخابی خارج از محدوده مجاز این مدل است.";return@Button}
