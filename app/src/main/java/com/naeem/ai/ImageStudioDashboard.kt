@@ -404,17 +404,17 @@ fun ImageStudioDashboard(
 
             if (results.isNotEmpty()) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("خروجی‌ها (\${results.size})", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text("خروجی‌ها (${results.size})", color = Color.White, fontWeight = FontWeight.Bold)
                     results.forEachIndexed { index, bitmap ->
                         Card(colors = CardDefaults.cardColors(containerColor = SupraGlass.Glass), shape = RoundedCornerShape(16.dp)) {
                             Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("تصویر \${index + 1}", color = Color.White, fontWeight = FontWeight.SemiBold)
+                                Text("تصویر ${index + 1}", color = Color.White, fontWeight = FontWeight.SemiBold)
                                 Image(bitmap.asImageBitmap(), null, Modifier.fillMaxWidth().heightIn(max = 420.dp), contentScale = ContentScale.Fit)
                                 OutlinedButton(onClick = {
                                     saveTarget = bitmap
-                                    saveLauncher.launch("EMA-image-\${index + 1}.png")
+                                    saveLauncher.launch("EMA-image-${index + 1}.png")
                                 }, modifier = Modifier.fillMaxWidth()) {
-                                    Icon(Icons.Default.SaveAlt, null); Spacer(Modifier.width(7.dp)); Text("ذخیره تصویر \${index + 1}")
+                                    Icon(Icons.Default.SaveAlt, null); Spacer(Modifier.width(7.dp)); Text("ذخیره تصویر ${index + 1}")
                                 }
                             }
                         }
@@ -482,7 +482,7 @@ fun ImageStudioDashboard(
                             results.forEach { runCatching { it.recycle() } }
                             results = bitmaps
                             bitmaps.forEach { bitmap -> onImageCreated(bitmap, pendingPrompt) }
-                            status = if (bitmaps.size == 1) "تصویر ساخته شد." else "\${bitmaps.size} تصویر ساخته شد."
+                            status = if (bitmaps.size == 1) "تصویر ساخته شد." else "${bitmaps.size} تصویر ساخته شد."
                         }.onFailure { failure ->
                             error = failure.message ?: "ساخت تصویر ناموفق بود."
                             status = ""
