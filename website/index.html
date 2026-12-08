@@ -400,17 +400,6 @@ h1{font-size:clamp(34px,4.9vw,62px)}
 <body>
 <canvas id="particles"></canvas>
 <canvas id="code-rain" aria-hidden="true"></canvas>
-<div class="ema-loader" id="ema-loader" role="status" aria-live="polite">
-  <div class="loader-content">
-    <div class="loader-orb"><span>EMA</span></div>
-    <div class="loader-brand">E M A</div>
-    <div class="loader-en">WELCOME TO YOUR INTELLIGENCE</div>
-    <div class="loader-fa">به ایما خوش آمدی</div>
-    <div class="loader-slogan">تو زندگی کن؛ ایما حواسش هست.</div>
-    <div class="loader-track"><i></i></div>
-    <div class="loader-status">INITIALIZING YOUR PERSONAL SPACE <span>...</span></div>
-  </div>
-</div>
 <div class="wrap">
 <header><nav class="nav"><a href="#how-it-works">قابلیت‌ها</a><button onclick="showAbout()">ایما چیست؟</button></nav></header>
 <main>
@@ -602,23 +591,6 @@ document.addEventListener('visibilitychange',()=>{
 resizeCodeRain();
 startCodeRain();
 
-/* EMA intro: reveal the existing homepage only after its resources are ready */
-(()=>{
-  const loader=document.getElementById('ema-loader');
-  const started=performance.now();
-  let finished=false;
-  function reveal(){
-    if(finished)return;
-    finished=true;
-    const wait=Math.max(0,4500-(performance.now()-started));
-    setTimeout(()=>{loader.classList.add('is-leaving');setTimeout(()=>loader.remove(),850)},wait);
-  }
-  if(document.readyState==='complete')reveal();
-  else{
-    window.addEventListener('load',reveal,{once:true});
-    setTimeout(reveal,4800);
-  }
-})();
 const canvas=document.getElementById('particles'),ctx=canvas.getContext('2d');let pts=[],w=0,h=0,raf=0;
 function resize(){const d=Math.min(devicePixelRatio||1,2);w=innerWidth;h=innerHeight;canvas.width=w*d;canvas.height=h*d;canvas.style.width=w+'px';canvas.style.height=h+'px';ctx.setTransform(d,0,0,d,0,0);pts=Array.from({length:Math.min(75,Math.floor(w/17))},()=>({x:Math.random()*w,y:Math.random()*h,r:Math.random()*1.5+.3,v:Math.random()*.22+.05,a:Math.random()*.35+.08}))}
 function draw(){ctx.clearRect(0,0,w,h);for(const p of pts){p.y-=p.v;if(p.y<0)p.y=h;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fillStyle='rgba(177,223,255,'+p.a+')';ctx.fill()}raf=requestAnimationFrame(draw)}
@@ -717,5 +689,82 @@ addEventListener('resize',resize);resize();draw();if('serviceWorker'in navigator
 @media(prefers-reduced-motion:reduce){
   .ema-loader:before,.ema-loader:after,.loader-orb,.loader-track i,.loader-status span{animation:none!important}
   #code-rain{opacity:.12}
-}</style>
+}
+/* EMA cinematic opening: full-screen motion scene, no blocking loader */
+.hero{
+  position:relative;isolation:isolate;overflow:hidden;
+  min-height:calc(100svh - 82px);
+  display:flex;align-items:center;justify-content:center;
+  padding:clamp(54px,8vh,100px) 20px;
+  text-align:center;
+  border-bottom:1px solid rgba(120,255,170,.10);
+}
+.hero:before{
+  content:"";position:absolute;inset:-15%;z-index:-1;pointer-events:none;
+  background:
+    radial-gradient(ellipse at 50% 48%,rgba(54,255,130,.13),transparent 25%),
+    radial-gradient(ellipse at 50% 50%,rgba(57,128,255,.15),transparent 52%),
+    linear-gradient(115deg,transparent 35%,rgba(110,255,174,.08) 49%,transparent 56%);
+  animation:emaSceneLight 12s ease-in-out infinite alternate;
+}
+.hero:after{
+  content:"";position:absolute;inset:0;z-index:1;pointer-events:none;
+  background:linear-gradient(180deg,rgba(5,10,19,.12),transparent 32%,rgba(5,10,19,.25)),
+    radial-gradient(ellipse at center,transparent 25%,rgba(4,8,17,.62) 100%);
+}
+.hero-copy{
+  position:relative;z-index:3;width:min(900px,100%);max-width:900px;
+  margin:auto;padding:clamp(22px,4vw,48px);
+  border:1px solid rgba(142,255,188,.14);border-radius:30px;
+  background:linear-gradient(145deg,rgba(6,16,24,.56),rgba(8,12,28,.36));
+  box-shadow:0 30px 100px rgba(0,0,0,.24),inset 0 1px rgba(255,255,255,.06);
+  backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);
+}
+.hero-copy .eyebrow{color:#a7f8bd}
+.hero-copy h1{font-size:clamp(42px,7vw,86px);line-height:1.2;margin:18px 0}
+.hero-copy h1 span{background:linear-gradient(90deg,#f4fff5,#7dff9f 42%,#9bd8ff 75%,#c2a8ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero-copy .lead{max-width:720px;margin:0 auto 18px;color:#d0dfd5;font-size:clamp(13px,1.35vw,16px)}
+.hero-copy .hero-tagline{font-size:clamp(13px,1.4vw,17px);color:#e8fff0}
+.hero-copy .micro{color:#9ab6a4}
+.visual{
+  position:absolute!important;inset:0!important;height:auto!important;min-height:0;
+  z-index:0;pointer-events:none;overflow:hidden!important;opacity:.9;
+}
+.visual .halo{width:min(74vw,760px);position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);filter:blur(26px);opacity:.9}
+.visual .orb{
+  position:absolute!important;top:49%;left:50%;width:clamp(210px,32vw,410px)!important;
+  transform:translate(-50%,-50%);opacity:.74;filter:saturate(1.25);
+}
+.visual .orbit{width:clamp(330px,52vw,650px)!important;height:clamp(130px,19vw,240px)!important}
+.visual .orbit.two{width:clamp(390px,62vw,760px)!important;height:clamp(155px,23vw,285px)!important}
+.visual .orbit.three{width:clamp(450px,72vw,880px)!important;height:clamp(180px,27vw,330px)!important}
+.visual .hero-actions{
+  pointer-events:auto;position:absolute!important;bottom:clamp(20px,5vh,54px)!important;
+  left:50%;transform:translateX(-50%);width:min(540px,calc(100% - 32px))!important;
+}
+.visual .hero-actions .btn{min-height:54px}
+@keyframes emaSceneLight{0%{transform:translate3d(-2%,1%,0) scale(.96);opacity:.55}100%{transform:translate3d(2%,-1%,0) scale(1.08);opacity:1}}
+@media(max-width:850px){
+  .hero{min-height:calc(100svh - 58px);padding:36px 14px 112px}
+  .hero-copy{padding:24px 18px;border-radius:24px}
+  .visual .orb{width:clamp(190px,48vw,300px)!important;top:45%}
+  .visual .orbit{width:86vw!important;height:33vw!important}
+  .visual .orbit.two{width:100vw!important;height:39vw!important}
+  .visual .orbit.three{width:112vw!important;height:44vw!important}
+}
+@media(max-width:560px){
+  .hero{min-height:calc(100svh - 58px);padding:28px 8px 105px}
+  .hero-copy{padding:22px 14px;border-radius:20px;background:rgba(5,13,22,.58)}
+  .hero-copy h1{font-size:clamp(35px,10vw,48px);margin:14px 0}
+  .hero-copy .lead{font-size:11px;line-height:1.9}
+  .visual .orb{width:205px!important;top:43%}
+  .visual .hero-actions{bottom:20px!important;gap:8px}
+  .visual .hero-actions .btn{min-height:49px;font-size:10px;padding:0 8px}
+  #code-rain{opacity:.30}
+}
+@media(prefers-reduced-motion:reduce){
+  .hero:before{animation:none}
+}
+
+</style>
 </body></html>
