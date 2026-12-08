@@ -1,4 +1,4 @@
-const CACHE = "ema-web-v5";
+const CACHE = "ema-web-v6";
 const ASSETS = [
   "./",
   "./index.html",
@@ -6,7 +6,9 @@ const ASSETS = [
   "./ema-mark.svg",
   "./manifest.webmanifest",
   "./ema-modules.js",
-  "./ema-modules.css"
+  "./ema-modules.css",
+  "./ema-account.js",
+  "./ema-account.css"
 ];
 
 self.addEventListener("install", event => {
