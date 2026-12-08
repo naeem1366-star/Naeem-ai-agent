@@ -47,3 +47,15 @@ alter table public.ema_social_profiles enable row level security;
 alter table public.ema_social_connection_requests enable row level security;
 revoke all on public.ema_social_settings, public.ema_social_profiles, public.ema_social_connection_requests from anon, authenticated;
 grant all on public.ema_social_settings, public.ema_social_profiles, public.ema_social_connection_requests to service_role;
+
+do $$ begin
+  if not exists (
+    select 1 from pg_constraint
+    where conname = 'ema_social_profiles_discoverable_public'
+      and conrelid = 'public.ema_social_profiles'::regclass
+  ) then
+    alter table public.ema_social_profiles
+      add constraint ema_social_profiles_discoverable_public
+      check (not discoverable or visibility = 'public');
+  end if;
+end $$;
