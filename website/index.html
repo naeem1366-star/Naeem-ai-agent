@@ -190,6 +190,60 @@ footer{padding:28px 0 34px;border-top:1px solid #ffffff12;color:#8391aa;font-siz
  .demo-feature-note{font-size:10px;line-height:1.8;padding:12px}
 }
 @media(max-width:370px){.capability-grid{grid-template-columns:1fr}}
+
+/* Fix: keep the EMA orb spherical while its surface gives a sense of rotation */
+.visual .orb{
+  overflow:hidden;
+  transform-style:preserve-3d;
+  backface-visibility:visible;
+  background:
+    radial-gradient(ellipse at 29% 21%,#ffffff 0%,#eaffff 4%,#b4fff5 11%,transparent 27%),
+    radial-gradient(ellipse at 35% 30%,#7cebe7 0%,#5a9fe0 31%,#5140a0 60%,#171638 83%,#070b1c 100%);
+  box-shadow:
+    inset -30px -34px 58px #020617c9,
+    inset 12px 10px 30px #ffffff66,
+    0 0 48px #78f5ed99,
+    0 0 125px #67b9ff77,
+    0 0 185px #9b78ff44;
+  animation:orbFloatOnly 6s ease-in-out infinite!important;
+}
+.visual .orb:before{
+  content:"";
+  position:absolute;
+  z-index:2;
+  inset:-8% auto -8% -70%;
+  width:58%;
+  border-radius:50%;
+  background:linear-gradient(90deg,transparent 0%,#ffffff08 25%,#ffffff55 48%,#b9fff44d 54%,#ffffff08 78%,transparent 100%);
+  filter:blur(7px);
+  transform:skewX(-18deg);
+  animation:globeSurfaceSweep 7s ease-in-out infinite;
+  pointer-events:none;
+}
+.visual .orb:after{
+  content:"";
+  position:absolute;
+  z-index:3;
+  inset:0;
+  border-radius:50%;
+  border:1px solid #ffffff55;
+  background:
+    radial-gradient(ellipse at 34% 25%,#ffffff20 0%,transparent 34%),
+    radial-gradient(ellipse at 70% 78%,#02061700 35%,#02061730 72%,#0206179c 100%);
+  box-shadow:inset 0 0 28px #ffffff20,inset -16px -18px 34px #02061755;
+  pointer-events:none;
+}
+@keyframes orbFloatOnly{
+  0%,100%{transform:translateY(0) rotateZ(-2deg)}
+  50%{transform:translateY(-9px) rotateZ(2deg)}
+}
+@keyframes globeSurfaceSweep{
+  0%,12%{left:-70%;opacity:0}
+  25%{opacity:.9}
+  62%{left:115%;opacity:.65}
+  78%,100%{left:115%;opacity:0}
+}
+
 </style>
 </head>
 <body>
