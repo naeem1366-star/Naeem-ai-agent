@@ -45,6 +45,7 @@ internal data class GisooCatalogModel(
     val provider: String,
     val description: String,
     val price: String,
+    val pricingRates: Map<String, Double>,
     val pricingUnit: String,
     val capabilities: String
 )
@@ -76,12 +77,13 @@ internal class GisooCatalogClient(private val gatewayUrl: String, private val to
                             val id = item.optString("id").takeIf { it.isNotBlank() } ?: return@mapNotNull null
                             val pricing = item.optJSONObject("ema_pricing_credits") ?: JSONObject()
                             val caps = item.optJSONObject("capabilities") ?: JSONObject()
+                            val priceRates = pricing.keys().asSequence().associateWith { key -> pricing.optDouble(key, 0.0) }
                             val priceText = pricing.keys().asSequence().take(3).map { key -> "$key: ${pricing.optString(key)} کردیت" }.joinToString(" · ")
                             val capText = caps.keys().asSequence().filter { key -> caps.opt(key) !is JSONObject }.take(6)
                                 .map { key -> "$key: ${caps.optString(key)}" }.joinToString(" · ")
                             GisooCatalogModel(id, item.optString("name").ifBlank { id.substringAfterLast('/') },
                                 item.optString("owned_by").ifBlank { "EMA AI" }, item.optString("description"),
-                                priceText, item.optString("pricing_unit"), capText)
+                                priceText, priceRates, item.optString("pricing_unit"), capText)
                         }
                     }
                 }.getOrElse { failure ->
