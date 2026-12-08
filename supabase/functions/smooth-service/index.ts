@@ -2154,16 +2154,21 @@ Deno.serve(async (request: Request) => {
         const billing = billingRows?.[0] || {};
         const creditsPerToman = Number(billing.credits_per_toman || 0);
         const markup = Math.max(0, Number(billing.markup_bps || 0));
-        const convertPricing = (pricing: any) => {
-          const result: Record<string, number> = {};
-          if (!(rate > 0) || !(creditsPerToman > 0)) return result;
-          for (const [key, value] of Object.entries(pricing || {})) {
-            const amount = Number(value);
-            if (Number.isFinite(amount) && amount > 0) {
-              result[key] = Math.max(1, Math.ceil(amount * rate * (1 + markup / 10000) * creditsPerToman));
-            }
+        const convertValue = (value: any): any => {
+          if (typeof value === "number" && Number.isFinite(value) && value > 0) {
+            return Math.max(1, Math.ceil(value * effectiveRate * (1 + markup / 10000) * creditsPerToman));
           }
-          return result;
+          if (Array.isArray(value)) return value.map(convertValue);
+          if (value && typeof value === "object") {
+            const converted: Record<string, any> = {};
+            for (const [key, nested] of Object.entries(value)) converted[key] = convertValue(nested);
+            return converted;
+          }
+          return value;
+        };
+        const convertPricing = (pricing: any) => {
+          if (!(effectiveRate > 0) || !(creditsPerToman > 0)) return {};
+          return convertValue(pricing || {});
         };
         return reply({
           ...catalog,
