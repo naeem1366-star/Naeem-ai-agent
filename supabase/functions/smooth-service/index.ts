@@ -1450,6 +1450,42 @@ Deno.serve(async (request: Request) => {
       }
     }
 
+    if (request.method === "POST" && route === "/v1/audio/speech/estimate") {
+      const body = await jsonBody(request);
+      const input = String(body?.input || "").trim();
+      if (!input || input.length > 4096) return reply({ error: { code: "INVALID_SPEECH_INPUT", message: "متن گفتار خالی یا بیش از حد طولانی است." } }, 400);
+      const catalog = await fetchGisooCatalog("audio_tts");
+      const items: any[] = Array.isArray(catalog?.data) ? catalog.data : [];
+      const requested = String(body?.model || Deno.env.get("GISOO_TTS_MODEL") || "").trim();
+      const available = items.filter((item: any) => item?.id && (item?.type === "audio_tts" || /eleven|tts/i.test(String(item.id))));
+      const preferred = requested ? available.find((item: any) => String(item.id) === requested) : null;
+      const ordered = [preferred, ...available.filter((item: any) => /eleven-v4/i.test(String(item.id))),
+        ...available.filter((item: any) => /eleven-v3/i.test(String(item.id))),
+        ...available.filter((item: any) => !/eleven-v[34]/i.test(String(item.id)))].filter((item: any, i: number, all: any[]) => item && all.findIndex((other: any) => other.id === item.id) === i);
+      const selected = ordered[0];
+      if (!selected) return reply({ error: { code: "GISOO_TTS_MODEL_NOT_ALLOWED", message: "مدل گفتار در فهرست مجاز گیسو پیدا نشد." } }, 503);
+      const pricing = selected.pricing || {};
+      const inputRate = Number(pricing.input_per_million || pricing.input_usd_per_million || 0);
+      const outputRate = Number(pricing.output_per_million || pricing.output_usd_per_million || 0);
+      const characterRate = Number(pricing.per_million_characters || pricing.per_million_chars || pricing.characters_per_million ||
+        (Number(pricing.per_character || 0) * 1_000_000) || (Number(pricing.per_1k_characters || pricing.per_1k_chars || 0) * 1000) || 0);
+      const estimateUsd = characterRate > 0 ? (input.length * characterRate) / 1_000_000 :
+        ((Math.ceil(input.length / 4) * inputRate) + (Math.ceil(input.length / 3) * outputRate)) / 1_000_000;
+      if (!(estimateUsd > 0)) return reply({ error: { code: "GISOO_TTS_PRICE_MISSING", message: "تعرفه تبدیل متن به گفتار مشخص نیست." } }, 503);
+      const [billingRows, walletRows] = await Promise.all([
+        serviceFetch("ema_billing_settings?select=ai_billing_enabled,usd_to_toman,markup_bps,credits_per_toman&singleton=eq.true&limit=1"),
+        serviceFetch("ema_credit_wallets?select=balance_credits&user_id=eq." + userId + "&limit=1"),
+      ]);
+      const billing = billingRows?.[0] || {};
+      const usdToToman = Number(billing.usd_to_toman || 0);
+      const creditsPerToman = Number(billing.credits_per_toman || 0);
+      const markup = Math.max(0, Number(billing.markup_bps || 0));
+      if (billing.ai_billing_enabled !== true || !(usdToToman > 0) || !(creditsPerToman > 0)) return reply({ error: { code: "AI_BILLING_NOT_ENABLED", message: "تعرفه و نرخ تبدیل کردیت هنوز آماده نیست." } }, 503);
+      const estimatedCredits = Math.max(1, Math.ceil(estimateUsd * usdToToman * (1 + markup / 10000) * creditsPerToman));
+      const balanceCredits = Number(walletRows?.[0]?.balance_credits || 0);
+      return reply({ model: String(selected.id), estimatedCredits, balanceCredits, canAfford: balanceCredits >= estimatedCredits });
+    }
+
     if (request.method === "POST" && route === "/v1/audio/speech") {
       const body = await jsonBody(request);
       const input = String(body?.input || "").trim();
