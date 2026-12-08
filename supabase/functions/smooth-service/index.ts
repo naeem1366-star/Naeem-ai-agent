@@ -2951,6 +2951,7 @@ Deno.serve(async (request: Request) => {
         const creditConversionReady = Number(billingSettings?.[0]?.credits_per_toman || 0) > 0;
         return reply({
           balanceCredits: Number(wallets?.[0]?.balance_credits || 0),
+          creditsPerToman: Number(billingSettings?.[0]?.credits_per_toman || 0),
           plans: plans || [],
           subscription: active ? { plan_name: active.ema_plans?.name || active.plan_id, ends_at: active.ends_at } : null,
           payment: {
