@@ -176,7 +176,7 @@ body:not(.authenticated) .shell,body:not(.authenticated) .mobilebar{display:none
 @media(max-width:600px){.parity-tool{align-items:flex-start;flex-wrap:wrap}.parity-status{margin-right:44px}.parity-copy{width:calc(100% - 54px)}}
 
 
-</style><link rel="stylesheet" href="ema-modules.css"></head>
+</style><link rel="stylesheet" href="ema-modules.css"><link rel="stylesheet" href="ema-account.css"></head>
 <body>
 <canvas id="app-code-rain" aria-hidden="true"></canvas>
 <section class="auth-gate" id="authGate" aria-label="ورود به ایما">
@@ -258,6 +258,7 @@ resize();start();window.addEventListener('resize',resize,{passive:true});documen
 })();
 </script>
 <script src="ema-modules.js"></script>
+<script src="ema-account.js"></script>
 <script>
 const SUPABASE_URL="https://ifloyzpvgjgmneqgcggu.supabase.co";
 const SUPABASE_KEY="sb_publishable_Vq7VJtBwR8azcEKsIOmc-Q_aqO-fzSh";
@@ -317,6 +318,17 @@ const parityDomains=[
 ["emasocial","شبکه اجتماعی EMA","شناخت علایق و مهارت‌ها و پیشنهاد ارتباط با رضایت کاربران",null],
 ["wrapped","روایت هفته و ماه","گزارش هفتگی و ماهانه از داده‌های ثبت‌شده",null]]]
 ];
+parityDomains.push(["account","حساب و خدمات",[
+["wallet","کیف پول و اشتراک","موجودی، پلن‌ها، سفارش‌ها و رسید پرداخت",null],
+["support","پشتیبانی EMA","ثبت درخواست و پیگیری پاسخ‌ها",null],
+["agent","ایجنت هوشمند EMA","ثبت و پیگیری وظایف در صف ایجنت",null],
+["profile","پروفایل حساب","ویرایش اطلاعات حساب و همگام‌سازی",null],
+["adminbilling","مدیریت پرداخت‌ها","بررسی رسیدها؛ فقط برای مدیر مجاز",null],
+["conversations","مدیریت گفت‌وگوها","نمایش گفت‌وگوهای همگام‌شده حساب",null],
+["digitaltwin","دوقلوی دیجیتال","تحلیل اهداف و عادت‌ها با داده ورودی کاربر",null],
+["dailypulse","نبض روزانه","ثبت حال و اتفاق‌های روز و خلاصه‌سازی",null],
+["gisoostudio","استودیوی خلاقیت GISOO","مرکز دسترسی ابزارهای خلاقانه",null]
+]]);
 function parityRender(){
  const filters=document.getElementById("parityFilters"),grid=document.getElementById("parityGrid");if(!filters||!grid)return;
  filters.innerHTML="";const all=document.createElement("button");all.className="btn small secondary";all.textContent="همه ابزارها";all.onclick=()=>parityRender();filters.appendChild(all);
