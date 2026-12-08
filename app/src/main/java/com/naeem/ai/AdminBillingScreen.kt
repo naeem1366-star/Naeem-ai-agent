@@ -317,17 +317,21 @@ fun AdminBillingScreen(client: BillingClient, accessToken: String, isEnglish: Bo
                             }
                             Text(provider, color = Color.White, fontWeight = FontWeight.SemiBold)
                             Text(statusLabel, color = if (status == "active") Color(0xFF9BE7C4) else Color(0xFFFFD18A))
-                            if (provider == "NetArz" && account.has("balance_usd") && !account.isNull("balance_usd")) {
+                            if (provider in setOf("NetArz", "Gisoo", "Gisoo / NetArz") && account.has("balance_usd") && !account.isNull("balance_usd")) {
+                                if (account.optBoolean("shared_balance")) Text(if (isEnglish) "Shared Gisoo / NetArz balance · shown once" else "موجودی مشترک گیسو و نت‌ارز · فقط یک‌بار محاسبه شده", color = muted, style = MaterialTheme.typography.labelSmall)
                                 Text((if (isEnglish) "Available credit: " else "اعتبار باقی‌مانده: ") + account.optString("balance_display").ifBlank { "$" + account.optString("balance_usd") }, color = accent)
                                 if (!account.isNull("balance_toman_estimate")) Text((if (isEnglish) "Approx. toman: " else "معادل تقریبی تومان: ") + money(account.optLong("balance_toman_estimate")), color = muted)
                                 if (!account.isNull("spent_usd")) Text((if (isEnglish) "Spent on this key: $" else "مصرف ثبت‌شده این کلید: $") + account.optString("spent_usd"), color = muted, style = MaterialTheme.typography.bodySmall)
+                                if (!account.isNull("gisoo_spent_usd")) Text((if (isEnglish) "Gisoo key spent: $" else "مصرف کلید گیسو: $") + account.optString("gisoo_spent_usd"), color = muted, style = MaterialTheme.typography.bodySmall)
+                                if (!account.isNull("spend_limit_usd")) Text((if (isEnglish) "Key spend limit: $" else "سقف هزینه کلید: $") + account.optString("spend_limit_usd"), color = muted, style = MaterialTheme.typography.bodySmall)
                                 if (!account.isNull("usage_30d_usd")) Text((if (isEnglish) "Last 30 days: $" else "مصرف ۳۰ روز اخیر: $") + account.optString("usage_30d_usd"), color = muted, style = MaterialTheme.typography.bodySmall)
+                                if (!account.isNull("gisoo_usage_30d_usd")) Text((if (isEnglish) "Gisoo last 30 days: $" else "مصرف گیسو در ۳۰ روز اخیر: $") + account.optString("gisoo_usage_30d_usd"), color = muted, style = MaterialTheme.typography.bodySmall)
                                 Text((if (isEnglish) "Project: " else "پروژه: ") + account.optString("project_name").ifBlank { "—" }, color = muted, style = MaterialTheme.typography.bodySmall)
                             }
-                            else if (provider == "NetArz") {
+                            else if (provider in setOf("NetArz", "Gisoo")) {
                                 Text(
-                                    if (isEnglish) "The NetArz key responded, but no balance value was returned. Check the live API response and key permissions."
-                                    else "کلید NetArz پاسخ داده، اما مقدار موجودی از API دریافت نشده است. پاسخ زنده سرویس و دسترسی کلید باید بررسی شود.",
+                                    if (isEnglish) "The provider key responded, but no balance value was returned. Check the live API response and key permissions."
+                                    else "کلید سرویس پاسخ داده، اما مقدار موجودی از API دریافت نشده است. پاسخ زنده سرویس و دسترسی کلید باید بررسی شود.",
                                     color = Color(0xFFFFD18A), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.End
                                 )
                             }
