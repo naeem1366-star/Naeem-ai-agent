@@ -242,6 +242,12 @@ class NetArzMediaGatewayClient(
         require(referenceImages.size <= 3) { "حداکثر سه تصویر مرجع مجاز است." }
         require(referenceAudio.size <= 3) { "حداکثر سه فایل صوتی مرجع مجاز است." }
         require(referenceVideoUrl.isNullOrBlank() || referenceVideoUrl.startsWith("https://")) { "ویدیوی مرجع باید نشانی HTTPS معتبر داشته باشد." }
+        require(imageBase64.isNullOrBlank() || (referenceImages.isEmpty() && referenceVideoUrl.isNullOrBlank() && referenceAudio.isEmpty())) {
+            "فریم آغازین را نمی‌توان هم‌زمان با فایل‌های مرجع ارسال کرد؛ یکی از دو روش ورودی را انتخاب کن."
+        }
+        require(referenceAudio.isEmpty() || referenceImages.isNotEmpty() || !referenceVideoUrl.isNullOrBlank()) {
+            "صدای مرجع به‌تنهایی قابل استفاده نیست؛ همراه آن دست‌کم یک تصویر یا ویدیوی مرجع انتخاب کن."
+        }
         val payload = JSONObject().put("model", model).put("prompt", prompt.trim())
             .put("seconds", seconds.toString()).put("size", size)
         if (!imageBase64.isNullOrBlank()) payload.put("image", "data:image/jpeg;base64,$imageBase64")
