@@ -95,7 +95,7 @@ fun GisooVoiceChangerScreen(
         Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF183C3B)), shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(if (isEnglish) "Transform a recording with EMA" else "یک فایل صوتی بده و صدای خروجی را با هوش مصنوعی EMA تغییر بده", color = Color.White, fontWeight = FontWeight.Bold)
-                Text(if (isEnglish) "The selected model and actual provider usage are billed through your EMA wallet. Super Admin bypasses EMA wallet charges." else "هزینه بر اساس مدل و مصرف واقعی محاسبه و از کیف پول EMA کسر می‌شود؛ مدیر کل از کسر کیف پول EMA مستثناست.", color = Color(0xFFC7D8D6), style = MaterialTheme.typography.bodySmall)
+                Text(if (isEnglish) "The selected model and actual usage are billed through your EMA wallet." else "هزینه بر اساس مدل و مدت فایل محاسبه و از کیف پول ایما کسر می‌شود؛ مدیر هم مانند سایر کاربران هزینه می‌پردازد.", color = Color(0xFFC7D8D6), style = MaterialTheme.typography.bodySmall)
             }
         }
 
