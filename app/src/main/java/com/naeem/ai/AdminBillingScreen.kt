@@ -346,7 +346,7 @@ fun AdminBillingScreen(client: BillingClient, accessToken: String, isEnglish: Bo
                             Text((if (isEnglish) "Recorded events: " else "تعداد رویدادهای ثبت‌شده: ") + item.optLong("event_count"), color = muted, style = MaterialTheme.typography.bodySmall)
                         }
                     }
-                    Text(if (isEnglish) "This is EMA's recorded usage cost, not a live provider account balance or invoice." else "این عدد هزینه مصرف ثبت‌شده در ایماست؛ موجودی زنده یا صورتحساب پنل GapGPT و NetArz نیست.", color = muted, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.End)
+                    Text(if (isEnglish) "This is EMA's recorded usage cost; live Gisoo / NetArz balance is shown separately above." else "این عدد هزینه مصرف ثبت‌شده در ایماست؛ موجودی زنده گیسو / نت‌ارز جداگانه بالاتر نمایش داده می‌شود.", color = muted, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.End)
                 }
                 "social" -> {
                     Text(if (isEnglish) "Global social network control" else "کنترل سراسری شبکه اجتماعی", color = Color.White, fontWeight = FontWeight.Bold)
