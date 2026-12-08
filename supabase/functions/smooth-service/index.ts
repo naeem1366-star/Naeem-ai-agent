@@ -201,6 +201,51 @@ Deno.serve(async (request: Request) => {
       }, lastStatus >= 400 && lastStatus < 600 ? lastStatus : 502);
     }
 
+    // Explicitly report media/model routes that are not configured rather than returning misleading 404s.
+    if (request.method === "GET" && route === "/v1/gisoo/models") {
+      const kind = url.searchParams.get("type") || "image";
+      return reply({
+        data: [],
+        type: kind,
+        configured: false,
+        message: "فهرست مدل‌های GISOO هنوز در درگاه امن وب پیکربندی نشده است.",
+      });
+    }
+
+    if (request.method === "GET" && route === "/v1/billing/model-prices") {
+      const rows = await serviceFetch("ema_pricing_rules?select=model,input_usd_per_million,output_usd_per_million,enabled&enabled=eq.true&order=model.asc");
+      const settings = await serviceFetch("ema_billing_settings?select=ai_billing_enabled,usd_to_toman,markup_bps,credits_per_toman&singleton=eq.true&limit=1");
+      return reply({ prices: rows || [], billingEnabled: settings?.[0]?.ai_billing_enabled === true, settings: settings?.[0] || null });
+    }
+
+    if (request.method === "POST" && (
+      route === "/v1/images/generations" ||
+      route === "/v1/ai/paid/chat/completions" ||
+      route === "/v1/billing/estimate-chat-model" ||
+      route === "/v1/billing/estimate-paid-chat" ||
+      route === "/v1/audio/speech/estimate" ||
+      route === "/v1/media/music" ||
+      route === "/v1/media/videos" ||
+      route === "/v1/media/reference-upload" ||
+      route === "/v1/media/reference-url"
+    )) {
+      const settings = await serviceFetch("ema_billing_settings?select=ai_billing_enabled&singleton=eq.true&limit=1");
+      if (settings?.[0]?.ai_billing_enabled !== true) {
+        return reply({
+          error: {
+            code: "AI_BILLING_DISABLED",
+            message: "این قابلیت به تعرفه فعال و رزرو اعتبار نیاز دارد. در حال حاضر پرداخت هوش مصنوعی در پنل EMA فعال نشده و هیچ هزینه‌ای از کیف پول کسر نشد.",
+          },
+        }, 503);
+      }
+      return reply({
+        error: {
+          code: "FEATURE_PROVIDER_NOT_CONFIGURED",
+          message: "تعرفه فعال است، اما اتصال ارائه‌دهنده این قابلیت هنوز در درگاه وب پیکربندی نشده است.",
+        },
+      }, 503);
+    }
+
     // Read-only provider inventory and capabilities; never expose provider secrets.
     if (request.method === "GET" && route === "/v1/ai/providers") {
       const freeKey = Deno.env.get("CHAT_SECONDARY_API_KEY") || Deno.env.get("CHAT_SECONDARY_APLIKEY") || "";
