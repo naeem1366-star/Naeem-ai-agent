@@ -20,7 +20,6 @@ import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
-import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.SaveAlt
 import androidx.compose.material3.*
@@ -96,7 +95,7 @@ private suspend fun prepareImageReference(context: android.content.Context, uri:
         check(bitmap.compress(Bitmap.CompressFormat.JPEG, 88, output)) { "آماده‌سازی تصویر مرجع ناموفق بود." }
         if (bitmap !== decoded) decoded.recycle()
         val compressed = output.toByteArray()
-        require(compressed.size <= 12 * 1024 * 1024) { "حجم تصویر مرجع پس از آماده‌سازی هنوز زیاد است." }
+        require(compressed.size <= 3_000_000) { "حجم تصویر مرجع پس از آماده‌سازی باید کمتر از ۳ مگابایت باشد." }
         val name = context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
             if (cursor.moveToFirst()) cursor.getString(0) else null
         }?.takeIf(String::isNotBlank) ?: "reference-image.jpg"
@@ -149,7 +148,9 @@ fun ImageStudioDashboard(
         quality = qualities.firstOrNull() ?: if (model.id.startsWith("gemini-3")) "1K" else "medium"
         outputFormat = imageCapabilityArray(caps, "output_formats", "output_format").firstOrNull() ?: "png"
         transparentBackground = false
-        if (!imageCapabilityFlag(caps, "image_input", "input_image", "reference_images", "supports_reference_images")) {
+        val supportsImageReference = imageCapabilityFlag(caps, "image_input", "input_image", "reference_images", "supports_reference_images") ||
+            model.id in setOf("gemini-3.1-flash-image", "gemini-3-pro-image", "gemini-3.1-flash-lite-image")
+        if (!supportsImageReference) {
             references.forEach { runCatching { it.bitmap.recycle() } }
             references = emptyList()
         } else {
@@ -225,7 +226,10 @@ fun ImageStudioDashboard(
     val caps = remember(model?.id, model?.capabilitiesJson) {
         model?.let { runCatching { JSONObject(it.capabilitiesJson) }.getOrDefault(JSONObject()) } ?: JSONObject()
     }
-    val supportsReferences = model != null && imageCapabilityFlag(caps, "image_input", "input_image", "reference_images", "supports_reference_images")
+    val supportsReferences = model != null && (
+        imageCapabilityFlag(caps, "image_input", "input_image", "reference_images", "supports_reference_images") ||
+            model.id in setOf("gemini-3.1-flash-image", "gemini-3-pro-image", "gemini-3.1-flash-lite-image")
+        )
     val referenceLimit = imageReferenceLimit(caps).takeIf { it > 0 } ?: if (supportsReferences) 4 else 0
     val sizes = imageCapabilityArray(caps, "sizes").ifEmpty { listOf("1024x1024") }
     val qualities = imageCapabilityArray(caps, "quality", "qualities").ifEmpty {
@@ -352,7 +356,7 @@ fun ImageStudioDashboard(
             Button(
                 onClick = {
                     if (prompt.isBlank()) { error = "توضیح تصویر را بنویس."; return@Button }
-                    if (supportsReferences && references.isNotEmpty() && !supportsReferences) { error = "این مدل ورودی تصویر را پشتیبانی نمی‌کند."; return@Button }
+                    if (references.isNotEmpty() && !supportsReferences) { error = "این مدل ورودی تصویر را پشتیبانی نمی‌کند."; return@Button }
                     if (estimatedCredits <= 0L) { error = "تعرفه مدل از گیسو دریافت نشد؛ برای جلوگیری از هزینه نامعلوم، اجرا متوقف شد."; return@Button }
                     pendingCredits = estimatedCredits
                     pendingPrompt = prompt
