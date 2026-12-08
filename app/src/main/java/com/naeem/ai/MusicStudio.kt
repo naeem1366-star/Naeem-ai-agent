@@ -452,12 +452,16 @@ private fun MusicCreationPanel(modifier:Modifier=Modifier,gatewayUrl:String,acce
     }
     val isSoundEffectModel = model.contains("sound-effects", ignoreCase=true)
     val isElevenModel = model.contains("eleven-", ignoreCase=true)
-    val supportsDuration = isElevenModel || selectedMusicCapabilities.has("seconds") ||
+    val modelDurationOptions = selectedMusicCapabilities.optJSONArray("seconds")?.let { values ->
+        (0 until values.length()).mapNotNull { values.optString(it).toDoubleOrNull() }
+    }.orEmpty()
+    val supportsDuration = isElevenModel || modelDurationOptions.isNotEmpty() ||
         selectedMusicCapabilities.has("min_seconds") || selectedMusicCapabilities.has("max_seconds")
     val minMusicSeconds = selectedMusicCapabilities.optDouble("min_seconds",
-        if (isSoundEffectModel) 0.5 else if (model.contains("eleven-music-v1")) 3.0 else 0.0)
+        modelDurationOptions.minOrNull() ?: if (isSoundEffectModel) 0.5 else if (model.contains("eleven-music-v1")) 3.0 else 0.0)
     val maxMusicSeconds = selectedMusicCapabilities.optDouble("max_seconds",
-        if (isSoundEffectModel) 30.0 else if (model.contains("eleven-music-v1")) 300.0 else 0.0)
+        modelDurationOptions.maxOrNull() ?: if (isSoundEffectModel) 30.0 else if (model.contains("eleven-music-v1")) 300.0 else 0.0)
+    val outputKind = if (isSoundEffectModel) "جلوه صوتی" else vocal
     val selectedMusicPrice = musicPrices[model]
     val durationForEstimate = secondsText.toDoubleOrNull() ?: 60.0
     val estimatedMusicCredits = selectedMusicPrice?.let { price ->
@@ -521,8 +525,6 @@ private fun MusicCreationPanel(modifier:Modifier=Modifier,gatewayUrl:String,acce
             Row(horizontalArrangement=Arrangement.spacedBy(7.dp)){
                 listOf("بی‌کلام","با کلام").forEach{FilterChip(selected=vocal==it,onClick={vocal=it},label={Text(it)})}
             }
-        } else {
-            vocal="جلوه صوتی"
         }
         if(vocal=="با کلام"){
             OutlinedTextField(value=voiceStyle,onValueChange={voiceStyle=it},modifier=Modifier.fillMaxWidth(),label={Text("نوع و حس خواننده")},singleLine=true)
@@ -556,15 +558,15 @@ private fun MusicCreationPanel(modifier:Modifier=Modifier,gatewayUrl:String,acce
                     status="مدت انتخابی خارج از محدوده مجاز این مدل است.";return@Button
                 }
                 val prompt=buildString{
-                    append("Create a ${if(vocal=="جلوه صوتی")"sound effect" else "music track"} in $style style. ")
+                    append("Create a ${if(outputKind=="جلوه صوتی")"sound effect" else "music track"} in $style style. ")
                     append("Mood: $mood. Instruments and sound design: $instruments. ")
-                    if(bpm.isNotBlank())append("Tempo: $bpm BPM. ")
-                    if(vocal=="بی‌کلام")append("Instrumental only, no vocals, no lyrics. ")
-                    if(vocal=="با کلام"){
+                    if(!isSoundEffectModel && bpm.isNotBlank())append("Tempo: $bpm BPM. ")
+                    if(outputKind=="بی‌کلام")append("Instrumental only, no vocals, no lyrics. ")
+                    if(outputKind=="با کلام"){
                         append("Vocals: $voiceStyle. Sing the supplied lyrics. ")
                         if(lyrics.isNotBlank())append("Lyrics:\n$lyrics\n")
                     }
-                    if(vocal=="جلوه صوتی")append("Generate only the sound effect, no music bed. ")
+                    if(outputKind=="جلوه صوتی")append("Generate only the sound effect, no music bed. ")
                     if(extraPrompt.isNotBlank())append("Additional direction: $extraPrompt")
                 }.take(4000)
                 pendingPrompt=prompt
