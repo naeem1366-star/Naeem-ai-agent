@@ -309,6 +309,11 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
             Text("توضیح ویدیو", color = Color.White, fontWeight = FontWeight.Bold)
             OutlinedTextField(prompt, { prompt = it.take(4000) }, modifier = Modifier.fillMaxWidth(), minLines = 4, placeholder = { Text("صحنه، سوژه، حرکت دوربین، نور و سبک ویدیو را توضیح بده…") }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedBorderColor = silver, unfocusedBorderColor = Color(0xFF46515F)))
             Text("${prompt.length}/4000 نویسه", color = muted, style = MaterialTheme.typography.labelSmall)
+            if (imageData != null) {
+                Text("حالت فریم آغازین فعاله؛ برای استفاده از تصاویر یا ویدیوی مرجع، اول تصویر آغازین رو حذف کن.", color = Color(0xFFFFD28A), style = MaterialTheme.typography.labelSmall)
+            } else if (referenceImagesData.isNotEmpty() || !referenceVideoUrl.isNullOrBlank()) {
+                Text("حالت فایل مرجع فعاله؛ برای استفاده از فریم آغازین، اول فایل‌های مرجع رو حذف کن.", color = Color(0xFFFFD28A), style = MaterialTheme.typography.labelSmall)
+            }
 
             if (model.imageInput) {
                 Text("تصویر آغازین ویدئو", color = Color.White, fontWeight = FontWeight.Bold)
@@ -343,6 +348,9 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
             }
             if (model.referenceAudio) {
                 Text("صدای مرجع (حداکثر ${model.maxReferenceAudio} فایل)", color = Color.White, fontWeight = FontWeight.Bold)
+                if (referenceImagesData.isEmpty() && referenceVideoUrl.isNullOrBlank()) {
+                    Text("برای فعال‌شدن انتخاب صدا، ابتدا حداقل یک تصویر یا ویدیوی مرجع اضافه کن.", color = muted, style = MaterialTheme.typography.labelSmall)
+                }
                 OutlinedButton(onClick = { referenceAudioPicker.launch("audio/*") }, enabled = !running && (referenceImagesData.isNotEmpty() || !referenceVideoUrl.isNullOrBlank()), modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Default.CloudDownload, null); Spacer(Modifier.width(7.dp)); Text("انتخاب فایل‌های صوتی MP3/WAV")
                 }
