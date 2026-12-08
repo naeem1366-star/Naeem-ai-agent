@@ -69,6 +69,8 @@ class NetArzMediaGatewayClient(
                     (0 until array.length()).mapNotNull { array.optString(it).takeIf(String::isNotBlank) }
                 }.orEmpty()
                 val seedance = id.contains("seedance-2", ignoreCase = true)
+                val creditPricing = item.optJSONObject("ema_pricing_credits") ?: JSONObject()
+                val sizeMultipliers = caps.optJSONObject("size_multipliers")?.let { obj -> obj.keys().asSequence().associateWith { key -> obj.optDouble(key, 1.0) } }.orEmpty()
                 NetArzVideoModel(
                     id = "gisoo:" + id,
                     name = item.optString("name").ifBlank { id.substringAfterLast('/') },
@@ -78,7 +80,10 @@ class NetArzMediaGatewayClient(
                     imageInput = !seedance && caps.optBoolean("image_input", id.contains("veo", true)),
                     videoInput = caps.optBoolean("video_input", seedance),
                     audio = caps.optBoolean("audio", false),
-                    pricePerSecondCredits = item.optJSONObject("ema_pricing_credits")?.optDouble("per_second", 0.0) ?: 0.0,
+                    pricePerSecondCredits = creditPricing.optDouble("per_second", 0.0),
+                    pricePerMinuteCredits = creditPricing.optDouble("per_minute", 0.0),
+                    pricePerRequestCredits = creditPricing.optDouble("per_request", 0.0),
+                    sizeMultipliers = sizeMultipliers,
                     referenceImages = seedance,
                     referenceVideo = seedance,
                     referenceAudio = seedance,
