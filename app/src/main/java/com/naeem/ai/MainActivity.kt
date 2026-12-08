@@ -1474,28 +1474,6 @@ fun NaeemApp(
         val parsedApiConfig = if (imageToSend.isNullOrBlank()) ApiConfigTextParser.parse(question) else null
         if (parsedApiConfig != null) {
             pendingApiConfig = parsedApiConfig
-        if (!shouldGenerateImage && !imageConfirmed && !paidFeatureConfirmed && !pendingPaidFeature.isNullOrBlank()) {
-            val feature = pendingPaidFeature.orEmpty()
-            busy = true
-            error = ""
-            scope.launch {
-                try {
-                    val token = chatAccessTokenProvider()
-                    val estimate = client.estimatePaidGateway(BuildConfig.CHAT_GATEWAY_URL, token, feature, model, finalQuestion)
-                    pendingPaidPrompt = finalQuestion
-                    pendingPaidFeatureForConfirm = feature
-                    pendingPaidEstimateCredits = estimate.optLong("estimatedCredits", 0L)
-                    pendingPaidCanAfford = estimate.optBoolean("canAfford", false)
-                    if (pendingPaidEstimateCredits <= 0L) throw IllegalStateException("هزینه این قابلیت قابل برآورد نیست؛ اجرا متوقف شد.")
-                    showPaidCostConfirm = true
-                } catch (e: Exception) {
-                    error = e.message ?: "برآورد هزینه قابلیت پولی ناموفق بود."
-                } finally {
-                    busy = false
-                }
-            }
-            return
-        }
             prompt = ""
             error = ""
             return
@@ -1522,6 +1500,28 @@ fun NaeemApp(
                     showImageCostConfirm = true
                 } catch (e: Exception) {
                     error = e.message ?: "برآورد هزینه ساخت تصویر ناموفق بود."
+                } finally {
+                    busy = false
+                }
+            }
+            return
+        }
+        if (!shouldGenerateImage && !imageConfirmed && !paidFeatureConfirmed && !pendingPaidFeature.isNullOrBlank()) {
+            val feature = pendingPaidFeature.orEmpty()
+            busy = true
+            error = ""
+            scope.launch {
+                try {
+                    val token = chatAccessTokenProvider()
+                    val estimate = client.estimatePaidGateway(BuildConfig.CHAT_GATEWAY_URL, token, feature, model, finalQuestion)
+                    pendingPaidPrompt = finalQuestion
+                    pendingPaidFeatureForConfirm = feature
+                    pendingPaidEstimateCredits = estimate.optLong("estimatedCredits", 0L)
+                    pendingPaidCanAfford = estimate.optBoolean("canAfford", false)
+                    if (pendingPaidEstimateCredits <= 0L) throw IllegalStateException("هزینه این قابلیت قابل برآورد نیست؛ اجرا متوقف شد.")
+                    showPaidCostConfirm = true
+                } catch (e: Exception) {
+                    error = e.message ?: "برآورد هزینه قابلیت پولی ناموفق بود."
                 } finally {
                     busy = false
                 }
