@@ -384,8 +384,10 @@ fun MusicStudioDashboard(onClose:()->Unit,onAskAi:(String)->Unit,initialTab:Stri
 private fun MusicCreationPanel(modifier:Modifier=Modifier,gatewayUrl:String,accessToken:String,onMessage:(String)->Unit){
     val context=LocalContext.current
     val api=remember(gatewayUrl,accessToken){NetArzMediaGatewayClient(gatewayUrl,accessToken)}
+    val catalog=remember(gatewayUrl,accessToken){GisooCatalogClient(gatewayUrl,accessToken)}
     val scope=rememberCoroutineScope()
-    var model by remember{mutableStateOf("lyria-3.5")}
+    var musicCatalogModels by remember{mutableStateOf<List<GisooCatalogModel>>(emptyList())}
+    var model by remember{mutableStateOf("gisoo:lyria-3.5")}
     var models by remember{mutableStateOf(listOf("lyria-3.5","lyria-3-pro-preview","lyria-3-clip-preview","openrouter/google/lyria-3-pro-preview","openrouter/google/lyria-3-clip-preview","eleven-music-v1","eleven-sound-effects-v3","eleven-sound-effects-v2"))}
     var modelsLoading by remember{mutableStateOf(false)}
     var musicPrices by remember{mutableStateOf<Map<String,NetArzMusicPrice>>(emptyMap())}
@@ -430,13 +432,32 @@ private fun MusicCreationPanel(modifier:Modifier=Modifier,gatewayUrl:String,acce
     LaunchedEffect(gatewayUrl,accessToken){
         if(accessToken.isNotBlank()){
             modelsLoading=true
-            runCatching{api.musicModels()}.onSuccess{found->if(found.isNotEmpty()){models=found;if(model !in found)model=found.first()}}
+            runCatching{catalog.models("music")}.onSuccess{found->
+                musicCatalogModels=found
+                val liveIds=found.map{"gisoo:"+it.id}
+                if(liveIds.isNotEmpty()){
+                    models=liveIds
+                    if(model !in liveIds)model=liveIds.first()
+                }
+            }.onFailure{status=it.message?: "فهرست زنده مدل‌های موسیقی دریافت نشد."}
             runCatching{api.musicModelPricing()}.onSuccess{prices->musicPrices=prices.associateBy{it.id}}
-                .onFailure{status=it.message?: "فهرست مدل‌های موسیقی دریافت نشد."}
+                .onFailure{status=it.message?: "تعرفه مدل‌های موسیقی دریافت نشد."}
             modelsLoading=false
         }
     }
 
+    val selectedMusicModel = musicCatalogModels.firstOrNull { "gisoo:"+it.id == model }
+    val selectedMusicCapabilities = remember(selectedMusicModel?.id, selectedMusicModel?.capabilitiesJson) {
+        selectedMusicModel?.let { runCatching { JSONObject(it.capabilitiesJson) }.getOrDefault(JSONObject()) } ?: JSONObject()
+    }
+    val isSoundEffectModel = model.contains("sound-effects", ignoreCase=true)
+    val isElevenModel = model.contains("eleven-", ignoreCase=true)
+    val supportsDuration = isElevenModel || selectedMusicCapabilities.has("seconds") ||
+        selectedMusicCapabilities.has("min_seconds") || selectedMusicCapabilities.has("max_seconds")
+    val minMusicSeconds = selectedMusicCapabilities.optDouble("min_seconds",
+        if (isSoundEffectModel) 0.5 else if (model.contains("eleven-music-v1")) 3.0 else 0.0)
+    val maxMusicSeconds = selectedMusicCapabilities.optDouble("max_seconds",
+        if (isSoundEffectModel) 30.0 else if (model.contains("eleven-music-v1")) 300.0 else 0.0)
     val selectedMusicPrice = musicPrices[model]
     val durationForEstimate = secondsText.toDoubleOrNull() ?: 60.0
     val estimatedMusicCredits = selectedMusicPrice?.let { price ->
@@ -464,20 +485,26 @@ private fun MusicCreationPanel(modifier:Modifier=Modifier,gatewayUrl:String,acce
         Text("۱. مدل تولید",color=Color.White,fontWeight=FontWeight.Bold)
         Box{
             OutlinedButton(onClick={modelMenu=true},modifier=Modifier.fillMaxWidth()){
-                Text(model,modifier=Modifier.weight(1f),color=Color.White)
+                Text(selectedMusicModel?.name ?: model.substringAfter("gisoo:"),modifier=Modifier.weight(1f),color=Color.White)
                 Icon(Icons.Default.ArrowDropDown,null)
             }
             DropdownMenu(expanded=modelMenu,onDismissRequest={modelMenu=false}){
-                models.forEach{item->DropdownMenuItem(text={Text(item)},onClick={model=item;modelMenu=false})}
+                models.forEach{item->
+                    val modelInfo=musicCatalogModels.firstOrNull{"gisoo:"+it.id==item}
+                    DropdownMenuItem(text={Text(modelInfo?.name ?: item.substringAfter("gisoo:"))},onClick={model=item;modelMenu=false;secondsText=if(item.contains("sound-effects"))"5" else "30";generated=null;status=""})
+                }
             }
         }
         if(modelsLoading)LinearProgressIndicator(Modifier.fillMaxWidth())
-        Text(when{
-            model.contains("clip") -> "کلیپ کوتاه، مناسب جینگل، اینترو و لوپ (حدود ۳۰ ثانیه)"
-            model.contains("lyria-3.5")||model.contains("pro-preview") -> "آهنگ کامل با امکان توصیف سبک و شعر"
-            model.contains("eleven-music-v1") -> "موسیقی با طول قابل انتخاب از ۳ تا ۳۰۰ ثانیه"
-            else -> "ساخت جلوه صوتی؛ طول قابل انتخاب از نیم تا ۳۰ ثانیه"
-        },color=Color(0xFFA8ADB8),style=MaterialTheme.typography.bodySmall)
+        Text(
+            selectedMusicModel?.description?.takeIf{it.isNotBlank()} ?: when {
+                model.contains("clip") -> "کلیپ کوتاه، مناسب جینگل، اینترو و لوپ"
+                model.contains("lyria-3.5")||model.contains("pro-preview") -> "آهنگ کامل با امکان توصیف سبک و شعر"
+                model.contains("eleven-music-v1") -> "موسیقی با طول قابل انتخاب از ۳ تا ۳۰۰ ثانیه"
+                else -> "ساخت جلوه صوتی؛ طول قابل انتخاب از نیم تا ۳۰ ثانیه"
+            },
+            color=Color(0xFFA8ADB8),style=MaterialTheme.typography.bodySmall
+        )
 
         Text("۲. مشخصات قطعه",color=Color.White,fontWeight=FontWeight.Bold)
         Text("سبک موسیقی",color=Color(0xFFBFC7D2),style=MaterialTheme.typography.labelMedium)
@@ -488,10 +515,14 @@ private fun MusicCreationPanel(modifier:Modifier=Modifier,gatewayUrl:String,acce
         }
         OutlinedTextField(value=mood,onValueChange={mood=it},modifier=Modifier.fillMaxWidth(),label={Text("حال‌وهوا")},placeholder={Text("مثلاً باشکوه، مرموز، آرام، پرانرژی")},singleLine=true)
         OutlinedTextField(value=instruments,onValueChange={instruments=it},modifier=Modifier.fillMaxWidth(),label={Text("سازها و بافت صوتی")},placeholder={Text("پیانو، ویولن، سینتی‌سایزر، درام…")})
-        OutlinedTextField(value=bpm,onValueChange={bpm=it.filter(Char::isDigit).take(3)},modifier=Modifier.fillMaxWidth(),label={Text("سرعت قطعه (BPM)")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number))
-        Text("نوع قطعه",color=Color(0xFFBFC7D2),style=MaterialTheme.typography.labelMedium)
-        Row(horizontalArrangement=Arrangement.spacedBy(7.dp)){
-            listOf("بی‌کلام","با کلام","جلوه صوتی").forEach{FilterChip(selected=vocal==it,onClick={vocal=it},label={Text(it)})}
+        if(!isSoundEffectModel) {
+            OutlinedTextField(value=bpm,onValueChange={bpm=it.filter(Char::isDigit).take(3)},modifier=Modifier.fillMaxWidth(),label={Text("سرعت قطعه (BPM)")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number))
+            Text("نوع قطعه",color=Color(0xFFBFC7D2),style=MaterialTheme.typography.labelMedium)
+            Row(horizontalArrangement=Arrangement.spacedBy(7.dp)){
+                listOf("بی‌کلام","با کلام").forEach{FilterChip(selected=vocal==it,onClick={vocal=it},label={Text(it)})}
+            }
+        } else {
+            vocal="جلوه صوتی"
         }
         if(vocal=="با کلام"){
             OutlinedTextField(value=voiceStyle,onValueChange={voiceStyle=it},modifier=Modifier.fillMaxWidth(),label={Text("نوع و حس خواننده")},singleLine=true)
@@ -499,12 +530,19 @@ private fun MusicCreationPanel(modifier:Modifier=Modifier,gatewayUrl:String,acce
             Text("برای آواز فارسی، تلفظ و وزن شعر ممکن است نیاز به چند بار تولید و انتخاب بهترین خروجی داشته باشد.",color=Color(0xFFFFD28A),style=MaterialTheme.typography.bodySmall)
         }
         OutlinedTextField(value=extraPrompt,onValueChange={extraPrompt=it},modifier=Modifier.fillMaxWidth(),minLines=3,label={Text("توضیحات تکمیلی")},placeholder={Text("مثلاً شروع خلوت، اوج تدریجی در میانه و پایان آرام؛ مناسب ویدیوی معماری لوکس…")})
-        if(model.contains("eleven-")){
-            OutlinedTextField(value=secondsText,onValueChange={secondsText=it.filter(Char::isDigit).take(3)},modifier=Modifier.fillMaxWidth(),label={Text(if(vocal=="جلوه صوتی")"مدت جلوه صوتی (۰٫۵ تا ۳۰ ثانیه)" else "مدت موسیقی (۳ تا ۳۰۰ ثانیه)")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number))
+        if(supportsDuration && minMusicSeconds > 0 && maxMusicSeconds >= minMusicSeconds){
+            OutlinedTextField(
+                value=secondsText,
+                onValueChange={secondsText=it.filter{ch->ch.isDigit()||ch=='.'}.take(6)},
+                modifier=Modifier.fillMaxWidth(),
+                label={Text("مدت خروجی (${minMusicSeconds} تا ${maxMusicSeconds} ثانیه)")},
+                singleLine=true,
+                keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal)
+            )
         }
         TextButton(onClick={advanced=!advanced}){Icon(Icons.Default.Tune,null);Text(if(advanced)"بستن تنظیمات پیشرفته" else "تنظیمات پیشرفته")}
         if(advanced){
-            if(model.contains("openrouter/")){
+            if(!isElevenModel){
                 Text("تنوع خلاقانه: ${"%.1f".format(java.util.Locale.US,temperature)}",color=Color.White)
                 Slider(value=temperature,onValueChange={temperature=it},valueRange=0f..1f)
                 OutlinedTextField(value=seedText,onValueChange={seedText=it.filter{ch->ch.isDigit()||ch=='-'}.take(18)},modifier=Modifier.fillMaxWidth(),label={Text("Seed (اختیاری برای خروجی نزدیک‌تر)")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number))
@@ -514,10 +552,8 @@ private fun MusicCreationPanel(modifier:Modifier=Modifier,gatewayUrl:String,acce
         Button(
             onClick={
                 val duration=secondsText.toDoubleOrNull()
-                if(model.contains("eleven-")){
-                    val min=if(model.contains("sound-effects"))0.5 else 3.0
-                    val max=if(model.contains("sound-effects"))30.0 else 300.0
-                    if(duration==null||duration !in min..max){status="مدت انتخابی خارج از محدوده مجاز این مدل است.";return@Button}
+                if(supportsDuration && (duration==null || duration !in minMusicSeconds..maxMusicSeconds)){
+                    status="مدت انتخابی خارج از محدوده مجاز این مدل است.";return@Button
                 }
                 val prompt=buildString{
                     append("Create a ${if(vocal=="جلوه صوتی")"sound effect" else "music track"} in $style style. ")
@@ -532,7 +568,7 @@ private fun MusicCreationPanel(modifier:Modifier=Modifier,gatewayUrl:String,acce
                     if(extraPrompt.isNotBlank())append("Additional direction: $extraPrompt")
                 }.take(4000)
                 pendingPrompt=prompt
-                pendingDuration=if(model.contains("eleven-"))duration else null
+                pendingDuration=if(supportsDuration)duration else null
                 showCostConfirm=true
             },
             enabled=!generating&&accessToken.isNotBlank()&&extraPrompt.length+lyrics.length<3900&&estimatedMusicCredits>0,
@@ -581,7 +617,7 @@ private fun MusicCreationPanel(modifier:Modifier=Modifier,gatewayUrl:String,acce
                 generating=true;status="در حال ارسال درخواست ساخت موسیقی…";generated=null;stopPreview()
                 scope.launch{
                     try{
-                        val result=api.generateMusic(model=model,prompt=pendingPrompt,seconds=pendingDuration,temperature=if(model.contains("openrouter/"))temperature.toDouble() else null,seed=if(model.contains("openrouter/"))seedText.toLongOrNull() else null)
+                        val result=api.generateMusic(model=model,prompt=pendingPrompt,seconds=pendingDuration,temperature=if(!isElevenModel)temperature.toDouble() else null,seed=if(!isElevenModel)seedText.toLongOrNull() else null)
                         generated=result
                         val file=java.io.File(context.cacheDir,"ima_music_"+System.currentTimeMillis()+"."+result.format)
                         withContext(Dispatchers.IO){file.writeBytes(result.bytes)}
