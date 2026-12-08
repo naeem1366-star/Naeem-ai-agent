@@ -130,7 +130,8 @@ fun ImageStudioDashboard(
     var confirmCost by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("") }
-    var result by remember { mutableStateOf<Bitmap?>(null) }
+    var results by remember { mutableStateOf<List<Bitmap>>(emptyList()) }
+    var saveTarget by remember { mutableStateOf<Bitmap?>(null) }
     var pendingCredits by remember { mutableLongStateOf(0L) }
     var pendingPrompt by remember { mutableStateOf("") }
     var pendingModel by remember { mutableStateOf<GisooCatalogModel?>(null) }
@@ -163,7 +164,8 @@ fun ImageStudioDashboard(
                 references = references.take(limit)
             }
         }
-        result = null
+        results.forEach { runCatching { it.recycle() } }
+        results = emptyList()
         error = ""
     }
 
@@ -212,7 +214,7 @@ fun ImageStudioDashboard(
     }
 
     val saveLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { uri ->
-        val bitmap = result
+        val bitmap = saveTarget
         if (uri != null && bitmap != null) scope.launch {
             runCatching {
                 withContext(Dispatchers.IO) {
@@ -222,6 +224,7 @@ fun ImageStudioDashboard(
                 }
             }.onSuccess { status = "تصویر با موفقیت ذخیره شد." }
                 .onFailure { error = it.message ?: "ذخیره تصویر ناموفق بود." }
+            saveTarget = null
         }
     }
 
@@ -399,13 +402,21 @@ fun ImageStudioDashboard(
                 Text(if (generating) "در حال ساخت…" else "برآورد ${estimatedCredits} کردیت · ساخت تصویر")
             }
 
-            result?.let { bitmap ->
-                Card(colors = CardDefaults.cardColors(containerColor = SupraGlass.Glass), shape = RoundedCornerShape(16.dp)) {
-                    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("خروجی تصویر", color = Color.White, fontWeight = FontWeight.Bold)
-                        Image(bitmap.asImageBitmap(), null, Modifier.fillMaxWidth().heightIn(max = 420.dp), contentScale = ContentScale.Fit)
-                        OutlinedButton(onClick = { saveLauncher.launch("EMA-image.png") }, modifier = Modifier.fillMaxWidth()) {
-                            Icon(Icons.Default.SaveAlt, null); Spacer(Modifier.width(7.dp)); Text("ذخیره تصویر")
+            if (results.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("خروجی‌ها (\${results.size})", color = Color.White, fontWeight = FontWeight.Bold)
+                    results.forEachIndexed { index, bitmap ->
+                        Card(colors = CardDefaults.cardColors(containerColor = SupraGlass.Glass), shape = RoundedCornerShape(16.dp)) {
+                            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("تصویر \${index + 1}", color = Color.White, fontWeight = FontWeight.SemiBold)
+                                Image(bitmap.asImageBitmap(), null, Modifier.fillMaxWidth().heightIn(max = 420.dp), contentScale = ContentScale.Fit)
+                                OutlinedButton(onClick = {
+                                    saveTarget = bitmap
+                                    saveLauncher.launch("EMA-image-\${index + 1}.png")
+                                }, modifier = Modifier.fillMaxWidth()) {
+                                    Icon(Icons.Default.SaveAlt, null); Spacer(Modifier.width(7.dp)); Text("ذخیره تصویر \${index + 1}")
+                                }
+                            }
                         }
                     }
                 }
@@ -455,7 +466,7 @@ fun ImageStudioDashboard(
                     status = "در حال ارسال درخواست به گیسو…"
                     scope.launch {
                         runCatching {
-                            imageClient.generateViaGateway(
+                            imageClient.generateViaGatewayBatch(
                                 gatewayUrl = gatewayUrl,
                                 accessToken = accessToken,
                                 model = "gisoo:" + chosen.id,
@@ -467,10 +478,11 @@ fun ImageStudioDashboard(
                                 referenceImages = references.map { it.dataUri },
                                 count = pendingCount
                             )
-                        }.onSuccess { bitmap ->
-                            result = bitmap
-                            onImageCreated(bitmap, pendingPrompt)
-                            status = "تصویر ساخته شد."
+                        }.onSuccess { bitmaps ->
+                            results.forEach { runCatching { it.recycle() } }
+                            results = bitmaps
+                            bitmaps.forEach { bitmap -> onImageCreated(bitmap, pendingPrompt) }
+                            status = if (bitmaps.size == 1) "تصویر ساخته شد." else "\${bitmaps.size} تصویر ساخته شد."
                         }.onFailure { failure ->
                             error = failure.message ?: "ساخت تصویر ناموفق بود."
                             status = ""
@@ -484,6 +496,9 @@ fun ImageStudioDashboard(
     }
 
     DisposableEffect(Unit) {
-        onDispose { references.forEach { runCatching { it.bitmap.recycle() } } }
+        onDispose {
+            references.forEach { runCatching { it.bitmap.recycle() } }
+            results.forEach { runCatching { it.recycle() } }
+        }
     }
 }
