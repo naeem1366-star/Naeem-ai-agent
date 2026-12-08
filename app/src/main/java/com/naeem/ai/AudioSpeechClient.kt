@@ -23,6 +23,32 @@ class AudioSpeechClient {
     /** Keep ordinary answers in one synthesis request to avoid audible gaps between separately generated sentences. */
     fun splitText(text: String): List<String> = splitForSpeech(text)
 
+    suspend fun estimateViaGateway(
+        gatewayUrl: String, accessToken: String, text: String, model: String = "gpt-4o-mini-tts"
+    ): JSONObject = withContext(Dispatchers.IO) {
+        val root = gatewayUrl.trim().trimEnd('/')
+        require(root.startsWith("https://", ignoreCase = true)) { "نشانی درگاه امن گفتار تنظیم نشده است." }
+        require(accessToken.isNotBlank()) { "برای برآورد هزینه گفتار وارد حساب ایما شو." }
+        val payload = JSONObject().put("model", model.trim()).put("input", text.take(4096))
+        val request = Request.Builder()
+            .url("$root/v1/audio/speech/estimate")
+            .header("apikey", EmaSupabaseConfig.PUBLISHABLE_KEY)
+            .header("Authorization", "Bearer $accessToken")
+            .header("Accept", "application/json")
+            .post(payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
+            .build()
+        http.newCall(request).execute().use { response ->
+            val raw = response.body?.string().orEmpty()
+            val json = runCatching { JSONObject(raw) }.getOrElse { JSONObject() }
+            if (!response.isSuccessful) {
+                val detail = json.optJSONObject("error")?.optString("message")
+                    ?.takeIf { it.isNotBlank() } ?: "برآورد هزینه صدای فارسی دریافت نشد."
+                throw IllegalStateException(detail)
+            }
+            json
+        }
+    }
+
     suspend fun synthesizeViaGateway(
         gatewayUrl: String,
         accessToken: String,
