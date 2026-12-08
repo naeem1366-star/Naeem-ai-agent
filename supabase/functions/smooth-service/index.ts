@@ -970,6 +970,19 @@ Deno.serve(async (request: Request) => {
       return reply({ provider: "brave", searched_at: new Date().toISOString(), results });
     }
 
+    // Paid media tools use NetArz only. Provider secrets never leave this function.
+    // Keep NetArz media credentials isolated from generic chat-provider settings.
+    const mediaNetarzKey = Deno.env.get("NETARZ_API_KEY") || Deno.env.get("Netarz") || Deno.env.get("CHAT_PRIMARY_API_KEY") || "";
+    const mediaNetarzBase = (Deno.env.get("NETARZ_BASE_URL") || "https://netarz.ir/api/ai/v1").replace(/\/+$/, "");
+    async function mediaProviderFetch (path: string, init: RequestInit = {}) {
+      if (!mediaNetarzKey || !mediaNetarzBase.startsWith("https://")) throw new Error("NETARZ_NOT_CONFIGURED");
+      return await fetch(mediaNetarzBase + path, {
+        ...init,
+        headers: { Authorization: `Bearer ${mediaNetarzKey}`, Accept: "application/json", ...(init.headers || {}) },
+        signal: init.signal || AbortSignal.timeout(180000),
+      });
+    }
+
     // Free media uses Experiential free-only lanes first. NetArz remains an explicit, paid fallback selected by the user.
     if (request.method === "POST" && route === "/v1/vision/product") {
       const body = await jsonBody(request);
@@ -1562,22 +1575,6 @@ Deno.serve(async (request: Request) => {
             ? "اعتبار کیف پول برای ساخت صدا کافی نیست."
             : "ساخت صدای گیسو ناموفق بود؛ اعتبار و تنظیمات مدل را بررسی کن." } }, status);
       }
-    }
-
-    // Paid media tools use NetArz only. Provider secrets never leave this function.
-    // Keep NetArz media credentials isolated from generic chat-provider settings.
-    const mediaNetarzKey = Deno.env.get("NETARZ_API_KEY") || Deno.env.get("Netarz") || Deno.env.get("CHAT_PRIMARY_API_KEY") || "";
-    const mediaNetarzBase = (Deno.env.get("NETARZ_BASE_URL") || "https://netarz.ir/api/ai/v1").replace(/\/+$/, "");
-    async function mediaProviderFetch (path: string, init: RequestInit = {}) {
-      if (!mediaNetarzKey || !mediaNetarzBase.startsWith("https://")) throw new Error("NETARZ_NOT_CONFIGURED");
-      return await fetch(mediaNetarzBase + path, {
-        ...init,
-        headers: { Authorization: `Bearer ${mediaNetarzKey}`, Accept: "application/json", ...(init.headers || {}) },
-        signal: init.signal || AbortSignal.timeout(180000),
-      });
-    
-
-
     }
 
     // Read the current USD/IRT conversion from NetArz itself. Prefer its FX API
