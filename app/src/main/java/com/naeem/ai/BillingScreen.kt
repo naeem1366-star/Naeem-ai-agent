@@ -29,6 +29,59 @@ import java.util.UUID
 import org.json.JSONObject
 import org.json.JSONArray
 
+import kotlin.math.roundToInt
+
+private data class GisooUsageEstimate(
+    val chats: Int,
+    val images: Int,
+    val videos: Int,
+    val songs: Int
+)
+
+private data class GisooUsageTier(
+    val credits: Long,
+    val chats: Int,
+    val images: Int,
+    val videos: Int,
+    val songs: Int
+)
+
+private fun estimateGisooUsage(credits: Long): GisooUsageEstimate {
+    val tiers = listOf(
+        GisooUsageTier(500_000L, 280, 130, 5, 29),
+        GisooUsageTier(1_000_000L, 580, 260, 10, 58),
+        GisooUsageTier(3_000_000L, 1_700, 790, 32, 170),
+        GisooUsageTier(5_000_000L, 2_900, 1_300, 53, 290)
+    )
+    if (credits <= 0L) return GisooUsageEstimate(0, 0, 0, 0)
+
+    fun estimate(value: (GisooUsageTier) -> Int): Int {
+        val first = tiers.first()
+        if (credits <= first.credits) {
+            return (value(first) * credits.toDouble() / first.credits).roundToInt().coerceAtLeast(0)
+        }
+        val upperIndex = tiers.indexOfFirst { it.credits >= credits }
+        val lower: GisooUsageTier
+        val upper: GisooUsageTier
+        if (upperIndex >= 0) {
+            lower = tiers[upperIndex - 1]
+            upper = tiers[upperIndex]
+        } else {
+            lower = tiers[tiers.lastIndex - 1]
+            upper = tiers.last()
+        }
+        val fraction = (credits - lower.credits).toDouble() / (upper.credits - lower.credits).toDouble()
+        return (value(lower) + (value(upper) - value(lower)) * fraction).roundToInt().coerceAtLeast(0)
+    }
+
+    return GisooUsageEstimate(
+        chats = estimate { it.chats },
+        images = estimate { it.images },
+        videos = estimate { it.videos },
+        songs = estimate { it.songs }
+    )
+}
+
 @Composable
 fun BillingScreen(accessToken:String,gatewayUrl:String,isEnglish:Boolean,onClose:()->Unit,accessTokenProvider:suspend ()->String={accessToken},accessTokenRefreshProvider:suspend ()->String=accessTokenProvider) {
     val client=remember(gatewayUrl) { BillingClient(gatewayUrl) }
@@ -204,9 +257,42 @@ fun BillingScreen(accessToken:String,gatewayUrl:String,isEnglish:Boolean,onClose
                                     Text(item[1], color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
                                     Text(if (selected) "✓" else "○", color = if (selected) Color(0xFF9BE7C4) else Color.LightGray, style = MaterialTheme.typography.titleLarge)
                                 }
-                                Text((if (isEnglish) "Receive: " else "دریافت: ") + NumberFormat.getNumberInstance(Locale.US).format(((item[0].toLongOrNull() ?: 0L) * data.catalog.creditsPerToman).toLong()) + (if (isEnglish) " credits" else " کردیت"), color = accent, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End)
+                                val packageCredits = ((item[0].toLongOrNull() ?: 0L) * data.catalog.creditsPerToman).toLong()
+                                val usage = estimateGisooUsage(packageCredits)
+                                Text(
+                                    (if (isEnglish) "You receive: " else "اعتبار دریافتی: ") +
+                                        NumberFormat.getNumberInstance(Locale.US).format(packageCredits) +
+                                        (if (isEnglish) " EMA credits" else " کردیت ایما"),
+                                    color = accent, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End
+                                )
+                                Text(if (isEnglish) "Approximate usage with this package" else "برآورد تقریبی خدمات این بسته", color = Color(0xFFB9C8D9), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelMedium)
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text((if (isEnglish) "Images: " else "تصویر: ") + NumberFormat.getNumberInstance(Locale.US).format(usage.images), color = Color.White, style = MaterialTheme.typography.bodySmall)
+                                    Text((if (isEnglish) "Chats: " else "گفت‌وگو: ") + NumberFormat.getNumberInstance(Locale.US).format(usage.chats), color = Color.White, style = MaterialTheme.typography.bodySmall)
+                                }
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text((if (isEnglish) "Songs: " else "آهنگ: ") + NumberFormat.getNumberInstance(Locale.US).format(usage.songs), color = Color.White, style = MaterialTheme.typography.bodySmall)
+                                    Text((if (isEnglish) "Videos: " else "ویدیو: ") + NumberFormat.getNumberInstance(Locale.US).format(usage.videos), color = Color.White, style = MaterialTheme.typography.bodySmall)
+                                }
                                 HorizontalDivider(color = Color(0x33536B86))
                             }
+                        }
+                    }
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFF172B42)),
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(1.dp, Color(0xFF8CC4FF).copy(alpha = .22f))
+                    ) {
+                        Column(Modifier.fillMaxWidth().padding(14.dp), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(if (isEnglish) "Important: usage estimates are approximate" else "توضیح مهم درباره تعداد خدمات", color = accent, fontWeight = FontWeight.Bold)
+                            Text(
+                                if (isEnglish)
+                                    "All chat, image, video and song counts are estimates, not guarantees. They are based on Gisoo's published examples: ordinary chat with Gemini 3.8 Flash, a 1024×1024 square image at balanced quality, a 4-second video at economical quality, and a short music clip. Actual usage varies with the selected model, quality, prompt and response length, and generation settings. Free-labelled models do not consume credits; the chat estimate refers to paid models. EMA deducts credits according to actual usage. The provider's operational Gisoo balance is separate and is never added to a customer's wallet."
+                                else
+                                    "تمام تعدادهای گفت‌وگو، تصویر، ویدیو و آهنگ تقریبی‌اند و تضمین‌شده نیستند. مبنا، نمونه‌های اعلام‌شده در گیسو است: گفت‌وگوی معمولی با Gemini 3.8 Flash، تصویر مربع ۱۰۲۴×۱۰۲۴ با کیفیت متعادل، ویدیوی ۴ ثانیه‌ای با کیفیت اقتصادی و آهنگ در اندازه کلیپ کوتاه. مصرف واقعی با توجه به مدل انتخابی، کیفیت، طول درخواست و پاسخ و تنظیمات تولید تغییر می‌کند. مدل‌هایی که برچسب «رایگان» دارند کردیت مصرف نمی‌کنند؛ تعداد گفت‌وگوها مربوط به مدل‌های پولی است. در EMA فقط مصرف واقعی از اعتبار کاربر کم می‌شود. موجودی عملیاتی گیسو جدا از کیف پول کاربران است و به حساب آن‌ها اضافه نمی‌شود.",
+                                color = Color(0xFFD6DFEA), style = MaterialTheme.typography.bodySmall,
+                                textAlign = TextAlign.End, lineHeight = MaterialTheme.typography.bodySmall.lineHeight * 1.35
+                            )
                         }
                     }
                     Button(
