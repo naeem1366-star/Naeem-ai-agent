@@ -474,16 +474,20 @@ private fun AppIntegrationIntro(isEnglish: Boolean = false, onEnter: () -> Unit)
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceBetween) {
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(11.dp)) {
-                    Image(painter = painterResource(R.drawable.ic_brain_mark), contentDescription = "EMA", modifier = Modifier.size(58.dp))
+                    if (page == 0) {
+                        DnaAnimatedVisual(Modifier.size(112.dp))
+                    } else {
+                        Image(painter = painterResource(R.drawable.ic_brain_mark), contentDescription = "EMA", modifier = Modifier.size(58.dp))
+                    }
                     Text(if (isEnglish) { if (page == 0) "Your Digital DNA" else "EMA tools" } else { if (page == 0) "DNA شخصی تو" else "ابزارهای ایما" },
                         color = silver, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                     Text(
                         if (page == 0) {
-                            if (isEnglish) "EMA can remember useful interests and goals that you choose to share. You can review, edit or delete them anytime. No background listening."
-                            else "ایما با اجازه تو، علایق و هدف‌های مهمی را که در گفت‌وگو می‌گویی به خاطر می‌سپارد؛ تا لازم نباشد هر بار از اول توضیح بدهی. اطلاعات همیشه قابل دیدن، اصلاح و حذف‌اند. ایما در پس‌زمینه به صدایت گوش نمی‌دهد."
+                            if (isEnglish) "Your Digital DNA is a private, evolving picture of what matters to you: your interests, goals, tastes, skills, experience, and the way you like to work. You do not need to fill out long forms. Just talk naturally or send a voice message. For example, tell EMA what kind of design you enjoy, what you are working toward, or how you prefer answers to be written. With your permission, EMA can remember useful details and use them to make future conversations, plans, and suggestions more relevant. A passing event is not automatically stored as a lasting preference. You can review, correct, or delete saved details at any time. Your information stays under your control, and EMA never listens in the background."
+                            else "DNA شخصی تو، تصویری خصوصی و زنده از چیزهایی است که برایت اهمیت دارند؛ از علایق، هدف‌ها و سلیقه‌ها تا مهارت‌ها، تجربه‌ها و شیوه‌ای که دوست داری کارها را پیش ببری. لازم نیست فرم طولانی پر کنی؛ کافی است طبیعی با ایما حرف بزنی یا پیام صوتی بفرستی. مثلاً درباره سبک طراحی موردعلاقه‌ات، کاری که در حال انجامش هستی یا نوع پاسخی که ترجیح می‌دهی صحبت کنی. ایما فقط با اجازه تو نکته‌های مفید و ماندگار را به خاطر می‌سپارد تا در گفت‌وگوها، برنامه‌ریزی‌ها و پیشنهادهای بعدی بهتر کمکت کند. هر اتفاق روزمره‌ای خودکار به شناخت دائمی تبدیل نمی‌شود. هر زمان بخواهی می‌توانی اطلاعات ثبت‌شده را ببینی، اصلاح یا حذف کنی. کنترل اطلاعات همیشه دست خودت است و ایما در پس‌زمینه به صدایت گوش نمی‌دهد."
                         } else {
-                            if (isEnglish) "Choose a space for everyday help, creative work, research or natural voice conversations."
-                            else "از یکجا به گفت‌وگو، تحلیل، ساخت محتوا و مدیریت کارهای روزمره دسترسی داری."
+                            if (isEnglish) "EMA brings your everyday tools together in one personal workspace. Talk with your assistant, research ideas, plan projects, create images, videos and music, or start a natural voice conversation. You can also keep track of health and fitness, organize travel and daily tasks, manage your finances, save memories, and review your activity. Each space has its own purpose, so information stays organized instead of getting lost in one long chat. Start with the tools you need today and explore the others whenever you are ready."
+                            else "ایما ابزارهای روزمره‌ات را در یک فضای شخصی کنار هم جمع می‌کند. می‌توانی گفت‌وگو کنی، تحقیق و ایده‌پردازی انجام بدهی، پروژه‌ها را برنامه‌ریزی کنی، تصویر و ویدئو و موسیقی بسازی یا مکالمه صوتی زنده داشته باشی. فضاهای سلامت و ورزش، سفر، کارهای روزانه، امور مالی، حافظه و روزنگار هم کمک می‌کنند اطلاعات هر بخش منظم و قابل پیگیری بماند و همه‌چیز میان پیام‌های پراکنده گم نشود. لازم نیست همه ابزارها را یک‌باره یاد بگیری؛ از بخشی که امروز به آن نیاز داری شروع کن و هر زمان خواستی سراغ بقیه برو."
                         },
                         color = muted, style = MaterialTheme.typography.bodyMedium, lineHeight = 23.sp, textAlign = TextAlign.Center)
                     if (page == 0) {
@@ -554,7 +558,7 @@ private fun AppIntegrationIntro(isEnglish: Boolean = false, onEnter: () -> Unit)
 
 @Composable
 private fun IntroFeatureCard(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, subtitle: String, modifier: Modifier = Modifier) {
-    Surface(modifier = modifier.height(94.dp), color = Color(0x66304760), shape = RoundedCornerShape(17.dp),
+    Surface(modifier = modifier.height(104.dp), color = Color(0x66304760), shape = RoundedCornerShape(17.dp),
         border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x446F9FC4))) {
         Column(Modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(icon, contentDescription = null, tint = Color(0xFF9BE0C1), modifier = Modifier.size(25.dp))
