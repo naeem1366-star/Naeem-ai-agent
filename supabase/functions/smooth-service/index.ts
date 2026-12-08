@@ -3055,6 +3055,23 @@ Deno.serve(async (request: Request) => {
     try { body = JSON.parse(raw); } catch { return reply({ error: { code: "INVALID_JSON", message: "ساختار گفتگو معتبر نیست." } }, 400); }
     if (!Array.isArray(body?.messages) || body.messages.length < 1 || body.messages.length > 30) return reply({ error: { code: "INVALID_REQUEST", message: "ساختار گفتگو معتبر نیست." } }, 400);
 
+    // Normalize persisted chat history before it reaches OpenAI-compatible providers.
+    // Older browser sessions may contain malformed history entries without a role.
+    const receivedMessageCount = body.messages.length;
+    body.messages = body.messages
+      .filter((message: any) => message && typeof message === "object" &&
+        ["system", "user", "assistant"].includes(message.role) &&
+        Object.prototype.hasOwnProperty.call(message, "content"))
+      .map((message: any) => ({ role: message.role, content: message.content }));
+    if (!body.messages.length || !body.messages.some((message: any) => message.role === "user")) {
+      return reply({ error: { code: "INVALID_MESSAGE_HISTORY", message: "پیام معتبر برای ارسال پیدا نشد؛ یک گفت‌وگوی تازه شروع کن." } }, 400);
+    }
+    if (body.messages.length !== receivedMessageCount) {
+      console.warn("EMA removed malformed saved chat history entries", {
+        removed: receivedMessageCount - body.messages.length,
+      });
+    }
+
     const latestUserContent = [...body.messages].reverse().find((message: any) => message?.role === "user")?.content;
     const latestUserText = typeof latestUserContent === "string"
       ? latestUserContent
@@ -3246,9 +3263,25 @@ Deno.serve(async (request: Request) => {
     );
     if (!candidates.length) return reply({ error: { code: "FREE_CHAT_NOT_CONFIGURED", message: "کلیدهای سرویس گفت‌وگو روی سرور تنظیم نشده‌اند." } }, 503);
 
-    // Ordinary text chat stays free and has no EMA-imposed daily message cap.
-    // Provider-native free-tier rate limits still apply; transient failures are
-    // handled by the Experiential Labs -> Groq free-only fallback chain.
+    // Free text chat is limited to five successful-attempt slots per UTC day.
+    // Paid model routes are handled above and do not consume this free allowance.
+    let freeChatQuotaReserved = false;
+    if (!superAdminChatAccess && !containsImage) {
+      const quota = await serviceFetch("rpc/ema_consume_free_chat_quota", {
+        method: "POST",
+        body: JSON.stringify({ p_user_id: userId, p_daily_limit: 5 }),
+      });
+      if (quota !== true) {
+        return reply({
+          error: {
+            code: "FREE_CHAT_DAILY_LIMIT",
+            message: "سهمیه رایگان امروزت تمام شده است. برای ادامه گفت‌وگو، کیف پولت را شارژ کن و از مدل‌های پیشرفته استفاده کن.",
+            daily_limit: 5,
+          },
+        }, 402);
+      }
+      freeChatQuotaReserved = true;
+    }
     const payloadFor = (provider: typeof candidates[number]) => ({
       model: containsImage
         ? provider.visionModel
@@ -3417,6 +3450,12 @@ Deno.serve(async (request: Request) => {
     }
 
     if (!result) {
+      if (freeChatQuotaReserved) {
+        await serviceFetch("rpc/ema_refund_free_chat_quota", {
+          method: "POST",
+          body: JSON.stringify({ p_user_id: userId }),
+        }).catch((error) => console.error("EMA free chat quota refund failed", error instanceof Error ? error.message : "unknown"));
+      }
       console.error("All EMA chat providers failed", { reason: lastFailure, modality: containsImage ? "vision" : "text" });
       const authFailure = /_http_(401|403)$/.test(lastFailure);
       const manualSelection = requestedProvider !== "auto";
