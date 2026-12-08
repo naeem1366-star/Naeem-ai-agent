@@ -2409,7 +2409,7 @@ fun NaeemApp(
                 Modifier.fillMaxSize()
                     .background(
                     Brush.verticalGradient(
-                        listOf(Color(0xFF070B14), Color(0xFF0B1424), Color(0xFF14263D), Color(0xFF080D18))
+                        listOf(Color(0xFF080D1B), Color(0xFF0B1021), Color(0xFF111A31), Color(0xFF080D1B))
                     )
                 )
                     .drawBehind {
@@ -2445,7 +2445,7 @@ fun NaeemApp(
                             style = MaterialTheme.typography.bodyMedium
                         )
                         Spacer(Modifier.height(34.dp))
-                        ThinkingOrb(diameter = 92.dp, active = true)
+                        ThinkingOrb(diameter = 184.dp, active = true)
                         Spacer(Modifier.height(12.dp))
                         val captionWords = speechCaption.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
                         val visibleCaption = captionWords.take(speechCaptionVisibleWords).joinToString(" ")
@@ -3742,29 +3742,28 @@ private fun ThinkingOrb(
     active: Boolean = true,
     onClick: (() -> Unit)? = null
 ) {
-    val motion = rememberInfiniteTransition(label = "ema-glass-orb")
+    val motion = rememberInfiniteTransition(label = "ema-website-orb")
     val rotation by motion.animateFloat(
         initialValue = 0f,
         targetValue = 360f,
         animationSpec = infiniteRepeatable(
-            animation = tween(if (active) 6800 else 11000, easing = LinearEasing),
+            animation = tween(if (active) 9000 else 15000, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
-        label = "orb-rotation"
+        label = "ema-website-orbit-rotation"
     )
     val breathe by motion.animateFloat(
-        initialValue = 0.965f,
-        targetValue = 1.035f,
+        initialValue = 0.975f,
+        targetValue = 1.025f,
         animationSpec = infiniteRepeatable(
-            animation = tween(2600, easing = FastOutSlowInEasing),
+            animation = tween(4200, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
-        label = "orb-breathe"
+        label = "ema-website-orb-breathe"
     )
-    val ice = Color(0xFFBDEBFF)
-    val cyan = Color(0xFF65D8F2)
-    val silver = Color(0xFFE7F5FF)
-    val lavender = Color(0xFF9BAEFF)
+    val ice = Color(0xFFEFFFFF)
+    val cyan = Color(0xFF65D9EE)
+    val lavender = Color(0xFFB69AFF)
     val orbModifier = Modifier.size(diameter)
         .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
 
@@ -3773,122 +3772,99 @@ private fun ThinkingOrb(
         val radius = size.minDimension * 0.315f * breathe
         val halo = radius * 2.45f
 
-        // Wide, feathered aura: several radial layers blend into the background.
+        // Website-matched atmospheric glow: violet, cyan and blue on EMA's deep-navy canvas.
         drawCircle(
             Brush.radialGradient(
-                listOf(cyan.copy(alpha = 0.26f), ice.copy(alpha = 0.12f),
-                    lavender.copy(alpha = 0.055f), Color.Transparent),
+                listOf(Color(0x669C8BFF), Color(0x554FE8DF), Color(0x20589BFF), Color.Transparent),
                 c, halo
             ), halo, c
         )
         drawCircle(
             Brush.radialGradient(
-                listOf(Color.Transparent, cyan.copy(alpha = 0.10f), Color.Transparent),
+                listOf(Color(0x4478F5ED), Color(0x1F67B9FF), Color.Transparent),
                 c, radius * 2.05f
             ), radius * 2.05f, c
         )
 
-        // Two rotating orbital ribbons make the movement visible at a glance.
-        for (orbit in 0..1) {
+        // Three orbital ribbons reproduce the website's tilted, independently moving rings.
+        for (orbit in 0..2) {
             val path = Path()
-            // Keep both orbital rings fully visible around the central orb.
-            val rx = radius * (1.38f + orbit * 0.12f)
-            val ry = radius * (0.72f + orbit * 0.12f)
-            val direction = if (orbit == 0) 1f else -1f
-            val angle = Math.toRadians((rotation * direction + orbit * 72f).toDouble())
+            val rx = radius * (1.34f + orbit * 0.13f)
+            val ry = radius * (0.57f + orbit * 0.10f)
+            val direction = if (orbit % 2 == 0) 1f else -1f
+            val angle = Math.toRadians((rotation * direction + orbit * 61f).toDouble())
             val ca = kotlin.math.cos(angle).toFloat()
             val sa = kotlin.math.sin(angle).toFloat()
-            for (i in 0..160) {
-                val t = i / 160f * (Math.PI * 2.0).toFloat()
+            for (i in 0..180) {
+                val t = i / 180f * (Math.PI * 2.0).toFloat()
                 val px = kotlin.math.cos(t) * rx
                 val py = kotlin.math.sin(t) * ry
                 val x = c.x + px * ca - py * sa
                 val y = c.y + px * sa + py * ca
                 if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
             }
-            drawPath(path, cyan.copy(alpha = 0.20f), style = Stroke(width = 7.dp.toPx()))
+            val ringColor = when (orbit) { 0 -> cyan; 1 -> lavender; else -> Color(0xFF8DAAFF) }
+            drawPath(path, ringColor.copy(alpha = 0.18f), style = Stroke(width = 6.dp.toPx()))
             drawPath(
                 path,
-                Brush.sweepGradient(listOf(Color.Transparent, ice.copy(alpha = 0.86f),
-                    cyan.copy(alpha = 0.72f), lavender.copy(alpha = 0.54f), Color.Transparent), c),
-                style = Stroke(width = if (orbit == 0) 2.2.dp.toPx() else 1.35.dp.toPx())
+                Brush.sweepGradient(
+                    listOf(Color.Transparent, ice.copy(alpha = 0.88f), ringColor.copy(alpha = 0.78f),
+                        lavender.copy(alpha = 0.52f), Color.Transparent), c
+                ),
+                style = Stroke(width = if (orbit == 0) 2.0.dp.toPx() else 1.35.dp.toPx())
             )
-            val particleAngle = angle + (if (orbit == 0) 0.7 else 2.8)
+            val particleAngle = angle + (if (orbit == 1) 2.4 else 0.65)
             val px = kotlin.math.cos(particleAngle).toFloat() * rx
             val py = kotlin.math.sin(particleAngle).toFloat() * ry
-            drawCircle(ice.copy(alpha = 0.92f), radius * 0.045f, Offset(c.x + px, c.y + py))
-            drawCircle(cyan.copy(alpha = 0.26f), radius * 0.105f, Offset(c.x + px, c.y + py))
+            drawCircle(ice.copy(alpha = 0.94f), radius * 0.045f, Offset(c.x + px, c.y + py))
+            drawCircle(ringColor.copy(alpha = 0.28f), radius * 0.11f, Offset(c.x + px, c.y + py))
         }
 
-        // Smooth luminous glass sphere: no internal moving strands.
-        // A cool bright core fades into a deep blue edge for stronger spherical depth.
+        // Luminous glass sphere, using the exact turquoise-to-indigo color direction of the site.
         drawCircle(
             Brush.radialGradient(
                 colorStops = arrayOf(
-                    0.00f to Color(0xFFF5FDFF),
-                    0.20f to Color(0xFFBCEFFF),
-                    0.48f to Color(0xFF70BFE0),
-                    0.76f to Color(0xFF315783),
-                    1.00f to Color(0xFF101B32)
+                    0.00f to Color(0xFFFFFFFF),
+                    0.05f to Color(0xFFEDFFFF),
+                    0.13f to Color(0xFFA9FFF5),
+                    0.27f to Color(0xFF65D9EE),
+                    0.52f to Color(0xFF7069E8),
+                    0.76f to Color(0xFF28205F),
+                    1.00f to Color(0xFF090D20)
                 ),
-                center = Offset(c.x - radius * 0.34f, c.y - radius * 0.42f),
+                center = Offset(c.x - radius * 0.42f, c.y - radius * 0.48f),
                 radius = radius * 1.58f
             ), radius, c
         )
-        // Soft internal light gives the glass a translucent, illuminated volume.
         drawCircle(
             Brush.radialGradient(
-                listOf(Color(0x66DDF8FF), Color(0x2299E9FF), Color.Transparent),
+                listOf(Color(0x66FFFFFF), Color(0x2299F5EC), Color.Transparent),
                 Offset(c.x - radius * 0.18f, c.y + radius * 0.18f),
                 radius * 1.12f
             ), radius * 0.96f, c
         )
-        // Broad upper-left specular reflection.
         drawOval(
             Brush.linearGradient(
-                listOf(Color(0xBFFFFFFF), Color(0x55E8FAFF), Color(0x00E8FAFF)),
+                listOf(Color(0xCFFFFFFF), Color(0x66E8FFFF), Color(0x00E8FAFF)),
                 start = Offset(c.x - radius * 0.72f, c.y - radius * 0.82f),
                 end = Offset(c.x + radius * 0.10f, c.y - radius * 0.12f)
             ),
             topLeft = Offset(c.x - radius * 0.68f, c.y - radius * 0.78f),
             size = androidx.compose.ui.geometry.Size(radius * 0.92f, radius * 0.43f)
         )
-        // Fine curved reflections and a subtle illuminated glass rim.
-        drawArc(
-            Brush.sweepGradient(
-                listOf(Color.Transparent, Color(0xD9FFFFFF), Color(0x667DEBFF), Color.Transparent),
-                c
-            ),
-            startAngle = 202f, sweepAngle = 108f, useCenter = false,
-            topLeft = Offset(c.x - radius * 0.91f, c.y - radius * 0.91f),
-            size = androidx.compose.ui.geometry.Size(radius * 1.82f, radius * 1.82f),
-            style = Stroke(width = 2.8.dp.toPx())
-        )
-        drawArc(
-            Color(0x667BE5FF), startAngle = 22f, sweepAngle = 72f, useCenter = false,
-            topLeft = Offset(c.x - radius * 0.86f, c.y - radius * 0.86f),
-            size = androidx.compose.ui.geometry.Size(radius * 1.72f, radius * 1.72f),
-            style = Stroke(width = 1.5.dp.toPx())
-        )
-        // Small sharp glints make the surface read as polished glass.
-        drawCircle(Color.White.copy(alpha = 0.92f), radius * 0.065f,
-            Offset(c.x - radius * 0.43f, c.y - radius * 0.57f))
-        drawCircle(Color.White.copy(alpha = 0.48f), radius * 0.026f,
-            Offset(c.x + radius * 0.49f, c.y + radius * 0.16f))
 
-        // Re-draw the near halves of both orbital ribbons over the glass core.
-        // The far halves remain behind it, creating a clear 3D wrap-around effect.
-        for (orbit in 0..1) {
+        // Repaint the lower halves of all three rings over the sphere to create a 3D wrap.
+        for (orbit in 0..2) {
             val frontPath = Path()
-            val rx = radius * (1.38f + orbit * 0.12f)
-            val ry = radius * (0.72f + orbit * 0.12f)
-            val direction = if (orbit == 0) 1f else -1f
-            val angle = Math.toRadians((rotation * direction + orbit * 72f).toDouble())
+            val rx = radius * (1.34f + orbit * 0.13f)
+            val ry = radius * (0.57f + orbit * 0.10f)
+            val direction = if (orbit % 2 == 0) 1f else -1f
+            val angle = Math.toRadians((rotation * direction + orbit * 61f).toDouble())
             val ca = kotlin.math.cos(angle).toFloat()
             val sa = kotlin.math.sin(angle).toFloat()
             var drawingFront = false
-            for (i in 0..160) {
-                val t = i / 160f * (Math.PI * 2.0).toFloat()
+            for (i in 0..180) {
+                val t = i / 180f * (Math.PI * 2.0).toFloat()
                 val px = kotlin.math.cos(t) * rx
                 val py = kotlin.math.sin(t) * ry
                 val x = c.x + px * ca - py * sa
@@ -3896,39 +3872,27 @@ private fun ThinkingOrb(
                 if (y >= c.y) {
                     if (!drawingFront) frontPath.moveTo(x, y) else frontPath.lineTo(x, y)
                     drawingFront = true
-                } else {
-                    drawingFront = false
-                }
+                } else drawingFront = false
             }
-            drawPath(frontPath, cyan.copy(alpha = 0.28f), style = Stroke(width = 7.dp.toPx()))
+            val ringColor = when (orbit) { 0 -> cyan; 1 -> lavender; else -> Color(0xFF8DAAFF) }
+            drawPath(frontPath, ringColor.copy(alpha = 0.24f), style = Stroke(width = 6.dp.toPx()))
             drawPath(
                 frontPath,
                 Brush.sweepGradient(listOf(Color.Transparent, ice.copy(alpha = 0.92f),
-                    cyan.copy(alpha = 0.82f), lavender.copy(alpha = 0.62f), Color.Transparent), c),
-                style = Stroke(width = if (orbit == 0) 2.4.dp.toPx() else 1.6.dp.toPx())
+                    ringColor.copy(alpha = 0.82f), lavender.copy(alpha = 0.58f), Color.Transparent), c),
+                style = Stroke(width = if (orbit == 0) 2.2.dp.toPx() else 1.5.dp.toPx())
             )
         }
 
-        // Soft glass edge, not a hard neon outline.
         drawCircle(
-            Brush.sweepGradient(listOf(Color.Transparent, ice.copy(alpha = 0.56f),
-                cyan.copy(alpha = 0.72f), lavender.copy(alpha = 0.48f), Color.Transparent), c),
-            radius * 1.005f, c, style = Stroke(width = 2.2.dp.toPx())
+            Brush.sweepGradient(listOf(Color.Transparent, ice.copy(alpha = 0.62f),
+                cyan.copy(alpha = 0.74f), lavender.copy(alpha = 0.54f), Color.Transparent), c),
+            radius * 1.005f, c, style = Stroke(width = 2.0.dp.toPx())
         )
-        drawCircle(Color.White.copy(alpha = 0.78f), radius * 0.052f,
-            Offset(c.x - radius * 0.40f, c.y - radius * 0.52f))
-        drawCircle(Color.White.copy(alpha = 0.38f), radius * 0.022f,
-            Offset(c.x + radius * 0.48f, c.y + radius * 0.19f))
-        drawArc(
-            Brush.sweepGradient(listOf(Color.Transparent, silver.copy(alpha = 0.72f),
-                cyan.copy(alpha = 0.20f), Color.Transparent), c),
-            startAngle = rotation * 0.75f + 205f,
-            sweepAngle = 82f,
-            useCenter = false,
-            topLeft = Offset(c.x - radius * 0.84f, c.y - radius * 0.84f),
-            size = androidx.compose.ui.geometry.Size(radius * 1.68f, radius * 1.68f),
-            style = Stroke(width = 2.4.dp.toPx())
-        )
+        drawCircle(Color.White.copy(alpha = 0.94f), radius * 0.055f,
+            Offset(c.x - radius * 0.43f, c.y - radius * 0.57f))
+        drawCircle(Color.White.copy(alpha = 0.42f), radius * 0.024f,
+            Offset(c.x + radius * 0.49f, c.y + radius * 0.16f))
     }
 }
 
