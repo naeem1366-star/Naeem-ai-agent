@@ -1,0 +1,462 @@
+package com.naeem.ai
+
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.util.Base64
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AddPhotoAlternate
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.SaveAlt
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+
+private data class ImageStudioReference(
+    val uri: Uri,
+    val bitmap: Bitmap,
+    val dataUri: String,
+    val name: String
+)
+
+private fun imageCapabilityArray(caps: JSONObject, vararg keys: String): List<String> {
+    for (key in keys) {
+        val value = caps.opt(key)
+        if (value is JSONArray) {
+            val result = (0 until value.length()).mapNotNull { value.optString(it).takeIf(String::isNotBlank) }
+            if (result.isNotEmpty()) return result
+        }
+        if (value is String && value.isNotBlank()) {
+            val result = value.split(",", "|").map { it.trim() }.filter(String::isNotBlank)
+            if (result.isNotEmpty()) return result
+        }
+    }
+    return emptyList()
+}
+
+private fun imageCapabilityFlag(caps: JSONObject, vararg keys: String): Boolean =
+    keys.any { key -> caps.has(key) && caps.optBoolean(key, false) }
+
+private fun imageReferenceLimit(caps: JSONObject): Int {
+    val value = listOf("max_reference_images", "max_images", "max_input_images")
+        .firstNotNullOfOrNull { key -> if (caps.has(key)) caps.optInt(key, 0) else null } ?: 0
+    return value.coerceIn(0, 4)
+}
+
+private suspend fun prepareImageReference(context: android.content.Context, uri: Uri): ImageStudioReference =
+    withContext(Dispatchers.IO) {
+        val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
+            val output = java.io.ByteArrayOutputStream()
+            val buffer = ByteArray(64 * 1024)
+            var total = 0L
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                total += count
+                require(total <= 16L * 1024L * 1024L) { "حجم هر تصویر مرجع نباید بیشتر از ۱۶ مگابایت باشد." }
+                output.write(buffer, 0, count)
+            }
+            output.toByteArray()
+        } ?: throw IllegalStateException("خواندن تصویر انتخاب‌شده ناموفق بود.")
+        val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+            ?: throw IllegalStateException("فرمت تصویر انتخاب‌شده قابل‌خواندن نیست.")
+        val scale = minOf(1f, 1536f / maxOf(decoded.width, decoded.height).toFloat())
+        val bitmap = if (scale < 1f) Bitmap.createScaledBitmap(
+            decoded, (decoded.width * scale).toInt().coerceAtLeast(1),
+            (decoded.height * scale).toInt().coerceAtLeast(1), true
+        ) else decoded
+        val output = java.io.ByteArrayOutputStream()
+        check(bitmap.compress(Bitmap.CompressFormat.JPEG, 88, output)) { "آماده‌سازی تصویر مرجع ناموفق بود." }
+        if (bitmap !== decoded) decoded.recycle()
+        val compressed = output.toByteArray()
+        require(compressed.size <= 12 * 1024 * 1024) { "حجم تصویر مرجع پس از آماده‌سازی هنوز زیاد است." }
+        val name = context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) cursor.getString(0) else null
+        }?.takeIf(String::isNotBlank) ?: "reference-image.jpg"
+        ImageStudioReference(uri, bitmap, "data:image/jpeg;base64," + Base64.encodeToString(compressed, Base64.NO_WRAP), name)
+    }
+
+@Composable
+fun ImageStudioDashboard(
+    gatewayUrl: String,
+    accessToken: String,
+    initialModelId: String = "",
+    onClose: () -> Unit,
+    onModelSelected: (String) -> Unit = {},
+    onImageCreated: (Bitmap, String) -> Unit = { _, _ -> }
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val catalog = remember(gatewayUrl, accessToken) { GisooCatalogClient(gatewayUrl, accessToken) }
+    val imageClient = remember { ImageGenerationClient() }
+    var models by remember { mutableStateOf<List<GisooCatalogModel>>(emptyList()) }
+    var selected by remember { mutableStateOf<GisooCatalogModel?>(null) }
+    var prompt by remember { mutableStateOf("") }
+    var size by remember { mutableStateOf("1024x1024") }
+    var quality by remember { mutableStateOf("medium") }
+    var outputFormat by remember { mutableStateOf("png") }
+    var transparentBackground by remember { mutableStateOf(false) }
+    var references by remember { mutableStateOf<List<ImageStudioReference>>(emptyList()) }
+    var loading by remember { mutableStateOf(false) }
+    var generating by remember { mutableStateOf(false) }
+    var modelPicker by remember { mutableStateOf(false) }
+    var confirmCost by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf("") }
+    var status by remember { mutableStateOf("") }
+    var result by remember { mutableStateOf<Bitmap?>(null) }
+    var pendingCredits by remember { mutableLongStateOf(0L) }
+    var pendingPrompt by remember { mutableStateOf("") }
+    var pendingModel by remember { mutableStateOf<GisooCatalogModel?>(null) }
+    var pendingSize by remember { mutableStateOf("1024x1024") }
+    var pendingQuality by remember { mutableStateOf("medium") }
+    var pendingFormat by remember { mutableStateOf("png") }
+    var pendingTransparent by remember { mutableStateOf(false) }
+
+    fun selectModel(model: GisooCatalogModel) {
+        selected = model
+        onModelSelected("gisoo:" + model.id)
+        val caps = runCatching { JSONObject(model.capabilitiesJson) }.getOrDefault(JSONObject())
+        val sizes = imageCapabilityArray(caps, "sizes")
+        val qualities = imageCapabilityArray(caps, "quality", "qualities")
+        size = sizes.firstOrNull() ?: "1024x1024"
+        quality = qualities.firstOrNull() ?: if (model.id.startsWith("gemini-3")) "1K" else "medium"
+        outputFormat = imageCapabilityArray(caps, "output_formats", "output_format").firstOrNull() ?: "png"
+        transparentBackground = false
+        if (!imageCapabilityFlag(caps, "image_input", "input_image", "reference_images", "supports_reference_images")) {
+            references.forEach { runCatching { it.bitmap.recycle() } }
+            references = emptyList()
+        } else {
+            val limit = imageReferenceLimit(caps).takeIf { it > 0 } ?: 4
+            if (references.size > limit) {
+                references.drop(limit).forEach { runCatching { it.bitmap.recycle() } }
+                references = references.take(limit)
+            }
+        }
+        result = null
+        error = ""
+    }
+
+    fun loadModels() {
+        scope.launch {
+            loading = true
+            error = ""
+            runCatching { catalog.models("image") }
+                .onSuccess { found ->
+                    models = found
+                    val wanted = initialModelId.removePrefix("gisoo:")
+                    val chosen = found.firstOrNull { it.id == wanted } ?: selected?.let { old -> found.firstOrNull { it.id == old.id } } ?: found.firstOrNull()
+                    if (chosen != null) selectModel(chosen)
+                    if (found.isEmpty()) error = "مدل تصویر فعالی از گیسو دریافت نشد."
+                }
+                .onFailure { error = it.message ?: "دریافت فهرست مدل‌های تصویر ناموفق بود." }
+            loading = false
+        }
+    }
+
+    LaunchedEffect(gatewayUrl, accessToken) {
+        if (accessToken.isNotBlank()) loadModels()
+        else error = "برای دریافت مدل‌ها و ساخت تصویر وارد حساب ایما شو."
+    }
+
+    val referencePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
+        if (uris.isNotEmpty()) scope.launch {
+            val caps = selected?.let { runCatching { JSONObject(it.capabilitiesJson) }.getOrDefault(JSONObject()) } ?: JSONObject()
+            val limit = (imageReferenceLimit(caps).takeIf { it > 0 } ?: 4).coerceIn(1, 4)
+            val chosen = uris.take((limit - references.size).coerceAtLeast(0))
+            if (chosen.isEmpty()) {
+                error = "تعداد تصاویر مرجع به سقف مجاز این مدل رسیده است."
+            } else {
+                val prepared = mutableListOf<ImageStudioReference>()
+                runCatching {
+                    chosen.forEach { uri -> prepared += prepareImageReference(context, uri) }
+                }.onSuccess {
+                    references = references + prepared
+                    error = ""
+                }.onFailure { failure ->
+                    prepared.forEach { runCatching { it.bitmap.recycle() } }
+                    error = failure.message ?: "آماده‌سازی تصویر مرجع ناموفق بود."
+                }
+            }
+        }
+    }
+
+    val saveLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { uri ->
+        val bitmap = result
+        if (uri != null && bitmap != null) scope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    context.contentResolver.openOutputStream(uri, "w")?.use { output ->
+                        check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)) { "ذخیره تصویر ناموفق بود." }
+                    } ?: throw IllegalStateException("فایل مقصد برای ذخیره باز نشد.")
+                }
+            }.onSuccess { status = "تصویر با موفقیت ذخیره شد." }
+                .onFailure { error = it.message ?: "ذخیره تصویر ناموفق بود." }
+        }
+    }
+
+    val model = selected
+    val caps = remember(model?.id, model?.capabilitiesJson) {
+        model?.let { runCatching { JSONObject(it.capabilitiesJson) }.getOrDefault(JSONObject()) } ?: JSONObject()
+    }
+    val supportsReferences = model != null && imageCapabilityFlag(caps, "image_input", "input_image", "reference_images", "supports_reference_images")
+    val referenceLimit = imageReferenceLimit(caps).takeIf { it > 0 } ?: if (supportsReferences) 4 else 0
+    val sizes = imageCapabilityArray(caps, "sizes").ifEmpty { listOf("1024x1024") }
+    val qualities = imageCapabilityArray(caps, "quality", "qualities").ifEmpty {
+        listOf(if (model?.id?.startsWith("gemini-3") == true) "1K" else "medium")
+    }
+    val formats = imageCapabilityArray(caps, "output_formats", "output_format").ifEmpty { listOf("png") }
+    val supportsTransparent = imageCapabilityFlag(caps, "transparent_background", "supports_transparent_background")
+    val maxOutputs = (caps.optInt("max_outputs", caps.optInt("max_images", 1))).coerceIn(1, 10)
+    val perImage = model?.pricingRates?.get("per_image") ?: model?.pricingRates?.get("image_per_image") ?: 0.0
+    val perRequest = model?.pricingRates?.get("per_request") ?: 0.0
+    val outputRate = model?.pricingRates?.get("output_per_million") ?: model?.pricingRates?.get("image_output_per_million") ?: 0.0
+    val estimate = when {
+        perImage > 0 -> perImage * 1
+        perRequest > 0 -> perRequest
+        outputRate > 0 -> outputRate * 1200.0 / 1_000_000.0
+        else -> 0.0
+    }
+    val estimatedCredits = kotlin.math.ceil(estimate).toLong().coerceAtLeast(if (estimate > 0) 1L else 0L)
+
+    Column(
+        Modifier.fillMaxSize().background(Color.Transparent).verticalScroll(rememberScrollState())
+            .imePadding().navigationBarsPadding().padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onClose, enabled = !generating) { Icon(Icons.Default.ArrowBack, "بازگشت", tint = SupraGlass.Silver) }
+            Column(Modifier.weight(1f)) {
+                Text("استودیوی تصویر EMA", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
+                Text(model?.name ?: "انتخاب مدل از فهرست زنده گیسو", color = SupraGlass.Muted, style = MaterialTheme.typography.bodySmall)
+            }
+            IconButton(onClick = { loadModels() }, enabled = !loading && !generating) { Icon(Icons.Default.Refresh, "به‌روزرسانی", tint = SupraGlass.Silver) }
+        }
+
+        if (loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = SupraGlass.Ice)
+        if (models.isNotEmpty()) {
+            OutlinedButton(onClick = { modelPicker = true }, modifier = Modifier.fillMaxWidth(), enabled = !generating) {
+                Text(model?.name ?: "انتخاب مدل تصویر", modifier = Modifier.weight(1f))
+                Text("تغییر مدل")
+            }
+        }
+
+        if (model == null) {
+            Text("برای شروع، یک مدل تصویر از فهرست زنده گیسو انتخاب کن.", color = SupraGlass.Muted)
+        } else {
+            OutlinedTextField(
+                value = prompt, onValueChange = { prompt = it.take(4000) },
+                modifier = Modifier.fillMaxWidth(), minLines = 4, maxLines = 7,
+                label = { Text("توضیح تصویری که می‌خواهی بسازی") },
+                placeholder = { Text("سوژه، سبک، نور، زاویه دوربین و جزئیات تصویر را بنویس…") },
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = Color.White, unfocusedTextColor = Color.White,
+                    focusedBorderColor = SupraGlass.Ice, unfocusedBorderColor = Color(0xFF46515F)
+                )
+            )
+
+            if (supportsReferences) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("تصاویر مرجع", color = Color.White, fontWeight = FontWeight.SemiBold)
+                        Text("برای ترکیب چند عکس یا ویرایش عکس موجود؛ حداکثر $referenceLimit تصویر", color = SupraGlass.Muted, style = MaterialTheme.typography.labelSmall)
+                    }
+                    OutlinedButton(
+                        onClick = { referencePicker.launch("image/*") },
+                        enabled = !generating && references.size < referenceLimit
+                    ) {
+                        Icon(Icons.Default.AddPhotoAlternate, null)
+                        Spacer(Modifier.width(5.dp))
+                        Text("افزودن")
+                    }
+                }
+                if (references.isNotEmpty()) {
+                    references.forEachIndexed { index, item ->
+                        Row(
+                            Modifier.fillMaxWidth().background(SupraGlass.Glass, RoundedCornerShape(12.dp)).padding(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Image(item.bitmap.asImageBitmap(), null, Modifier.size(66.dp), contentScale = ContentScale.Crop)
+                            Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+                                Text("تصویر مرجع ${index + 1}", color = Color.White, fontWeight = FontWeight.Medium)
+                                Text(item.name, color = SupraGlass.Muted, maxLines = 1, style = MaterialTheme.typography.labelSmall)
+                            }
+                            IconButton(onClick = {
+                                runCatching { item.bitmap.recycle() }
+                                references = references.filterIndexed { i, _ -> i != index }
+                            }, enabled = !generating) { Icon(Icons.Default.DeleteOutline, "حذف", tint = Color(0xFFFFA5A5)) }
+                        }
+                    }
+                }
+            }
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text("ابعاد", color = SupraGlass.Muted, style = MaterialTheme.typography.labelSmall)
+                    var sizeMenu by remember { mutableStateOf(false) }
+                    Box {
+                        OutlinedButton(onClick = { sizeMenu = true }, modifier = Modifier.fillMaxWidth(), enabled = !generating) { Text(size, maxLines = 1) }
+                        DropdownMenu(expanded = sizeMenu, onDismissRequest = { sizeMenu = false }) {
+                            sizes.forEach { option -> DropdownMenuItem(text = { Text(option) }, onClick = { size = option; sizeMenu = false }) }
+                        }
+                    }
+                }
+                Column(Modifier.weight(1f)) {
+                    Text("کیفیت", color = SupraGlass.Muted, style = MaterialTheme.typography.labelSmall)
+                    var qualityMenu by remember { mutableStateOf(false) }
+                    Box {
+                        OutlinedButton(onClick = { qualityMenu = true }, modifier = Modifier.fillMaxWidth(), enabled = !generating) { Text(quality, maxLines = 1) }
+                        DropdownMenu(expanded = qualityMenu, onDismissRequest = { qualityMenu = false }) {
+                            qualities.forEach { option -> DropdownMenuItem(text = { Text(option) }, onClick = { quality = option; qualityMenu = false }) }
+                        }
+                    }
+                }
+            }
+
+            if (supportsTransparent) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = transparentBackground, onCheckedChange = { transparentBackground = it }, enabled = !generating)
+                    Text("پس‌زمینه شفاف", color = Color.White)
+                }
+            }
+
+            if (error.isNotBlank()) Text(error, color = Color(0xFFFFA5A5), style = MaterialTheme.typography.bodySmall)
+            if (status.isNotBlank()) Text(status, color = Color(0xFF9BD2A9), style = MaterialTheme.typography.bodySmall)
+
+            Button(
+                onClick = {
+                    if (prompt.isBlank()) { error = "توضیح تصویر را بنویس."; return@Button }
+                    if (supportsReferences && references.isNotEmpty() && !supportsReferences) { error = "این مدل ورودی تصویر را پشتیبانی نمی‌کند."; return@Button }
+                    if (estimatedCredits <= 0L) { error = "تعرفه مدل از گیسو دریافت نشد؛ برای جلوگیری از هزینه نامعلوم، اجرا متوقف شد."; return@Button }
+                    pendingCredits = estimatedCredits
+                    pendingPrompt = prompt
+                    pendingModel = model
+                    pendingSize = size
+                    pendingQuality = quality
+                    pendingFormat = if (transparentBackground) "png" else outputFormat
+                    pendingTransparent = transparentBackground
+                    confirmCost = true
+                },
+                modifier = Modifier.fillMaxWidth().height(52.dp),
+                enabled = !generating && !loading && model != null
+            ) {
+                if (generating) CircularProgressIndicator(Modifier.size(18.dp), color = Color.Black, strokeWidth = 2.dp)
+                else Icon(Icons.Default.AutoAwesome, null)
+                Spacer(Modifier.width(8.dp))
+                Text(if (generating) "در حال ساخت…" else "برآورد ${estimatedCredits} کردیت · ساخت تصویر")
+            }
+
+            result?.let { bitmap ->
+                Card(colors = CardDefaults.cardColors(containerColor = SupraGlass.Glass), shape = RoundedCornerShape(16.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("خروجی تصویر", color = Color.White, fontWeight = FontWeight.Bold)
+                        Image(bitmap.asImageBitmap(), null, Modifier.fillMaxWidth().heightIn(max = 420.dp), contentScale = ContentScale.Fit)
+                        OutlinedButton(onClick = { saveLauncher.launch("EMA-image.png") }, modifier = Modifier.fillMaxWidth()) {
+                            Icon(Icons.Default.SaveAlt, null); Spacer(Modifier.width(7.dp)); Text("ذخیره تصویر")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (modelPicker) {
+        AlertDialog(
+            onDismissRequest = { modelPicker = false },
+            containerColor = Color(0xFF17283B),
+            title = { Text("مدل‌های تصویر گیسو", color = Color.White) },
+            text = {
+                LazyColumn(Modifier.heightIn(max = 440.dp)) {
+                    items(models, key = { it.id }) { item ->
+                        TextButton(onClick = { selectModel(item); modelPicker = false }, modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.fillMaxWidth()) {
+                                Text(item.name, color = Color.White, fontWeight = FontWeight.SemiBold)
+                                Text(item.price.ifBlank { "تعرفه نامشخص" }, color = SupraGlass.Muted, style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { modelPicker = false }) { Text("بستن") } }
+        )
+    }
+
+    if (confirmCost) {
+        AlertDialog(
+            onDismissRequest = { confirmCost = false },
+            containerColor = Color(0xFF17283B),
+            title = { Text("تأیید هزینه ساخت تصویر", color = Color.White) },
+            text = {
+                Text(
+                    "برآورد هزینه: حدود ${pendingCredits} کردیت. مبلغ نهایی براساس مصرف واقعی گیسو تسویه می‌شود." +
+                        if (references.isNotEmpty()) " هزینه ورودی تصاویر مرجع ممکن است مبلغ نهایی را تغییر دهد." else "",
+                    color = SupraGlass.Silver
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmCost = false
+                    val chosen = pendingModel ?: return@TextButton
+                    generating = true
+                    error = ""
+                    status = "در حال ارسال درخواست به گیسو…"
+                    scope.launch {
+                        runCatching {
+                            imageClient.generateViaGateway(
+                                gatewayUrl = gatewayUrl,
+                                accessToken = accessToken,
+                                model = "gisoo:" + chosen.id,
+                                prompt = pendingPrompt,
+                                size = pendingSize,
+                                quality = pendingQuality,
+                                outputFormat = pendingFormat,
+                                background = if (pendingTransparent) "transparent" else null,
+                                referenceImages = references.map { it.dataUri },
+                                count = 1
+                            )
+                        }.onSuccess { bitmap ->
+                            result = bitmap
+                            onImageCreated(bitmap, pendingPrompt)
+                            status = "تصویر ساخته شد."
+                        }.onFailure { failure ->
+                            error = failure.message ?: "ساخت تصویر ناموفق بود."
+                            status = ""
+                        }
+                        generating = false
+                    }
+                }) { Text("تأیید و ساخت", color = SupraGlass.Ice) }
+            },
+            dismissButton = { TextButton(onClick = { confirmCost = false }) { Text("انصراف") } }
+        )
+    }
+
+    DisposableEffect(Unit) {
+        onDispose { references.forEach { runCatching { it.bitmap.recycle() } } }
+    }
+}
