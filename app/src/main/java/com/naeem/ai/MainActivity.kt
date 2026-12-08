@@ -904,6 +904,7 @@ fun NaeemApp(
     var showVideoCreator by remember { mutableStateOf(false) }
     var showBeginnerVideo by remember { mutableStateOf(false) }
     var showProfessionalVideo by remember { mutableStateOf(false) }
+    var showImageStudio by remember { mutableStateOf(false) }
     var selectedProfessionalVideoModel by remember { mutableStateOf("") }
     var showTravel by remember { mutableStateOf(false) }
     var showSports by remember { mutableStateOf(false) }
@@ -2321,9 +2322,9 @@ fun NaeemApp(
                                         )) }
                                     )
                                     DropdownMenuItem(
-                                        text = { Text(if (imageMode) "خاموش‌کردن ساخت تصویر" else "ساخت تصویر") },
+                                        text = { Text("استودیوی ساخت تصویر") },
                                         leadingIcon = { Icon(Icons.Default.AutoAwesome, contentDescription = null) },
-                                        onClick = { showComposerMenu = false; imageMode = !imageMode; if (imageMode) { selectedImage = null; selectedImageBase64 = null } }
+                                        onClick = { showComposerMenu = false; imageMode = false; selectedImage = null; selectedImageBase64 = null; showImageStudio = true; prompt = "" }
                                     )
                                     DropdownMenuItem(
                                         text = { Text(if (searchMode) "خاموش‌کردن جست‌وجوی وب" else "جست‌وجوی وب") },
@@ -2683,7 +2684,7 @@ fun NaeemApp(
                         isEnglish = isEnglish,
                         onClose = { showGisooStudio = false },
                         onChat = { showGisooStudio = false },
-                        onImage = { showGisooStudio = false; imageMode = true; prompt = "" },
+                        onImage = { showGisooStudio = false; imageMode = false; showImageStudio = true; prompt = "" },
                         onVideo = { selectedProfessionalVideoModel = ""; showGisooStudio = false; showProfessionalVideo = true },
                         onMusic = { showGisooStudio = false; musicCreationStart = true; showMusic = true },
                         onLive = { showGisooStudio = false; showLiveConversation = true },
@@ -2705,7 +2706,8 @@ fun NaeemApp(
                             imageModel = "gisoo:$selectedImageModel"
                             store.saveImageModel(imageModel)
                             showGisooStudio = false
-                            imageMode = true
+                            imageMode = false
+                            showImageStudio = true
                             prompt = ""
                             providerTestStatus = "مدل تصویر EMA انتخاب شد: $selectedImageModel"
                         },
@@ -2933,7 +2935,7 @@ fun NaeemApp(
                             showHub = false
                             when (tool) {
                                 "chat" -> showHub = false
-                                "image" -> { imageMode = true; prompt = "" }
+                                "image" -> { imageMode = false; showImageStudio = true; prompt = "" }
                                 "professionalvideo" -> { selectedProfessionalVideoModel = ""; showProfessionalVideo = true }
                                 "freevideo" -> showBeginnerVideo = true
                                 "video" -> showVideoCreator = true
@@ -3206,6 +3208,28 @@ fun NaeemApp(
             Dialog(onDismissRequest = { showPodcast = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
                 Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF050B16)) {
                     ModuleScreenBackdrop("music") { PodcastDashboard(onClose = { showPodcast = false }) }
+                }
+            }
+        }
+        if (showImageStudio) {
+            Dialog(onDismissRequest = { showImageStudio = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF050B16)) {
+                    ModuleScreenBackdrop("image") {
+                        ImageStudioDashboard(
+                            gatewayUrl = BuildConfig.CHAT_GATEWAY_URL,
+                            accessToken = chatAccessToken,
+                            initialModelId = imageModel,
+                            onClose = { showImageStudio = false },
+                            onModelSelected = { selectedImageModel ->
+                                imageModel = selectedImageModel
+                                store.saveImageModel(selectedImageModel)
+                            },
+                            onImageCreated = { bitmap, imagePrompt ->
+                                dataStore.saveImage(bitmap, imagePrompt)
+                                albumImages = dataStore.images()
+                            }
+                        )
+                    }
                 }
             }
         }
