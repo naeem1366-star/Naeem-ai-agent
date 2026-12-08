@@ -662,7 +662,7 @@ Deno.serve(async (request: Request) => {
       if (!Number.isFinite(livePricePerMinute) || livePricePerMinute <= 0 || !liveWalletBillingReady) {
         return reply({ error: {
           code: "LIVE_PRICE_NOT_CONFIGURED",
-          message: "گفت‌وگوی زندهٔ گیسو سرویس پولی است. برای جلوگیری از هزینهٔ ناخواسته، تا زمان تعیین تعرفه و فعال‌شدن رزرو اعتبار کیف پول، این قابلیت برای حساب‌های عادی فعال نیست."
+          message: "گفت‌وگوی زندهٔ گیسو سرویس پولی است. برای جلوگیری از هزینهٔ ناخواسته، تا زمان تعیین تعرفه و فعال‌شدن رزرو اعتبار کیف پول، این قابلیت تا زمان تعیین تعرفه و فعال‌شدن رزرو اعتبار برای هیچ حسابی فعال نیست."
         } }, 503);
       }
       const gisooKey = Deno.env.get("GISOO_LIVE_API_KEY") || Deno.env.get("GISOO_API_KEY") || "";
