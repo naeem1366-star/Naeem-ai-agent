@@ -191,7 +191,7 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
     }
     val referenceImagesPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
         if (uris.isNotEmpty()) scope.launch {
-            val chosen = uris.take(3)
+            val chosen = uris.take((selected?.maxReferenceImages ?: 3).coerceIn(1, 3))
             runCatching {
                 val uploaded = mutableListOf<String>()
                 for (uri in chosen) {
@@ -216,7 +216,7 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
     }
     val referenceAudioPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
         if (uris.isNotEmpty()) scope.launch {
-            val chosen = uris.take(3)
+            val chosen = uris.take((selected?.maxReferenceAudio ?: 3).coerceIn(1, 3))
             runCatching {
                 val uploaded = mutableListOf<String>()
                 for (uri in chosen) {
