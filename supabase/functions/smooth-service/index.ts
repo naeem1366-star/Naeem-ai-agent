@@ -736,6 +736,7 @@ Deno.serve(async (request: Request) => {
           serviceFetch("ema_billing_settings?select=ai_billing_enabled,usd_to_toman,credits_per_toman&singleton=eq.true&limit=1"),
         ]);
         const billing = billingRows?.[0] || {};
+        const effectiveRate = Number(billing.usd_to_toman || 0) > 0 ? Number(billing.usd_to_toman) : rate;
         liveRate = Number(billing.usd_to_toman || 0);
         liveCreditsPerToman = Number(billing.credits_per_toman || 0);
         if (billing.ai_billing_enabled !== true || !(liveRate > 0) || !(liveCreditsPerToman > 0)) {
