@@ -152,6 +152,22 @@ body:not(.authenticated) .shell,body:not(.authenticated) .mobilebar{display:none
 }
 @media(prefers-reduced-motion:reduce){.auth-gate-orb,.auth-gate-orb:before,.auth-gate-orb:after{animation:none}}
 
+
+/* Matrix rain must remain visible behind the login gate and authenticated workspace */
+#app-code-rain{opacity:.31!important;z-index:0!important}
+.auth-gate{
+  background:
+    radial-gradient(ellipse at 50% 18%,rgba(15,76,54,.36),rgba(4,10,18,.52) 54%,rgba(4,9,17,.70)),
+    linear-gradient(180deg,rgba(4,10,18,.42),rgba(4,9,17,.66))!important;
+  backdrop-filter:blur(1px);-webkit-backdrop-filter:blur(1px);
+}
+.auth-gate-inner{position:relative;z-index:2}
+.auth-gate-brand,.auth-gate h1,.auth-gate p,.auth-gate-actions,.auth-gate .gate-note{
+  text-shadow:0 2px 16px rgba(0,0,0,.9)
+}
+@media(max-width:700px){#app-code-rain{opacity:.24!important}}
+@media(prefers-reduced-motion:reduce){#app-code-rain{opacity:.12!important}}
+
 </style></head>
 <body>
 <canvas id="app-code-rain" aria-hidden="true"></canvas>
@@ -282,5 +298,62 @@ async function syncCloudJournal(){const {data:{session}}=await sb.auth.getSessio
 async function loadCloudMemory(){try{const d=await emaRequest("/v1/memory/items");memories=(d.items||[]).map(x=>({id:x.id,text:x.content,date:x.updated_at,type:x.memory_type}));write("memories",memories);renderMemory();renderStats();if($("syncStatus"))$("syncStatus").textContent="حافظه با حساب ایما همگام شد."}catch(e){if($("syncStatus"))$("syncStatus").textContent=e.message}}
 async function loadSupabaseClient(){if(window.supabase?.createClient)return true;const sources=["https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2","https://unpkg.com/@supabase/supabase-js@2"];for(const src of sources){const ok=await new Promise(resolve=>{const s=document.createElement("script");s.src=src;s.async=true;s.onload=()=>resolve(!!window.supabase?.createClient);s.onerror=()=>resolve(false);document.head.appendChild(s)});if(ok)return true}return false}
 async function init(){const loaded=await loadSupabaseClient();if(loaded)sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);else{$("connection").textContent="● سرویس ورود در دسترس نیست";$("engineStatus").textContent="کتابخانهٔ ورود از دو مسیر بارگذاری نشد؛ اتصال اینترنت را بررسی کن."}if(/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1))$("installBtn").style.display="inline-flex";settings();renderStats();renderFinance();renderHealth();renderMemory();renderAlbum();if(sb)initAuth();loadImageModels().catch(()=>{});if(messages.length){$("messages").innerHTML="";messages.slice(-30).forEach(m=>addMsg(m.content,m.role==="user"?"user":"ai"))}newMath();if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{})}
+
+/* EMA Matrix rain for the sign-in screen and the workspace */
+(function initAppCodeRain(){
+  const canvas=document.getElementById("app-code-rain");
+  if(!canvas)return;
+  const ctx=canvas.getContext("2d",{alpha:true});
+  if(!ctx)return;
+  const glyphs="01アイウエオカキクケコサシスセソタチツテトナニヌネノ<>[]{}()/\\\\=+-_*#$%";
+  const reduced=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let width=0,height=0,ratio=1,step=20,font=13,drops=[],raf=0,last=0;
+  function resizeMatrix(){
+    ratio=Math.min(window.devicePixelRatio||1,1.5);
+    width=window.innerWidth;height=window.innerHeight;
+    canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio);
+    canvas.style.width=width+"px";canvas.style.height=height+"px";
+    ctx.setTransform(ratio,0,0,ratio,0,0);
+    step=width<600?23:19;font=width<600?11:13;
+    const columns=Math.ceil(width/step);
+    drops=Array.from({length:columns},()=>({
+      y:Math.random()*height,
+      speed:.55+Math.random()*.75,
+      trail:Array.from({length:11},()=>glyphs[Math.floor(Math.random()*glyphs.length)])
+    }));
+    drawMatrix(true);
+  }
+  function drawMatrix(staticOnly){
+    ctx.clearRect(0,0,width,height);
+    ctx.font=font+"px ui-monospace,SFMono-Regular,Consolas,monospace";
+    ctx.textBaseline="top";
+    drops.forEach((d,i)=>{
+      const x=i*step;
+      if(Math.random()<.22)d.trail[Math.floor(Math.random()*d.trail.length)]=glyphs[Math.floor(Math.random()*glyphs.length)];
+      for(let j=0;j<d.trail.length;j++){
+        const alpha=Math.max(.12,.58-j*.045)*(width<600?.86:1);
+        ctx.fillStyle=j===0?"rgba(206,255,220,.94)":"rgba(67,255,125,"+alpha+")";
+        ctx.fillText(d.trail[j],x,d.y-j*font);
+      }
+      if(!staticOnly){
+        d.y+=d.speed*(width<600?1.05:1.35);
+        if(d.y>height+font*11){d.y=-Math.random()*height*.3;d.speed=.55+Math.random()*.75;}
+      }
+    });
+    if(!staticOnly&&!document.hidden)raf=requestAnimationFrame(drawMatrix);
+  }
+  function startMatrix(){
+    if(reduced){drawMatrix(true);return;}
+    if(document.hidden||raf)return;
+    raf=requestAnimationFrame(()=>{raf=0;drawMatrix(false)});
+  }
+  window.addEventListener("resize",()=>{resizeMatrix();startMatrix()},{passive:true});
+  document.addEventListener("visibilitychange",()=>{
+    if(document.hidden){if(raf)cancelAnimationFrame(raf);raf=0;}
+    else startMatrix();
+  });
+  resizeMatrix();startMatrix();
+})();
+
 init();
 </script></body></html>
