@@ -2960,6 +2960,10 @@ Deno.serve(async (request: Request) => {
       }
 
       if (request.method === "GET" && route === "/v1/billing/catalog") {
+        await serviceFetch("ema_credit_wallets?on_conflict=user_id", {
+          method: "POST", headers: { Prefer: "resolution=ignore-duplicates,return=minimal" },
+          body: JSON.stringify({ user_id: userId, balance_credits: 0 }),
+        });
         const [wallets, plans, subscriptions, settings, billingSettings, admins] = await Promise.all([
           serviceFetch(`ema_credit_wallets?select=balance_credits&user_id=eq.${userId}&limit=1`),
           serviceFetch("ema_plans?select=id,name,duration_days,price_toman,ai_credit_percent&enabled=eq.true&order=sort_order.asc"),
@@ -2983,6 +2987,38 @@ Deno.serve(async (request: Request) => {
           },
           isAdmin: Array.isArray(admins) && admins.length > 0,
         });
+      }
+
+      if (request.method === "GET" && route === "/v1/billing/ledger") {
+        const [ledgerRows, usageRows] = await Promise.all([
+          serviceFetch("ema_credit_ledger?select=id,entry_type,amount_credits,balance_after_credits,description,metadata,created_at&user_id=eq." + userId + "&order=created_at.desc&limit=100"),
+          serviceFetch("ema_usage_events?select=id,feature,model,metadata,created_at&user_id=eq." + userId + "&order=created_at.desc&limit=100"),
+        ]);
+        const entries: any[] = [];
+        for (const row of (ledgerRows || [])) {
+          const type = String(row.entry_type || "");
+          if (type === "ai_reserve") continue;
+          entries.push({
+            id: String(row.id), entry_type: type, feature: String(row.metadata?.feature || ""),
+            model: "", amount_credits: Number(row.amount_credits || 0),
+            balance_after_credits: Number(row.balance_after_credits || 0),
+            description: String(row.description || ""), created_at: row.created_at,
+          });
+        }
+        for (const row of (usageRows || [])) {
+          const metadata = row.metadata && typeof row.metadata === "object" ? row.metadata : {};
+          const charged = Math.max(0, Number(metadata.charged_credits || 0));
+          if (!(charged > 0)) continue;
+          entries.push({
+            id: "usage:" + String(row.id), entry_type: "ai_charge",
+            feature: String(row.feature || ""), model: String(row.model || ""),
+            amount_credits: -charged, balance_after_credits: null,
+            description: "مصرف اعتبار برای " + String(row.feature || "خدمات ایما"),
+            created_at: row.created_at,
+          });
+        }
+        entries.sort((a, b) => Date.parse(String(b.created_at || "")) - Date.parse(String(a.created_at || "")));
+        return reply({ entries: entries.slice(0, 100) });
       }
 
       if (request.method === "GET" && route === "/v1/billing/orders") {
