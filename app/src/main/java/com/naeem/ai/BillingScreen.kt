@@ -329,8 +329,11 @@ fun BillingScreen(accessToken:String,gatewayUrl:String,isEnglish:Boolean,onClose
                     val cleanPaymentInstructions = data.catalog.paymentInstructions.lines()
                         .filterNot { line ->
                             val normalized = line.lowercase()
-                            normalized.contains("http://") || normalized.contains("https://") ||
+                            normalized.contains("http://") || normalized.contains("https://") || normalized.contains("www.") ||
+                                normalized.contains("گیسو") || normalized.contains("gisoo") ||
                                 normalized.contains("۵۰۰ هزار") || normalized.contains("۱۰۰ هزار") ||
+                                normalized.contains("۵۰۰،۰۰۰") || normalized.contains("۱۰۰،۰۰۰") ||
+                                normalized.contains("۵۰۰٬۰۰۰") || normalized.contains("۱۰۰٬۰۰۰") ||
                                 normalized.contains("500,000") || normalized.contains("100,000") ||
                                 normalized.contains("500000") || normalized.contains("100000")
                         }.joinToString("\n").trim()
