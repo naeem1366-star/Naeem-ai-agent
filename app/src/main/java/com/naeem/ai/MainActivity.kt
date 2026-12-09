@@ -221,8 +221,8 @@ class MainActivity : FragmentActivity() {
         val profileCompleted = mutableStateOf(profilePrefs.getBoolean("profile_completed", false))
         val firstRunTourVisible = mutableStateOf(false)
         val firstRunTourKey = mutableStateOf("")
-        val languageChosen = mutableStateOf(false)
-        val appLanguage = mutableStateOf(if (languageChosen.value) appPrefs.getString("app_language", "en") ?: "en" else "en")
+        val languageChosen = mutableStateOf(appPrefs.getBoolean("language_selected", false))
+        val appLanguage = mutableStateOf(appPrefs.getString("app_language", "en") ?: "en")
         introCompleted.value = appPrefs.getBoolean("integration_intro_completed_v1", false)
 
         setContent {
