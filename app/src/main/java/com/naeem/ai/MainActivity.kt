@@ -105,6 +105,8 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.CompletableDeferred
 import com.naeem.ai.core.assistant.*
 import java.io.File
+import java.text.NumberFormat
+import java.util.Locale
 
 @Composable
 private fun GeminiStyleBackdrop(content: @Composable () -> Unit) {
