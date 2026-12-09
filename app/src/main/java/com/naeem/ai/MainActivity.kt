@@ -250,16 +250,16 @@ class MainActivity : FragmentActivity() {
                     colorScheme = darkColorScheme(
                         primary = SupraGlass.Ice,
                         onPrimary = Color(0xFF071426),
-                        secondary = Color(0xFF8CC4FF),
+                        secondary = SupraGlass.Blue,
                         onSecondary = Color(0xFF061426),
-                        tertiary = Color(0xFFB8D8F8),
+                        tertiary = SupraGlass.Violet,
                         background = SupraGlass.Night,
                         onBackground = SupraGlass.Silver,
-                        surface = Color(0xFF10243B),
+                        surface = SupraGlass.Navy,
                         onSurface = SupraGlass.Silver,
-                        surfaceVariant = Color(0xFF172D47),
+                        surfaceVariant = SupraGlass.Deep,
                         onSurfaceVariant = SupraGlass.Muted,
-                        outline = Color(0x667DAFE4),
+                        outline = SupraGlass.Edge,
                         surfaceTint = SupraGlass.Ice
                     ),
                     typography = naeemTypography(appLanguage.value == "en")
@@ -313,7 +313,7 @@ class MainActivity : FragmentActivity() {
                         SupabaseAuthScreen(
                             auth,
                             isEnglish = appLanguage.value == "en",
-                            onAuthenticated = { session -> authSession.value = session; guestMode.value = false; appPrefs.edit().putBoolean("guest_mode", false).apply(); showAuthScreen.value = false },
+                            onAuthenticated = { session -> authSession.value = session; postLoginWelcome.value = true; guestMode.value = false; appPrefs.edit().putBoolean("guest_mode", false).apply(); showAuthScreen.value = false },
                             onGuestAccess = {
                                 authScope.launch {
                                     runCatching { auth.signInAnonymously() }
@@ -594,7 +594,7 @@ private fun IntroFeatureCard(icon: androidx.compose.ui.graphics.vector.ImageVect
 }
 
 private val Ink = SupraGlass.Night
-private val Panel = Color(0xFF14263B)
+private val Panel = SupraGlass.Navy
 private val Gold = SupraGlass.Ice
 private val Muted = SupraGlass.Muted
 
@@ -1696,13 +1696,7 @@ fun NaeemApp(
             }
             if (removedOldGreeting) conversationStore.save(activeConversationId, messages)
         }
-        if (welcomeAudioEnabled && !welcomeTrackPlayed) {
-            delay(850)
-            if (!busy && !speechPlaying) {
-                playLocalWelcomeGreeting()
-                welcomeTrackPlayed = true
-            }
-        }
+        // The post-login particle screen owns the one-time welcome soundtrack.
     }
 
     fun sendMessage(speakAnswer: Boolean = false, questionOverride: String? = null, imageConfirmed: Boolean = false, paidFeatureConfirmed: Boolean = false) {
