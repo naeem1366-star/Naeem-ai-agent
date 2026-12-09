@@ -3949,6 +3949,7 @@ fun NaeemApp(
 }
 
 
+// EMA-88: organic multi-stream particle field with live microphone reactivity.
 @Composable
 private fun ThinkingOrb(
     diameter: androidx.compose.ui.unit.Dp = 106.dp,
