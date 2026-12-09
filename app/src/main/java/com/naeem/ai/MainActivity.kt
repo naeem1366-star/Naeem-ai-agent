@@ -3960,20 +3960,21 @@ private fun ThinkingOrb(
     val transition = rememberInfiniteTransition(label = "ema-organic-particle-field")
     val time by transition.animateFloat(
         initialValue = 0f,
-        targetValue = (Math.PI * 2.0 * 1000.0).toFloat(),
+        targetValue = (Math.PI * 2.0).toFloat(),
         animationSpec = infiniteRepeatable(
-            animation = tween(100000, easing = LinearEasing),
+            animation = tween(18000, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
         label = "ema-organic-particle-time"
     )
     var liveAmplitude by remember { mutableStateOf(0f) }
-    LaunchedEffect(audioReactive, amplitudeProvider) {
-        if (!audioReactive || amplitudeProvider == null) {
+    val currentAmplitudeProvider = androidx.compose.runtime.rememberUpdatedState(amplitudeProvider)
+    LaunchedEffect(audioReactive) {
+        if (!audioReactive || currentAmplitudeProvider.value == null) {
             liveAmplitude = 0f
         } else {
             while (true) {
-                val raw = runCatching { amplitudeProvider.invoke() }.getOrDefault(0)
+                val raw = runCatching { currentAmplitudeProvider.value?.invoke() ?: 0 }.getOrDefault(0)
                 val measured = (raw / 32767f * 3.8f).coerceIn(0f, 1f)
                 liveAmplitude += (measured - liveAmplitude) * if (measured > liveAmplitude) .48f else .14f
                 kotlinx.coroutines.delay(36)
@@ -4003,8 +4004,7 @@ private fun ThinkingOrb(
         val cx = size.width * .50f
         val cy = size.height * .49f
         val energy = liveAmplitude.coerceIn(0f, 1f)
-        val t = time * .00058f
-        val calm = if (audioReactive) (1f - energy) else .58f
+        val t = time
 
         // A faint atmospheric field, intentionally irregular rather than a circular glow.
         drawCircle(
