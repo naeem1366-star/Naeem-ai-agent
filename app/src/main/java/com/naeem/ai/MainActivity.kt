@@ -225,7 +225,7 @@ class MainActivity : FragmentActivity() {
         val profileCompleted = mutableStateOf(profilePrefs.getBoolean("profile_completed", false))
         val languageChosen = mutableStateOf(appPrefs.getBoolean("language_selected", false))
         val appLanguage = mutableStateOf(if (languageChosen.value) appPrefs.getString("app_language", "en") ?: "en" else "en")
-        introCompleted.value = appPrefs.getBoolean("integration_intro_completed_v1", false)
+        introCompleted.value = appPrefs.getBoolean("integration_intro_completed_v2", false)
 
         setContent {
             val authScope = rememberCoroutineScope()
@@ -285,7 +285,7 @@ class MainActivity : FragmentActivity() {
                         AppIntegrationIntro(
                             isEnglish = appLanguage.value == "en",
                             onEnter = {
-                                appPrefs.edit().putBoolean("integration_intro_completed_v1", true).apply()
+                                appPrefs.edit().putBoolean("integration_intro_completed_v2", true).apply()
                                 introCompleted.value = true
                             }
                         )
