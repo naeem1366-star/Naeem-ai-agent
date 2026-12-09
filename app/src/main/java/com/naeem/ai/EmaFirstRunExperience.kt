@@ -1,6 +1,5 @@
 package com.naeem.ai
 
-import android.content.Context
 import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.speech.tts.TextToSpeech
@@ -27,12 +26,12 @@ fun EmaFirstRunExperience(
     onFinished: () -> Unit
 ) {
     val context = LocalContext.current
-    var phase by remember { mutableIntStateOf(0) } // tutorial -> particle welcome -> spoken greeting
+    var phase by remember { mutableIntStateOf(0) } // tutorial -> particle welcome
+    var greetingVisible by remember { mutableStateOf(false) }
     var step by remember { mutableIntStateOf(0) }
 
     DisposableEffect(phase) {
         var player: MediaPlayer? = null
-        var tts: TextToSpeech? = null
         if (phase == 1) {
             player = MediaPlayer()
             runCatching {
@@ -47,7 +46,16 @@ fun EmaFirstRunExperience(
                 player?.setOnErrorListener { _, _, _ -> true }
                 player?.prepareAsync()
             }.onFailure { player?.release(); player = null }
-        } else if (phase == 2) {
+        }
+        onDispose {
+            runCatching { player?.stop() }
+            runCatching { player?.release() }
+        }
+    }
+
+    DisposableEffect(greetingVisible) {
+        var tts: TextToSpeech? = null
+        if (greetingVisible) {
             tts = TextToSpeech(context) { status ->
                 if (status == TextToSpeech.SUCCESS) {
                     val locale = if (isEnglish) Locale.US else Locale("fa", "IR")
@@ -65,8 +73,6 @@ fun EmaFirstRunExperience(
             }
         }
         onDispose {
-            runCatching { player?.stop() }
-            runCatching { player?.release() }
             runCatching { tts?.stop() }
             runCatching { tts?.shutdown() }
         }
@@ -75,7 +81,7 @@ fun EmaFirstRunExperience(
     LaunchedEffect(phase) {
         if (phase == 1) {
             delay(15_000)
-            phase = 2
+            greetingVisible = true
         }
     }
 
@@ -176,31 +182,39 @@ fun EmaFirstRunExperience(
                 )
             }
             else -> {
-                Column(
-                    Modifier.fillMaxSize().padding(horizontal = 28.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    Text(
-                        if (isEnglish) "Welcome to EMA" else "سلام، به ایما خوش اومدی",
-                        color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold,
-                        textAlign = TextAlign.Center
-                    )
-                    Spacer(Modifier.height(14.dp))
-                    Text(
-                        if (isEnglish) "You can talk to me whenever you're ready." else "هر وقت آماده‌ای می‌تونی با من صحبت کنی.",
-                        color = Color(0xFFB8C7D9), fontSize = 16.sp, lineHeight = 26.sp,
-                        textAlign = TextAlign.Center
-                    )
-                    Spacer(Modifier.height(30.dp))
-                    Button(
-                        onClick = onFinished,
-                        modifier = Modifier.fillMaxWidth().height(54.dp),
-                        shape = RoundedCornerShape(17.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDCE8FA), contentColor = Color(0xFF101A2A))
+                EmaParticleWelcome(
+                    modifier = Modifier.fillMaxSize(),
+                    hint = if (isEnglish) "EMA is here · tap the particles to enable voice response" else "ایما اینجاست · برای واکنش ذرات به صدایت لمس کن"
+                )
+                if (greetingVisible) {
+                    Column(
+                        Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                            .navigationBarsPadding().padding(horizontal = 26.dp, vertical = 22.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Text(if (isEnglish) "Enter EMA" else "ورود به ایما", fontWeight = FontWeight.Bold)
+                        Text(
+                            if (isEnglish) "Hello, welcome to EMA. You can talk to me whenever you're ready."
+                            else "سلام، به ایما خوش اومدی. هر وقت آماده‌ای می‌تونی با من صحبت کنی.",
+                            color = Color.White, fontSize = 18.sp, lineHeight = 28.sp,
+                            fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center
+                        )
+                        Spacer(Modifier.height(16.dp))
+                        Button(
+                            onClick = onFinished,
+                            modifier = Modifier.fillMaxWidth().height(52.dp),
+                            shape = RoundedCornerShape(17.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDCE8FA), contentColor = Color(0xFF101A2A))
+                        ) {
+                            Text(if (isEnglish) "Enter EMA" else "ورود به ایما", fontWeight = FontWeight.Bold)
+                        }
                     }
+                } else {
+                    Text(
+                        if (isEnglish) "A new way to experience your day" else "یک شروع تازه؛ یک همراه هوشمند",
+                        modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 34.dp),
+                        color = Color(0xFFE7F1FF), fontSize = 15.sp, fontWeight = FontWeight.Medium,
+                        textAlign = TextAlign.Center
+                    )
                 }
             }
         }
