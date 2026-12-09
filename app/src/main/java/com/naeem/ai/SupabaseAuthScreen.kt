@@ -39,31 +39,41 @@ fun SupabaseAuthScreen(auth: SupabaseAuthClient, isEnglish: Boolean = false, onA
     val isRecovery = mode == "recovery"
 
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Image(
-            painter = painterResource(R.drawable.bg_mountain),
-            contentDescription = null,
-            modifier = Modifier.fillMaxSize().graphicsLayer { alpha = 0.58f }.blur(5.dp),
-            contentScale = ContentScale.Crop
-        )
-        Box(Modifier.fillMaxSize().background(Color(0x77050B16)))
+        Box(Modifier.fillMaxSize().background(SupraGlass.Night))
+        androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+            val cyan = androidx.compose.ui.geometry.Offset(size.width * 0.82f, size.height * 0.18f)
+            val violet = androidx.compose.ui.geometry.Offset(size.width * 0.12f, size.height * 0.82f)
+            drawCircle(
+                androidx.compose.ui.graphics.Brush.radialGradient(
+                    listOf(SupraGlass.Ice.copy(alpha = 0.14f), SupraGlass.Blue.copy(alpha = 0.06f), Color.Transparent),
+                    cyan, size.maxDimension * 0.78f
+                ), size.maxDimension * 0.78f, cyan
+            )
+            drawCircle(
+                androidx.compose.ui.graphics.Brush.radialGradient(
+                    listOf(SupraGlass.Violet.copy(alpha = 0.12f), Color.Transparent),
+                    violet, size.maxDimension * 0.62f
+                ), size.maxDimension * 0.62f, violet
+            )
+        }
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             SupraGlassPanel(modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp), radius = 28.dp) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 22.dp, vertical = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Image(painter = painterResource(R.drawable.ic_brain_mark), contentDescription = "لوگوی ایما",
                 modifier = Modifier.size(104.dp), contentScale = ContentScale.Fit)
-            Text("EMA ASI PLATFORM", color = Color(0xFFB9C5D5), fontSize = 11.sp, fontWeight = FontWeight.Medium)
+            Text("EMA ASI PLATFORM", color = SupraGlass.Muted, fontSize = 11.sp, fontWeight = FontWeight.Medium)
             Text(if (isEnglish) when (mode) { "signup" -> "Create account"; "recovery" -> "Reset password"; else -> "Sign in" } else when (mode) { "signup" -> "ساخت حساب کاربری"; "recovery" -> "بازیابی رمز عبور"; else -> "ورود به حساب" },
                 color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-            Text(if (isEnglish) "Sign in with your email or mobile number and password" else "با ایمیل یا شماره موبایل و رمز عبور وارد حساب شو", color = Color(0xFFB9C5D5), fontSize = 13.sp)
+            Text(if (isEnglish) "Sign in with your email or mobile number and password" else "با ایمیل یا شماره موبایل و رمز عبور وارد حساب شو", color = SupraGlass.Muted, fontSize = 13.sp)
             Spacer(Modifier.height(8.dp))
             val authFieldColors = OutlinedTextFieldDefaults.colors(
                 focusedTextColor = Color.White, unfocusedTextColor = Color(0xFFF1F4F8),
                 focusedContainerColor = Color(0x1AFFFFFF), unfocusedContainerColor = Color(0x12FFFFFF),
-                focusedBorderColor = Color(0xFFB7D2FF), unfocusedBorderColor = Color(0xFF71839D),
-                focusedLabelColor = Color(0xFFB7D2FF), unfocusedLabelColor = Color(0xFFCAD4E2),
-                focusedPlaceholderColor = Color(0xFF9EADC2), unfocusedPlaceholderColor = Color(0xFF9EADC2),
-                cursorColor = Color(0xFFB7D2FF)
+                focusedBorderColor = SupraGlass.Blue, unfocusedBorderColor = SupraGlass.Edge,
+                focusedLabelColor = SupraGlass.Blue, unfocusedLabelColor = SupraGlass.Muted,
+                focusedPlaceholderColor = SupraGlass.Muted, unfocusedPlaceholderColor = SupraGlass.Muted,
+                cursorColor = SupraGlass.Blue
             )
             OutlinedTextField(value = email, onValueChange = { email = it; message = "" }, modifier = Modifier.fillMaxWidth(),
                 singleLine = true, label = { Text(if (isSignup || isRecovery) { if (isEnglish) "Email" else "ایمیل" } else { if (isEnglish) "Email or mobile number" else "ایمیل یا شماره موبایل" }) },
@@ -114,8 +124,8 @@ fun SupabaseAuthScreen(auth: SupabaseAuthClient, isEnglish: Boolean = false, onA
                     }
                 }
             }, enabled = !busy, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = SupraGlass.Ice, contentColor = Color(0xFF071426))) {
-                if (busy) CircularProgressIndicator(Modifier.size(20.dp), color = Color(0xFF101B2B), strokeWidth = 2.dp)
+                colors = ButtonDefaults.buttonColors(containerColor = SupraGlass.Ice, contentColor = SupraGlass.Night)) {
+                if (busy) CircularProgressIndicator(Modifier.size(20.dp), color = SupraGlass.Navy, strokeWidth = 2.dp)
                 else Text(if (isEnglish) when (mode) { "signup" -> "Create account"; "recovery" -> "Send reset link"; else -> "Sign in" } else when (mode) { "signup" -> "ساخت حساب"; "recovery" -> "ارسال لینک بازیابی"; else -> "ورود" }, fontWeight = FontWeight.Bold)
             }
             OutlinedButton(
@@ -128,13 +138,13 @@ fun SupabaseAuthScreen(auth: SupabaseAuthClient, isEnglish: Boolean = false, onA
             }
             Text(
                 if (isEnglish) "Guest mode does not require email verification. Account features can be unlocked later by signing in." else "برای استفاده از حالت میهمان نیازی به تأیید ایمیل نیست؛ هر زمان خواستی از داخل برنامه وارد حسابت شو.",
-                color = Color(0xFFB9C5D5), fontSize = 11.sp
+                color = SupraGlass.Muted, fontSize = 11.sp
             )
             Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                 if (mode != "login") TextButton(onClick = { mode = "login"; message = ""; password = ""; confirmPassword = "" }) { Text(if (isEnglish) "Back to sign in" else "بازگشت به ورود") }
                 else {
                     TextButton(onClick = { mode = "signup"; message = "" }) { Text(if (isEnglish) "Create account" else "ساخت حساب جدید") }
-                    Text("•", color = Color(0xFF9EADC2))
+                    Text("•", color = SupraGlass.Muted)
                     TextButton(onClick = { mode = "recovery"; message = "" }) { Text(if (isEnglish) "Forgot password?" else "فراموشی رمز") }
                 }
             }
