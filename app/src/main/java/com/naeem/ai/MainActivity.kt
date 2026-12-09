@@ -1190,10 +1190,14 @@ fun NaeemApp(
     var mediaPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
     var welcomeAudioPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
     var welcomeTrackPlayed by remember { mutableStateOf(false) }
+    var welcomeAudioLevel by remember { mutableFloatStateOf(0f) }
+    var welcomeVisualizer by remember { mutableStateOf<android.media.audiofx.Visualizer?>(null) }
     DisposableEffect(Unit) {
         onDispose {
             welcomeAudioPlayer?.runCatching { stop() }
             welcomeAudioPlayer?.runCatching { release() }
+            welcomeVisualizer?.runCatching { enabled = false; release() }
+            welcomeVisualizer = null
             welcomeAudioPlayer = null
         }
     }
@@ -1234,9 +1238,36 @@ fun NaeemApp(
             )
             player.setDataSource("https://d2ol7oe51mr4n9.cloudfront.net/user_3LJBYNPO9aE8CSFfEtbq4j6U6fY/69503153-1ce0-4db0-8928-c21578b71f23.mp3")
             player.setOnPreparedListener { prepared ->
-                if (welcomeAudioPlayer === prepared) prepared.start()
+                if (welcomeAudioPlayer === prepared) {
+                    prepared.start()
+                    runCatching {
+                        val visualizer = android.media.audiofx.Visualizer(prepared.audioSessionId)
+                        visualizer.captureSize = android.media.audiofx.Visualizer.getCaptureSizeRange()[1]
+                        visualizer.setDataCaptureListener(object : android.media.audiofx.Visualizer.OnDataCaptureListener {
+                            override fun onWaveFormDataCapture(v: android.media.audiofx.Visualizer?, waveform: ByteArray?, samplingRate: Int) {
+                                val samples = waveform ?: return
+                                if (samples.isEmpty()) return
+                                var sum = 0.0
+                                for (sample in samples) {
+                                    val centered = (sample.toInt() and 0xFF) - 128
+                                    sum += centered * centered
+                                }
+                                val rms = kotlin.math.sqrt(sum / samples.size) / 128.0
+                                Handler(Looper.getMainLooper()).post {
+                                    welcomeAudioLevel = (rms * 3.2).toFloat().coerceIn(0f, 1f)
+                                }
+                            }
+                            override fun onFftDataCapture(v: android.media.audiofx.Visualizer?, fft: ByteArray?, samplingRate: Int) = Unit
+                        }, android.media.audiofx.Visualizer.getMaxCaptureRate() / 2, true, false)
+                        visualizer.enabled = true
+                        welcomeVisualizer = visualizer
+                    }
+                }
             }
             player.setOnCompletionListener { completed ->
+                welcomeVisualizer?.runCatching { enabled = false; release() }
+                welcomeVisualizer = null
+                welcomeAudioLevel = 0f
                 completed.release()
                 if (welcomeAudioPlayer === completed) welcomeAudioPlayer = null
             }
@@ -2649,7 +2680,7 @@ fun NaeemApp(
                             style = MaterialTheme.typography.bodyMedium
                         )
                         Spacer(Modifier.height(34.dp))
-                        ThinkingOrb(diameter = 123.dp, active = true)
+                        ThinkingOrb(diameter = 123.dp, active = true, audioEnergy = welcomeAudioLevel)
                         Spacer(Modifier.height(12.dp))
                         val captionWords = speechCaption.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
                         val visibleCaption = captionWords.take(speechCaptionVisibleWords).joinToString(" ")
@@ -3971,159 +4002,92 @@ fun NaeemApp(
 private fun ThinkingOrb(
     diameter: androidx.compose.ui.unit.Dp = 106.dp,
     active: Boolean = true,
-    onClick: (() -> Unit)? = null
+    onClick: (() -> Unit)? = null,
+    energy: Float = 0.08f,
+    audioEnergy: Float = 0f
 ) {
-    val motion = rememberInfiniteTransition(label = "ema-website-orb")
-    val rotation by motion.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(if (active) 9000 else 15000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "ema-website-orbit-rotation"
+    val context = LocalContext.current
+    val phaseTransition = rememberInfiniteTransition(label = "ema-particle-cloud")
+    val phase by phaseTransition.animateFloat(
+        initialValue = 0f, targetValue = (Math.PI * 2.0).toFloat(),
+        animationSpec = infiniteRepeatable(animation = tween(if (active) 7200 else 14000, easing = LinearEasing), repeatMode = RepeatMode.Restart),
+        label = "ema-particle-phase"
     )
-    val breathe by motion.animateFloat(
-        initialValue = 0.975f,
-        targetValue = 1.025f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(4200, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "ema-website-orb-breathe"
+    val breath by phaseTransition.animateFloat(
+        initialValue = 0.96f, targetValue = 1.045f,
+        animationSpec = infiniteRepeatable(animation = tween(if (energy > 0.35f) 900 else 3400, easing = FastOutSlowInEasing), repeatMode = RepeatMode.Reverse),
+        label = "ema-particle-breath"
     )
-    val ice = Color(0xFFEFFFFF)
-    val cyan = Color(0xFF55D6A5)
-    val lavender = Color(0xFF9AF0C4)
-    val orbModifier = Modifier.size(diameter)
-        .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
-
-    Canvas(orbModifier) {
-        val c = Offset(size.width / 2f, size.height / 2f)
-        val radius = size.minDimension * 0.315f * breathe
-        val halo = radius * 2.45f
-
-        // Website-matched atmospheric glow: violet, cyan and blue on EMA's deep-navy canvas.
-        drawCircle(
-            Brush.radialGradient(
-                listOf(Color(0x6655D6A5), Color(0x4476EADC), Color(0x2055B987), Color.Transparent),
-                c, halo
-            ), halo, c
-        )
-        drawCircle(
-            Brush.radialGradient(
-                listOf(Color(0x4476EADC), Color(0x1F55D69A), Color.Transparent),
-                c, radius * 2.05f
-            ), radius * 2.05f, c
-        )
-
-        // Three orbital ribbons reproduce the website's tilted, independently moving rings.
-        for (orbit in 0..2) {
-            val path = Path()
-            val rx = radius * (1.34f + orbit * 0.13f)
-            val ry = radius * (0.57f + orbit * 0.10f)
-            val direction = if (orbit % 2 == 0) 1f else -1f
-            val angle = Math.toRadians((rotation * direction + orbit * 61f).toDouble())
-            val ca = kotlin.math.cos(angle).toFloat()
-            val sa = kotlin.math.sin(angle).toFloat()
-            for (i in 0..180) {
-                val t = i / 180f * (Math.PI * 2.0).toFloat()
-                val px = kotlin.math.cos(t) * rx
-                val py = kotlin.math.sin(t) * ry
-                val x = c.x + px * ca - py * sa
-                val y = c.y + px * sa + py * ca
-                if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+    val arrival by animateFloatAsState(targetValue = 1f, animationSpec = tween(2600, easing = FastOutSlowInEasing), label = "ema-particle-arrival")
+    val motionEnergy = remember { mutableFloatStateOf(0f) }
+    val tiltX = remember { mutableFloatStateOf(0f) }
+    val tiltY = remember { mutableFloatStateOf(0f) }
+    DisposableEffect(context) {
+        val manager = context.getSystemService(Context.SENSOR_SERVICE) as? android.hardware.SensorManager
+        val sensor = manager?.getDefaultSensor(android.hardware.Sensor.TYPE_ACCELEROMETER)
+        var gravityX = 0f
+        var gravityY = 0f
+        var gravityZ = 0f
+        val listener = object : android.hardware.SensorEventListener {
+            override fun onSensorChanged(event: android.hardware.SensorEvent) {
+                val alpha = 0.82f
+                gravityX = alpha * gravityX + (1f - alpha) * event.values[0]
+                gravityY = alpha * gravityY + (1f - alpha) * event.values[1]
+                gravityZ = alpha * gravityZ + (1f - alpha) * event.values[2]
+                val dx = event.values[0] - gravityX
+                val dy = event.values[1] - gravityY
+                val dz = event.values[2] - gravityZ
+                val movement = (kotlin.math.sqrt(dx * dx + dy * dy + dz * dz) / 8f).coerceIn(0f, 1f)
+                motionEnergy.floatValue = maxOf(motionEnergy.floatValue * 0.84f, movement)
+                tiltX.floatValue = (event.values[0] / 10f).coerceIn(-0.45f, 0.45f)
+                tiltY.floatValue = (event.values[1] / 10f).coerceIn(-0.45f, 0.45f)
             }
-            val ringColor = when (orbit) { 0 -> cyan; 1 -> lavender; else -> Color(0xFFB5F5D0) }
-            drawPath(path, ringColor.copy(alpha = 0.18f), style = Stroke(width = 6.dp.toPx()))
-            drawPath(
-                path,
-                Brush.sweepGradient(
-                    listOf(Color.Transparent, ice.copy(alpha = 0.88f), ringColor.copy(alpha = 0.78f),
-                        lavender.copy(alpha = 0.52f), Color.Transparent), c
-                ),
-                style = Stroke(width = if (orbit == 0) 2.0.dp.toPx() else 1.35.dp.toPx())
-            )
-            val particleAngle = angle + (if (orbit == 1) 2.4 else 0.65)
-            val px = kotlin.math.cos(particleAngle).toFloat() * rx
-            val py = kotlin.math.sin(particleAngle).toFloat() * ry
-            drawCircle(ice.copy(alpha = 0.94f), radius * 0.045f, Offset(c.x + px, c.y + py))
-            drawCircle(ringColor.copy(alpha = 0.28f), radius * 0.11f, Offset(c.x + px, c.y + py))
+            override fun onAccuracyChanged(sensor: android.hardware.Sensor?, accuracy: Int) = Unit
         }
-
-        // Luminous glass sphere, using the exact turquoise-to-indigo color direction of the site.
-        drawCircle(
-            Brush.radialGradient(
-                colorStops = arrayOf(
-                    0.00f to Color(0xFFFFFFFF),
-                    0.05f to Color(0xFFE8FFF2),
-                    0.13f to Color(0xFFB8F7D1),
-                    0.27f to Color(0xFF55D6A5),
-                    0.52f to Color(0xFF269B68),
-                    0.76f to Color(0xFF14543D),
-                    1.00f to Color(0xFF071B16)
-                ),
-                center = Offset(c.x - radius * 0.42f, c.y - radius * 0.48f),
-                radius = radius * 1.58f
-            ), radius, c
-        )
-        drawCircle(
-            Brush.radialGradient(
-                listOf(Color(0x66FFFFFF), Color(0x2276EADC), Color.Transparent),
-                Offset(c.x - radius * 0.18f, c.y + radius * 0.18f),
-                radius * 1.12f
-            ), radius * 0.96f, c
-        )
-        drawOval(
-            Brush.linearGradient(
-                listOf(Color(0xCFFFFFFF), Color(0x66E7FFF0), Color(0x00D5FFE5)),
-                start = Offset(c.x - radius * 0.72f, c.y - radius * 0.82f),
-                end = Offset(c.x + radius * 0.10f, c.y - radius * 0.12f)
-            ),
-            topLeft = Offset(c.x - radius * 0.68f, c.y - radius * 0.78f),
-            size = androidx.compose.ui.geometry.Size(radius * 0.92f, radius * 0.43f)
-        )
-
-        // Repaint the lower halves of all three rings over the sphere to create a 3D wrap.
-        for (orbit in 0..2) {
-            val frontPath = Path()
-            val rx = radius * (1.34f + orbit * 0.13f)
-            val ry = radius * (0.57f + orbit * 0.10f)
-            val direction = if (orbit % 2 == 0) 1f else -1f
-            val angle = Math.toRadians((rotation * direction + orbit * 61f).toDouble())
-            val ca = kotlin.math.cos(angle).toFloat()
-            val sa = kotlin.math.sin(angle).toFloat()
-            var drawingFront = false
-            for (i in 0..180) {
-                val t = i / 180f * (Math.PI * 2.0).toFloat()
-                val px = kotlin.math.cos(t) * rx
-                val py = kotlin.math.sin(t) * ry
-                val x = c.x + px * ca - py * sa
-                val y = c.y + px * sa + py * ca
-                if (y >= c.y) {
-                    if (!drawingFront) frontPath.moveTo(x, y) else frontPath.lineTo(x, y)
-                    drawingFront = true
-                } else drawingFront = false
-            }
-            val ringColor = when (orbit) { 0 -> cyan; 1 -> lavender; else -> Color(0xFFB5F5D0) }
-            drawPath(frontPath, ringColor.copy(alpha = 0.24f), style = Stroke(width = 6.dp.toPx()))
-            drawPath(
-                frontPath,
-                Brush.sweepGradient(listOf(Color.Transparent, ice.copy(alpha = 0.92f),
-                    ringColor.copy(alpha = 0.82f), lavender.copy(alpha = 0.58f), Color.Transparent), c),
-                style = Stroke(width = if (orbit == 0) 2.2.dp.toPx() else 1.5.dp.toPx())
-            )
+        if (sensor != null) manager?.registerListener(listener, sensor, android.hardware.SensorManager.SENSOR_DELAY_GAME)
+        onDispose { manager?.unregisterListener(listener) }
+    }
+    val mint = Color(0xFF76E8CF)
+    val ice = Color(0xFFDFFFF7)
+    val warm = Color(0xFFFFA36F)
+    val modifier = Modifier.size(diameter).then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
+    Canvas(modifier) {
+        val center = Offset(size.width / 2f, size.height / 2f)
+        val power = maxOf(energy.coerceIn(0f, 1f), audioEnergy.coerceIn(0f, 1f), motionEnergy.floatValue).coerceIn(0f, 1f)
+        val base = size.minDimension * 0.34f * breath * (1f + power * 0.30f)
+        drawCircle(Brush.radialGradient(listOf(Color(0x5548D9C1), Color(0x243D9C9C), Color.Transparent), center, base * (2.65f + power * 0.75f)), base * (2.65f + power * 0.75f), center)
+        // The cloud assembles from particles arriving from outside the frame.
+        for (i in 0 until 1050) {
+            val u = (i + 0.5f) / 1050f
+            val z = 1f - 2f * u
+            val ring = kotlin.math.sqrt((1f - z * z).coerceAtLeast(0f))
+            val seed = i * 2.3999632f
+            val angle = seed + phase * (0.18f + (i % 7) * 0.025f)
+            val ripple = kotlin.math.sin(angle * 3.2f + phase * 1.4f) * 0.055f + kotlin.math.cos(angle * 5.1f - phase * 0.8f) * 0.025f
+            val turbulence = kotlin.math.sin(seed * 1.7f + phase * 2.1f) * (0.018f + power * 0.12f)
+            val radius = base * (0.78f + ripple + turbulence) * (1f + power * 0.34f)
+            val targetX = center.x + kotlin.math.cos(angle) * ring * radius + tiltX.floatValue * base * 0.34f
+            val targetY = center.y + kotlin.math.sin(angle) * ring * radius * (0.82f + power * 0.12f) + tiltY.floatValue * base * 0.34f
+            val startAngle = seed * 1.73f + phase * 0.16f
+            val startRadius = size.minDimension * (0.62f + (i % 9) * 0.075f)
+            val startX = center.x + kotlin.math.cos(startAngle) * startRadius
+            val startY = center.y + kotlin.math.sin(startAngle) * startRadius
+            val x = startX + (targetX - startX) * arrival
+            val y = startY + (targetY - startY) * arrival
+            val depth = 0.35f + 0.65f * u
+            val sparkle = 0.48f + 0.52f * kotlin.math.abs(kotlin.math.sin(seed + phase * 2.4f))
+            val color = if ((i % 11) < 3) warm else if ((i % 5) == 0) ice else mint
+            val dot = (0.45f + (i % 4) * 0.20f + power * 0.55f) * density
+            drawCircle(color.copy(alpha = (0.28f + depth * 0.62f) * sparkle), dot.coerceAtLeast(0.55f), Offset(x, y))
         }
-
-        drawCircle(
-            Brush.sweepGradient(listOf(Color.Transparent, ice.copy(alpha = 0.62f),
-                cyan.copy(alpha = 0.74f), lavender.copy(alpha = 0.54f), Color.Transparent), c),
-            radius * 1.005f, c, style = Stroke(width = 2.0.dp.toPx())
-        )
-        drawCircle(Color.White.copy(alpha = 0.94f), radius * 0.055f,
-            Offset(c.x - radius * 0.43f, c.y - radius * 0.57f))
-        drawCircle(Color.White.copy(alpha = 0.42f), radius * 0.024f,
-            Offset(c.x + radius * 0.49f, c.y + radius * 0.16f))
+        drawCircle(Brush.radialGradient(listOf(Color(0x66D9FFF5), Color(0x2257DDBF), Color.Transparent), Offset(center.x - base * 0.12f, center.y - base * 0.18f), base * 1.28f), base * 1.28f, center)
+        for (i in 0 until 48) {
+            val angle = i * 2.399f + phase * 0.12f
+            val r = base * (1.08f + 0.16f * kotlin.math.sin(phase + i))
+            val x = center.x + kotlin.math.cos(angle) * r * (1f + power * 0.24f)
+            val y = center.y + kotlin.math.sin(angle) * r * 0.78f
+            drawCircle(warm.copy(alpha = 0.10f + power * 0.26f), 0.7f.dp.toPx(), Offset(x, y))
+        }
     }
 }
 
