@@ -46,7 +46,7 @@ fun AdminBillingScreen(client: BillingClient, accessToken: String, isEnglish: Bo
     var previewLoading by remember { mutableStateOf(false) }
     var previewError by remember { mutableStateOf("") }
     var paymentInstructions by remember { mutableStateOf("") }
-    var creditsPerTomanText by remember { mutableStateOf("1") }
+    var creditsPerTomanText by remember { mutableStateOf("0.5") }
     var paymentSaving by remember { mutableStateOf(false) }
     var grantUserId by remember { mutableStateOf("") }
     var grantAmountText by remember { mutableStateOf("") }
@@ -192,8 +192,45 @@ fun AdminBillingScreen(client: BillingClient, accessToken: String, isEnglish: Bo
                         Text(item.optString("status") + " · " + item.optLong("order_count") + " · " + money(item.optLong("amount_toman")), color = muted, style = MaterialTheme.typography.bodySmall)
                     }
                     data.orders.forEach { order ->
+                        val paidToman = order.optLong("amount_toman")
+                        val isWalletTopup = order.optString("order_type") == "wallet_topup"
+                        val creditsToAdd = (paidToman * 0.5).toLong()
+                        val packageColor = when (paidToman) {
+                            500_000L -> Color(0xFFFFD54F)
+                            1_000_000L -> Color(0xFF64B5F6)
+                            2_000_000L -> Color(0xFFBA8CFF)
+                            6_000_000L -> Color(0xFFFFA45B)
+                            10_000_000L -> Color(0xFFFF6B6B)
+                            else -> muted
+                        }
                         AdminInfoCard(panel) {
-                            Text(money(order.optLong("amount_toman")), color = Color.White, fontWeight = FontWeight.Bold)
+                            if (isWalletTopup) {
+                                Surface(color = packageColor.copy(alpha = .18f), shape = RoundedCornerShape(12.dp)) {
+                                    Text(
+                                        "بسته شارژ · " + money(paidToman),
+                                        color = packageColor, fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.fillMaxWidth().padding(10.dp), textAlign = TextAlign.End
+                                    )
+                                }
+                                Surface(color = Color(0xFF594719), shape = RoundedCornerShape(12.dp)) {
+                                    Column(Modifier.fillMaxWidth().padding(12.dp), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        Text("۱) مبلغی که مشتری پرداخت کرده", color = Color(0xFFFFE082), fontWeight = FontWeight.Bold)
+                                        Text(money(paidToman), color = Color.White, fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.titleLarge)
+                                    }
+                                }
+                                Surface(color = Color(0xFF164536), shape = RoundedCornerShape(12.dp)) {
+                                    Column(Modifier.fillMaxWidth().padding(12.dp), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        Text("۲) کردیتی که باید به کیف پول EMA کاربر اضافه شود", color = Color(0xFF9BE7C4), fontWeight = FontWeight.Bold)
+                                        Text(NumberFormat.getNumberInstance(Locale.US).format(creditsToAdd) + " کردیت", color = Color.White, fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.titleLarge)
+                                    }
+                                }
+                                Text(
+                                    "مهم: با زدن «تأیید و اعمال اعتبار»، همین مقدار به‌صورت خودکار به کیف پول EMA کاربر اضافه می‌شود. بعد از تأیید، دوباره از تخصیص دستی برای همین سفارش استفاده نکن.",
+                                    color = Color(0xFFFFD18A), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.End
+                                )
+                            } else {
+                                Text(money(paidToman), color = Color.White, fontWeight = FontWeight.Bold)
+                            }
                             Text(order.optString("email").ifBlank { order.optString("user_id") }, color = accent, style = MaterialTheme.typography.bodySmall)
                             Text(
                                 (if (order.optString("order_type") == "subscription") (order.optString("plan_name").ifBlank { if (isEnglish) "Subscription" else "اشتراک" }) else if (isEnglish) "Wallet top-up" else "شارژ کیف پول") +
