@@ -547,7 +547,7 @@ document.querySelectorAll('.feature').forEach(card=>card.addEventListener('click
 function closeDetail(){document.getElementById('detailVeil').classList.remove('open')}function showAbout(){document.getElementById('aboutVeil').classList.add('open')}function hideAbout(){document.getElementById('aboutVeil').classList.remove('open')}
 /* Persistent Living Code Universe: one guarded animation loop, never self-terminating */
 const codeCanvas=document.getElementById('code-rain'),codeCtx=codeCanvas.getContext('2d');
-let codeW=0,codeH=0,codeDrops=[],codeFont=14,codeStep=20,codeFrame=0;
+let codeW=0,codeH=0,codeDrops=[],codeFont=14,codeStep=20,codeFrame=0,lastCodePaint=0;
 const codeGlyphs='01アイウエオカキクケコサシスセソタチツテトナニヌネノ<>[]{}()/\\\\=+-_*#$%';
 const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
 function resizeCodeRain(){
@@ -562,6 +562,9 @@ function resizeCodeRain(){
   paintCodeRain(true);
 }
 function paintCodeRain(staticFrame=false){
+  const now=performance.now();
+  if(!staticFrame && now-lastCodePaint<80){codeFrame=requestAnimationFrame(()=>paintCodeRain(false));return;}
+  lastCodePaint=now;
   codeCtx.clearRect(0,0,codeW,codeH);
   codeCtx.font=codeFont+'px ui-monospace, SFMono-Regular, Consolas, monospace';
   codeCtx.textBaseline='top';
@@ -594,10 +597,9 @@ document.addEventListener('visibilitychange',()=>{
 resizeCodeRain();
 startCodeRain();
 
-const canvas=document.getElementById('particles'),ctx=canvas.getContext('2d');let pts=[],w=0,h=0,raf=0;
-function resize(){const d=Math.min(devicePixelRatio||1,2);w=innerWidth;h=innerHeight;canvas.width=w*d;canvas.height=h*d;canvas.style.width=w+'px';canvas.style.height=h+'px';ctx.setTransform(d,0,0,d,0,0);pts=Array.from({length:Math.min(75,Math.floor(w/17))},()=>({x:Math.random()*w,y:Math.random()*h,r:Math.random()*1.5+.3,v:Math.random()*.22+.05,a:Math.random()*.35+.08}))}
-function draw(){ctx.clearRect(0,0,w,h);for(const p of pts){p.y-=p.v;if(p.y<0)p.y=h;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fillStyle='rgba(177,223,255,'+p.a+')';ctx.fill()}raf=requestAnimationFrame(draw)}
-addEventListener('resize',resize);resize();draw();if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+const canvas=document.getElementById('particles'),ctx=canvas&&canvas.getContext('2d');let pts=[],w=0,h=0;
+function resize(){if(!canvas||!ctx)return;const d=Math.min(devicePixelRatio||1,1.35);w=innerWidth;h=innerHeight;canvas.width=Math.round(w*d);canvas.height=Math.round(h*d);canvas.style.width=w+'px';canvas.style.height=h+'px';ctx.setTransform(d,0,0,d,0,0);pts=Array.from({length:Math.min(42,Math.floor(w/25))},()=>({x:Math.random()*w,y:Math.random()*h,r:Math.random()*1.2+.3,a:Math.random()*.24+.06}));ctx.clearRect(0,0,w,h);for(const p of pts){ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fillStyle='rgba(177,223,255,'+p.a+')';ctx.fill()}}
+addEventListener('resize',resize,{passive:true});resize();if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 <style>
 /* EMA: make the orbital rings sweep around the sphere in 3D space */
