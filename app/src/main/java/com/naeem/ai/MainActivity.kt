@@ -4155,7 +4155,7 @@ private fun PostLoginOrbWelcome(onFinished: () -> Unit) {
             )
             player.prepareAsync()
         } catch (_: Exception) {
-            finishOnce()
+            finishWelcomeOnce()
         }
         onDispose {
             runCatching { player.setOnPreparedListener(null) }
