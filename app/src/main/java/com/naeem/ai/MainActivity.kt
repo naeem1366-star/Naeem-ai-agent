@@ -4107,7 +4107,15 @@ private fun PostLoginOrbWelcome(onFinished: () -> Unit) {
     var isPlaying by remember { mutableStateOf(false) }
     var durationMs by remember { mutableIntStateOf(0) }
     var progress by remember { mutableFloatStateOf(0f) }
+    val hasFinished = remember { mutableStateOf(false) }
     val finishCallback by rememberUpdatedState(onFinished)
+    fun finishWelcomeOnce() {
+        if (!hasFinished.value) {
+            hasFinished.value = true
+            isPlaying = false
+            finishCallback()
+        }
+    }
     val motion = rememberInfiniteTransition(label = "ema-welcome-audio-motion")
     val audioPulse by motion.animateFloat(
         initialValue = 0.22f,
@@ -4120,14 +4128,6 @@ private fun PostLoginOrbWelcome(onFinished: () -> Unit) {
     )
 
     DisposableEffect(player) {
-        var completed = false
-        fun finishOnce() {
-            if (!completed) {
-                completed = true
-                isPlaying = false
-                finishCallback()
-            }
-        }
         try {
             player.setAudioAttributes(
                 AudioAttributes.Builder()
@@ -4143,10 +4143,10 @@ private fun PostLoginOrbWelcome(onFinished: () -> Unit) {
             }
             player.setOnCompletionListener {
                 progress = 1f
-                finishOnce()
+                finishWelcomeOnce()
             }
             player.setOnErrorListener { _, _, _ ->
-                finishOnce()
+                finishWelcomeOnce()
                 true
             }
             player.setDataSource(
@@ -4158,11 +4158,17 @@ private fun PostLoginOrbWelcome(onFinished: () -> Unit) {
             finishOnce()
         }
         onDispose {
+            runCatching { player.setOnPreparedListener(null) }
             runCatching { player.setOnCompletionListener(null) }
             runCatching { player.setOnErrorListener(null) }
             runCatching { if (player.isPlaying) player.stop() }
             runCatching { player.release() }
         }
+    }
+
+    LaunchedEffect(Unit) {
+        delay(20_000)
+        if (!isPlaying) finishWelcomeOnce()
     }
 
     LaunchedEffect(isPlaying, durationMs) {
