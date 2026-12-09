@@ -228,7 +228,7 @@ class MainActivity : FragmentActivity() {
                         primary = SupraGlass.Ice,
                         onPrimary = Color(0xFF071426),
                         secondary = SupraGlass.Blue,
-                        onSecondary = Color(0xFF061426),
+                        onSecondary = SupraGlass.Night,
                         tertiary = SupraGlass.Violet,
                         background = SupraGlass.Night,
                         onBackground = SupraGlass.Silver,
@@ -383,12 +383,12 @@ private fun AppLanguageSelection(selectedLanguage: String, onLanguageSelected: (
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 TextButton(onClick = { onLanguageSelected("en") }) {
-                    Text("English", color = Color(0xFFE5EFFD), style = MaterialTheme.typography.titleMedium,
+                    Text("English", color = SupraGlass.Silver, style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold)
                 }
                 Box(Modifier.width(1.dp).height(22.dp).background(Color(0x668CA7C8)))
                 TextButton(onClick = { onLanguageSelected("fa") }) {
-                    Text("فارسی", color = Color(0xFFE5EFFD), style = MaterialTheme.typography.titleMedium,
+                    Text("فارسی", color = SupraGlass.Silver, style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold)
                 }
             }
@@ -435,7 +435,7 @@ private fun UserProfileSetup(isEnglish: Boolean = false, onSave: (String, String
             Button(onClick = { if (firstName.isNotBlank() && lastName.isNotBlank()) onSave("${firstName.trim()} ${lastName.trim()}", interests.trim(), about.trim(), style) }, enabled = firstName.isNotBlank() && lastName.isNotBlank(), modifier = Modifier.fillMaxWidth().height(54.dp), colors = ButtonDefaults.buttonColors(containerColor = SupraGlass.Ice, contentColor = Color(0xFF071426)), shape = RoundedCornerShape(17.dp)) {
                 Text(appText("ذخیره و ورود به برنامه", isEnglish), fontWeight = FontWeight.Bold)
             }
-            Text(appText("این اطلاعات فقط روی همین گوشی ذخیره می‌شوند و هر زمان می‌توانی تغییرشان بدهی.", isEnglish), color = Color(0xFF8995A5), style = MaterialTheme.typography.labelSmall)
+            Text(appText("این اطلاعات فقط روی همین گوشی ذخیره می‌شوند و هر زمان می‌توانی تغییرشان بدهی.", isEnglish), color = SupraGlass.Muted, style = MaterialTheme.typography.labelSmall)
         }
     }
 }
@@ -1902,8 +1902,8 @@ fun NaeemApp(
                 CompositionLocalProvider(LocalLayoutDirection provides (if (isEnglish) LayoutDirection.Ltr else LayoutDirection.Rtl)) {
                 ModalDrawerSheet(
                     modifier = Modifier.width(304.dp),
-                    drawerContainerColor = Color(0xFF0B1728),
-                    drawerContentColor = Color(0xFFEAF1FC)
+                    drawerContainerColor = SupraGlass.Deep,
+                    drawerContentColor = SupraGlass.Silver
                 ) {
                     Column(Modifier.fillMaxHeight().padding(horizontal = 14.dp, vertical = 18.dp)) {
                         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 12.dp),
@@ -1947,7 +1947,7 @@ fun NaeemApp(
                             })
                         }
                         Spacer(Modifier.weight(1f))
-                        Text("EMA ASI PLATFORM", color = Color(0xFF7186A3),
+                        Text("EMA ASI PLATFORM", color = SupraGlass.Muted,
                             style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(12.dp))
                     }
                 }
@@ -1971,7 +1971,7 @@ fun NaeemApp(
                             )
                             Text(
                                 text = if (isEnglish) "v" + BuildConfig.VERSION_NAME else "نسخه " + BuildConfig.VERSION_NAME,
-                                color = Color(0xFF9EADBF),
+                                color = SupraGlass.Muted,
                                 style = MaterialTheme.typography.labelSmall,
                                 maxLines = 1
                             )
@@ -2110,7 +2110,7 @@ fun NaeemApp(
                                     }
                                 },
                                 enabled = !busy,
-                                color = Color(0xFF1B3048),
+                                color = SupraGlass.Navy,
                                 shape = RoundedCornerShape(13.dp),
                                 border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x558DE6C3)),
                                 modifier = Modifier.onGloballyPositioned { toolbarModelBounds = it.boundsInWindow() }
@@ -2139,7 +2139,7 @@ fun NaeemApp(
                                     onClick = { requestDnaAccess() },
                                     modifier = Modifier.size(38.dp).onGloballyPositioned { dnaTargetBounds = it.boundsInWindow() }
                                 ) {
-                                    Icon(Icons.Default.Fingerprint, contentDescription = if (isEnglish) "My Digital DNA" else "شناخت دیجیتال من", tint = Color(0xFF55E6A5))
+                                    Icon(Icons.Default.Fingerprint, contentDescription = if (isEnglish) "My Digital DNA" else "شناخت دیجیتال من", tint = SupraGlass.Ice)
                                 }
                                 IconButton(
                                     onClick = { showLiveConversation = true },
@@ -2203,7 +2203,7 @@ fun NaeemApp(
                                                             showEmaChatModelPicker = false
                                                             providerTestStatus = "پلن رایگان ایما فعال شد؛ استفاده از سهمیه رایگان سرویس‌های در دسترس."
                                                         },
-                                                        color = Color(0xFF203B42), shape = RoundedCornerShape(10.dp),
+                                                        color = SupraGlass.Navy, shape = RoundedCornerShape(10.dp),
                                                         border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x668DE6C3))
                                                     ) {
                                                         Row(Modifier.fillMaxWidth().padding(11.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -2227,7 +2227,7 @@ fun NaeemApp(
                                                             showEmaChatModelPicker = false
                                                             providerTestStatus = "مدل گفت‌وگو انتخاب شد: ${option.name}"
                                                         },
-                                                        color = if (model == option.id) Color(0xFF263B4B) else Color(0xFF172638),
+                                                        color = if (model == option.id) SupraGlass.Navy else SupraGlass.Deep,
                                                         shape = RoundedCornerShape(10.dp)
                                                     ) {
                                                         Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -2583,7 +2583,7 @@ fun NaeemApp(
                                         Text(
                                              if (isEnglish) "Tap the microphone once to dictate a single message. EMA sends the recognized text automatically. The microphone is never kept on in the background."
                                              else "میکروفون را یک‌بار لمس کن و صحبت کن؛ متن تشخیص‌داده‌شده خودکار به گفتگو ارسال می‌شود. میکروفون در پس‌زمینه شنود نمی‌کند.",
-                                            color = Color(0xFFD5DCE7),
+                                            color = SupraGlass.Silver,
                                             style = MaterialTheme.typography.bodyMedium,
                                             lineHeight = 22.sp
                                         )
@@ -2593,7 +2593,7 @@ fun NaeemApp(
                                     },
                                     containerColor = Panel,
                                     titleContentColor = Color.White,
-                                    textContentColor = Color(0xFFD5DCE7)
+                                    textContentColor = SupraGlass.Silver
                                 )
                             }
                             OutlinedTextField(
@@ -2602,7 +2602,7 @@ fun NaeemApp(
                                 placeholder = { Text(appText(if (imageMode) "توضیح تصویری که می‌خواهی بسازم…" else if (conversationMode) "در حال ضبط پیام صوتی…" else "پیامت رو بنویس…", isEnglish), color = Muted) },
                                 minLines = 1, maxLines = 4, shape = RoundedCornerShape(22.dp),
                                 colors = OutlinedTextFieldDefaults.colors(
-                                    focusedBorderColor = Gold, unfocusedBorderColor = Color(0xFF3A3D45),
+                                    focusedBorderColor = Gold, unfocusedBorderColor = SupraGlass.Edge,
                                     focusedContainerColor = Color(0x16FFFFFF), unfocusedContainerColor = Color(0x10FFFFFF)
                                 )
                             )
@@ -2647,7 +2647,7 @@ fun NaeemApp(
                     ) {
                         Text(
                             appText("سلام ", isEnglish) + userName.ifBlank { appText("دوست من", isEnglish) },
-                            color = Color(0xFFEAF1FC),
+                            color = SupraGlass.Silver,
                             style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -2899,7 +2899,7 @@ fun NaeemApp(
 
         if (showGisooStudio) {
             Dialog(onDismissRequest = { showGisooStudio = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF080D17)) {
+                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = SupraGlass.Night) {
                     GisooStudioDashboard(
                         gatewayUrl = BuildConfig.CHAT_GATEWAY_URL,
                         initialCategory = gisooInitialCategory,
@@ -2970,7 +2970,7 @@ fun NaeemApp(
 
         if (showVoiceChanger) {
             Dialog(onDismissRequest = { showVoiceChanger = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF080D17)) {
+                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = SupraGlass.Night) {
                     GisooVoiceChangerScreen(
                         gatewayUrl = BuildConfig.CHAT_GATEWAY_URL,
                         accessToken = chatAccessToken,
@@ -3814,12 +3814,12 @@ fun NaeemApp(
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(appText("اطلاعات اتصال شناسایی شد. قبل از ذخیره مرور کن:", isEnglish), color = Color.White)
                         Text((if (isEnglish) "Server address: " else "آدرس سرور: ") + config.baseUrl, color = SupraGlass.Silver, style = MaterialTheme.typography.bodySmall)
-                        Text(appText("کلید API: شناسایی شد •••••••• (نمایش داده نمی‌شود)", isEnglish), color = Color(0xFFB9E5C9), style = MaterialTheme.typography.bodySmall)
+                        Text(appText("کلید API: شناسایی شد •••••••• (نمایش داده نمی‌شود)", isEnglish), color = SupraGlass.Ice, style = MaterialTheme.typography.bodySmall)
                         config.chatModel?.let { Text(appText("مدل چت: $it", isEnglish), color = SupraGlass.Silver, style = MaterialTheme.typography.bodySmall) }
                         config.imageModel?.let { Text(appText("مدل تصویر: $it", isEnglish), color = SupraGlass.Silver, style = MaterialTheme.typography.bodySmall) }
                         config.videoModel?.let { Text(appText("مدل ویدیو: $it", isEnglish), color = SupraGlass.Silver, style = MaterialTheme.typography.bodySmall) }
                         config.speechModel?.let { Text(appText("مدل گفتار: $it", isEnglish), color = SupraGlass.Silver, style = MaterialTheme.typography.bodySmall) }
-                        Text(appText("کلید به‌صورت رمزگذاری‌شده روی گوشی ذخیره می‌شود و متن حاوی آن وارد تاریخچه چت یا درخواست مدل نمی‌شود.", isEnglish), color = Color(0xFFB9E5C9), style = MaterialTheme.typography.bodySmall)
+                        Text(appText("کلید به‌صورت رمزگذاری‌شده روی گوشی ذخیره می‌شود و متن حاوی آن وارد تاریخچه چت یا درخواست مدل نمی‌شود.", isEnglish), color = SupraGlass.Ice, style = MaterialTheme.typography.bodySmall)
                     }
                 },
                 confirmButton = {
@@ -3867,7 +3867,7 @@ fun NaeemApp(
                                 context.getSharedPreferences("naeem_app_state", Context.MODE_PRIVATE).edit().putString("app_language", "en").putBoolean("language_selected", true).apply()
                             }, label = { Text("English") })
                         }
-                        Divider(color = Color(0xFF3A3D45), modifier = Modifier.padding(vertical = 5.dp))
+                        Divider(color = SupraGlass.Edge, modifier = Modifier.padding(vertical = 5.dp))
                         Text(if (isEnglish) "Response voice" else "صدای پاسخ‌گو", color = Gold, fontWeight = FontWeight.SemiBold)
                         Text(
                             if (isEnglish) "EMA uses your phone's free voice by default and starts playback immediately. You can manually select the paid smooth voice in Settings."
@@ -3894,7 +3894,7 @@ fun NaeemApp(
                                 label = { Text(if (isEnglish) "Phone voice · Free" else "صدای گوشی · رایگان") }
                             )
                         }
-                        Divider(color = Color(0xFF3A3D45), modifier = Modifier.padding(vertical = 5.dp))
+                        Divider(color = SupraGlass.Edge, modifier = Modifier.padding(vertical = 5.dp))
                         Text(if (isEnglish) "EMA account" else "حساب کاربری ایما", color = Gold, fontWeight = FontWeight.SemiBold)
                         if (userEmail.isBlank()) {
                             Text(if (isEnglish) "You are using EMA as a guest. Available tools remain accessible without email verification. Sign in only for purchases, wallet top-ups, and account features." else "در حال استفاده از ایما به‌صورت میهمان هستی. بدون تأیید ایمیل می‌توانی از ابزارهای در دسترس استفاده کنی. فقط برای خرید، شارژ کیف پول و امکانات حساب وارد شو.", color = Muted, style = MaterialTheme.typography.bodySmall)
@@ -3928,18 +3928,18 @@ fun NaeemApp(
                             Spacer(Modifier.width(8.dp))
                             Text(if (isEnglish) "EMA Agent · Tasks" else "ایجنت هوشمند EMA · مأموریت‌ها")
                         }
-                        Divider(color = Color(0xFF3A3D45), modifier = Modifier.padding(vertical = 5.dp))
+                        Divider(color = SupraGlass.Edge, modifier = Modifier.padding(vertical = 5.dp))
                         Text(if (isEnglish) "Secure AI connection" else "اتصال امن هوش مصنوعی", color = Gold, fontWeight = FontWeight.SemiBold)
                         Text(
                             if (isEnglish) "EMA chat uses its secure server gateway. Automatic mode uses only free routes: Experiential Labs, then EMA's internal free engine. You can manually select a free engine; paid engines are shown separately and remain blocked until wallet pricing and reservation are enabled. Provider-native free-tier rate limits may apply. IMA Live, image generation, image analysis, and speech synthesis use separate routes. Provider API keys stay on the secure server."
                             else "چت ایما از درگاه امن سرور عبور می‌کند. حالت خودکار فقط از مسیرهای رایگان و تأییدشده استفاده می‌کند: ابتدا Experiential Labs و سپس موتور رایگان داخلی ایما. می‌توانی موتور رایگان را دستی انتخاب کنی؛ موتورهای پولی جدا نمایش داده می‌شوند و تا زمان فعال‌شدن تعرفه و رزرو امن کیف پول اجرا نمی‌شوند. محدودیت‌های رایگان خود ارائه‌دهنده ممکن است اعمال شود. گفت‌وگوی زنده، ساخت تصویر، تحلیل تصویر و تبدیل متن به گفتار مسیرهای جداگانه دارند. کلیدهای API فقط روی سرور امن نگهداری می‌شوند.",
-                            color = Color(0xFFB9E5C9), style = MaterialTheme.typography.bodySmall
+                            color = SupraGlass.Ice, style = MaterialTheme.typography.bodySmall
                         )
                         Text(appText("شناسه مدل ساخت تصویر", isEnglish))
                         OutlinedTextField(imageModel, { imageModel = it }, singleLine = true)
                         Text(if (isEnglish) "Default: auto-free (Experiential free-only). To explicitly use a paid NetArz backup, enter netarz:<model-id>, e.g. netarz:gpt-image-1-mini. No paid fallback is selected automatically." else "پیش‌فرض auto-free است و فقط مدل رایگان Experiential را فراخوانی می‌کند. برای انتخاب دستی مدل پولی پشتیبان نت‌آرز، شناسه را با پیشوند netarz: وارد کن؛ مثلاً netarz:gpt-image-1-mini. هیچ مدل پولی خودکار انتخاب نمی‌شود.", color = Muted, style = MaterialTheme.typography.bodySmall)
                         Text(if (isEnglish) "The chat provider, credentials, and paid service routing are managed securely by EMA's server. No API key is required here." else "انتخاب سرویس چت، اعتبارنامه‌ها و مسیر سرویس‌های پولی از سمت سرور ایما مدیریت می‌شود؛ در این قسمت نیازی به واردکردن کلید API نیست.", color = Muted, style = MaterialTheme.typography.bodySmall)
-                        Divider(color = Color(0xFF3A3D45), modifier = Modifier.padding(vertical = 5.dp))
+                        Divider(color = SupraGlass.Edge, modifier = Modifier.padding(vertical = 5.dp))
                         Text(appText("پشتیبان‌گیری و بازیابی", isEnglish), color = Gold, fontWeight = FontWeight.SemiBold)
                         Text(if (isEnglish) "Creates an encrypted backup of finance, workouts, trips, memory, conversations, and the image album. Keep the password safe; recovery is impossible without it." else "از اطلاعات مالی، تمرین‌ها، سفرها، حافظه، گفتگوها و آلبوم تصویر، یک فایل رمزگذاری‌شده می‌سازد. رمز را در جای امن نگه دار؛ بدون آن بازیابی ممکن نیست.", color = Muted, style = MaterialTheme.typography.bodySmall)
                         OutlinedTextField(
@@ -4165,7 +4165,7 @@ private fun PostLoginOrbWelcome(onFinished: () -> Unit) {
                                 val centered = (sample.toInt() and 0xFF) - 128
                                 sum += centered * centered
                             }
-                            audioEnergy.floatValue = (kotlin.math.sqrt(sum / samples.size) / 128.0 * 3.4).toFloat().coerceIn(0f, 1f)
+                            Handler(Looper.getMainLooper()).post { audioEnergy.floatValue = (kotlin.math.sqrt(sum / samples.size) / 128.0 * 3.4).toFloat().coerceIn(0f, 1f) }
                         }
                         override fun onFftDataCapture(v: android.media.audiofx.Visualizer?, fft: ByteArray?, samplingRate: Int) = Unit
                     }, android.media.audiofx.Visualizer.getMaxCaptureRate() / 2, true, false)
@@ -4277,7 +4277,7 @@ private fun GuidedTourOverlay(step: Int, targetBounds: Rect, isEnglish: Boolean,
                         val width = targetBounds.width + pad * 2
                         val height = targetBounds.height + pad * 2
                         drawRoundRect(Color.Transparent, Offset(left, top), androidx.compose.ui.geometry.Size(width, height), androidx.compose.ui.geometry.CornerRadius(20.dp.toPx()), blendMode = BlendMode.Clear)
-                        drawRoundRect(Color(0xFFBFD2FF), Offset(left, top), androidx.compose.ui.geometry.Size(width, height), androidx.compose.ui.geometry.CornerRadius(20.dp.toPx()), style = Stroke(2.dp.toPx()))
+                        drawRoundRect(SupraGlass.Blue, Offset(left, top), androidx.compose.ui.geometry.Size(width, height), androidx.compose.ui.geometry.CornerRadius(20.dp.toPx()), style = Stroke(2.dp.toPx()))
                     }
                 }
                 Card(Modifier.align(Alignment.Center).fillMaxWidth().widthIn(max = 480.dp).padding(horizontal = 18.dp).heightIn(max = 560.dp), shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = SupraGlass.Navy), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF66758D).copy(alpha = 0.65f))) {
@@ -4290,7 +4290,7 @@ private fun GuidedTourOverlay(step: Int, targetBounds: Rect, isEnglish: Boolean,
                         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                             DnaAnimatedVisual(Modifier.size(112.dp))
                         }
-                        Text(targetText, color = Color(0xFFBFD2FF), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                        Text(targetText, color = SupraGlass.Blue, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                         Text(titleText, color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Text(descriptionText, color = Color(0xFFB8C2CE), style = MaterialTheme.typography.bodySmall, lineHeight = MaterialTheme.typography.bodySmall.lineHeight * 1.35)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
