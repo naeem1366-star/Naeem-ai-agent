@@ -465,6 +465,7 @@ private fun UserProfileSetup(isEnglish: Boolean = false, onSave: (String, String
 
 @Composable
 private fun AppIntegrationIntro(isEnglish: Boolean = false, onEnter: () -> Unit) {
+    // EMA-88: first-run particle welcome; audio envelope drives the v83 orb motion.
     val orbEnergy = remember { mutableFloatStateOf(0f) }
     LaunchedEffect(Unit) {
         val sampleRate = 22050
