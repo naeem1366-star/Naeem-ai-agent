@@ -39,7 +39,13 @@ fun SupabaseAuthScreen(auth: SupabaseAuthClient, isEnglish: Boolean = false, onA
     val isRecovery = mode == "recovery"
 
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Box(Modifier.fillMaxSize().background(SupraGlass.Night))
+        Image(
+            painter = painterResource(R.drawable.bg_mountain),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize().blur(22.dp).graphicsLayer { alpha = 0.22f }
+        )
+        Box(Modifier.fillMaxSize().background(SupraGlass.Night.copy(alpha = 0.66f)))
         androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
             val cyan = androidx.compose.ui.geometry.Offset(size.width * 0.82f, size.height * 0.18f)
             val violet = androidx.compose.ui.geometry.Offset(size.width * 0.12f, size.height * 0.82f)
