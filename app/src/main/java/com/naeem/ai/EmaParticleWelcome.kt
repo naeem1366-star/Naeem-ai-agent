@@ -179,8 +179,8 @@ fun EmaParticleWelcome(modifier: Modifier = Modifier, hint: String) {
             )
             particles.forEach { p ->
                 val twist = elapsed * (1.05f + (1f - abs(p.z)) * .82f + p.seed * .025f)\n                val angle = p.startAngle + (p.angle - p.startAngle) * ease + twist + p.z * 1.9f
-                val cloud = .78f + sin(angle * 5f + elapsed * 1.35f + p.seed) * .055f +
-                    cos(angle * 3f - elapsed * .8f) * .035f +
+                val cloud = .76f + sin(angle * 8f + elapsed * 1.35f + p.seed) * .075f +
+                    cos(angle * 3f - elapsed * .8f + p.z * 2f) * .045f +
                     sin(elapsed * 1.7f + p.seed * 2f + angle * 3f) * (.025f + energy * .12f)
                 val radius = base * cloud * (1f + energy * .44f)
                 val orbit = sqrt(1f - p.z * p.z) * radius
