@@ -477,6 +477,7 @@ private fun UserProfileSetup(isEnglish: Boolean = false, onSave: (String, String
     }
 }
 
+// EMA-89: onboarding stays before authentication; post-login welcome is a full-screen audio-only orb.
 @Composable
 private fun PostLoginOrbWelcome(onFinished: () -> Unit) {
     val context = LocalContext.current
