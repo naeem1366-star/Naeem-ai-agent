@@ -1719,6 +1719,20 @@ Deno.serve(async (request: Request) => {
         }
 
         const audio = await speechResponse.arrayBuffer();
+        const audioType = (speechResponse.headers.get("content-type") || "").toLowerCase();
+        const audioBytes = new Uint8Array(audio);
+        const isMp3 = audioBytes.length >= 3 &&
+          ((audioBytes[0] === 0x49 && audioBytes[1] === 0x44 && audioBytes[2] === 0x33) ||
+           (audioBytes[0] === 0xff && (audioBytes[1] & 0xe0) === 0xe0));
+        const isWav = audioBytes.length >= 12 && String.fromCharCode(...audioBytes.slice(0, 4)) === "RIFF";
+        const isOgg = audioBytes.length >= 4 && String.fromCharCode(...audioBytes.slice(0, 4)) === "OggS";
+        if (!audio.byteLength || !(audioType.startsWith("audio/") || isMp3 || isWav || isOgg) || !(isMp3 || isWav || isOgg)) {
+          if (gisooBilling?.reservationId) await serviceFetch("rpc/ema_release_credits", {
+            method: "POST", body: JSON.stringify({ p_reservation_id: gisooBilling.reservationId, p_reason: "gisoo_tts_invalid_audio" }),
+          }).catch(() => null);
+          console.error("EMA Gisoo TTS returned non-audio payload", { content_type: audioType, bytes: audio.byteLength });
+          return reply({ error: { code: "GISOO_TTS_INVALID_AUDIO", message: "گیسو به‌جای فایل صوتی، پاسخ نامعتبر برگرداند." } }, 502);
+        }
         if (!audio.byteLength) {
           if (gisooBilling?.reservationId) await serviceFetch("rpc/ema_release_credits", {
             method: "POST", body: JSON.stringify({ p_reservation_id: gisooBilling.reservationId, p_reason: "gisoo_tts_empty_response" }),
