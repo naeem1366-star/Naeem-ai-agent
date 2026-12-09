@@ -1,9 +1,11 @@
-const CACHE = "ema-web-v11";
+const CACHE = "ema-web-v12";
 const ASSETS = [
   "./",
   "./index.html",
   "./app.html",
   "./ema-mark.svg",
+  "./ema-particle-welcome.js",
+  "./ema-particle-orb.js",
   "./manifest.webmanifest",
   "./ema-modules.js",
   "./ema-modules.css",
