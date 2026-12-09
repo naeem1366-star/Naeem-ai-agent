@@ -408,7 +408,7 @@ async function init(){if(/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigat
  const ctx=canvas.getContext("2d",{alpha:true});if(!ctx)return;
  const glyphs="01アイウエオカキクケコサシスセソタチツテトナニヌネノ<>[]{}()/\\\\=+-_*#$%";
  const reduced=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;
- let width=0,height=0,ratio=1,step=20,font=13,drops=[],raf=0;
+ let width=0,height=0,ratio=1,step=20,font=13,drops=[],raf=0,lastPaint=0;
  function resizeMatrix(){
   ratio=Math.min(window.devicePixelRatio||1,1.5);width=window.innerWidth;height=window.innerHeight;
   canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio);
@@ -418,6 +418,9 @@ async function init(){if(/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigat
   drawMatrix(true);
  }
  function drawMatrix(staticOnly){
+  const now=performance.now();
+  if(!staticOnly && now-lastPaint<66){raf=requestAnimationFrame(()=>drawMatrix(false));return;}
+  lastPaint=now;
   ctx.clearRect(0,0,width,height);ctx.font=font+"px ui-monospace,SFMono-Regular,Consolas,monospace";ctx.textBaseline="top";
   drops.forEach((d,i)=>{
    const x=i*step;if(Math.random()<.22)d.trail[Math.floor(Math.random()*d.trail.length)]=glyphs[Math.floor(Math.random()*glyphs.length)];
