@@ -118,18 +118,7 @@ private fun ModuleScreenBackdrop(
     module: String,
     content: @Composable () -> Unit
 ) {
-    val palette = when (module.lowercase()) {
-        "finance", "markets" -> listOf(Color(0xFF071A22), Color(0xFF102D3C), Color(0xFF111A2C))
-        "health", "sports", "trail" -> listOf(Color(0xFF071D1B), Color(0xFF123A35), Color(0xFF101B2A))
-        "travel" -> listOf(Color(0xFF0A1D35), Color(0xFF173C59), Color(0xFF161D32))
-        "music", "podcast" -> listOf(Color(0xFF1B1230), Color(0xFF34234A), Color(0xFF10172B))
-        "discover", "news" -> listOf(Color(0xFF101C35), Color(0xFF243657), Color(0xFF111827))
-        "journal", "wrapped" -> listOf(Color(0xFF241B25), Color(0xFF3B2B3B), Color(0xFF171B2B))
-        "games" -> listOf(Color(0xFF17142E), Color(0xFF2D2752), Color(0xFF10172A))
-        "social" -> listOf(Color(0xFF1B172C), Color(0xFF3A2846), Color(0xFF111827))
-        "hub" -> listOf(Color(0xFF0A1B30), Color(0xFF1C3450), Color(0xFF10182A))
-        else -> listOf(Color(0xFF0A1728), Color(0xFF1A2C45), Color(0xFF101827))
-    }
+    val palette = listOf(SupraGlass.Night, SupraGlass.Deep, SupraGlass.Navy)
     val backdropRes = when (module.lowercase()) {
         "finance", "markets" -> R.drawable.bg_finance
         "health", "sports", "trail" -> R.drawable.bg_mountain
@@ -143,18 +132,13 @@ private fun ModuleScreenBackdrop(
         Image(painter = painterResource(backdropRes), contentDescription = null,
             modifier = Modifier.fillMaxSize().graphicsLayer { alpha = 0.34f }.blur(8.dp),
             contentScale = ContentScale.Crop)
-        Box(Modifier.fillMaxSize().background(Color(0x33050B16)))
+        Box(Modifier.fillMaxSize().background(Color(0x33080D1B)))
         Canvas(Modifier.fillMaxSize()) {
             val glow = when (module.lowercase()) {
-                "finance", "markets" -> Color(0xFF35C7B5)
-                "health", "sports", "trail" -> Color(0xFF55D6A5)
-                "travel" -> Color(0xFF55B8E8)
-                "music", "podcast" -> Color(0xFFB68BFF)
-                "discover", "news" -> Color(0xFF82AFFF)
-                "journal", "wrapped" -> Color(0xFFFFB47A)
-                "games" -> Color(0xFF9D8CFF)
-                "social" -> Color(0xFFE18CCB)
-                else -> Color(0xFF82B8F4)
+                "finance", "markets", "health", "sports", "trail", "travel", "discover", "news" -> SupraGlass.Blue
+                "music", "podcast", "journal", "wrapped", "games" -> SupraGlass.Violet
+                "social" -> SupraGlass.Ice
+                else -> SupraGlass.Ice
             }
             val point = Offset(size.width * 0.78f, size.height * 0.18f)
             drawCircle(Brush.radialGradient(listOf(glow.copy(alpha = 0.20f), glow.copy(alpha = 0.06f), Color.Transparent), point, size.maxDimension * 0.82f), size.maxDimension * 0.82f, point)
