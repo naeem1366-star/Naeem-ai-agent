@@ -203,7 +203,7 @@ class MainActivity : FragmentActivity() {
         val profileCompleted = mutableStateOf(profilePrefs.getBoolean("profile_completed", false) && savedProfileName.split(Regex("\\s+")).size >= 2)
         val languageChosen = mutableStateOf(appPrefs.getBoolean("language_selected", false))
         val appLanguage = mutableStateOf(appPrefs.getString("app_language", "en") ?: "en")
-        introCompleted.value = appPrefs.getBoolean("ema_intro_completed_v1", false)
+        introCompleted.value = false // Show the short EMA introduction on every fresh app launch.
 
         setContent {
             val authScope = rememberCoroutineScope()
@@ -4057,9 +4057,12 @@ private fun ThinkingOrb(
         val center = Offset(size.width / 2f, size.height / 2f)
         val power = maxOf(energy.coerceIn(0f, 1f), audioEnergy.coerceIn(0f, 1f), motionEnergy.floatValue).coerceIn(0f, 1f)
         val base = size.minDimension * 0.30f * breath * (1f + power * 0.24f)
-        val spread = (0.5f + 0.5f * kotlin.math.sin(phase * 0.46f)).toFloat()
-        val yaw = phase * 0.34f + tiltX.floatValue * 0.55f
-        val pitch = kotlin.math.sin(phase * 0.31f) * 0.22f + tiltY.floatValue * 0.42f
+        // Organic, continuously deforming particle mass: never morph into a sphere or a cylinder.
+        val shapeA = kotlin.math.sin(phase * 0.37f)
+        val shapeB = kotlin.math.sin(phase * 0.23f + 1.4f)
+        val shapeC = kotlin.math.cos(phase * 0.19f + 0.7f)
+        val yaw = phase * 0.20f + tiltX.floatValue * 0.42f
+        val pitch = kotlin.math.sin(phase * 0.17f) * 0.16f + tiltY.floatValue * 0.32f
         val yawCos = kotlin.math.cos(yaw)
         val yawSin = kotlin.math.sin(yaw)
         val pitchCos = kotlin.math.cos(pitch)
@@ -4071,22 +4074,18 @@ private fun ThinkingOrb(
             val sphereRing = kotlin.math.sqrt((1f - sphereZ * sphereZ).coerceAtLeast(0f))
             val seed = i * 2.3999632f
             val radial = kotlin.math.sqrt(u)
-            val sphereAngle = seed + phase * 0.16f
-            val sphereX = kotlin.math.cos(sphereAngle) * sphereRing * base
-            val sphereY = sphereZ * base * 0.92f
-            val sphereDepth = kotlin.math.sin(sphereAngle) * sphereRing * base
-
-            val vertical = (u * 2f - 1f)
-            val vortexAngle = seed + phase * (1.25f + (i % 13) * 0.018f) + vertical * 2.8f
-            val vortexRadius = base * (0.22f + radial * 1.12f) * (0.72f + spread * 0.62f)
-            val vortexX = kotlin.math.cos(vortexAngle) * vortexRadius
-            val vortexZ = kotlin.math.sin(vortexAngle) * vortexRadius
-            val vortexY = vertical * base * (1.15f + spread * 0.85f) +
-                kotlin.math.sin(vortexAngle * 1.7f + phase) * base * 0.10f
-
-            var x3d = sphereX * (1f - spread) + vortexX * spread
-            var y3d = sphereY * (1f - spread) + vortexY * spread
-            var z3d = sphereDepth * (1f - spread) + vortexZ * spread
+            val angle = seed + phase * (0.11f + (i % 9) * 0.006f)
+            val vertical = sphereZ
+            val lobe = 1f +
+                0.22f * kotlin.math.sin(angle * 2.0f + phase * 0.31f) +
+                0.13f * kotlin.math.cos(vertical * 5.2f - phase * 0.27f) +
+                0.10f * kotlin.math.sin(angle * 3.0f + vertical * 4.0f + phase * 0.21f)
+            val horizontalBias = 1.12f + 0.20f * shapeA + 0.10f * kotlin.math.sin(angle + phase * 0.14f)
+            val verticalBias = 0.82f + 0.12f * shapeB + 0.08f * kotlin.math.cos(angle * 2f - phase * 0.12f)
+            val depthBias = 0.88f + 0.16f * shapeC
+            var x3d = kotlin.math.cos(angle) * sphereRing * base * lobe * horizontalBias
+            var y3d = vertical * base * lobe * verticalBias
+            var z3d = kotlin.math.sin(angle) * sphereRing * base * lobe * depthBias
             x3d *= 1f - externalGather * 0.94f
             y3d *= 1f - externalGather * 0.94f
             z3d *= 1f - externalGather * 0.94f
@@ -4128,6 +4127,8 @@ private fun PostLoginOrbWelcome(onFinished: () -> Unit) {
     var isPlaying by remember { mutableStateOf(false) }
     var durationMs by remember { mutableIntStateOf(0) }
     var progress by remember { mutableFloatStateOf(0f) }
+    var audioLoadError by remember { mutableStateOf(false) }
+    var audioRetryCount by remember { mutableIntStateOf(0) }
     val audioEnergy = remember { mutableFloatStateOf(0f) }
     var visualizer by remember { mutableStateOf<android.media.audiofx.Visualizer?>(null) }
     val hasFinished = remember { mutableStateOf(false) }
@@ -4178,8 +4179,21 @@ private fun PostLoginOrbWelcome(onFinished: () -> Unit) {
                 progress = 1f
                 finishWelcomeOnce()
             }
-            player.setOnErrorListener { _, _, _ ->
-                finishWelcomeOnce()
+            player.setOnErrorListener { failed, _, _ ->
+                if (audioRetryCount < 2) {
+                    audioRetryCount += 1
+                    runCatching {
+                        failed.reset()
+                        failed.setAudioAttributes(
+                            AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
+                                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build()
+                        )
+                        failed.setDataSource(context, android.net.Uri.parse("https://d2ol7oe51mr4n9.cloudfront.net/user_3LJBYNPO9aE8CSFfEtbq4j6U6fY/69503153-1ce0-4db0-8928-c21578b71f23.mp3"))
+                        failed.prepareAsync()
+                    }.onFailure { audioLoadError = true }
+                } else {
+                    audioLoadError = true
+                }
                 true
             }
             player.setDataSource(
@@ -4188,7 +4202,7 @@ private fun PostLoginOrbWelcome(onFinished: () -> Unit) {
             )
             player.prepareAsync()
         } catch (_: Exception) {
-            finishWelcomeOnce()
+            audioLoadError = true
         }
         onDispose {
             visualizer?.runCatching { enabled = false; release() }
@@ -4202,8 +4216,8 @@ private fun PostLoginOrbWelcome(onFinished: () -> Unit) {
     }
 
     LaunchedEffect(Unit) {
-        delay(20_000)
-        if (!isPlaying) finishWelcomeOnce()
+        delay(45_000)
+        if (!isPlaying && !hasFinished.value) audioLoadError = true
     }
 
     LaunchedEffect(isPlaying, durationMs) {
@@ -4218,13 +4232,21 @@ private fun PostLoginOrbWelcome(onFinished: () -> Unit) {
         Modifier.fillMaxSize().background(SupraGlass.Night),
         contentAlignment = Alignment.Center
     ) {
-        ThinkingOrb(
-            diameter = 286.dp,
-            active = true,
-            energy = audioEnergy.floatValue.coerceAtLeast(0.06f),
-            audioEnergy = audioEnergy.floatValue,
-            converge = gathering
-        )
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            ThinkingOrb(
+                diameter = 286.dp,
+                active = true,
+                energy = audioEnergy.floatValue.coerceAtLeast(0.06f),
+                audioEnergy = audioEnergy.floatValue,
+                converge = gathering
+            )
+            if (audioLoadError) {
+                Spacer(Modifier.height(18.dp))
+                Text("صدای شروع ایما پخش نشد؛ اتصال اینترنت را بررسی کن و دوباره برنامه را باز کن.",
+                    color = SupraGlass.Muted, fontSize = 12.sp, textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 28.dp))
+            }
+        }
     }
 }
 
