@@ -7,6 +7,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -22,12 +23,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 
 /** Shared SUPRA visual language. Keep effects translucent and inexpensive for mid-range phones. */
 object SupraGlass {
@@ -60,6 +65,13 @@ fun SupraGlassBackdrop(content: @Composable BoxScope.() -> Unit) {
             Brush.verticalGradient(listOf(SupraGlass.Night, SupraGlass.Deep, SupraGlass.Navy, SupraGlass.Night))
         )
     ) {
+        // Soft, blurred mountain photography remains behind every screen without reducing text contrast.
+        Image(
+            painter = painterResource(R.drawable.bg_mountain),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize().blur(22.dp).graphicsLayer { alpha = 0.22f }
+        )
         Canvas(Modifier.fillMaxSize()) {
             val radius = size.maxDimension * 0.82f
             val cyanCenter = Offset(size.width * drift, size.height * 0.18f)
