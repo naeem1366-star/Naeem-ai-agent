@@ -42,7 +42,7 @@ object SupraGlass {
     val Glass = Color(0x16101A2D)
     val GlassStrong = Color(0x2576EADC)
     val Edge = Color(0x4576EADC)
-    val Glow = Color(0x6678B8FF)
+    val Glow = Color(0x668DAAFF)
 }
 
 @Composable
@@ -100,7 +100,7 @@ fun SupraGlassPanel(
     val shape = RoundedCornerShape(radius)
     Surface(
         modifier = modifier
-            .shadow(14.dp, shape, ambientColor = Color(0x5567B9FF), spotColor = Color(0x553B8FE8))
+            .shadow(14.dp, shape, ambientColor = Color(0x558DAAFF), spotColor = Color(0x558DAAFF))
             .border(1.dp, Brush.linearGradient(listOf(Color(0x70FFFFFF), SupraGlass.Edge, Color(0x18FFFFFF))), shape),
         shape = shape,
         color = SupraGlass.Glass,
