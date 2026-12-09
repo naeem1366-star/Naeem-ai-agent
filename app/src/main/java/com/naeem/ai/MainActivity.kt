@@ -214,6 +214,7 @@ class MainActivity : FragmentActivity() {
         val auth = SupabaseAuthClient(this)
         val authReady = mutableStateOf(false)
         val authSession = mutableStateOf<SupabaseSession?>(null)
+        val loginGiftNotice = mutableStateOf(0)
         val profilePrefs = getSharedPreferences("naeem_user_profile", Context.MODE_PRIVATE)
         val appPrefs = getSharedPreferences("naeem_app_state", Context.MODE_PRIVATE)
         val guestMode = mutableStateOf(appPrefs.getBoolean("guest_mode", false))
@@ -232,11 +233,11 @@ class MainActivity : FragmentActivity() {
 
             LaunchedEffect(authSession.value?.userId) {
                 val session = authSession.value
-                if (session != null && session.email.isNotBlank()) {
+                if (session != null) {
                     runCatching { auth.claimLoginGift(session.accessToken) }
                         .onSuccess { result ->
                             if (result.optBoolean("granted")) {
-                                Toast.makeText(this@MainActivity, "۵۰۰۰ کردیت هدیه به کیف پولت اضافه شد.", Toast.LENGTH_LONG).show()
+                                loginGiftNotice.value = result.optInt("gift_credits", 500).coerceIn(1, 100000)
                             }
                         }
                 }
@@ -356,6 +357,8 @@ class MainActivity : FragmentActivity() {
                                 if (refreshedSession == null) showAuthScreen.value = true
                                 refreshedSession?.accessToken.orEmpty()
                             },
+                            loginGiftCredits = loginGiftNotice.value,
+                            onLoginGiftNoticeShown = { loginGiftNotice.value = 0 },
                             onRequestLogin = { showAuthScreen.value = true },
                             onSignOut = {
                                 authScope.launch {
@@ -741,7 +744,9 @@ fun NaeemApp(
     userEmail: String = "",
     chatAccessToken: String = "",
     chatAccessTokenProvider: suspend () -> String = { chatAccessToken },
-    chatAccessTokenRefreshProvider: suspend () -> String = chatAccessTokenProvider
+    chatAccessTokenRefreshProvider: suspend () -> String = chatAccessTokenProvider,
+    loginGiftCredits: Int = 0,
+    onLoginGiftNoticeShown: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val profilePrefs = remember { context.getSharedPreferences("naeem_user_profile", Context.MODE_PRIVATE) }
@@ -770,7 +775,7 @@ fun NaeemApp(
     }
     var responseVoiceMode by remember {
         mutableStateOf(context.getSharedPreferences("ema_voice_preferences", Context.MODE_PRIVATE)
-            .getString("response_voice_mode", "paid") ?: "paid")
+            .getString("response_voice_mode", "free") ?: "free")
     }
     var baseUrl by remember { mutableStateOf(store.baseUrl()) }
     var model by remember { mutableStateOf(store.model()) }
@@ -884,6 +889,7 @@ fun NaeemApp(
     var showLiveConversation by remember { mutableStateOf(false) }
     var showGisooStudio by remember { mutableStateOf(false) }
     var showToolbarTutorial by remember { mutableStateOf(false) }
+    var showGiftDialog by remember { mutableStateOf(false) }
     var toolbarTutorialStep by remember { mutableIntStateOf(0) }
     var toolbarModelBounds by remember { mutableStateOf<Rect?>(null) }
     var toolbarWalletBounds by remember { mutableStateOf<Rect?>(null) }
@@ -903,11 +909,32 @@ fun NaeemApp(
             showToolbarTutorial = true
         }
     }
+    LaunchedEffect(loginGiftCredits, showToolbarTutorial) {
+        if (loginGiftCredits > 0 && !showToolbarTutorial) {
+            delay(900)
+            if (loginGiftCredits > 0 && !showToolbarTutorial) showGiftDialog = true
+        }
+    }
     var gisooInitialCategory by remember { mutableStateOf("home") }
     var showVoiceChanger by remember { mutableStateOf(false) }
     var selectedVoiceChangerModel by remember { mutableStateOf("gisoo:eleven-multilingual-sts-v2") }
     var showWallet by remember { mutableStateOf(false) }
     var showSupport by remember { mutableStateOf(false) }
+    val billingClient = remember { BillingClient(BuildConfig.CHAT_GATEWAY_URL) }
+    var creditBalance by remember { mutableLongStateOf(0L) }
+    var creditBalanceLoaded by remember { mutableStateOf(false) }
+    LaunchedEffect(chatAccessToken, showWallet, loginGiftCredits) {
+        if (chatAccessToken.isBlank()) {
+            creditBalance = 0L
+            creditBalanceLoaded = true
+        } else {
+            runCatching { billingClient.balance(chatAccessToken) }
+                .onSuccess {
+                    creditBalance = it
+                    creditBalanceLoaded = true
+                }
+        }
+    }
     var showAgent by remember { mutableStateOf(false) }
     var showProductLens by remember { mutableStateOf(false) }
     var showHealth by remember { mutableStateOf(false) }
@@ -1181,14 +1208,23 @@ fun NaeemApp(
     }
 
     fun playLocalWelcomeGreeting() {
-        val greeting = "به ایما خوش اومدی. همین الان در مورد علایقت به من بگو تا بهتر بشناسمت."
+        val greeting = if (isEnglish) {
+            "Welcome to EMA! Tell me about your interests so I can get to know you better."
+        } else {
+            "به ایما خوش اومدی. همین الان در مورد علایقت به من بگو تا بهتر بشناسمت."
+        }
         lateinit var engine: TextToSpeech
         engine = TextToSpeech(context) { status ->
             if (status == TextToSpeech.SUCCESS) {
-                val languageResult = engine.setLanguage(java.util.Locale("fa", "IR"))
+                var languageResult = engine.setLanguage(java.util.Locale("fa", "IR"))
                 if (languageResult == TextToSpeech.LANG_MISSING_DATA || languageResult == TextToSpeech.LANG_NOT_SUPPORTED) {
-                    engine.setLanguage(java.util.Locale("fa"))
+                    languageResult = engine.setLanguage(java.util.Locale("fa"))
                 }
+                if (languageResult == TextToSpeech.LANG_MISSING_DATA || languageResult == TextToSpeech.LANG_NOT_SUPPORTED) {
+                    engine.setLanguage(java.util.Locale.getDefault())
+                }
+                engine.setSpeechRate(0.96f)
+                engine.setPitch(1.0f)
                 engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                     override fun onStart(utteranceId: String?) {}
                     override fun onDone(utteranceId: String?) { engine.shutdown() }
@@ -1261,36 +1297,9 @@ fun NaeemApp(
             return
         }
         if (!costConfirmed) {
-            pendingSpeechText = text
-            pendingSpeechContinueListening = continueListening
-            speechEstimateLoading = true
-            scope.launch {
-                try {
-                    val token = chatAccessTokenProvider()
-                    if (token.isBlank()) {
-                        playAnswer(text, continueListening, costConfirmed = true, localOnly = true)
-                        return@launch
-                    }
-                    val estimate = audioClient.estimateViaGateway(BuildConfig.CHAT_GATEWAY_URL, token, text, store.speechModel())
-                    pendingSpeechEstimateCredits = estimate.optLong("estimatedCredits", 0L)
-                    pendingSpeechCanAfford = estimate.optBoolean("canAfford", false)
-                    if (!pendingSpeechCanAfford) {
-                        // No wallet credit (or not enough for this answer): use Android's on-device TTS at no EMA credit cost.
-                        playAnswer(text, continueListening, costConfirmed = true, localOnly = true)
-                        return@launch
-                    }
-                    if (pendingSpeechEstimateCredits <= 0L) throw IllegalStateException("تعرفه صدای انتخاب‌شده مشخص نیست؛ برای جلوگیری از هزینه نامعلوم اجرا نشد.")
-                    showSpeechCostConfirm = true
-                } catch (e: Exception) {
-                    if (isSpeechCreditError(e) || e.message.orEmpty().contains("HTTP 401")) {
-                        playAnswer(text, continueListening, costConfirmed = true, localOnly = true)
-                    } else {
-                        error = e.message ?: "برآورد هزینه گفتار ناموفق بود."
-                    }
-                } finally {
-                    speechEstimateLoading = false
-                }
-            }
+            // Voice playback starts immediately. The default voice is on-device and free;
+            // the paid voice is only used when the user explicitly selects it in Settings.
+            playAnswer(text, continueListening, costConfirmed = true, localOnly = false)
             return
         }
         stopSpeech()
@@ -1625,16 +1634,16 @@ fun NaeemApp(
     }
 
     LaunchedEffect(activeConversationId, conversationReload) {
-        // Show the full welcome message in the chat once, even when the existing conversation has history.
-        if (!profilePrefs.getBoolean("ema_welcome_message_shown_v1", false)) {
-            val welcomeMessage = if (isEnglish) {
-                "Welcome to EMA! Tell me about your interests so I can get to know you better."
-            } else {
-                "به ایما خوش اومدی. همین الان در مورد علایقت به من بگو تا بهتر بشناسمت."
+        // Older builds stored the welcome line as a chat bubble, which hid the empty-home orb.
+        // Remove only that standalone greeting when the conversation has no user messages.
+        if (messages.none { it.fromUser }) {
+            val removedOldGreeting = messages.removeAll { message ->
+                !message.fromUser && message.text.trim() in setOf(
+                    "به ایما خوش اومدی. همین الان در مورد علایقت به من بگو تا بهتر بشناسمت.",
+                    "Welcome to EMA! Tell me about your interests so I can get to know you better."
+                )
             }
-            messages.add(0, ChatMessage(welcomeMessage, false))
-            conversationStore.save(activeConversationId, messages)
-            profilePrefs.edit().putBoolean("ema_welcome_message_shown_v1", true).apply()
+            if (removedOldGreeting) conversationStore.save(activeConversationId, messages)
         }
         if (welcomeAudioEnabled) {
             delay(850)
@@ -1946,11 +1955,28 @@ fun NaeemApp(
                         }
                     },
                     actions = {
-                                        IconButton(
+                                        Surface(
                             onClick = { showWallet = true },
+                            color = Color(0x332D4058),
+                            shape = RoundedCornerShape(18.dp),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = 0.30f)),
                             modifier = Modifier.onGloballyPositioned { toolbarWalletBounds = it.boundsInWindow() }
                         ) {
-                            Icon(Icons.Default.AccountBalanceWallet, contentDescription = if (isEnglish) "EMA Wallet" else "کیف پول ایما", tint = Gold)
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(Icons.Default.AccountBalanceWallet, contentDescription = if (isEnglish) "EMA Wallet" else "کیف پول ایما", tint = Gold, modifier = Modifier.size(18.dp))
+                                Text(
+                                    (if (creditBalanceLoaded) NumberFormat.getNumberInstance(Locale.US).format(creditBalance) else "—") +
+                                        if (isEnglish) " credits" else " کردیت",
+                                    color = Gold,
+                                    fontWeight = FontWeight.Bold,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    maxLines = 1
+                                )
+                            }
                         }
                         IconButton(onClick = { showSettings = true }) {
                             Icon(Icons.Default.Settings, contentDescription = if (isEnglish) "Settings" else "تنظیمات", tint = Gold)
@@ -2205,6 +2231,30 @@ fun NaeemApp(
                                     sendMessage(questionOverride = pendingImagePrompt, imageConfirmed = true)
                                 }) { Text("تأیید و ساخت", color = Gold) } },
                                 dismissButton = { TextButton(onClick = { showImageCostConfirm = false }) { Text("انصراف") } }
+                            )
+                        }
+                        if (showGiftDialog) {
+                            AlertDialog(
+                                onDismissRequest = {
+                                    showGiftDialog = false
+                                    onLoginGiftNoticeShown()
+                                },
+                                containerColor = Panel,
+                                title = { Text(if (isEnglish) "Welcome gift" else "هدیه خوش‌آمدگویی ایما", color = Gold, fontWeight = FontWeight.Bold) },
+                                text = {
+                                    Text(
+                                        if (isEnglish) "${NumberFormat.getNumberInstance(Locale.US).format(loginGiftCredits)} free credits have been added to your EMA wallet."
+                                        else "${NumberFormat.getNumberInstance(Locale.US).format(loginGiftCredits)} کردیت هدیه رایگان به کیف پول ایما اضافه شد.",
+                                        color = Color.White,
+                                        style = MaterialTheme.typography.bodyLarge
+                                    )
+                                },
+                                confirmButton = {
+                                    TextButton(onClick = {
+                                        showGiftDialog = false
+                                        onLoginGiftNoticeShown()
+                                    }) { Text(if (isEnglish) "Great" else "متوجه شدم", color = Gold) }
+                                }
                             )
                         }
                         if (showSpeechCostConfirm) {
@@ -2589,7 +2639,7 @@ fun NaeemApp(
                                 speechPlaying -> ""
                                 listening -> "در حال شنیدن صدای تو…"
                                 busy -> "دارم فکر می‌کنم…"
-                                else -> "هر وقت آماده‌ای، با من صحبت کن"
+                                else -> if (isEnglish) "Welcome to EMA! Tell me about your interests so I can get to know you better." else "به ایما خوش اومدی. همین الان در مورد علایقت به من بگو تا بهتر بشناسمت."
                             },
                             color = Color(0xFFDCEBFA),
                             style = MaterialTheme.typography.titleMedium,
@@ -3781,8 +3831,8 @@ fun NaeemApp(
                         Divider(color = Color(0xFF3A3D45), modifier = Modifier.padding(vertical = 5.dp))
                         Text(if (isEnglish) "Response voice" else "صدای پاسخ‌گو", color = Gold, fontWeight = FontWeight.SemiBold)
                         Text(
-                            if (isEnglish) "Choose how EMA reads answers aloud. The smooth EMA voice is paid and selected by default; your phone's built-in voice is free."
-                            else "انتخاب کن ایما پاسخ‌ها را با چه صدایی بخواند. صدای روان ایما به‌صورت پیش‌فرض انتخاب شده و پولی است؛ صدای داخلی گوشی رایگان است.",
+                            if (isEnglish) "EMA uses your phone's free voice by default and starts playback immediately. You can manually select the paid smooth voice in Settings."
+                            else "ایما به‌صورت پیش‌فرض از صدای رایگان گوشی استفاده می‌کند و پخش را بدون تأیید هزینه شروع می‌کند. اگر بخواهی، می‌توانی صدای روان پولی ایما را دستی انتخاب کنی.",
                             color = Muted, style = MaterialTheme.typography.bodySmall
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
