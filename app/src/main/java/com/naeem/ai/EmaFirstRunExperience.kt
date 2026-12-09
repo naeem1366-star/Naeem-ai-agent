@@ -73,7 +73,7 @@ fun EmaFirstRunExperience(
     val titles = if (isEnglish) titlesEn else titlesFa
     val bodies = if (isEnglish) bodiesEn else bodiesFa
 
-    Box(Modifier.fillMaxSize().background(Color(0xFF050A12))) {
+    Box(Modifier.fillMaxSize().background(Color(0xB8050A12))) {
         when (phase) {
             0 -> {
                 EmaParticleWelcome(
