@@ -118,48 +118,25 @@ private fun ModuleScreenBackdrop(
     module: String,
     content: @Composable () -> Unit
 ) {
-    val palette = when (module.lowercase()) {
-        "finance", "markets" -> listOf(Color(0xFF071A22), Color(0xFF102D3C), Color(0xFF111A2C))
-        "health", "sports", "trail" -> listOf(Color(0xFF071D1B), Color(0xFF123A35), Color(0xFF101B2A))
-        "travel" -> listOf(Color(0xFF0A1D35), Color(0xFF173C59), Color(0xFF161D32))
-        "music", "podcast" -> listOf(Color(0xFF1B1230), Color(0xFF34234A), Color(0xFF10172B))
-        "discover", "news" -> listOf(Color(0xFF101C35), Color(0xFF243657), Color(0xFF111827))
-        "journal", "wrapped" -> listOf(Color(0xFF241B25), Color(0xFF3B2B3B), Color(0xFF171B2B))
-        "games" -> listOf(Color(0xFF17142E), Color(0xFF2D2752), Color(0xFF10172A))
-        "social" -> listOf(Color(0xFF1B172C), Color(0xFF3A2846), Color(0xFF111827))
-        "hub" -> listOf(Color(0xFF0A1B30), Color(0xFF1C3450), Color(0xFF10182A))
-        else -> listOf(Color(0xFF0A1728), Color(0xFF1A2C45), Color(0xFF101827))
-    }
-    val backdropRes = when (module.lowercase()) {
-        "finance", "markets" -> R.drawable.bg_finance
-        "health", "sports", "trail" -> R.drawable.bg_mountain
-        "travel" -> R.drawable.bg_travel
-        "games" -> R.drawable.bg_games
-        "journal", "wrapped" -> R.drawable.bg_wrapped
-        "social", "music", "podcast" -> R.drawable.bg_art
-        else -> R.drawable.bg_abstract
-    }
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(palette))) {
-        Image(painter = painterResource(backdropRes), contentDescription = null,
-            modifier = Modifier.fillMaxSize().graphicsLayer { alpha = 0.34f }.blur(8.dp),
-            contentScale = ContentScale.Crop)
-        Box(Modifier.fillMaxSize().background(Color(0x33050B16)))
+    Box(Modifier.fillMaxSize().background(
+        Brush.verticalGradient(listOf(SupraGlass.Night, SupraGlass.Deep, SupraGlass.Navy, SupraGlass.Night))
+    )) {
         Canvas(Modifier.fillMaxSize()) {
-            val glow = when (module.lowercase()) {
-                "finance", "markets" -> Color(0xFF35C7B5)
-                "health", "sports", "trail" -> Color(0xFF55D6A5)
-                "travel" -> Color(0xFF55B8E8)
-                "music", "podcast" -> Color(0xFFB68BFF)
-                "discover", "news" -> Color(0xFF82AFFF)
-                "journal", "wrapped" -> Color(0xFFFFB47A)
-                "games" -> Color(0xFF9D8CFF)
-                "social" -> Color(0xFFE18CCB)
-                else -> Color(0xFF82B8F4)
-            }
-            val point = Offset(size.width * 0.78f, size.height * 0.18f)
-            drawCircle(Brush.radialGradient(listOf(glow.copy(alpha = 0.20f), glow.copy(alpha = 0.06f), Color.Transparent), point, size.maxDimension * 0.82f), size.maxDimension * 0.82f, point)
-            val second = Offset(size.width * 0.12f, size.height * 0.78f)
-            drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.055f), Color.Transparent), second, size.maxDimension * 0.58f), size.maxDimension * 0.58f, second)
+            val radius = size.maxDimension * 0.78f
+            val cyanCenter = Offset(size.width * 0.82f, size.height * 0.16f)
+            drawCircle(
+                Brush.radialGradient(
+                    listOf(SupraGlass.Ice.copy(alpha = 0.16f), SupraGlass.Blue.copy(alpha = 0.08f), Color.Transparent),
+                    cyanCenter, radius
+                ), radius, cyanCenter
+            )
+            val violetCenter = Offset(size.width * 0.12f, size.height * 0.84f)
+            drawCircle(
+                Brush.radialGradient(
+                    listOf(SupraGlass.Violet.copy(alpha = 0.13f), SupraGlass.Blue.copy(alpha = 0.06f), Color.Transparent),
+                    violetCenter, radius * 0.72f
+                ), radius * 0.72f, violetCenter
+            )
         }
         content()
     }
@@ -332,8 +309,6 @@ class MainActivity : FragmentActivity() {
                                 }
                             }
                         )
-                    } else if (authSession.value != null && postLoginWelcome.value) {
-                        PostLoginOrbWelcome { postLoginWelcome.value = false }
                     } else if (authSession.value != null && !guestMode.value && !profileCompleted.value) {
                         UserProfileSetup(isEnglish = appLanguage.value == "en", onSave = { name, interests, about, style ->
                             profilePrefs.edit()
@@ -345,6 +320,8 @@ class MainActivity : FragmentActivity() {
                                 .apply()
                             profileCompleted.value = true
                         })
+                    } else if (authSession.value != null && postLoginWelcome.value) {
+                        PostLoginOrbWelcome { postLoginWelcome.value = false }
                     } else {
                         NaeemApp(
                             store,
@@ -388,10 +365,7 @@ class MainActivity : FragmentActivity() {
 @Composable
 private fun AppLanguageSelection(selectedLanguage: String, onLanguageSelected: (String) -> Unit) {
     Box(Modifier.fillMaxSize()) {
-        Image(painter = painterResource(R.drawable.bg_mountain), contentDescription = null,
-            modifier = Modifier.fillMaxSize().graphicsLayer { alpha = 0.58f }.blur(5.dp),
-            contentScale = ContentScale.Crop)
-        Box(Modifier.fillMaxSize().background(Color(0x88050B16)))
+        Box(Modifier.fillMaxSize().background(SupraGlass.Night))
         Column(
             Modifier.align(Alignment.Center).fillMaxWidth().padding(horizontal = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -424,33 +398,31 @@ private fun AppLanguageSelection(selectedLanguage: String, onLanguageSelected: (
 
 @Composable
 private fun UserProfileSetup(isEnglish: Boolean = false, onSave: (String, String, String, String) -> Unit) {
-    var name by remember { mutableStateOf("") }
+    var firstName by remember { mutableStateOf("") }
+    var lastName by remember { mutableStateOf("") }
     var interests by remember { mutableStateOf("") }
     var about by remember { mutableStateOf("") }
     var style by remember { mutableStateOf(if (isEnglish) "Friendly & natural" else "صمیمی و طبیعی") }
     val silver = Color(0xFFE0E5EC)
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Image(painter = painterResource(R.drawable.bg_mountain), contentDescription = null,
-            modifier = Modifier.fillMaxSize().graphicsLayer { alpha = 0.56f }.blur(5.dp),
-            contentScale = ContentScale.Crop)
-        Box(Modifier.fillMaxSize().background(Color(0x77050B16)))
+        Box(Modifier.fillMaxSize().background(SupraGlass.Night))
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 24.dp, vertical = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            ThinkingOrb(diameter = 92.dp, active = true)
             Text(appText("اول با هم آشنا بشیم", isEnglish), color = silver, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-            Text(appText("چند مورد کوتاه بگو تا دستیار با اسم خودت صدات کنه و بهتر بشناسدت.", isEnglish), color = Color(0xFFB0BAC6), style = MaterialTheme.typography.bodyMedium)
+            Text(appText("چند مورد کوتاه بگو تا دستیار با اسم خودت صدات کنه و بهتر بشناسدت.", isEnglish), color = SupraGlass.Muted, style = MaterialTheme.typography.bodyMedium)
             val profileFieldColors = OutlinedTextFieldDefaults.colors(
                 focusedTextColor = Color.White, unfocusedTextColor = Color(0xFFF1F4F8),
                 focusedContainerColor = Color(0x1AFFFFFF), unfocusedContainerColor = Color(0x12FFFFFF),
-                focusedBorderColor = Color(0xFFB7D2FF), unfocusedBorderColor = Color(0xFF71839D),
-                focusedLabelColor = Color(0xFFB7D2FF), unfocusedLabelColor = Color(0xFFCAD4E2),
-                focusedPlaceholderColor = Color(0xFF9EADC2), unfocusedPlaceholderColor = Color(0xFF9EADC2),
-                cursorColor = Color(0xFFB7D2FF)
+                focusedBorderColor = SupraGlass.Blue, unfocusedBorderColor = SupraGlass.Edge,
+                focusedLabelColor = SupraGlass.Blue, unfocusedLabelColor = SupraGlass.Muted,
+                focusedPlaceholderColor = SupraGlass.Muted, unfocusedPlaceholderColor = SupraGlass.Muted,
+                cursorColor = SupraGlass.Blue
             )
-            OutlinedTextField(value = name, onValueChange = { name = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text(appText("دوست داری چی صدات کنم؟", isEnglish)) }, placeholder = { Text(appText("مثلاً نعیم", isEnglish)) }, colors = profileFieldColors)
+            OutlinedTextField(value = firstName, onValueChange = { firstName = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text(if (isEnglish) "First name" else "نام") }, placeholder = { Text(if (isEnglish) "e.g. Alex" else "مثلاً نعیم") }, colors = profileFieldColors)
+            OutlinedTextField(value = lastName, onValueChange = { lastName = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text(if (isEnglish) "Last name" else "نام خانوادگی") }, placeholder = { Text(if (isEnglish) "e.g. Smith" else "مثلاً دهقانی") }, colors = profileFieldColors)
             OutlinedTextField(value = interests, onValueChange = { interests = it }, modifier = Modifier.fillMaxWidth(), label = { Text(appText("به چه چیزهایی علاقه داری؟ (اختیاری)", isEnglish)) }, placeholder = { Text(appText("مثلاً طراحی، تکنولوژی، سفر…", isEnglish)) }, minLines = 2, colors = profileFieldColors)
             OutlinedTextField(value = about, onValueChange = { about = it }, modifier = Modifier.fillMaxWidth(), label = { Text(appText("چه چیزی خوبه درباره‌ات بدونم؟ (اختیاری)", isEnglish)) }, placeholder = { Text(appText("شغل، هدف‌ها یا موضوعات موردعلاقه…", isEnglish)) }, minLines = 2, colors = profileFieldColors)
             Text(appText("لحن گفت‌وگو", isEnglish), color = silver, modifier = Modifier.fillMaxWidth(), fontWeight = FontWeight.Medium)
@@ -460,7 +432,7 @@ private fun UserProfileSetup(isEnglish: Boolean = false, onSave: (String, String
                     FilterChip(selected = style == option, onClick = { style = option }, label = { Text(option, style = MaterialTheme.typography.labelSmall) })
                 }
             }
-            Button(onClick = { if (name.isNotBlank()) onSave(name.trim(), interests.trim(), about.trim(), style) }, enabled = name.isNotBlank(), modifier = Modifier.fillMaxWidth().height(54.dp), colors = ButtonDefaults.buttonColors(containerColor = silver, contentColor = Color(0xFF101318)), shape = RoundedCornerShape(17.dp)) {
+            Button(onClick = { if (firstName.isNotBlank() && lastName.isNotBlank()) onSave("${firstName.trim()} ${lastName.trim()}", interests.trim(), about.trim(), style) }, enabled = firstName.isNotBlank() && lastName.isNotBlank(), modifier = Modifier.fillMaxWidth().height(54.dp), colors = ButtonDefaults.buttonColors(containerColor = SupraGlass.Ice, contentColor = Color(0xFF071426)), shape = RoundedCornerShape(17.dp)) {
                 Text(appText("ذخیره و ورود به برنامه", isEnglish), fontWeight = FontWeight.Bold)
             }
             Text(appText("این اطلاعات فقط روی همین گوشی ذخیره می‌شوند و هر زمان می‌توانی تغییرشان بدهی.", isEnglish), color = Color(0xFF8995A5), style = MaterialTheme.typography.labelSmall)
@@ -474,9 +446,7 @@ private fun AppIntegrationIntro(isEnglish: Boolean = false, onEnter: () -> Unit)
     val silver = SupraGlass.Silver
     val muted = SupraGlass.Muted
     Box(Modifier.fillMaxSize().background(Color.Transparent)) {
-        Image(painter = painterResource(R.drawable.bg_mountain), contentDescription = null,
-            modifier = Modifier.fillMaxSize().graphicsLayer { alpha = 0.48f }.blur(6.dp), contentScale = ContentScale.Crop)
-        Box(Modifier.fillMaxSize().background(Color(0x99050B16)))
+        Box(Modifier.fillMaxSize().background(SupraGlass.Night))
         if (page == -1) {
             Column(Modifier.align(Alignment.Center).fillMaxWidth().padding(horizontal = 24.dp).offset(y = (-8).dp),
                 horizontalAlignment = Alignment.CenterHorizontally) {
@@ -608,7 +578,7 @@ private fun HomeShortcut(title: String, subtitle: String, icon: androidx.compose
                     Icon(icon, null, tint = accent, modifier = Modifier.size(21.dp))
                 }
                 Text(title, color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
-                Text(subtitle, color = Color(0xFFADB3BA), style = MaterialTheme.typography.labelSmall)
+                Text(subtitle, color = SupraGlass.Muted, style = MaterialTheme.typography.labelSmall)
             }
         }
     }
@@ -1304,13 +1274,33 @@ fun NaeemApp(
                     finish(IllegalStateException("موتور گفتار گوشی آماده نشد."))
                     return@TextToSpeech
                 }
-                var languageResult = engine.setLanguage(java.util.Locale("fa", "IR"))
-                if (languageResult == TextToSpeech.LANG_MISSING_DATA || languageResult == TextToSpeech.LANG_NOT_SUPPORTED) {
-                    languageResult = engine.setLanguage(java.util.Locale("fa"))
+                runCatching {
+                    engine.setAudioAttributes(
+                        AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_MEDIA)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                            .build()
+                    )
                 }
+                val persianVoices = engine.voices.orEmpty()
+                    .filter { it.locale.language.equals("fa", ignoreCase = true) }
+                val selectedVoice = persianVoices
+                    .filterNot { it.isNetworkConnectionRequired }
+                    .maxByOrNull { it.quality }
+                    ?: persianVoices.maxByOrNull { it.quality }
+                if (selectedVoice == null) {
+                    finish(IllegalStateException("صدای فارسی روی گوشی نصب یا فعال نیست؛ برای جلوگیری از پخش خش‌خش، صدای نامعتبر پخش نشد. در تنظیمات ایما «صدای روان ایما» را انتخاب کن یا بستهٔ صدای فارسی گوشی را نصب کن."))
+                    return@TextToSpeech
+                }
+                val languageResult = engine.setLanguage(java.util.Locale("fa", "IR"))
                 if (languageResult == TextToSpeech.LANG_MISSING_DATA || languageResult == TextToSpeech.LANG_NOT_SUPPORTED) {
-                    // Last-resort device voice: keep the answer audible even when no Persian voice pack is installed.
-                    engine.setLanguage(java.util.Locale.getDefault())
+                    finish(IllegalStateException("موتور گفتار گوشی زبان فارسی را پشتیبانی نمی‌کند؛ بستهٔ صدای فارسی را نصب کن یا صدای روان ایما را انتخاب کن."))
+                    return@TextToSpeech
+                }
+                val voiceResult = engine.setVoice(selectedVoice)
+                if (voiceResult == TextToSpeech.ERROR) {
+                    finish(IllegalStateException("صدای فارسی گوشی قابل فعال‌سازی نیست."))
+                    return@TextToSpeech
                 }
                 engine.setSpeechRate(0.96f)
                 engine.setPitch(1.0f)
@@ -1318,7 +1308,7 @@ fun NaeemApp(
                     override fun onStart(utteranceId: String?) {}
                     override fun onDone(utteranceId: String?) { finish() }
                     override fun onError(utteranceId: String?) {
-                        finish(IllegalStateException("خواندن پاسخ با صدای گوشی ناموفق بود."))
+                        finish(IllegalStateException("پخش صدای فارسی گوشی ناموفق بود."))
                     }
                 })
                 val result = engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "ema-device-tts-${System.currentTimeMillis()}")
@@ -1373,35 +1363,19 @@ fun NaeemApp(
                     val audioBytes = try {
                         val freshToken = chatAccessTokenProvider()
                         if (freshToken.isBlank()) {
-                            speakWithDeviceTts(textChunk)
-                            speechCaptionVisibleWords = (speechCaptionVisibleWords + textChunk.trim().split(Regex("\\s+")).size)
-                                .coerceAtMost(speechCaption.split(Regex("\\s+")).size)
-                            continue
+                            throw IllegalStateException("برای صدای روان ایما وارد حساب شو؛ یا در تنظیمات حالت صدای رایگان گوشی را انتخاب کن.")
                         }
                         audioClient.synthesizeViaGateway(BuildConfig.CHAT_GATEWAY_URL, freshToken, textChunk, store.speechModel())
                     } catch (first: Exception) {
-                        if (!first.message.orEmpty().contains("HTTP 401")) {
-                            // If Gisoo returns a provider/configuration error, never try to play
-                            // the response as audio. Keep playback working through Android TTS.
-                            speakWithDeviceTts(textChunk)
-                            speechCaptionVisibleWords = (speechCaptionVisibleWords + textChunk.trim().split(Regex("\\s+")).size)
-                                .coerceAtMost(speechCaption.split(Regex("\\s+")).size)
-                            continue
-                        }
+                        if (!first.message.orEmpty().contains("HTTP 401")) throw first
                         val refreshedToken = chatAccessTokenRefreshProvider()
                         if (refreshedToken.isBlank()) {
-                            speakWithDeviceTts(textChunk)
-                            speechCaptionVisibleWords = (speechCaptionVisibleWords + textChunk.trim().split(Regex("\\s+")).size)
-                                .coerceAtMost(speechCaption.split(Regex("\\s+")).size)
-                            continue
+                            throw IllegalStateException("نشست حساب منقضی شده است؛ دوباره وارد حساب شو.")
                         }
                         try {
                             audioClient.synthesizeViaGateway(BuildConfig.CHAT_GATEWAY_URL, refreshedToken, textChunk, store.speechModel())
                         } catch (retry: Exception) {
-                            speakWithDeviceTts(textChunk)
-                            speechCaptionVisibleWords = (speechCaptionVisibleWords + textChunk.trim().split(Regex("\\s+")).size)
-                                .coerceAtMost(speechCaption.split(Regex("\\s+")).size)
-                            continue
+                            throw retry
                         }
                     }
                     val generatedFile = File(context.cacheDir, "naeem_tts_${System.currentTimeMillis()}.mp3")
@@ -1409,6 +1383,13 @@ fun NaeemApp(
                     val player = MediaPlayer()
                     mediaPlayer = player
                     suspendCancellableCoroutine<Unit> { continuation ->
+                        player.setAudioAttributes(
+                            AudioAttributes.Builder()
+                                .setUsage(AudioAttributes.USAGE_MEDIA)
+                                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                                .build()
+                        )
+                        player.setVolume(1f, 1f)
                         player.setDataSource(generatedFile.absolutePath)
                         player.setOnCompletionListener { completed ->
                             if (mediaPlayer === completed) mediaPlayer = null
@@ -1908,9 +1889,9 @@ fun NaeemApp(
     MaterialTheme(
         typography = naeemTypography(),
         colorScheme = darkColorScheme(
-            primary = Gold, onPrimary = Ink, background = Ink, onBackground = Color(0xFFE7ECF2),
-            surface = Panel, onSurface = Color(0xFFE7ECF2), surfaceVariant = SupraGlass.Glass,
-            onSurfaceVariant = Color(0xFFBFC6D0), secondary = Color(0xFFBFC6D0)
+            primary = Gold, onPrimary = Ink, background = Ink, onBackground = SupraGlass.Silver,
+            surface = Panel, onSurface = SupraGlass.Silver, surfaceVariant = SupraGlass.Glass,
+            onSurfaceVariant = SupraGlass.Silver, secondary = SupraGlass.Silver
         )
     ) {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
@@ -1938,7 +1919,7 @@ fun NaeemApp(
                             icon = { Icon(Icons.Default.AccountBalanceWallet, contentDescription = null, tint = Gold) },
                             onClick = { scope.launch { drawerState.close(); showWallet = true } })
                         NavigationDrawerItem(label = { Text(appText("گفتگوی صوتی زنده", isEnglish)) }, selected = false,
-                            icon = { Icon(Icons.Default.GraphicEq, contentDescription = null, tint = Color(0xFF73E6BD)) },
+                            icon = { Icon(Icons.Default.GraphicEq, contentDescription = null, tint = SupraGlass.Ice) },
                             onClick = { scope.launch { drawerState.close(); showLiveConversation = true } })
                         NavigationDrawerItem(label = { Text(appText("شبکه اجتماعی ایما", isEnglish)) }, selected = false,
                             icon = { Icon(Icons.Default.Groups, contentDescription = null) },
@@ -2103,9 +2084,9 @@ fun NaeemApp(
                                     gisooInitialCategory = "image"
                                     showGisooStudio = true
                                 }, enabled = !busy) {
-                                    Icon(Icons.Default.Image, contentDescription = null, tint = Color(0xFF8DE6C3))
+                                    Icon(Icons.Default.Image, contentDescription = null, tint = SupraGlass.Ice)
                                     Spacer(Modifier.width(5.dp))
-                                    Text("تغییر مدل تصویر", color = Color(0xFF8DE6C3))
+                                    Text("تغییر مدل تصویر", color = SupraGlass.Ice)
                                 }
                             }
                         }
@@ -2135,14 +2116,14 @@ fun NaeemApp(
                                 modifier = Modifier.onGloballyPositioned { toolbarModelBounds = it.boundsInWindow() }
                             ) {
                                 Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Default.Psychology, null, tint = Color(0xFF8DE6C3), modifier = Modifier.size(17.dp))
+                                    Icon(Icons.Default.Psychology, null, tint = SupraGlass.Ice, modifier = Modifier.size(17.dp))
                                     Spacer(Modifier.width(7.dp))
                                     Text(
                                         if (selectedChatProvider == "auto") "پلن: رایگان ایما" else "پلن: مدل انتخابی",
                                         color = Color.White, style = MaterialTheme.typography.labelLarge, maxLines = 1
                                     )
                                     Spacer(Modifier.width(5.dp))
-                                    Icon(Icons.Default.ExpandLess, null, tint = Color(0xFF8DE6C3), modifier = Modifier.size(16.dp))
+                                    Icon(Icons.Default.ExpandLess, null, tint = SupraGlass.Ice, modifier = Modifier.size(16.dp))
                                 }
                             }
                             Spacer(Modifier.weight(1f))
@@ -2152,7 +2133,7 @@ fun NaeemApp(
                                     enabled = !busy,
                                     modifier = Modifier.size(38.dp).onGloballyPositioned { toolbarAppsBounds = it.boundsInWindow() }
                                 ) {
-                                    Icon(Icons.Default.Apps, contentDescription = if (isEnglish) "My spaces and tools" else "فضاهای من و مرکز فرماندهی امکانات", tint = Color(0xFF8DE6C3))
+                                    Icon(Icons.Default.Apps, contentDescription = if (isEnglish) "My spaces and tools" else "فضاهای من و مرکز فرماندهی امکانات", tint = SupraGlass.Ice)
                                 }
                                 IconButton(
                                     onClick = { requestDnaAccess() },
@@ -2164,14 +2145,14 @@ fun NaeemApp(
                                     onClick = { showLiveConversation = true },
                                     modifier = Modifier.size(38.dp).onGloballyPositioned { toolbarLiveBounds = it.boundsInWindow() }
                                 ) {
-                                    Icon(Icons.Default.GraphicEq, contentDescription = if (isEnglish) "EMA Live" else "ایما لایو؛ گفتگوی زنده با ایما", tint = Color(0xFF73E6BD))
+                                    Icon(Icons.Default.GraphicEq, contentDescription = if (isEnglish) "EMA Live" else "ایما لایو؛ گفتگوی زنده با ایما", tint = SupraGlass.Ice)
                                 }
                                 IconButton(
                                     onClick = { showGisooStudio = true },
                                     enabled = !busy,
                                     modifier = Modifier.size(38.dp).onGloballyPositioned { toolbarPlusBounds = it.boundsInWindow() }
                                 ) {
-                                    Icon(Icons.Default.AutoAwesome, contentDescription = "EMA Plus", tint = Color(0xFF8DE6C3))
+                                    Icon(Icons.Default.AutoAwesome, contentDescription = "EMA Plus", tint = SupraGlass.Ice)
                                 }
                             }
                         }
@@ -2226,13 +2207,13 @@ fun NaeemApp(
                                                         border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x668DE6C3))
                                                     ) {
                                                         Row(Modifier.fillMaxWidth().padding(11.dp), verticalAlignment = Alignment.CenterVertically) {
-                                                            Icon(Icons.Default.AutoAwesome, null, tint = Color(0xFF8DE6C3))
+                                                            Icon(Icons.Default.AutoAwesome, null, tint = SupraGlass.Ice)
                                                             Spacer(Modifier.width(9.dp))
                                                             Column(Modifier.weight(1f)) {
                                                                 Text("رایگان ایما", color = Color.White, fontWeight = FontWeight.SemiBold)
                                                                 Text("با محدودیت · بدون کسر اعتبار از کیف پول", color = Muted, style = MaterialTheme.typography.labelSmall)
                                                             }
-                                                            if (selectedChatProvider == "auto") Icon(Icons.Default.CheckCircle, null, tint = Color(0xFF8DE6C3))
+                                                            if (selectedChatProvider == "auto") Icon(Icons.Default.CheckCircle, null, tint = SupraGlass.Ice)
                                                         }
                                                     }
                                                 }
@@ -2255,7 +2236,7 @@ fun NaeemApp(
                                                                 Text(if (option.price.isNotBlank()) "پولی · کسر اعتبار طبق تعرفه مدل" else "تعرفه این مدل مشخص نیست", color = if (option.price.isNotBlank()) Color(0xFFFFCC80) else Color(0xFFFF8A80), style = MaterialTheme.typography.labelSmall)
                                                                 if (option.price.isNotBlank()) Text(option.price, color = Muted, style = MaterialTheme.typography.labelSmall)
                                                             }
-                                                            if (model == option.id) Icon(Icons.Default.CheckCircle, null, tint = Color(0xFF8DE6C3))
+                                                            if (model == option.id) Icon(Icons.Default.CheckCircle, null, tint = SupraGlass.Ice)
                                                         }
                                                     }
                                                 }
@@ -2393,7 +2374,7 @@ fun NaeemApp(
                                                                         "پولی · ورودی ${"%.4f".format(option.inputPriceUsdPerMillion)} دلار به‌ازای یک میلیون توکن"
                                                                     else -> "قیمت نامشخص · فعلاً غیرقابل انتخاب"
                                                                 },
-                                                                color = if (option.freeOnly) Color(0xFF80CBC4) else Color(0xFFFFCC80),
+                                                                color = if (option.freeOnly) SupraGlass.Ice else Color(0xFFFFCC80),
                                                                 style = MaterialTheme.typography.labelSmall
                                                             )
                                                         }
@@ -2496,7 +2477,7 @@ fun NaeemApp(
                                         }
                                         Text(
                                             if (option.freeOnly) "وضعیت: رایگان و قابل انتخاب" else "وضعیت: پولی یا بدون مسیر رایگان تأییدشده",
-                                            color = if (option.freeOnly) Color(0xFF80CBC4) else Color(0xFFFFCC80)
+                                            color = if (option.freeOnly) SupraGlass.Ice else Color(0xFFFFCC80)
                                         )
                                         if (!option.freeOnly) {
                                             Text("برای جلوگیری از هزینه ناخواسته، این مدل تا فعال‌شدن تعرفه و رزرو کیف پول در ایما قابل اجرا نیست.", color = Muted)
@@ -2810,7 +2791,7 @@ fun NaeemApp(
                                 Column(Modifier.padding(14.dp)) {
                                     Text(if (msg.fromUser) "شما" else "ایما", color = Gold, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                                     Spacer(Modifier.height(5.dp))
-                                    Text(msg.text, color = Color(0xFFE7ECF2), style = MaterialTheme.typography.bodyLarge)
+                                    Text(msg.text, color = SupraGlass.Silver, style = MaterialTheme.typography.bodyLarge)
                                     if (msg.fromUser && msg.dnaSaved) {
                                         var showDnaBadge by remember(msg.text) { mutableStateOf(true) }
                                         val dnaBadgeAlpha by animateFloatAsState(
@@ -2864,7 +2845,7 @@ fun NaeemApp(
         }
         }
         if (showProfileDetails) {
-            AlertDialog(onDismissRequest = { showProfileDetails = false }, containerColor = Color(0xFF14263B),
+            AlertDialog(onDismissRequest = { showProfileDetails = false }, containerColor = SupraGlass.Navy,
                 title = { Text(appText("مشخصات حساب من", isEnglish), color = Gold) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -2893,7 +2874,7 @@ fun NaeemApp(
 
         if (showPcControl) {
             Dialog(onDismissRequest = { showPcControl = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF050B16)) {
+                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = SupraGlass.Night) {
                     ModuleScreenBackdrop("hub") {
                         PcControlScreen(
                             onClose = { showPcControl = false },
@@ -2908,7 +2889,7 @@ fun NaeemApp(
 
         if (showEmaSocial) {
             Dialog(onDismissRequest = { showEmaSocial = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF050B16)) {
+                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = SupraGlass.Night) {
                     ModuleScreenBackdrop("hub") {
                         EmaSocialScreen(accessToken = chatAccessToken, isEnglish = isEnglish, onClose = { showEmaSocial = false })
                     }
@@ -3072,7 +3053,7 @@ fun NaeemApp(
                                 blendMode = BlendMode.Clear
                             )
                             drawRoundRect(
-                                color = Color(0xFF8DE6C3),
+                                color = SupraGlass.Ice,
                                 topLeft = targetTopLeft,
                                 size = targetSize,
                                 cornerRadius = corner,
@@ -3082,7 +3063,7 @@ fun NaeemApp(
                     }
                     Surface(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 22.dp),
-                        color = Color(0xFF14263B),
+                        color = SupraGlass.Navy,
                         shape = RoundedCornerShape(24.dp),
                         border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x668DE6C3)),
                         shadowElevation = 18.dp
@@ -3093,7 +3074,7 @@ fun NaeemApp(
                         ) {
                             Text(
                                 if (isEnglish) "TOP TOOLBAR GUIDE" else "راهنمای دکمه‌های بالای صفحه",
-                                color = Color(0xFF8DE6C3),
+                                color = SupraGlass.Ice,
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold
                             )
@@ -3127,7 +3108,7 @@ fun NaeemApp(
                                         if (toolbarTutorialStep < 3) toolbarTutorialStep++ else finishToolbarTutorial()
                                     },
                                     colors = ButtonDefaults.buttonColors(
-                                        containerColor = Color(0xFF8DE6C3),
+                                        containerColor = SupraGlass.Ice,
                                         contentColor = Color(0xFF092019)
                                     ),
                                     shape = RoundedCornerShape(14.dp)
@@ -3150,7 +3131,7 @@ fun NaeemApp(
 
         if (showLiveConversation) {
             Dialog(onDismissRequest = { showLiveConversation = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF050B16)) {
+                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = SupraGlass.Night) {
                     GeminiLiveScreen(
                         gatewayUrl = BuildConfig.CHAT_GATEWAY_URL,
                         accessTokenProvider = chatAccessTokenProvider,
@@ -3165,7 +3146,7 @@ fun NaeemApp(
                 Surface(
                     modifier = Modifier.fillMaxSize().safeDrawingPadding(),
                     shape = RoundedCornerShape(0.dp),
-                    color = Color(0xFF050B16)
+                    color = SupraGlass.Night
                 ) {
                     EmaPlusUnifiedHub(
                         isEnglish = isEnglish,
@@ -3221,7 +3202,7 @@ fun NaeemApp(
         }
         if (showBeginnerVideo) {
             Dialog(onDismissRequest = { showBeginnerVideo = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF050B16)) {
+                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = SupraGlass.Night) {
                     ModuleScreenBackdrop("music") {
                         ProfessionalVideoDashboard(
                             onClose = { showBeginnerVideo = false },
@@ -3265,7 +3246,7 @@ fun NaeemApp(
 
         if (showProductLens) {
             Dialog(onDismissRequest = { showProductLens = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF050B16)) {
+                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = SupraGlass.Night) {
                     ProductLensDashboard(
                         onClose = { showProductLens = false },
                         gatewayUrl = BuildConfig.CHAT_GATEWAY_URL,
@@ -3279,7 +3260,7 @@ fun NaeemApp(
                 Surface(
                     modifier = Modifier.fillMaxSize().safeDrawingPadding(),
                     shape = RoundedCornerShape(0.dp),
-                    color = Color(0xFF050B16)
+                    color = SupraGlass.Night
                 ) {
                     ModuleScreenBackdrop("finance") {
                         BillingScreen(
@@ -3300,7 +3281,7 @@ fun NaeemApp(
                 Surface(
                     modifier = Modifier.fillMaxSize().safeDrawingPadding(),
                     shape = RoundedCornerShape(0.dp),
-                    color = Color(0xFF050B16)
+                    color = SupraGlass.Night
                 ) {
                     ModuleScreenBackdrop("hub") {
                         SupportScreen(
@@ -3321,7 +3302,7 @@ fun NaeemApp(
                 Surface(
                     modifier = Modifier.fillMaxSize().safeDrawingPadding(),
                     shape = RoundedCornerShape(0.dp),
-                    color = Color(0xFF050B16)
+                    color = SupraGlass.Night
                 ) {
                     ModuleScreenBackdrop("hub") {
                         AgentScreen(
@@ -3338,35 +3319,35 @@ fun NaeemApp(
 
         if (showJournal) {
             Dialog(onDismissRequest = { showJournal = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF050B16)) {
+                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = SupraGlass.Night) {
                     ModuleScreenBackdrop("journal") { DailyJournalDashboard(onClose = { showJournal = false }) }
                 }
             }
         }
         if (showNews) {
             Dialog(onDismissRequest = { showNews = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF050B16)) {
+                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = SupraGlass.Night) {
                     ModuleScreenBackdrop("discover") { NewsDashboard(onClose = { showNews = false }) }
                 }
             }
         }
         if (showMedication) {
             Dialog(onDismissRequest = { showMedication = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF050B16)) {
+                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = SupraGlass.Night) {
                     ModuleScreenBackdrop("health") { MedicationReminderDashboard(onClose = { showMedication = false }) }
                 }
             }
         }
         if (showPlanner) {
             Dialog(onDismissRequest = { showPlanner = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF050B16)) {
+                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = SupraGlass.Night) {
                     ModuleScreenBackdrop("wrapped") { WeeklyPlannerDashboard(onClose = { showPlanner = false }) }
                 }
             }
         }
         if (showThinkRoom) {
             Dialog(onDismissRequest = { showThinkRoom = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF050B16)) {
+                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = SupraGlass.Night) {
                     ModuleScreenBackdrop("discover") {
                         ThinkRoomScreen(
                             onClose = { showThinkRoom = false },
@@ -3379,7 +3360,7 @@ fun NaeemApp(
         }
         if (showFutureGateway) {
             Dialog(onDismissRequest = { showFutureGateway = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF050B16)) {
+                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = SupraGlass.Night) {
                     ModuleScreenBackdrop("wrapped") {
                         FutureGatewayScreen(
                             onClose = { showFutureGateway = false },
@@ -3392,70 +3373,70 @@ fun NaeemApp(
         }
         if (showTravel) {
             Dialog(onDismissRequest = { showTravel = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF050B16)) {
+                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = SupraGlass.Night) {
                     ModuleScreenBackdrop("travel") { TravelDashboard(onClose = { showTravel = false }) }
                 }
             }
         }
         if (showTrail) {
             Dialog(onDismissRequest = { showTrail = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF050B16)) {
+                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = SupraGlass.Night) {
                     ModuleScreenBackdrop("trail") { TrailNavigationDashboard(onClose = { showTrail = false }) }
                 }
             }
         }
         if (showWrapped) {
             Dialog(onDismissRequest = { showWrapped = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF050B16)) {
+                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = SupraGlass.Night) {
                     ModuleScreenBackdrop("wrapped") { MonthlyWrappedDashboard(onClose = { showWrapped = false }) }
                 }
             }
         }
         if (showMarkets) {
             Dialog(onDismissRequest = { showMarkets = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF050B16)) {
+                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = SupraGlass.Night) {
                     ModuleScreenBackdrop("markets") { MarketsDashboard(onClose = { showMarkets = false }) }
                 }
             }
         }
         if (showSports) {
             Dialog(onDismissRequest = { showSports = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF050B16)) {
+                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = SupraGlass.Night) {
                     ModuleScreenBackdrop("sports") { SportsDashboard(onClose = { showSports = false }) }
                 }
             }
         }
         if (showHealth) {
             Dialog(onDismissRequest = { showHealth = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF050B16)) {
+                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = SupraGlass.Night) {
                     ModuleScreenBackdrop("health") { HealthDashboard(onClose = { showHealth = false }) }
                 }
             }
         }
         if (showGames) {
             Dialog(onDismissRequest = { showGames = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF050B16)) {
+                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = SupraGlass.Night) {
                     ModuleScreenBackdrop("games") { GamesHub(onClose = { showGames = false }) }
                 }
             }
         }
         if (showDiscover) {
             Dialog(onDismissRequest = { showDiscover = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF050B16)) {
+                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = SupraGlass.Night) {
                     ModuleScreenBackdrop("discover") { CinemaDashboard(onClose = { showDiscover = false }) }
                 }
             }
         }
         if (showPodcast) {
             Dialog(onDismissRequest = { showPodcast = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF050B16)) {
+                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = SupraGlass.Night) {
                     ModuleScreenBackdrop("music") { PodcastDashboard(onClose = { showPodcast = false }) }
                 }
             }
         }
         if (showImageStudio) {
             Dialog(onDismissRequest = { showImageStudio = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF050B16)) {
+                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = SupraGlass.Night) {
                     ModuleScreenBackdrop("image") {
                         ImageStudioDashboard(
                             gatewayUrl = BuildConfig.CHAT_GATEWAY_URL,
@@ -3477,7 +3458,7 @@ fun NaeemApp(
         }
         if (showProfessionalVideo) {
             Dialog(onDismissRequest = { showProfessionalVideo = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF050B16)) {
+                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = SupraGlass.Night) {
                     ModuleScreenBackdrop("music") {
                         ProfessionalVideoDashboard(onClose = { showProfessionalVideo = false }, gatewayUrl = BuildConfig.CHAT_GATEWAY_URL, accessToken = chatAccessToken, freeOnly = false, initialModelId = selectedProfessionalVideoModel)
                     }
@@ -3486,7 +3467,7 @@ fun NaeemApp(
         }
         if (showVideoCreator) {
             Dialog(onDismissRequest = { showVideoCreator = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF050B16)) {
+                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = SupraGlass.Night) {
                     ModuleScreenBackdrop("music") {
                         SupraStudioDashboard(
                             onClose = { showVideoCreator = false },
@@ -3499,14 +3480,14 @@ fun NaeemApp(
         }
         if (showMusic) {
             Dialog(onDismissRequest = { showMusic = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF050B16)) {
+                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = SupraGlass.Night) {
                     ModuleScreenBackdrop("music") { MusicDashboard(onClose = { showMusic = false }, onAskAi = { question -> showMusic = false; prompt = question }, initialTab = if (musicCreationStart) "ساخت موسیقی" else "کشف آهنگ", gatewayUrl = BuildConfig.CHAT_GATEWAY_URL, accessToken = chatAccessToken) }
                 }
             }
         }
         if (showSocialAnalytics) {
             Dialog(onDismissRequest = { showSocialAnalytics = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF050B16)) {
+                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = SupraGlass.Night) {
                     ModuleScreenBackdrop("social") {
                         SocialAnalyticsDashboard(
                             onClose = { showSocialAnalytics = false },
@@ -3519,7 +3500,7 @@ fun NaeemApp(
 
         if (showFinance) {
             Dialog(onDismissRequest = { showFinance = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF050B16)) {
+                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = SupraGlass.Night) {
                     ModuleScreenBackdrop("finance") {
                         FinanceDashboard(
                             entries = ledgerEntries,
@@ -3832,12 +3813,12 @@ fun NaeemApp(
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(appText("اطلاعات اتصال شناسایی شد. قبل از ذخیره مرور کن:", isEnglish), color = Color.White)
-                        Text((if (isEnglish) "Server address: " else "آدرس سرور: ") + config.baseUrl, color = Color(0xFFDCE3ED), style = MaterialTheme.typography.bodySmall)
+                        Text((if (isEnglish) "Server address: " else "آدرس سرور: ") + config.baseUrl, color = SupraGlass.Silver, style = MaterialTheme.typography.bodySmall)
                         Text(appText("کلید API: شناسایی شد •••••••• (نمایش داده نمی‌شود)", isEnglish), color = Color(0xFFB9E5C9), style = MaterialTheme.typography.bodySmall)
-                        config.chatModel?.let { Text(appText("مدل چت: $it", isEnglish), color = Color(0xFFDCE3ED), style = MaterialTheme.typography.bodySmall) }
-                        config.imageModel?.let { Text(appText("مدل تصویر: $it", isEnglish), color = Color(0xFFDCE3ED), style = MaterialTheme.typography.bodySmall) }
-                        config.videoModel?.let { Text(appText("مدل ویدیو: $it", isEnglish), color = Color(0xFFDCE3ED), style = MaterialTheme.typography.bodySmall) }
-                        config.speechModel?.let { Text(appText("مدل گفتار: $it", isEnglish), color = Color(0xFFDCE3ED), style = MaterialTheme.typography.bodySmall) }
+                        config.chatModel?.let { Text(appText("مدل چت: $it", isEnglish), color = SupraGlass.Silver, style = MaterialTheme.typography.bodySmall) }
+                        config.imageModel?.let { Text(appText("مدل تصویر: $it", isEnglish), color = SupraGlass.Silver, style = MaterialTheme.typography.bodySmall) }
+                        config.videoModel?.let { Text(appText("مدل ویدیو: $it", isEnglish), color = SupraGlass.Silver, style = MaterialTheme.typography.bodySmall) }
+                        config.speechModel?.let { Text(appText("مدل گفتار: $it", isEnglish), color = SupraGlass.Silver, style = MaterialTheme.typography.bodySmall) }
                         Text(appText("کلید به‌صورت رمزگذاری‌شده روی گوشی ذخیره می‌شود و متن حاوی آن وارد تاریخچه چت یا درخواست مدل نمی‌شود.", isEnglish), color = Color(0xFFB9E5C9), style = MaterialTheme.typography.bodySmall)
                     }
                 },
@@ -4015,18 +3996,30 @@ private fun ThinkingOrb(
     converge: Float = 0f
 ) {
     val context = LocalContext.current
-    val phaseTransition = rememberInfiniteTransition(label = "ema-particle-cloud")
+    val phaseTransition = rememberInfiniteTransition(label = "ema-3d-vortex")
     val phase by phaseTransition.animateFloat(
-        initialValue = 0f, targetValue = (Math.PI * 2.0).toFloat(),
-        animationSpec = infiniteRepeatable(animation = tween(if (active) 7200 else 14000, easing = LinearEasing), repeatMode = RepeatMode.Restart),
-        label = "ema-particle-phase"
+        initialValue = 0f,
+        targetValue = (Math.PI * 2.0).toFloat(),
+        animationSpec = infiniteRepeatable(
+            animation = tween(if (active) 9200 else 16000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "ema-vortex-phase"
     )
     val breath by phaseTransition.animateFloat(
-        initialValue = 0.96f, targetValue = 1.045f,
-        animationSpec = infiniteRepeatable(animation = tween(if (energy > 0.35f) 900 else 3400, easing = FastOutSlowInEasing), repeatMode = RepeatMode.Reverse),
-        label = "ema-particle-breath"
+        initialValue = 0.94f,
+        targetValue = 1.06f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(if (energy > 0.35f) 1050 else 3200, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "ema-vortex-breath"
     )
-    val arrival by animateFloatAsState(targetValue = 1f, animationSpec = tween(2600, easing = FastOutSlowInEasing), label = "ema-particle-arrival")
+    val arrival by animateFloatAsState(
+        targetValue = 1f,
+        animationSpec = tween(3200, easing = FastOutSlowInEasing),
+        label = "ema-vortex-arrival"
+    )
     val motionEnergy = remember { mutableFloatStateOf(0f) }
     val tiltX = remember { mutableFloatStateOf(0f) }
     val tiltY = remember { mutableFloatStateOf(0f) }
@@ -4056,47 +4049,74 @@ private fun ThinkingOrb(
         onDispose { manager?.unregisterListener(listener) }
     }
     val mint = SupraGlass.Ice
-    val ice = SupraGlass.Blue
-    val warm = SupraGlass.Violet
+    val blue = SupraGlass.Blue
+    val violet = SupraGlass.Violet
     val modifier = Modifier.size(diameter).then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
     Canvas(modifier) {
         val center = Offset(size.width / 2f, size.height / 2f)
         val power = maxOf(energy.coerceIn(0f, 1f), audioEnergy.coerceIn(0f, 1f), motionEnergy.floatValue).coerceIn(0f, 1f)
-        val base = size.minDimension * 0.34f * breath * (1f + power * 0.30f)
-        // The cloud assembles from particles arriving from outside the frame.
+        val base = size.minDimension * 0.30f * breath * (1f + power * 0.24f)
+        val spread = (0.5f + 0.5f * kotlin.math.sin(phase * 0.46f)).toFloat()
+        val yaw = phase * 0.34f + tiltX.floatValue * 0.55f
+        val pitch = kotlin.math.sin(phase * 0.31f) * 0.22f + tiltY.floatValue * 0.42f
+        val yawCos = kotlin.math.cos(yaw)
+        val yawSin = kotlin.math.sin(yaw)
+        val pitchCos = kotlin.math.cos(pitch)
+        val pitchSin = kotlin.math.sin(pitch)
+        val externalGather = converge.coerceIn(0f, 1f)
         for (i in 0 until 1050) {
             val u = (i + 0.5f) / 1050f
-            val z = 1f - 2f * u
-            val ring = kotlin.math.sqrt((1f - z * z).coerceAtLeast(0f))
+            val sphereZ = 1f - 2f * u
+            val sphereRing = kotlin.math.sqrt((1f - sphereZ * sphereZ).coerceAtLeast(0f))
             val seed = i * 2.3999632f
-            val angle = seed + phase * (0.18f + (i % 7) * 0.025f)
-            val ripple = kotlin.math.sin(angle * 3.2f + phase * 1.4f) * 0.055f + kotlin.math.cos(angle * 5.1f - phase * 0.8f) * 0.025f
-            val turbulence = kotlin.math.sin(seed * 1.7f + phase * 2.1f) * (0.018f + power * 0.12f)
-            val radius = base * (0.78f + ripple + turbulence) * (1f + power * 0.34f)
-            val targetX = center.x + kotlin.math.cos(angle) * ring * radius + tiltX.floatValue * base * 0.34f
-            val targetY = center.y + kotlin.math.sin(angle) * ring * radius * (0.82f + power * 0.12f) + tiltY.floatValue * base * 0.34f
-            val startAngle = seed * 1.73f + phase * 0.16f
-            val startRadius = size.minDimension * (0.62f + (i % 9) * 0.075f)
+            val radial = kotlin.math.sqrt(u)
+            val sphereAngle = seed + phase * 0.16f
+            val sphereX = kotlin.math.cos(sphereAngle) * sphereRing * base
+            val sphereY = sphereZ * base * 0.92f
+            val sphereDepth = kotlin.math.sin(sphereAngle) * sphereRing * base
+
+            val vertical = (u * 2f - 1f)
+            val vortexAngle = seed + phase * (1.25f + (i % 13) * 0.018f) + vertical * 2.8f
+            val vortexRadius = base * (0.22f + radial * 1.12f) * (0.72f + spread * 0.62f)
+            val vortexX = kotlin.math.cos(vortexAngle) * vortexRadius
+            val vortexZ = kotlin.math.sin(vortexAngle) * vortexRadius
+            val vortexY = vertical * base * (1.15f + spread * 0.85f) +
+                kotlin.math.sin(vortexAngle * 1.7f + phase) * base * 0.10f
+
+            var x3d = sphereX * (1f - spread) + vortexX * spread
+            var y3d = sphereY * (1f - spread) + vortexY * spread
+            var z3d = sphereDepth * (1f - spread) + vortexZ * spread
+            x3d *= 1f - externalGather * 0.94f
+            y3d *= 1f - externalGather * 0.94f
+            z3d *= 1f - externalGather * 0.94f
+
+            val rotatedX = x3d * yawCos - z3d * yawSin
+            val rotatedZ = x3d * yawSin + z3d * yawCos
+            val rotatedY = y3d * pitchCos - rotatedZ * pitchSin
+            val finalZ = y3d * pitchSin + rotatedZ * pitchCos
+            val perspective = (1.0f / (1f + finalZ / (size.minDimension * 1.75f))).coerceIn(0.58f, 1.55f)
+            val targetX = center.x + rotatedX * perspective + tiltX.floatValue * base * 0.25f
+            val targetY = center.y + rotatedY * perspective + tiltY.floatValue * base * 0.25f
+
+            val startAngle = seed * 1.73f + phase * 0.11f
+            val startRadius = size.minDimension * (0.68f + (i % 17) * 0.055f)
             val startX = center.x + kotlin.math.cos(startAngle) * startRadius
-            val startY = center.y + kotlin.math.sin(startAngle) * startRadius
-            val assembledX = startX + (targetX - startX) * arrival
-            val assembledY = startY + (targetY - startY) * arrival
-            val gather = converge.coerceIn(0f, 1f)
-            val x = assembledX + (center.x - assembledX) * gather
-            val y = assembledY + (center.y - assembledY) * gather
-            val depth = 0.35f + 0.65f * u
-            val sparkle = 0.48f + 0.52f * kotlin.math.abs(kotlin.math.sin(seed + phase * 2.4f))
-            val color = if ((i % 11) < 3) warm else if ((i % 5) == 0) ice else mint
-            val dot = (0.45f + (i % 4) * 0.20f + power * 0.55f) * density
-            drawCircle(color.copy(alpha = (0.28f + depth * 0.62f) * sparkle * (1f - gather * 0.22f)), (dot * (1f - gather * 0.18f)).coerceAtLeast(0.55f), Offset(x, y))
-        }
-        drawCircle(Brush.radialGradient(listOf(Color(0x66D9FFF5), Color(0x2257DDBF), Color.Transparent), Offset(center.x - base * 0.12f, center.y - base * 0.18f), base * 1.28f), base * 1.28f, center)
-        for (i in 0 until 48) {
-            val angle = i * 2.399f + phase * 0.12f
-            val r = base * (1.08f + 0.16f * kotlin.math.sin(phase + i))
-            val x = center.x + kotlin.math.cos(angle) * r * (1f + power * 0.24f)
-            val y = center.y + kotlin.math.sin(angle) * r * 0.78f
-            drawCircle(warm.copy(alpha = (0.10f + power * 0.26f) * (1f - converge.coerceIn(0f, 1f))), 0.7f.dp.toPx(), Offset(x + (center.x - x) * converge.coerceIn(0f, 1f), y + (center.y - y) * converge.coerceIn(0f, 1f)))
+            val startY = center.y + kotlin.math.sin(startAngle) * startRadius * (0.72f + (i % 5) * 0.08f)
+            val stagger = ((i * 37) % 1050) / 1050f * 0.34f
+            val localArrival = ((arrival - stagger) / (1f - stagger)).coerceIn(0f, 1f)
+            val x = startX + (targetX - startX) * localArrival
+            val y = startY + (targetY - startY) * localArrival
+
+            val depth = ((finalZ / (base * 2.4f)) + 0.5f).coerceIn(0f, 1f)
+            val sparkle = 0.50f + 0.50f * kotlin.math.abs(kotlin.math.sin(seed + phase * 2.1f))
+            val color = when {
+                i % 7 == 0 -> violet
+                i % 3 == 0 -> blue
+                else -> mint
+            }
+            val dot = (0.48f + (i % 5) * 0.17f + power * 0.48f) * (0.72f + depth * 0.58f)
+            val alpha = (0.26f + depth * 0.70f) * sparkle * (1f - externalGather * 0.18f) * localArrival
+            drawCircle(color.copy(alpha = alpha.coerceIn(0f, 1f)), (dot * (0.72f + depth * 0.45f)).coerceAtLeast(0.55f), Offset(x, y))
         }
     }
 }
@@ -4107,25 +4127,18 @@ private fun PostLoginOrbWelcome(onFinished: () -> Unit) {
     var isPlaying by remember { mutableStateOf(false) }
     var durationMs by remember { mutableIntStateOf(0) }
     var progress by remember { mutableFloatStateOf(0f) }
+    val audioEnergy = remember { mutableFloatStateOf(0f) }
+    var visualizer by remember { mutableStateOf<android.media.audiofx.Visualizer?>(null) }
     val hasFinished = remember { mutableStateOf(false) }
     val finishCallback by rememberUpdatedState(onFinished)
     fun finishWelcomeOnce() {
         if (!hasFinished.value) {
             hasFinished.value = true
             isPlaying = false
+            audioEnergy.floatValue = 0f
             finishCallback()
         }
     }
-    val motion = rememberInfiniteTransition(label = "ema-welcome-audio-motion")
-    val audioPulse by motion.animateFloat(
-        initialValue = 0.22f,
-        targetValue = 0.78f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(760, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "ema-welcome-audio-pulse"
-    )
 
     DisposableEffect(player) {
         try {
@@ -4140,6 +4153,25 @@ private fun PostLoginOrbWelcome(onFinished: () -> Unit) {
                 prepared.setVolume(1f, 1f)
                 prepared.start()
                 isPlaying = true
+                runCatching {
+                    val meter = android.media.audiofx.Visualizer(prepared.audioSessionId)
+                    meter.captureSize = android.media.audiofx.Visualizer.getCaptureSizeRange()[1]
+                    meter.setDataCaptureListener(object : android.media.audiofx.Visualizer.OnDataCaptureListener {
+                        override fun onWaveFormDataCapture(v: android.media.audiofx.Visualizer?, waveform: ByteArray?, samplingRate: Int) {
+                            val samples = waveform ?: return
+                            if (samples.isEmpty()) return
+                            var sum = 0.0
+                            for (sample in samples) {
+                                val centered = (sample.toInt() and 0xFF) - 128
+                                sum += centered * centered
+                            }
+                            audioEnergy.floatValue = (kotlin.math.sqrt(sum / samples.size) / 128.0 * 3.4).toFloat().coerceIn(0f, 1f)
+                        }
+                        override fun onFftDataCapture(v: android.media.audiofx.Visualizer?, fft: ByteArray?, samplingRate: Int) = Unit
+                    }, android.media.audiofx.Visualizer.getMaxCaptureRate() / 2, true, false)
+                    meter.enabled = true
+                    visualizer = meter
+                }
             }
             player.setOnCompletionListener {
                 progress = 1f
@@ -4158,6 +4190,8 @@ private fun PostLoginOrbWelcome(onFinished: () -> Unit) {
             finishWelcomeOnce()
         }
         onDispose {
+            visualizer?.runCatching { enabled = false; release() }
+            visualizer = null
             runCatching { player.setOnPreparedListener(null) }
             runCatching { player.setOnCompletionListener(null) }
             runCatching { player.setOnErrorListener(null) }
@@ -4184,10 +4218,10 @@ private fun PostLoginOrbWelcome(onFinished: () -> Unit) {
         contentAlignment = Alignment.Center
     ) {
         ThinkingOrb(
-            diameter = 264.dp,
+            diameter = 286.dp,
             active = true,
-            energy = if (isPlaying) audioPulse else 0.08f,
-            audioEnergy = if (isPlaying) audioPulse else 0f,
+            energy = audioEnergy.floatValue.coerceAtLeast(0.06f),
+            audioEnergy = audioEnergy.floatValue,
             converge = gathering
         )
     }
@@ -4246,10 +4280,10 @@ private fun GuidedTourOverlay(step: Int, targetBounds: Rect, isEnglish: Boolean,
                         drawRoundRect(Color(0xFFBFD2FF), Offset(left, top), androidx.compose.ui.geometry.Size(width, height), androidx.compose.ui.geometry.CornerRadius(20.dp.toPx()), style = Stroke(2.dp.toPx()))
                     }
                 }
-                Card(Modifier.align(Alignment.Center).fillMaxWidth().widthIn(max = 480.dp).padding(horizontal = 18.dp).heightIn(max = 560.dp), shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF14263B)), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF66758D).copy(alpha = 0.65f))) {
+                Card(Modifier.align(Alignment.Center).fillMaxWidth().widthIn(max = 480.dp).padding(horizontal = 18.dp).heightIn(max = 560.dp), shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = SupraGlass.Navy), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF66758D).copy(alpha = 0.65f))) {
                     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text(if (isEnglish) "EMA guide · Digital DNA first" else "آموزش ایما · شناخت دیجیتال", color = Color(0xFFDCE3ED), fontWeight = FontWeight.Bold)
+                            Text(if (isEnglish) "EMA guide · Digital DNA first" else "آموزش ایما · شناخت دیجیتال", color = SupraGlass.Silver, fontWeight = FontWeight.Bold)
                             Text(if (isEnglish) "Lesson ${index + 1} of ${guidedTourItems.size}" else "درس ${index + 1} از ${guidedTourItems.size}", color = Color(0xFF9EACC0), style = MaterialTheme.typography.labelMedium)
                         }
                         LinearProgressIndicator(progress = { (index + 1).toFloat() / guidedTourItems.size }, modifier = Modifier.fillMaxWidth().height(3.dp), color = Color(0xFF9CB9F4), trackColor = Color(0xFF303847))
@@ -4261,7 +4295,7 @@ private fun GuidedTourOverlay(step: Int, targetBounds: Rect, isEnglish: Boolean,
                         Text(descriptionText, color = Color(0xFFB8C2CE), style = MaterialTheme.typography.bodySmall, lineHeight = MaterialTheme.typography.bodySmall.lineHeight * 1.35)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                             if (index > 0) OutlinedButton(onClick = onPrevious, modifier = Modifier.weight(1f)) { Text(if (isEnglish) "Back" else "قبلی") }
-                            Button(onClick = onNext, modifier = Modifier.weight(1.5f), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDCE3ED), contentColor = Color(0xFF111722)), shape = RoundedCornerShape(14.dp)) {
+                            Button(onClick = onNext, modifier = Modifier.weight(1.5f), colors = ButtonDefaults.buttonColors(containerColor = SupraGlass.Silver, contentColor = Color(0xFF111722)), shape = RoundedCornerShape(14.dp)) {
                                 Text(if (index == guidedTourItems.lastIndex) { if (isEnglish) "Finish & enter" else "پایان و ورود" } else { if (isEnglish) "Next" else "بعدی" })
                             }
                         }
