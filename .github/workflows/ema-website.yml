@@ -26,6 +26,7 @@ jobs:
           node --check website/ema-modules.js
           node --check website/ema-account.js
           node --check website/ema-social.js
+          node --check website/ema-particle-welcome.js
           node <<'NODE'
           const fs = require('node:fs');
           const vm = require('node:vm');
