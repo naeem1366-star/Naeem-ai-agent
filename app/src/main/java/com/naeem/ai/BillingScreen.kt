@@ -97,6 +97,7 @@ fun BillingScreen(accessToken:String,gatewayUrl:String,isEnglish:Boolean,onClose
     var error by remember { mutableStateOf("") }
     var topupAmount by remember { mutableStateOf("1000000") }
     var paymentOrderId by remember { mutableStateOf("") }
+    var page by remember { mutableStateOf("home") }
     var receiptDrafts by remember { mutableStateOf<Map<String,String>>(emptyMap()) }
     var workingOrder by remember { mutableStateOf("") }
     var retryKeys by remember { mutableStateOf<Map<String,String>>(emptyMap()) }
@@ -155,12 +156,13 @@ fun BillingScreen(accessToken:String,gatewayUrl:String,isEnglish:Boolean,onClose
         scope.launch {
             workingOrder=planId ?: purpose; error=""
             try {
-                try { client.createOrder(activeAccessToken,purpose,amount,planId,requestKey) } catch (first: Exception) {
+                try { paymentOrderId = client.createOrder(activeAccessToken,purpose,amount,planId,requestKey) } catch (first: Exception) {
                     if (!first.message.orEmpty().contains("401")) throw first
                     activeAccessToken = accessTokenRefreshProvider()
-                    client.createOrder(activeAccessToken,purpose,amount,planId,requestKey)
+                    paymentOrderId = client.createOrder(activeAccessToken,purpose,amount,planId,requestKey)
                 }
                 retryKeys = retryKeys - actionKey
+                page = "payment"
                 refresh()
             } catch(e:Exception) { error=e.message ?: "خطا در ساخت سفارش" }
             finally { workingOrder="" }
@@ -168,7 +170,6 @@ fun BillingScreen(accessToken:String,gatewayUrl:String,isEnglish:Boolean,onClose
     }
     val panel=Color(0xFF10243B)
     val accent=Color(0xFF8CC4FF)
-    var page by remember { mutableStateOf("home") }
     if (showAdminPanel) {
         AdminBillingScreen(client,activeAccessToken,isEnglish) { showAdminPanel=false }
     } else {
@@ -336,6 +337,55 @@ fun BillingScreen(accessToken:String,gatewayUrl:String,isEnglish:Boolean,onClose
                         }
                     }
                     if(!data.catalog.creditPurchaseEnabled) Text(if(isEnglish) "Deposits are temporarily unavailable." else "شارژ کیف پول موقتاً غیرفعال است؛ تنظیمات اعتبار باید توسط مدیر تکمیل شود.",color=Color(0xFFFFD18A),textAlign=TextAlign.End)
+                } else if(page=="payment") {
+                    val order = data.orders.firstOrNull { it.id == paymentOrderId }
+                    Text("پرداخت و ارسال رسید",color=Color.White,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleLarge)
+                    Text("مبلغ سفارش را دقیقاً به کارت زیر واریز کن؛ سپس فقط عکس رسید را ارسال کن.",color=Color.LightGray,textAlign=TextAlign.End)
+                    order?.let { current ->
+                        val amount = current.amountToman
+                        val credits = (amount * 0.5).toLong()
+                        Card(colors=CardDefaults.cardColors(containerColor=Color(0xFF172B42)),shape=RoundedCornerShape(18.dp)) {
+                            Column(Modifier.fillMaxWidth().padding(16.dp),horizontalAlignment=Alignment.End,verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                                Text("مبلغ قابل پرداخت",color=Color(0xFFFFD54F),fontWeight=FontWeight.Bold)
+                                Text(money(amount),color=Color.White,fontWeight=FontWeight.ExtraBold,style=MaterialTheme.typography.headlineSmall)
+                                Text("اعتباری که پس از تأیید دریافت می‌کنی",color=Color(0xFF9BE7C4),fontWeight=FontWeight.Bold)
+                                Text(NumberFormat.getNumberInstance(Locale.US).format(credits)+" کردیت",color=Color.White,fontWeight=FontWeight.ExtraBold,style=MaterialTheme.typography.titleLarge)
+                                HorizontalDivider(color=Color(0x33536B86))
+                                Text("شماره کارت مقصد",color=accent,fontWeight=FontWeight.Bold)
+                                Text("5022 2910 6720 7397",color=Color.White,fontWeight=FontWeight.ExtraBold,style=MaterialTheme.typography.titleLarge)
+                                Text("به نام نعیم دهقانی · بانک پاسارگاد",color=Color.LightGray)
+                                OutlinedButton(onClick={
+                                    val clipboard=context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("شماره کارت EMA","5022291067207397"))
+                                },modifier=Modifier.fillMaxWidth()) { Text("کپی شماره کارت") }
+                            }
+                        }
+                        if(current.status=="pending" && !current.receiptSubmitted) {
+                            OutlinedButton(onClick={activeReceiptOrderId=current.id;receiptPicker.launch(arrayOf("image/jpeg","image/png","image/webp"))},modifier=Modifier.fillMaxWidth()) {
+                                Text(receiptFileNames[current.id]?.let { name -> "✓ تصویر انتخاب شد: "+name } ?: "انتخاب عکس رسید پرداخت")
+                            }
+                            Button(onClick={
+                                scope.launch {
+                                    workingOrder=current.id
+                                    try {
+                                        val bytes=receiptImages[current.id] ?: throw IllegalStateException("لطفاً عکس رسید را انتخاب کن.")
+                                        val imagePath=client.uploadReceipt(activeAccessToken,current.id,bytes,receiptMimeTypes[current.id] ?: "image/jpeg")
+                                        client.submitReceipt(activeAccessToken,current.id,imagePath)
+                                        receiptImages=receiptImages-current.id;receiptMimeTypes=receiptMimeTypes-current.id;receiptFileNames=receiptFileNames-current.id
+                                        refresh()
+                                    } catch(e:Exception) { error=e.message ?: "ارسال رسید ناموفق بود." }
+                                    finally { workingOrder="" }
+                                }
+                            },enabled=workingOrder.isEmpty() && receiptImages.containsKey(current.id),modifier=Modifier.fillMaxWidth()) {
+                                Text(if(workingOrder==current.id) "در حال ارسال…" else "ارسال عکس رسید")
+                            }
+                            Text("پس از بررسی و تأیید مدیریت، کردیت به کیف پولت اضافه می‌شود.",color=Color(0xFF9BE7C4),textAlign=TextAlign.End)
+                        } else {
+                            Text(if(current.status=="receipt_submitted") "رسید ارسال شد؛ در انتظار تأیید مدیریت." else if(current.status=="paid") "پرداخت تأیید و کیف پول شارژ شد." else "وضعیت سفارش: "+current.status,color=Color(0xFF9BE7C4),fontWeight=FontWeight.Bold)
+                        }
+                    } ?: Text("در حال دریافت اطلاعات سفارش…",color=Color.LightGray)
+                    OutlinedButton(onClick={page="deposit"},modifier=Modifier.fillMaxWidth()) { Text("بازگشت به بسته‌ها") }
+                    OutlinedButton(onClick={page="history"},modifier=Modifier.fillMaxWidth()) { Text("مشاهده سوابق واریزی‌ها") }
                 } else if (page=="usage") {
                     Text(if(isEnglish) "CREDIT USAGE" else "ریز مصرف کردیت",color=Color.White,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleMedium)
                     if (data.ledger.none { it.entryType == "ai_charge" }) {
