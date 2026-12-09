@@ -3754,64 +3754,82 @@ private fun ThinkingOrb(
     onClick: (() -> Unit)? = null,
     energy: Float = 0.08f
 ) {
-    val motion = rememberInfiniteTransition(label = "ema-particle-cloud")
-    val phase by motion.animateFloat(
+    val context = LocalContext.current
+    val phaseTransition = rememberInfiniteTransition(label = "ema-particle-cloud")
+    val phase by phaseTransition.animateFloat(
         initialValue = 0f, targetValue = (Math.PI * 2.0).toFloat(),
-        animationSpec = infiniteRepeatable(
-            animation = tween(if (active) 7200 else 14000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ), label = "ema-particle-phase"
+        animationSpec = infiniteRepeatable(animation = tween(if (active) 7200 else 14000, easing = LinearEasing), repeatMode = RepeatMode.Restart),
+        label = "ema-particle-phase"
     )
-    val breath by motion.animateFloat(
+    val breath by phaseTransition.animateFloat(
         initialValue = 0.96f, targetValue = 1.045f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(if (energy > 0.35f) 900 else 3400, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ), label = "ema-particle-breath"
+        animationSpec = infiniteRepeatable(animation = tween(if (energy > 0.35f) 900 else 3400, easing = FastOutSlowInEasing), repeatMode = RepeatMode.Reverse),
+        label = "ema-particle-breath"
     )
+    val arrival by animateFloatAsState(targetValue = 1f, animationSpec = tween(2600, easing = FastOutSlowInEasing), label = "ema-particle-arrival")
+    val motionEnergy = remember { mutableFloatStateOf(0f) }
+    val tiltX = remember { mutableFloatStateOf(0f) }
+    val tiltY = remember { mutableFloatStateOf(0f) }
+    DisposableEffect(context) {
+        val manager = context.getSystemService(Context.SENSOR_SERVICE) as? android.hardware.SensorManager
+        val sensor = manager?.getDefaultSensor(android.hardware.Sensor.TYPE_ACCELEROMETER)
+        var gravityX = 0f
+        var gravityY = 0f
+        var gravityZ = 0f
+        val listener = object : android.hardware.SensorEventListener {
+            override fun onSensorChanged(event: android.hardware.SensorEvent) {
+                val alpha = 0.82f
+                gravityX = alpha * gravityX + (1f - alpha) * event.values[0]
+                gravityY = alpha * gravityY + (1f - alpha) * event.values[1]
+                gravityZ = alpha * gravityZ + (1f - alpha) * event.values[2]
+                val dx = event.values[0] - gravityX
+                val dy = event.values[1] - gravityY
+                val dz = event.values[2] - gravityZ
+                val movement = (kotlin.math.sqrt(dx * dx + dy * dy + dz * dz) / 8f).coerceIn(0f, 1f)
+                motionEnergy.floatValue = maxOf(motionEnergy.floatValue * 0.84f, movement)
+                tiltX.floatValue = (event.values[0] / 10f).coerceIn(-0.45f, 0.45f)
+                tiltY.floatValue = (event.values[1] / 10f).coerceIn(-0.45f, 0.45f)
+            }
+            override fun onAccuracyChanged(sensor: android.hardware.Sensor?, accuracy: Int) = Unit
+        }
+        if (sensor != null) manager?.registerListener(listener, sensor, android.hardware.SensorManager.SENSOR_DELAY_GAME)
+        onDispose { manager?.unregisterListener(listener) }
+    }
     val mint = Color(0xFF76E8CF)
     val ice = Color(0xFFDFFFF7)
     val warm = Color(0xFFFFA36F)
-    val modifier = Modifier.size(diameter)
-        .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
+    val modifier = Modifier.size(diameter).then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
     Canvas(modifier) {
         val center = Offset(size.width / 2f, size.height / 2f)
-        val base = size.minDimension * 0.34f * breath
-        val power = energy.coerceIn(0f, 1f)
-        drawCircle(
-            Brush.radialGradient(
-                listOf(Color(0x5548D9C1), Color(0x243D9C9C), Color.Transparent),
-                center, base * (2.65f + power * 0.75f)
-            ), base * (2.65f + power * 0.75f), center
-        )
-        // Dense, independently drifting particles form the same fluid luminous cloud as the reference.
-        for (i in 0 until 920) {
-            val u = (i + 0.5f) / 920f
+        val power = maxOf(energy.coerceIn(0f, 1f), motionEnergy.floatValue).coerceIn(0f, 1f)
+        val base = size.minDimension * 0.34f * breath * (1f + power * 0.30f)
+        drawCircle(Brush.radialGradient(listOf(Color(0x5548D9C1), Color(0x243D9C9C), Color.Transparent), center, base * (2.65f + power * 0.75f)), base * (2.65f + power * 0.75f), center)
+        // The cloud assembles from particles arriving from outside the frame.
+        for (i in 0 until 1050) {
+            val u = (i + 0.5f) / 1050f
             val z = 1f - 2f * u
             val ring = kotlin.math.sqrt((1f - z * z).coerceAtLeast(0f))
             val seed = i * 2.3999632f
             val angle = seed + phase * (0.18f + (i % 7) * 0.025f)
-            val ripple = kotlin.math.sin(angle * 3.2f + phase * 1.4f) * 0.045f +
-                kotlin.math.cos(angle * 5.1f - phase * 0.8f) * 0.025f
+            val ripple = kotlin.math.sin(angle * 3.2f + phase * 1.4f) * 0.055f + kotlin.math.cos(angle * 5.1f - phase * 0.8f) * 0.025f
             val turbulence = kotlin.math.sin(seed * 1.7f + phase * 2.1f) * (0.018f + power * 0.12f)
             val radius = base * (0.78f + ripple + turbulence) * (1f + power * 0.34f)
-            val x = center.x + kotlin.math.cos(angle) * ring * radius
-            val y = center.y + kotlin.math.sin(angle) * ring * radius * (0.82f + power * 0.12f)
+            val targetX = center.x + kotlin.math.cos(angle) * ring * radius + tiltX.floatValue * base * 0.34f
+            val targetY = center.y + kotlin.math.sin(angle) * ring * radius * (0.82f + power * 0.12f) + tiltY.floatValue * base * 0.34f
+            val startAngle = seed * 1.73f + phase * 0.16f
+            val startRadius = size.minDimension * (0.62f + (i % 9) * 0.075f)
+            val startX = center.x + kotlin.math.cos(startAngle) * startRadius
+            val startY = center.y + kotlin.math.sin(startAngle) * startRadius
+            val x = startX + (targetX - startX) * arrival
+            val y = startY + (targetY - startY) * arrival
             val depth = 0.35f + 0.65f * u
             val sparkle = 0.48f + 0.52f * kotlin.math.abs(kotlin.math.sin(seed + phase * 2.4f))
             val color = if ((i % 11) < 3) warm else if ((i % 5) == 0) ice else mint
-            val dot = (0.45f + (i % 4) * 0.20f + power * 0.55f) * this.density
-            drawCircle(color.copy(alpha = (0.28f + depth * 0.62f) * sparkle),
-                dot.coerceAtLeast(0.55f), Offset(x, y))
+            val dot = (0.45f + (i % 4) * 0.20f + power * 0.55f) * density
+            drawCircle(color.copy(alpha = (0.28f + depth * 0.62f) * sparkle), dot.coerceAtLeast(0.55f), Offset(x, y))
         }
-        // A soft central glow keeps the particle mass luminous without turning it into a solid sphere.
-        drawCircle(
-            Brush.radialGradient(
-                listOf(Color(0x66D9FFF5), Color(0x2257DDBF), Color.Transparent),
-                Offset(center.x - base * 0.12f, center.y - base * 0.18f), base * 1.28f
-            ), base * 1.28f, center
-        )
-        for (i in 0 until 34) {
+        drawCircle(Brush.radialGradient(listOf(Color(0x66D9FFF5), Color(0x2257DDBF), Color.Transparent), Offset(center.x - base * 0.12f, center.y - base * 0.18f), base * 1.28f), base * 1.28f, center)
+        for (i in 0 until 48) {
             val angle = i * 2.399f + phase * 0.12f
             val r = base * (1.08f + 0.16f * kotlin.math.sin(phase + i))
             val x = center.x + kotlin.math.cos(angle) * r * (1f + power * 0.24f)
@@ -3820,7 +3838,6 @@ private fun ThinkingOrb(
         }
     }
 }
-
 private fun assistantActionPreview(action: AssistantAction): String {
     val p = action.parameters
     val amount = p["amount"]?.toLongOrNull()?.let { java.text.NumberFormat.getNumberInstance(java.util.Locale("fa", "IR")).format(it) + " تومان" }
