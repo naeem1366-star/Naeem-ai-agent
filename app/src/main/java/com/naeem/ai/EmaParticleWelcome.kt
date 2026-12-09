@@ -178,7 +178,8 @@ fun EmaParticleWelcome(modifier: Modifier = Modifier, hint: String) {
                 center = Offset(cx, cy)
             )
             particles.forEach { p ->
-                val twist = elapsed * (1.05f + (1f - abs(p.z)) * .82f + p.seed * .025f)\n                val angle = p.startAngle + (p.angle - p.startAngle) * ease + twist + p.z * 1.9f
+                val twist = elapsed * (1.05f + (1f - abs(p.z)) * .82f + p.seed * .025f)
+                val angle = p.startAngle + (p.angle - p.startAngle) * ease + twist + p.z * 1.9f
                 val cloud = .76f + sin(angle * 8f + elapsed * 1.35f + p.seed) * .075f +
                     cos(angle * 3f - elapsed * .8f + p.z * 2f) * .045f +
                     sin(elapsed * 1.7f + p.seed * 2f + angle * 3f) * (.025f + energy * .12f)
