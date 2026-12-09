@@ -92,11 +92,12 @@ class BillingClient(private val gatewayUrl:String) {
         return BillingSnapshot(catalog,orders,ledger)
     }
 
-    suspend fun createOrder(token:String,purpose:String,amountToman:Long=0,planId:String?=null,idempotencyKey:String=UUID.randomUUID().toString()) {
+    suspend fun createOrder(token:String,purpose:String,amountToman:Long=0,planId:String?=null,idempotencyKey:String=UUID.randomUUID().toString()):String {
         val body=JSONObject().put("purpose",purpose).put("idempotencyKey",idempotencyKey)
         if(purpose=="wallet_topup") body.put("amountToman",amountToman)
         if(planId!=null) body.put("planId",planId)
-        call("/v1/billing/orders",token,"POST",body)
+        val result=call("/v1/billing/orders",token,"POST",body)
+        return result.optJSONObject("order")?.optString("id").orEmpty().ifBlank { throw IllegalStateException("شناسه سفارش از سرور دریافت نشد.") }
     }
 
     suspend fun uploadReceipt(token:String,orderId:String,bytes:ByteArray,mimeType:String):String=withContext(Dispatchers.IO) {
@@ -121,9 +122,9 @@ class BillingClient(private val gatewayUrl:String) {
         objectPath
     }
 
-    suspend fun submitReceipt(token:String,orderId:String,reference:String,receiptImagePath:String) {
+    suspend fun submitReceipt(token:String,orderId:String,receiptImagePath:String) {
         call("/v1/billing/orders/"+orderId+"/receipt",token,"POST",
-            JSONObject().put("receiptReference",reference.trim()).put("receiptImagePath",receiptImagePath))
+            JSONObject().put("receiptImagePath",receiptImagePath))
     }
 
     suspend fun downloadReceiptImage(token:String,objectPath:String):Bitmap=withContext(Dispatchers.IO) {
