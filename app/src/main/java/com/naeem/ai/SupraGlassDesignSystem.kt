@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 
 /** Shared SUPRA visual language. Keep effects translucent and inexpensive for mid-range phones. */
 object SupraGlass {
+    // EMA website palette: deep navy + ice cyan + soft blue + violet.
     val Night = Color(0xFF080D1B)
     val Deep = Color(0xFF0B1021)
     val Navy = Color(0xFF101A2D)
@@ -42,7 +43,7 @@ object SupraGlass {
     val Glass = Color(0x16101A2D)
     val GlassStrong = Color(0x2576EADC)
     val Edge = Color(0x4576EADC)
-    val Glow = Color(0x6678B8FF)
+    val Glow = Color(0x668DAAFF)
 }
 
 @Composable
@@ -56,35 +57,30 @@ fun SupraGlassBackdrop(content: @Composable BoxScope.() -> Unit) {
     )
     Box(
         Modifier.fillMaxSize().background(
-            Brush.verticalGradient(listOf(SupraGlass.Night, Color(0xFF0B1428), Color(0xFF111A31), SupraGlass.Night))
+            Brush.verticalGradient(listOf(SupraGlass.Night, SupraGlass.Deep, SupraGlass.Navy, SupraGlass.Night))
         )
     ) {
         Canvas(Modifier.fillMaxSize()) {
-            val radius = size.maxDimension * 0.72f
+            val radius = size.maxDimension * 0.82f
+            val cyanCenter = Offset(size.width * drift, size.height * 0.18f)
             drawCircle(
                 Brush.radialGradient(
-                    listOf(SupraGlass.Violet.copy(alpha = 0.30f), SupraGlass.Ice.copy(alpha = 0.14f), Color.Transparent),
-                    center = Offset(size.width * drift, size.height * 0.20f),
+                    listOf(SupraGlass.Ice.copy(alpha = 0.18f), SupraGlass.Blue.copy(alpha = 0.08f), Color.Transparent),
+                    center = cyanCenter,
                     radius = radius
                 ),
                 radius = radius,
-                center = Offset(size.width * drift, size.height * 0.20f)
+                center = cyanCenter
             )
+            val violetCenter = Offset(size.width * 0.12f, size.height * 0.82f)
             drawCircle(
                 Brush.radialGradient(
-                    listOf(SupraGlass.Ice.copy(alpha = 0.20f), SupraGlass.Blue.copy(alpha = 0.12f), Color.Transparent),
-                    center = Offset(size.width * 0.88f, size.height * 0.82f),
-                    radius = size.maxDimension * 0.55f
+                    listOf(SupraGlass.Violet.copy(alpha = 0.14f), SupraGlass.Blue.copy(alpha = 0.06f), Color.Transparent),
+                    center = violetCenter,
+                    radius = size.maxDimension * 0.58f
                 ),
-                radius = size.maxDimension * 0.55f,
-                center = Offset(size.width * 0.88f, size.height * 0.82f)
-            )
-            // Fine orbital arcs give the background a restrained, recognizable SUPRA signature.
-            drawCircle(
-                color = SupraGlass.Blue.copy(alpha = 0.08f),
-                radius = size.minDimension * 0.31f,
-                center = Offset(size.width * 0.83f, size.height * 0.18f),
-                style = Stroke(width = 1.dp.toPx())
+                radius = size.maxDimension * 0.58f,
+                center = violetCenter
             )
         }
         content()
