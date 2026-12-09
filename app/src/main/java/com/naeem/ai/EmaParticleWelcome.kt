@@ -53,14 +53,14 @@ fun EmaParticleWelcome(modifier: Modifier = Modifier, hint: String) {
     var motionLevel by remember { mutableFloatStateOf(0f) }
     var elapsed by remember { mutableFloatStateOf(0f) }
     val particles = remember {
-        List(760) {
+        List(1900) {
             val z = Random.nextFloat() * 2f - 1f
             WelcomeParticle(
                 angle = Random.nextFloat() * (2f * PI.toFloat()),
                 z = z,
                 startAngle = Random.nextFloat() * (2f * PI.toFloat()),
                 delay = Random.nextFloat() * .62f,
-                size = .55f + Random.nextFloat() * 1.15f,
+                size = .32f + Random.nextFloat() * .72f,
                 seed = Random.nextFloat() * 6.28f,
                 warm = Random.nextFloat() > .78f
             )
@@ -178,9 +178,10 @@ fun EmaParticleWelcome(modifier: Modifier = Modifier, hint: String) {
                 center = Offset(cx, cy)
             )
             particles.forEach { p ->
-                val angle = p.startAngle + (p.angle - p.startAngle) * ease + elapsed * (.13f + p.seed * .018f)
-                val cloud = .78f + sin(angle * 5f + elapsed * 1.35f + p.seed) * .055f +
-                    cos(angle * 3f - elapsed * .8f) * .035f +
+                val twist = elapsed * (1.05f + (1f - abs(p.z)) * .82f + p.seed * .025f)
+                val angle = p.startAngle + (p.angle - p.startAngle) * ease + twist + p.z * 1.9f
+                val cloud = .76f + sin(angle * 8f + elapsed * 1.35f + p.seed) * .075f +
+                    cos(angle * 3f - elapsed * .8f + p.z * 2f) * .045f +
                     sin(elapsed * 1.7f + p.seed * 2f + angle * 3f) * (.025f + energy * .12f)
                 val radius = base * cloud * (1f + energy * .44f)
                 val orbit = sqrt(1f - p.z * p.z) * radius

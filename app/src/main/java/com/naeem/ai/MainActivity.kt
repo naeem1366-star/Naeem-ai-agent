@@ -219,6 +219,8 @@ class MainActivity : FragmentActivity() {
         val guestMode = mutableStateOf(appPrefs.getBoolean("guest_mode", false))
         val showAuthScreen = mutableStateOf(false)
         val profileCompleted = mutableStateOf(profilePrefs.getBoolean("profile_completed", false))
+        val firstRunTourVisible = mutableStateOf(false)
+        val firstRunTourKey = mutableStateOf("")
         val languageChosen = mutableStateOf(false)
         val appLanguage = mutableStateOf(if (languageChosen.value) appPrefs.getString("app_language", "en") ?: "en" else "en")
         introCompleted.value = false
@@ -228,6 +230,14 @@ class MainActivity : FragmentActivity() {
             LaunchedEffect(Unit) {
                 authSession.value = withContext(Dispatchers.IO) { auth.restoreSession() }
                 authReady.value = true
+            }
+            LaunchedEffect(authReady.value, authSession.value?.email, guestMode.value, profileCompleted.value) {
+                if (authReady.value && authSession.value != null && !guestMode.value && profileCompleted.value) {
+                    val accountKey = authSession.value?.email?.trim()?.lowercase()?.ifBlank { "guest" } ?: "guest"
+                    val prefKey = "first_run_tour_done_" + accountKey
+                    firstRunTourKey.value = prefKey
+                    firstRunTourVisible.value = !appPrefs.getBoolean(prefKey, false)
+                }
             }
             CompositionLocalProvider(LocalLayoutDirection provides (if (appLanguage.value == "en") LayoutDirection.Ltr else LayoutDirection.Rtl)) {
                 MaterialTheme(
@@ -255,13 +265,6 @@ class MainActivity : FragmentActivity() {
                             appPrefs.edit().putString("app_language", language).putBoolean("language_selected", true).apply()
                             languageChosen.value = true
                         }
-                    } else if (!introCompleted.value) {
-                        AppIntegrationIntro(
-                            isEnglish = appLanguage.value == "en",
-                            onEnter = {
-                                introCompleted.value = true
-                            }
-                        )
                     } else if (!authReady.value) {
                         Box(Modifier.fillMaxSize().background(Color.Transparent), contentAlignment = Alignment.Center) {
                             CircularProgressIndicator(color = SupraGlass.Ice)
@@ -326,34 +329,45 @@ class MainActivity : FragmentActivity() {
                             profileCompleted.value = true
                         })
                     } else {
-                        NaeemApp(
-                            store,
-                            onExternalActivityStarted = {},
-                            onExternalActivityReturned = {},
-                            userEmail = authSession.value?.email.orEmpty(),
-                            chatAccessToken = authSession.value?.accessToken.orEmpty(),
-                            chatAccessTokenProvider = {
-                                val refreshedSession = auth.restoreSession()
-                                authSession.value = refreshedSession
-                                if (refreshedSession == null) showAuthScreen.value = true
-                                refreshedSession?.accessToken.orEmpty()
-                            },
-                            chatAccessTokenRefreshProvider = {
-                                val refreshedSession = auth.restoreSession(forceRefresh = true)
-                                authSession.value = refreshedSession
-                                if (refreshedSession == null) showAuthScreen.value = true
-                                refreshedSession?.accessToken.orEmpty()
-                            },
-                            onRequestLogin = { showAuthScreen.value = true },
-                            onSignOut = {
-                                authScope.launch {
-                                    auth.signOut()
-                                    authSession.value = null
-                                    guestMode.value = true
-                                    appPrefs.edit().putBoolean("guest_mode", true).apply()
+                        Box(Modifier.fillMaxSize()) {
+                            NaeemApp(
+                                store,
+                                onExternalActivityStarted = {},
+                                onExternalActivityReturned = {},
+                                userEmail = authSession.value?.email.orEmpty(),
+                                chatAccessToken = authSession.value?.accessToken.orEmpty(),
+                                chatAccessTokenProvider = {
+                                    val refreshedSession = auth.restoreSession()
+                                    authSession.value = refreshedSession
+                                    if (refreshedSession == null) showAuthScreen.value = true
+                                    refreshedSession?.accessToken.orEmpty()
+                                },
+                                chatAccessTokenRefreshProvider = {
+                                    val refreshedSession = auth.restoreSession(forceRefresh = true)
+                                    authSession.value = refreshedSession
+                                    if (refreshedSession == null) showAuthScreen.value = true
+                                    refreshedSession?.accessToken.orEmpty()
+                                },
+                                onRequestLogin = { showAuthScreen.value = true },
+                                onSignOut = {
+                                    authScope.launch {
+                                        auth.signOut()
+                                        authSession.value = null
+                                        guestMode.value = true
+                                        appPrefs.edit().putBoolean("guest_mode", true).apply()
+                                    }
                                 }
+                            )
+                            if (firstRunTourVisible.value) {
+                                EmaFirstRunExperience(
+                                    isEnglish = appLanguage.value == "en",
+                                    onFinished = {
+                                        appPrefs.edit().putBoolean(firstRunTourKey.value, true).apply()
+                                        firstRunTourVisible.value = false
+                                    }
+                                )
                             }
-                        )
+                        }
                     }
                     }
                 }
