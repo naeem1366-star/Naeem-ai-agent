@@ -35,6 +35,8 @@ object SupraGlass {
     val Deep = Color(0xFF0B1021)
     val Navy = Color(0xFF101A2D)
     val Ice = Color(0xFF76EADC)
+    val Blue = Color(0xFF8DAAFF)
+    val Violet = Color(0xFFB69AFF)
     val Silver = Color(0xFFF4F7FF)
     val Muted = Color(0xFFAAB7CF)
     val Glass = Color(0x16101A2D)
@@ -54,14 +56,14 @@ fun SupraGlassBackdrop(content: @Composable BoxScope.() -> Unit) {
     )
     Box(
         Modifier.fillMaxSize().background(
-            Brush.verticalGradient(listOf(SupraGlass.Night, SupraGlass.Deep, Color(0xFF111A31), SupraGlass.Night))
+            Brush.verticalGradient(listOf(SupraGlass.Night, Color(0xFF0B1428), Color(0xFF111A31), SupraGlass.Night))
         )
     ) {
         Canvas(Modifier.fillMaxSize()) {
             val radius = size.maxDimension * 0.72f
             drawCircle(
                 Brush.radialGradient(
-                    listOf(Color(0x559C8BFF), Color(0x224FE8DF), Color.Transparent),
+                    listOf(SupraGlass.Violet.copy(alpha = 0.30f), SupraGlass.Ice.copy(alpha = 0.14f), Color.Transparent),
                     center = Offset(size.width * drift, size.height * 0.20f),
                     radius = radius
                 ),
@@ -70,7 +72,7 @@ fun SupraGlassBackdrop(content: @Composable BoxScope.() -> Unit) {
             )
             drawCircle(
                 Brush.radialGradient(
-                    listOf(Color(0x334FE8DF), Color(0x11589BFF), Color.Transparent),
+                    listOf(SupraGlass.Ice.copy(alpha = 0.20f), SupraGlass.Blue.copy(alpha = 0.12f), Color.Transparent),
                     center = Offset(size.width * 0.88f, size.height * 0.82f),
                     radius = size.maxDimension * 0.55f
                 ),
@@ -79,7 +81,7 @@ fun SupraGlassBackdrop(content: @Composable BoxScope.() -> Unit) {
             )
             // Fine orbital arcs give the background a restrained, recognizable SUPRA signature.
             drawCircle(
-                color = Color(0x1C9CEFE5),
+                color = SupraGlass.Blue.copy(alpha = 0.08f),
                 radius = size.minDimension * 0.31f,
                 center = Offset(size.width * 0.83f, size.height * 0.18f),
                 style = Stroke(width = 1.dp.toPx())
