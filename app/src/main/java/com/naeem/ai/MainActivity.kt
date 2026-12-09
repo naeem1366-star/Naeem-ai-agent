@@ -232,7 +232,7 @@ class MainActivity : FragmentActivity() {
                 authReady.value = true
             }
             LaunchedEffect(authReady.value, authSession.value?.email, guestMode.value, profileCompleted.value) {
-                if (authReady.value && (guestMode.value || (authSession.value != null && profileCompleted.value))) {
+                if (authReady.value && authSession.value != null && !guestMode.value && profileCompleted.value) {
                     val accountKey = authSession.value?.email?.trim()?.lowercase()?.ifBlank { "guest" } ?: "guest"
                     val prefKey = "first_run_tour_done_" + accountKey
                     firstRunTourKey.value = prefKey
