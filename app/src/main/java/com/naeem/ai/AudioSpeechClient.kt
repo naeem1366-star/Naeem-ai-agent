@@ -84,6 +84,17 @@ class AudioSpeechClient {
                 throw IllegalStateException("خطای ساخت صدای فارسی (HTTP ${response.code}): $detail")
             }
             require(bytes.isNotEmpty()) { "درگاه گفتار فایل صوتی خالی برگرداند." }
+            val contentType = response.header("Content-Type").orEmpty().lowercase()
+            val isMp3 = bytes.size >= 3 && (
+                (bytes[0] == 0x49.toByte() && bytes[1] == 0x44.toByte() && bytes[2] == 0x33.toByte()) ||
+                (bytes[0] == 0xFF.toByte() && (bytes[1].toInt() and 0xE0) == 0xE0)
+            )
+            val isWav = bytes.size >= 12 && bytes.copyOfRange(0,4).toString(Charsets.US_ASCII) == "RIFF"
+            val isOgg = bytes.size >= 4 && bytes.copyOfRange(0,4).toString(Charsets.US_ASCII) == "OggS"
+            require(contentType.startsWith("audio/") || isMp3 || isWav || isOgg) {
+                "پاسخ سرور فایل صوتی معتبر نیست؛ به‌جای صدا، داده غیرصوتی دریافت شد."
+            }
+            require(isMp3 || isWav || isOgg) { "قالب فایل صوتی دریافتی پشتیبانی نمی‌شود." }
             bytes
         }
     }
