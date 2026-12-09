@@ -1300,13 +1300,14 @@ fun NaeemApp(
                         }
                         audioClient.synthesizeViaGateway(BuildConfig.CHAT_GATEWAY_URL, freshToken, textChunk, store.speechModel())
                     } catch (first: Exception) {
-                        if (isSpeechCreditError(first)) {
+                        if (!first.message.orEmpty().contains("HTTP 401")) {
+                            // If Gisoo returns a provider/configuration error, never try to play
+                            // the response as audio. Keep playback working through Android TTS.
                             speakWithDeviceTts(textChunk)
                             speechCaptionVisibleWords = (speechCaptionVisibleWords + textChunk.trim().split(Regex("\\s+")).size)
                                 .coerceAtMost(speechCaption.split(Regex("\\s+")).size)
                             continue
                         }
-                        if (!first.message.orEmpty().contains("HTTP 401")) throw first
                         val refreshedToken = chatAccessTokenRefreshProvider()
                         if (refreshedToken.isBlank()) {
                             speakWithDeviceTts(textChunk)
@@ -1317,7 +1318,6 @@ fun NaeemApp(
                         try {
                             audioClient.synthesizeViaGateway(BuildConfig.CHAT_GATEWAY_URL, refreshedToken, textChunk, store.speechModel())
                         } catch (retry: Exception) {
-                            if (!isSpeechCreditError(retry)) throw retry
                             speakWithDeviceTts(textChunk)
                             speechCaptionVisibleWords = (speechCaptionVisibleWords + textChunk.trim().split(Regex("\\s+")).size)
                                 .coerceAtMost(speechCaption.split(Regex("\\s+")).size)
