@@ -1164,6 +1164,44 @@ fun NaeemApp(
         speechCaptionVisibleWords = 0
     }
 
+    fun playOrbArrivalSound() {
+        Thread {
+            val sampleRate = 22050
+            val count = (sampleRate * 2.7).toInt()
+            val samples = ShortArray(count)
+            for (i in 0 until count) {
+                val t = i.toDouble() / sampleRate
+                val fadeIn = (t / 0.22).coerceIn(0.0, 1.0)
+                val fadeOut = ((2.7 - t) / 0.8).coerceIn(0.0, 1.0)
+                val envelope = fadeIn * fadeOut
+                val sweep = 105.0 + 145.0 * (t / 2.7)
+                val low = kotlin.math.sin(2.0 * Math.PI * sweep * t)
+                val harmonic = kotlin.math.sin(2.0 * Math.PI * (sweep * 1.51) * t) * 0.42
+                val shimmer = kotlin.math.sin(2.0 * Math.PI * (440.0 + 95.0 * kotlin.math.sin(t * 2.2)) * t) * 0.16
+                val noise = (kotlin.random.Random.nextDouble() * 2.0 - 1.0) * (1.0 - t / 2.7) * 0.10
+                samples[i] = ((low + harmonic + shimmer + noise) * envelope * 2300.0).toInt().coerceIn(-32768, 32767).toShort()
+            }
+            var track: AudioTrack? = null
+            try {
+                track = AudioTrack(
+                    android.media.AudioManager.STREAM_MUSIC,
+                    sampleRate,
+                    AudioFormat.CHANNEL_OUT_MONO,
+                    AudioFormat.ENCODING_PCM_16BIT,
+                    samples.size * 2,
+                    AudioTrack.MODE_STATIC
+                )
+                track.write(samples, 0, samples.size)
+                track.play()
+                Thread.sleep(2800)
+            } catch (_: Exception) {
+            } finally {
+                runCatching { track?.stop() }
+                runCatching { track?.release() }
+            }
+        }.start()
+    }
+
     fun playLocalWelcomeGreeting() {
         val greeting = "به ایما خوش اومدی. همین الان در مورد علایقت به من بگو تا بهتر بشناسمت."
         lateinit var engine: TextToSpeech
@@ -1514,7 +1552,9 @@ fun NaeemApp(
             profilePrefs.edit().putBoolean("ema_welcome_message_shown_v1", true).apply()
         }
         if (welcomeAudioEnabled) {
-            delay(850)
+            delay(260)
+            playOrbArrivalSound()
+            delay(590)
             if (!busy && !speechPlaying) playLocalWelcomeGreeting()
         }
     }
