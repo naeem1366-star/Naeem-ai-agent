@@ -1188,6 +1188,15 @@ fun NaeemApp(
     var showCameraCapture by remember { mutableStateOf(false) }
     val audioClient = remember { AudioSpeechClient() }
     var mediaPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
+    var welcomeAudioPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
+    var welcomeTrackPlayed by remember { mutableStateOf(false) }
+    DisposableEffect(Unit) {
+        onDispose {
+            welcomeAudioPlayer?.runCatching { stop() }
+            welcomeAudioPlayer?.runCatching { release() }
+            welcomeAudioPlayer = null
+        }
+    }
     var speechPlaying by remember { mutableStateOf(false) }
     var speechCaption by remember { mutableStateOf("") }
     var speechCaptionVisibleWords by remember { mutableIntStateOf(0) }
@@ -1210,30 +1219,36 @@ fun NaeemApp(
     }
 
     fun playLocalWelcomeGreeting() {
-        val greeting = if (isEnglish) {
-            "Welcome to EMA! Tell me about your interests so I can get to know you better."
-        } else {
-            "به ایما خوش اومدی. همین الان در مورد علایقت به من بگو تا بهتر بشناسمت."
-        }
-        lateinit var engine: TextToSpeech
-        engine = TextToSpeech(context) { status ->
-            if (status == TextToSpeech.SUCCESS) {
-                var languageResult = engine.setLanguage(java.util.Locale("fa", "IR"))
-                if (languageResult == TextToSpeech.LANG_MISSING_DATA || languageResult == TextToSpeech.LANG_NOT_SUPPORTED) {
-                    languageResult = engine.setLanguage(java.util.Locale("fa"))
-                }
-                if (languageResult == TextToSpeech.LANG_MISSING_DATA || languageResult == TextToSpeech.LANG_NOT_SUPPORTED) {
-                    engine.setLanguage(java.util.Locale.getDefault())
-                }
-                engine.setSpeechRate(0.96f)
-                engine.setPitch(1.0f)
-                engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                    override fun onStart(utteranceId: String?) {}
-                    override fun onDone(utteranceId: String?) { engine.shutdown() }
-                    override fun onError(utteranceId: String?) { engine.shutdown() }
-                })
-                engine.speak(greeting, TextToSpeech.QUEUE_FLUSH, null, "ema-local-welcome")
-            } else engine.shutdown()
+        // Original soundtrack extracted from EMA's approved welcome video.
+        // Do not fall back to Android TTS here: on some devices it produces hiss/static.
+        welcomeAudioPlayer?.runCatching { stop() }
+        welcomeAudioPlayer?.runCatching { release() }
+        val player = MediaPlayer()
+        welcomeAudioPlayer = player
+        runCatching {
+            player.setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                    .build()
+            )
+            player.setDataSource("https://d2ol7oe51mr4n9.cloudfront.net/user_3LJBYNPO9aE8CSFfEtbq4j6U6fY/69503153-1ce0-4db0-8928-c21578b71f23.mp3")
+            player.setOnPreparedListener { prepared ->
+                if (welcomeAudioPlayer === prepared) prepared.start()
+            }
+            player.setOnCompletionListener { completed ->
+                completed.release()
+                if (welcomeAudioPlayer === completed) welcomeAudioPlayer = null
+            }
+            player.setOnErrorListener { failed, _, _ ->
+                failed.release()
+                if (welcomeAudioPlayer === failed) welcomeAudioPlayer = null
+                true
+            }
+            player.prepareAsync()
+        }.onFailure {
+            player.runCatching { release() }
+            if (welcomeAudioPlayer === player) welcomeAudioPlayer = null
         }
     }
 
@@ -1647,9 +1662,12 @@ fun NaeemApp(
             }
             if (removedOldGreeting) conversationStore.save(activeConversationId, messages)
         }
-        if (welcomeAudioEnabled) {
+        if (welcomeAudioEnabled && !welcomeTrackPlayed) {
             delay(850)
-            if (!busy && !speechPlaying) playLocalWelcomeGreeting()
+            if (!busy && !speechPlaying) {
+                playLocalWelcomeGreeting()
+                welcomeTrackPlayed = true
+            }
         }
     }
 
@@ -2631,7 +2649,7 @@ fun NaeemApp(
                             style = MaterialTheme.typography.bodyMedium
                         )
                         Spacer(Modifier.height(34.dp))
-                        ThinkingOrb(diameter = 123.dp, active = true, audioReactive = listening, amplitudeProvider = { groqVoiceRecorder.currentAmplitude() })
+                        ThinkingOrb(diameter = 123.dp, active = true)
                         Spacer(Modifier.height(12.dp))
                         val captionWords = speechCaption.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
                         val visibleCaption = captionWords.take(speechCaptionVisibleWords).joinToString(" ")
@@ -2684,7 +2702,7 @@ fun NaeemApp(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
-                            ThinkingOrb(diameter = 84.dp, active = true, audioReactive = listening, amplitudeProvider = { groqVoiceRecorder.currentAmplitude() })
+                            ThinkingOrb(diameter = 84.dp, active = true)
                             Text(
                                 appText(when {
                                     speechPlaying -> "در حال صحبت با تو"
@@ -3953,126 +3971,159 @@ fun NaeemApp(
 private fun ThinkingOrb(
     diameter: androidx.compose.ui.unit.Dp = 106.dp,
     active: Boolean = true,
-    onClick: (() -> Unit)? = null,
-    audioReactive: Boolean = false,
-    amplitudeProvider: (() -> Int)? = null
+    onClick: (() -> Unit)? = null
 ) {
-    val transition = rememberInfiniteTransition(label = "ema-organic-particle-field")
-    val time by transition.animateFloat(
+    val motion = rememberInfiniteTransition(label = "ema-website-orb")
+    val rotation by motion.animateFloat(
         initialValue = 0f,
-        targetValue = (Math.PI * 2.0).toFloat(),
+        targetValue = 360f,
         animationSpec = infiniteRepeatable(
-            animation = tween(18000, easing = LinearEasing),
+            animation = tween(if (active) 9000 else 15000, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
-        label = "ema-organic-particle-time"
+        label = "ema-website-orbit-rotation"
     )
-    var liveAmplitude by remember { mutableStateOf(0f) }
-    val currentAmplitudeProvider = androidx.compose.runtime.rememberUpdatedState(amplitudeProvider)
-    LaunchedEffect(audioReactive) {
-        if (!audioReactive || currentAmplitudeProvider.value == null) {
-            liveAmplitude = 0f
-        } else {
-            while (true) {
-                val raw = runCatching { currentAmplitudeProvider.value?.invoke() ?: 0 }.getOrDefault(0)
-                val measured = (raw / 32767f * 3.8f).coerceIn(0f, 1f)
-                liveAmplitude += (measured - liveAmplitude) * if (measured > liveAmplitude) .48f else .14f
-                kotlinx.coroutines.delay(36)
-            }
-        }
-    }
-    val particles = remember {
-        List(300) { index ->
-            val lane = index % 7
-            val seed = index * 0.6180339f
-            floatArrayOf(
-                lane.toFloat(),
-                (seed * 6.2831853f) % 6.2831853f,
-                (((index * 37) % 101) / 100f) * 2f - 1f,
-                (((index * 19) % 97) / 96f) * 2f - 1f,
-                .45f + ((index * 13) % 100) / 100f * .75f
-            )
-        }
-    }
-    val ice = Color(0xFFB7F3ED)
-    val aqua = Color(0xFF79DCD4)
-    val amber = Color(0xFFE7A071)
+    val breathe by motion.animateFloat(
+        initialValue = 0.975f,
+        targetValue = 1.025f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(4200, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "ema-website-orb-breathe"
+    )
+    val ice = Color(0xFFEFFFFF)
+    val cyan = Color(0xFF55D6A5)
+    val lavender = Color(0xFF9AF0C4)
     val orbModifier = Modifier.size(diameter)
         .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
 
     Canvas(orbModifier) {
-        val cx = size.width * .50f
-        val cy = size.height * .49f
-        val energy = liveAmplitude.coerceIn(0f, 1f)
-        val t = time
+        val c = Offset(size.width / 2f, size.height / 2f)
+        val radius = size.minDimension * 0.315f * breathe
+        val halo = radius * 2.45f
 
-        // A faint atmospheric field, intentionally irregular rather than a circular glow.
+        // Website-matched atmospheric glow: violet, cyan and blue on EMA's deep-navy canvas.
         drawCircle(
             Brush.radialGradient(
-                listOf(Color(0x1D62C9C4), Color(0x0C2A7778), Color.Transparent),
-                center = Offset(cx + size.width * .06f, cy - size.height * .04f),
-                radius = size.minDimension * .72f
-            ),
-            radius = size.minDimension * .72f,
-            center = Offset(cx + size.width * .06f, cy - size.height * .04f)
+                listOf(Color(0x6655D6A5), Color(0x4476EADC), Color(0x2055B987), Color.Transparent),
+                c, halo
+            ), halo, c
+        )
+        drawCircle(
+            Brush.radialGradient(
+                listOf(Color(0x4476EADC), Color(0x1F55D69A), Color.Transparent),
+                c, radius * 2.05f
+            ), radius * 2.05f, c
         )
 
-        // Five independently moving, asymmetrical current lines create an organic, twisting field.
-        for (strand in 0 until 5) {
+        // Three orbital ribbons reproduce the website's tilted, independently moving rings.
+        for (orbit in 0..2) {
             val path = Path()
-            for (step in 0..90) {
-                val u = step / 90f * 2f - 1f
-                val phase = t * (if (strand % 2 == 0) 1f else -1f) + strand * 1.31f
-                val bend = kotlin.math.sin(u * 3.1f + phase) * .17f +
-                    kotlin.math.sin(u * 6.2f - phase * .63f) * .065f
-                val x = cx + u * size.width * .36f +
-                    kotlin.math.sin(u * 2.2f + phase + strand) * size.width * (.12f + energy * .10f) +
-                    bend * size.width
-                val y = cy + kotlin.math.sin(u * 2.7f + phase * .8f + strand * 1.7f) * size.height * .20f +
-                    u * size.height * (.10f + strand * .025f) +
-                    kotlin.math.cos(u * 4.1f - phase) * size.height * .055f
-                if (step == 0) path.moveTo(x, y) else path.lineTo(x, y)
+            val rx = radius * (1.34f + orbit * 0.13f)
+            val ry = radius * (0.57f + orbit * 0.10f)
+            val direction = if (orbit % 2 == 0) 1f else -1f
+            val angle = Math.toRadians((rotation * direction + orbit * 61f).toDouble())
+            val ca = kotlin.math.cos(angle).toFloat()
+            val sa = kotlin.math.sin(angle).toFloat()
+            for (i in 0..180) {
+                val t = i / 180f * (Math.PI * 2.0).toFloat()
+                val px = kotlin.math.cos(t) * rx
+                val py = kotlin.math.sin(t) * ry
+                val x = c.x + px * ca - py * sa
+                val y = c.y + px * sa + py * ca
+                if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
             }
-            val tint = if (strand % 3 == 0) amber else aqua
+            val ringColor = when (orbit) { 0 -> cyan; 1 -> lavender; else -> Color(0xFFB5F5D0) }
+            drawPath(path, ringColor.copy(alpha = 0.18f), style = Stroke(width = 6.dp.toPx()))
             drawPath(
                 path,
-                tint.copy(alpha = .10f + energy * .10f),
-                style = Stroke(width = (.55f + energy * 1.1f).dp.toPx())
+                Brush.sweepGradient(
+                    listOf(Color.Transparent, ice.copy(alpha = 0.88f), ringColor.copy(alpha = 0.78f),
+                        lavender.copy(alpha = 0.52f), Color.Transparent), c
+                ),
+                style = Stroke(width = if (orbit == 0) 2.0.dp.toPx() else 1.35.dp.toPx())
+            )
+            val particleAngle = angle + (if (orbit == 1) 2.4 else 0.65)
+            val px = kotlin.math.cos(particleAngle).toFloat() * rx
+            val py = kotlin.math.sin(particleAngle).toFloat() * ry
+            drawCircle(ice.copy(alpha = 0.94f), radius * 0.045f, Offset(c.x + px, c.y + py))
+            drawCircle(ringColor.copy(alpha = 0.28f), radius * 0.11f, Offset(c.x + px, c.y + py))
+        }
+
+        // Luminous glass sphere, using the exact turquoise-to-indigo color direction of the site.
+        drawCircle(
+            Brush.radialGradient(
+                colorStops = arrayOf(
+                    0.00f to Color(0xFFFFFFFF),
+                    0.05f to Color(0xFFE8FFF2),
+                    0.13f to Color(0xFFB8F7D1),
+                    0.27f to Color(0xFF55D6A5),
+                    0.52f to Color(0xFF269B68),
+                    0.76f to Color(0xFF14543D),
+                    1.00f to Color(0xFF071B16)
+                ),
+                center = Offset(c.x - radius * 0.42f, c.y - radius * 0.48f),
+                radius = radius * 1.58f
+            ), radius, c
+        )
+        drawCircle(
+            Brush.radialGradient(
+                listOf(Color(0x66FFFFFF), Color(0x2276EADC), Color.Transparent),
+                Offset(c.x - radius * 0.18f, c.y + radius * 0.18f),
+                radius * 1.12f
+            ), radius * 0.96f, c
+        )
+        drawOval(
+            Brush.linearGradient(
+                listOf(Color(0xCFFFFFFF), Color(0x66E7FFF0), Color(0x00D5FFE5)),
+                start = Offset(c.x - radius * 0.72f, c.y - radius * 0.82f),
+                end = Offset(c.x + radius * 0.10f, c.y - radius * 0.12f)
+            ),
+            topLeft = Offset(c.x - radius * 0.68f, c.y - radius * 0.78f),
+            size = androidx.compose.ui.geometry.Size(radius * 0.92f, radius * 0.43f)
+        )
+
+        // Repaint the lower halves of all three rings over the sphere to create a 3D wrap.
+        for (orbit in 0..2) {
+            val frontPath = Path()
+            val rx = radius * (1.34f + orbit * 0.13f)
+            val ry = radius * (0.57f + orbit * 0.10f)
+            val direction = if (orbit % 2 == 0) 1f else -1f
+            val angle = Math.toRadians((rotation * direction + orbit * 61f).toDouble())
+            val ca = kotlin.math.cos(angle).toFloat()
+            val sa = kotlin.math.sin(angle).toFloat()
+            var drawingFront = false
+            for (i in 0..180) {
+                val t = i / 180f * (Math.PI * 2.0).toFloat()
+                val px = kotlin.math.cos(t) * rx
+                val py = kotlin.math.sin(t) * ry
+                val x = c.x + px * ca - py * sa
+                val y = c.y + px * sa + py * ca
+                if (y >= c.y) {
+                    if (!drawingFront) frontPath.moveTo(x, y) else frontPath.lineTo(x, y)
+                    drawingFront = true
+                } else drawingFront = false
+            }
+            val ringColor = when (orbit) { 0 -> cyan; 1 -> lavender; else -> Color(0xFFB5F5D0) }
+            drawPath(frontPath, ringColor.copy(alpha = 0.24f), style = Stroke(width = 6.dp.toPx()))
+            drawPath(
+                frontPath,
+                Brush.sweepGradient(listOf(Color.Transparent, ice.copy(alpha = 0.92f),
+                    ringColor.copy(alpha = 0.82f), lavender.copy(alpha = 0.58f), Color.Transparent), c),
+                style = Stroke(width = if (orbit == 0) 2.2.dp.toPx() else 1.5.dp.toPx())
             )
         }
 
-        particles.forEach { p ->
-            val strand = p[0].toInt()
-            val phase = p[1]
-            val along = p[2]
-            val cross = p[3]
-            val sizeFactor = p[4]
-            val direction = if (strand % 2 == 0) 1f else -1f
-            val flow = t * direction * (1.0f + strand * .09f) + phase
-            val bend = kotlin.math.sin(along * 3.0f + flow + strand) * .16f +
-                kotlin.math.sin(along * 6.0f - flow * .7f + phase) * .07f
-            val baseX = cx + along * size.width * .34f +
-                kotlin.math.sin(along * 2.3f + flow + strand * 1.6f) * size.width * .14f +
-                bend * size.width + cross * size.width * .045f
-            val baseY = cy + kotlin.math.sin(along * 2.8f + flow * .78f + strand * 1.4f) * size.height * .21f +
-                along * size.height * (.08f + strand * .022f) +
-                kotlin.math.cos(along * 4.4f - flow + phase) * size.height * .055f +
-                cross * size.height * .035f
-
-            // Voice energy shakes particles along their local stream, not as one rigid orb.
-            val voiceWave = energy * (
-                kotlin.math.sin(t * 18f + phase * 2.4f + strand) * size.minDimension * .075f +
-                kotlin.math.cos(t * 11f + phase) * size.minDimension * .035f
-            )
-            val scatter = energy * size.minDimension * (.035f + (kotlin.math.sin(phase * 3f) + 1f) * .018f)
-            val x = baseX + voiceWave + kotlin.math.sin(phase + t * 9f) * scatter
-            val y = baseY + kotlin.math.cos(phase * 1.7f + t * 13f) * scatter +
-                voiceWave * kotlin.math.sin(phase * 2f)
-            val alpha = (.42f + .38f * (1f - kotlin.math.abs(cross)) + energy * .16f).coerceIn(.18f, .96f)
-            val tint = if ((strand + phase.toInt()) % 5 == 0) amber else if (strand % 2 == 0) ice else aqua
-            val radius = (sizeFactor * (.42f + energy * 1.25f) * (if (active) 1f else .86f)).dp.toPx()
-            drawCircle(tint.copy(alpha = alpha), radius = radius, center = Offset(x, y))
-        }
+        drawCircle(
+            Brush.sweepGradient(listOf(Color.Transparent, ice.copy(alpha = 0.62f),
+                cyan.copy(alpha = 0.74f), lavender.copy(alpha = 0.54f), Color.Transparent), c),
+            radius * 1.005f, c, style = Stroke(width = 2.0.dp.toPx())
+        )
+        drawCircle(Color.White.copy(alpha = 0.94f), radius * 0.055f,
+            Offset(c.x - radius * 0.43f, c.y - radius * 0.57f))
+        drawCircle(Color.White.copy(alpha = 0.42f), radius * 0.024f,
+            Offset(c.x + radius * 0.49f, c.y + radius * 0.16f))
     }
 }
 
