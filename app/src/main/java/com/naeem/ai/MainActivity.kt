@@ -223,7 +223,7 @@ class MainActivity : FragmentActivity() {
         val firstRunTourKey = mutableStateOf("")
         val languageChosen = mutableStateOf(false)
         val appLanguage = mutableStateOf(if (languageChosen.value) appPrefs.getString("app_language", "en") ?: "en" else "en")
-        introCompleted.value = false
+        introCompleted.value = appPrefs.getBoolean("integration_intro_completed_v1", false)
 
         setContent {
             val authScope = rememberCoroutineScope()
@@ -265,6 +265,14 @@ class MainActivity : FragmentActivity() {
                             appPrefs.edit().putString("app_language", language).putBoolean("language_selected", true).apply()
                             languageChosen.value = true
                         }
+                    } else if (!introCompleted.value) {
+                        AppIntegrationIntro(
+                            isEnglish = appLanguage.value == "en",
+                            onEnter = {
+                                appPrefs.edit().putBoolean("integration_intro_completed_v1", true).apply()
+                                introCompleted.value = true
+                            }
+                        )
                     } else if (!authReady.value) {
                         Box(Modifier.fillMaxSize().background(Color.Transparent), contentAlignment = Alignment.Center) {
                             CircularProgressIndicator(color = SupraGlass.Ice)
@@ -1555,25 +1563,8 @@ fun NaeemApp(
         stopVoiceCapture = endListening
     }
 
-    LaunchedEffect(activeConversationId, conversationReload) {
-        // Show the full welcome message in the chat once, even when the existing conversation has history.
-        if (!profilePrefs.getBoolean("ema_welcome_message_shown_v1", false)) {
-            val welcomeMessage = if (isEnglish) {
-                "Welcome to EMA! Tell me about your interests so I can get to know you better."
-            } else {
-                "به ایما خوش اومدی. همین الان در مورد علایقت به من بگو تا بهتر بشناسمت."
-            }
-            messages.add(0, ChatMessage(welcomeMessage, false))
-            conversationStore.save(activeConversationId, messages)
-            profilePrefs.edit().putBoolean("ema_welcome_message_shown_v1", true).apply()
-        }
-        if (welcomeAudioEnabled) {
-            delay(260)
-            playOrbArrivalSound()
-            delay(590)
-            if (!busy && !speechPlaying) playLocalWelcomeGreeting()
-        }
-    }
+    // The first-run greeting is spoken by EmaFirstRunExperience after the
+    // particle sequence. Never insert a synthetic welcome message into chat history.
 
     fun sendMessage(speakAnswer: Boolean = false, questionOverride: String? = null, imageConfirmed: Boolean = false, paidFeatureConfirmed: Boolean = false) {
         val question = (questionOverride ?: prompt).trim()
