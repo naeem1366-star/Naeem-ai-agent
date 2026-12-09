@@ -53,14 +53,14 @@ fun EmaParticleWelcome(modifier: Modifier = Modifier, hint: String) {
     var motionLevel by remember { mutableFloatStateOf(0f) }
     var elapsed by remember { mutableFloatStateOf(0f) }
     val particles = remember {
-        List(1900) {
+        List(3000) {
             val z = Random.nextFloat() * 2f - 1f
             WelcomeParticle(
                 angle = Random.nextFloat() * (2f * PI.toFloat()),
                 z = z,
                 startAngle = Random.nextFloat() * (2f * PI.toFloat()),
                 delay = Random.nextFloat() * .62f,
-                size = .32f + Random.nextFloat() * .72f,
+                size = .85f + Random.nextFloat() * 1.25f,
                 seed = Random.nextFloat() * 6.28f,
                 warm = Random.nextFloat() > .78f
             )
@@ -106,7 +106,7 @@ fun EmaParticleWelcome(modifier: Modifier = Modifier, hint: String) {
                             sum += v * v
                         }
                         val rms = sqrt(sum / count).toFloat()
-                        micLevel = (rms * 8f).coerceIn(0f, 1f)
+                        micLevel = max(micLevel * .72f, (rms * 16f).coerceIn(0f, 1f))
                     }
                 }
             }
@@ -129,7 +129,7 @@ fun EmaParticleWelcome(modifier: Modifier = Modifier, hint: String) {
                 val x = event.values[0]; val y = event.values[1]; val z = event.values[2]
                 if (!first) {
                     val delta = sqrt((x-px).pow(2) + (y-py).pow(2) + (z-pz).pow(2))
-                    motionLevel = max(motionLevel * .82f, (delta / 13f).coerceIn(0f, 1f))
+                    motionLevel = max(motionLevel * .82f, (delta / 7f).coerceIn(0f, 1f))
                 }
                 px = x; py = y; pz = z; first = false
             }
@@ -160,45 +160,59 @@ fun EmaParticleWelcome(modifier: Modifier = Modifier, hint: String) {
                 else permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
             }.semantics { contentDescription = hint }
         ) {
-            val cx = size.width / 2f
-            val cy = size.height / 2f - 5.dp.toPx()
-            val base = min(size.width, size.height) * .34f
-            val progress = (elapsed / 2.8f).coerceIn(0f, 1f)
+            val cx = size.width * .49f
+            val cy = size.height * .48f
+            val baseX = size.width * .34f
+            val baseY = size.height * .24f
+            val progress = (elapsed / 3.2f).coerceIn(0f, 1f)
             val ease = 1f - (1f - progress).pow(3)
-            val energy = currentEnergy
+            val energy = currentEnergy.coerceIn(0f, 1f)
+            val centerX = cx + sin(elapsed * .31f) * size.width * .035f
+            val centerY = cy + cos(elapsed * .23f) * size.height * .025f
+
+            // A loose, asymmetrical tornado made from continuous particle filaments —
+            // deliberately not a sphere, ring, or centered circular cloud.
             drawCircle(
                 brush = Brush.radialGradient(
-                    0f to Color(0x443DE5C4),
-                    .48f to Color(0x223D9EC0),
+                    0f to Color(0x223DE5C4),
+                    .42f to Color(0x163D9EC0),
                     1f to Color.Transparent,
-                    center = Offset(cx, cy),
-                    radius = base * (2.35f + energy * .4f)
+                    center = Offset(centerX, centerY),
+                    radius = max(baseX, baseY) * (1.7f + energy * .7f)
                 ),
-                radius = base * (2.35f + energy * .4f),
-                center = Offset(cx, cy)
+                radius = max(baseX, baseY) * (1.7f + energy * .7f),
+                center = Offset(centerX, centerY)
             )
             particles.forEach { p ->
-                val twist = elapsed * (1.05f + (1f - abs(p.z)) * .82f + p.seed * .025f)
-                val angle = p.startAngle + (p.angle - p.startAngle) * ease + twist + p.z * 1.9f
-                val cloud = .76f + sin(angle * 8f + elapsed * 1.35f + p.seed) * .075f +
-                    cos(angle * 3f - elapsed * .8f + p.z * 2f) * .045f +
-                    sin(elapsed * 1.7f + p.seed * 2f + angle * 3f) * (.025f + energy * .12f)
-                val radius = base * cloud * (1f + energy * .44f)
-                val orbit = sqrt(1f - p.z * p.z) * radius
-                val x = cx + cos(angle) * orbit * ease + cos(p.startAngle) * base * 1.85f * (1f - ease)
-                val y = cy + sin(angle) * orbit * .82f * ease + sin(p.startAngle) * base * 1.65f * (1f - ease)
-                val depth = .56f + .44f * (p.z + 1f) / 2f
-                val alpha = (.24f + depth * .68f) * (.78f + sin(elapsed * 1.8f + p.seed) * .18f)
-                val color = if (p.warm) Color(0xFFFFA06A).copy(alpha = alpha * .9f)
+                val height = p.z * 1.42f + sin(p.seed * 1.7f + elapsed * .48f) * .12f
+                val rotation = elapsed * (1.15f + (1f - p.z) * .82f) +
+                    sin(elapsed * .42f + p.seed) * .22f
+                val angle = p.angle + rotation + height * 2.45f
+                val strand = .5f + .5f * sin(p.seed * 1.83f + p.angle * 2.2f)
+                val filament = sin(angle * 2.8f + p.seed + elapsed * .7f) * .16f
+                val spread = (.20f + strand * .62f + filament).coerceIn(.10f, .92f)
+                val energyWave = energy * (.18f + .20f * sin(elapsed * 3.1f + p.seed))
+                val radiusX = baseX * spread * (1f + energy * .42f)
+                val radiusY = baseY * (.22f + spread * .78f) * (1f + energy * .34f)
+                val targetX = centerX + cos(angle) * radiusX +
+                    sin(height * 3.8f + elapsed * 1.3f + p.seed) * baseX * (.10f + energy * .18f)
+                val targetY = centerY + height * baseY +
+                    sin(angle * 1.7f + p.seed) * radiusY * .30f +
+                    cos(angle * .8f + elapsed * .55f) * baseY * .12f
+                val startRadius = baseX * (1.15f + strand * .85f)
+                val startX = centerX + cos(p.startAngle + p.seed) * startRadius
+                val startY = centerY + sin(p.startAngle * 1.2f + p.seed) * baseY * 2.8f
+                val x = startX + (targetX - startX) * ease
+                val y = startY + (targetY - startY) * ease
+                val depth = (.58f + .42f * (p.z + 1f) / 2f).coerceIn(.45f, 1f)
+                val pulse = .76f + .24f * sin(elapsed * 2.2f + p.seed)
+                val alpha = ((.24f + depth * .66f) * pulse).coerceIn(.12f, .96f)
+                val color = if (p.warm) Color(0xFFFFA06A).copy(alpha = alpha * .92f)
                     else Color(0xFF75E8D0).copy(alpha = alpha)
-                drawCircle(color, radius = p.size * (0.65f + depth * .7f + energy * 1.5f), center = Offset(x, y))
+                val particleRadius = p.size * (1.05f + depth * .75f + energy * 2.15f + energyWave)
+                drawCircle(color, radius = particleRadius, center = Offset(x, y))
             }
-            repeat(72) { i ->
-                val a = i * 2.399f + elapsed * .12f
-                val r = base * (1.12f + .18f * sin(elapsed + i))
-                drawCircle(Color(0x66FFB278).copy(alpha = .15f + energy * .35f),
-                    radius = 1.dp.toPx(), center = Offset(cx + cos(a) * r, cy + sin(a) * r * .76f))
-            }
+
         }
         Column(
             Modifier.align(Alignment.BottomCenter).padding(bottom = 2.dp),
