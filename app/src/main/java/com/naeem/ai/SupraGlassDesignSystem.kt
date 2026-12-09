@@ -96,7 +96,7 @@ fun SupraGlassPanel(
     val shape = RoundedCornerShape(radius)
     Surface(
         modifier = modifier
-            .shadow(14.dp, shape, ambientColor = Color(0x5567B9FF), spotColor = Color(0x553B8FE8))
+            .shadow(14.dp, shape, ambientColor = SupraGlass.Blue.copy(alpha = 0.30f), spotColor = SupraGlass.Violet.copy(alpha = 0.24f))
             .border(1.dp, Brush.linearGradient(listOf(Color(0x70FFFFFF), SupraGlass.Edge, Color(0x18FFFFFF))), shape),
         shape = shape,
         color = SupraGlass.Glass,
