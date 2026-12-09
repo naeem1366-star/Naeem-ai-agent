@@ -221,10 +221,11 @@ class MainActivity : FragmentActivity() {
         val appPrefs = getSharedPreferences("naeem_app_state", Context.MODE_PRIVATE)
         val guestMode = mutableStateOf(appPrefs.getBoolean("guest_mode", false))
         val showAuthScreen = mutableStateOf(false)
+        val postLoginWelcome = mutableStateOf(false)
         val profileCompleted = mutableStateOf(profilePrefs.getBoolean("profile_completed", false))
-        val languageChosen = mutableStateOf(false)
-        val appLanguage = mutableStateOf(if (languageChosen.value) appPrefs.getString("app_language", "en") ?: "en" else "en")
-        introCompleted.value = false
+        val languageChosen = mutableStateOf(appPrefs.getBoolean("language_selected", false))
+        val appLanguage = mutableStateOf(appPrefs.getString("app_language", "en") ?: "en")
+        introCompleted.value = appPrefs.getBoolean("ema_intro_completed_v1", false)
 
         setContent {
             val authScope = rememberCoroutineScope()
@@ -275,6 +276,7 @@ class MainActivity : FragmentActivity() {
                             isEnglish = appLanguage.value == "en",
                             onEnter = {
                                 introCompleted.value = true
+                                appPrefs.edit().putBoolean("ema_intro_completed_v1", true).apply()
                             }
                         )
                     } else if (!authReady.value) {
@@ -285,12 +287,13 @@ class MainActivity : FragmentActivity() {
                         SupabaseAuthScreen(
                             auth,
                             isEnglish = appLanguage.value == "en",
-                            onAuthenticated = { session -> authSession.value = session; guestMode.value = false; appPrefs.edit().putBoolean("guest_mode", false).apply(); showAuthScreen.value = false },
+                            onAuthenticated = { session -> authSession.value = session; postLoginWelcome.value = true; guestMode.value = false; appPrefs.edit().putBoolean("guest_mode", false).apply(); showAuthScreen.value = false },
                             onGuestAccess = {
                                 authScope.launch {
                                     runCatching { auth.signInAnonymously() }
                                         .onSuccess { result ->
                                             authSession.value = result.session
+                                            postLoginWelcome.value = result.session != null
                                             guestMode.value = true
                                             appPrefs.edit().putBoolean("guest_mode", true).apply()
                                             showAuthScreen.value = false
@@ -329,6 +332,8 @@ class MainActivity : FragmentActivity() {
                                 }
                             }
                         )
+                    } else if (authSession.value != null && postLoginWelcome.value) {
+                        PostLoginOrbWelcome { postLoginWelcome.value = false }
                     } else if (authSession.value != null && !guestMode.value && !profileCompleted.value) {
                         UserProfileSetup(isEnglish = appLanguage.value == "en", onSave = { name, interests, about, style ->
                             profilePrefs.edit()
@@ -465,122 +470,110 @@ private fun UserProfileSetup(isEnglish: Boolean = false, onSave: (String, String
 
 @Composable
 private fun AppIntegrationIntro(isEnglish: Boolean = false, onEnter: () -> Unit) {
-    // EMA-88: first-run particle welcome; audio envelope drives the v83 orb motion.
-    val orbEnergy = remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(Unit) {
-        val sampleRate = 22050
-        val durationSeconds = 2.7
-        val sampleCount = (sampleRate * durationSeconds).toInt()
-        val samples = ShortArray(sampleCount)
-        for (i in 0 until sampleCount) {
-            val t = i.toDouble() / sampleRate
-            val fadeIn = (t / 0.22).coerceIn(0.0, 1.0)
-            val fadeOut = ((durationSeconds - t) / 0.8).coerceIn(0.0, 1.0)
-            val envelope = fadeIn * fadeOut
-            val sweep = 105.0 + 145.0 * (t / durationSeconds)
-            val low = kotlin.math.sin(2.0 * Math.PI * sweep * t)
-            val harmonic = kotlin.math.sin(2.0 * Math.PI * (sweep * 1.51) * t) * 0.42
-            val shimmer = kotlin.math.sin(2.0 * Math.PI * (440.0 + 95.0 * kotlin.math.sin(t * 2.2)) * t) * 0.16
-            // Deliberately omit the random-noise layer from the v83 sound to avoid hiss.
-            samples[i] = ((low + harmonic + shimmer) * envelope * 2300.0).toInt().coerceIn(-32768, 32767).toShort()
-        }
-        var track: AudioTrack? = null
-        try {
-            track = AudioTrack(
-                android.media.AudioManager.STREAM_MUSIC,
-                sampleRate,
-                AudioFormat.CHANNEL_OUT_MONO,
-                AudioFormat.ENCODING_PCM_16BIT,
-                samples.size * 2,
-                AudioTrack.MODE_STATIC
-            )
-            track.write(samples, 0, samples.size)
-            track.play()
-            val startedAt = System.nanoTime()
-            while (true) {
-                val elapsed = (System.nanoTime() - startedAt) / 1_000_000_000.0
-                if (elapsed >= durationSeconds) break
-                val fadeIn = (elapsed / 0.22).coerceIn(0.0, 1.0)
-                val fadeOut = ((durationSeconds - elapsed) / 0.8).coerceIn(0.0, 1.0)
-                val envelope = fadeIn * fadeOut
-                val pulse = 0.72 + 0.28 * kotlin.math.abs(kotlin.math.sin(elapsed * 8.5))
-                orbEnergy.floatValue = (envelope * pulse).toFloat().coerceIn(0f, 1f)
-                delay(24)
+    var page by remember { mutableIntStateOf(-1) }
+    val silver = SupraGlass.Silver
+    val muted = SupraGlass.Muted
+    Box(Modifier.fillMaxSize().background(Color.Transparent)) {
+        Image(painter = painterResource(R.drawable.bg_mountain), contentDescription = null,
+            modifier = Modifier.fillMaxSize().graphicsLayer { alpha = 0.48f }.blur(6.dp), contentScale = ContentScale.Crop)
+        Box(Modifier.fillMaxSize().background(Color(0x99050B16)))
+        if (page == -1) {
+            Column(Modifier.align(Alignment.Center).fillMaxWidth().padding(horizontal = 24.dp).offset(y = (-8).dp),
+                horizontalAlignment = Alignment.CenterHorizontally) {
+                Image(painter = painterResource(R.drawable.ic_brain_mark), contentDescription = "EMA",
+                    modifier = Modifier.fillMaxWidth(0.82f).height(176.dp), contentScale = ContentScale.Fit)
+                Spacer(Modifier.height(22.dp))
+                Text(if (isEnglish) "Live your life; EMA has your back." else "تو زندگی کن؛ ایما حواسش هست.",
+                    color = Color.White, style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 2)
             }
-        } catch (_: Exception) {
-            // The welcome screen remains usable if audio playback is unavailable.
-        } finally {
-            orbEnergy.floatValue = 0f
-            runCatching { track?.stop() }
-            runCatching { track?.release() }
-        }
-    }
-
-    Box(
-        Modifier.fillMaxSize().background(
-            Brush.verticalGradient(
-                listOf(Color(0xFF02060C), Color(0xFF081321), Color(0xFF030810))
-            )
-        )
-    ) {
-        Canvas(Modifier.fillMaxSize()) {
-            val center = Offset(size.width * 0.5f, size.height * 0.43f)
-            drawCircle(
-                Brush.radialGradient(
-                    listOf(Color(0x2639CDB7), Color(0x103B83A0), Color.Transparent),
-                    center,
-                    size.maxDimension * 0.72f
-                ),
-                size.maxDimension * 0.72f,
-                center
-            )
-        }
-        Column(
-            Modifier.fillMaxSize().navigationBarsPadding().padding(horizontal = 24.dp, vertical = 26.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween
-        ) {
-            Spacer(Modifier.height(12.dp))
-            Column(
-                Modifier.weight(1f).fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
-                Text(
-                    "EMA",
-                    color = Color(0xFFE6F4F1),
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 5.sp
-                )
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    if (isEnglish) "Your life. One intelligence." else "تو زندگی کن؛ ایما حواسش هست.",
-                    color = Color(0xFFD8E5EC),
-                    style = MaterialTheme.typography.titleMedium,
-                    textAlign = TextAlign.Center,
-                    fontWeight = FontWeight.Medium
-                )
-                Spacer(Modifier.height(26.dp))
-                ThinkingOrb(diameter = 248.dp, active = true, energy = orbEnergy.floatValue)
-                Spacer(Modifier.height(18.dp))
-                Text(
-                    if (isEnglish) "A new way to think, create and live." else "همراه هوشمند زندگی و کارهای تو",
-                    color = Color(0xFF91A8B9),
-                    style = MaterialTheme.typography.bodyMedium,
-                    textAlign = TextAlign.Center
-                )
+            Surface(onClick = { page = 0 }, modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
+                .padding(horizontal = 28.dp, vertical = 22.dp).fillMaxWidth().height(54.dp),
+                shape = RoundedCornerShape(18.dp), color = Color(0x773A5676), contentColor = Color.White,
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x889DBDE5))) {
+                Box(contentAlignment = Alignment.Center) { Text(appText("شروع", isEnglish), color = Color.White, fontWeight = FontWeight.SemiBold) }
             }
-            Button(
-                onClick = onEnter,
-                modifier = Modifier.fillMaxWidth().height(54.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFFDCEBE8),
-                    contentColor = Color(0xFF0A1820)
-                ),
-                shape = RoundedCornerShape(18.dp)
-            ) {
-                Text(appText("ورود به ایما", isEnglish), fontWeight = FontWeight.Bold)
+        } else {
+            Column(Modifier.fillMaxSize().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 14.dp),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceBetween) {
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                    if (page == 0) {
+                        DnaAnimatedVisual(Modifier.size(64.dp))
+                    } else {
+                        Image(painter = painterResource(R.drawable.ic_brain_mark), contentDescription = "EMA", modifier = Modifier.size(58.dp))
+                    }
+                    Text(if (page == 0) "شناخت دیجیتال تو" else if (isEnglish) "EMA tools" else "ابزارهای ایما",
+                        color = silver, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                    Text(
+                        if (page == 0) {
+                            "شناخت دیجیتال تو، تصویری خصوصی و زنده از علایق، هدف‌ها، سلیقه‌ها، مهارت‌ها و تجربه‌هایی است که خودت با ایما در میان می‌گذاری. لازم نیست فرم طولانی پر کنی؛ کافی است طبیعی با ایما حرف بزنی یا پیام صوتی بفرستی. مثلاً درباره سبک طراحی موردعلاقه‌ات، کاری که در حال انجامش هستی یا نوع پاسخی که ترجیح می‌دهی صحبت کنی. ایما فقط با اجازه تو نکته‌های مفید و ماندگار را به خاطر می‌سپارد تا در گفت‌وگوها، برنامه‌ریزی‌ها و پیشنهادهای بعدی بهتر کمکت کند. اتفاق‌های روزمره خودکار به شناخت دائمی تبدیل نمی‌شوند. هر زمان بخواهی می‌توانی اطلاعات ثبت‌شده را ببینی، اصلاح یا حذف کنی. کنترل اطلاعات همیشه دست خودت است و ایما در پس‌زمینه به صدایت گوش نمی‌دهد."
+                        } else {
+                            if (isEnglish) "EMA brings your everyday tools together in one personal workspace. Talk with your assistant, research ideas, plan projects, create images, videos and music, or start a natural voice conversation. You can also keep track of health and fitness, organize travel and daily tasks, manage your finances, save memories, and review your activity. Each space has its own purpose, so information stays organized instead of getting lost in one long chat. Start with the tools you need today and explore the others whenever you are ready."
+                            else "ایما ابزارهای روزمره‌ات را در یک فضای شخصی کنار هم جمع می‌کند. می‌توانی گفت‌وگو کنی، تحقیق و ایده‌پردازی انجام بدهی، پروژه‌ها را برنامه‌ریزی کنی، تصویر و ویدئو و موسیقی بسازی یا مکالمه صوتی زنده داشته باشی. فضاهای سلامت و ورزش، سفر، کارهای روزانه، امور مالی، حافظه و روزنگار هم کمک می‌کنند اطلاعات هر بخش منظم و قابل پیگیری بماند و همه‌چیز میان پیام‌های پراکنده گم نشود. لازم نیست همه ابزارها را یک‌باره یاد بگیری؛ از بخشی که امروز به آن نیاز داری شروع کن و هر زمان خواستی سراغ بقیه برو."
+                        },
+                        color = muted, style = MaterialTheme.typography.bodyMedium, lineHeight = 23.sp, textAlign = TextAlign.Center)
+                    if (page == 0) {
+                        Surface(Modifier.fillMaxWidth().padding(top = 5.dp), shape = RoundedCornerShape(22.dp),
+                            color = Color(0x66304760), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x668EB5D8))) {
+                            Column(Modifier.fillMaxWidth().padding(vertical = 18.dp, horizontal = 16.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                                Icon(Icons.Default.Fingerprint, contentDescription = null, tint = SupraGlass.Ice, modifier = Modifier.size(48.dp))
+                                Text(if (isEnglish) "“I enjoy coffee”" else "«از قهوه خوشم میاد»", color = Color.White,
+                                    fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium)
+                                Surface(color = Color(0x443D9B78), shape = RoundedCornerShape(30.dp)) {
+                                    Text(if (isEnglish) "✓ Saved to your DNA" else "✓ با اجازه تو در DNA ثبت شد",
+                                        color = SupraGlass.Ice, style = MaterialTheme.typography.labelMedium,
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp))
+                                }
+                            }
+                        }
+                    } else {
+                        Column(Modifier.fillMaxWidth().padding(top = 3.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                                IntroFeatureCard(Icons.Default.Psychology, if (isEnglish) "Smart tools" else "هوشمندی و تحلیل",
+                                    if (isEnglish) "Research and planning" else "جست‌وجو و تصمیم‌سازی", Modifier.weight(1f))
+                                IntroFeatureCard(Icons.Default.Palette, if (isEnglish) "Create" else "خلق محتوا",
+                                    if (isEnglish) "Images, video, music" else "تصویر، ویدئو و موسیقی", Modifier.weight(1f))
+                            }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                                IntroFeatureCard(Icons.Default.GraphicEq, if (isEnglish) "Live voice" else "گفت‌وگوی صوتی",
+                                    if (isEnglish) "Talk naturally" else "مکالمه زنده و گفتار", Modifier.weight(1f))
+                                IntroFeatureCard(Icons.Default.Favorite, if (isEnglish) "Your spaces" else "زندگی و کارها",
+                                    if (isEnglish) "Health, travel, goals" else "سلامت، سفر و برنامه‌ها", Modifier.weight(1f))
+                            }
+                        }
+                    }
+                }
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                        repeat(2) { index -> Box(Modifier.padding(horizontal = 4.dp).size(if (page == index) 9.dp else 7.dp)
+                            .background(if (page == index) SupraGlass.Ice else Color(0x667D97BA), CircleShape)) }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    if (page == 0) {
+                        Button(onClick = { page = 1 }, modifier = Modifier.fillMaxWidth().height(52.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = SupraGlass.Ice, contentColor = SupraGlass.Night),
+                            shape = RoundedCornerShape(17.dp)) { Text(appText("ادامه", isEnglish), fontWeight = FontWeight.Bold) }
+                    } else {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            OutlinedButton(onClick = { page = 0 }, modifier = Modifier.weight(1f).height(52.dp), shape = RoundedCornerShape(17.dp)) {
+                                Text(appText("قبلی", isEnglish), color = silver)
+                            }
+                            Button(onClick = onEnter, modifier = Modifier.weight(1f).height(52.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = SupraGlass.Ice, contentColor = SupraGlass.Night),
+                                shape = RoundedCornerShape(17.dp)) { Text(appText("ورود به ایما", isEnglish), fontWeight = FontWeight.Bold) }
+                        }
+                    }
+                    val context = LocalContext.current
+                    TextButton(onClick = {
+                        context.getSharedPreferences("naeem_app_state", Context.MODE_PRIVATE).edit()
+                            .putBoolean("blind_accessibility_mode", true).putBoolean("blind_accessibility_setup_pending", true).apply()
+                        onEnter()
+                    }, modifier = Modifier.heightIn(min = 36.dp)) {
+                        Text(if (isEnglish) "I am blind" else "من نابینا هستم", color = SupraGlass.Muted, style = MaterialTheme.typography.labelSmall)
+                    }
+                }
             }
         }
     }
@@ -4024,7 +4017,8 @@ private fun ThinkingOrb(
     active: Boolean = true,
     onClick: (() -> Unit)? = null,
     energy: Float = 0.08f,
-    audioEnergy: Float = 0f
+    audioEnergy: Float = 0f,
+    converge: Float = 0f
 ) {
     val context = LocalContext.current
     val phaseTransition = rememberInfiniteTransition(label = "ema-particle-cloud")
@@ -4067,15 +4061,14 @@ private fun ThinkingOrb(
         if (sensor != null) manager?.registerListener(listener, sensor, android.hardware.SensorManager.SENSOR_DELAY_GAME)
         onDispose { manager?.unregisterListener(listener) }
     }
-    val mint = Color(0xFF76E8CF)
-    val ice = Color(0xFFDFFFF7)
-    val warm = Color(0xFFFFA36F)
+    val mint = SupraGlass.Ice
+    val ice = SupraGlass.Blue
+    val warm = SupraGlass.Violet
     val modifier = Modifier.size(diameter).then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
     Canvas(modifier) {
         val center = Offset(size.width / 2f, size.height / 2f)
         val power = maxOf(energy.coerceIn(0f, 1f), audioEnergy.coerceIn(0f, 1f), motionEnergy.floatValue).coerceIn(0f, 1f)
         val base = size.minDimension * 0.34f * breath * (1f + power * 0.30f)
-        drawCircle(Brush.radialGradient(listOf(Color(0x5548D9C1), Color(0x243D9C9C), Color.Transparent), center, base * (2.65f + power * 0.75f)), base * (2.65f + power * 0.75f), center)
         // The cloud assembles from particles arriving from outside the frame.
         for (i in 0 until 1050) {
             val u = (i + 0.5f) / 1050f
@@ -4092,13 +4085,16 @@ private fun ThinkingOrb(
             val startRadius = size.minDimension * (0.62f + (i % 9) * 0.075f)
             val startX = center.x + kotlin.math.cos(startAngle) * startRadius
             val startY = center.y + kotlin.math.sin(startAngle) * startRadius
-            val x = startX + (targetX - startX) * arrival
-            val y = startY + (targetY - startY) * arrival
+            val assembledX = startX + (targetX - startX) * arrival
+            val assembledY = startY + (targetY - startY) * arrival
+            val gather = converge.coerceIn(0f, 1f)
+            val x = assembledX + (center.x - assembledX) * gather
+            val y = assembledY + (center.y - assembledY) * gather
             val depth = 0.35f + 0.65f * u
             val sparkle = 0.48f + 0.52f * kotlin.math.abs(kotlin.math.sin(seed + phase * 2.4f))
             val color = if ((i % 11) < 3) warm else if ((i % 5) == 0) ice else mint
             val dot = (0.45f + (i % 4) * 0.20f + power * 0.55f) * density
-            drawCircle(color.copy(alpha = (0.28f + depth * 0.62f) * sparkle), dot.coerceAtLeast(0.55f), Offset(x, y))
+            drawCircle(color.copy(alpha = (0.28f + depth * 0.62f) * sparkle * (1f - gather * 0.22f)), (dot * (1f - gather * 0.18f)).coerceAtLeast(0.55f), Offset(x, y))
         }
         drawCircle(Brush.radialGradient(listOf(Color(0x66D9FFF5), Color(0x2257DDBF), Color.Transparent), Offset(center.x - base * 0.12f, center.y - base * 0.18f), base * 1.28f), base * 1.28f, center)
         for (i in 0 until 48) {
@@ -4106,10 +4102,98 @@ private fun ThinkingOrb(
             val r = base * (1.08f + 0.16f * kotlin.math.sin(phase + i))
             val x = center.x + kotlin.math.cos(angle) * r * (1f + power * 0.24f)
             val y = center.y + kotlin.math.sin(angle) * r * 0.78f
-            drawCircle(warm.copy(alpha = 0.10f + power * 0.26f), 0.7f.dp.toPx(), Offset(x, y))
+            drawCircle(warm.copy(alpha = (0.10f + power * 0.26f) * (1f - converge.coerceIn(0f, 1f))), 0.7f.dp.toPx(), Offset(x + (center.x - x) * converge.coerceIn(0f, 1f), y + (center.y - y) * converge.coerceIn(0f, 1f)))
         }
     }
 }
+@Composable
+private fun PostLoginOrbWelcome(onFinished: () -> Unit) {
+    val context = LocalContext.current
+    val player = remember { MediaPlayer() }
+    var isPlaying by remember { mutableStateOf(false) }
+    var durationMs by remember { mutableIntStateOf(0) }
+    var progress by remember { mutableFloatStateOf(0f) }
+    val finishCallback by rememberUpdatedState(onFinished)
+    val motion = rememberInfiniteTransition(label = "ema-welcome-audio-motion")
+    val audioPulse by motion.animateFloat(
+        initialValue = 0.22f,
+        targetValue = 0.78f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(760, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "ema-welcome-audio-pulse"
+    )
+
+    DisposableEffect(player) {
+        var completed = false
+        fun finishOnce() {
+            if (!completed) {
+                completed = true
+                isPlaying = false
+                finishCallback()
+            }
+        }
+        try {
+            player.setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                    .build()
+            )
+            player.setOnPreparedListener { prepared ->
+                durationMs = prepared.duration.coerceAtLeast(1)
+                prepared.setVolume(1f, 1f)
+                prepared.start()
+                isPlaying = true
+            }
+            player.setOnCompletionListener {
+                progress = 1f
+                finishOnce()
+            }
+            player.setOnErrorListener { _, _, _ ->
+                finishOnce()
+                true
+            }
+            player.setDataSource(
+                context,
+                android.net.Uri.parse("https://d2ol7oe51mr4n9.cloudfront.net/user_3LJBYNPO9aE8CSFfEtbq4j6U6fY/69503153-1ce0-4db0-8928-c21578b71f23.mp3")
+            )
+            player.prepareAsync()
+        } catch (_: Exception) {
+            finishOnce()
+        }
+        onDispose {
+            runCatching { player.setOnCompletionListener(null) }
+            runCatching { player.setOnErrorListener(null) }
+            runCatching { if (player.isPlaying) player.stop() }
+            runCatching { player.release() }
+        }
+    }
+
+    LaunchedEffect(isPlaying, durationMs) {
+        while (isPlaying && durationMs > 0) {
+            progress = (player.currentPosition.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
+            delay(32)
+        }
+    }
+
+    val gathering = ((progress - 0.80f) / 0.20f).coerceIn(0f, 1f)
+    Box(
+        Modifier.fillMaxSize().background(SupraGlass.Night),
+        contentAlignment = Alignment.Center
+    ) {
+        ThinkingOrb(
+            diameter = 264.dp,
+            active = true,
+            energy = if (isPlaying) audioPulse else 0.08f,
+            audioEnergy = if (isPlaying) audioPulse else 0f,
+            converge = gathering
+        )
+    }
+}
+
+
 private fun assistantActionPreview(action: AssistantAction): String {
     val p = action.parameters
     val amount = p["amount"]?.toLongOrNull()?.let { java.text.NumberFormat.getNumberInstance(java.util.Locale("fa", "IR")).format(it) + " تومان" }
