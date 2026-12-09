@@ -229,6 +229,18 @@ class MainActivity : FragmentActivity() {
                 authSession.value = withContext(Dispatchers.IO) { auth.restoreSession() }
                 authReady.value = true
             }
+
+            LaunchedEffect(authSession.value?.userId) {
+                val session = authSession.value
+                if (session != null && session.email.isNotBlank()) {
+                    runCatching { auth.claimLoginGift(session.accessToken) }
+                        .onSuccess { result ->
+                            if (result.optBoolean("granted")) {
+                                Toast.makeText(this@MainActivity, "۵۰۰۰ کردیت هدیه به کیف پولت اضافه شد.", Toast.LENGTH_LONG).show()
+                            }
+                        }
+                }
+            }
             CompositionLocalProvider(LocalLayoutDirection provides (if (appLanguage.value == "en") LayoutDirection.Ltr else LayoutDirection.Rtl)) {
                 MaterialTheme(
                     colorScheme = darkColorScheme(

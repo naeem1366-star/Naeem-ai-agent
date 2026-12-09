@@ -51,6 +51,11 @@ class SupabaseAuthClient(context: Context) {
         context.getSharedPreferences("supabase_auth_session_fallback", Context.MODE_PRIVATE)
     }
 
+    suspend fun claimLoginGift(accessToken: String): JSONObject = withContext(Dispatchers.IO) {
+        require(accessToken.isNotBlank()) { "برای دریافت هدیه باید وارد حساب شوی." }
+        post("/rest/v1/rpc/ema_claim_login_gift", JSONObject(), accessToken)
+    }
+
     suspend fun signIn(identifier: String, password: String): SupabaseAuthResult = withContext(Dispatchers.IO) {
         val clean = identifier.trim()
         val isEmail = android.util.Patterns.EMAIL_ADDRESS.matcher(clean).matches()
