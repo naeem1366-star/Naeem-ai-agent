@@ -199,7 +199,8 @@ class MainActivity : FragmentActivity() {
         val guestMode = mutableStateOf(appPrefs.getBoolean("guest_mode", false))
         val showAuthScreen = mutableStateOf(false)
         val postLoginWelcome = mutableStateOf(false)
-        val profileCompleted = mutableStateOf(profilePrefs.getBoolean("profile_completed", false))
+        val savedProfileName = profilePrefs.getString("user_name", "").orEmpty().trim()
+        val profileCompleted = mutableStateOf(profilePrefs.getBoolean("profile_completed", false) && savedProfileName.split(Regex("\\s+")).size >= 2)
         val languageChosen = mutableStateOf(appPrefs.getBoolean("language_selected", false))
         val appLanguage = mutableStateOf(appPrefs.getString("app_language", "en") ?: "en")
         introCompleted.value = appPrefs.getBoolean("ema_intro_completed_v1", false)
@@ -459,8 +460,8 @@ private fun AppIntegrationIntro(isEnglish: Boolean = false, onEnter: () -> Unit)
             }
             Surface(onClick = { page = 0 }, modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
                 .padding(horizontal = 28.dp, vertical = 22.dp).fillMaxWidth().height(54.dp),
-                shape = RoundedCornerShape(18.dp), color = Color(0x773A5676), contentColor = Color.White,
-                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x889DBDE5))) {
+                shape = RoundedCornerShape(18.dp), color = SupraGlass.GlassStrong, contentColor = Color.White,
+                border = androidx.compose.foundation.BorderStroke(1.dp, SupraGlass.Edge)) {
                 Box(contentAlignment = Alignment.Center) { Text(appText("شروع", isEnglish), color = Color.White, fontWeight = FontWeight.SemiBold) }
             }
         } else {
