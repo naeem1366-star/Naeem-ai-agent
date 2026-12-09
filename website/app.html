@@ -176,6 +176,9 @@ body:not(.authenticated) .shell,body:not(.authenticated) .mobilebar{display:none
 @media(max-width:600px){.parity-tool{align-items:flex-start;flex-wrap:wrap}.parity-status{margin-right:44px}.parity-copy{width:calc(100% - 54px)}}
 
 
+
+/* EMA particle intelligence orb */
+.ema-particle-orb{display:block;position:relative;overflow:visible;border:0;padding:0;background:transparent!important;box-shadow:none!important;cursor:pointer;isolation:isolate;color:inherit}.ema-particle-orb:before,.ema-particle-orb:after{content:none!important}.ema-particle-orb canvas{display:block;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 0 22px #56e6ce55)}.ema-orb-hint{position:absolute;left:50%;bottom:-22px;transform:translateX(-50%);white-space:nowrap;color:#a8c9c7;font-size:10px;opacity:.8}.ema-particle-orb.is-listening canvas{filter:drop-shadow(0 0 32px #ff9a4c99)}.ema-particle-orb.is-speaking canvas{filter:drop-shadow(0 0 32px #69e8d899)}@media(max-width:700px){.ema-orb-hint{bottom:-17px;font-size:9px}}
 </style><link rel="stylesheet" href="ema-modules.css"><link rel="stylesheet" href="ema-account.css"><link rel="stylesheet" href="ema-social.css"></head>
 <body>
 <canvas id="app-code-rain" aria-hidden="true"></canvas>
@@ -211,7 +214,7 @@ body:not(.authenticated) .shell,body:not(.authenticated) .mobilebar{display:none
 <main class="main">
 <header class="top"><div><h1 id="pageTitle">فضای هوشمند تو</h1><p id="pageSub">یک نقطهٔ شروع برای تمام بخش‌های زندگی</p></div><div class="topright"><span class="pill" id="connection">● حالت محلی</span><button class="btn secondary small" id="installBtn" style="display:none" onclick="installEMA()">نصب اپ وب</button><button class="btn small" id="authBtn">ورود / ثبت‌نام</button></div></header>
 <section class="view active" id="view-home">
-<div class="heroapp"><div><span class="tag">YOUR LIFE · ONE INTELLIGENCE</span><h2>زندگی‌ات را به ایما بسپار؛<br>با کنترل کامل خودت.</h2><p>گفت‌وگو، حافظه، سلامت، امور مالی، جست‌وجو و ابزارهای خلاقانه در یک فضای یکپارچه. ایما اطلاعاتت را فقط با اجازهٔ تو به خاطر می‌سپارد.</p><div style="display:flex;gap:9px;flex-wrap:wrap"><button class="btn" onclick="go('chat')">شروع گفت‌وگو با ایما ✦</button><button class="btn secondary" onclick="go('settings')">وضعیت موتور مرکزی</button></div></div><div class="orb" aria-label="EMA AI"></div></div>
+<div class="heroapp"><div><span class="tag">YOUR LIFE · ONE INTELLIGENCE</span><h2>زندگی‌ات را به ایما بسپار؛<br>با کنترل کامل خودت.</h2><p>گفت‌وگو، حافظه، سلامت، امور مالی، جست‌وجو و ابزارهای خلاقانه در یک فضای یکپارچه. ایما اطلاعاتت را فقط با اجازهٔ تو به خاطر می‌سپارد.</p><div style="display:flex;gap:9px;flex-wrap:wrap"><button class="btn" onclick="go('chat')">شروع گفت‌وگو با ایما ✦</button><button class="btn secondary" onclick="go('settings')">وضعیت موتور مرکزی</button></div></div><button class="orb ema-particle-orb" id="emaParticleOrb" type="button" aria-label="فعال‌سازی واکنش گوی ایما به صدا" aria-pressed="false"><canvas id="emaParticleCanvas" aria-hidden="true"></canvas><span class="ema-orb-hint" id="emaOrbHint">برای واکنش به صدایت لمس کن</span></button></div>
 <div class="grid stats"><div class="card stat"><label>یادداشت‌های حافظه</label><strong id="statMemory">۰</strong><small>همگام‌شده با حساب ایما</small></div><div class="card stat"><label>تراکنش‌های مالی</label><strong id="statFinance">۰</strong><small>ثبت‌شده در دفتر مالی</small></div><div class="card stat"><label>روزهای ثبت سلامت</label><strong id="statHealth">۰</strong><small>دفتر سلامت تو</small></div><div class="card stat"><label>تصاویر آلبوم</label><strong id="statAlbum">۰</strong><small>آثار ذخیره‌شده</small></div></div>
 <div class="sectiontitle"><h3>فضاهای ایما</h3><span>همه‌چیز از همین‌جا در دسترس است</span></div>
 <div class="card" style="margin:0 0 14px;padding:14px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
@@ -257,6 +260,7 @@ function start(){if(!raf)raf=requestAnimationFrame(frame)}function stop(){if(raf
 resize();start();window.addEventListener('resize',resize,{passive:true});document.addEventListener('visibilitychange',()=>document.hidden?stop():start());
 })();
 </script>
+<script src="ema-particle-orb.js"></script>
 <script src="ema-modules.js"></script>
 <script src="ema-account.js"></script>
 <script src="ema-social.js"></script>
