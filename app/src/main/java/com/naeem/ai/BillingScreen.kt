@@ -224,7 +224,7 @@ fun BillingScreen(accessToken:String,gatewayUrl:String,isEnglish:Boolean,onClose
                     }
                 } else if(page=="deposit") {
                     Text(if(isEnglish) "CHOOSE YOUR CREDIT PACKAGE" else "بسته مناسب خودت را انتخاب کن",color=Color.White,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleMedium)
-                    Text(if(isEnglish) "Four clear packages. One wallet for all EMA services." else "چهار بسته مشخص برای استفاده از خدمات هوشمند ایما؛ اعتبار خریداری‌شده در کیف پولت ثبت می‌شود.",color=Color.LightGray,textAlign=TextAlign.End)
+                    Text(if(isEnglish) "Five clear packages. One wallet for all EMA services." else "پنج بسته مشخص برای استفاده از خدمات هوشمند ایما؛ اعتبار خریداری‌شده در کیف پولت ثبت می‌شود.",color=Color.LightGray,textAlign=TextAlign.End)
                     val packages = listOf(
                         listOf("500000","۵۰۰ هزار تومان"),
                         listOf("1000000","۱ میلیون تومان"),
@@ -307,36 +307,6 @@ fun BillingScreen(accessToken:String,gatewayUrl:String,isEnglish:Boolean,onClose
                     ) {
                         Text(if (workingOrder.isNotEmpty()) "…" else if (isEnglish) "Continue to payment" else "ثبت سفارش و ادامه پرداخت", fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 5.dp))
                     }
-                    if(data.catalog.paymentInstructions.isNotBlank()) Card(colors=CardDefaults.cardColors(containerColor=panel),shape=RoundedCornerShape(18.dp)) {
-                        Column(Modifier.fillMaxWidth().padding(16.dp),horizontalAlignment=Alignment.End,verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                            Text(if(isEnglish) "Bank transfer details" else "اطلاعات واریز",color=accent,fontWeight=FontWeight.Bold)
-                            Text(data.catalog.paymentInstructions,color=Color.White,textAlign=TextAlign.End)
-                        }
-                    }
-                    data.orders.filter { it.status=="pending" && !it.receiptSubmitted }.forEach { order ->
-                        Card(colors=CardDefaults.cardColors(containerColor=panel),shape=RoundedCornerShape(18.dp)) {
-                            Column(Modifier.fillMaxWidth().padding(15.dp),horizontalAlignment=Alignment.End,verticalArrangement=Arrangement.spacedBy(9.dp)) {
-                                Text("سفارش "+money(order.amountToman),color=Color.White,fontWeight=FontWeight.Bold)
-                                
-                                OutlinedButton(onClick={activeReceiptOrderId=order.id;receiptPicker.launch(arrayOf("image/jpeg","image/png","image/webp"))},modifier=Modifier.fillMaxWidth()) { Text(receiptFileNames[order.id]?.let { "✓ تصویر انتخاب شد: "+it } ?: if(isEnglish) "Choose receipt photo" else "انتخاب تصویر فیش واریزی") }
-                                Button(onClick={
-                                    scope.launch {
-                                        workingOrder=order.id
-                                        try {
-                                            val bytes=receiptImages[order.id] ?: throw IllegalStateException("لطفاً تصویر فیش را انتخاب کن.")
-                                            val imagePath=client.uploadReceipt(activeAccessToken,order.id,bytes,receiptMimeTypes[order.id] ?: "image/jpeg")
-                                            client.submitReceipt(activeAccessToken,order.id,imagePath)
-                                            receiptDrafts=receiptDrafts-order.id;receiptImages=receiptImages-order.id;receiptMimeTypes=receiptMimeTypes-order.id;receiptFileNames=receiptFileNames-order.id
-                                            refresh()
-                                        } catch(e:Exception) { error=e.message ?: "ارسال رسید ناموفق بود." }
-                                        finally { workingOrder="" }
-                                    }
-                                },enabled=workingOrder.isEmpty() && receiptImages.containsKey(order.id),modifier=Modifier.fillMaxWidth()) { Text(if(workingOrder==order.id) "در حال ارسال…" else if(isEnglish) "Send receipt for review" else "ارسال عکس رسید") }
-                                Text(if(isEnglish) "Your receipt is private. Review takes up to 24 hours." else "رسید شما خصوصی است و فقط مدیر ایما آن را می‌بیند. درخواست حداکثر تا ۲۴ ساعت بررسی می‌شود؛ پس از تأیید، اعتبار به حساب اضافه خواهد شد.",color=Color(0xFF9BE7C4),style=MaterialTheme.typography.bodySmall,textAlign=TextAlign.End)
-                            }
-                        }
-                    }
-                    if(!data.catalog.creditPurchaseEnabled) Text(if(isEnglish) "Deposits are temporarily unavailable." else "شارژ کیف پول موقتاً غیرفعال است؛ تنظیمات اعتبار باید توسط مدیر تکمیل شود.",color=Color(0xFFFFD18A),textAlign=TextAlign.End)
                 } else if(page=="payment") {
                     val order = data.orders.firstOrNull { it.id == paymentOrderId }
                     Text("پرداخت و ارسال رسید",color=Color.White,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleLarge)
