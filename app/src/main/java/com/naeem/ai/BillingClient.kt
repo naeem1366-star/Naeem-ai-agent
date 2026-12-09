@@ -59,6 +59,11 @@ class BillingClient(private val gatewayUrl:String) {
         return catalog.optLong("balanceCredits") > 0L
     }
 
+    suspend fun balance(token:String):Long {
+        require(token.isNotBlank()) { "برای مشاهده موجودی کیف پول وارد حساب ایما شو." }
+        return call("/v1/billing/catalog", token).optLong("balanceCredits").coerceAtLeast(0L)
+    }
+
     suspend fun load(token:String):BillingSnapshot {
         val catalogJson=call("/v1/billing/catalog",token)
         val ordersJson=call("/v1/billing/orders",token)
