@@ -1195,7 +1195,6 @@ fun NaeemApp(
     DisposableEffect(Unit) {
         onDispose {
             welcomeAudioPlayer?.runCatching { stop() }
-            welcomeAudioPlayer?.runCatching { stop() }
             welcomeAudioPlayer?.runCatching { release() }
             welcomeVisualizer?.runCatching { enabled = false; release() }
             welcomeVisualizer = null
