@@ -46,7 +46,7 @@ Existing web views detected in `website/app.html`: Home, Chat, Finance, Health, 
 | Life | Sports & Fitness | Text/voice workout logging, activity/duration/distance, confirmation/history | Missing |
 | Life | Travel & Companions | Destination/date/companions/budget, clarification, saved itinerary | Missing |
 | Life | Naeem Trail | Route planning, waypoints, GPS/browser geolocation, map/offline limitations | Missing |
-| Life | Daily Journal | Chronological events and entries, add/edit/delete, history | Missing |
+| Life | Daily Journal | Chronological events and entries, add/edit/delete, history | Implemented web entry flow with category, event timestamp, mood, cloud workspace persistence, edit and delete; end-to-end account test pending |
 | Life | Smart Memory | User-approved notes, review/edit/delete, use in future chats | Partial |
 | Life | EMA Social | Consent-based profile, interests/skills/goals, discovery/matching, incoming/outgoing connection requests and decisions | Implemented web screen + authenticated `ema-social` Edge Function; end-to-end account test still pending |
 | Life | Weekly & Monthly Wrapped | Data-backed weekly/monthly reports from finance, fitness and journal | Missing |
@@ -98,7 +98,7 @@ Existing web views detected in `website/app.html`: Home, Chat, Finance, Health, 
 - Added cloud workspace persistence through authenticated `ema_profiles.preferences.web_workspace`; if cloud sync fails, the page reports that and keeps a local browser backup rather than claiming cloud sync succeeded.
 - Added music discovery using the public iTunes Search API with preview playback and saved tracks.
 - Added browser speech recognition and speech synthesis where supported, product-image identification through the secure vision route, local video previews, geolocation capture, and browser notifications for tasks/medication while the site remains open.
-- Added account services: wallet catalog/orders/receipt submission, support ticket creation and replies, profile editing, administrator payment review (server-authorized), agent task intake, and conversation listing.
+- Added account services: wallet catalog/orders/receipt submission, support ticket creation and replies, profile editing, administrator payment review (server-authorized), agent task intake, and conversation listing.\n- Expanded Daily Journal to capture a title, category, event date/time, narrative and mood; entries use the authenticated cloud workspace with local fallback only when cloud sync fails, and support editing and deletion.
 - Added secure server routes for account profile, explicit memory items, learning events, workspace data, support tickets/messages, web search, AI provider/capability status, and explicit unavailable states for paid media routes.
 - Fixed Android/web-compatible profile field names so Android's camelCase profile payload and the website's snake_case payload are both accepted.
 - Updated the service-worker cache version and precached the module assets to prevent stale web code.
@@ -107,7 +107,7 @@ Existing web views detected in `website/app.html`: Home, Chat, Finance, Health, 
 
 - JavaScript syntax checked for both module bundles and the inline web application script.
 - Supabase Edge Function `smooth-service` deployed successfully through version 115; support/profile/workspace routes use the authenticated account identity.\n- EMA Social has a dedicated responsive web screen (`ema-social.js` / `ema-social.css`) connected to the active `ema-social` Edge Function: profile editing, separate consent controls, public discoverability gates, discovery/matches, and incoming/outgoing connection requests. The server requires all consents and public visibility before a profile can be discovered.\n- The account services use dedicated `ema-account.js` screens and the same authenticated server routes for wallet, payment receipts, support, agent intake, profile and conversation listing.
-- Latest website deployment for the module updates completed successfully: workflow run `48180217502` (commit `40a55e4e052a141cea482e7bdd36f37166fae61c`).
+- Latest website deployment for the journal update completed successfully: workflow run `48222991475` (commit `e10f2640db9583517f18afe4214a986436890038`); the workflow JavaScript validation step passed.
 - The website's account/workspace and module assets are committed to the default branch.
 
 ### Explicitly not marked complete
