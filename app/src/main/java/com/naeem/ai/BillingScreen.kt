@@ -96,6 +96,7 @@ fun BillingScreen(accessToken:String,gatewayUrl:String,isEnglish:Boolean,onClose
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf("") }
     var topupAmount by remember { mutableStateOf("1000000") }
+    var paymentOrderId by remember { mutableStateOf("") }
     var receiptDrafts by remember { mutableStateOf<Map<String,String>>(emptyMap()) }
     var workingOrder by remember { mutableStateOf("") }
     var retryKeys by remember { mutableStateOf<Map<String,String>>(emptyMap()) }
@@ -258,7 +259,7 @@ fun BillingScreen(accessToken:String,gatewayUrl:String,isEnglish:Boolean,onClose
                                     Text(item[1], color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
                                     Text(if (selected) "✓" else "○", color = if (selected) Color(0xFF9BE7C4) else Color.LightGray, style = MaterialTheme.typography.titleLarge)
                                 }
-                                val packageCredits = ((item[0].toLongOrNull() ?: 0L) * data.catalog.creditsPerToman).toLong()
+                                val packageCredits = ((item[0].toLongOrNull() ?: 0L) * 0.5).toLong()
                                 val usage = estimateGisooUsage(packageCredits)
                                 Text(
                                     (if (isEnglish) "You receive: " else "اعتبار دریافتی: ") +
@@ -315,7 +316,7 @@ fun BillingScreen(accessToken:String,gatewayUrl:String,isEnglish:Boolean,onClose
                         Card(colors=CardDefaults.cardColors(containerColor=panel),shape=RoundedCornerShape(18.dp)) {
                             Column(Modifier.fillMaxWidth().padding(15.dp),horizontalAlignment=Alignment.End,verticalArrangement=Arrangement.spacedBy(9.dp)) {
                                 Text("سفارش "+money(order.amountToman),color=Color.White,fontWeight=FontWeight.Bold)
-                                OutlinedTextField(value=receiptDrafts[order.id].orEmpty(),onValueChange={receiptDrafts=receiptDrafts+(order.id to it)},modifier=Modifier.fillMaxWidth(),singleLine=true,label={Text(if(isEnglish) "Tracking number" else "شماره پیگیری واریز")})
+                                
                                 OutlinedButton(onClick={activeReceiptOrderId=order.id;receiptPicker.launch(arrayOf("image/jpeg","image/png","image/webp"))},modifier=Modifier.fillMaxWidth()) { Text(receiptFileNames[order.id]?.let { "✓ تصویر انتخاب شد: "+it } ?: if(isEnglish) "Choose receipt photo" else "انتخاب تصویر فیش واریزی") }
                                 Button(onClick={
                                     scope.launch {
@@ -323,13 +324,13 @@ fun BillingScreen(accessToken:String,gatewayUrl:String,isEnglish:Boolean,onClose
                                         try {
                                             val bytes=receiptImages[order.id] ?: throw IllegalStateException("لطفاً تصویر فیش را انتخاب کن.")
                                             val imagePath=client.uploadReceipt(activeAccessToken,order.id,bytes,receiptMimeTypes[order.id] ?: "image/jpeg")
-                                            client.submitReceipt(activeAccessToken,order.id,receiptDrafts[order.id].orEmpty(),imagePath)
+                                            client.submitReceipt(activeAccessToken,order.id,imagePath)
                                             receiptDrafts=receiptDrafts-order.id;receiptImages=receiptImages-order.id;receiptMimeTypes=receiptMimeTypes-order.id;receiptFileNames=receiptFileNames-order.id
                                             refresh()
                                         } catch(e:Exception) { error=e.message ?: "ارسال رسید ناموفق بود." }
                                         finally { workingOrder="" }
                                     }
-                                },enabled=workingOrder.isEmpty() && receiptDrafts[order.id].orEmpty().trim().length>=3 && receiptImages.containsKey(order.id),modifier=Modifier.fillMaxWidth()) { Text(if(workingOrder==order.id) "در حال ارسال…" else if(isEnglish) "Send receipt for review" else "ارسال فیش برای بررسی") }
+                                },enabled=workingOrder.isEmpty() && receiptImages.containsKey(order.id),modifier=Modifier.fillMaxWidth()) { Text(if(workingOrder==order.id) "در حال ارسال…" else if(isEnglish) "Send receipt for review" else "ارسال عکس رسید") }
                                 Text(if(isEnglish) "Your receipt is private. Review takes up to 24 hours." else "رسید شما خصوصی است و فقط مدیر ایما آن را می‌بیند. درخواست حداکثر تا ۲۴ ساعت بررسی می‌شود؛ پس از تأیید، اعتبار به حساب اضافه خواهد شد.",color=Color(0xFF9BE7C4),style=MaterialTheme.typography.bodySmall,textAlign=TextAlign.End)
                             }
                         }
