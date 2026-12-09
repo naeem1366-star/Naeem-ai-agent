@@ -480,9 +480,11 @@ private fun AppIntegrationIntro(isEnglish: Boolean = false, onEnter: () -> Unit)
         if (page == -1) {
             Column(Modifier.align(Alignment.Center).fillMaxWidth().padding(horizontal = 24.dp).offset(y = (-8).dp),
                 horizontalAlignment = Alignment.CenterHorizontally) {
-                EmaParticleWelcome(
-                    modifier = Modifier.fillMaxWidth().height(220.dp),
-                    hint = if (isEnglish) "Tap to let EMA react to your voice and movement" else "برای واکنش ذرات به صدا و حرکت، لمس کن"
+                Image(
+                    painter = painterResource(R.drawable.ic_brain_mark),
+                    contentDescription = "EMA",
+                    modifier = Modifier.fillMaxWidth(0.82f).height(176.dp),
+                    contentScale = ContentScale.Fit
                 )
                 Spacer(Modifier.height(22.dp))
                 Text(if (isEnglish) "Live your life; EMA has your back." else "تو زندگی کن؛ ایما حواسش هست.",
