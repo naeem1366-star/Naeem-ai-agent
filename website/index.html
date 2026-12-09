@@ -407,7 +407,7 @@ h1{font-size:clamp(34px,4.9vw,62px)}
 <header><nav class="nav"><a href="#how-it-works">قابلیت‌ها</a><button onclick="showAbout()">ایما چیست؟</button></nav></header>
 <main>
 <section class="hero">
-<div class="hero-copy"><div class="web-beta-label">نسخه آزمایشی وب</div><div class="eyebrow"><span class="dot"></span> YOUR LIFE · ONE INTELLIGENCE</div><h1>تو زندگی کن؛<br><span>ایما حواسش هست.</span></h1><p class="lead">ایما فقط یک چت‌بات برای جواب‌دادن نیست؛ یک همراه هوشمند و چندابزاری است. با او حرف می‌زنی، ایده‌ها و اتفاق‌های روزمره‌ات را تعریف می‌کنی و با اجازهٔ تو، اطلاعات مهم در حافظه و بخش‌های مرتبط زندگی‌ات ثبت می‌شوند. هرچه شناخت دقیق‌تر و اطلاعاتت کامل‌تر شود، پیشنهادها و راهنمایی‌های ایما هم می‌توانند مرتبط‌تر و کاربردی‌تر شوند.</p><p class="hero-tagline">همراه هوشمند برای فکر کردن، خلق کردن و انجام دادن.</p><div class="micro">یک حساب کاربری · تجربهٔ وب و اندروید · طراحی‌شده برای همراهی روزمره</div><div class="hero-actions"><a id="android-download" class="btn btn-main" href="https://github.com/naeem1366-star/Naeem-ai-agent/releases/download/ema-android-latest/EMA-Android.apk">دانلود اپلیکیشن اندروید <span id="android-version" style="font-size:11px;opacity:.85;margin-inline-start:6px">نسخه ۸۲</span> <span>↓</span></a><a class="btn btn-ghost" href="app.html">ورود به وب‌اپ <span>↗</span></a></div></div>
+<div class="hero-copy"><div class="web-beta-label">نسخه آزمایشی وب</div><div class="eyebrow"><span class="dot"></span> YOUR LIFE · ONE INTELLIGENCE</div><h1>تو زندگی کن؛<br><span>ایما حواسش هست.</span></h1><p class="lead">ایما فقط یک چت‌بات برای جواب‌دادن نیست؛ یک همراه هوشمند و چندابزاری است. با او حرف می‌زنی، ایده‌ها و اتفاق‌های روزمره‌ات را تعریف می‌کنی و با اجازهٔ تو، اطلاعات مهم در حافظه و بخش‌های مرتبط زندگی‌ات ثبت می‌شوند. هرچه شناخت دقیق‌تر و اطلاعاتت کامل‌تر شود، پیشنهادها و راهنمایی‌های ایما هم می‌توانند مرتبط‌تر و کاربردی‌تر شوند.</p><p class="hero-tagline">همراه هوشمند برای فکر کردن، خلق کردن و انجام دادن.</p><div class="micro">یک حساب کاربری · تجربهٔ وب و اندروید · طراحی‌شده برای همراهی روزمره</div><div class="hero-actions"><a id="android-download" class="btn btn-main" href="https://github.com/naeem1366-star/Naeem-ai-agent/releases/download/ema-android-latest/EMA-Android.apk">دانلود اپلیکیشن اندروید <span id="android-version" style="font-size:11px;opacity:.85;margin-inline-start:6px;white-space:nowrap">v83</span> <span>↓</span></a><a class="btn btn-ghost" href="app.html">ورود به وب‌اپ <span>↗</span></a></div></div>
 
 </section>
 <section class="demo-section" id="how-it-works">
@@ -793,7 +793,7 @@ addEventListener('resize',resize);resize();draw();if('serviceWorker'in navigator
     const link = document.getElementById('android-download');
     const version = document.getElementById('android-version');
     if (link && info.downloadUrl) link.href = info.downloadUrl;
-    if (version && info.version) version.textContent = 'نسخه ' + info.version;
+    if (version && info.version) version.textContent = 'v' + String(info.version).replace(/^v/i, '');
   } catch (error) {
     console.warn('EMA download version is temporarily unavailable.', error);
   }
