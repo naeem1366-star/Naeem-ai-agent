@@ -1318,7 +1318,7 @@ Deno.serve(async (request: Request) => {
       if (!requestedSttModel.startsWith("gisoo:") && !requestedSttModel.startsWith("groq:")) {
         requestedSttModel = "groq:whisper-large-v3";
       }
-      if (!requestedSttModel.startsWith("gisoo:")) {
+      if (!requestedSttModel.startsWith("gisoo:") && !requestedSttModel.startsWith("groq:")) {
         return reply({ error: { code: "EMA_STT_MODEL_UNAVAILABLE", message: "در حال حاضر مدل تشخیص گفتار فعالی در حساب EMA پیدا نشد. کمی بعد دوباره تلاش کن." } }, 503);
       }
       if (requestedSttModel.startsWith("gisoo:")) {
