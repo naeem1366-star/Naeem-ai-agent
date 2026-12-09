@@ -768,6 +768,10 @@ fun NaeemApp(
         mutableStateOf(context.getSharedPreferences("naeem_app_state", Context.MODE_PRIVATE)
             .getBoolean("welcome_audio_enabled", true))
     }
+    var responseVoiceMode by remember {
+        mutableStateOf(context.getSharedPreferences("ema_voice_preferences", Context.MODE_PRIVATE)
+            .getString("response_voice_mode", "paid") ?: "paid")
+    }
     var baseUrl by remember { mutableStateOf(store.baseUrl()) }
     var model by remember { mutableStateOf(store.model()) }
     var apiKey by remember { mutableStateOf(store.apiKeyFor(store.baseUrl()).ifBlank { store.apiKey() }) }
@@ -1252,6 +1256,10 @@ fun NaeemApp(
         costConfirmed: Boolean = false,
         localOnly: Boolean = false
     ) {
+        if (responseVoiceMode == "free" && !localOnly) {
+            playAnswer(text, continueListening, costConfirmed = true, localOnly = true)
+            return
+        }
         if (!costConfirmed) {
             pendingSpeechText = text
             pendingSpeechContinueListening = continueListening
@@ -1677,7 +1685,7 @@ fun NaeemApp(
             }
             return
         }
-        if (!shouldGenerateImage && !imageConfirmed && !paidFeatureConfirmed && (!pendingPaidFeature.isNullOrBlank() || selectedChatProvider == "gisoo")) {
+        if (!shouldGenerateImage && !imageConfirmed && !paidFeatureConfirmed && !pendingPaidFeature.isNullOrBlank()) {
             val feature = pendingPaidFeature.orEmpty()
             busy = true
             error = ""
@@ -3769,6 +3777,33 @@ fun NaeemApp(
                                 appLanguage = "en"
                                 context.getSharedPreferences("naeem_app_state", Context.MODE_PRIVATE).edit().putString("app_language", "en").putBoolean("language_selected", true).apply()
                             }, label = { Text("English") })
+                        }
+                        Divider(color = Color(0xFF3A3D45), modifier = Modifier.padding(vertical = 5.dp))
+                        Text(if (isEnglish) "Response voice" else "صدای پاسخ‌گو", color = Gold, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            if (isEnglish) "Choose how EMA reads answers aloud. The smooth EMA voice is paid and selected by default; your phone's built-in voice is free."
+                            else "انتخاب کن ایما پاسخ‌ها را با چه صدایی بخواند. صدای روان ایما به‌صورت پیش‌فرض انتخاب شده و پولی است؛ صدای داخلی گوشی رایگان است.",
+                            color = Muted, style = MaterialTheme.typography.bodySmall
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            FilterChip(
+                                selected = responseVoiceMode == "paid",
+                                onClick = {
+                                    responseVoiceMode = "paid"
+                                    context.getSharedPreferences("ema_voice_preferences", Context.MODE_PRIVATE)
+                                        .edit().putString("response_voice_mode", "paid").apply()
+                                },
+                                label = { Text(if (isEnglish) "EMA smooth voice · Paid" else "صدای روان ایما · پولی") }
+                            )
+                            FilterChip(
+                                selected = responseVoiceMode == "free",
+                                onClick = {
+                                    responseVoiceMode = "free"
+                                    context.getSharedPreferences("ema_voice_preferences", Context.MODE_PRIVATE)
+                                        .edit().putString("response_voice_mode", "free").apply()
+                                },
+                                label = { Text(if (isEnglish) "Phone voice · Free" else "صدای گوشی · رایگان") }
+                            )
                         }
                         Divider(color = Color(0xFF3A3D45), modifier = Modifier.padding(vertical = 5.dp))
                         Text(if (isEnglish) "EMA account" else "حساب کاربری ایما", color = Gold, fontWeight = FontWeight.SemiBold)
