@@ -588,7 +588,7 @@ private fun IntroFeatureCard(icon: androidx.compose.ui.graphics.vector.ImageVect
             Spacer(Modifier.height(5.dp))
             Text(title, color = Color.White, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelLarge,
                 textAlign = TextAlign.Center, maxLines = 1)
-            Text(subtitle, color = Color(0xFFB9C5D5), style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center, maxLines = 1)
+            Text(subtitle, color = SupraGlass.Muted, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center, maxLines = 1)
         }
     }
 }
