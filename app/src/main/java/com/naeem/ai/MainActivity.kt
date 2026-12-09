@@ -584,7 +584,7 @@ private fun IntroFeatureCard(icon: androidx.compose.ui.graphics.vector.ImageVect
     Surface(modifier = modifier.height(104.dp), color = Color(0x66304760), shape = RoundedCornerShape(17.dp),
         border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x446F9FC4))) {
         Column(Modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(icon, contentDescription = null, tint = Color(0xFF9BE0C1), modifier = Modifier.size(25.dp))
+            Icon(icon, contentDescription = null, tint = SupraGlass.Ice, modifier = Modifier.size(25.dp))
             Spacer(Modifier.height(5.dp))
             Text(title, color = Color.White, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelLarge,
                 textAlign = TextAlign.Center, maxLines = 1)
