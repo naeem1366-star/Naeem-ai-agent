@@ -1312,24 +1312,13 @@ Deno.serve(async (request: Request) => {
         return reply({ error: { code: "INVALID_AUDIO_FILE", message: "فایل صوتی خالی یا بیش از حد بزرگ است." } }, 400);
       }
       let requestedSttModel = String(form.get("model") || "").trim();
-      // If the app has not persisted a speech model yet, choose the first live,
-      // priced transcription model from the authenticated catalog. This prevents
-      // the microphone from failing with a misleading 403 on a fresh install.
+      // Default speech recognition to Groq Whisper: it uses the free EMA/Groq
+      // route and must never silently select a paid Gisoo model or require wallet credits.
+      // Gisoo transcription remains available only when the user explicitly selects it.
       if (!requestedSttModel.startsWith("gisoo:") && !requestedSttModel.startsWith("groq:")) {
-        try {
-          const catalog = await fetchGisooCatalog("audio_stt");
-          const fallback = (catalog.data || []).find((entry: any) => {
-            const price = entry?.pricing || {};
-            return Number(price.per_minute || price.per_minute_usd || price.usd_per_minute || 0) > 0 ||
-              Number(price.per_second || 0) > 0 ||
-              Number(price.input_per_million || price.output_per_million || 0) > 0;
-          });
-          if (fallback?.id) requestedSttModel = "gisoo:" + String(fallback.id);
-        } catch (catalogError) {
-          console.warn("EMA speech model auto-selection failed", catalogError instanceof Error ? catalogError.message : "unknown");
-        }
+        requestedSttModel = "groq:whisper-large-v3";
       }
-      if (!requestedSttModel.startsWith("gisoo:")) {
+      if (!requestedSttModel.startsWith("gisoo:") && !requestedSttModel.startsWith("groq:")) {
         return reply({ error: { code: "EMA_STT_MODEL_UNAVAILABLE", message: "در حال حاضر مدل تشخیص گفتار فعالی در حساب EMA پیدا نشد. کمی بعد دوباره تلاش کن." } }, 503);
       }
       if (requestedSttModel.startsWith("gisoo:")) {
@@ -1719,6 +1708,20 @@ Deno.serve(async (request: Request) => {
         }
 
         const audio = await speechResponse.arrayBuffer();
+        const audioType = (speechResponse.headers.get("content-type") || "").toLowerCase();
+        const audioBytes = new Uint8Array(audio);
+        const isMp3 = audioBytes.length >= 3 &&
+          ((audioBytes[0] === 0x49 && audioBytes[1] === 0x44 && audioBytes[2] === 0x33) ||
+           (audioBytes[0] === 0xff && (audioBytes[1] & 0xe0) === 0xe0));
+        const isWav = audioBytes.length >= 12 && String.fromCharCode(...audioBytes.slice(0, 4)) === "RIFF";
+        const isOgg = audioBytes.length >= 4 && String.fromCharCode(...audioBytes.slice(0, 4)) === "OggS";
+        if (!audio.byteLength || !(audioType.startsWith("audio/") || isMp3 || isWav || isOgg) || !(isMp3 || isWav || isOgg)) {
+          if (gisooBilling?.reservationId) await serviceFetch("rpc/ema_release_credits", {
+            method: "POST", body: JSON.stringify({ p_reservation_id: gisooBilling.reservationId, p_reason: "gisoo_tts_invalid_audio" }),
+          }).catch(() => null);
+          console.error("EMA Gisoo TTS returned non-audio payload", { content_type: audioType, bytes: audio.byteLength });
+          return reply({ error: { code: "GISOO_TTS_INVALID_AUDIO", message: "گیسو به‌جای فایل صوتی، پاسخ نامعتبر برگرداند." } }, 502);
+        }
         if (!audio.byteLength) {
           if (gisooBilling?.reservationId) await serviceFetch("rpc/ema_release_credits", {
             method: "POST", body: JSON.stringify({ p_reservation_id: gisooBilling.reservationId, p_reason: "gisoo_tts_empty_response" }),
@@ -3394,19 +3397,15 @@ Deno.serve(async (request: Request) => {
       const receiptMatch = route.match(/^\/v1\/billing\/orders\/([0-9a-f-]{36})\/receipt$/i);
       if (request.method === "POST" && receiptMatch) {
         const body = await jsonBody(request);
-        const reference = String(body?.receiptReference || "").trim();
         const receiptImagePath = String(body?.receiptImagePath || "").trim();
         const imagePathPattern = new RegExp("^" + receiptMatch[1] + "\\/receipt-[0-9a-f-]{36}\\.(jpg|png|webp)$", "i");
-        if (reference.length < 3 || reference.length > 160) {
-          return reply({ error: { code: "INVALID_RECEIPT_REFERENCE", message: "شماره پیگیری معتبر نیست." } }, 400);
-        }
         if (!imagePathPattern.test(receiptImagePath)) {
           return reply({ error: { code: "RECEIPT_IMAGE_REQUIRED", message: "تصویر رسید معتبر ارسال نشده است." } }, 400);
         }
         const rows = await serviceFetch(
           `ema_payment_orders?id=eq.${receiptMatch[1]}&user_id=eq.${userId}&status=eq.pending&select=id,status,receipt_image_path`,
           { method: "PATCH", headers: { Prefer: "return=representation" },
-            body: JSON.stringify({ status: "receipt_submitted", payment_reference: reference, receipt_note: reference, receipt_image_path: receiptImagePath, receipt_submitted_at: new Date().toISOString(), updated_at: new Date().toISOString() }) },
+            body: JSON.stringify({ status: "receipt_submitted", payment_reference: null, receipt_note: "رسید تصویری ارسال شد", receipt_image_path: receiptImagePath, receipt_submitted_at: new Date().toISOString(), updated_at: new Date().toISOString() }) },
         );
         if (!rows?.length) return reply({ error: { code: "ORDER_NOT_RECEIVABLE", message: "سفارش پیدا نشد یا قبلاً رسید آن ثبت شده است." } }, 409);
         return reply({ ok: true, order: rows[0] });
@@ -3711,22 +3710,24 @@ Deno.serve(async (request: Request) => {
     );
     if (!candidates.length) return reply({ error: { code: "FREE_CHAT_NOT_CONFIGURED", message: "کلیدهای سرویس گفت‌وگو روی سرور تنظیم نشده‌اند." } }, 503);
 
-    // Free text chat is limited to five successful-attempt slots per UTC day.
-    // Paid model routes are handled above and do not consume this free allowance.
+    // EMA's ordinary chat stays on free-only provider routes. Allow a practical
+    // daily allowance; upstream provider free-tier limits still apply independently.
+    // Paid providers are never selected by this automatic route.
     let freeChatQuotaReserved = false;
     if (!containsImage) {
+      const freeDailyLimit = 50;
       const quota = await serviceFetch("rpc/ema_consume_free_chat_quota", {
         method: "POST",
-        body: JSON.stringify({ p_user_id: userId, p_daily_limit: 5 }),
+        body: JSON.stringify({ p_user_id: userId, p_daily_limit: freeDailyLimit }),
       });
       if (quota !== true) {
         return reply({
           error: {
             code: "FREE_CHAT_DAILY_LIMIT",
-            message: "سهمیه رایگان امروزت تمام شده است. برای ادامه گفت‌وگو، کیف پولت را شارژ کن و از مدل‌های پیشرفته استفاده کن.",
-            daily_limit: 5,
+            message: "سهمیه ۵۰ گفت‌وگوی رایگان امروزت به پایان رسیده؛ فردا دوباره به‌صورت رایگان ادامه بده. هیچ هزینه‌ای از کیف پولت کسر نشده است.",
+            daily_limit: freeDailyLimit,
           },
-        }, 402);
+        }, 429);
       }
       freeChatQuotaReserved = true;
     }

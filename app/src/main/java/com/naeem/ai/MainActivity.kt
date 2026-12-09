@@ -221,9 +221,9 @@ class MainActivity : FragmentActivity() {
         val profileCompleted = mutableStateOf(profilePrefs.getBoolean("profile_completed", false))
         val firstRunTourVisible = mutableStateOf(false)
         val firstRunTourKey = mutableStateOf("")
-        val languageChosen = mutableStateOf(false)
-        val appLanguage = mutableStateOf(if (languageChosen.value) appPrefs.getString("app_language", "en") ?: "en" else "en")
-        introCompleted.value = false
+        val languageChosen = mutableStateOf(appPrefs.getBoolean("language_selected", false))
+        val appLanguage = mutableStateOf(appPrefs.getString("app_language", "en") ?: "en")
+        introCompleted.value = appPrefs.getBoolean("integration_intro_completed_v1", false)
 
         setContent {
             val authScope = rememberCoroutineScope()
@@ -265,6 +265,14 @@ class MainActivity : FragmentActivity() {
                             appPrefs.edit().putString("app_language", language).putBoolean("language_selected", true).apply()
                             languageChosen.value = true
                         }
+                    } else if (!introCompleted.value) {
+                        AppIntegrationIntro(
+                            isEnglish = appLanguage.value == "en",
+                            onEnter = {
+                                appPrefs.edit().putBoolean("integration_intro_completed_v1", true).apply()
+                                introCompleted.value = true
+                            }
+                        )
                     } else if (!authReady.value) {
                         Box(Modifier.fillMaxSize().background(Color.Transparent), contentAlignment = Alignment.Center) {
                             CircularProgressIndicator(color = SupraGlass.Ice)
@@ -472,9 +480,11 @@ private fun AppIntegrationIntro(isEnglish: Boolean = false, onEnter: () -> Unit)
         if (page == -1) {
             Column(Modifier.align(Alignment.Center).fillMaxWidth().padding(horizontal = 24.dp).offset(y = (-8).dp),
                 horizontalAlignment = Alignment.CenterHorizontally) {
-                EmaParticleWelcome(
-                    modifier = Modifier.fillMaxWidth().height(220.dp),
-                    hint = if (isEnglish) "Tap to let EMA react to your voice and movement" else "برای واکنش ذرات به صدا و حرکت، لمس کن"
+                Image(
+                    painter = painterResource(R.drawable.ic_brain_mark),
+                    contentDescription = "EMA",
+                    modifier = Modifier.fillMaxWidth(0.82f).height(176.dp),
+                    contentScale = ContentScale.Fit
                 )
                 Spacer(Modifier.height(22.dp))
                 Text(if (isEnglish) "Live your life; EMA has your back." else "تو زندگی کن؛ ایما حواسش هست.",
@@ -1476,13 +1486,11 @@ fun NaeemApp(
     val beginListening = remember {
         {
             if (store.modelFor("audio_stt").isBlank()) {
-                // Guide the user to choose a speech-to-text model without showing a blocking error.
-                // The selected model will start microphone capture automatically.
-                gisooInitialCategory = "audio_stt"
-                error = ""
-                providerTestStatus = "برای استفاده از میکروفون، یک مدل گفتار به متن انتخاب کن."
-                showGisooStudio = true
-            } else if (context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                // Use the free Groq Whisper route by default. Never force users into
+                // the paid Gisoo model catalogue just to dictate a normal chat message.
+                store.saveModelFor("audio_stt", "groq:whisper-large-v3")
+            }
+            if (context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
                 microphonePermissionLauncher.launch(android.Manifest.permission.RECORD_AUDIO)
             } else {
                 try {
@@ -1555,25 +1563,8 @@ fun NaeemApp(
         stopVoiceCapture = endListening
     }
 
-    LaunchedEffect(activeConversationId, conversationReload) {
-        // Show the full welcome message in the chat once, even when the existing conversation has history.
-        if (!profilePrefs.getBoolean("ema_welcome_message_shown_v1", false)) {
-            val welcomeMessage = if (isEnglish) {
-                "Welcome to EMA! Tell me about your interests so I can get to know you better."
-            } else {
-                "به ایما خوش اومدی. همین الان در مورد علایقت به من بگو تا بهتر بشناسمت."
-            }
-            messages.add(0, ChatMessage(welcomeMessage, false))
-            conversationStore.save(activeConversationId, messages)
-            profilePrefs.edit().putBoolean("ema_welcome_message_shown_v1", true).apply()
-        }
-        if (welcomeAudioEnabled) {
-            delay(260)
-            playOrbArrivalSound()
-            delay(590)
-            if (!busy && !speechPlaying) playLocalWelcomeGreeting()
-        }
-    }
+    // The first-run greeting is spoken by EmaFirstRunExperience after the
+    // particle sequence. Never insert a synthetic welcome message into chat history.
 
     fun sendMessage(speakAnswer: Boolean = false, questionOverride: String? = null, imageConfirmed: Boolean = false, paidFeatureConfirmed: Boolean = false) {
         val question = (questionOverride ?: prompt).trim()
