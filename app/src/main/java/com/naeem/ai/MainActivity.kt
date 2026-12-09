@@ -2244,7 +2244,7 @@ fun NaeemApp(
                                 text = {
                                     Text(
                                         if (isEnglish) "${NumberFormat.getNumberInstance(Locale.US).format(loginGiftCredits)} free credits have been added to your EMA wallet."
-                                        else "${NumberFormat.getNumberInstance(Locale.US).format(loginGiftCredits)} کردیت هدیه رایگان به کیف پول ایما اضافه شد.",
+                                        else "${NumberFormat.getNumberInstance(Locale.US).format(loginGiftCredits)} کردیت هدیه گرفتید! به کیف پول ایما اضافه شد.",
                                         color = Color.White,
                                         style = MaterialTheme.typography.bodyLarge
                                     )
