@@ -1549,6 +1549,7 @@ Deno.serve(async (request: Request) => {
       // Dedicated Gisoo credentials only. Never borrow or forward a NetArz key.
       const gisooTtsKey = Deno.env.get("GISOO_LIVE_API_KEY") || Deno.env.get("GISOO_API_KEY") || "";
       const requestedTtsModel = String(body?.model || "").trim();
+      const requestedGender = String(body?.gender || "male").trim().toLowerCase() === "female" ? "female" : "male";
       if (!gisooTtsKey || !gisooBaseAllowed) {
         return reply({ error: { code: "GISOO_TTS_NOT_CONFIGURED", message: "کلید اختصاصی گیسو روی سرور EMA تنظیم نشده است." } }, 503);
       }
@@ -1564,7 +1565,7 @@ Deno.serve(async (request: Request) => {
           fetch(gisooBase + "/models?type=audio_tts", {
             method: "GET", headers: gisooHeaders, signal: AbortSignal.timeout(20000),
           }),
-          fetch(gisooBase + "/audio/voices?language=fa&gender=male", {
+          fetch(gisooBase + "/audio/voices?language=fa&gender=" + requestedGender, {
             method: "GET", headers: gisooHeaders, signal: AbortSignal.timeout(20000),
           }),
         ]);
@@ -1620,7 +1621,9 @@ Deno.serve(async (request: Request) => {
 
         const voiceData: any[] = Array.isArray(voiceCatalog?.data) ? voiceCatalog.data : [];
         const malePersianNames = ["arash", "arash-clear", "mr-o", "arman", "mahdi", "mammo", "danesh"];
-        const requestedVoice = String(body?.voice || Deno.env.get("GISOO_TTS_VOICE") || Deno.env.get("NETARZ_TTS_VOICE") || "").trim();
+        const femalePersianNames: string[] = [];
+        const requestedVoice = String(body?.voice || "").trim() ||
+          (requestedGender === "male" ? String(Deno.env.get("GISOO_TTS_VOICE") || Deno.env.get("NETARZ_TTS_VOICE") || "").trim() : "");
         let speechResponse: Response | null = null;
         let speechModel = "";
         let speechVoice = "";
@@ -1636,19 +1639,24 @@ Deno.serve(async (request: Request) => {
           const geminiFemaleVoices = ["Aoede", "Autonoe", "Callirrhoe", "Kore", "Leda", "Pulcherrima", "Zephyr"];
           const voicesFromData = voiceData
             .filter((voice: any) => (!voice?.language || String(voice.language).toLowerCase().startsWith("fa")) &&
-              (!voice?.gender || String(voice.gender).toLowerCase() === "male"))
+              (!voice?.gender || String(voice.gender).toLowerCase() === requestedGender))
             .flatMap((voice: any) => [voice.voice_id, voice.name].filter((v: any) => typeof v === "string"));
+          const genderPresetVoices = isGeminiTts
+            ? (requestedGender === "female" ? geminiFemaleVoices : geminiMaleVoices)
+            : (requestedGender === "female" ? femalePersianNames : malePersianNames);
           const candidateVoices = [
             requestedVoice,
-            ...(isGeminiTts ? [...geminiFemaleVoices, ...geminiMaleVoices] : malePersianNames),
+            ...genderPresetVoices,
             ...voicesFromData,
             ...allowedVoices,
           ].filter((voice, index, all) => !!voice && all.indexOf(voice) === index);
           const voice = isGeminiTts
-            ? (requestedVoice || "Charon")
+            ? (requestedVoice || (requestedGender === "female" ? "Aoede" : "Charon"))
             : allowedVoices.length
-              ? (candidateVoices.find((candidate) => allowedVoices.includes(candidate)) || String(modelVoiceConfig.default_voice || allowedVoices[0]))
-              : (candidateVoices[0] || "arash");
+              ? (candidateVoices.find((candidate) => allowedVoices.includes(candidate)) ||
+                (requestedGender === "male" ? String(modelVoiceConfig.default_voice || allowedVoices[0]) : ""))
+              : (candidateVoices[0] || (requestedGender === "male" ? "arash" : ""));
+          if (!voice) continue;
 
           const payload: Record<string, unknown> = {
             model, input, voice, language_code: "fa", response_format: "mp3", speed: 1,
@@ -1677,9 +1685,12 @@ Deno.serve(async (request: Request) => {
             });
             // A model allowlist rejection may be retried against another catalog TTS model.
             if (response.status === 403 && errorCode === "model_not_allowed") continue;
-            // A voice rejection may be retried with another Persian male voice.
+            // Retry only with voices matching the user's selected gender.
             if (response.status === 400 && ["voice_not_found", "voice_not_available"].includes(errorCode)) {
-              const alternatives = [...malePersianNames, ...allowedVoices].filter((v, i, all) => v && v !== voice && all.indexOf(v) === i);
+              const retryVoices = isGeminiTts
+                ? (requestedGender === "female" ? geminiFemaleVoices : geminiMaleVoices)
+                : (requestedGender === "female" ? [...femalePersianNames, ...voicesFromData] : [...malePersianNames, ...voicesFromData, ...allowedVoices]);
+              const alternatives = retryVoices.filter((v, i, all) => v && v !== voice && all.indexOf(v) === i);
               let voiceSucceeded = false;
               for (const alternative of alternatives) {
                 const retry = await fetch(gisooBase + "/audio/speech", {
@@ -3583,6 +3594,8 @@ Deno.serve(async (request: Request) => {
     const containsImage = JSON.stringify(body.messages).includes("data:image/");
     const requestedProvider = String(body?.provider || "auto").trim().toLowerCase();
     const validProviderChoices = new Set(["auto", "experiential_luna", "experiential_deepseek", "groq", "gemini", "zai", "netarz", "gapgpt", "gisoo"]);
+    // Super-admin status is verified server-side and bypasses the public free-chat cap.
+    const superAdminChatAccess = await isSuperAdmin();
     if (requestedProvider === "gisoo") {
       const requestedModel = String(body?.model || "").trim();
       if (!requestedModel || !/^[a-zA-Z0-9._:/-]{1,180}$/.test(requestedModel)) {
@@ -3608,7 +3621,7 @@ Deno.serve(async (request: Request) => {
         if (!Array.isArray(profileRows) || profileRows.length === 0 || profileRows[0].status !== "active") {
           return reply({ error: { code: "ACCOUNT_NOT_ACTIVE", message: "حساب کاربری برای استفاده از مدل پولی فعال نیست." } }, 403);
         }
-        const superAdmin = await isSuperAdmin();
+        const superAdmin = superAdminChatAccess;
         const [walletRows, billingRows] = await Promise.all([
           serviceFetch("ema_credit_wallets?select=balance_credits&user_id=eq." + userId + "&limit=1"),
           serviceFetch("ema_billing_settings?select=ai_billing_enabled,usd_to_toman,markup_bps,credits_per_toman&singleton=eq.true&limit=1"),
@@ -3701,11 +3714,10 @@ Deno.serve(async (request: Request) => {
     }
     // Direct paid providers stay blocked until their own EMA wallet tariff and reservation path is implemented.
 
-    const superAdminChatAccess = await isSuperAdmin();
     const paidProviderNames: Record<string, string> = {
       gemini: "Gemini", zai: "Z.ai", netarz: "NetArz", gapgpt: "GapGPT",
     };
-    if (paidProviderNames[requestedProvider]) {
+    if (paidProviderNames[requestedProvider] && !superAdminChatAccess) {
       return reply({ error: {
         code: "PROVIDER_REQUIRES_PAID_BILLING",
         message: "تعرفه و کسر اعتبار این موتور هنوز در کیف پول ایما تعریف نشده است؛ برای جلوگیری از استفاده بدون محاسبه هزینه، فعلاً اجرا نمی‌شود. از پلن رایگان ایما یا ابزار پولی دارای تعرفه استفاده کن."
@@ -3727,7 +3739,7 @@ Deno.serve(async (request: Request) => {
     // Free text chat is limited to five successful-attempt slots per UTC day.
     // Paid model routes are handled above and do not consume this free allowance.
     let freeChatQuotaReserved = false;
-    if (!containsImage) {
+    if (!containsImage && !superAdminChatAccess) {
       const quota = await serviceFetch("rpc/ema_consume_free_chat_quota", {
         method: "POST",
         body: JSON.stringify({ p_user_id: userId, p_daily_limit: 5 }),
