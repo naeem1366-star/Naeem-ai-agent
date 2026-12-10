@@ -156,3 +156,8 @@ Existing web views detected in `website/app.html`: Home, Chat, Finance, Health, 
 - The health formulas are estimates and are not medical diagnoses; walking calories are estimates based on distance and profile weight.
 - Account-based persistence, conversation management permissions, and behavior on a real mobile browser still require end-to-end testing with a signed-in account.
 - Remaining Android parity work includes media generation/editing integrations, full live two-way voice, browser background reminders, GPS/offline trail maps, verified news/market feeds, Desktop Bridge, and other remaining modules listed above.
+### Voice parity expansion — 2026-12-10
+
+- The dedicated Text-to-Speech tool and Live Conversation tool now use the same authenticated Persian speech endpoint as chat playback. Browser default speech synthesis has been removed from these web response paths, avoiding English voice fallback for Persian responses.
+- Live Conversation continues to use browser speech recognition for microphone input (where supported), sends recognized Persian text through the secure chat gateway, plays the generated Persian audio, then resumes listening. It is not a native full-duplex WebRTC call; browser permission, foreground-tab and audio autoplay policies still apply.
+- Live voice requests now inherit the selected chat model where the secure gateway allowlist permits it.
