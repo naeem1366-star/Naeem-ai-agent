@@ -1,4 +1,4 @@
-const CACHE = "ema-web-v32";
+const CACHE = "ema-web-v33";
 const ASSETS = [
   "./",
   "./index.html",
@@ -40,6 +40,9 @@ self.addEventListener("fetch", event => {
 
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+
+  // Stream the cinematic intro video directly; do not cache its 19 MB media response.
+  if (url.pathname.endsWith("/preview60fps.mp4")) return;
 
   // Page navigations (especially /app.html) must try the real URL first.
   // Never replace a failed app-page request with index.html.
