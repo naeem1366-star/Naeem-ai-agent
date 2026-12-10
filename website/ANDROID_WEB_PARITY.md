@@ -124,3 +124,19 @@ Existing web views detected in `website/app.html`: Home, Chat, Finance, Health, 
 2. Port the detailed media workflows once secure model catalog, price estimation, wallet reservation and provider execution are configured.
 3. Add real integrations for social discovery, Desktop Bridge, market/news feeds, maps and offline/background capabilities.
 4. Run end-to-end account-based tests for every module, including a second browser/device, session expiry, permissions, failed network, and data recovery.
+
+### Web parity update — 2026-12-10
+
+- Replaced the mobile bottom navigation with a right-side slide-out tool drawer. Its category list is generated from the same web parity registry used by the full tool hub, so the category names and tool counts stay aligned.
+- Added a persistent response-model selector in EMA Settings. It is populated from the authenticated /v1/ai/providers inventory and only submits models enabled by the secure gateway. The gateway now supports a server-side allowlist via CHAT_FREE_MODELS; the default CHAT_FREE_MODEL remains available automatically. At deployment time, only the currently configured default free model is advertised, so additional choices require explicit server configuration.
+- Replaced browser-default speech synthesis for assistant replies with authenticated playback through /v1/audio/speech, passing Persian-only speech instructions. Browser voices are no longer allowed to silently read Persian answers with an English voice.
+- Updated the service-worker cache to v13 so installed web apps can fetch the new interface and scripts.
+- Deployed smooth-service Edge Function version 119. Existing Android requests without a model field continue to use the configured default model.
+- Website validation and GitHub Pages deployment succeeded on workflow run 48465871712 (commit 0f7cf7e40c2a67a88a674e57ab91a132ca7da3d2).
+
+### Remaining verification for this update
+
+- Test the drawer on a real phone at narrow viewport widths, including opening a category and navigating back to chat.
+- Test Persian audio generation and playback with an authenticated account and confirm the provider returns audible Farsi rather than a silent/invalid audio file.
+- Confirm the response model shown in Settings matches the model actually used in the gateway; add other model IDs only after configuring and verifying them server-side.
+- The broader Android-to-web migration remains in progress. This UI/gateway update does not mark the remaining tool modules as complete; each still requires its own end-to-end feature and persistence checks.
