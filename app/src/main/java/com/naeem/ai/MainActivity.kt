@@ -1655,7 +1655,7 @@ fun NaeemApp(
             while (listening) {
                 val amplitude = groqVoiceRecorder.currentAmplitude()
                 val normalized = if (amplitude < 180) 0f else
-                    ((amplitude / 32767f).coerceIn(0f, 1f).pow(0.42f) * 1.35f).coerceIn(0f, 1f)
+                    (kotlin.math.sqrt((amplitude / 32767f).coerceIn(0f, 1f)) * 1.45f).coerceIn(0f, 1f)
                 val previous = welcomeAudioLevel
                 val response = if (normalized > previous) 0.78f else 0.20f
                 welcomeAudioLevel = previous + (normalized - previous) * response
