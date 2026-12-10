@@ -1,3 +1,5 @@
+import GisooWebSocket from "npm:ws@8.18.0";
+
 // EMA secure gateway: chat + card-to-card billing.
 // Provider keys and the Supabase service-role key stay in Edge Function secrets.
 const corsHeaders = {
@@ -50,6 +52,12 @@ Deno.serve(async (request: Request) => {
   }
   const userId = identity.id as string;
 
+    const gisooBase = (Deno.env.get("GISOO_BASE_URL") || "https://gisoo.pro/api/v1").replace(/\/+$/, "");
+    const gisooKey = Deno.env.get("GISOO_LIVE_API_KEY") || Deno.env.get("GISOO_API_KEY") || "";
+    const gisooBaseUrl = (() => { try { return new URL(gisooBase); } catch { return null; } })();
+    const gisooBaseAllowed = !!gisooBaseUrl && gisooBaseUrl.protocol === "https:" &&
+      ["gisoo.pro", "ir.gisoo.pro"].includes(gisooBaseUrl.hostname.toLowerCase());
+
   const serviceFetch = async (path: string, init: RequestInit = {}) => {
     const response = await fetch(`${supabaseUrl}/rest/v1/${path}`, {
       ...init,
@@ -73,55 +81,1464 @@ Deno.serve(async (request: Request) => {
     return data;
   };
 
+  // Issue a short-lived signed upload URL. The media bytes go directly from the
+  // Android client to Storage, avoiding large request bodies through this Edge Function.
+  if (route === "/v1/media/reference-upload" && request.method === "POST") {
+    try {
+      const body = await jsonBody(request);
+      const contentType = String(body?.content_type || "").toLowerCase();
+      const fileName = String(body?.file_name || "reference-media").split(/[\\\\/]/).pop() || "reference-media";
+      const fileSize = Number(body?.file_size || 0);
+      const allowedTypes = new Set([
+        "video/mp4", "video/quicktime",
+        "audio/mpeg", "audio/mp3", "audio/wav", "audio/x-wav",
+        "image/jpeg", "image/png", "image/webp",
+      ]);
+      if (!allowedTypes.has(contentType)) {
+        return reply({ error: { code: "REFERENCE_MEDIA_TYPE_INVALID", message: "فرمت فایل مرجع پشتیبانی نمی‌شود." } }, 415);
+      }
+      const maxBytes = contentType.startsWith("video/") ? 50 * 1024 * 1024
+        : contentType.startsWith("audio/") ? 15 * 1024 * 1024 : 16 * 1024 * 1024;
+      if (!Number.isSafeInteger(fileSize) || fileSize < 1 || fileSize > maxBytes) {
+        return reply({ error: { code: "REFERENCE_MEDIA_SIZE_INVALID", message: "حجم فایل مرجع از سقف مجاز بیشتر است." } }, 413);
+      }
+      const safeName = fileName.replace(/[^A-Za-z0-9._-]/g, "_").slice(0, 90) || "reference-media";
+      const objectPath = userId + "/" + crypto.randomUUID() + "-" + safeName;
+      const signedUpload = await fetch(supabaseUrl + "/storage/v1/object/upload/sign/ema-media-references/" + objectPath, {
+        method: "POST",
+        headers: {
+          apikey: serviceKey,
+          Authorization: "Bearer " + serviceKey,
+          "Content-Type": "application/json",
+        },
+        signal: AbortSignal.timeout(20000),
+      });
+      const signedRaw = await signedUpload.text();
+      if (!signedUpload.ok) {
+        console.error("EMA signed reference upload creation failed", signedUpload.status, signedRaw.slice(0, 240));
+        return reply({ error: { code: "REFERENCE_UPLOAD_URL_FAILED", message: "ساخت نشانی بارگذاری امن فایل مرجع ناموفق بود." } }, 502);
+      }
+      const signedJson = JSON.parse(signedRaw || "{}");
+      const token = String(signedJson.token || "");
+      const returnedUrl = String(signedJson.url || signedJson.signedURL || "");
+      const uploadUrl = returnedUrl.startsWith("https://")
+        ? returnedUrl
+        : returnedUrl.startsWith("/storage/v1/")
+          ? supabaseUrl + returnedUrl
+          : returnedUrl.startsWith("/object/")
+            ? supabaseUrl + "/storage/v1" + returnedUrl
+            : token
+              ? supabaseUrl + "/storage/v1/object/upload/sign/ema-media-references/" + objectPath + "?token=" + encodeURIComponent(token)
+              : "";
+      if (!uploadUrl) throw new Error("REFERENCE_UPLOAD_URL_MISSING");
+      return reply({ upload_url: uploadUrl, path: objectPath, content_type: contentType, expires_in: 7200 });
+    } catch (error) {
+      console.error("EMA reference upload URL error", error instanceof Error ? error.message : "unknown");
+      return reply({ error: { code: "REFERENCE_UPLOAD_URL_FAILED", message: "ساخت نشانی بارگذاری فایل مرجع انجام نشد؛ دوباره تلاش کن." } }, 502);
+    }
+  }
+
+  // Convert an uploaded private object into a short-lived HTTPS URL that Gisoo can fetch.
+  if (route === "/v1/media/reference-url" && request.method === "POST") {
+    try {
+      const body = await jsonBody(request);
+      const objectPath = String(body?.path || "");
+      if (!objectPath.startsWith(userId + "/") || objectPath.includes("..") || objectPath.length > 240) {
+        return reply({ error: { code: "REFERENCE_MEDIA_PATH_INVALID", message: "مسیر فایل مرجع معتبر نیست." } }, 403);
+      }
+      const signed = await fetch(supabaseUrl + "/storage/v1/object/sign/ema-media-references/" + objectPath, {
+        method: "POST",
+        headers: {
+          apikey: serviceKey,
+          Authorization: "Bearer " + serviceKey,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ expiresIn: 3600 }),
+        signal: AbortSignal.timeout(20000),
+      });
+      const signedRaw = await signed.text();
+      if (!signed.ok) {
+        console.error("EMA reference download signing failed", signed.status, signedRaw.slice(0, 240));
+        return reply({ error: { code: "REFERENCE_SIGN_FAILED", message: "ساخت نشانی امن فایل مرجع ناموفق بود." } }, 502);
+      }
+      const signedJson = JSON.parse(signedRaw || "{}");
+      const signedPath = String(signedJson.signedURL || signedJson.signedUrl || "");
+      if (!signedPath) throw new Error("REFERENCE_SIGNED_URL_MISSING");
+      const signedUrl = signedPath.startsWith("https://")
+        ? signedPath
+        : signedPath.startsWith("/storage/v1/")
+          ? supabaseUrl + signedPath
+          : supabaseUrl + "/storage/v1" + (signedPath.startsWith("/") ? signedPath : "/" + signedPath);
+      return reply({ url: signedUrl, expires_in: 3600 });
+    } catch (error) {
+      console.error("EMA reference URL signing error", error instanceof Error ? error.message : "unknown");
+      return reply({ error: { code: "REFERENCE_SIGN_FAILED", message: "ساخت نشانی امن فایل مرجع انجام نشد؛ دوباره تلاش کن." } }, 502);
+    }
+  }
+
+  // Super Admin access is derived only from the server-side admin table.
+  // Never trust a client-supplied role or admin flag.
+  const isSuperAdmin = async (): Promise<boolean> => {
+    const rows = await serviceFetch(
+      "ema_admin_users?select=role&user_id=eq." + userId + "&limit=1"
+    );
+    return Array.isArray(rows) && rows.some((row: any) => String(row?.role || "").toLowerCase() === "superadmin");
+  };
+
   const requireAdmin = async () => {
     const rows = await serviceFetch(`ema_admin_users?select=role&user_id=eq.${userId}&limit=1`);
     if (!Array.isArray(rows) || rows.length === 0) throw new Error("ADMIN_REQUIRED");
     return rows[0].role as string;
   };
 
+
+  // EMA support desk: all access is mediated by this authenticated Edge Function.
+  const supportTicketSelect = "id,user_id,subject,category,status,created_at,updated_at,ema_profiles!ema_support_tickets_user_id_fkey(email,phone,display_name)";
+  if (route === "/v1/support/tickets" && request.method === "GET") {
+    const rows = await serviceFetch(
+      "ema_support_tickets?select=" + supportTicketSelect +
+      "&user_id=eq." + userId + "&order=updated_at.desc&limit=100"
+    );
+    return reply({ tickets: rows || [], isAdmin: false });
+  }
+
+  if (route === "/v1/support/admin/tickets" && request.method === "GET") {
+    await requireAdmin();
+    const rows = await serviceFetch(
+      "ema_support_tickets?select=" + supportTicketSelect +
+      "&order=updated_at.desc&limit=200"
+    );
+    return reply({ tickets: rows || [], isAdmin: true });
+  }
+
+  if (route === "/v1/support/tickets" && request.method === "POST") {
+    const body = await jsonBody(request);
+    const subject = String(body?.subject || "").trim().slice(0, 140);
+    const message = String(body?.message || "").trim().slice(0, 6000);
+    const allowedCategories = ["general", "account", "billing", "technical", "bug", "suggestion"];
+    const category = allowedCategories.includes(String(body?.category || "")) ? String(body.category) : "general";
+    if (subject.length < 3 || message.length < 1) {
+      return reply({ error: { code: "INVALID_TICKET", message: "موضوع و متن پیام را کامل وارد کن." } }, 400);
+    }
+    const created = await serviceFetch("ema_support_tickets?select=id,user_id,subject,category,status,created_at,updated_at", {
+      method: "POST",
+      headers: { Prefer: "return=representation" },
+      body: JSON.stringify({ user_id: userId, subject, category, status: "open" }),
+    });
+    const ticket = created?.[0];
+    if (!ticket?.id) throw new Error("SUPPORT_TICKET_CREATE_FAILED");
+    try {
+      await serviceFetch("ema_support_messages", {
+        method: "POST",
+        body: JSON.stringify({ ticket_id: ticket.id, sender_user_id: userId, sender_role: "user", body: message }),
+      });
+    } catch (error) {
+      await serviceFetch("ema_support_tickets?id=eq." + ticket.id, { method: "DELETE" }).catch(() => null);
+      throw error;
+    }
+    return reply({ ok: true, ticket }, 201);
+  }
+
+  const supportTicketMatch = route.match(/^\/v1\/support\/tickets\/([0-9a-f-]{36})$/i);
+  if (request.method === "GET" && supportTicketMatch) {
+    const ticketId = supportTicketMatch[1];
+    const rows = await serviceFetch(
+      "ema_support_tickets?select=" + supportTicketSelect + "&id=eq." + ticketId + "&limit=1"
+    );
+    const ticket = rows?.[0];
+    if (!ticket) return reply({ error: { code: "TICKET_NOT_FOUND", message: "تیکت پیدا نشد." } }, 404);
+    const isAdmin = await serviceFetch("ema_admin_users?select=user_id&user_id=eq." + userId + "&limit=1")
+      .then((items: any[]) => Array.isArray(items) && items.length > 0);
+    if (ticket.user_id !== userId && !isAdmin) {
+      return reply({ error: { code: "TICKET_FORBIDDEN", message: "به این تیکت دسترسی نداری." } }, 403);
+    }
+    const messages = await serviceFetch(
+      "ema_support_messages?select=id,ticket_id,sender_user_id,sender_role,body,created_at&ticket_id=eq." +
+      ticketId + "&order=created_at.asc&limit=300"
+    );
+    return reply({ ticket, messages: messages || [], isAdmin });
+  }
+
+  const supportMessageMatch = route.match(/^\/v1\/support\/tickets\/([0-9a-f-]{36})\/messages$/i);
+  if (request.method === "POST" && supportMessageMatch) {
+    const ticketId = supportMessageMatch[1];
+    const body = await jsonBody(request);
+    const message = String(body?.message || "").trim().slice(0, 6000);
+    if (!message) return reply({ error: { code: "EMPTY_MESSAGE", message: "متن پاسخ را وارد کن." } }, 400);
+    const rows = await serviceFetch(
+      "ema_support_tickets?select=id,user_id,status&id=eq." + ticketId + "&limit=1"
+    );
+    const ticket = rows?.[0];
+    if (!ticket) return reply({ error: { code: "TICKET_NOT_FOUND", message: "تیکت پیدا نشد." } }, 404);
+    const adminRows = await serviceFetch("ema_admin_users?select=user_id&user_id=eq." + userId + "&limit=1");
+    const isAdmin = Array.isArray(adminRows) && adminRows.length > 0;
+    if (ticket.user_id !== userId && !isAdmin) {
+      return reply({ error: { code: "TICKET_FORBIDDEN", message: "به این تیکت دسترسی نداری." } }, 403);
+    }
+    const inserted = await serviceFetch("ema_support_messages?select=id,ticket_id,sender_user_id,sender_role,body,created_at", {
+      method: "POST",
+      headers: { Prefer: "return=representation" },
+      body: JSON.stringify({
+        ticket_id: ticketId, sender_user_id: userId,
+        sender_role: isAdmin ? "support" : "user", body: message,
+      }),
+    });
+    await serviceFetch("ema_support_tickets?id=eq." + ticketId, {
+      method: "PATCH",
+      body: JSON.stringify({ status: isAdmin ? "answered" : "open", updated_at: new Date().toISOString() }),
+    });
+    return reply({ ok: true, message: inserted?.[0] || null });
+  }
+
+  // Provider registry. Automatic chat is restricted to verified free routes (Experiential Labs -> Groq).
+  // Paid providers are never used by automatic chat; their credentials stay in Edge Function secrets.
+  const aiProviderConfigs = (): any[] => {
+    const experientialKey = Deno.env.get("EXPLABS_API_KEY") || "";
+    const experientialFreeModel = (Deno.env.get("EXPLABS_FREE_CHAT_MODEL") || "gpt-6-luna").replace(/:free$/i, "") + ":free";
+    const netarzKey = Deno.env.get("NETARZ_API_KEY") || Deno.env.get("CHAT_PRIMARY_API_KEY") || Deno.env.get("Netarz") || "";
+    const netarzBase = (Deno.env.get("NETARZ_BASE_URL") || Deno.env.get("CHAT_PRIMARY_BASE_URL") || "https://netarz.ir/api/ai/v1").replace(/\/+$/, "");
+    const gapKey = Deno.env.get("CHAT_SECONDARY_API_KEY") || Deno.env.get("CHAT_SECONDARY_APLIKEY") || "";
+    const gapBase = (Deno.env.get("CHAT_SECONDARY_BASE_URL") || "https://api.gapgpt.app/v1").replace(/\/+$/, "");
+    return [
+      // Experiential is the first chat route, but ONLY its explicit :free lane is used.
+      // The :free suffix is fail-closed: it must never spill into paid credits.
+      ...(experientialKey ? [{
+        name: "Experiential Labs", key: experientialKey,
+        base: "https://api.experientiallabs.ai/v1",
+        model: experientialFreeModel,
+        visionModel: experientialFreeModel,
+        imageModel: "", speechModel: "", experiential: true,
+      }] : []),
+      {
+        name: "Groq", key: Deno.env.get("GROQ_API_KEY") || "",
+        base: "https://api.groq.com/openai/v1",
+        model: Deno.env.get("GROQ_CHAT_MODEL") || "openai/gpt-oss-120b",
+        visionModel: Deno.env.get("GROQ_VISION_MODEL") || "",
+        imageModel: "", speechModel: "",
+      },
+      // Z.ai standard API remains available after the requested Experiential -> Groq order.
+      ...((Deno.env.get("ZAI_API_KEY") || "") && Deno.env.get("ZAI_CHAT_ENABLED") !== "false" ? [{
+        name: "Z.ai", key: Deno.env.get("ZAI_API_KEY") || "",
+        base: "https://api.z.ai/api/paas/v4",
+        model: Deno.env.get("ZAI_CHAT_MODEL") || "glm-5.4",
+        visionModel: "", imageModel: "", speechModel: "",
+      }] : []),
+      {
+        name: "Gemini", key: Deno.env.get("GEMINI_API_KEY") || "",
+        base: "https://generativelanguage.googleapis.com/v1beta",
+        model: Deno.env.get("GEMINI_CHAT_MODEL") || "gemini-3.8-flash",
+        visionModel: Deno.env.get("GEMINI_VISION_MODEL") || Deno.env.get("GEMINI_CHAT_MODEL") || "gemini-3.8-flash",
+        imageModel: "", speechModel: "", gemini: true,
+      },
+      {
+        name: "NetArz", key: netarzKey, base: netarzBase,
+        model: Deno.env.get("NETARZ_CHAT_MODEL") || "gpt-6-luna",
+        visionModel: Deno.env.get("NETARZ_VISION_MODEL") || Deno.env.get("CHAT_PRIMARY_VISION_MODEL") || Deno.env.get("CHAT_PRIMARY_MODEL") || "gpt-4o-mini",
+        imageModel: Deno.env.get("NETARZ_IMAGE_MODEL") || "gpt-image-1-mini",
+        speechModel: Deno.env.get("NETARZ_TTS_MODEL") || Deno.env.get("CHAT_PRIMARY_TTS_MODEL") || "gpt-4o-mini-tts",
+      },
+      {
+        name: "GapGPT", key: gapKey, base: gapBase,
+        model: Deno.env.get("CHAT_SECONDARY_MODEL") || Deno.env.get("CHAT_FREE_MODEL") || "gpt-4o-mini",
+        visionModel: Deno.env.get("CHAT_SECONDARY_VISION_MODEL") || Deno.env.get("CHAT_FREE_MODEL") || "gpt-4o-mini",
+        imageModel: Deno.env.get("CHAT_SECONDARY_IMAGE_MODEL") || "gpt-image-2",
+        speechModel: Deno.env.get("CHAT_SECONDARY_TTS_MODEL") || "gpt-4o-mini-tts",
+      },
+    ].filter((provider) => provider.key && provider.base.startsWith("https://"));
+  };
+
+  const geminiContentsFromMessages = (messages: any[]) => {
+    let systemText = "";
+    const contents: any[] = [];
+    for (const message of messages) {
+      const role = String(message?.role || "user");
+      const content = message?.content;
+      if (role === "system" || role === "developer") {
+        const text = typeof content === "string" ? content : JSON.stringify(content ?? "");
+        systemText += (systemText ? "\n\n" : "") + text;
+        continue;
+      }
+      const geminiRole = role === "assistant" ? "model" : "user";
+      const parts: any[] = [];
+      const addTextOrImage = (item: any) => {
+        if (typeof item === "string") { if (item) parts.push({ text: item }); return; }
+        if (!item || typeof item !== "object") return;
+        if (item.type === "text" && typeof item.text === "string") parts.push({ text: item.text });
+        if (item.type === "image_url") {
+          const imageUrl = typeof item.image_url === "string" ? item.image_url : item.image_url?.url;
+          if (typeof imageUrl === "string") {
+            const match = imageUrl.match(/^data:([^;,]+);base64,(.+)$/s);
+            if (match) parts.push({ inline_data: { mime_type: match[1], data: match[2] } });
+          }
+        }
+      };
+      if (typeof content === "string") addTextOrImage(content);
+      else if (Array.isArray(content)) content.forEach(addTextOrImage);
+      if (!parts.length) parts.push({ text: " " });
+      const previous = contents[contents.length - 1];
+      if (previous?.role === geminiRole) previous.parts.push(...parts);
+      else contents.push({ role: geminiRole, parts });
+    }
+    return { systemText, contents };
+  };
+
+  const callChatProvider = async (provider: any, payload: any, timeoutMs: number) => {
+    if (!provider.gemini) {
+      return await fetch(provider.base + "/chat/completions", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + provider.key, "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+    }
+    const converted = geminiContentsFromMessages(payload.messages || []);
+    const generationConfig: any = {
+      maxOutputTokens: Math.min(8192, Math.max(1, Number(payload.max_tokens) || 2048)),
+    };
+    if (typeof payload.temperature === "number") generationConfig.temperature = Math.min(1, Math.max(0, payload.temperature));
+    const geminiBody: any = { contents: converted.contents, generationConfig };
+    if (converted.systemText) geminiBody.systemInstruction = { parts: [{ text: converted.systemText }] };
+    const upstream = await fetch(provider.base + "/models/" + encodeURIComponent(payload.model || provider.model) + ":generateContent", {
+      method: "POST",
+      headers: { "x-goog-api-key": provider.key, "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify(geminiBody),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    const raw = await upstream.text();
+    if (!upstream.ok) return new Response(raw, { status: upstream.status, headers: { "Content-Type": "application/json" } });
+    let data: any = {};
+    try { data = JSON.parse(raw); } catch { return new Response(JSON.stringify({ error: { message: "Invalid Gemini JSON" } }), { status: 502 }); }
+    const text = (data?.candidates?.[0]?.content?.parts || []).map((part: any) => part.text || "").join("");
+    const usage = data?.usageMetadata || {};
+    const normalized = {
+      id: data.responseId || crypto.randomUUID(),
+      object: "chat.completion",
+      model: data.modelVersion || payload.model || provider.model,
+      choices: [{ index: 0, message: { role: "assistant", content: text }, finish_reason: data?.candidates?.[0]?.finishReason || "stop" }],
+      usage: {
+        prompt_tokens: Number(usage.promptTokenCount || 0),
+        completion_tokens: Number(usage.candidatesTokenCount || 0),
+        total_tokens: Number(usage.totalTokenCount || 0),
+      },
+    };
+    return new Response(JSON.stringify(normalized), { status: 200, headers: { "Content-Type": "application/json" } });
+  };
+
+  const requestAiWithFallback = async (
+    path: string,
+    providers: ReturnType<typeof aiProviderConfigs>,
+    payloadFor: (provider: ReturnType<typeof aiProviderConfigs>[number]) => unknown,
+    timeoutMs: number,
+    fallbackOnNonRetryable = false,
+  ) => {
+    let lastFailure = "provider_unavailable";
+    for (const provider of providers) {
+      try {
+        const providerPayload: any = payloadFor(provider);
+        const response = provider.gemini && path === "/chat/completions"
+          ? await callChatProvider(provider, providerPayload, timeoutMs)
+          : await fetch(provider.base + path, {
+              method: "POST",
+              headers: {
+                Authorization: "Bearer " + provider.key,
+                "Content-Type": "application/json",
+                Accept: "application/json",
+              },
+              body: JSON.stringify(providerPayload),
+              signal: AbortSignal.timeout(timeoutMs),
+            });
+        if (response.ok) return { provider, response, raw: "" };
+        const raw = await response.text();
+        lastFailure = provider.name + "_http_" + response.status;
+        // Keep NetArz as the actual primary: only retryable upstream/rate-limit failures
+        // may fall through to GapGPT. Authentication, model, permission and credit errors
+        // must be shown instead of silently charging the secondary provider.
+        const retryable = response.status === 408 || response.status === 425 ||
+          response.status === 429 || response.status >= 500;
+        console.warn(retryable ? "EMA AI provider transient failure; trying fallback" : "EMA AI provider rejected request; fallback blocked", {
+          provider: provider.name, status: response.status, detail: raw.slice(0, 240),
+        });
+        if (!retryable && !fallbackOnNonRetryable) break;
+        continue;
+      } catch (error) {
+        lastFailure = provider.name + "_" + (error instanceof Error ? error.message : "network_error");
+        console.warn("EMA AI provider connection failed; trying fallback", { provider: provider.name });
+      }
+    }
+    return { provider: null, response: null, raw: "", error: lastFailure };
+  };
+
   try {
-    // Product lens: identify a photographed product using the server-side vision model.
+    // Account-scoped personal memory. All writes are server-side and tied to the verified Auth user.
+    if (route === "/v1/memory/items" && request.method === "GET") {
+      const items = await serviceFetch(
+        `ema_memory_items?select=id,memory_type,content,confidence,sensitivity,pinned,updated_at&user_id=eq.${userId}&order=pinned.desc,updated_at.desc&limit=100`
+      );
+      return reply({ items: items || [], sync: "account" });
+    }
+
+    if (route === "/v1/memory/items" && request.method === "POST") {
+      const body = await jsonBody(request);
+      const content = String(body?.content || "").trim();
+      const memoryType = String(body?.memoryType || "note");
+      const source = String(body?.source || "user_explicit");
+      const sensitivity = String(body?.sensitivity || "normal");
+      if (!content || content.length > 4000 ||
+          !["preference", "fact", "project", "decision", "note", "correction"].includes(memoryType) ||
+          !["user_explicit", "user_correction", "assistant_suggested", "imported"].includes(source) ||
+          !["normal", "sensitive"].includes(sensitivity)) {
+        return reply({ error: { code: "INVALID_MEMORY", message: "اطلاعات حافظه معتبر نیست." } }, 400);
+      }
+      // Never promote inferred or sensitive information into durable memory without user action.
+      if (source === "assistant_suggested" || sensitivity === "sensitive") {
+        return reply({ error: { code: "MEMORY_REQUIRES_APPROVAL", message: "ذخیره این نوع اطلاعات به تأیید صریح کاربر نیاز دارد." } }, 403);
+      }
+      const normalizedKey = content.toLocaleLowerCase("fa-IR").replace(/\s+/g, " ").slice(0, 4000);
+      const rows = await serviceFetch("ema_memory_items?on_conflict=user_id,normalized_key", {
+        method: "POST",
+        headers: { Prefer: "resolution=merge-duplicates,return=representation" },
+        body: JSON.stringify({
+          user_id: userId, memory_type: memoryType, content, normalized_key: normalizedKey,
+          confidence: source === "user_correction" ? 1 : 0.95, source, sensitivity,
+          updated_at: new Date().toISOString(),
+        }),
+      });
+      return reply({ item: rows?.[0] || null }, 201);
+    }
+
+    const memoryDelete = route.match(/^\/v1\/memory\/items\/([0-9a-f-]{36})$/i);
+    if (memoryDelete && request.method === "DELETE") {
+      await serviceFetch(`ema_memory_items?id=eq.${memoryDelete[1]}&user_id=eq.${userId}`, { method: "DELETE" });
+      return reply({ ok: true });
+    }
+
+    if (route === "/v1/memory/profile" && request.method === "GET") {
+      const rows = await serviceFetch(
+        `ema_profiles?select=display_name,preferences,memory_sync_enabled&user_id=eq.${userId}&limit=1`
+      );
+      return reply({ profile: rows?.[0] || { display_name: "", preferences: {}, memory_sync_enabled: true } });
+    }
+
+    if (route === "/v1/memory/profile" && request.method === "PATCH") {
+      const body = await jsonBody(request);
+      const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
+      if (typeof body?.displayName === "string") patch.display_name = body.displayName.trim().slice(0, 80);
+      if (body?.preferences && typeof body.preferences === "object" && !Array.isArray(body.preferences)) {
+        patch.preferences = body.preferences;
+      }
+      if (typeof body?.memorySyncEnabled === "boolean") patch.memory_sync_enabled = body.memorySyncEnabled;
+      const rows = await serviceFetch(`ema_profiles?user_id=eq.${userId}`, {
+        method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify(patch),
+      });
+      return reply({ profile: rows?.[0] || null });
+    }
+
+    if (route === "/v1/memory/learning-events" && request.method === "GET") {
+      const events = await serviceFetch(
+        `ema_learning_events?select=id,event_type,summary,status,created_at&user_id=eq.${userId}&order=created_at.desc&limit=20`
+      );
+      return reply({ events: events || [] });
+    }
+
+    if (route === "/v1/memory/learning-events" && request.method === "POST") {
+      const body = await jsonBody(request);
+      const eventType = String(body?.eventType || "");
+      const summary = String(body?.summary || "").trim();
+      if (!["correction", "preference_signal", "task_outcome", "memory_review", "user_feedback"].includes(eventType) ||
+          !summary || summary.length > 2000) {
+        return reply({ error: { code: "INVALID_LEARNING_EVENT", message: "گزارش یادگیری معتبر نیست." } }, 400);
+      }
+      const rows = await serviceFetch("ema_learning_events?select=id,event_type,status,created_at", {
+        method: "POST", headers: { Prefer: "return=representation" },
+        body: JSON.stringify({ user_id: userId, event_type: eventType, summary, status: "pending" }),
+      });
+      return reply({ event: rows?.[0] || null }, 201);
+    }
+
+    if (route === "/v1/ai/providers" && request.method === "GET") {
+      const providers = aiProviderConfigs();
+      const paidChatFallbacksEnabled = Deno.env.get("EMA_CHAT_PAID_FALLBACK_ENABLED") === "true";
+      const chatOrder = providers.filter((provider) =>
+        ["Experiential Labs", "Groq"].includes(provider.name) ||
+        (paidChatFallbacksEnabled && ["Z.ai", "Gemini", "NetArz", "GapGPT"].includes(provider.name))
+      );
+      const roleFor = (index: number) => index === 0 ? "primary" : `fallback_${index}`;
+      const byName = (name: string) => providers.find((provider) => provider.name === name);
+      const netarz = byName("NetArz");
+      const gapgpt = byName("GapGPT");
+      return reply({
+        chat: chatOrder.map((provider, index) => ({
+          id: provider.name.toLowerCase().replace(/[^a-z0-9]+/g, ""),
+          configured: true,
+          role: roleFor(index),
+          model: provider.model,
+        })),
+        image: { primary: "Experiential Labs (free-only)", fallback: "NetArz (manual paid selection)", configured: !!Deno.env.get("EXPLABS_API_KEY") || !!netarz },
+        vision: { primary: "Experiential Labs (free-only where available)", fallbacks: ["NetArz (paid; explicit selection only)"], configured: !!Deno.env.get("EXPLABS_API_KEY") || !!netarz },
+        speech: { primary: "Gisoo (NetArz)", fallback: null, configured: !!netarz },
+        transcription: { primary: "Groq", model: "whisper-large-v3", configured: !!Deno.env.get("GROQ_API_KEY") },
+        webSearch: { configured: !!Deno.env.get("EMA_SEARCH_API_KEY"), provider: Deno.env.get("EMA_SEARCH_PROVIDER") || "brave" },
+        memory: { available: true, storage: "account_scoped" },
+      });
+    }
+
+    if (route === "/v1/live/gemini/token" && request.method === "POST") {
+      const geminiKey = Deno.env.get("GEMINI_API_KEY") || "";
+      if (!geminiKey) return reply({ error: {
+        code: "GEMINI_LIVE_NOT_CONFIGURED",
+        message: "کلید Gemini روی سرور EMA تنظیم نشده است."
+      } }, 503);
+
+      const liveBody = await jsonBody(request);
+      const allowedGeminiModels = new Set(["gemini-4-live", "gemini-3.8-live"]);
+      const requestedModel = String(liveBody?.model || "").trim();
+      const model = requestedModel || Deno.env.get("GEMINI_LIVE_MODEL") || "gemini-4-live";
+      if (!allowedGeminiModels.has(model)) {
+        return reply({ error: {
+          code: "GEMINI_LIVE_MODEL_NOT_ALLOWED",
+          message: "مدل زنده گوگل در فهرست مدل‌های مجاز EMA نیست."
+        } }, 400);
+      }
+      const now = Date.now();
+      // Ephemeral Live API tokens and their WebSocket sessions use the v1beta API.
+      // Leave Live setup unlocked: the Android client sends model + audio config
+      // in BidiGenerateContentSetup after opening the constrained WebSocket.
+      const tokenRequest = {
+        uses: 1,
+        expireTime: new Date(now + 20 * 60 * 1000).toISOString(),
+        newSessionExpireTime: new Date(now + 60 * 1000).toISOString()
+      };
+      const tokenResponse = await fetch("https://generativelanguage.googleapis.com/v1beta/auth_tokens", {
+        method: "POST",
+        headers: { "x-goog-api-key": geminiKey, "Content-Type": "application/json" },
+        body: JSON.stringify(tokenRequest),
+        signal: AbortSignal.timeout(15000)
+      }).catch((error) => {
+        console.error("EMA Gemini Live token request failed", error instanceof Error ? error.message : "network error");
+        return null;
+      });
+      if (!tokenResponse?.ok) {
+        const detail = tokenResponse ? await tokenResponse.text().catch(() => "") : "";
+        console.warn("EMA Gemini Live token rejected", tokenResponse?.status || 0, detail.slice(0, 400));
+        return reply({ error: {
+          code: "GEMINI_LIVE_TOKEN_FAILED",
+          message: "گوگل توکن موقت Gemini Live را صادر نکرد؛ وضعیت کلید، دسترسی Live API و مدل را بررسی کن.",
+          upstream_status: tokenResponse?.status || 0
+        } }, 502);
+      }
+      const tokenData = await tokenResponse.json().catch(() => ({}));
+      if (typeof tokenData?.name !== "string" || !tokenData.name.startsWith("auth_tokens/")) {
+        console.error("EMA Gemini Live token response missing token name");
+        return reply({ error: {
+          code: "GEMINI_LIVE_TOKEN_INVALID",
+          message: "پاسخ احراز هویت Gemini معتبر نبود."
+        } }, 502);
+      }
+      return reply({
+        provider: "gemini",
+        token: tokenData.name,
+        model,
+        session_limit_seconds: 600,
+        sessions_remaining_today: 999,
+        unlimited: false
+      });
+    }
+
+    if (route === "/v1/live/token" && request.method === "POST") {
+      const liveBody = await jsonBody(request);
+      const allowedLiveModels = new Set([
+        "gpt-realtime-2.1", "gpt-realtime-2.1-mini",
+        "gemini-3.8-live", "qwen3.8-omni-flash-realtime",
+      ]);
+      const model = String(liveBody?.model || "gemini-3.8-live").trim();
+      if (!allowedLiveModels.has(model)) {
+        return reply({ error: { code: "LIVE_MODEL_NOT_ALLOWED", message: "مدل انتخاب‌شده در فهرست مدل‌های Realtime گیسو نیست." } }, 400);
+      }
+      const superAdmin = await isSuperAdmin();
+      // Paid Gisoo remains fail-closed for every account until a tariff and
+      // wallet reservation flow are configured.
+      const livePricePerMinute = Number(Deno.env.get("EMA_LIVE_PRICE_PER_MINUTE_TOMAN") || 0);
+      const liveWalletBillingReady = Deno.env.get("EMA_LIVE_WALLET_BILLING_READY") === "true";
+      if (!Number.isFinite(livePricePerMinute) || livePricePerMinute <= 0 || !liveWalletBillingReady) {
+        return reply({ error: {
+          code: "LIVE_PRICE_NOT_CONFIGURED",
+          message: "گفت‌وگوی زندهٔ گیسو سرویس پولی است. برای جلوگیری از هزینهٔ ناخواسته، تا زمان تعیین تعرفه و فعال‌شدن رزرو اعتبار کیف پول، این قابلیت تا زمان تعیین تعرفه و فعال‌شدن رزرو اعتبار برای هیچ حسابی فعال نیست."
+        } }, 503);
+      }
+      const gisooKey = Deno.env.get("GISOO_LIVE_API_KEY") || Deno.env.get("GISOO_API_KEY") || "";
+      if (!gisooKey) return reply({ error: { code: "LIVE_NOT_CONFIGURED", message: "اتصال Realtime گیسو روی سرور EMA تنظیم نشده است." } }, 503);
+      const rows = await serviceFetch("ema_live_daily_usage?select=sessions_used,usage_date&user_id=eq." + userId + "&limit=1");
+      const used = Number(rows?.[0]?.sessions_used || 0);
+      return reply({
+        model,
+        session_limit_seconds: 300,
+        daily_limit_seconds: 600,
+        sessions_used_today: used,
+        sessions_remaining_today: Math.max(0, 2 - used),
+        unlimited: false,
+        is_super_admin: superAdmin,
+        quota_date: rows?.[0]?.usage_date || new Date().toISOString().slice(0, 10),
+        transport: "ema_secure_websocket_proxy",
+      });
+    }
+
+    if (route === "/v1/live/socket" && request.method === "GET") {
+      const allowedLiveModels = new Set([
+        "gpt-realtime-2.1", "gpt-realtime-2.1-mini",
+        "gemini-3.8-live", "qwen3.8-omni-flash-realtime",
+      ]);
+      const model = String(new URL(request.url).searchParams.get("model") || "gemini-3.8-live").trim();
+      if (!allowedLiveModels.has(model)) {
+        return reply({ error: { code: "LIVE_MODEL_NOT_ALLOWED", message: "مدل انتخاب‌شده برای اتصال زنده مجاز نیست." } }, 400);
+      }
+      const superAdmin = await isSuperAdmin();
+      // Repeat the paid-route gate at the socket boundary for every account.
+      const livePricePerMinute = Number(Deno.env.get("EMA_LIVE_PRICE_PER_MINUTE_TOMAN") || 0);
+      const liveWalletBillingReady = Deno.env.get("EMA_LIVE_WALLET_BILLING_READY") === "true";
+      if (!Number.isFinite(livePricePerMinute) || livePricePerMinute <= 0 || !liveWalletBillingReady) {
+        return reply({ error: {
+          code: "LIVE_PRICE_NOT_CONFIGURED",
+          message: "گفت‌وگوی زندهٔ گیسو سرویس پولی است. برای جلوگیری از هزینهٔ ناخواسته، تا زمان تعیین تعرفه و فعال‌شدن رزرو اعتبار کیف پول، این قابلیت برای حساب‌های عادی فعال نیست."
+        } }, 503);
+      }
+      if ((request.headers.get("upgrade") || "").toLowerCase() !== "websocket") {
+        return reply({ error: { code: "LIVE_WEBSOCKET_REQUIRED", message: "برای مکالمه زنده باید اتصال WebSocket برقرار شود." } }, 426);
+      }
+      const gisooKey = Deno.env.get("GISOO_LIVE_API_KEY") || Deno.env.get("GISOO_API_KEY") || "";
+      if (!gisooKey) return reply({ error: { code: "LIVE_NOT_CONFIGURED", message: "کلید گیسو روی سرور EMA تنظیم نشده است." } }, 503);
+
+      let quotaClaimed = false;
+      {
+        const claimResponse = await fetch(supabaseUrl + "/rest/v1/rpc/ema_consume_live_session", {
+          method: "POST",
+          headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey, "Content-Type": "application/json" },
+          body: JSON.stringify({ p_user_id: userId, p_daily_limit: 2 }),
+          signal: AbortSignal.timeout(12000),
+        }).catch((error) => {
+          console.error("EMA Gisoo Live quota check failed", error instanceof Error ? error.message : "network error");
+          return null;
+        });
+        if (!claimResponse?.ok) return reply({ error: { code: "LIVE_QUOTA_UNAVAILABLE", message: "سرویس سهمیه مکالمه زنده آماده نیست." } }, 503);
+        const claimed = await claimResponse.json().catch(() => false);
+        if (claimed !== true) return reply({ error: { code: "LIVE_DAILY_LIMIT_REACHED", message: "سهمیه مکالمه زنده امروزت تمام شده؛ فردا دوباره می‌تونی استفاده کنی." } }, 429);
+        quotaClaimed = true;
+      }
+
+      // Gisoo Realtime is a paid service. Reserve the maximum five-minute
+      // session cost before opening the provider socket; settle by actual time.
+      let liveReservationId: string | null = null;
+      let liveReserveCredits = 0;
+      let liveRate = 0;
+      let liveCreditsPerToman = 0;
+      {
+        const [walletRows, billingRows] = await Promise.all([
+          serviceFetch("ema_credit_wallets?select=balance_credits&user_id=eq." + userId + "&limit=1"),
+          serviceFetch("ema_billing_settings?select=ai_billing_enabled,usd_to_toman,credits_per_toman&singleton=eq.true&limit=1"),
+        ]);
+        const billing = billingRows?.[0] || {};
+        const effectiveRate = Number(billing.usd_to_toman || 0);
+        liveRate = Number(billing.usd_to_toman || 0);
+        liveCreditsPerToman = Number(billing.credits_per_toman || 0);
+        if (billing.ai_billing_enabled !== true || !(liveRate > 0) || !(liveCreditsPerToman > 0)) {
+          if (quotaClaimed) await serviceFetch("rpc/ema_refund_live_session", {
+            method: "POST", body: JSON.stringify({ p_user_id: userId }),
+          }).catch(() => null);
+          return reply({ error: { code: "LIVE_BILLING_NOT_READY", message: "تعرفه و تنظیمات کیف پول مکالمه زنده کامل نیست." } }, 503);
+        }
+        const reserveToman = Math.max(1, Math.ceil(livePricePerMinute * 5));
+        liveReserveCredits = Math.max(1, Math.ceil(reserveToman * liveCreditsPerToman));
+        const walletBalance = Number(walletRows?.[0]?.balance_credits || 0);
+        if (walletBalance < liveReserveCredits) {
+          if (quotaClaimed) await serviceFetch("rpc/ema_refund_live_session", {
+            method: "POST", body: JSON.stringify({ p_user_id: userId }),
+          }).catch(() => null);
+          return reply({ error: { code: "INSUFFICIENT_AI_CREDIT", message: "برای شروع مکالمه زنده، اعتبار کافی برای حداکثر پنج دقیقه لازم است." } }, 402);
+        }
+        const reserved = await serviceFetch("rpc/ema_reserve_credits", {
+          method: "POST",
+          body: JSON.stringify({
+            p_user_id: userId, p_amount_credits: liveReserveCredits,
+            p_reference: crypto.randomUUID(), p_feature: "gisoo_live", p_model: model,
+          }),
+        });
+        if (!reserved?.ok || !reserved?.reservation_id) {
+          if (quotaClaimed) await serviceFetch("rpc/ema_refund_live_session", {
+            method: "POST", body: JSON.stringify({ p_user_id: userId }),
+          }).catch(() => null);
+          return reply({ error: { code: "INSUFFICIENT_AI_CREDIT", message: "رزرو اعتبار مکالمه زنده انجام نشد." } }, 402);
+        }
+        liveReservationId = String(reserved.reservation_id);
+      }
+
+      const realtimeBase = (Deno.env.get("GISOO_REALTIME_URL") || "wss://gisoo.pro/api/v1/realtime").replace(/\/+$/, "");
+      let upstream: InstanceType<typeof GisooWebSocket>;
+      try {
+        const upstreamUrl = realtimeBase + "?model=" + encodeURIComponent(model) + "&codec=pcm16";
+        // Supabase's Deno 2.1 Edge Runtime does not accept the non-standard
+        // WebSocket constructor options bag for outbound headers. Use ws,
+        // which supports authenticated outbound handshakes.
+        upstream = new GisooWebSocket(upstreamUrl, {
+          headers: { Authorization: "Bearer " + gisooKey },
+          handshakeTimeout: 18000,
+        });
+        await new Promise<void>((resolve, reject) => {
+          const timeout = setTimeout(() => {
+            upstream.terminate();
+            reject(new Error("GISOO_REALTIME_CONNECT_TIMEOUT"));
+          }, 18000);
+          const onOpen = () => {
+            clearTimeout(timeout);
+            upstream.off("error", onError);
+            resolve();
+          };
+          const onError = (error: Error) => {
+            clearTimeout(timeout);
+            reject(error);
+          };
+          upstream.once("open", onOpen);
+          upstream.once("error", onError);
+          upstream.once("unexpected-response", (_request: unknown, response: any) => {
+            clearTimeout(timeout);
+            const status = Number(response?.statusCode || 0);
+            response?.resume?.();
+            reject(new Error("GISOO_REALTIME_HTTP_" + status));
+          });
+          upstream.once("close", (code: number) => {
+            clearTimeout(timeout);
+            reject(new Error("GISOO_REALTIME_CLOSED_BEFORE_READY_" + code));
+          });
+        });
+      } catch (error) {
+        if (liveReservationId) {
+          await serviceFetch("rpc/ema_release_credits", {
+            method: "POST", body: JSON.stringify({ p_reservation_id: liveReservationId, p_reason: "gisoo_live_connect_failed" }),
+          }).catch(() => null);
+          liveReservationId = null;
+        }
+        if (quotaClaimed) {
+          await serviceFetch("rpc/ema_refund_live_session", {
+            method: "POST", body: JSON.stringify({ p_user_id: userId }),
+          }).catch(() => null);
+        }
+        const detail = error instanceof Error ? error.message : "unknown";
+        console.error("EMA Gisoo Realtime upstream connection failed", detail);
+        return reply({ error: { code: "GISOO_REALTIME_CONNECT_FAILED", message: "اتصال زنده به گیسو برقرار نشد؛ دسترسی مدل Realtime و اعتبار حساب را بررسی کن. سهمیه این نوبت آزاد شد." } }, 502);
+      }
+
+      const { socket: clientSocket, response } = Deno.upgradeWebSocket(request);
+      let closed = false;
+      let finishLifetime: (() => void) | null = null;
+      const lifetime = new Promise<void>((resolve) => { finishLifetime = resolve; });
+      let sessionTimer: ReturnType<typeof setTimeout> | null = null;
+      const sessionStartedAt = Date.now();
+      const closeBoth = (code = 1000, reason = "Live session ended") => {
+        if (closed) return;
+        closed = true;
+        if (sessionTimer) clearTimeout(sessionTimer);
+        const durationSeconds = Math.max(1, Math.ceil((Date.now() - sessionStartedAt) / 1000));
+        try { if (clientSocket.readyState < WebSocket.CLOSING) clientSocket.close(code, reason.slice(0, 120)); } catch { /* ignore */ }
+        try { if (upstream.readyState < GisooWebSocket.CLOSING) upstream.close(code, reason.slice(0, 120)); } catch { /* ignore */ }
+        void (async () => {
+          try {
+            if (liveReservationId && liveRate > 0 && liveCreditsPerToman > 0) {
+              const actualToman = Math.max(1, Math.ceil(livePricePerMinute * durationSeconds / 60));
+              const actualUsd = actualToman / liveRate;
+              await settleGisooReservation({
+                reservationId: liveReservationId, rate: liveRate, markup: 0,
+                creditsPerToman: liveCreditsPerToman, reserveCredits: liveReserveCredits,
+              }, "gisoo_live", model, actualUsd, 0, 0, {
+                duration_seconds: durationSeconds, ended_at: new Date().toISOString(), reason: reason.slice(0, 120),
+              });
+              liveReservationId = null;
+            }
+            if (superAdmin) {
+              console.log("EMA SUPERADMIN GISOO LIVE SESSION AUDIT", {
+                user_id: userId, model, duration_seconds: durationSeconds,
+                ended_at: new Date().toISOString(), reason: reason.slice(0, 120), wallet_charged: true,
+              });
+            }
+          } catch (error) {
+            console.error("EMA Gisoo Live billing settlement failed", error instanceof Error ? error.message : "unknown");
+          } finally {
+            finishLifetime?.();
+          }
+        })();
+      };
+      // Every account is limited to five minutes per live session.
+      sessionTimer = setTimeout(() => closeBoth(1000, "EMA Live five-minute limit reached"), 300000);
+
+      clientSocket.onmessage = (event) => {
+        if (upstream.readyState !== GisooWebSocket.OPEN) return;
+        try {
+          if (typeof event.data === "string") upstream.send(event.data);
+          else if (event.data instanceof ArrayBuffer || event.data instanceof Blob) upstream.send(event.data);
+        } catch (error) {
+          console.warn("EMA Live client-to-Gisoo relay failed", error instanceof Error ? error.message : "unknown");
+          closeBoth(1011, "Realtime relay failed");
+        }
+      };
+      clientSocket.onclose = () => closeBoth(1000, "EMA client disconnected");
+      clientSocket.onerror = () => closeBoth(1011, "EMA client socket error");
+
+      upstream.on("message", (data: any, isBinary: boolean) => {
+        if (clientSocket.readyState !== WebSocket.OPEN) return;
+        try {
+          if (!isBinary) {
+            // The ws package exposes text frames as Buffer/Uint8Array plus isBinary=false.
+            // Forward JSON events as WebSocket text frames; Android listens for text events.
+            if (typeof data === "string") {
+              clientSocket.send(data);
+            } else {
+              let bytes: Uint8Array | null = null;
+              if (data instanceof ArrayBuffer) bytes = new Uint8Array(data);
+              else if (ArrayBuffer.isView(data)) bytes = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+              else if (Array.isArray(data)) {
+                const chunks = data.map((part: any) => part instanceof Uint8Array ? part : new Uint8Array(part));
+                const total = chunks.reduce((sum: number, part: Uint8Array) => sum + part.byteLength, 0);
+                const merged = new Uint8Array(total);
+                let offset = 0;
+                for (const part of chunks) { merged.set(part, offset); offset += part.byteLength; }
+                bytes = merged;
+              }
+              if (bytes) clientSocket.send(new TextDecoder().decode(bytes));
+            }
+          } else if (data instanceof ArrayBuffer || ArrayBuffer.isView(data)) {
+            clientSocket.send(data);
+          } else if (Array.isArray(data)) {
+            const chunks = data.map((part: any) => part instanceof Uint8Array ? part : new Uint8Array(part));
+            const total = chunks.reduce((sum: number, part: Uint8Array) => sum + part.byteLength, 0);
+            const merged = new Uint8Array(total);
+            let offset = 0;
+            for (const part of chunks) { merged.set(part, offset); offset += part.byteLength; }
+            clientSocket.send(merged);
+          } else if (data instanceof Blob) {
+            data.arrayBuffer().then((buffer) => {
+              if (clientSocket.readyState === WebSocket.OPEN) clientSocket.send(buffer);
+            });
+          }
+        } catch (error) {
+          console.warn("EMA Gisoo-to-client relay failed", error instanceof Error ? error.message : "unknown");
+          closeBoth(1011, "Realtime relay failed");
+        }
+      });
+      upstream.on("close", (code: number, reason: Uint8Array) =>
+        closeBoth(code || 1000, reason?.toString() || "Gisoo closed the session"));
+      upstream.on("error", (error: Error) => {
+        if (clientSocket.readyState === WebSocket.OPEN) {
+          try { clientSocket.send(JSON.stringify({ type: "error", error: { code: "GISOO_REALTIME_UPSTREAM_ERROR", message: "اتصال زنده گیسو دچار اختلال شد." } })); } catch { /* ignore */ }
+        }
+        console.warn("EMA Gisoo Realtime socket error", error.message);
+        closeBoth(1011, "Gisoo realtime error");
+      });
+
+      const edgeRuntime = (globalThis as any).EdgeRuntime;
+      if (edgeRuntime?.waitUntil) edgeRuntime.waitUntil(lifetime);
+      console.log(superAdmin ? "EMA SUPERADMIN GISOO LIVE SESSION STARTED" : "EMA Gisoo Realtime session connected", {
+        user_id: userId, model, super_admin: superAdmin, wallet_charged: true,
+      });
+      return response;
+    }
+
+    if (route === "/v1/search/web" && request.method === "POST") {
+      const body = await jsonBody(request);
+      const query = String(body?.query || "").trim();
+      const count = Math.min(10, Math.max(1, Number(body?.count) || 8));
+      const searchKey = Deno.env.get("EMA_SEARCH_API_KEY") || "";
+      const searchProvider = (Deno.env.get("EMA_SEARCH_PROVIDER") || "brave").toLowerCase();
+      if (!query || query.length > 500) return reply({ error: { code: "INVALID_SEARCH_QUERY", message: "عبارت جست‌وجو معتبر نیست." } }, 400);
+      if (!searchKey || searchProvider !== "brave") {
+        return reply({ error: { code: "WEB_SEARCH_NOT_CONFIGURED", message: "موتور جست‌وجوی امن هنوز روی سرور تنظیم نشده است." } }, 503);
+      }
+      const searchUrl = new URL("https://api.search.brave.com/res/v1/web/search");
+      searchUrl.searchParams.set("q", query);
+      searchUrl.searchParams.set("count", String(count));
+      const upstream = await fetch(searchUrl, {
+        headers: { "X-Subscription-Token": searchKey, Accept: "application/json" },
+        signal: AbortSignal.timeout(18000),
+      });
+      if (!upstream.ok) {
+        console.error("EMA web search provider failed", { status: upstream.status });
+        return reply({ error: { code: "WEB_SEARCH_PROVIDER_ERROR", message: "جست‌وجوی وب موقتاً ناموفق بود." } }, 502);
+      }
+      const data: any = await upstream.json().catch(() => ({}));
+      const results = (data?.web?.results || []).slice(0, count).map((item: any) => ({
+        title: String(item?.title || "").slice(0, 300),
+        url: String(item?.url || ""),
+        snippet: String(item?.description || "").slice(0, 1200),
+        published: item?.page_age || item?.age || null,
+      })).filter((item: any) => item.title && item.url.startsWith("https://"));
+      return reply({ provider: "brave", searched_at: new Date().toISOString(), results });
+    }
+
+    // Paid media tools use NetArz only. Provider secrets never leave this function.
+    // Keep NetArz media credentials isolated from generic chat-provider settings.
+    const mediaNetarzKey = Deno.env.get("NETARZ_API_KEY") || Deno.env.get("Netarz") || Deno.env.get("CHAT_PRIMARY_API_KEY") || "";
+    const mediaNetarzBase = (Deno.env.get("NETARZ_BASE_URL") || "https://netarz.ir/api/ai/v1").replace(/\/+$/, "");
+    async function mediaProviderFetch (path: string, init: RequestInit = {}) {
+      if (!mediaNetarzKey || !mediaNetarzBase.startsWith("https://")) throw new Error("NETARZ_NOT_CONFIGURED");
+      return await fetch(mediaNetarzBase + path, {
+        ...init,
+        headers: { Authorization: `Bearer ${mediaNetarzKey}`, Accept: "application/json", ...(init.headers || {}) },
+        signal: init.signal || AbortSignal.timeout(180000),
+      });
+    }
+
+    // Real Price product vision: Groq is tried first. Gisoo is a paid fallback
+    // and is called only when the client explicitly sets allow_paid_fallback=true.
+    // NetArz remains a separate provider route and is never silently substituted here.
+    if (request.method === "POST" && route === "/v1/vision/product/estimate") {
+      const catalog = await fetchGisooCatalog("chat");
+      const models = Array.isArray(catalog?.data) ? catalog.data : [];
+      const vision = (item: any) => item?.capabilities?.vision === true || item?.capabilities?.image_input === true || item?.capabilities?.input_image === true || item?.capabilities?.image === true;
+      const ratesFor = (item: any) => {
+        const p = item?.pricing || {};
+        const value = (v: any) => typeof v === "number" ? v : typeof v === "string" ? Number(v) || 0 : v && typeof v === "object" ? Number(v.per_million || v.usd_per_million || v.price || 0) : 0;
+        return { input: value(p.input_per_million || p.text_input_per_million || p.input_usd_per_million || p.input),
+          output: value(p.output_per_million || p.output_usd_per_million || p.output) };
+      };
+      const configured = Deno.env.get("GISOO_PRODUCT_VISION_MODEL") || "gpt-4.1-mini";
+      const selected = models.find((item: any) => String(item?.id || "") === configured && vision(item)) ||
+        models.find((item: any) => vision(item) && (ratesFor(item).input > 0 || ratesFor(item).output > 0));
+      if (!selected) return reply({ error: { code: "GISOO_VISION_MODEL_UNAVAILABLE", message: "مدل بینایی قابل استفاده پیدا نشد." } }, 503);
+      const rates = ratesFor(selected);
+      const estimateUsd = (3000 * rates.input + 700 * rates.output) / 1_000_000;
+      if (!(estimateUsd > 0)) return reply({ error: { code: "GISOO_VISION_PRICE_MISSING", message: "تعرفه مدل تحلیل تصویر دریافت نشد." } }, 503);
+      const [billingRows, walletRows] = await Promise.all([
+        serviceFetch("ema_billing_settings?select=ai_billing_enabled,usd_to_toman,markup_bps,credits_per_toman&singleton=eq.true&limit=1"),
+        serviceFetch("ema_credit_wallets?select=balance_credits&user_id=eq." + userId + "&limit=1"),
+      ]);
+      const billing = billingRows?.[0] || {};
+      const rate = Number(billing.usd_to_toman || 0);
+      const creditsPerToman = Number(billing.credits_per_toman || 0);
+      const markup = Math.max(0, Number(billing.markup_bps || 0));
+      if (billing.ai_billing_enabled !== true || !(rate > 0) || !(creditsPerToman > 0)) {
+        return reply({ error: { code: "AI_BILLING_NOT_ENABLED", message: "تعرفه و نرخ تبدیل کردیت هنوز آماده نیست." } }, 503);
+      }
+      const estimatedCredits = Math.max(1, Math.ceil(estimateUsd * rate * (1 + markup / 10000) * creditsPerToman));
+      const balanceCredits = Number(walletRows?.[0]?.balance_credits || 0);
+      return reply({ model: String(selected.id), estimatedCredits, balanceCredits, canAfford: balanceCredits >= estimatedCredits });
+    }
+
     if (request.method === "POST" && route === "/v1/vision/product") {
       const body = await jsonBody(request);
       const imageData = String(body?.image || "");
       if (!imageData.startsWith("data:image/") || imageData.length > 5_500_000) {
         return reply({ error: { code: "INVALID_PRODUCT_IMAGE", message: "عکس معتبر نیست یا حجم آن زیاد است." } }, 400);
       }
-      const providerKey = Deno.env.get("CHAT_PRIMARY_API_KEY") || Deno.env.get("Netarz") || "";
-      const providerBase = (Deno.env.get("CHAT_PRIMARY_BASE_URL") || "https://netarz.ir/api/ai/v1").replace(/\/+$/, "");
-      const visionModel = Deno.env.get("CHAT_VISION_MODEL") || "gpt-4o-mini";
-      if (!providerKey || !providerBase.startsWith("https://")) {
-        return reply({ error: { code: "VISION_NOT_CONFIGURED", message: "سرویس تشخیص تصویر تنظیم نشده است." } }, 503);
+      const prompt = "تصویر را با دقت بصری بررسی کن. اگر یک کالای قابل خرید دیده می‌شود، فقط بر اساس شواهد قابل مشاهده نام محصول، برند و مدل را تشخیص بده؛ اگر مطمئن نیستی حدس نزن. اگر تصویر کالا نیست یا شناسایی قابل اتکا نیست، is_product را false قرار بده و در visual_description توضیح بده چه چیزی دیده می‌شود. فقط JSON معتبر و بدون Markdown با کلیدهای is_product (boolean), product_name, brand, model, category, visual_description, search_query, confidence برگردان. search_query باید عبارت مناسب جست‌وجوی خرید در بازار ایران و جهان باشد.";
+      const extractIdentification = (data: any) => {
+        const content = data?.choices?.[0]?.message?.content;
+        return typeof content === "string" ? content
+          : Array.isArray(content) ? content.map((part: any) => typeof part?.text === "string" ? part.text : "").join("\\n")
+          : "";
+      };
+
+      const forcePaid = body?.force_paid === true;
+      const groqKey = Deno.env.get("GROQ_API_KEY") || "";
+      const groqModel = Deno.env.get("GROQ_VISION_MODEL") || "qwen/qwen3.8-27b";
+      let groqFailure = groqKey ? "GROQ_VISION_FAILED" : "GROQ_NOT_CONFIGURED";
+      if (groqKey && !forcePaid) {
+        try {
+          const upstream = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+            method: "POST",
+            headers: { Authorization: "Bearer " + groqKey, "Content-Type": "application/json", Accept: "application/json" },
+            body: JSON.stringify({
+              model: groqModel,
+              messages: [{ role: "user", content: [
+                { type: "text", text: prompt },
+                { type: "image_url", image_url: { url: imageData, detail: "high" } },
+              ] }],
+              max_tokens: 700,
+              temperature: 0.1,
+              response_format: { type: "json_object" },
+            }),
+            signal: AbortSignal.timeout(90000),
+          });
+          const raw = await upstream.text();
+          if (!upstream.ok) {
+            groqFailure = "GROQ_VISION_HTTP_" + upstream.status;
+            console.warn("EMA Groq product vision failed", {
+              status: upstream.status, model: groqModel,
+              detail: raw.replace(/Bearer\\s+\\S+/gi, "[redacted]").slice(0, 360)
+                .replace(/(?:gsk_[A-Za-z0-9_-]{12,}|sk-[A-Za-z0-9_-]{12,})/g, "[redacted]"),
+            });
+          } else {
+            const data = JSON.parse(raw);
+            const identification = extractIdentification(data);
+            if (identification.trim()) {
+              console.log("EMA product vision completed", { provider: "Groq", model: groqModel, user_id: userId });
+              return reply({ identification, provider: "Groq", model: groqModel });
+            }
+            groqFailure = "GROQ_VISION_EMPTY_RESULT";
+          }
+        } catch (error) {
+          groqFailure = error instanceof Error ? error.message.slice(0, 160) : "GROQ_VISION_NETWORK_ERROR";
+          console.warn("EMA Groq product vision unavailable", { model: groqModel, reason: groqFailure });
+        }
       }
-      const prompt = "Identify the main commercial product in this photo. Return concise Persian JSON only with keys product_name, brand, model, category, visual_description, search_query, confidence. Do not invent a brand or model; use empty string if uncertain. search_query should be a useful shopping search phrase in Persian and English.";
-      const upstream = await fetch(`${providerBase}/chat/completions`, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${providerKey}`, "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({
-          model: visionModel,
-          messages: [{ role: "user", content: [
-            { type: "text", text: prompt },
-            { type: "image_url", image_url: { url: imageData, detail: "high" } },
-          ] }],
-          max_tokens: 500,
-          temperature: 0.1,
-        }),
-        signal: AbortSignal.timeout(90000),
-      });
-      if (!upstream.ok) {
-        const detail = (await upstream.text()).slice(0, 500);
-        console.error("EMA product vision failed", { status: upstream.status, detail: detail.slice(0, 160) });
-        return reply({ error: { code: "VISION_PROVIDER_ERROR", message: `تشخیص تصویر ناموفق بود (HTTP ${upstream.status}).` } }, upstream.status);
+
+      // Never spend Gisoo balance unless the user explicitly opted in on this request.
+      if (!forcePaid && body?.allow_paid_fallback !== true) {
+        return reply({
+          error: {
+            code: groqFailure,
+            message: groqKey
+              ? "تحلیل تصویر با Groq انجام نشد. هیچ هزینه‌ای از کیف پول EMA کسر نشده؛ برای استفاده از مسیر پولی گیسو باید جایگزینی پولی را صریحاً فعال کنی."
+              : "کلید Groq برای تحلیل تصویر روی سرور تنظیم نشده است. هیچ هزینه‌ای از کیف پول EMA کسر نشده؛ مسیر پولی گیسو فقط با اجازه صریح قابل استفاده است.",
+          },
+        }, 503);
       }
-      const result = await upstream.json().catch(() => ({}));
-      const content = result?.choices?.[0]?.message?.content;
-      if (typeof content !== "string" || !content.trim()) {
-        return reply({ error: { code: "VISION_EMPTY_RESULT", message: "مدل نتوانست محصول را تشخیص دهد." } }, 502);
+
+      let gisooAccess: any = null;
+      try {
+        const catalog = await fetchGisooCatalog("chat");
+        const models = Array.isArray(catalog?.data) ? catalog.data : [];
+        const modelId = (item: any) => String(item?.id || "").trim();
+        const supportsVision = (item: any) => {
+          const capabilities = item?.capabilities || {};
+          return capabilities.vision === true || capabilities.image_input === true ||
+            capabilities.input_image === true || capabilities.image === true;
+        };
+        const modelRates = (item: any) => {
+          const pricing = item?.pricing || {};
+          const nested = (value: any): number => {
+            if (typeof value === "number") return value;
+            if (typeof value === "string") return Number(value) || 0;
+            if (value && typeof value === "object") return Number(value.per_million || value.usd_per_million || value.price || 0);
+            return 0;
+          };
+          return {
+            input: nested(pricing.input_per_million || pricing.text_input_per_million || pricing.input_usd_per_million || pricing.input),
+            output: nested(pricing.output_per_million || pricing.output_usd_per_million || pricing.output),
+          };
+        };
+        const configuredGisooModel = Deno.env.get("GISOO_PRODUCT_VISION_MODEL") || "gpt-4.1-mini";
+        const selected = models.find((item: any) => modelId(item) === configuredGisooModel && supportsVision(item)) ||
+          models.find((item: any) => supportsVision(item) && (modelRates(item).input > 0 || modelRates(item).output > 0));
+        if (!selected) throw new Error("GISOO_VISION_MODEL_UNAVAILABLE");
+        const model = modelId(selected);
+        const rates = modelRates(selected);
+        if (!model || !(rates.input > 0 || rates.output > 0)) throw new Error("GISOO_VISION_PRICE_MISSING");
+        const estimateUsd = (3000 * rates.input + 700 * rates.output) / 1_000_000;
+        gisooAccess = await getGisooMediaAccess("product_vision", model, estimateUsd);
+        const upstream = await fetch(gisooBase + "/chat/completions", {
+          method: "POST",
+          headers: { Authorization: "Bearer " + gisooKey, "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify({
+            model,
+            messages: [{ role: "user", content: [
+              { type: "text", text: prompt },
+              { type: "image_url", image_url: { url: imageData, detail: "high" } },
+            ] }],
+            max_tokens: 700,
+            temperature: 0.1,
+            response_format: { type: "json_object" },
+          }),
+          signal: AbortSignal.timeout(90000),
+        });
+        const raw = await upstream.text();
+        if (!upstream.ok) {
+          if (gisooAccess?.reservationId) {
+            await serviceFetch("rpc/ema_release_credits", {
+              method: "POST",
+              body: JSON.stringify({ p_reservation_id: gisooAccess.reservationId, p_reason: "gisoo_product_vision_http_" + upstream.status }),
+            }).catch(() => null);
+            gisooAccess.reservationId = null;
+          }
+          console.warn("EMA Gisoo product vision rejected request", { status: upstream.status, model, detail: raw.slice(0, 360) });
+          return reply({
+            error: { code: "GISOO_VISION_PROVIDER_ERROR", message: "گیسو درخواست تحلیل تصویر را نپذیرفت (HTTP " + upstream.status + "). اعتبار و مجوز مدل بینایی را بررسی کن." },
+          }, 502);
+        }
+        const data = JSON.parse(raw);
+        const identification = extractIdentification(data);
+        if (!identification.trim()) throw new Error("GISOO_VISION_EMPTY_RESULT");
+        const usage = data?.usage || {};
+        const inputTokens = Math.max(0, Number(usage.prompt_tokens || usage.input_tokens || 3000));
+        const outputTokens = Math.max(0, Number(usage.completion_tokens || usage.output_tokens || 700));
+        const measuredUsd = (inputTokens * rates.input + outputTokens * rates.output) / 1_000_000;
+        const actualUsd = measuredUsd > 0 ? measuredUsd : estimateUsd;
+        await settleGisooReservation(gisooAccess, "product_vision", model, actualUsd, inputTokens, outputTokens, {
+          fallback_from: "Groq", groq_failure: groqFailure,
+        });
+        console.log("EMA product vision completed", { provider: "Gisoo", model, fallback_from: "Groq", user_id: userId });
+        return reply({ identification, provider: "Gisoo", model, fallback_from: "Groq" });
+      } catch (error) {
+        if (gisooAccess?.reservationId) {
+          await serviceFetch("rpc/ema_release_credits", {
+            method: "POST",
+            body: JSON.stringify({ p_reservation_id: gisooAccess.reservationId, p_reason: "gisoo_product_vision_failed" }),
+          }).catch(() => null);
+        }
+        const code = error instanceof Error ? error.message : "GISOO_VISION_FAILED";
+        console.error("EMA Gisoo product vision failed", { code: code.slice(0, 180) });
+        const status = code === "PAID_ACCESS_REQUIRED" || code === "INSUFFICIENT_AI_CREDIT" ? 402 :
+          code === "ACCOUNT_NOT_ACTIVE" ? 403 : 503;
+        const message = code === "PAID_ACCESS_REQUIRED" ? "برای استفاده از مسیر پولی گیسو باید کیف پولت را شارژ کنی."
+          : code === "INSUFFICIENT_AI_CREDIT" ? "اعتبار کیف پول EMA برای تحلیل تصویر با گیسو کافی نیست."
+          : code === "GISOO_API_KEY_MISSING" ? "کلید گیسو روی سرور EMA تنظیم نشده است."
+          : code === "GISOO_VISION_MODEL_UNAVAILABLE" ? "مدل بینایی قابل استفاده در فهرست گیسو پیدا نشد."
+          : code === "GISOO_VISION_PRICE_MISSING" ? "قیمت مدل بینایی گیسو مشخص نیست؛ برای جلوگیری از هزینه نامعلوم درخواست اجرا نشد."
+          : "مسیر جایگزین پولی گیسو ناموفق بود؛ اعتبار، مدل و دسترسی کلید را بررسی کن.";
+        return reply({ error: { code, message } }, status);
       }
-      return reply({ identification: content });
     }
 
-    // Secure text-to-speech route with primary NetArz and automatic GapGPT fallback.
+    if (request.method === "POST" && route === "/v1/images/generations") {
+      const body = await jsonBody(request);
+      const prompt = String(body?.prompt || "").trim();
+      const requestedModel = String(body?.model || "").trim();
+      const count = Math.max(1, Math.min(10, Math.floor(Number(body?.n || 1))));
+      const size = String(body?.size || "1024x1024").trim();
+      const quality = String(body?.quality || "medium").trim();
+      const outputFormat = String(body?.output_format || "png").trim().toLowerCase();
+      const background = String(body?.background || "").trim().toLowerCase();
+      const inputImages = typeof body?.image === "string" ? [body.image] :
+        Array.isArray(body?.image) ? body.image.filter((value: unknown) => typeof value === "string" && String(value).trim()) as string[] : [];
+      if (!prompt || prompt.length > 4000 || requestedModel.length > 120 ||
+          !Number.isInteger(count) || count < 1 || count > 10 ||
+          !/^(\d{3,4})x(\d{3,4})$/.test(size) ||
+          !["png", "jpeg", "webp"].includes(outputFormat) ||
+          (background && background !== "transparent")) {
+        return reply({ error: { code: "INVALID_IMAGE_REQUEST", message: "مدل، توضیح یا تنظیمات تصویر معتبر نیست." } }, 400);
+      }
+      if (inputImages.length > 4 || inputImages.reduce((total, value) => total + value.length, 0) > 5_500_000 || inputImages.some((value) =>
+        value.length > 5_500_000 || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=\s]+$/i.test(value))) {
+        return reply({ error: { code: "INVALID_IMAGE_REFERENCES", message: "حداکثر چهار تصویر مرجع با فرمت JPEG، PNG یا WebP و حجم مناسب مجاز است." } }, 400);
+      }
+      if (requestedModel.startsWith("gisoo:")) {
+        const gisooModel = requestedModel.substring("gisoo:".length);
+        let access: any = null;
+        try {
+          const catalog = await fetchGisooCatalog("image");
+          const item = (catalog.data || []).find((entry: any) => entry.id === gisooModel);
+          if (!item) return reply({ error: { code: "GISOO_IMAGE_MODEL_NOT_ALLOWED", message: "مدل تصویر در فهرست مجاز کلید گیسو نیست." } }, 403);
+          const caps = item.capabilities || {};
+          const options = (value: any): string[] => Array.isArray(value) ? value.map((v: unknown) => String(v)) :
+            typeof value === "string" ? value.split(/[|,]/).map((v: string) => v.trim()).filter(Boolean) : [];
+          const supportsReferences = caps.image_input === true || caps.input_image === true ||
+            caps.reference_images === true || caps.supports_reference_images === true ||
+            ["gemini-3.1-flash-image", "gemini-3-pro-image", "gemini-3.1-flash-lite-image"].includes(gisooModel);
+          const maxReferenceImages = Math.max(0, Math.min(4, Number(caps.max_reference_images || caps.max_input_images || 4)));
+          if (inputImages.length && (!supportsReferences || inputImages.length > maxReferenceImages)) {
+            return reply({ error: { code: "IMAGE_REFERENCES_UNSUPPORTED", message: "این مدل از تعداد تصاویر مرجع انتخاب‌شده پشتیبانی نمی‌کند." } }, 400);
+          }
+          const allowedSizes = options(caps.sizes);
+          const allowedQualities = options(caps.quality || caps.qualities);
+          const allowedFormats = options(caps.output_formats || caps.output_format);
+          if ((allowedSizes.length && !allowedSizes.includes(size)) ||
+              (allowedQualities.length && !allowedQualities.includes(quality)) ||
+              (allowedFormats.length && !allowedFormats.includes(outputFormat))) {
+            return reply({ error: { code: "IMAGE_OPTION_UNSUPPORTED", message: "یکی از تنظیمات انتخاب‌شده برای این مدل پشتیبانی نمی‌شود." } }, 400);
+          }
+          if (background === "transparent" && !["png", "webp"].includes(outputFormat)) {
+            return reply({ error: { code: "IMAGE_TRANSPARENT_FORMAT_UNSUPPORTED", message: "پس‌زمینه شفاف فقط با خروجی PNG یا WebP قابل تولید است." } }, 400);
+          }
+          if (background === "transparent" && caps.transparent_background !== true &&
+              caps.supports_transparent_background !== true && !options(caps.backgrounds).includes("transparent") &&
+              !["gpt-image-1-mini", "gpt-image-1.5"].includes(gisooModel)) {
+            return reply({ error: { code: "IMAGE_TRANSPARENT_BACKGROUND_UNSUPPORTED", message: "این مدل پس‌زمینه شفاف تولید نمی‌کند." } }, 400);
+          }
+          const pricing = item.pricing || {};
+          const nestedPrice = (value: any): number => {
+            if (typeof value === "number") return value;
+            if (typeof value === "string") return Number(value) || 0;
+            if (value && typeof value === "object") return Math.max(0, ...Object.values(value).map(nestedPrice));
+            return 0;
+          };
+          const perImage = nestedPrice(pricing.per_image || pricing.image_per_image);
+          const perRequest = nestedPrice(pricing.per_request);
+          const outputRate = nestedPrice(pricing.output_per_million || pricing.image_output_per_million);
+          const inputRate = nestedPrice(pricing.input_per_million || pricing.image_input_per_million);
+          const estimateUsd = perImage > 0 ? perImage * count :
+            perRequest > 0 ? perRequest * count :
+            outputRate > 0 ? (outputRate * 8000 * count / 1_000_000) +
+              (inputRate > 0 ? inputRate * 1200 * inputImages.length / 1_000_000 : 0) : 0;
+          if (!(estimateUsd > 0)) return reply({ error: { code: "GISOO_IMAGE_PRICE_MISSING", message: "قیمت مدل تصویر از گیسو دریافت نشد؛ برای جلوگیری از هزینه ناخواسته اجرا متوقف شد." } }, 503);
+          access = await getGisooMediaAccess("gisoo_image", gisooModel, estimateUsd);
+          const upstreamPayload: Record<string, unknown> = {
+            model: gisooModel, prompt, n: count, size, quality, output_format: outputFormat,
+          };
+          if (background) upstreamPayload.background = background;
+          if (inputImages.length) upstreamPayload.image = inputImages;
+          const upstream = await fetch(gisooBase + "/images/generations", {
+            method: "POST",
+            headers: { Authorization: "Bearer " + gisooKey, "Content-Type": "application/json", Accept: "application/json" },
+            body: JSON.stringify(upstreamPayload),
+            signal: AbortSignal.timeout(180000),
+          });
+          const raw = await upstream.text();
+          if (!upstream.ok) {
+            if (access.reservationId) await serviceFetch("rpc/ema_release_credits", {
+              method: "POST", body: JSON.stringify({ p_reservation_id: access.reservationId, p_reason: "gisoo_image_http_" + upstream.status }),
+            }).catch(() => null);
+            access.reservationId = null;
+            return reply({ error: { code: "GISOO_IMAGE_FAILED", message: "ساخت تصویر با گیسو ناموفق بود؛ مدل و اعتبار حساب را بررسی کن.", upstream_status: upstream.status } }, upstream.status === 402 ? 402 : 502);
+          }
+          const result = JSON.parse(raw);
+          const usage = result?.usage || {};
+          const reportedUsd = Number(result?.usd || usage?.cost_usd || result?.cost_usd || 0);
+          const actualUsd = reportedUsd > 0 ? reportedUsd : estimateUsd;
+          await settleGisooReservation(access, "gisoo_image", gisooModel, actualUsd,
+            Number(usage?.input_tokens || 0), Number(usage?.output_tokens || 0), {
+              prompt_chars: prompt.length, output_count: count, reference_image_count: inputImages.length,
+              size, quality, output_format: outputFormat, transparent_background: background === "transparent",
+            });
+          console.log("EMA Gisoo image generated", { user_id: userId, model: gisooModel, provider: "Gisoo", output_count: count, reference_image_count: inputImages.length, cost_usd: actualUsd });
+          return reply({ ...result, ema_provider: { name: "Gisoo", model: gisooModel }, ema_billing: { provider_cost_usd: actualUsd, charged_by_ema_wallet: true } });
+        } catch (error) {
+          if (access?.reservationId) await serviceFetch("rpc/ema_release_credits", {
+            method: "POST", body: JSON.stringify({ p_reservation_id: access.reservationId, p_reason: "gisoo_image_failed" }),
+          }).catch(() => null);
+          const code = error instanceof Error ? error.message : "GISOO_IMAGE_FAILED";
+          const status = code === "PAID_ACCESS_REQUIRED" || code === "INSUFFICIENT_AI_CREDIT" ? 402 :
+            code === "ACCOUNT_NOT_ACTIVE" ? 403 : 503;
+          return reply({ error: { code, message: code === "PAID_ACCESS_REQUIRED" ? "برای ساخت تصویر ابتدا کیف پول EMA را شارژ کن." :
+            code === "INSUFFICIENT_AI_CREDIT" ? "اعتبار کیف پول برای ساخت تصویر کافی نیست." :
+            "ساخت تصویر با گیسو ناموفق بود؛ قیمت و دسترسی مدل را بررسی کن." } }, status);
+        }
+      }
+      return reply({ error: { code: "GISOO_IMAGE_MODEL_REQUIRED", message: "برای ساخت تصویر باید از کتابخانه گیسو یک مدل انتخاب کنی؛ مدل‌های دیگر در این بخش غیرفعال‌اند." } }, 403);
+    }
+
+    if (request.method === "POST" && route === "/v1/audio/transcriptions") {
+      const declaredLength = Number(request.headers.get("content-length") || 0);
+      if (declaredLength > 25 * 1024 * 1024) return reply({ error: { code: "AUDIO_TOO_LARGE", message: "حجم فایل صوتی بیش از ۲۵ مگابایت است." } }, 413);
+      let form: FormData;
+      try { form = await request.formData(); }
+      catch { return reply({ error: { code: "INVALID_AUDIO_FORM", message: "فایل صوتی معتبر دریافت نشد." } }, 400); }
+      const audio = form.get("file");
+      if (!(audio instanceof File) || audio.size < 1024 || audio.size > 24 * 1024 * 1024) {
+        return reply({ error: { code: "INVALID_AUDIO_FILE", message: "فایل صوتی خالی یا بیش از حد بزرگ است." } }, 400);
+      }
+      let requestedSttModel = String(form.get("model") || "").trim();
+      // If the app has not persisted a speech model yet, choose the first live,
+      // priced transcription model from the authenticated catalog. This prevents
+      // the microphone from failing with a misleading 403 on a fresh install.
+      if (!requestedSttModel.startsWith("gisoo:") && !requestedSttModel.startsWith("groq:")) {
+        try {
+          const catalog = await fetchGisooCatalog("audio_stt");
+          const fallback = (catalog.data || []).find((entry: any) => {
+            const price = entry?.pricing || {};
+            return Number(price.per_minute || price.per_minute_usd || price.usd_per_minute || 0) > 0 ||
+              Number(price.per_second || 0) > 0 ||
+              Number(price.input_per_million || price.output_per_million || 0) > 0;
+          });
+          if (fallback?.id) requestedSttModel = "gisoo:" + String(fallback.id);
+        } catch (catalogError) {
+          console.warn("EMA speech model auto-selection failed", catalogError instanceof Error ? catalogError.message : "unknown");
+        }
+      }
+      if (!requestedSttModel.startsWith("gisoo:") && !requestedSttModel.startsWith("groq:")) {
+        return reply({ error: { code: "EMA_STT_MODEL_UNAVAILABLE", message: "در حال حاضر مدل تشخیص گفتار فعالی در حساب EMA پیدا نشد. کمی بعد دوباره تلاش کن." } }, 503);
+      }
+      if (requestedSttModel.startsWith("gisoo:")) {
+        const gisooModel = requestedSttModel.substring("gisoo:".length);
+        let access: any = null;
+        try {
+          const catalog = await fetchGisooCatalog("audio_stt");
+          const item = (catalog.data || []).find((entry: any) => entry.id === gisooModel);
+          if (!item) return reply({ error: { code: "GISOO_STT_MODEL_NOT_ALLOWED", message: "مدل تبدیل گفتار به متن در فهرست مجاز کلید گیسو نیست." } }, 403);
+          const pricing = item.pricing || {};
+          const perMinute = Number(pricing.per_minute || pricing.per_minute_usd || pricing.usd_per_minute || 0);
+          const perSecond = Number(pricing.per_second || 0);
+          const perMillion = Number(pricing.input_per_million || pricing.output_per_million || 0);
+          const estimatedMinutes = Math.max(1, Math.ceil(audio.size / 480000));
+          const estimateUsd = perMinute > 0 ? perMinute * estimatedMinutes : perSecond > 0 ? perSecond * estimatedMinutes * 60 : perMillion > 0 ? perMillion * 500 * estimatedMinutes / 1_000_000 : 0;
+          if (!(estimateUsd > 0)) return reply({ error: { code: "GISOO_STT_PRICE_MISSING", message: "قیمت مدل تشخیص گفتار از گیسو دریافت نشد؛ اجرا متوقف شد." } }, 503);
+          access = await getGisooMediaAccess("gisoo_stt", gisooModel, estimateUsd);
+          const upstreamForm = new FormData();
+          upstreamForm.set("file", audio, audio.name || "ema-voice.m4a");
+          upstreamForm.set("model", gisooModel);
+          upstreamForm.set("language", "fa");
+          upstreamForm.set("response_format", "json");
+          upstreamForm.set("temperature", "0");
+          upstreamForm.set("prompt", "گفتار فارسی محاوره‌ای ایران. نام ایما، EMA، ژورنال، دیجیتال DNA، سلامت، ورزش، سفر و امور مالی را دقیق بنویس.");
+          const upstream = await fetch(gisooBase + "/audio/transcriptions", {
+            method: "POST",
+            headers: { Authorization: "Bearer " + gisooKey, Accept: "application/json" },
+            body: upstreamForm, signal: AbortSignal.timeout(100000),
+          });
+          const raw = await upstream.text();
+          if (!upstream.ok) {
+            if (access.reservationId) await serviceFetch("rpc/ema_release_credits", {
+              method: "POST", body: JSON.stringify({ p_reservation_id: access.reservationId, p_reason: "gisoo_stt_http_" + upstream.status }),
+            }).catch(() => null);
+            access.reservationId = null;
+            return reply({ error: { code: "GISOO_STT_FAILED", message: "تبدیل گفتار به متن ناموفق بود؛ دسترسی مدل و اعتبار کیف پول را بررسی کن.", upstream_status: upstream.status } }, upstream.status === 402 ? 402 : 502);
+          }
+          const result = JSON.parse(raw);
+          const transcript = String(result?.text || "").trim();
+          if (!transcript) {
+            if (access.reservationId) await serviceFetch("rpc/ema_release_credits", {
+              method: "POST", body: JSON.stringify({ p_reservation_id: access.reservationId, p_reason: "gisoo_stt_empty_transcript" }),
+            }).catch(() => null);
+            access.reservationId = null;
+            return reply({ error: { code: "GISOO_STT_EMPTY_TRANSCRIPT", message: "گفتاری در فایل صوتی تشخیص داده نشد." } }, 422);
+          }
+          const reportedUsd = Number(result?.usd || result?.usage?.cost_usd || 0);
+          const actualUsd = reportedUsd > 0 ? reportedUsd : estimateUsd;
+          await settleGisooReservation(access, "gisoo_stt", gisooModel, actualUsd, 0, 0, { audio_bytes: audio.size });
+          console.log("EMA Persian speech transcribed", { provider: "Gisoo", model: gisooModel, user_id: userId, audio_bytes: audio.size });
+          return reply({ text: transcript, ema_provider: { name: "Gisoo", model: gisooModel },
+            ema_billing: { provider_cost_usd: actualUsd, charged_by_ema_wallet: true } });
+        } catch (error) {
+          if (access?.reservationId) await serviceFetch("rpc/ema_release_credits", {
+            method: "POST", body: JSON.stringify({ p_reservation_id: access.reservationId, p_reason: "gisoo_stt_failed" }),
+          }).catch(() => null);
+          const code = error instanceof Error ? error.message : "GISOO_STT_FAILED";
+          const status = code === "PAID_ACCESS_REQUIRED" || code === "INSUFFICIENT_AI_CREDIT" ? 402 :
+            code === "ACCOUNT_NOT_ACTIVE" ? 403 : 503;
+          return reply({ error: { code, message: code === "PAID_ACCESS_REQUIRED" ? "برای تبدیل گفتار با مدل گیسو ابتدا کیف پول EMA را شارژ کن." :
+            code === "INSUFFICIENT_AI_CREDIT" ? "اعتبار کیف پول برای تبدیل گفتار کافی نیست." :
+            "تبدیل گفتار ناموفق بود؛ قیمت و دسترسی مدل را بررسی کن." } }, status);
+        }
+      }
+
+      const groqKey = Deno.env.get("GROQ_API_KEY") || "";
+      if (!groqKey) return reply({ error: { code: "GROQ_STT_NOT_CONFIGURED", message: "سرویس تشخیص گفتار Groq روی سرور تنظیم نشده است." } }, 503);
+      const upstreamForm = new FormData();
+      upstreamForm.set("file", audio, audio.name || "ema-voice.m4a");
+      const groqModel = requestedSttModel.startsWith("groq:") ? requestedSttModel.substring("groq:".length) : "whisper-large-v3";
+      const allowedGroqSttModels = new Set(["whisper-large-v3", "whisper-large-v3-turbo"]);
+      if (!allowedGroqSttModels.has(groqModel)) return reply({ error: { code: "GROQ_STT_MODEL_NOT_ALLOWED", message: "مدل رایگان تشخیص گفتار معتبر نیست." } }, 400);
+      upstreamForm.set("model", groqModel);
+      upstreamForm.set("language", "fa");
+      upstreamForm.set("response_format", "json");
+      upstreamForm.set("temperature", "0");
+      upstreamForm.set("prompt", "گفتار فارسی محاوره‌ای ایران. نام ایما، EMA، ژورنال، دیجیتال DNA، سلامت، ورزش، سفر، امور مالی و نام‌های خاص را دقیق بنویس.");
+      const upstream = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${groqKey}` },
+        body: upstreamForm,
+        signal: AbortSignal.timeout(85000),
+      }).catch((error) => {
+        console.error("EMA Groq speech transcription network failure", error instanceof Error ? error.message : "network error");
+        return null;
+      });
+      if (!upstream) return reply({ error: { code: "GROQ_STT_UNAVAILABLE", message: "اتصال به سرویس تشخیص گفتار Groq برقرار نشد." } }, 503);
+      const raw = await upstream.text();
+      if (!upstream.ok) {
+        console.warn("EMA Groq speech transcription rejected", { status: upstream.status, detail: raw.slice(0, 240), user_id: userId });
+        const status = upstream.status === 401 || upstream.status === 403 ? 503 : upstream.status;
+        return reply({ error: { code: "GROQ_STT_PROVIDER_ERROR", message: status === 429
+          ? "محدودیت درخواست Groq برای تشخیص گفتار؛ کمی بعد دوباره تلاش کن."
+          : "سرویس تشخیص گفتار Groq موقتاً پاسخگو نیست." } }, status);
+      }
+      let result: any;
+      try { result = JSON.parse(raw); } catch { return reply({ error: { code: "GROQ_STT_INVALID_RESPONSE", message: "پاسخ سرویس تشخیص گفتار معتبر نیست." } }, 502); }
+      const transcript = String(result?.text || "").trim();
+      if (!transcript) return reply({ error: { code: "GROQ_STT_EMPTY_TRANSCRIPT", message: "گفتاری در فایل صوتی تشخیص داده نشد." } }, 422);
+      console.log("EMA Persian speech transcribed", { provider: "Groq", model: groqModel, user_id: userId, audio_bytes: audio.size });
+      return reply({ text: transcript, ema_provider: { name: "Groq", model: groqModel }, ema_billing: { charged_by_ema_wallet: false } });
+    }
+
+    if (request.method === "POST" && route === "/v1/audio/voice-change") {
+      const declaredLength = Number(request.headers.get("content-length") || 0);
+      if (declaredLength > 25 * 1024 * 1024) return reply({ error: { code: "AUDIO_TOO_LARGE", message: "حجم فایل صوتی بیش از ۲۵ مگابایت است." } }, 413);
+      let form: FormData;
+      try { form = await request.formData(); }
+      catch { return reply({ error: { code: "INVALID_AUDIO_FORM", message: "فایل صوتی معتبر دریافت نشد." } }, 400); }
+      const audio = form.get("file");
+      if (!(audio instanceof File) || audio.size < 1024 || audio.size > 24 * 1024 * 1024) {
+        return reply({ error: { code: "INVALID_AUDIO_FILE", message: "فایل صوتی خالی یا بیش از حد بزرگ است." } }, 400);
+      }
+      const requestedModel = String(form.get("model") || "").trim();
+      if (!requestedModel.startsWith("gisoo:")) {
+        return reply({ error: { code: "GISOO_VOICE_MODEL_REQUIRED", message: "برای تغییر صدا یک مدل گیسو را از کتابخانه انتخاب کن." } }, 403);
+      }
+      const model = requestedModel.substring("gisoo:".length);
+      let access: any = null;
+      try {
+        const catalog = await fetchGisooCatalog("audio_sts");
+        const item = (catalog.data || []).find((entry: any) => entry.id === model);
+        if (!item) return reply({ error: { code: "GISOO_VOICE_MODEL_NOT_ALLOWED", message: "مدل تغییر صدا در فهرست مجاز کلید گیسو نیست." } }, 403);
+        const pricing = item.pricing || {};
+        const minutes = Math.max(1, Math.ceil(audio.size / 480000));
+        const perMinute = Number(pricing.per_minute || pricing.per_minute_usd || pricing.usd_per_minute || 0);
+        const perSecond = Number(pricing.per_second || 0);
+        const perMillion = Number(pricing.input_per_million || pricing.output_per_million || 0);
+        const estimateUsd = perMinute > 0 ? perMinute * minutes :
+          perSecond > 0 ? perSecond * minutes * 60 : perMillion > 0 ? perMillion * 500 * minutes / 1_000_000 : 0;
+        if (!(estimateUsd > 0)) return reply({ error: { code: "GISOO_VOICE_PRICE_MISSING", message: "قیمت مدل تغییر صدا از گیسو دریافت نشد؛ اجرا متوقف شد." } }, 503);
+        access = await getGisooMediaAccess("gisoo_voice_change", model, estimateUsd);
+        const upstreamForm = new FormData();
+        upstreamForm.set("file", audio, audio.name || "ema-voice-input.mp3");
+        upstreamForm.set("model", model);
+        upstreamForm.set("voice", String(form.get("voice") || "george"));
+        upstreamForm.set("remove_background_noise", String(form.get("remove_background_noise") || "false"));
+        const upstream = await fetch(gisooBase + "/audio/voice-change", {
+          method: "POST",
+          headers: { Authorization: "Bearer " + gisooKey, Accept: "audio/mpeg, application/octet-stream, application/json" },
+          body: upstreamForm, signal: AbortSignal.timeout(180000),
+        });
+        if (!upstream.ok) {
+          const detail = await upstream.text();
+          if (access.reservationId) await serviceFetch("rpc/ema_release_credits", {
+            method: "POST", body: JSON.stringify({ p_reservation_id: access.reservationId, p_reason: "gisoo_voice_change_http_" + upstream.status }),
+          }).catch(() => null);
+          access.reservationId = null;
+          return reply({ error: { code: "GISOO_VOICE_CHANGE_FAILED", message: "تبدیل صدا با گیسو ناموفق بود؛ مدل و اعتبار را بررسی کن.", upstream_status: upstream.status } }, upstream.status === 402 ? 402 : 502);
+        }
+        const audioBytes = await upstream.arrayBuffer();
+        if (!audioBytes.byteLength) throw new Error("GISOO_VOICE_CHANGE_EMPTY");
+        const reportedUsd = Number(upstream.headers.get("x-gisoo-cost-usd") || upstream.headers.get("x-request-cost-usd") || 0);
+        const actualUsd = reportedUsd > 0 ? reportedUsd : estimateUsd;
+        await settleGisooReservation(access, "gisoo_voice_change", model, actualUsd, 0, 0,
+          { voice: String(form.get("voice") || "george"), audio_bytes: audio.size });
+        return new Response(audioBytes, {
+          status: 200,
+          headers: { ...corsHeaders, "Content-Type": upstream.headers.get("content-type") || "audio/mpeg", "Cache-Control": "no-store" },
+        });
+      } catch (error) {
+        if (access?.reservationId) await serviceFetch("rpc/ema_release_credits", {
+          method: "POST", body: JSON.stringify({ p_reservation_id: access.reservationId, p_reason: "gisoo_voice_change_failed" }),
+        }).catch(() => null);
+        const code = error instanceof Error ? error.message : "GISOO_VOICE_CHANGE_FAILED";
+        const status = code === "PAID_ACCESS_REQUIRED" || code === "INSUFFICIENT_AI_CREDIT" ? 402 :
+          code === "ACCOUNT_NOT_ACTIVE" ? 403 : 503;
+        return reply({ error: { code, message: code === "PAID_ACCESS_REQUIRED" ? "برای تغییر صدا ابتدا کیف پول EMA را شارژ کن." :
+          code === "INSUFFICIENT_AI_CREDIT" ? "اعتبار کیف پول برای تغییر صدا کافی نیست." :
+          "تبدیل صدا با گیسو ناموفق بود؛ قیمت و دسترسی مدل را بررسی کن." } }, status);
+      }
+    }
+
+    if (request.method === "POST" && route === "/v1/audio/speech/estimate") {
+      const body = await jsonBody(request);
+      const input = String(body?.input || "").trim();
+      if (!input || input.length > 4096) return reply({ error: { code: "INVALID_SPEECH_INPUT", message: "متن گفتار خالی یا بیش از حد طولانی است." } }, 400);
+      const catalog = await fetchGisooCatalog("audio_tts");
+      const items: any[] = Array.isArray(catalog?.data) ? catalog.data : [];
+      const requested = String(body?.model || Deno.env.get("GISOO_TTS_MODEL") || "").trim();
+      const available = items.filter((item: any) => item?.id && (item?.type === "audio_tts" || /eleven|tts/i.test(String(item.id))));
+      const preferred = requested ? available.find((item: any) => String(item.id) === requested) : null;
+      const ordered = [preferred, ...available.filter((item: any) => /eleven-v4/i.test(String(item.id))),
+        ...available.filter((item: any) => /eleven-v3/i.test(String(item.id))),
+        ...available.filter((item: any) => !/eleven-v[34]/i.test(String(item.id)))].filter((item: any, i: number, all: any[]) => item && all.findIndex((other: any) => other.id === item.id) === i);
+      const selected = ordered[0];
+      if (!selected) return reply({ error: { code: "GISOO_TTS_MODEL_NOT_ALLOWED", message: "مدل گفتار در فهرست مجاز گیسو پیدا نشد." } }, 503);
+      const pricing = selected.pricing || {};
+      const inputRate = Number(pricing.input_per_million || pricing.input_usd_per_million || 0);
+      const outputRate = Number(pricing.output_per_million || pricing.output_usd_per_million || 0);
+      const characterRate = Number(pricing.per_million_characters || pricing.per_million_chars || pricing.characters_per_million ||
+        (Number(pricing.per_character || 0) * 1_000_000) || (Number(pricing.per_1k_characters || pricing.per_1k_chars || 0) * 1000) || 0);
+      const estimateUsd = characterRate > 0 ? (input.length * characterRate) / 1_000_000 :
+        ((Math.ceil(input.length / 4) * inputRate) + (Math.ceil(input.length / 3) * outputRate)) / 1_000_000;
+      if (!(estimateUsd > 0)) return reply({ error: { code: "GISOO_TTS_PRICE_MISSING", message: "تعرفه تبدیل متن به گفتار مشخص نیست." } }, 503);
+      const [billingRows, walletRows] = await Promise.all([
+        serviceFetch("ema_billing_settings?select=ai_billing_enabled,usd_to_toman,markup_bps,credits_per_toman&singleton=eq.true&limit=1"),
+        serviceFetch("ema_credit_wallets?select=balance_credits&user_id=eq." + userId + "&limit=1"),
+      ]);
+      const billing = billingRows?.[0] || {};
+      const usdToToman = Number(billing.usd_to_toman || 0);
+      const creditsPerToman = Number(billing.credits_per_toman || 0);
+      const markup = Math.max(0, Number(billing.markup_bps || 0));
+      if (billing.ai_billing_enabled !== true || !(usdToToman > 0) || !(creditsPerToman > 0)) return reply({ error: { code: "AI_BILLING_NOT_ENABLED", message: "تعرفه و نرخ تبدیل کردیت هنوز آماده نیست." } }, 503);
+      const estimatedCredits = Math.max(1, Math.ceil(estimateUsd * usdToToman * (1 + markup / 10000) * creditsPerToman));
+      const balanceCredits = Number(walletRows?.[0]?.balance_credits || 0);
+      return reply({ model: String(selected.id), estimatedCredits, balanceCredits, canAfford: balanceCredits >= estimatedCredits });
+    }
+
     if (request.method === "POST" && route === "/v1/audio/speech") {
       const body = await jsonBody(request);
       const input = String(body?.input || "").trim();
@@ -129,385 +1546,1825 @@ Deno.serve(async (request: Request) => {
         return reply({ error: { code: "INVALID_SPEECH_INPUT", message: "متن گفتار خالی یا بیش از حد طولانی است." } }, 400);
       }
 
-      const primaryKey = Deno.env.get("CHAT_PRIMARY_API_KEY") || Deno.env.get("Netarz") || "";
-      const primaryBase = (Deno.env.get("CHAT_PRIMARY_BASE_URL") || "https://netarz.ir/api/ai/v1").replace(/\/+$/, "");
-      const secondaryKey = Deno.env.get("CHAT_SECONDARY_API_KEY") || Deno.env.get("CHAT_SECONDARY_APLIKEY") || "";
-      let secondaryBase = Deno.env.get("CHAT_SECONDARY_BASE_URL") || "https://api.gapgpt.app/v1";
-      while (secondaryBase.endsWith("/")) secondaryBase = secondaryBase.slice(0, -1);
-      const requestedModel = String(body?.model || "gpt-4o-mini-tts");
-      const requestedVoice = String(body?.voice || "nova");
-      const instructions = String(body?.instructions || "Speak Persian (Farsi) naturally and clearly.");
-
-      const speechProviders = [
-        ...(primaryKey && primaryBase.startsWith("https://") ? [{
-          name: "NetArz", key: primaryKey, base: primaryBase,
-          model: requestedModel, voice: requestedVoice,
-        }] : []),
-        ...(secondaryKey && secondaryBase.startsWith("https://") ? [{
-          name: "GapGPT", key: secondaryKey, base: secondaryBase,
-          model: Deno.env.get("CHAT_SECONDARY_TTS_MODEL") || requestedModel,
-          voice: Deno.env.get("CHAT_SECONDARY_TTS_VOICE") || requestedVoice,
-        }] : []),
-      ];
-      if (!speechProviders.length) {
-        return reply({ error: { code: "SPEECH_GATEWAY_NOT_CONFIGURED", message: "هیچ سرویس ساخت صدایی روی سرور تنظیم نشده است." } }, 503);
+      // Dedicated Gisoo credentials only. Never borrow or forward a NetArz key.
+      const gisooTtsKey = Deno.env.get("GISOO_LIVE_API_KEY") || Deno.env.get("GISOO_API_KEY") || "";
+      const requestedTtsModel = String(body?.model || "").trim();
+      const requestedGender = String(body?.gender || "male").trim().toLowerCase() === "female" ? "female" : "male";
+      if (!gisooTtsKey || !gisooBaseAllowed) {
+        return reply({ error: { code: "GISOO_TTS_NOT_CONFIGURED", message: "کلید اختصاصی گیسو روی سرور EMA تنظیم نشده است." } }, 503);
       }
 
-      let lastStatus = 502;
-      let lastDetail = "";
-      for (const provider of speechProviders) {
-        try {
-          const upstream = await fetch(`${provider.base}/audio/speech`, {
-            method: "POST",
-            headers: {
-              Authorization: `Bearer ${provider.key}`,
-              "Content-Type": "application/json",
-              Accept: "audio/mpeg, application/octet-stream, application/json",
-            },
-            body: JSON.stringify({
-              model: provider.model,
-              voice: provider.voice,
-              input,
-              instructions,
-              response_format: "mp3",
-            }),
-            signal: AbortSignal.timeout(120000),
-          });
-          if (upstream.ok) {
-            console.log("EMA speech generated", { provider: provider.name, status: upstream.status });
-            return new Response(await upstream.arrayBuffer(), {
-              status: 200,
-              headers: {
-                ...corsHeaders,
-                "Content-Type": upstream.headers.get("Content-Type") || "audio/mpeg",
-                "Cache-Control": "no-store",
-              },
+      const gisooHeaders = { Authorization: "Bearer " + gisooTtsKey, Accept: "application/json" };
+      let gisooBilling: any = null;
+      let gisooBillingModel = "";
+      let gisooEstimatedUsd = 0;
+      try {
+        // Discover the live TTS catalog and Persian voices instead of guessing
+        // unsupported OpenAI TTS models such as tts-1 / tts-1-hd.
+        const [modelsResponse, voicesResponse] = await Promise.all([
+          fetch(gisooBase + "/models?type=audio_tts", {
+            method: "GET", headers: gisooHeaders, signal: AbortSignal.timeout(20000),
+          }),
+          fetch(gisooBase + "/audio/voices?language=fa&gender=" + requestedGender, {
+            method: "GET", headers: gisooHeaders, signal: AbortSignal.timeout(20000),
+          }),
+        ]);
+
+        if (!modelsResponse.ok) {
+          const detail = await modelsResponse.text();
+          console.warn("EMA Gisoo TTS catalog request failed", { status: modelsResponse.status, detail: detail.slice(0, 180) });
+          return reply({ error: { code: "GISOO_TTS_CATALOG_FAILED", message: "دریافت فهرست مدل‌های گفتار گیسو ناموفق بود؛ دسترسی کلید API را بررسی کن." } }, 502);
+        }
+        const modelCatalog: any = await modelsResponse.json();
+        const modelItems: any[] = Array.isArray(modelCatalog?.data) ? modelCatalog.data : [];
+        if (!modelItems.length) {
+          return reply({ error: { code: "GISOO_TTS_NO_MODELS", message: "در فهرست گیسو هیچ مدل تبدیل متن به گفتاری فعال نیست." } }, 503);
+        }
+
+        let voiceCatalog: any = {};
+        if (voicesResponse.ok) voiceCatalog = await voicesResponse.json().catch(() => ({}));
+        else {
+          const detail = await voicesResponse.text().catch(() => "");
+          console.warn("EMA Gisoo Persian voice catalog unavailable", { status: voicesResponse.status, detail: detail.slice(0, 180) });
+        }
+
+        const preferredModel = requestedTtsModel || String(Deno.env.get("GISOO_TTS_MODEL") || "").trim();
+        const preferredIds = [preferredModel, "eleven-v4", "eleven-v3"].filter(Boolean);
+        const ttsModels = modelItems.filter((item: any) =>
+          item?.id && (item?.type === "audio_tts" || /eleven|tts/i.test(String(item.id))) &&
+          (!requestedTtsModel || String(item.id) === requestedTtsModel)
+        );
+        const orderedModels = [
+          ...preferredIds.map((id) => ttsModels.find((item: any) => item.id === id)).filter(Boolean),
+          ...ttsModels.filter((item: any) => /eleven-v4/i.test(String(item.id))),
+          ...ttsModels.filter((item: any) => /eleven-v3/i.test(String(item.id))),
+          ...ttsModels.filter((item: any) => !/eleven-v[34]/i.test(String(item.id))),
+        ].filter((item: any, index: number, all: any[]) => all.findIndex((other: any) => other.id === item.id) === index);
+
+        if (!orderedModels.length) {
+          return reply({ error: { code: "GISOO_TTS_MODEL_NOT_ALLOWED", message: "مدل گفتار انتخاب‌شده در فهرست مجاز کلید گیسو نیست." } }, 403);
+        }
+        gisooBillingModel = String(orderedModels[0].id);
+        const ttsPricing = orderedModels[0].pricing || {};
+        const ttsInputRate = Number(ttsPricing.input_per_million || ttsPricing.input_usd_per_million || 0);
+        const ttsOutputRate = Number(ttsPricing.output_per_million || ttsPricing.output_usd_per_million || 0);
+        const ttsCharacterRate = Number(ttsPricing.per_million_characters || ttsPricing.per_million_chars ||
+          ttsPricing.characters_per_million || (Number(ttsPricing.per_character || 0) * 1_000_000) ||
+          (Number(ttsPricing.per_1k_characters || ttsPricing.per_1k_chars || 0) * 1000) || 0);
+        gisooEstimatedUsd = ttsCharacterRate > 0
+          ? (input.length * ttsCharacterRate) / 1_000_000
+          : ((Math.ceil(input.length / 4) * ttsInputRate) + (Math.ceil(input.length / 3) * ttsOutputRate)) / 1_000_000;
+        if (!(gisooEstimatedUsd > 0)) {
+          return reply({ error: { code: "GISOO_TTS_PRICE_MISSING", message: "قیمت مدل گفتار از کاتالوگ گیسو دریافت نشد؛ برای جلوگیری از هزینه ناخواسته اجرا متوقف شد." } }, 503);
+        }
+        gisooBilling = await getGisooMediaAccess("gisoo_tts", gisooBillingModel, gisooEstimatedUsd);
+
+        const voiceData: any[] = Array.isArray(voiceCatalog?.data) ? voiceCatalog.data : [];
+        const malePersianNames = ["arash", "arash-clear", "mr-o", "arman", "mahdi", "mammo", "danesh"];
+        const femalePersianNames: string[] = [];
+        const requestedVoice = String(body?.voice || "").trim() ||
+          (requestedGender === "male" ? String(Deno.env.get("GISOO_TTS_VOICE") || Deno.env.get("NETARZ_TTS_VOICE") || "").trim() : "");
+        let speechResponse: Response | null = null;
+        let speechModel = "";
+        let speechVoice = "";
+        let lastErrorCode = "";
+        let lastErrorStatus = 0;
+
+        for (const modelItem of orderedModels) {
+          const model = String(modelItem.id);
+          const modelVoiceConfig = voiceCatalog?.models?.[model] || {};
+          const allowedVoices: string[] = Array.isArray(modelVoiceConfig.voices) ? modelVoiceConfig.voices : [];
+          const isGeminiTts = /^gemini-3\.8-flash-tts/i.test(model);
+          const geminiMaleVoices = ["Achird", "Algenib", "Algieba", "Alnilam", "Charon", "Enceladus", "Fenrir", "Iapetus", "Orus", "Puck", "Rasalgethi", "Schedar", "Umbriel"];
+          const geminiFemaleVoices = ["Aoede", "Autonoe", "Callirrhoe", "Kore", "Leda", "Pulcherrima", "Zephyr"];
+          const voicesFromData = voiceData
+            .filter((voice: any) => (!voice?.language || String(voice.language).toLowerCase().startsWith("fa")) &&
+              (!voice?.gender || String(voice.gender).toLowerCase() === requestedGender))
+            .flatMap((voice: any) => [voice.voice_id, voice.name].filter((v: any) => typeof v === "string"));
+          const genderPresetVoices = isGeminiTts
+            ? (requestedGender === "female" ? geminiFemaleVoices : geminiMaleVoices)
+            : (requestedGender === "female" ? femalePersianNames : malePersianNames);
+          const candidateVoices = [
+            requestedVoice,
+            ...genderPresetVoices,
+            ...voicesFromData,
+            ...allowedVoices,
+          ].filter((voice, index, all) => !!voice && all.indexOf(voice) === index);
+          const voice = isGeminiTts
+            ? (requestedVoice || (requestedGender === "female" ? "Aoede" : "Charon"))
+            : allowedVoices.length
+              ? (candidateVoices.find((candidate) => allowedVoices.includes(candidate)) ||
+                (requestedGender === "male" ? String(modelVoiceConfig.default_voice || allowedVoices[0]) : ""))
+              : (candidateVoices[0] || (requestedGender === "male" ? "arash" : ""));
+          if (!voice) continue;
+
+          const payload: Record<string, unknown> = {
+            model, input, voice, language_code: "fa", response_format: "mp3", speed: 1,
+            instructions: String(body?.instructions || "Speak naturally in fluent Iranian Persian, with a warm conversational tone."),
+          };
+          try {
+            const response = await fetch(gisooBase + "/audio/speech", {
+              method: "POST",
+              headers: { Authorization: "Bearer " + gisooTtsKey, "Content-Type": "application/json", Accept: "audio/mpeg, application/json" },
+              body: JSON.stringify(payload),
+              signal: AbortSignal.timeout(120000),
             });
+            if (response.ok) {
+              speechResponse = response;
+              speechModel = model;
+              speechVoice = voice;
+              break;
+            }
+            const raw = await response.text();
+            let errorCode = "";
+            try { errorCode = String(JSON.parse(raw)?.error?.code || ""); } catch { /* provider may return plain text */ }
+            lastErrorCode = errorCode;
+            lastErrorStatus = response.status;
+            console.warn("EMA Gisoo TTS model rejected", {
+              status: response.status, code: errorCode, model, voice, detail: raw.slice(0, 180),
+            });
+            // A model allowlist rejection may be retried against another catalog TTS model.
+            if (response.status === 403 && errorCode === "model_not_allowed") continue;
+            // Retry only with voices matching the user's selected gender.
+            if (response.status === 400 && ["voice_not_found", "voice_not_available"].includes(errorCode)) {
+              const retryVoices = isGeminiTts
+                ? (requestedGender === "female" ? geminiFemaleVoices : geminiMaleVoices)
+                : (requestedGender === "female" ? [...femalePersianNames, ...voicesFromData] : [...malePersianNames, ...voicesFromData, ...allowedVoices]);
+              const alternatives = retryVoices.filter((v, i, all) => v && v !== voice && all.indexOf(v) === i);
+              let voiceSucceeded = false;
+              for (const alternative of alternatives) {
+                const retry = await fetch(gisooBase + "/audio/speech", {
+                  method: "POST",
+                  headers: { Authorization: "Bearer " + gisooKey, "Content-Type": "application/json", Accept: "audio/mpeg, application/json" },
+                  body: JSON.stringify({ ...payload, voice: alternative }),
+                  signal: AbortSignal.timeout(120000),
+                });
+                if (retry.ok) {
+                  speechResponse = retry;
+                  speechModel = model;
+                  speechVoice = alternative;
+                  voiceSucceeded = true;
+                  break;
+                }
+                const retryRaw = await retry.text();
+                try { lastErrorCode = String(JSON.parse(retryRaw)?.error?.code || lastErrorCode); } catch { /* ignore */ }
+                lastErrorStatus = retry.status;
+                if (retry.status !== 400) break;
+              }
+              if (voiceSucceeded) break;
+            }
+            break;
+          } catch (error) {
+            lastErrorCode = error instanceof Error ? error.message : "GISOO_TTS_NETWORK_ERROR";
+            lastErrorStatus = 0;
+            console.error("EMA Gisoo TTS request failed", { model, reason: lastErrorCode });
+            break;
           }
-          lastStatus = upstream.status;
-          lastDetail = (await upstream.text()).slice(0, 400);
-          console.error("EMA speech provider failed", { provider: provider.name, status: lastStatus, detail: lastDetail.slice(0, 160) });
-        } catch (error) {
-          lastStatus = 502;
-          lastDetail = error instanceof Error ? error.message : "provider request failed";
-          console.error("EMA speech provider request failed", { provider: provider.name, detail: lastDetail });
+        }
+
+        if (!speechResponse) {
+          const permissionDenied = lastErrorStatus === 403 && lastErrorCode === "model_not_allowed";
+          const message = permissionDenied
+            ? "کلید گیسو اجازه استفاده از مدل‌های گفتار فارسی را ندارد؛ در پنل API، دسترسی مدل‌های ElevenLabs (eleven-v4 یا eleven-v3) را برای همین کلید فعال کن."
+            : lastErrorCode === "insufficient_credit"
+              ? "اعتبار حساب گیسو برای ساخت صدا کافی نیست."
+              : "ساخت صدای فارسی با گیسو ناموفق بود؛ مدل و صدای فارسی فعال برای این کلید را بررسی کن.";
+          return reply({ error: { code: "GISOO_TTS_FAILED", provider_status: lastErrorStatus || null, provider_code: lastErrorCode || null, message } }, 503);
+        }
+
+        const audio = await speechResponse.arrayBuffer();
+        const audioType = (speechResponse.headers.get("content-type") || "").toLowerCase();
+        const audioBytes = new Uint8Array(audio);
+        const isMp3 = audioBytes.length >= 3 &&
+          ((audioBytes[0] === 0x49 && audioBytes[1] === 0x44 && audioBytes[2] === 0x33) ||
+           (audioBytes[0] === 0xff && (audioBytes[1] & 0xe0) === 0xe0));
+        const isWav = audioBytes.length >= 12 && String.fromCharCode(...audioBytes.slice(0, 4)) === "RIFF";
+        const isOgg = audioBytes.length >= 4 && String.fromCharCode(...audioBytes.slice(0, 4)) === "OggS";
+        if (!audio.byteLength || !(audioType.startsWith("audio/") || isMp3 || isWav || isOgg) || !(isMp3 || isWav || isOgg)) {
+          if (gisooBilling?.reservationId) await serviceFetch("rpc/ema_release_credits", {
+            method: "POST", body: JSON.stringify({ p_reservation_id: gisooBilling.reservationId, p_reason: "gisoo_tts_invalid_audio" }),
+          }).catch(() => null);
+          console.error("EMA Gisoo TTS returned non-audio payload", { content_type: audioType, bytes: audio.byteLength });
+          return reply({ error: { code: "GISOO_TTS_INVALID_AUDIO", message: "گیسو به‌جای فایل صوتی، پاسخ نامعتبر برگرداند." } }, 502);
+        }
+        if (!audio.byteLength) {
+          if (gisooBilling?.reservationId) await serviceFetch("rpc/ema_release_credits", {
+            method: "POST", body: JSON.stringify({ p_reservation_id: gisooBilling.reservationId, p_reason: "gisoo_tts_empty_response" }),
+          }).catch(() => null);
+          return reply({ error: { code: "GISOO_TTS_EMPTY_RESPONSE", message: "گیسو فایل صوتی خالی برگرداند." } }, 502);
+        }
+        const reportedUsd = Number(speechResponse.headers.get("x-gisoo-cost-usd") || speechResponse.headers.get("x-request-cost-usd") || 0);
+        const actualTtsUsd = reportedUsd > 0 ? reportedUsd : gisooEstimatedUsd;
+        await settleGisooReservation(gisooBilling, "gisoo_tts", speechModel, actualTtsUsd,
+          Math.ceil(input.length / 4), Math.ceil(input.length / 3), { voice: speechVoice, audio_bytes: audio.byteLength });
+        console.log("EMA Persian speech generated", { provider: "Gisoo", model: speechModel, voice: speechVoice });
+        return new Response(audio, {
+          status: 200,
+          headers: {
+            "Content-Type": speechResponse.headers.get("content-type") || "audio/mpeg",
+            "Content-Length": String(audio.byteLength),
+            "Cache-Control": "no-store",
+          },
+        });
+      } catch (error) {
+        if (gisooBilling?.reservationId) await serviceFetch("rpc/ema_release_credits", {
+          method: "POST", body: JSON.stringify({ p_reservation_id: gisooBilling.reservationId, p_reason: "gisoo_tts_failed" }),
+        }).catch(() => null);
+        const detail = error instanceof Error ? error.message : "unknown";
+        console.error("EMA Gisoo TTS route failed", detail.slice(0, 220));
+        const status = detail === "PAID_ACCESS_REQUIRED" || detail === "INSUFFICIENT_AI_CREDIT" ? 402 :
+          detail === "ACCOUNT_NOT_ACTIVE" ? 403 : 503;
+        return reply({ error: { code: detail, message: detail === "PAID_ACCESS_REQUIRED"
+          ? "برای ساخت صدا ابتدا کیف پول EMA را شارژ کن."
+          : detail === "INSUFFICIENT_AI_CREDIT"
+            ? "اعتبار کیف پول برای ساخت صدا کافی نیست."
+            : "ساخت صدای گیسو ناموفق بود؛ اعتبار و تنظیمات مدل را بررسی کن." } }, status);
+      }
+    }
+
+    // Read the current USD/IRT conversion from NetArz itself. Prefer its FX API
+    // when an FX key is configured; otherwise derive the live rate from /me's
+    // USD balance and Toman estimate. The last verified rate is retained on outage.
+    async function getLiveUsdToToman (): Promise<number> {
+      const settingsRows = await serviceFetch("ema_billing_settings?select=usd_to_toman&singleton=eq.true&limit=1");
+      const cachedRate = Number(settingsRows?.[0]?.usd_to_toman || 0);
+      let liveRate = 0;
+      const fxKey = Deno.env.get("NETARZ_FX_API_KEY") || "";
+      if (fxKey) {
+        try {
+          const fxResponse = await fetch("https://netarz.ir/api/fx/v1/status", {
+            headers: { Authorization: `Bearer ${fxKey}`, Accept: "application/json" },
+            signal: AbortSignal.timeout(10000),
+          });
+          if (fxResponse.ok) {
+            const fx = await fxResponse.json();
+            liveRate = Number(fx?.data?.usd_irt || fx?.meta?.usd_irt || 0);
+          }
+        } catch { /* fall through to the AI account's live Toman estimate */ }
+      }
+      if (!(liveRate > 0)) {
+        try {
+          const accountResponse = await mediaProviderFetch("/me", { method: "GET", signal: AbortSignal.timeout(12000) });
+          if (accountResponse.ok) {
+            const payload = await accountResponse.json();
+            const account = payload?.data ?? payload?.account ?? payload;
+            const balance = account?.balance ?? account?.account?.balance ?? {};
+            const usd = Number(balance?.usd || 0);
+            const toman = Number(balance?.toman_estimate || 0);
+            if (usd > 0 && toman > 0) liveRate = toman / usd;
+          }
+        } catch { /* use the last successfully synced rate below */ }
+      }
+      if (liveRate > 0 && Number.isFinite(liveRate)) {
+        await serviceFetch("ema_billing_settings?singleton=eq.true", {
+          method: "PATCH",
+          headers: { Prefer: "return=minimal" },
+          body: JSON.stringify({ usd_to_toman: liveRate, updated_at: new Date().toISOString() }),
+        });
+        return liveRate;
+      }
+      if (cachedRate > 0) return cachedRate;
+      throw new Error("NETARZ_EXCHANGE_RATE_UNAVAILABLE");
+    
+
+    }
+
+    async function getMediaAccess (feature: string, model: string, estimateUsd: number) {
+      const profiles = await serviceFetch(`ema_profiles?select=status&user_id=eq.${userId}&limit=1`);
+      if (!Array.isArray(profiles) || profiles.length === 0 || profiles[0].status !== "active") {
+        throw new Error("ACCOUNT_NOT_ACTIVE");
+      }
+      const liveRate = await getLiveUsdToToman();
+      const [admins, wallets, subscriptions, settings] = await Promise.all([
+        serviceFetch(`ema_admin_users?select=user_id&user_id=eq.${userId}&limit=1`),
+        serviceFetch(`ema_credit_wallets?select=balance_credits&user_id=eq.${userId}&limit=1`),
+        serviceFetch(`ema_subscriptions?select=id&user_id=eq.${userId}&starts_at=lte.${encodeURIComponent(new Date().toISOString())}&ends_at=gt.${encodeURIComponent(new Date().toISOString())}&limit=1`),
+        serviceFetch("ema_billing_settings?select=ai_billing_enabled,usd_to_toman,markup_bps,credits_per_toman&singleton=eq.true&limit=1"),
+      ]);
+      const isAdmin = Array.isArray(admins) && admins.length > 0;
+      const hasSubscription = Array.isArray(subscriptions) && subscriptions.length > 0;
+      const walletBalance = Number(wallets?.[0]?.balance_credits || 0);
+      const billing = settings?.[0] || {};
+      const rate = liveRate > 0 ? liveRate : Number(billing.usd_to_toman || 0);
+      const markup = Math.max(0, Number(billing.markup_bps || 0));
+      const creditsPerToman = Number(billing.credits_per_toman || 0);
+      const billingReady = billing.ai_billing_enabled === true && rate > 0 && creditsPerToman > 0;
+      if (walletBalance <= 0) throw new Error("PAID_ACCESS_REQUIRED");
+      if (!billingReady) throw new Error("AI_BILLING_NOT_ENABLED");
+      let reservationId: string | null = null;
+      let reserveToman = 0;
+      let reserveCredits = 0;
+      if (billingReady && walletBalance > 0) {
+        if (!(estimateUsd > 0) || !Number.isFinite(estimateUsd)) throw new Error("MEDIA_MODEL_PRICE_MISSING");
+        reserveToman = Math.max(1, Math.ceil(estimateUsd * rate * (1 + markup / 10000)));
+        reserveCredits = Math.max(1, Math.ceil(reserveToman * creditsPerToman));
+        const reserved = await serviceFetch("rpc/ema_reserve_credits", {
+          method: "POST",
+          body: JSON.stringify({
+            p_user_id: userId, p_amount_credits: reserveCredits,
+            p_reference: crypto.randomUUID(), p_feature: feature, p_model: model,
+          }),
+        });
+        if (reserved?.ok && reserved?.reservation_id) {
+          reservationId = String(reserved.reservation_id);
+        } else {
+          throw new Error("INSUFFICIENT_AI_CREDIT");
         }
       }
-      return reply({
-        error: {
-          code: "SPEECH_PROVIDERS_UNAVAILABLE",
-          message: `ساخت صدا در سرویس‌های اصلی و پشتیبان ناموفق بود (HTTP ${lastStatus}). ${lastDetail.slice(0, 220)}`,
-        },
-      }, lastStatus >= 400 && lastStatus < 600 ? lastStatus : 502);
+      return { isAdmin, hasSubscription, rate, markup, creditsPerToman, reservationId, reserveToman, reserveCredits };
+    
+
     }
 
-    // Explicitly report media/model routes that are not configured rather than returning misleading 404s.
-    if (request.method === "GET" && route === "/v1/gisoo/models") {
-      const kind = url.searchParams.get("type") || "image";
-      return reply({
-        data: [],
-        type: kind,
-        configured: false,
-        message: "فهرست مدل‌های GISOO هنوز در درگاه امن وب پیکربندی نشده است.",
-      });
-    }
-
-    if (request.method === "GET" && route === "/v1/billing/model-prices") {
-      const rows = await serviceFetch("ema_pricing_rules?select=model,input_usd_per_million,output_usd_per_million,enabled&enabled=eq.true&order=model.asc");
-      const settings = await serviceFetch("ema_billing_settings?select=ai_billing_enabled,usd_to_toman,markup_bps,credits_per_toman&singleton=eq.true&limit=1");
-      return reply({ prices: rows || [], billingEnabled: settings?.[0]?.ai_billing_enabled === true, settings: settings?.[0] || null });
-    }
-
-    if (request.method === "POST" && (
-      route === "/v1/images/generations" ||
-      route === "/v1/ai/paid/chat/completions" ||
-      route === "/v1/billing/estimate-chat-model" ||
-      route === "/v1/billing/estimate-paid-chat" ||
-      route === "/v1/audio/speech/estimate" ||
-      route === "/v1/media/music" ||
-      route === "/v1/media/videos" ||
-      route === "/v1/media/reference-upload" ||
-      route === "/v1/media/reference-url"
-    )) {
-      const settings = await serviceFetch("ema_billing_settings?select=ai_billing_enabled&singleton=eq.true&limit=1");
-      if (settings?.[0]?.ai_billing_enabled !== true) {
-        return reply({
-          error: {
-            code: "AI_BILLING_DISABLED",
-            message: "این قابلیت به تعرفه فعال و رزرو اعتبار نیاز دارد. در حال حاضر پرداخت هوش مصنوعی در پنل EMA فعال نشده و هیچ هزینه‌ای از کیف پول کسر نشد.",
-          },
-        }, 503);
+    async function getGisooMediaAccess(feature: string, model: string, estimateUsd: number) {
+      const profiles = await serviceFetch("ema_profiles?select=status&user_id=eq." + userId + "&limit=1");
+      if (!Array.isArray(profiles) || profiles.length === 0 || profiles[0].status !== "active") {
+        throw new Error("ACCOUNT_NOT_ACTIVE");
       }
-      return reply({
-        error: {
-          code: "FEATURE_PROVIDER_NOT_CONFIGURED",
-          message: "تعرفه فعال است، اما اتصال ارائه‌دهنده این قابلیت هنوز در درگاه وب پیکربندی نشده است.",
-        },
-      }, 503);
+      const superAdmin = await isSuperAdmin();
+      const [wallets, settings] = await Promise.all([
+        serviceFetch("ema_credit_wallets?select=balance_credits&user_id=eq." + userId + "&limit=1"),
+        serviceFetch("ema_billing_settings?select=ai_billing_enabled,usd_to_toman,markup_bps,credits_per_toman&singleton=eq.true&limit=1"),
+      ]);
+      const walletBalance = Number(wallets?.[0]?.balance_credits || 0);
+      const billing = settings?.[0] || {};
+      const rate = Number(billing.usd_to_toman || 0);
+      const markup = Math.max(0, Number(billing.markup_bps || 0));
+      const creditsPerToman = Number(billing.credits_per_toman || 0);
+      const billingReady = billing.ai_billing_enabled === true && rate > 0 && creditsPerToman > 0;
+      if (walletBalance <= 0) throw new Error("PAID_ACCESS_REQUIRED");
+      if (!billingReady) throw new Error("AI_BILLING_NOT_ENABLED");
+      if (!(estimateUsd > 0) || !Number.isFinite(estimateUsd)) throw new Error("GISOO_MODEL_PRICE_MISSING");
+      let reservationId: string | null = null;
+      let reserveCredits = 0;
+      {
+        const reserveToman = Math.max(1, Math.ceil(estimateUsd * rate * (1 + markup / 10000)));
+        reserveCredits = Math.max(1, Math.ceil(reserveToman * creditsPerToman));
+        if (walletBalance < reserveCredits) throw new Error("INSUFFICIENT_AI_CREDIT");
+        const reserved = await serviceFetch("rpc/ema_reserve_credits", {
+          method: "POST",
+          body: JSON.stringify({ p_user_id: userId, p_amount_credits: reserveCredits,
+            p_reference: crypto.randomUUID(), p_feature: feature, p_model: model }),
+        });
+        if (!reserved?.ok || !reserved?.reservation_id) throw new Error("INSUFFICIENT_AI_CREDIT");
+        reservationId = String(reserved.reservation_id);
+      }
+      return { superAdmin, rate, markup, creditsPerToman, reservationId, reserveCredits };
     }
 
-    // Read-only provider inventory and capabilities; never expose provider secrets.
-    if (request.method === "GET" && route === "/v1/ai/providers") {
-      const freeKey = Deno.env.get("CHAT_SECONDARY_API_KEY") || Deno.env.get("CHAT_SECONDARY_APLIKEY") || "";
-      const freeBase = Deno.env.get("CHAT_SECONDARY_BASE_URL") || "https://api.gapgpt.app/v1";
-      const freeModel = Deno.env.get("CHAT_FREE_MODEL") || Deno.env.get("CHAT_SECONDARY_MODEL") || "gpt-4o-mini";
-      const configuredModels = (Deno.env.get("CHAT_FREE_MODELS") || "").split(",").map((value) => value.trim()).filter(Boolean);
-      const allowedModels = Array.from(new Set([freeModel, ...configuredModels]));
-      const primaryKey = Deno.env.get("CHAT_PRIMARY_API_KEY") || Deno.env.get("Netarz") || "";
-      const primaryBase = Deno.env.get("CHAT_PRIMARY_BASE_URL") || "https://netarz.ir/api/ai/v1";
-      return reply({
-        chat: freeKey && freeBase.startsWith("https://") ? allowedModels.map((model) => ({ id: "auto", model, role: "free", enabled: true })) : [],
-        image: primaryKey && primaryBase.startsWith("https://") ? [{ id: "image_gateway", model: Deno.env.get("CHAT_IMAGE_MODEL") || "gpt-image-1-mini", enabled: false, note: "قیمت‌گذاری و رزرو اعتبار هنوز تنظیم نشده است." }] : [],
-        speech: Boolean(primaryKey || freeKey),
+    async function settleGisooReservation(
+      access: any, feature: string, model: string, actualUsd: number,
+      inputTokens = 0, outputTokens = 0, metadata: Record<string, unknown> = {},
+    ) {
+      const safeUsd = Math.max(0, Number.isFinite(actualUsd) ? actualUsd : 0);
+      if (access?.reservationId) {
+        const actualToman = Math.max(0, Math.ceil(safeUsd * access.rate * (1 + access.markup / 10000)));
+        const actualCredits = Math.min(access.reserveCredits, Math.ceil(actualToman * access.creditsPerToman));
+        await serviceFetch("rpc/ema_settle_credits", {
+          method: "POST",
+          body: JSON.stringify({
+            p_reservation_id: access.reservationId, p_actual_credits: actualCredits,
+            p_charged_toman: actualToman, p_provider: "Gisoo",
+            p_input_tokens: inputTokens, p_output_tokens: outputTokens, p_provider_cost_usd: safeUsd,
+          }),
+        });
+        access.reservationId = null;
+      } else {
+        throw new Error("CREDIT_RESERVATION_REQUIRED");
+      }
+    }
+
+    async function settleMediaReservation (
+      reservationId: string | null, feature: string, model: string, actualUsd: number,
+      rate: number, markup: number, isAdmin: boolean, hasSubscription: boolean,
+      metadata: Record<string, unknown> = {},
+      reserveCredits: number = Number.MAX_SAFE_INTEGER,
+    ) {
+      const safeUsd = Math.max(0, Number.isFinite(actualUsd) ? actualUsd : 0);
+      if (reservationId) {
+        const actualToman = Math.max(0, Math.ceil(safeUsd * rate * (1 + markup / 10000)));
+        const creditsRows = await serviceFetch("ema_billing_settings?select=credits_per_toman&singleton=eq.true&limit=1");
+        const creditsPerToman = Number(creditsRows?.[0]?.credits_per_toman || 0);
+        if (!(creditsPerToman > 0)) throw new Error("CREDIT_CONVERSION_NOT_CONFIGURED");
+        const actualCredits = Math.min(reserveCredits, Math.ceil(actualToman * creditsPerToman));
+        await serviceFetch("rpc/ema_settle_credits", {
+          method: "POST",
+          body: JSON.stringify({
+            p_reservation_id: reservationId, p_actual_credits: actualCredits, p_charged_toman: actualToman,
+            p_provider: "NetArz", p_input_tokens: 0, p_output_tokens: 0, p_provider_cost_usd: safeUsd,
+          }),
+        });
+      } else {
+        throw new Error("CREDIT_RESERVATION_REQUIRED");
+      }
+    }
+
+    async function getMediaCatalog (type: "chat" | "image" | "video" | "music" | "embedding" | "audio_stt" | "audio_tts" | "moderation") {
+      const response = await mediaProviderFetch(`/models?type=${encodeURIComponent(type)}`, { method: "GET" });
+      const raw = await response.text();
+      if (!response.ok) {
+        // Keep the provider HTTP status in the gateway error so 401/403/404/429 can be
+        // distinguished from a missing EMA route while never logging or returning credentials.
+        throw new Error("NETARZ_MODEL_CATALOG_HTTP_" + response.status + ":" + raw.slice(0, 240));
+      }
+      return JSON.parse(raw);
+    }
+
+    // Discover only callable Experiential free-lane models for media. A :free model id
+    // is fail-closed by the provider: exhausted allowances return an error, never a charge.
+    async function getExperientialFreeMediaModels (modality: "image" | "video") {
+      const key = Deno.env.get("EXPLABS_API_KEY") || "";
+      if (!key) return [];
+      const headers = { Authorization: "Bearer " + key, Accept: "application/json" };
+      const [callableResponse, catalogResponse] = await Promise.all([
+        fetch("https://api.experientiallabs.ai/v1/models", { headers, signal: AbortSignal.timeout(18000) }),
+        fetch("https://api.experientiallabs.ai/api/models?limit=500&sort=preferred&offset=0", { headers, signal: AbortSignal.timeout(18000) }),
+      ]);
+      if (!callableResponse.ok || !catalogResponse.ok) {
+        throw new Error("EXPERIENTIAL_MEDIA_CATALOG_HTTP_" + (!callableResponse.ok ? callableResponse.status : catalogResponse.status));
+      }
+      const callableJson: any = await callableResponse.json();
+      const catalogJson: any = await catalogResponse.json();
+      const callableIds = (Array.isArray(callableJson?.data) ? callableJson.data : [])
+        .map((item: any) => String(item?.id || "").trim()).filter((id: string) => id.endsWith(":free"));
+      const rows = Array.isArray(catalogJson?.models) ? catalogJson.models : [];
+      const bySlug = new Map<string, any>();
+      for (const row of rows) {
+        const model = row?.model || row;
+        if (model?.slug) bySlug.set(String(model.slug), model);
+      }
+      return callableIds.flatMap((id: string) => {
+        const model = bySlug.get(id.replace(/:free$/i, ""));
+        if (!model) return [];
+        const inputs = Array.isArray(model.input_modalities) ? model.input_modalities : [];
+        const outputs = Array.isArray(model.output_modalities) ? model.output_modalities : [];
+        if (!outputs.includes(modality)) return [];
+        return [{
+          id,
+          name: "رایگان • Experiential • " + String(model.display_name || model.name || id),
+          description: String(model.description || "مدل رایگان Experiential؛ سهمیه رایگان ارائه‌دهنده اعمال می‌شود."),
+          capabilities: {
+            seconds: [],
+            sizes: [],
+            image_input: inputs.includes("image"),
+            video_input: inputs.includes("video"),
+            audio: outputs.includes("audio"),
+          },
+          pricing: { per_second: 0, per_image: 0 },
+          provider: "Experiential Labs",
+          free: true,
+        }];
       });
+    }
+    
+    async function getAiCapabilityInventory(appVersion = "unknown") {
+      const experientialKey = Deno.env.get("EXPLABS_API_KEY") || "";
+      const configuredProviders = aiProviderConfigs().map((provider, index) => ({
+        name: provider.name,
+        configured: true,
+        priority: index + 1,
+        defaultModel: provider.model,
+      }));
+      let experiential: any = { configured: !!experientialKey, connected: false, models: [], makers: [], freeOnlyModels: [], error: null };
+      if (experientialKey) {
+        try {
+          const headers = { Authorization: "Bearer " + experientialKey, Accept: "application/json" };
+          const callableResponse = await fetch("https://api.experientiallabs.ai/v1/models", {
+            headers, signal: AbortSignal.timeout(18000),
+          });
+          if (!callableResponse.ok) throw new Error("EXPERIENTIAL_MODELS_HTTP_" + callableResponse.status);
+          const callableJson: any = await callableResponse.json();
+          const callableRows = Array.isArray(callableJson?.data) ? callableJson.data : [];
+          const callableIds = callableRows.map((item: any) => String(item?.id || "").trim()).filter(Boolean);
+          const callableById = new Map<string, any>(callableRows.map((item: any) => [String(item?.id || "").trim(), item]));
+          const freeCoreSlugs = new Set<string>();
+          try {
+            const creditsResponse = await fetch("https://api.experientiallabs.ai/api/v1/credits", {
+              headers, signal: AbortSignal.timeout(12000),
+            });
+            if (creditsResponse.ok) {
+              const creditsJson: any = await creditsResponse.json();
+              const freeCore = creditsJson?.data?.plan?.free_core;
+              // Only expose base slugs as safely free when the account pauses at the free limit.
+              if (freeCore && freeCore.continue_on_credits === false && Array.isArray(freeCore.models)) {
+                for (const entry of freeCore.models) {
+                  const slug = typeof entry === "string" ? entry : String(entry?.slug || entry?.id || "");
+                  if (slug.trim()) freeCoreSlugs.add(slug.trim());
+                }
+              }
+            }
+          } catch (error) {
+            console.warn("Experiential free-core inventory unavailable; only explicit :free aliases will be marked free.");
+          }
+          let catalogJson: any = { models: [], providers: {}, total: 0 };
+          for (let offset = 0, page = 0; page < 4; offset += 500, page++) {
+            const catalogResponse = await fetch(
+              "https://api.experientiallabs.ai/api/models?limit=500&sort=preferred&offset=" + offset,
+              { headers, signal: AbortSignal.timeout(18000) },
+            );
+            if (!catalogResponse.ok) {
+              if (page === 0) throw new Error("EXPERIENTIAL_CATALOG_HTTP_" + catalogResponse.status);
+              break;
+            }
+            const pageJson: any = await catalogResponse.json();
+            catalogJson.models.push(...(Array.isArray(pageJson?.models) ? pageJson.models : []));
+            catalogJson.providers = { ...catalogJson.providers, ...(pageJson?.providers || {}) };
+            catalogJson.total = Number(pageJson?.total || catalogJson.total || 0);
+            if (!pageJson?.models?.length || catalogJson.models.length >= catalogJson.total) break;
+          }
+          const modelRows = Array.isArray(catalogJson?.models) ? catalogJson.models : [];
+          const bySlug = new Map<string, any>();
+          for (const row of modelRows) {
+            const model = row?.model || row;
+            if (model?.slug) bySlug.set(String(model.slug), { model, providers: Array.isArray(row?.providers) ? row.providers : [] });
+          }
+          const models = callableIds.map((id: string) => {
+            const baseSlug = id.replace(/:free$/i, "");
+            const row = bySlug.get(baseSlug);
+            const model = row?.model || {};
+            const lanes = (row?.providers || []).filter((lane: any) => lane?.status !== "disabled" && lane?.routable !== false);
+            const callable = callableById.get(id) || {};
+            const pricing = callable?.pricing || {};
+            const freeCore = freeCoreSlugs.has(baseSlug);
+            const freeOnly = id.toLowerCase().endsWith(":free") || freeCore;
+            const inputNano = pricing?.input_nano_usd_per_million_tokens;
+            const outputNano = pricing?.output_nano_usd_per_million_tokens;
+            const inputPrice = callable?.input_cost_per_million_tokens_usd ??
+              (inputNano !== null && inputNano !== undefined && Number.isFinite(Number(inputNano))
+                ? Number(inputNano) / 1_000_000_000 : null);
+            const outputPrice = callable?.output_cost_per_million_tokens_usd ??
+              (outputNano !== null && outputNano !== undefined && Number.isFinite(Number(outputNano))
+                ? Number(outputNano) / 1_000_000_000 : null);
+            return {
+              id,
+              name: String(model?.display_name || model?.name || id),
+              maker: String(model?.maker || model?.owned_by || ""),
+              description: String(model?.description || model?.summary || ""),
+              providers: [...new Set(lanes.map((lane: any) => String(lane?.provider || "")).filter(Boolean))],
+              inputModalities: Array.isArray(model?.input_modalities) ? model.input_modalities : [],
+              outputModalities: Array.isArray(model?.output_modalities) ? model.output_modalities : [],
+              supports: model?.supported_params || {},
+              supportsTools: callable?.supports_tools === true || model?.supported_params?.tools === true,
+              supportsReasoning: callable?.supports_reasoning === true || model?.supported_params?.reasoning === true,
+              contextWindow: Number(callable?.context_window_tokens || model?.context_window || 0),
+              inputPriceUsdPerMillion: inputPrice,
+              outputPriceUsdPerMillion: outputPrice,
+              freeOnly,
+              freeCore,
+            };
+          });
+          const providerMap = catalogJson?.providers && typeof catalogJson.providers === "object" ? catalogJson.providers : {};
+          const makers = [...new Set([
+            ...Object.values(providerMap).map((value: any) => String(value?.display_name || "")).filter(Boolean),
+            ...models.map((model: any) => model.maker).filter(Boolean),
+          ])].sort();
+          experiential = {
+            configured: true,
+            connected: true,
+            totalCallableModels: callableIds.length,
+            makers,
+            models,
+            freeOnlyModels: models.filter((model: any) => model.freeOnly).map((model: any) => model.id),
+            freeCoreModels: models.filter((model: any) => model.freeCore).map((model: any) => model.id),
+            error: null,
+          };
+        } catch (error) {
+          experiential.error = error instanceof Error ? error.message : "EXPERIENTIAL_CATALOG_FAILED";
+        }
+      }
+
+      const netarzTypes = ["chat", "image", "video", "music", "embedding", "audio_stt", "audio_tts", "moderation"];
+      const netarzCatalogs = await Promise.all(netarzTypes.map(async (type) => {
+        try {
+          const catalog: any = await getMediaCatalog(type as any);
+          const entries = Array.isArray(catalog?.data) ? catalog.data : [];
+          return {
+            type,
+            available: true,
+            total: entries.length,
+            models: entries.map((item: any) => ({
+              id: String(item?.id || item?.model || ""),
+              name: String(item?.name || item?.display_name || item?.id || item?.model || ""),
+              capabilities: item?.capabilities || {},
+              pricing: item?.pricing || null,
+            })).filter((item: any) => item.id),
+          };
+        } catch {
+          return { type, available: false, total: 0, models: [] };
+        }
+      }));
+      const paidChatFallbacksEnabled = Deno.env.get("EMA_CHAT_PAID_FALLBACK_ENABLED") === "true";
+      const chatRoute = configuredProviders.filter((item) =>
+        ["Experiential Labs", "Groq"].includes(item.name) ||
+        (paidChatFallbacksEnabled && ["Z.ai", "Gemini", "NetArz", "GapGPT"].includes(item.name))
+      );
+      return {
+        app: { name: "EMA", version: String(appVersion || "unknown"), identity: "EMA AI assistant and multi-provider gateway" },
+        chatPriority: chatRoute,
+        experiential,
+        netarz: {
+          configured: !!(Deno.env.get("NETARZ_API_KEY") || Deno.env.get("CHAT_PRIMARY_API_KEY") || Deno.env.get("Netarz")),
+          brand: "NetArz / Gisoo",
+          catalogs: netarzCatalogs,
+        },
+        configuredProviders,
+        paidChatFallbacksEnabled: Deno.env.get("EMA_CHAT_PAID_FALLBACK_ENABLED") === "true",
+        experientialGatewayCapabilities: [
+          "Chat Completions",
+          "Responses API",
+          "Anthropic Messages compatibility",
+          "Gemini API compatibility",
+          "Embeddings",
+          "Image generation and image editing",
+          "Text-to-speech and speech-to-text",
+          "Asynchronous video generation",
+          "Batch jobs and file handling",
+          "Typed decisions and scoring",
+        ],
+        providerCatalogFeatures: {
+          embeddings: netarzCatalogs.some((item: any) => item.type === "embedding" && item.available && item.total > 0),
+          moderation: netarzCatalogs.some((item: any) => item.type === "moderation" && item.available && item.total > 0),
+          experientialVisionInput: (experiential.models || []).some((item: any) => item.inputModalities.includes("image")),
+          experientialImageOutput: (experiential.models || []).some((item: any) => item.outputModalities.includes("image")),
+          experientialVideoInput: (experiential.models || []).some((item: any) => item.inputModalities.includes("video")),
+          experientialVideoOutput: (experiential.models || []).some((item: any) => item.outputModalities.includes("video")),
+        },
+        connectedFeatures: {
+          chat: configuredProviders.length > 0,
+          imageGeneration: (experiential.models || []).some((model: any) => model.freeOnly && model.outputModalities.includes("image")) || netarzCatalogs.some((item: any) => item.type === "image" && item.available && item.total > 0),
+          videoGeneration: (experiential.models || []).some((model: any) => model.freeOnly && model.outputModalities.includes("video")) || netarzCatalogs.some((item: any) => item.type === "video" && item.available && item.total > 0),
+          musicGeneration: netarzCatalogs.some((item: any) => item.type === "music" && item.available && item.total > 0),
+          persianSpeech: netarzCatalogs.some((item: any) => item.type === "audio_tts" && item.available && item.total > 0),
+          speechToText: !!Deno.env.get("GROQ_API_KEY"),
+          liveConversation: !!(Deno.env.get("NETARZ_API_KEY") || Deno.env.get("CHAT_PRIMARY_API_KEY") || Deno.env.get("Netarz")),
+          embeddings: false,
+          moderation: false,
+          webSearch: !!Deno.env.get("EMA_SEARCH_API_KEY"),
+          accountMemory: true,
+        },
+        notes: [
+          "Only models returned by the authenticated callable-model endpoint are listed as accessible through this Experiential key.",
+          "EMA tries only callable Experiential Labs model IDs ending in :free, in this order: GPT-6 Luna, DeepSeek, then the remaining free-only models returned by the live catalog. For image analysis it additionally requires image input modality. If no compatible free model is callable, EMA falls back to Groq for text only and never silently uses a paid model.",
+          "Paid chat fallbacks (Z.ai, Gemini, NetArz, GapGPT) are disabled by default to avoid hidden provider charges. They are enabled only when the server secret EMA_CHAT_PAID_FALLBACK_ENABLED is exactly true.",
+          "Image and video generation use Experiential :free model IDs first. NetArz media models are shown as paid alternatives and are never selected automatically.",
+          "Catalog presence does not mean every modality is already wired into the EMA user interface.",
+        ],
+        refreshedAt: new Date().toISOString(),
+      };
     }
 
     if (request.method === "GET" && route === "/v1/ai/capabilities") {
-      const freeKey = Deno.env.get("CHAT_SECONDARY_API_KEY") || Deno.env.get("CHAT_SECONDARY_APLIKEY") || "";
-      const primaryKey = Deno.env.get("CHAT_PRIMARY_API_KEY") || Deno.env.get("Netarz") || "";
-      return reply({
-        chat: Boolean(freeKey),
-        webSearch: true,
-        memorySync: true,
-        productVision: Boolean(primaryKey),
-        imageGeneration: false,
-        liveConversation: false,
-        videoGeneration: false,
-        musicGeneration: false,
-        reason: "قابلیت‌های پولی فقط پس از تنظیم تعرفه و مسیر رزرو اعتبار فعال می‌شوند.",
-      });
+      try {
+        return reply(await getAiCapabilityInventory());
+      } catch (error) {
+        console.error("EMA AI capability inventory failed", error instanceof Error ? error.message : "unknown");
+        return reply({ error: { code: "AI_CAPABILITY_INVENTORY_FAILED", message: "دریافت فهرست قابلیت‌های هوش مصنوعی ناموفق بود." } }, 502);
+      }
     }
 
-    if (request.method === "POST" && route === "/v1/search/web") {
-      const body = await jsonBody(request);
-      const query = String(body?.query || "").trim().slice(0, 500);
-      const count = Math.min(10, Math.max(1, Number(body?.count) || 8));
-      if (!query) return reply({ error: { code: "EMPTY_SEARCH_QUERY", message: "عبارت جست‌وجو را وارد کن." } }, 400);
-      const searchUrl = "https://html.duckduckgo.com/html/?q=" + encodeURIComponent(query);
-      const upstream = await fetch(searchUrl, {
-        headers: {
-          "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/124 Safari/537.36",
-          "Accept": "text/html,application/xhtml+xml",
-          "Accept-Language": "fa,en;q=0.8",
-        },
-        signal: AbortSignal.timeout(22000),
-      }).catch(() => null);
-      if (!upstream?.ok) return reply({ error: { code: "WEB_SEARCH_UNAVAILABLE", message: "موتور جست‌وجوی وب موقتاً پاسخگو نیست." } }, 503);
-      const html = await upstream.text();
-      const decode = (value: string) => value
-        .replace(/<[^>]*>/g, " ")
-        .replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;|&#x27;/g, "'")
-        .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&nbsp;/g, " ")
-        .replace(/&#(\d+);/g, (_m, n) => String.fromCodePoint(Number(n)))
-        .replace(/\s+/g, " ").trim();
-      const results: Array<{ title: string; url: string; snippet: string }> = [];
-      const anchors = /<a\b([^>]*)>([\s\S]*?)<\/a>/gi;
-      let match: RegExpExecArray | null;
-      while ((match = anchors.exec(html)) !== null && results.length < count) {
-        const attrs = match[1];
-        if (!/class=["'][^"']*result__a/i.test(attrs)) continue;
-        const hrefMatch = attrs.match(/href=["']([^"']+)["']/i);
-        if (!hrefMatch) continue;
-        let target = decode(hrefMatch[1]);
+
+    // Gisoo is the sole catalogue source for EMA's paid model library.
+    // The provider key stays server-side; this authenticated proxy returns only model metadata.
+    async function fetchGisooCatalog(type: string) {
+      if (!gisooBaseAllowed) throw new Error("GISOO_BASE_URL_INVALID");
+      if (!gisooKey) throw new Error("GISOO_API_KEY_MISSING");
+      const catalogPath = type === "audio_sts" ? "/models" : "/models?type=" + encodeURIComponent(type);
+      const response = await fetch(gisooBase + catalogPath, {
+        method: "GET",
+        headers: { Authorization: "Bearer " + gisooKey, Accept: "application/json" },
+        signal: AbortSignal.timeout(25000),
+      });
+      const raw = await response.text();
+      if (!response.ok) throw new Error("GISOO_CATALOG_HTTP_" + response.status + ":" + raw.slice(0, 180));
+      const data = JSON.parse(raw);
+      const allRows = Array.isArray(data?.data) ? data.data : [];
+      const rows = type === "audio_sts"
+        ? allRows.filter((item: any) => /sts|voice.change|speech.to.speech/i.test(
+            [item?.id, item?.type, item?.name, item?.description].map((value) => String(value || "")).join(" ")
+          ))
+        : allRows;
+      return {
+        object: "list", provider: "Gisoo", type,
+        data: rows.filter((item: any) => typeof item?.id === "string" && item.id.trim()).map((item: any) => ({
+          id: String(item.id), name: String(item.name || item.display_name || item.id),
+          owned_by: String(item.owned_by || item.provider || "Gisoo"),
+          description: String(item.description || ""), type: String(item.type || type),
+          pricing: item.pricing && typeof item.pricing === "object" ? item.pricing : {},
+          pricing_unit: String(item.pricing_unit || ""),
+          capabilities: item.capabilities && typeof item.capabilities === "object" ? item.capabilities : {},
+          context_length: Number(item.context_length || item.context_window || 0),
+        })),
+        refreshedAt: new Date().toISOString(),
+      };
+    }
+
+    if (request.method === "GET" && route === "/v1/gisoo/models") {
+      const type = String(url.searchParams.get("type") || "").trim();
+      const supportedTypes = ["chat", "image", "video", "music", "audio_stt", "audio_tts", "audio_sts", "embedding", "moderation"];
+      if (!supportedTypes.includes(type)) return reply({ error: { code: "INVALID_GISOO_MODEL_TYPE", message: "دسته مدل معتبر نیست." } }, 400);
+      try {
+        const [catalog, billingRows] = await Promise.all([
+          fetchGisooCatalog(type),
+
+          serviceFetch("ema_billing_settings?select=usd_to_toman,markup_bps,credits_per_toman&singleton=eq.true&limit=1"),
+        ]);
+        const billing = billingRows?.[0] || {};
+        const effectiveRate = Number(billing.usd_to_toman || 0);
+        const creditsPerToman = Number(billing.credits_per_toman || 0);
+        const markup = Math.max(0, Number(billing.markup_bps || 0));
+        const convertValue = (value: any): any => {
+          // Gisoo may serialize numeric tariffs as JSON numbers or numeric strings.
+          // Normalize both before converting USD rates into EMA credits; otherwise
+          // the Android catalog sees a zero price and blocks image generation.
+          const numeric = typeof value === "number"
+            ? value
+            : typeof value === "string" && /^[-+]?(?:\\d+\\.?\\d*|\\.\\d+)(?:e[-+]?\\d+)?$/i.test(value.trim())
+              ? Number(value.trim())
+              : Number.NaN;
+          if (Number.isFinite(numeric) && numeric > 0) {
+            return Math.max(1, Math.ceil(numeric * effectiveRate * (1 + markup / 10000) * creditsPerToman));
+          }
+          if (Array.isArray(value)) return value.map(convertValue);
+          if (value && typeof value === "object") {
+            const converted: Record<string, any> = {};
+            for (const [key, nested] of Object.entries(value)) converted[key] = convertValue(nested);
+            return converted;
+          }
+          return value;
+        };
+        const convertPricing = (pricing: any) => {
+          if (!(effectiveRate > 0) || !(creditsPerToman > 0)) return {};
+          return convertValue(pricing || {});
+        };
+        return reply({
+          ...catalog,
+          billing_unit: "EMA_CREDITS",
+          data: (catalog?.data || []).map((item: any) => ({
+            ...item,
+            ema_pricing_credits: convertPricing(item?.pricing || {}),
+          })),
+        });
+      } catch (error) {
+        const detail = error instanceof Error ? error.message : "GISOO_CATALOG_FAILED";
+        console.error("EMA Gisoo model catalogue failed", detail.slice(0, 220));
+        return reply({ error: {
+          code: detail === "GISOO_API_KEY_MISSING" ? "GISOO_NOT_CONFIGURED" : "GISOO_CATALOG_FAILED",
+          message: detail === "GISOO_API_KEY_MISSING"
+            ? "کلید اختصاصی گیسو روی سرور EMA تنظیم نشده است."
+            : "دریافت فهرست زنده مدل‌های مجاز گیسو ناموفق بود؛ اتصال و دسترسی کلید را بررسی کن.",
+        } }, detail === "GISOO_API_KEY_MISSING" ? 503 : 502);
+      }
+    }
+
+    if (request.method === "GET" && route === "/v1/media/models") {
+      const type = url.searchParams.get("type");
+      const supportedTypes = ["chat", "image", "video", "music", "embedding", "audio_stt", "audio_tts", "moderation"];
+      if (!type || !supportedTypes.includes(type)) return reply({ error: { code: "INVALID_MEDIA_TYPE", message: "نوع فهرست مدل معتبر نیست." } }, 400);
+      if (type === "image" || type === "video") {
+        let freeModels: any[] = [];
+        let paidModels: any[] = [];
+        try { freeModels = await getExperientialFreeMediaModels(type as "image" | "video"); }
+        catch (error) { console.warn("EMA Experiential free media catalog unavailable", error instanceof Error ? error.message : "unknown"); }
         try {
-          if (target.startsWith("//")) target = "https:" + target;
-          const parsed = new URL(target);
-          const redirect = parsed.searchParams.get("uddg");
-          if (redirect) target = redirect;
-        } catch { continue; }
-        if (!target.startsWith("https://") || target.includes("duckduckgo.com/l/?")) continue;
-        const title = decode(match[2]);
-        if (!title) continue;
-        const tail = html.slice(anchors.lastIndex, anchors.lastIndex + 1800);
-        const snippetMatch = tail.match(/class=["'][^"']*result__snippet[^"']*["'][^>]*>([\s\S]*?)<\/(?:a|div|span)>/i);
-        const snippet = snippetMatch ? decode(snippetMatch[1]).slice(0, 700) : "";
-        if (!results.some(x => x.url === target)) results.push({ title, url: target, snippet });
+          const paidCatalog = await getMediaCatalog(type as "image" | "video");
+          paidModels = (Array.isArray(paidCatalog?.data) ? paidCatalog.data : []).map((item: any) => ({
+            ...item,
+            id: "netarz:" + String(item?.id || ""),
+            name: "NetArz • " + String(item?.name || item?.display_name || item?.id || "مدل پولی"),
+            provider: "NetArz",
+            free: false,
+          })).filter((item: any) => item.id !== "netarz:");
+        } catch (error) {
+          console.warn("EMA NetArz media fallback catalog unavailable", error instanceof Error ? error.message : "unknown");
+        }
+        return reply({ object: "list", data: [...freeModels, ...paidModels], providers: { primary: "Experiential Labs", fallback: "NetArz" } });
       }
-      return reply({ query, results });
-    }
-
-    // Account profile, explicit memory items and cross-device web workspace data.
-    if (route === "/v1/memory/profile" && request.method === "GET") {
-      const rows = await serviceFetch(`ema_profiles?select=user_id,email,phone,display_name,preferences,memory_sync_enabled&user_id=eq.${userId}&limit=1`);
-      const profile = rows?.[0] || null;
-      return reply({ profile: profile ? {
-        user_id: profile.user_id, email: profile.email, phone: profile.phone,
-        display_name: profile.display_name, preferences: profile.preferences || {},
-        memory_sync_enabled: profile.memory_sync_enabled !== false,
-      } : null });
-    }
-
-    if (route === "/v1/memory/profile" && request.method === "PATCH") {
-      const body = await jsonBody(request);
-      const current = await serviceFetch(`ema_profiles?select=preferences,display_name,phone,memory_sync_enabled&user_id=eq.${userId}&limit=1`);
-      const existing = current?.[0] || {};
-      const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
-      if (body?.preferences && typeof body.preferences === "object" && !Array.isArray(body.preferences)) {
-        const merged = { ...(existing.preferences || {}), ...body.preferences };
-        if (JSON.stringify(merged).length > 500_000) return reply({ error: { code: "PROFILE_TOO_LARGE", message: "اطلاعات فضای شخصی بیش از حد مجاز است." } }, 413);
-        patch.preferences = merged;
+      try { return reply(await getMediaCatalog(type as "chat" | "image" | "video" | "music" | "embedding" | "audio_stt" | "audio_tts" | "moderation")); }
+      catch (error) {
+        const detail = error instanceof Error ? error.message : "unknown";
+        const upstreamStatus = detail.match(/NETARZ_MODEL_CATALOG_HTTP_(\\d{3})/)?.[1] || "";
+        console.error("EMA NetArz media catalog failed", detail.slice(0, 320));
+        return reply({
+          error: {
+            code: "NETARZ_MODEL_CATALOG_FAILED",
+            upstream_status: upstreamStatus ? Number(upstreamStatus) : null,
+            message: upstreamStatus
+              ? "فهرست مدل‌های NetArz پاسخ HTTP " + upstreamStatus + " داد؛ کلید و نشانی اختصاصی NetArz را بررسی کن."
+              : "دریافت فهرست مدل‌های NetArz ناموفق بود؛ اتصال سرور یا پاسخ JSON را بررسی کن.",
+          },
+        }, 502);
       }
-      if (typeof body?.display_name === "string" || typeof body?.displayName === "string") patch.display_name = String(body.display_name ?? body.displayName).trim().slice(0, 100);
-      if (typeof body?.phone === "string") patch.phone = body.phone.trim().slice(0, 32);
-      if (typeof body?.memory_sync_enabled === "boolean" || typeof body?.memorySyncEnabled === "boolean") patch.memory_sync_enabled = body.memory_sync_enabled ?? body.memorySyncEnabled;
-      const rows = await serviceFetch(`ema_profiles?user_id=eq.${userId}&select=user_id,preferences,display_name,phone,memory_sync_enabled`, {
-        method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify(patch),
-      });
-      return reply({ profile: rows?.[0] || null });
     }
 
-    if (route === "/v1/workspace/data" && request.method === "GET") {
-      const rows = await serviceFetch(`ema_profiles?select=preferences,memory_sync_enabled&user_id=eq.${userId}&limit=1`);
-      const profile = rows?.[0] || {};
-      return reply({ data: profile.preferences?.web_workspace || {}, syncEnabled: profile.memory_sync_enabled !== false });
-    }
-
-    if (route === "/v1/workspace/data" && request.method === "PUT") {
+    if (request.method === "POST" && route === "/v1/media/music") {
       const body = await jsonBody(request);
-      if (!body?.data || typeof body.data !== "object" || Array.isArray(body.data)) {
-        return reply({ error: { code: "INVALID_WORKSPACE_DATA", message: "ساختار اطلاعات فضای کاری معتبر نیست." } }, 400);
+      const model = String(body?.model || "").trim();
+      const prompt = String(body?.prompt || "").trim();
+      if (!model || model.length > 180 || !prompt || prompt.length > 4000) {
+        return reply({ error: { code: "INVALID_MUSIC_REQUEST", message: "مدل یا توضیح موسیقی معتبر نیست." } }, 400);
       }
-      if (JSON.stringify(body.data).length > 500_000) return reply({ error: { code: "WORKSPACE_TOO_LARGE", message: "حجم اطلاعات فضای کاری بیش از حد مجاز است." } }, 413);
-      const current = await serviceFetch(`ema_profiles?select=preferences,memory_sync_enabled&user_id=eq.${userId}&limit=1`);
-      const profile = current?.[0] || {};
-      if (profile.memory_sync_enabled === false) return reply({ error: { code: "SYNC_DISABLED", message: "همگام‌سازی فضای شخصی در تنظیمات حساب خاموش است." } }, 409);
-      const preferences = { ...(profile.preferences || {}), web_workspace: body.data };
-      const rows = await serviceFetch(`ema_profiles?user_id=eq.${userId}&select=user_id`, {
-        method: "PATCH", headers: { Prefer: "return=representation" },
-        body: JSON.stringify({ preferences, updated_at: new Date().toISOString() }),
-      });
-      return reply({ ok: true, saved: Array.isArray(rows) && rows.length > 0 });
+      if (!model.startsWith("gisoo:")) return reply({ error: { code: "GISOO_MUSIC_MODEL_REQUIRED", message: "برای ساخت موسیقی باید یک مدل از فهرست گیسو انتخاب کنی." } }, 403);
+      if (model.startsWith("gisoo:")) {
+        const gisooModel = model.substring("gisoo:".length);
+        let access: any = null;
+        try {
+          const catalog = await fetchGisooCatalog("music");
+          const item = (catalog.data || []).find((entry: any) => entry.id === gisooModel);
+          if (!item) return reply({ error: { code: "GISOO_MUSIC_MODEL_NOT_ALLOWED", message: "مدل موسیقی در فهرست مجاز کلید گیسو نیست." } }, 403);
+          const pricing = item.pricing || {};
+          const caps = item.capabilities || {};
+          const seconds = Number(body?.seconds || 0);
+          const isElevenModel = gisooModel.toLowerCase().includes("eleven-");
+          const isSoundEffectModel = gisooModel.toLowerCase().includes("sound-effects");
+          const allowedSeconds = Array.isArray(caps.seconds) ? caps.seconds.map((value: unknown) => Number(value)) : [];
+          const minSeconds = Number(caps.min_seconds || (allowedSeconds.length ? Math.min(...allowedSeconds) : isSoundEffectModel ? 0.5 : isElevenModel ? 3 : 0));
+          const maxSeconds = Number(caps.max_seconds || (allowedSeconds.length ? Math.max(...allowedSeconds) : isSoundEffectModel ? 30 : isElevenModel ? 300 : 0));
+          const supportsDuration = isElevenModel || allowedSeconds.length > 0 || minSeconds > 0 || maxSeconds > 0;
+          if (body?.seconds != null && (!supportsDuration || !Number.isFinite(seconds) || seconds < minSeconds || seconds > maxSeconds)) {
+            return reply({ error: { code: "MUSIC_DURATION_UNSUPPORTED", message: "این مدل از مدت انتخاب‌شده پشتیبانی نمی‌کند." } }, 400);
+          }
+          if (body?.seconds == null && (Number(pricing.per_second || 0) > 0 || Number(pricing.per_minute || 0) > 0)) {
+            return reply({ error: { code: "MUSIC_DURATION_REQUIRED", message: "برای این مدل باید مدت خروجی را مشخص کنی." } }, 400);
+          }
+          const perRequest = Number(pricing.per_request || 0);
+          const perMinute = Number(pricing.per_minute || 0);
+          const perSecond = Number(pricing.per_second || 0);
+          const estimateUsd = perSecond > 0 && seconds > 0 ? perSecond * seconds :
+            perMinute > 0 && seconds > 0 ? perMinute * seconds / 60 : perRequest;
+          if (!(estimateUsd > 0)) return reply({ error: { code: "GISOO_MUSIC_PRICE_MISSING", message: "قیمت مدل موسیقی از گیسو دریافت نشد؛ اجرا متوقف شد." } }, 503);
+          access = await getGisooMediaAccess("gisoo_music", gisooModel, estimateUsd);
+          const payload: Record<string, unknown> = { model: gisooModel, prompt };
+          if (body?.seconds != null) payload.seconds = seconds;
+          if (!isElevenModel && body?.temperature != null) payload.temperature = Math.min(1, Math.max(0, Number(body.temperature)));
+          if (!isElevenModel && body?.seed != null) payload.seed = Number(body.seed);
+          const upstream = await fetch(gisooBase + "/audio/music", {
+            method: "POST",
+            headers: { Authorization: "Bearer " + gisooKey, "Content-Type": "application/json", Accept: "application/json" },
+            body: JSON.stringify(payload), signal: AbortSignal.timeout(240000),
+          });
+          const raw = await upstream.text();
+          if (!upstream.ok) {
+            if (access.reservationId) await serviceFetch("rpc/ema_release_credits", {
+              method: "POST", body: JSON.stringify({ p_reservation_id: access.reservationId, p_reason: "gisoo_music_http_" + upstream.status }),
+            }).catch(() => null);
+            access.reservationId = null;
+            return reply({ error: { code: "GISOO_MUSIC_FAILED", message: "ساخت موسیقی با گیسو ناموفق بود.", upstream_status: upstream.status } }, upstream.status === 402 ? 402 : 502);
+          }
+          const result = JSON.parse(raw);
+          const reportedUsd = Number(result?.usd || result?.usage?.cost_usd || 0);
+          const actualUsd = reportedUsd > 0 ? reportedUsd : estimateUsd;
+          await settleGisooReservation(access, "gisoo_music", gisooModel, actualUsd, 0, 0, { request_id: result?.id || null, seconds });
+          console.log("EMA Gisoo music completed", { user_id: userId, model: gisooModel, cost_usd: actualUsd });
+          return reply({ ...result, ema_provider: { name: "Gisoo", model: gisooModel }, ema_billing: { provider_cost_usd: actualUsd, charged_by_ema_wallet: true } });
+        } catch (error) {
+          if (access?.reservationId) await serviceFetch("rpc/ema_release_credits", {
+            method: "POST", body: JSON.stringify({ p_reservation_id: access.reservationId, p_reason: "gisoo_music_failed" }),
+          }).catch(() => null);
+          const code = error instanceof Error ? error.message : "GISOO_MUSIC_FAILED";
+          const status = code === "PAID_ACCESS_REQUIRED" || code === "INSUFFICIENT_AI_CREDIT" ? 402 :
+            code === "ACCOUNT_NOT_ACTIVE" ? 403 : 503;
+          return reply({ error: { code, message: code === "PAID_ACCESS_REQUIRED" ? "برای ساخت موسیقی ابتدا کیف پول EMA را شارژ کن." :
+            code === "INSUFFICIENT_AI_CREDIT" ? "اعتبار کیف پول برای ساخت موسیقی کافی نیست." :
+            "ساخت موسیقی با گیسو ناموفق بود؛ قیمت و دسترسی مدل را بررسی کن." } }, status);
+        }
+      }
+
+      let reservationId: string | null = null;
+      try {
+        const catalog = await getMediaCatalog("music");
+        const item = (catalog?.data || []).find((entry: any) => entry?.id === model);
+        if (!item) return reply({ error: { code: "MEDIA_MODEL_NOT_ALLOWED", message: "مدل موسیقی در فهرست فعال NetArz نیست." } }, 400);
+        const pricing = item?.pricing || {};
+        const seconds = Number(body?.seconds || 0);
+        const perRequest = Number(pricing.per_request || 0);
+        const perMinute = Number(pricing.per_minute || 0);
+        const estimateUsd = perRequest + (perMinute > 0 && seconds > 0 ? perMinute * seconds / 60 : 0);
+        if (!(estimateUsd > 0)) return reply({ error: { code: "MEDIA_MODEL_PRICE_MISSING", message: "قیمت این مدل موسیقی از فهرست NetArz دریافت نشد؛ تولید متوقف شد." } }, 503);
+        const access = await getMediaAccess("ai_music", model, estimateUsd);
+        reservationId = access.reservationId;
+        const payload: Record<string, unknown> = { model, prompt };
+        if (body?.seconds != null) payload.seconds = body.seconds;
+        if (body?.temperature != null) payload.temperature = body.temperature;
+        if (body?.seed != null) payload.seed = body.seed;
+        const upstream = await mediaProviderFetch("/audio/music", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload), signal: AbortSignal.timeout(240000),
+        });
+        const raw = await upstream.text();
+        if (!upstream.ok) {
+          if (reservationId) await serviceFetch("rpc/ema_release_credits", {
+            method: "POST", body: JSON.stringify({ p_reservation_id: reservationId, p_reason: `netarz_music_http_${upstream.status}` }),
+          });
+          return reply({ error: { code: "NETARZ_MUSIC_ERROR", message: `ساخت موسیقی با NetArz ناموفق بود (HTTP ${upstream.status}).` } }, 502);
+        }
+        let result: any;
+        try { result = JSON.parse(raw); } catch { throw new Error("NETARZ_INVALID_MUSIC_RESPONSE"); }
+        const reportedUsd = Number(result?.usd ?? result?.usage?.cost_usd);
+        const returnedUsd = Number.isFinite(reportedUsd) && reportedUsd > 0 ? reportedUsd : estimateUsd;
+        await settleMediaReservation(reservationId, "ai_music", model, returnedUsd, access.rate, access.markup, access.isAdmin, access.hasSubscription,
+          { request_id: result?.id || null, seconds }, access.reserveCredits);
+        console.log("EMA paid music completed", { user_id: userId, model, provider: "NetArz", cost_usd: returnedUsd });
+        return reply(result);
+      } catch (error) {
+        if (reservationId) await serviceFetch("rpc/ema_release_credits", {
+          method: "POST", body: JSON.stringify({ p_reservation_id: reservationId, p_reason: "netarz_music_request_failed" }),
+        }).catch(() => null);
+        const code = error instanceof Error ? error.message : "NETARZ_MUSIC_FAILED";
+        const status = code === "PAID_ACCESS_REQUIRED" || code === "INSUFFICIENT_AI_CREDIT" ? 402 :
+          code === "ACCOUNT_NOT_ACTIVE" ? 403 : code === "AI_BILLING_NOT_ENABLED" || code === "MEDIA_MODEL_PRICE_MISSING" ? 503 : 502;
+        return reply({ error: { code, message: code === "PAID_ACCESS_REQUIRED" ? "برای ساخت موسیقی اشتراک فعال یا اعتبار کیف پول لازم است." :
+          code === "INSUFFICIENT_AI_CREDIT" ? "اعتبار کیف پول برای هزینه این قطعه کافی نیست." :
+          code === "AI_BILLING_NOT_ENABLED" ? "محاسبه هزینه و کسر اعتبار هنوز توسط مدیر فعال نشده است." :
+          code === "ACCOUNT_NOT_ACTIVE" ? "حساب کاربری فعال نیست." : "درخواست ساخت موسیقی انجام نشد؛ تنظیمات مدل و سرویس را بررسی کن." } }, status);
+      }
     }
 
-    if (route === "/v1/memory/items" && request.method === "GET") {
-      const rows = await serviceFetch(`ema_memory_items?select=id,memory_type,content,normalized_key,confidence,source,sensitivity,pinned,last_used_at,created_at,updated_at&user_id=eq.${userId}&order=pinned.desc,updated_at.desc&limit=200`);
-      return reply({ items: rows || [] });
-    }
-
-    if (route === "/v1/memory/items" && request.method === "POST") {
+    if (request.method === "POST" && route === "/v1/media/videos") {
       const body = await jsonBody(request);
-      const content = String(body?.content || "").trim();
-      const allowedTypes = ["preference", "fact", "project", "decision", "note", "correction"];
-      const allowedSources = ["user_explicit", "user_correction", "assistant_suggested", "imported"];
-      const memoryType = allowedTypes.includes(body?.memoryType) ? body.memoryType : "note";
-      const source = allowedSources.includes(body?.source) ? body.source : "user_explicit";
-      if (!content || content.length > 4000) return reply({ error: { code: "INVALID_MEMORY", message: "متن حافظه باید بین ۱ تا ۴۰۰۰ نویسه باشد." } }, 400);
-      const inserted = await serviceFetch("ema_memory_items?select=id,memory_type,content,confidence,source,sensitivity,pinned,created_at,updated_at", {
-        method: "POST", headers: { Prefer: "return=representation" },
-        body: JSON.stringify({
-          user_id: userId, content, memory_type: memoryType, source,
-          normalized_key: String(body?.normalizedKey || "").trim().slice(0, 180),
-          confidence: Math.min(1, Math.max(0, Number(body?.confidence ?? 0.8))),
-          sensitivity: body?.sensitivity === "sensitive" ? "sensitive" : "normal",
-          pinned: body?.pinned === true,
-        }),
-      });
-      return reply({ item: inserted?.[0] || null }, 201);
+      const model = String(body?.model || "").trim();
+      const prompt = String(body?.prompt || "").trim();
+      const seconds = Math.max(1, Math.min(60, Number(body?.seconds || 4)));
+      const size = String(body?.size || "auto").trim();
+      if (!model || model.length > 180 || !prompt || prompt.length > 4000 ||
+          (!/^(\d{3,4})x(\d{3,4})$/.test(size) && size !== "auto")) {
+        return reply({ error: { code: "INVALID_VIDEO_REQUEST", message: "مدل، توضیح یا ابعاد ویدیو معتبر نیست." } }, 400);
+      }
+      if (!model.startsWith("gisoo:")) return reply({ error: { code: "GISOO_VIDEO_MODEL_REQUIRED", message: "برای ساخت ویدیو باید یک مدل از فهرست گیسو انتخاب کنی." } }, 403);
+      if (model.endsWith(":free")) {
+        try {
+          const freeModels = await getExperientialFreeMediaModels("video");
+          const selected = freeModels.find((item: any) => item.id === model);
+          if (!selected) return reply({ error: { code: "EXPERIENTIAL_FREE_VIDEO_MODEL_UNAVAILABLE", message: "این مدل ویدیوی رایگان در فهرست قابل‌استفاده Experiential نیست." } }, 400);
+          if (typeof body?.video === "string" && body.video.length > 0) {
+            return reply({ error: { code: "EXPERIENTIAL_VIDEO_REFERENCE_UNSUPPORTED", message: "این مدل رایگان ورودی ویدیویی را پشتیبانی نمی‌کند؛ فقط ورودی تصویری مدل‌های سازگار فعال است." } }, 400);
+          }
+          const payload: Record<string, unknown> = { model, prompt, seconds: String(seconds), size: size === "auto" ? "720x1280" : size };
+          if (typeof body?.image === "string" && body.image.length <= 8_000_000) {
+            const image = body.image.startsWith("data:image/") ? body.image : "data:image/jpeg;base64," + body.image;
+            payload.input_reference = { image_url: image };
+          }
+          if (new TextEncoder().encode(JSON.stringify(payload)).length > 11_000_000) {
+            return reply({ error: { code: "MEDIA_PAYLOAD_TOO_LARGE", message: "حجم تصویر مرجع بیش از حد مجاز است." } }, 413);
+          }
+          const upstream = await fetch("https://api.experientiallabs.ai/v1/videos", {
+            method: "POST",
+            headers: { Authorization: "Bearer " + (Deno.env.get("EXPLABS_API_KEY") || ""), "Content-Type": "application/json", Accept: "application/json" },
+            body: JSON.stringify(payload),
+            signal: AbortSignal.timeout(120000),
+          });
+          const raw = await upstream.text();
+          if (!upstream.ok) {
+            return reply({ error: { code: "EXPERIENTIAL_FREE_VIDEO_ERROR", message: upstream.status === 429
+              ? "سهمیه رایگان ساخت ویدیو فعلاً تمام شده است؛ بعداً دوباره امتحان کن یا مدل NetArz را به‌صورت دستی انتخاب کن."
+              : "شروع ساخت ویدیو با Experiential ناموفق بود (HTTP " + upstream.status + "). هیچ هزینه پولی به‌صورت خودکار ایجاد نشد." } }, upstream.status === 429 ? 429 : 502);
+          }
+          const job = JSON.parse(raw);
+          const upstreamId = String(job?.id || "");
+          if (!upstreamId || !/^[A-Za-z0-9_-]{1,150}$/.test(upstreamId)) throw new Error("EXPERIENTIAL_INVALID_VIDEO_JOB");
+          const providerJobId = "xpl_" + upstreamId;
+          await serviceFetch("ema_media_jobs", {
+            method: "POST", headers: { Prefer: "return=minimal" },
+            body: JSON.stringify({
+              user_id: userId, provider_job_id: providerJobId, feature: "professional_video",
+              model, reservation_id: null, estimated_cost_usd: 0, size, seconds,
+              reserve_toman: 0, status: String(job?.status || "queued"), settled: false,
+            }),
+          });
+          console.log("EMA free video job created", { provider: "Experiential Labs", model, user_id: userId });
+          return reply({ ...job, id: providerJobId, model, usd: 0, provider: "Experiential Labs", free: true }, 202);
+        } catch (error) {
+          console.error("EMA Experiential free video create failed", error instanceof Error ? error.message : "unknown");
+          return reply({ error: { code: "EXPERIENTIAL_FREE_VIDEO_UNAVAILABLE", message: "ساخت ویدیو با مدل رایگان Experiential در دسترس نیست؛ مسیر پولی NetArz به‌صورت خودکار انتخاب نشد." } }, 503);
+        }
+      }
+      if (model.startsWith("gisoo:")) {
+        const gisooModel = model.substring("gisoo:".length);
+        let access: any = null;
+        try {
+          const catalog = await fetchGisooCatalog("video");
+          const item = (catalog.data || []).find((entry: any) => entry.id === gisooModel);
+          if (!item) return reply({ error: { code: "GISOO_VIDEO_MODEL_NOT_ALLOWED", message: "مدل ویدیو در فهرست مجاز کلید گیسو نیست." } }, 403);
+          const pricing = item.pricing || {};
+          const caps = item.capabilities || {};
+          const isSeedanceReferenceModel = gisooModel.toLowerCase().includes("seedance-2");
+          const supportsStartImage = caps.image_input === true || caps.input_image === true || gisooModel.toLowerCase().includes("veo");
+          const supportsReferenceImages = caps.reference_images === true || caps.supports_reference_images === true || isSeedanceReferenceModel;
+          const supportsReferenceVideo = caps.reference_video === true || caps.supports_reference_video === true || isSeedanceReferenceModel;
+          const supportsReferenceAudio = caps.reference_audio === true || caps.supports_reference_audio === true || isSeedanceReferenceModel;
+          const allowedSeconds = Array.isArray(caps.seconds) ? caps.seconds.map((value: unknown) => Number(value)) : [];
+          const allowedSizes = Array.isArray(caps.sizes) ? caps.sizes.map((value: unknown) => String(value)) : [];
+          if ((allowedSeconds.length && !allowedSeconds.includes(seconds)) || (allowedSizes.length && !allowedSizes.includes(size))) {
+            return reply({ error: { code: "VIDEO_OPTION_UNSUPPORTED", message: "مدت یا ابعاد انتخاب‌شده برای این مدل پشتیبانی نمی‌شود." } }, 400);
+          }
+          const multiplier = Number(caps.size_multipliers?.[size] || 1);
+          const perSecond = Number(pricing.per_second || 0);
+          const perMinute = Number(pricing.per_minute || 0);
+          const perRequest = Number(pricing.per_request || 0);
+          const estimateUsd = (perSecond > 0 ? perSecond * seconds :
+            perMinute > 0 ? perMinute * seconds / 60 : perRequest) * multiplier;
+          if (!(estimateUsd > 0)) return reply({ error: { code: "GISOO_VIDEO_PRICE_MISSING", message: "قیمت مدل ویدیو از گیسو دریافت نشد؛ تولید متوقف شد." } }, 503);
+          access = await getGisooMediaAccess("gisoo_video", gisooModel, estimateUsd);
+          const rejectVideoInput = async (code: string, message: string, status = 400) => {
+            if (access?.reservationId) await serviceFetch("rpc/ema_release_credits", {
+              method: "POST", body: JSON.stringify({ p_reservation_id: access.reservationId, p_reason: "gisoo_video_invalid_reference" }),
+            }).catch(() => null);
+            if (access) access.reservationId = null;
+            return reply({ error: { code, message } }, status);
+          };
+          const payload: Record<string, unknown> = { model: gisooModel, prompt, seconds: String(seconds), size };
+          const image = typeof body?.image === "string" ? body.image.trim() : "";
+          const referenceImages = Array.isArray(body?.reference_images)
+            ? body.reference_images.filter((value: unknown) => typeof value === "string" && String(value).trim().length > 0) as string[]
+            : [];
+          const referenceVideo = typeof body?.reference_video === "string" ? body.reference_video.trim() : "";
+          const referenceAudio = Array.isArray(body?.reference_audio)
+            ? body.reference_audio.filter((value: unknown) => typeof value === "string" && String(value).trim().length > 0) as string[]
+            : [];
+          if (image && !supportsStartImage) return await rejectVideoInput("VIDEO_START_IMAGE_UNSUPPORTED", "این مدل تصویر آغازین را پشتیبانی نمی‌کند.", 400);
+          if (referenceImages.length && (!supportsReferenceImages || referenceImages.length > Math.max(0, Math.min(3, Number(caps.max_reference_images || 3))))) {
+            return await rejectVideoInput("VIDEO_REFERENCE_IMAGES_UNSUPPORTED", "این مدل از تعداد تصاویر مرجع انتخاب‌شده پشتیبانی نمی‌کند.", 400);
+          }
+          if (referenceVideo && !supportsReferenceVideo) return await rejectVideoInput("VIDEO_REFERENCE_VIDEO_UNSUPPORTED", "این مدل ورودی ویدیوی مرجع را پشتیبانی نمی‌کند.", 400);
+          if (referenceAudio.length && (!supportsReferenceAudio || referenceAudio.length > Math.max(0, Math.min(3, Number(caps.max_reference_audio || 3))))) {
+            return await rejectVideoInput("VIDEO_REFERENCE_AUDIO_UNSUPPORTED", "این مدل از تعداد فایل‌های صوتی مرجع انتخاب‌شده پشتیبانی نمی‌کند.", 400);
+          }
+          if (image && (referenceImages.length || referenceVideo || referenceAudio.length)) {
+            if (access.reservationId) await serviceFetch("rpc/ema_release_credits", {
+              method: "POST", body: JSON.stringify({ p_reservation_id: access.reservationId, p_reason: "gisoo_video_reference_conflict" }),
+            }).catch(() => null);
+            access.reservationId = null;
+            return reply({ error: { code: "REFERENCES_CONFLICT", message: "تصویر آغازین و فایل‌های مرجع Seedance را هم‌زمان نمی‌توان فرستاد؛ یکی از دو روش را انتخاب کن." } }, 400);
+          }
+          if (image) {
+            if (image.length > 8_000_000) return await rejectVideoInput("MEDIA_PAYLOAD_TOO_LARGE", "حجم تصویر آغازین بیش از حد مجاز است.", 413);
+            payload.image = image.startsWith("data:image/") ? image : "data:image/jpeg;base64," + image;
+          }
+          if (referenceImages.length) {
+            if (referenceImages.some((value) => !(value.startsWith("https://") || value.startsWith("data:image/")))) {
+              return await rejectVideoInput("REFERENCE_IMAGE_URL_INVALID", "تصاویر مرجع باید URL امن یا data URI معتبر باشند.", 400);
+            }
+            if (referenceImages.some((value) => value.length > 22_000_000)) return await rejectVideoInput("REFERENCE_IMAGES_TOO_LARGE", "حجم یکی از تصاویر مرجع بیش از حد مجاز است.", 413);
+            payload.reference_images = referenceImages;
+          }
+          if (referenceVideo) {
+            if (!referenceVideo.startsWith("https://") || referenceVideo.length > 4096) return await rejectVideoInput("REFERENCE_VIDEO_URL_INVALID", "ویدیوی مرجع باید یک نشانی HTTPS معتبر باشد.", 400);
+            payload.reference_video = referenceVideo;
+          }
+          if (referenceAudio.length) {
+            if (referenceAudio.some((value) => !(value.startsWith("https://") || value.startsWith("data:audio/")) || value.length > 4096)) {
+              return await rejectVideoInput("REFERENCE_AUDIO_URL_INVALID", "فایل صوت مرجع باید نشانی HTTPS یا data URI معتبر داشته باشد.", 400);
+            }
+            if (!referenceImages.length && !referenceVideo) {
+              return await rejectVideoInput("REFERENCE_AUDIO_ALONE", "برای استفاده از صدای مرجع، دست‌کم یک تصویر یا ویدیوی مرجع هم انتخاب کن.", 400);
+            }
+            payload.reference_audio = referenceAudio;
+          }
+          const negativePrompt = typeof body?.negative_prompt === "string" ? body.negative_prompt.trim().slice(0, 2000) : "";
+          const supportsNegativePrompt = caps.negative_prompt === true || caps.supports_negative_prompt === true ||
+            gisooModel.toLowerCase().includes("veo");
+          if (negativePrompt && !supportsNegativePrompt) {
+            return await rejectVideoInput("VIDEO_NEGATIVE_PROMPT_UNSUPPORTED", "این مدل پرامپت منفی را پشتیبانی نمی‌کند.", 400);
+          }
+          if (negativePrompt) payload.negative_prompt = negativePrompt;
+          if (new TextEncoder().encode(JSON.stringify(payload)).length > 4_000_000) {
+            if (access.reservationId) await serviceFetch("rpc/ema_release_credits", {
+              method: "POST", body: JSON.stringify({ p_reservation_id: access.reservationId, p_reason: "gisoo_video_payload_too_large" }),
+            });
+            access.reservationId = null;
+            return reply({ error: { code: "MEDIA_PAYLOAD_TOO_LARGE", message: "حجم فایل مرجع بیش از حد مجاز است." } }, 413);
+          }
+          const upstream = await fetch(gisooBase + "/videos", {
+            method: "POST",
+            headers: { Authorization: "Bearer " + gisooKey, "Content-Type": "application/json", Accept: "application/json" },
+            body: JSON.stringify(payload), signal: AbortSignal.timeout(120000),
+          });
+          const raw = await upstream.text();
+          if (!upstream.ok) {
+            if (access.reservationId) await serviceFetch("rpc/ema_release_credits", {
+              method: "POST", body: JSON.stringify({ p_reservation_id: access.reservationId, p_reason: "gisoo_video_http_" + upstream.status }),
+            }).catch(() => null);
+            access.reservationId = null;
+            return reply({ error: { code: "GISOO_VIDEO_CREATE_FAILED", message: "شروع ساخت ویدیو در گیسو ناموفق بود.", upstream_status: upstream.status } }, upstream.status === 402 ? 402 : 502);
+          }
+          const job = JSON.parse(raw);
+          const upstreamId = String(job?.id || job?.data?.id || "");
+          if (!upstreamId || !/^[A-Za-z0-9_-]{1,150}$/.test(upstreamId)) throw new Error("GISOO_INVALID_VIDEO_JOB");
+          const providerJobId = "gisoo_" + upstreamId;
+          await serviceFetch("ema_media_jobs", {
+            method: "POST", headers: { Prefer: "return=minimal" },
+            body: JSON.stringify({
+              user_id: userId, provider_job_id: providerJobId, feature: "professional_video",
+              model: gisooModel, reservation_id: access.reservationId, estimated_cost_usd: estimateUsd,
+              size, seconds, reserve_toman: access.reserveCredits, status: String(job?.status || "queued"),
+              settled: false,
+            }),
+          });
+          return reply({ ...job, id: providerJobId, model: gisooModel, usd: estimateUsd, provider: "Gisoo", ema_job_id: providerJobId }, 202);
+        } catch (error) {
+          if (access?.reservationId) await serviceFetch("rpc/ema_release_credits", {
+            method: "POST", body: JSON.stringify({ p_reservation_id: access.reservationId, p_reason: "gisoo_video_create_failed" }),
+          }).catch(() => null);
+          const code = error instanceof Error ? error.message : "GISOO_VIDEO_FAILED";
+          const status = code === "PAID_ACCESS_REQUIRED" || code === "INSUFFICIENT_AI_CREDIT" ? 402 :
+            code === "ACCOUNT_NOT_ACTIVE" ? 403 : 503;
+          return reply({ error: { code, message: code === "PAID_ACCESS_REQUIRED" ? "برای ساخت ویدیو ابتدا کیف پول EMA را شارژ کن." :
+            code === "INSUFFICIENT_AI_CREDIT" ? "اعتبار کیف پول برای ساخت ویدیو کافی نیست." :
+            "ساخت ویدیو با گیسو ناموفق بود؛ قیمت و دسترسی مدل را بررسی کن." } }, status);
+        }
+      }
+
+      if (!model.startsWith("netarz:")) {
+        return reply({ error: { code: "PAID_MEDIA_REQUIRES_EXPLICIT_PROVIDER", message: "برای استفاده از مدل پولی NetArz باید آن را از فهرست پشتیبان انتخاب کنی." } }, 400);
+      }
+      const netarzRequestedModel = model.substring("netarz:".length);
+      let reservationId: string | null = null;
+      try {
+        const catalog = await getMediaCatalog("video");
+        const item = (catalog?.data || []).find((entry: any) => entry?.id === netarzRequestedModel);
+        if (!item) return reply({ error: { code: "MEDIA_MODEL_NOT_ALLOWED", message: "مدل ویدیو در فهرست فعال NetArz نیست." } }, 400);
+        const pricing = item?.pricing || {};
+        const caps = item?.capabilities || {};
+        const multiplier = Number(caps.size_multipliers?.[size] || 1);
+        const perSecond = Number(pricing.per_second || 0);
+        const estimateUsd = perSecond * seconds * multiplier;
+        if (!(estimateUsd > 0)) return reply({ error: { code: "MEDIA_MODEL_PRICE_MISSING", message: "قیمت این مدل ویدیو از فهرست NetArz دریافت نشد؛ تولید متوقف شد." } }, 503);
+        const access = await getMediaAccess("professional_video", netarzRequestedModel, estimateUsd);
+        reservationId = access.reservationId;
+        const payload: Record<string, unknown> = { model: netarzRequestedModel, prompt, seconds: String(seconds), size };
+        if (typeof body?.image === "string" && body.image.length <= 8_000_000) payload.image = body.image;
+        if (typeof body?.video === "string" && body.video.length <= 18_000_000) payload.video = body.video;
+        if (new TextEncoder().encode(JSON.stringify(payload)).length > 19_000_000) {
+          if (reservationId) await serviceFetch("rpc/ema_release_credits", { method: "POST", body: JSON.stringify({ p_reservation_id: reservationId, p_reason: "media_payload_too_large" }) });
+          return reply({ error: { code: "MEDIA_PAYLOAD_TOO_LARGE", message: "حجم فایل مرجع بیش از حد مجاز است." } }, 413);
+        }
+        const upstream = await mediaProviderFetch("/videos", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload), signal: AbortSignal.timeout(120000),
+        });
+        const raw = await upstream.text();
+        if (!upstream.ok) {
+          if (reservationId) await serviceFetch("rpc/ema_release_credits", {
+            method: "POST", body: JSON.stringify({ p_reservation_id: reservationId, p_reason: `netarz_video_http_${upstream.status}` }),
+          });
+          return reply({ error: { code: "NETARZ_VIDEO_ERROR", message: `شروع تولید ویدیو ناموفق بود (HTTP ${upstream.status}).` } }, 502);
+        }
+        const job = JSON.parse(raw);
+        const providerJobId = String(job?.id || job?.data?.id || "");
+        if (!providerJobId || !/^[A-Za-z0-9_-]{1,160}$/.test(providerJobId)) throw new Error("NETARZ_INVALID_VIDEO_JOB");
+        const reportedUsd = Number(job?.usd);
+        const actualEstimate = Number.isFinite(reportedUsd) && reportedUsd > 0 ? reportedUsd : estimateUsd;
+        await serviceFetch("ema_media_jobs", {
+          method: "POST", headers: { Prefer: "return=minimal" },
+          body: JSON.stringify({
+            user_id: userId, provider_job_id: providerJobId, feature: "professional_video",
+            model: netarzRequestedModel, reservation_id: reservationId, estimated_cost_usd: actualEstimate,
+            size, seconds, reserve_toman: access.reserveCredits, status: String(job?.status || "queued"),
+          }),
+        });
+        return reply({ ...job, id: providerJobId, model, usd: actualEstimate, ema_job_id: providerJobId }, 202);
+      } catch (error) {
+        if (reservationId) await serviceFetch("rpc/ema_release_credits", {
+          method: "POST", body: JSON.stringify({ p_reservation_id: reservationId, p_reason: "netarz_video_create_failed" }),
+        }).catch(() => null);
+        const code = error instanceof Error ? error.message : "NETARZ_VIDEO_FAILED";
+        const status = code === "PAID_ACCESS_REQUIRED" || code === "INSUFFICIENT_AI_CREDIT" ? 402 :
+          code === "ACCOUNT_NOT_ACTIVE" ? 403 : code === "AI_BILLING_NOT_ENABLED" || code === "MEDIA_MODEL_PRICE_MISSING" ? 503 : 502;
+        return reply({ error: { code, message: code === "PAID_ACCESS_REQUIRED" ? "برای تولید ویدیوی حرفه‌ای اشتراک فعال یا اعتبار کیف پول لازم است." :
+          code === "INSUFFICIENT_AI_CREDIT" ? "اعتبار کیف پول برای هزینه این ویدیو کافی نیست." :
+          code === "AI_BILLING_NOT_ENABLED" ? "محاسبه هزینه و کسر اعتبار هنوز توسط مدیر فعال نشده است." :
+          code === "ACCOUNT_NOT_ACTIVE" ? "حساب کاربری فعال نیست." : "درخواست تولید ویدیوی حرفه‌ای انجام نشد؛ تنظیمات مدل را بررسی کن." } }, status);
+      }
     }
 
-    const memoryDeleteMatch = route.match(/^\/v1\/memory\/items\/([0-9a-f-]{36})$/i);
-    if (request.method === "DELETE" && memoryDeleteMatch) {
-      const deleted = await serviceFetch(`ema_memory_items?id=eq.${memoryDeleteMatch[1]}&user_id=eq.${userId}&select=id`, {
-        method: "DELETE", headers: { Prefer: "return=representation" },
-      });
-      if (!deleted?.length) return reply({ error: { code: "MEMORY_NOT_FOUND", message: "یادداشت پیدا نشد." } }, 404);
-      return reply({ ok: true, id: memoryDeleteMatch[1] });
+    const mediaJobMatch = route.match(/^\/v1\/media\/videos\/([A-Za-z0-9_-]{1,160})(?:\/(content))?$/);
+    if (request.method === "GET" && mediaJobMatch) {
+      const providerJobId = mediaJobMatch[1];
+      const isExperientialJob = providerJobId.startsWith("xpl_");
+      const isGisooJob = providerJobId.startsWith("gisoo_");
+      const upstreamJobId = isExperientialJob ? providerJobId.substring(4) : isGisooJob ? providerJobId.substring(6) : providerJobId;
+      const isContent = mediaJobMatch[2] === "content";
+      const jobs = await serviceFetch(`ema_media_jobs?select=*&provider_job_id=eq.${encodeURIComponent(providerJobId)}&user_id=eq.${userId}&limit=1`);
+      const savedJob = jobs?.[0];
+      if (!savedJob) return reply({ error: { code: "MEDIA_JOB_NOT_FOUND", message: "درخواست ویدیو برای این حساب پیدا نشد." } }, 404);
+      if (isContent) {
+        if (savedJob.status !== "completed") return reply({ error: { code: "MEDIA_NOT_READY", message: "ویدیو هنوز آماده دانلود نیست." } }, 409);
+        const contentResponse = isGisooJob
+          ? await fetch(gisooBase + `/videos/${upstreamJobId}/content`, {
+              method: "GET", headers: { Authorization: "Bearer " + gisooKey, Accept: "video/mp4, application/octet-stream, */*" },
+              signal: AbortSignal.timeout(180000),
+            })
+          : isExperientialJob
+          ? await fetch(`https://api.experientiallabs.ai/v1/videos/${upstreamJobId}/content`, {
+              method: "GET", headers: { Authorization: "Bearer " + (Deno.env.get("EXPLABS_API_KEY") || ""), Accept: "video/mp4, application/octet-stream, */*" },
+              signal: AbortSignal.timeout(180000),
+            })
+          : await mediaProviderFetch(`/videos/${upstreamJobId}/content`, {
+              method: "GET", headers: { Accept: "video/mp4, application/octet-stream, */*" },
+            });
+        if (!contentResponse.ok) return reply({ error: { code: "NETARZ_VIDEO_DOWNLOAD_FAILED", message: "دریافت فایل ویدیوی نهایی ناموفق بود." } }, 502);
+        return new Response(contentResponse.body, {
+          status: 200, headers: { ...corsHeaders, "Content-Type": contentResponse.headers.get("Content-Type") || "video/mp4", "Cache-Control": "no-store" },
+        });
+      }
+      const statusResponse = isGisooJob
+        ? await fetch(gisooBase + `/videos/${upstreamJobId}`, {
+            method: "GET", headers: { Authorization: "Bearer " + gisooKey, Accept: "application/json" },
+            signal: AbortSignal.timeout(30000),
+          })
+        : isExperientialJob
+        ? await fetch(`https://api.experientiallabs.ai/v1/videos/${upstreamJobId}`, {
+            method: "GET", headers: { Authorization: "Bearer " + (Deno.env.get("EXPLABS_API_KEY") || ""), Accept: "application/json" },
+            signal: AbortSignal.timeout(30000),
+          })
+        : await mediaProviderFetch(`/videos/${upstreamJobId}`, { method: "GET" });
+      const raw = await statusResponse.text();
+      if (!statusResponse.ok) return reply({ error: { code: "NETARZ_VIDEO_STATUS_FAILED", message: "دریافت وضعیت ویدیو از NetArz ناموفق بود." } }, 502);
+      const job = JSON.parse(raw);
+      const status = String(job?.status || "unknown");
+      if (isExperientialJob && !savedJob.settled && (status === "completed" || status === "failed" || status === "cancelled")) {
+        await serviceFetch(`ema_media_jobs?id=eq.${savedJob.id}`, {
+          method: "PATCH", headers: { Prefer: "return=minimal" },
+          body: JSON.stringify({ status, settled: true, updated_at: new Date().toISOString() }),
+        });
+      } else if (!savedJob.settled && (status === "completed" || status === "failed" || status === "cancelled")) {
+        const reservationId = savedJob.reservation_id ? String(savedJob.reservation_id) : null;
+        if (status === "completed" && isGisooJob) {
+          const reportedUsd = Number(job?.usd || job?.usage?.cost_usd || 0);
+          const cost = Number.isFinite(reportedUsd) && reportedUsd > 0 ? reportedUsd : Number(savedJob.estimated_cost_usd || 0);
+          const billingRows = await serviceFetch("ema_billing_settings?select=usd_to_toman,markup_bps,credits_per_toman&singleton=eq.true&limit=1");
+          const billing = billingRows?.[0] || {};
+          const access = {
+            reservationId, rate: Number(billing.usd_to_toman || 0),
+            markup: Math.max(0, Number(billing.markup_bps || 0)),
+            creditsPerToman: Number(billing.credits_per_toman || 0),
+            reserveCredits: Number(savedJob.reserve_toman || Number.MAX_SAFE_INTEGER),
+          };
+          await settleGisooReservation(access, "gisoo_video", savedJob.model, cost, 0, 0,
+            { provider_job_id: providerJobId, seconds: savedJob.seconds, size: savedJob.size });
+        } else if (status === "completed") {
+          const reportedUsd = Number(job?.usd);
+          const cost = Number.isFinite(reportedUsd) && reportedUsd > 0 ? reportedUsd : Number(savedJob.estimated_cost_usd || 0);
+          const billingRows = await serviceFetch("ema_billing_settings?select=usd_to_toman,markup_bps,credits_per_toman&singleton=eq.true&limit=1");
+          const billing = billingRows?.[0] || {};
+          const admins = await serviceFetch(`ema_admin_users?select=user_id&user_id=eq.${userId}&limit=1`);
+          const isAdmin = Array.isArray(admins) && admins.length > 0;
+          const subs = await serviceFetch(`ema_subscriptions?select=id&user_id=eq.${userId}&starts_at=lte.${encodeURIComponent(new Date().toISOString())}&ends_at=gt.${encodeURIComponent(new Date().toISOString())}&limit=1`);
+          await settleMediaReservation(reservationId, "professional_video", savedJob.model, cost,
+            Number(billing.usd_to_toman || 0), Math.max(0, Number(billing.markup_bps || 0)), isAdmin,
+            Array.isArray(subs) && subs.length > 0, { provider_job_id: providerJobId, seconds: savedJob.seconds, size: savedJob.size }, Number(savedJob.reserve_toman || Number.MAX_SAFE_INTEGER));
+        } else if (reservationId) {
+          await serviceFetch("rpc/ema_release_credits", {
+            method: "POST", body: JSON.stringify({ p_reservation_id: reservationId, p_reason: `netarz_video_${status}` }),
+          });
+        }
+        await serviceFetch(`ema_media_jobs?id=eq.${savedJob.id}`, {
+          method: "PATCH", headers: { Prefer: "return=minimal" },
+          body: JSON.stringify({ status, settled: true, updated_at: new Date().toISOString() }),
+        });
+      } else {
+        await serviceFetch(`ema_media_jobs?id=eq.${savedJob.id}`, {
+          method: "PATCH", headers: { Prefer: "return=minimal" },
+          body: JSON.stringify({ status, updated_at: new Date().toISOString() }),
+        });
+      }
+      return reply({ ...job, id: providerJobId, status, provider: isGisooJob ? "Gisoo" : isExperientialJob ? "Experiential Labs" : "NetArz", free: isExperientialJob });
     }
 
-    // Account-owned support tickets and replies.
-    if (route === "/v1/support/tickets" && request.method === "GET") {
-      const rows = await serviceFetch(`ema_support_tickets?select=id,subject,category,status,created_at,updated_at&user_id=eq.${userId}&order=updated_at.desc&limit=100`);
-      return reply({ tickets: rows || [] });
-    }
-
-    if (route === "/v1/support/tickets" && request.method === "POST") {
+    // Media billing uses live NetArz catalog pricing; do not hardcode model prices in the APK.
+    // Paid AI tools use NetArz only. Wallet authorization, reservation and settlement stay server-side.
+    if (request.method === "POST" && route === "/v1/ai/paid/chat/completions") {
       const body = await jsonBody(request);
-      const subject = String(body?.subject || "").trim().slice(0, 140);
-      const message = String(body?.message || "").trim().slice(0, 6000);
-      const categories = ["general", "account", "billing", "technical", "bug", "suggestion"];
-      const category = categories.includes(body?.category) ? body.category : "general";
-      if (subject.length < 3 || message.length < 1) return reply({ error: { code: "INVALID_SUPPORT_TICKET", message: "عنوان و متن پیام را کامل وارد کن." } }, 400);
-      const inserted = await serviceFetch("ema_support_tickets?select=id,subject,category,status,created_at,updated_at", {
-        method: "POST", headers: { Prefer: "return=representation" },
-        body: JSON.stringify({ user_id: userId, subject, category }),
-      });
-      const ticket = inserted?.[0];
-      if (!ticket?.id) return reply({ error: { code: "SUPPORT_TICKET_CREATE_FAILED", message: "ثبت درخواست پشتیبانی انجام نشد." } }, 502);
-      await serviceFetch("ema_support_messages", {
-        method: "POST", headers: { Prefer: "return=minimal" },
-        body: JSON.stringify({ ticket_id: ticket.id, sender_user_id: userId, sender_role: "user", body: message }),
-      });
-      return reply({ ticket }, 201);
-    }
+      const feature = String(body?.feature || "");
+      const allowedFeatures = new Set(["think_room", "future_gateway", "social_analytics"]);
+      if (!allowedFeatures.has(feature)) {
+        return reply({ error: { code: "PAID_FEATURE_NOT_ALLOWED", message: "این قابلیت در فهرست ابزارهای هوش مصنوعی پولی تعریف نشده است." } }, 403);
+      }
+      if (!Array.isArray(body?.messages) || body.messages.length < 1 || body.messages.length > 30) {
+        return reply({ error: { code: "INVALID_REQUEST", message: "ساختار گفتگو معتبر نیست." } }, 400);
+      }
+      if (new TextEncoder().encode(JSON.stringify(body.messages)).length > 1_500_000) {
+        return reply({ error: { code: "REQUEST_TOO_LARGE", message: "حجم درخواست بیش از حد مجاز است." } }, 413);
+      }
 
-    const supportTicketMatch = route.match(/^\/v1\/support\/tickets\/([0-9a-f-]{36})$/i);
-    if (supportTicketMatch && request.method === "GET") {
-      const ticketId = supportTicketMatch[1];
-      const tickets = await serviceFetch(`ema_support_tickets?select=id,subject,category,status,created_at,updated_at&user_id=eq.${userId}&id=eq.${ticketId}&limit=1`);
-      if (!tickets?.length) return reply({ error: { code: "SUPPORT_TICKET_NOT_FOUND", message: "درخواست پشتیبانی پیدا نشد." } }, 404);
-      const messages = await serviceFetch(`ema_support_messages?select=id,sender_user_id,sender_role,body,created_at&ticket_id=eq.${ticketId}&order=created_at.asc&limit=200`);
-      return reply({ ticket: tickets[0], messages: messages || [] });
-    }
+      const providers = aiProviderConfigs();
+      const primary = providers.find((provider) => provider.name === "NetArz");
+      const fallback = providers.find((provider) => provider.name === "GapGPT");
+      const netarzKey = primary?.key || "";
+      const netarzBase = primary?.base || "";
+      const model = String(Deno.env.get("CHAT_PRIMARY_MODEL") || body?.model || primary?.model || "gpt-4o-mini").trim();
+      const fallbackModel = String(fallback?.model || "").trim();
+      if (!primary || !netarzKey || !netarzBase.startsWith("https://")) {
+        return reply({ error: { code: "NETARZ_NOT_CONFIGURED", message: "اتصال امن NetArz به‌عنوان سرویس اصلی روی سرور تنظیم نشده است." } }, 503);
+      }
 
-    const supportMessageMatch = route.match(/^\/v1\/support\/tickets\/([0-9a-f-]{36})\/messages$/i);
-    if (supportMessageMatch && request.method === "POST") {
-      const ticketId = supportMessageMatch[1];
-      const body = await jsonBody(request);
-      const message = String(body?.body || "").trim().slice(0, 6000);
-      if (!message) return reply({ error: { code: "EMPTY_SUPPORT_MESSAGE", message: "متن پیام خالی است." } }, 400);
-      const tickets = await serviceFetch(`ema_support_tickets?select=id,status&user_id=eq.${userId}&id=eq.${ticketId}&limit=1`);
-      if (!tickets?.length || tickets[0].status === "closed") return reply({ error: { code: "SUPPORT_TICKET_CLOSED", message: "درخواست پیدا نشد یا بسته شده است." } }, 404);
-      const inserted = await serviceFetch("ema_support_messages?select=id,sender_user_id,sender_role,body,created_at", {
-        method: "POST", headers: { Prefer: "return=representation" },
-        body: JSON.stringify({ ticket_id: ticketId, sender_user_id: userId, sender_role: "user", body: message }),
-      });
-      await serviceFetch(`ema_support_tickets?id=eq.${ticketId}&user_id=eq.${userId}`, {
-        method: "PATCH", body: JSON.stringify({ updated_at: new Date().toISOString() }),
-      });
-      return reply({ message: inserted?.[0] || null }, 201);
-    }
+      const profiles = await serviceFetch(`ema_profiles?select=status&user_id=eq.${userId}&limit=1`);
+      if (!Array.isArray(profiles) || profiles.length === 0 || profiles[0].status !== "active") {
+        return reply({ error: { code: "ACCOUNT_NOT_ACTIVE", message: "حساب کاربری برای استفاده از قابلیت پولی فعال نیست." } }, 403);
+      }
+      const admins = await serviceFetch(`ema_admin_users?select=user_id&user_id=eq.${userId}&limit=1`);
+      const isAdmin = Array.isArray(admins) && admins.length > 0;
+      const now = new Date().toISOString();
+      const [walletRows, subscriptionRows] = await Promise.all([
+        serviceFetch(`ema_credit_wallets?select=balance_credits&user_id=eq.${userId}&limit=1`),
+        serviceFetch(`ema_subscriptions?select=id&user_id=eq.${userId}&starts_at=lte.${encodeURIComponent(now)}&ends_at=gt.${encodeURIComponent(now)}&limit=1`),
+      ]);
+      const walletBalance = Number(walletRows?.[0]?.balance_credits || 0);
+      const hasActiveSubscription = Array.isArray(subscriptionRows) && subscriptionRows.length > 0;
 
-    if (route === "/v1/memory/learning-events" && request.method === "GET") {
-      const events = await serviceFetch(`ema_learning_events?select=id,event_type,summary,status,created_at,reviewed_at&user_id=eq.${userId}&order=created_at.desc&limit=100`);
-      return reply({ events: events || [] });
-    }
+      const billingRows = await serviceFetch("ema_billing_settings?select=ai_billing_enabled,usd_to_toman,markup_bps,credits_per_toman&singleton=eq.true&limit=1");
+      const billing = billingRows?.[0] || {};
+      const liveRate = await getLiveUsdToToman().catch(() => Number(billing.usd_to_toman || 0));
+      const chatCatalog = await getMediaCatalog("chat").catch(() => ({ data: [] }));
+      const liveModel = (chatCatalog?.data || []).find((item: any) => item?.id === model);
+      const pricing = liveModel?.pricing || null;
+      // NetArz model rates are read live. GapGPT remains only an optional paid-chat fallback
+      // when its own rate is explicitly configured in EMA; it is never used for image routes.
+      const [fallbackPricingRows] = await Promise.all([
+        fallbackModel
+          ? serviceFetch(`ema_pricing_rules?select=input_usd_per_million,output_usd_per_million&model=eq.${encodeURIComponent(fallbackModel)}&enabled=eq.true&limit=1`)
+          : Promise.resolve([]),
+      ]);
+      const fallbackPricing = fallbackPricingRows?.[0] || null;
+      const inputRate = Number(pricing?.input_per_million || pricing?.input_usd_per_million || 0);
+      const outputRate = Number(pricing?.output_per_million || pricing?.output_usd_per_million || 0);
+      const fallbackInputRate = Number(fallbackPricing?.input_usd_per_million || 0);
+      const fallbackOutputRate = Number(fallbackPricing?.output_usd_per_million || 0);
+      const usdToToman = liveRate > 0 ? liveRate : Number(billing.usd_to_toman || 0);
+      const creditsPerToman = Number(billing.credits_per_toman || 0);
+      const markupBps = Math.max(0, Number(billing.markup_bps || 0));
+      const walletBillingReady = billing.ai_billing_enabled === true && !!pricing &&
+        inputRate >= 0 && outputRate >= 0 && (inputRate + outputRate) > 0 && usdToToman > 0 && creditsPerToman > 0;
+      if (walletBalance > 0 && !walletBillingReady) {
+        return reply({ error: { code: "AI_MODEL_PRICING_MISSING", message: "برای کسر امن کردیت، قیمت مدل، نرخ دلار و نرخ تبدیل تومان به کردیت باید در پنل مدیریت تنظیم شود." } }, 503);
+      }
 
-    if (route === "/v1/memory/learning-events" && request.method === "POST") {
-      const body = await jsonBody(request);
-      const types = ["correction", "preference_signal", "task_outcome", "memory_review", "user_feedback"];
-      const eventType = types.includes(body?.eventType) ? body.eventType : "";
-      const summary = String(body?.summary || "").trim().slice(0, 1800);
-      if (!eventType || !summary) return reply({ error: { code: "INVALID_LEARNING_EVENT", message: "نوع و شرح رویداد یادگیری معتبر نیست." } }, 400);
-      const rows = await serviceFetch("ema_learning_events?select=id,event_type,summary,status,created_at", {
-        method: "POST", headers: { Prefer: "return=representation" },
-        body: JSON.stringify({ user_id: userId, event_type: eventType, summary, status: "pending" }),
-      });
-      return reply({ event: rows?.[0] || null }, 201);
+      const maxTokens = Math.max(1, Math.min(1600, Number(body?.max_tokens) || 1200));
+      const serializedMessages = JSON.stringify(body.messages);
+      const estimatedInputTokens = Math.max(1, Math.ceil(serializedMessages.length / 3) + 64);
+      const estimateCredits = (inRate: number, outRate: number) => {
+        const usd = ((estimatedInputTokens * inRate) + (maxTokens * outRate)) / 1_000_000;
+        const toman = Math.max(1, Math.ceil(usd * usdToToman * (1 + markupBps / 10000)));
+        return Math.max(1, Math.ceil(toman * creditsPerToman));
+      };
+      const primaryReserveCredits = walletBillingReady ? estimateCredits(inputRate, outputRate) : 0;
+      const fallbackPricingReady = !!fallback && !!fallbackPricing &&
+        (fallbackInputRate + fallbackOutputRate) > 0 && usdToToman > 0 && creditsPerToman > 0;
+      const fallbackReserveCredits = fallbackPricingReady ? estimateCredits(fallbackInputRate, fallbackOutputRate) : 0;
+      // Reserve enough for either provider before the request; fallback is disabled when its price is unknown.
+      const reserveCredits = Math.max(primaryReserveCredits, fallbackReserveCredits, 1);
+      const reservationKey = crypto.randomUUID();
+      let reservationId: string | null = null;
+      if (walletBalance > 0 && !walletBillingReady) {
+        return reply({ error: { code: "AI_BILLING_NOT_ENABLED", message: "سامانه محاسبه و کسر کردیت هنوز توسط مدیر فعال نشده است." } }, 503);
+      }
+      if (walletBalance <= 0) {
+        return reply({ error: { code: "PAID_ACCESS_REQUIRED", message: "کردیت شما تمام شده است؛ برای ادامه، کردیت بخرید." } }, 402);
+      }
+      if (walletBillingReady && walletBalance >= reserveCredits) {
+        const reservation = await serviceFetch("rpc/ema_reserve_credits", {
+          method: "POST",
+          body: JSON.stringify({
+            p_user_id: userId, p_amount_credits: reserveCredits, p_reference: reservationKey,
+            p_feature: feature, p_model: model,
+          }),
+        });
+        if (reservation?.ok) {
+          reservationId = String(reservation.reservation_id || "");
+          if (!reservationId) {
+            return reply({ error: { code: "AI_RESERVATION_FAILED", message: "رزرو کردیت هوش مصنوعی انجام نشد." } }, 503);
+          }
+        } else {
+          return reply({
+            error: {
+              code: reservation?.code || "INSUFFICIENT_AI_CREDIT",
+              message: "کردیت کافی برای اجرای این درخواست وجود ندارد؛ لطفاً کردیت بخری.",
+              balance_credits: reservation?.balance_credits ?? walletBalance,
+              required_credits: reservation?.required_credits ?? reserveCredits,
+            },
+          }, 402);
+        }
+      } else if (walletBalance < reserveCredits) {
+        return reply({ error: { code: "INSUFFICIENT_AI_CREDIT", message: "کردیت کیف پول برای اجرای این درخواست کافی نیست؛ لطفاً کردیت بخرید." } }, 402);
+      }
+
+      const candidates = [
+        { provider: primary, model, inputRate, outputRate },
+        ...(fallbackPricingReady ? [{ provider: fallback!, model: fallbackModel, inputRate: fallbackInputRate, outputRate: fallbackOutputRate }] : []),
+      ];
+      let result: any = null;
+      let usedProvider = "";
+      let usedModel = "";
+      let usedInputRate = 0;
+      let usedOutputRate = 0;
+      let lastFailure = "provider_unavailable";
+      for (const candidate of candidates) {
+        try {
+          const upstream = await fetch(candidate.provider.base + "/chat/completions", {
+            method: "POST",
+            headers: { Authorization: `Bearer ${candidate.provider.key}`, "Content-Type": "application/json", Accept: "application/json" },
+            body: JSON.stringify({
+              model: candidate.model,
+              messages: body.messages,
+              stream: false,
+              max_tokens: maxTokens,
+              temperature: typeof body.temperature === "number" ? Math.min(1, Math.max(0, body.temperature)) : 0.7,
+            }),
+            signal: AbortSignal.timeout(90000),
+          });
+          const raw = await upstream.text();
+          if (!upstream.ok) {
+            lastFailure = candidate.provider.name + "_http_" + upstream.status;
+            if (upstream.status === 408 || upstream.status === 429 || upstream.status >= 500) {
+              console.warn("EMA paid AI provider transient failure; trying fallback", { provider: candidate.provider.name, status: upstream.status });
+              continue;
+            }
+            if (reservationId) await serviceFetch("rpc/ema_release_credits", {
+              method: "POST", body: JSON.stringify({ p_reservation_id: reservationId, p_reason: `${candidate.provider.name.toLowerCase()}_http_${upstream.status}` }),
+            }).catch((error) => console.error("EMA paid AI reservation release failed", error instanceof Error ? error.message : "unknown"));
+            return reply({ error: { code: "PAID_AI_PROVIDER_REJECTED", message: "موتور هوش مصنوعی درخواست را نپذیرفت؛ تنظیمات مدل و دسترسی بررسی شود." } }, 502);
+          }
+          try { result = JSON.parse(raw); } catch {
+            lastFailure = candidate.provider.name + "_invalid_json";
+            continue;
+          }
+          if (!Array.isArray(result?.choices) || !result.choices.length) {
+            result = null;
+            lastFailure = candidate.provider.name + "_empty_choices";
+            continue;
+          }
+          usedProvider = candidate.provider.name;
+          usedModel = candidate.model;
+          usedInputRate = candidate.inputRate;
+          usedOutputRate = candidate.outputRate;
+          break;
+        } catch (error) {
+          lastFailure = candidate.provider.name + "_" + (error instanceof Error ? error.message : "network_error");
+          console.warn("EMA paid AI provider unavailable; trying fallback", { provider: candidate.provider.name });
+        }
+      }
+
+      if (!result) {
+        if (reservationId) await serviceFetch("rpc/ema_release_credits", {
+          method: "POST", body: JSON.stringify({ p_reservation_id: reservationId, p_reason: lastFailure }),
+        }).catch((error) => console.error("EMA paid AI reservation release failed", error instanceof Error ? error.message : "unknown"));
+        return reply({ error: { code: "PAID_AI_PROVIDERS_UNAVAILABLE", message: "NetArz موقتاً در دسترس نیست و سرویس جایگزین نیز پاسخ نداد؛ کردیت رزروشده آزاد شد." } }, 503);
+      }
+
+      const usage = result?.usage || {};
+      const inputTokens = Math.max(0, Number(usage.prompt_tokens ?? estimatedInputTokens));
+      const outputTokens = Math.max(0, Number(usage.completion_tokens ?? maxTokens));
+      const actualUsd = ((inputTokens * usedInputRate) + (outputTokens * usedOutputRate)) / 1_000_000;
+      if (reservationId) {
+        const actualToman = Math.max(0, Math.ceil(actualUsd * usdToToman * (1 + markupBps / 10000)));
+        const actualCredits = Math.min(reserveCredits, Math.ceil(actualToman * creditsPerToman));
+        await serviceFetch("rpc/ema_settle_credits", {
+          method: "POST",
+          body: JSON.stringify({
+            p_reservation_id: reservationId, p_actual_credits: actualCredits, p_charged_toman: actualToman,
+            p_provider: usedProvider, p_input_tokens: inputTokens, p_output_tokens: outputTokens, p_provider_cost_usd: actualUsd,
+          }),
+        });
+      } else {
+        const usageEvents = await serviceFetch("ema_usage_events?select=id", {
+          method: "POST", headers: { Prefer: "return=representation" },
+          body: JSON.stringify({
+            user_id: userId, reservation_id: null, feature, provider: usedProvider, model: usedModel,
+            input_tokens: inputTokens, output_tokens: outputTokens, provider_cost_usd: actualUsd, charged_toman: 0,
+            metadata: { access: isAdmin ? "admin" : "subscription", pricing_configured: usedInputRate + usedOutputRate > 0 },
+          }),
+        });
+        const usageEventId = usageEvents?.[0]?.id;
+        if (usageEventId) await serviceFetch("ema_provider_cost_ledger", {
+          method: "POST", headers: { Prefer: "return=minimal" },
+          body: JSON.stringify({ user_id: userId, usage_event_id: usageEventId, provider: usedProvider, model: usedModel, cost_usd: actualUsd }),
+        });
+      }
+      console.log("EMA paid AI request completed", { provider: usedProvider, feature, model: usedModel, user_id: userId });
+      return reply(result);
     }
 
     // Billing routes are served by this same function so Android can use one secure gateway URL.
     if (route.startsWith("/v1/billing/")) {
+      if (request.method === "GET" && route === "/v1/billing/admin/dashboard") {
+        await requireAdmin();
+        const snapshot = await serviceFetch("rpc/ema_admin_dashboard_snapshot", {
+          method: "POST",
+          body: JSON.stringify({ p_admin_id: userId }),
+        });
+        const providerAccounts: any[] = [];
+        const checkedAt = new Date().toISOString();
+
+        // NetArz documents GET /me and GET /usage for live account monitoring.
+        const netarzKey = Deno.env.get("NETARZ_API_KEY") || Deno.env.get("CHAT_PRIMARY_API_KEY") || Deno.env.get("Netarz") || "";
+        const netarzBase = (Deno.env.get("NETARZ_BASE_URL") || Deno.env.get("CHAT_PRIMARY_BASE_URL") || "https://netarz.ir/api/ai/v1").replace(/\/+$/, "");
+        if (!netarzKey || !netarzBase.startsWith("https://")) {
+          providerAccounts.push({ provider: "NetArz", status: "not_configured", checked_at: checkedAt });
+        } else {
+          try {
+            const accountResponse = await fetch(`${netarzBase}/me`, {
+              headers: { Authorization: `Bearer ${netarzKey}`, Accept: "application/json" },
+              signal: AbortSignal.timeout(12000),
+            });
+            if (!accountResponse.ok) {
+              providerAccounts.push({ provider: "NetArz", status: "error", http_status: accountResponse.status, checked_at: checkedAt });
+            } else {
+              const accountPayload = await accountResponse.json();
+              const account = accountPayload?.data ?? accountPayload?.account ?? accountPayload;
+              const balance = account?.balance ?? account?.account?.balance ?? {};
+              let usage: any = null;
+              let usageStatus = "unavailable";
+              try {
+                const usageResponse = await fetch(`${netarzBase}/usage`, {
+                  headers: { Authorization: `Bearer ${netarzKey}`, Accept: "application/json" },
+                  signal: AbortSignal.timeout(12000),
+                });
+                if (usageResponse.ok) {
+                  usage = await usageResponse.json();
+                  usageStatus = "ok";
+                } else {
+                  usageStatus = "error";
+                }
+              } catch { usageStatus = "error"; }
+              providerAccounts.push({
+                provider: "NetArz",
+                status: (balance?.usd ?? account?.balance_usd ?? account?.credit?.usd) == null
+                  ? "configured_balance_unavailable" : String(account?.status || "active"),
+                balance_usd: balance?.usd ?? account?.balance_usd ?? account?.credit?.usd ?? null,
+                balance_display: balance?.usd_display ?? account?.balance_display ?? null,
+                balance_toman_estimate: balance?.toman_estimate ?? account?.balance_toman_estimate ?? null,
+                spent_usd: account?.key?.spent_usd ?? account?.totals?.spent_usd ?? null,
+                usage_30d_usd: usage?.totals?.spend_usd ?? usage?.data?.totals?.spend_usd ?? usage?.total_usd ?? null,
+                usage_status: usageStatus,
+                project_name: account?.project?.name ?? null,
+                key_name: account?.key?.name ?? null,
+                rpm_limit: account?.key?.rpm_limit ?? null,
+                checked_at: checkedAt,
+              });
+            }
+          } catch {
+            providerAccounts.push({ provider: "NetArz", status: "unreachable", checked_at: checkedAt });
+          }
+        }
+
+        // Gisoo exposes read-only /me and /usage endpoints. These calls never spend credit.
+        if (!gisooKey || !gisooBaseAllowed) {
+          providerAccounts.push({ provider: "Gisoo", status: "not_configured", checked_at: checkedAt });
+        } else {
+          try {
+            const accountResponse = await fetch(gisooBase + "/me", {
+              headers: { Authorization: "Bearer " + gisooKey, Accept: "application/json" },
+              signal: AbortSignal.timeout(12000),
+            });
+            if (!accountResponse.ok) {
+              providerAccounts.push({ provider: "Gisoo", status: "error", http_status: accountResponse.status, checked_at: checkedAt });
+            } else {
+              const payload = await accountResponse.json();
+              const account = payload?.data ?? payload?.account ?? payload;
+              const balance = account?.balance || {};
+              let usage: any = null;
+              let usageStatus = "unavailable";
+              try {
+                const usageResponse = await fetch(gisooBase + "/usage?scope=key", {
+                  headers: { Authorization: "Bearer " + gisooKey, Accept: "application/json" },
+                  signal: AbortSignal.timeout(12000),
+                });
+                if (usageResponse.ok) {
+                  usage = await usageResponse.json();
+                  usageStatus = "ok";
+                } else usageStatus = "error";
+              } catch { usageStatus = "error"; }
+              const balanceUsd = balance?.usd ?? null;
+              const fxRate = await getLiveUsdToToman().catch(() => 0);
+              providerAccounts.push({
+                provider: "Gisoo",
+                status: balanceUsd == null ? "configured_balance_unavailable" : String(account?.status || "active"),
+                balance_usd: balanceUsd,
+                balance_display: balance?.usd_display ?? null,
+                balance_toman_estimate: balanceUsd != null && fxRate > 0 ? Math.round(Number(balanceUsd) * fxRate) : null,
+                spent_usd: account?.key?.spent_usd ?? account?.totals?.spent_usd ?? null,
+                spend_limit_usd: account?.key?.spend_limit_usd ?? null,
+                usage_30d_usd: usage?.total_usd ?? null,
+                usage_status: usageStatus,
+                project_name: account?.project?.name ?? null,
+                key_name: account?.key?.name ?? null,
+                rpm_limit: account?.key?.rpm_limit ?? null,
+                checked_at: checkedAt,
+              });
+            }
+          } catch {
+            providerAccounts.push({ provider: "Gisoo", status: "unreachable", checked_at: checkedAt });
+          }
+        }
+
+        // Gisoo and NetArz document a shared prepaid balance. When both keys
+        // report the same amount, show one combined account card, not a double total.
+        const netarzAccount = providerAccounts.find((item) => item.provider === "NetArz" && item.balance_usd != null);
+        const gisooAccount = providerAccounts.find((item) => item.provider === "Gisoo" && item.balance_usd != null);
+        if (netarzAccount && gisooAccount && Math.abs(Number(netarzAccount.balance_usd) - Number(gisooAccount.balance_usd)) < 0.000001) {
+          netarzAccount.provider = "Gisoo / NetArz";
+          netarzAccount.shared_balance = true;
+          netarzAccount.gisoo_spent_usd = gisooAccount.spent_usd ?? null;
+          netarzAccount.gisoo_usage_30d_usd = gisooAccount.usage_30d_usd ?? null;
+          netarzAccount.gisoo_key_name = gisooAccount.key_name ?? null;
+          providerAccounts.splice(providerAccounts.indexOf(gisooAccount), 1);
+        }
+
+        // GapGPT's balance endpoint is not verified. Report configuration only;
+        // never infer a provider balance from EMA's internal cost ledger.
+        const gapgptKey = Deno.env.get("CHAT_SECONDARY_API_KEY") || Deno.env.get("CHAT_SECONDARY_APLIKEY") || "";
+        providerAccounts.push({
+          provider: "GapGPT",
+          status: gapgptKey ? "configured_balance_unavailable" : "not_configured",
+          checked_at: checkedAt,
+        });
+
+        return reply({ ...(snapshot || {}), provider_accounts: providerAccounts });
+      }
+
+      if (request.method === "GET" && route === "/v1/billing/model-prices") {
+        const type = url.searchParams.get("type") || "image";
+        if (!["chat", "image", "video", "music"].includes(type)) {
+          return reply({ error: { code: "INVALID_MODEL_TYPE", message: "نوع فهرست مدل معتبر نیست." } }, 400);
+        }
+        try {
+          const [catalog, rate, settings] = await Promise.all([
+            getMediaCatalog(type as "chat" | "image" | "video" | "music"),
+            getLiveUsdToToman(),
+            serviceFetch("ema_billing_settings?select=markup_bps&singleton=eq.true&limit=1"),
+          ]);
+          const markupBps = Math.max(0, Number(settings?.[0]?.markup_bps || 0));
+          const multiplier = 1 + markupBps / 10000;
+          const retailize = (value: any): any => {
+            if (typeof value === "number" && Number.isFinite(value)) return Math.ceil(value * rate * multiplier);
+            if (Array.isArray(value)) return value.map(retailize);
+            if (value && typeof value === "object") {
+              const result: Record<string, unknown> = {};
+              for (const [key, nested] of Object.entries(value)) result[key] = retailize(nested);
+              return result;
+            }
+            return value;
+          };
+          return reply({
+            provider: "NetArz",
+            type,
+            exchange_rate_toman_per_usd: Math.round(rate * 100) / 100,
+            models: (catalog?.data || []).map((item: any) => ({
+              id: item.id,
+              name: item.name || item.id,
+              description: item.description || "",
+              capabilities: item.capabilities || {},
+              customer_pricing_toman: retailize(item.pricing || {}),
+            })),
+            updated_at: new Date().toISOString(),
+          });
+        } catch (error) {
+          const detail = error instanceof Error ? error.message : "NETARZ_PRICE_CATALOG_FAILED";
+          console.error("EMA live NetArz price catalog failed", detail.slice(0, 240));
+          return reply({ error: { code: "NETARZ_PRICE_CATALOG_FAILED", message: "دریافت قیمت زنده از NetArz ممکن نشد؛ برای جلوگیری از نمایش قیمت اشتباه، بعداً دوباره تلاش کن." } }, 503);
+        }
+      }
+
       if (request.method === "GET" && route === "/v1/billing/catalog") {
-        const [wallets, plans, subscriptions, settings, admins] = await Promise.all([
-          serviceFetch(`ema_wallets?select=balance_toman&user_id=eq.${userId}&limit=1`),
+        await serviceFetch("ema_credit_wallets?on_conflict=user_id", {
+          method: "POST", headers: { Prefer: "resolution=ignore-duplicates,return=minimal" },
+          body: JSON.stringify({ user_id: userId, balance_credits: 0 }),
+        });
+        const [wallets, plans, subscriptions, settings, billingSettings, admins] = await Promise.all([
+          serviceFetch(`ema_credit_wallets?select=balance_credits&user_id=eq.${userId}&limit=1`),
           serviceFetch("ema_plans?select=id,name,duration_days,price_toman,ai_credit_percent&enabled=eq.true&order=sort_order.asc"),
           serviceFetch(`ema_subscriptions?select=plan_id,ends_at,ema_plans(name)&user_id=eq.${userId}&ends_at=gt.${new Date().toISOString()}&order=ends_at.desc&limit=1`),
           serviceFetch("ema_payment_settings?select=instructions,min_topup_toman,max_topup_toman&singleton=eq.true&limit=1"),
+          serviceFetch("ema_billing_settings?select=credits_per_toman&singleton=eq.true&limit=1"),
           serviceFetch(`ema_admin_users?select=user_id&user_id=eq.${userId}&limit=1`),
         ]);
         const setting = settings?.[0] || {};
         const active = subscriptions?.[0] || null;
+        const creditConversionReady = Number(billingSettings?.[0]?.credits_per_toman || 0) > 0;
         return reply({
-          balanceToman: Number(wallets?.[0]?.balance_toman || 0),
+          balanceCredits: Number(wallets?.[0]?.balance_credits || 0),
+          creditsPerToman: Number(billingSettings?.[0]?.credits_per_toman || 0),
           plans: plans || [],
           subscription: active ? { plan_name: active.ema_plans?.name || active.plan_id, ends_at: active.ends_at } : null,
           payment: {
             instructions: setting.instructions || "",
-            minTopupToman: Number(setting.min_topup_toman || 100000),
+            creditPurchaseEnabled: creditConversionReady,
+            minTopupToman: Math.max(500000, Number(setting.min_topup_toman || 500000)),
             maxTopupToman: Number(setting.max_topup_toman || 50000000),
           },
           isAdmin: Array.isArray(admins) && admins.length > 0,
         });
+      }
+
+      if (request.method === "POST" && route === "/v1/billing/estimate-chat-model") {
+        const body = await jsonBody(request);
+        const model = String(body?.model || "").trim();
+        const prompt = String(body?.prompt || "");
+        if (!model || model.length > 180 || !prompt.trim() || prompt.length > 12000) {
+          return reply({ error: { code: "INVALID_REQUEST", message: "مدل یا متن درخواست برای برآورد معتبر نیست." } }, 400);
+        }
+        const catalog = await fetchGisooCatalog("chat");
+        const selected = (catalog?.data || []).find((item: any) => String(item?.id || "") === model);
+        if (!selected) return reply({ error: { code: "GISOO_MODEL_NOT_ALLOWED", message: "مدل انتخاب‌شده در فهرست مجاز نیست." } }, 403);
+        const pricing = selected.pricing || {};
+        const inputRate = Number(pricing.input_per_million || pricing.input_usd_per_million || pricing.prompt_per_million || 0);
+        const outputRate = Number(pricing.output_per_million || pricing.output_usd_per_million || pricing.completion_per_million || 0);
+        if (!(inputRate > 0 || outputRate > 0)) return reply({ error: { code: "GISOO_MODEL_PRICE_MISSING", message: "تعرفه این مدل دریافت نشد." } }, 503);
+        const [billingRows, walletRows] = await Promise.all([
+          serviceFetch("ema_billing_settings?select=ai_billing_enabled,usd_to_toman,markup_bps,credits_per_toman&singleton=eq.true&limit=1"),
+          serviceFetch("ema_credit_wallets?select=balance_credits&user_id=eq." + userId + "&limit=1"),
+        ]);
+        const billing = billingRows?.[0] || {};
+        const usdToToman = Number(billing.usd_to_toman || 0);
+        const creditsPerToman = Number(billing.credits_per_toman || 0);
+        const markupBps = Math.max(0, Number(billing.markup_bps || 0));
+        if (billing.ai_billing_enabled !== true || !(usdToToman > 0) || !(creditsPerToman > 0)) {
+          return reply({ error: { code: "AI_BILLING_NOT_ENABLED", message: "تعرفه و نرخ تبدیل کردیت هنوز آماده نیست." } }, 503);
+        }
+        const maxTokens = 2400;
+        const estimatedInputTokens = Math.max(1, Math.ceil((prompt.length + 6000) / 3) + 64);
+        const estimateUsd = ((estimatedInputTokens * inputRate) + (maxTokens * outputRate)) / 1_000_000;
+        const estimatedCredits = Math.max(1, Math.ceil(estimateUsd * usdToToman * (1 + markupBps / 10000) * creditsPerToman));
+        const balanceCredits = Number(walletRows?.[0]?.balance_credits || 0);
+        return reply({ model, estimatedCredits, balanceCredits, canAfford: balanceCredits >= estimatedCredits, note: "برآورد شامل فضای احتمالی حافظه و زمینه گفت‌وگو است؛ هزینه نهایی بر اساس مصرف واقعی محاسبه می‌شود." });
+      }
+
+      if (request.method === "POST" && route === "/v1/billing/estimate-paid-chat") {
+        const body = await jsonBody(request);
+        const feature = String(body?.feature || "");
+        if (!new Set(["think_room", "future_gateway", "social_analytics"]).has(feature)) {
+          return reply({ error: { code: "PAID_FEATURE_NOT_ALLOWED", message: "این قابلیت در فهرست خدمات پولی ایما تعریف نشده است." } }, 403);
+        }
+        if (!Array.isArray(body?.messages) || body.messages.length < 1 || body.messages.length > 30) {
+          return reply({ error: { code: "INVALID_REQUEST", message: "متن درخواست برای برآورد معتبر نیست." } }, 400);
+        }
+        const providers = aiProviderConfigs();
+        const primary = providers.find((provider) => provider.name === "NetArz");
+        if (!primary?.key) return reply({ error: { code: "NETARZ_NOT_CONFIGURED", message: "موتور این قابلیت روی سرور تنظیم نشده است." } }, 503);
+        const model = String(Deno.env.get("CHAT_PRIMARY_MODEL") || body?.model || primary.model || "gpt-4o-mini").trim();
+        const [catalog, billingRows, walletRows] = await Promise.all([
+          getMediaCatalog("chat"),
+          serviceFetch("ema_billing_settings?select=ai_billing_enabled,usd_to_toman,markup_bps,credits_per_toman&singleton=eq.true&limit=1"),
+          serviceFetch("ema_credit_wallets?select=balance_credits&user_id=eq." + userId + "&limit=1"),
+        ]);
+        const item = (catalog?.data || []).find((entry: any) => String(entry?.id || "") === model);
+        const pricing = item?.pricing || {};
+        const inputRate = Number(pricing.input_per_million || pricing.input_usd_per_million || 0);
+        const outputRate = Number(pricing.output_per_million || pricing.output_usd_per_million || 0);
+        if (!item || !(inputRate + outputRate > 0)) {
+          return reply({ error: { code: "AI_MODEL_PRICING_MISSING", message: "تعرفه مدل برای برآورد هزینه دریافت نشد؛ اجرا متوقف شد." } }, 503);
+        }
+        const billing = billingRows?.[0] || {};
+        const usdToToman = Number(billing.usd_to_toman || 0);
+        const creditsPerToman = Number(billing.credits_per_toman || 0);
+        const markupBps = Math.max(0, Number(billing.markup_bps || 0));
+        if (billing.ai_billing_enabled !== true || !(usdToToman > 0) || !(creditsPerToman > 0)) {
+          return reply({ error: { code: "AI_BILLING_NOT_ENABLED", message: "تعرفه و نرخ تبدیل کردیت هنوز آماده نیست." } }, 503);
+        }
+        const maxTokens = Math.max(1, Math.min(1600, Number(body?.max_tokens) || 1200));
+        const estimatedInputTokens = Math.max(1, Math.ceil(JSON.stringify(body.messages).length / 3) + 64);
+        const estimateUsd = ((estimatedInputTokens * inputRate) + (maxTokens * outputRate)) / 1_000_000;
+        const estimateToman = Math.max(1, Math.ceil(estimateUsd * usdToToman * (1 + markupBps / 10000)));
+        const estimatedCredits = Math.max(1, Math.ceil(estimateToman * creditsPerToman));
+        const balanceCredits = Number(walletRows?.[0]?.balance_credits || 0);
+        return reply({
+          feature, model, estimatedCredits, balanceCredits,
+          canAfford: balanceCredits >= estimatedCredits,
+          maxTokens, estimatedInputTokens,
+          note: "برآورد اولیه است؛ هزینه نهایی بر اساس مصرف واقعی محاسبه می‌شود.",
+        });
+      }
+
+      if (request.method === "GET" && route === "/v1/billing/ledger") {
+        const [ledgerRows, usageRows] = await Promise.all([
+          serviceFetch("ema_credit_ledger?select=id,entry_type,amount_credits,balance_after_credits,reference,description,metadata,created_at&user_id=eq." + userId + "&order=created_at.desc&limit=100"),
+          serviceFetch("ema_usage_events?select=id,feature,model,metadata,created_at&user_id=eq." + userId + "&order=created_at.desc&limit=100"),
+        ]);
+        const entries: any[] = [];
+        for (const row of (ledgerRows || [])) {
+          const type = String(row.entry_type || "");
+          if (type === "ai_reserve") continue;
+          if (type === "ai_refund" && String(row.reference || "").startsWith("credit-release:")) continue;
+          entries.push({
+            id: String(row.id), entry_type: type, feature: String(row.metadata?.feature || ""),
+            model: "", amount_credits: Number(row.amount_credits || 0),
+            balance_after_credits: Number(row.balance_after_credits || 0),
+            description: String(row.description || ""), created_at: row.created_at,
+          });
+        }
+        for (const row of (usageRows || [])) {
+          const metadata = row.metadata && typeof row.metadata === "object" ? row.metadata : {};
+          const charged = Math.max(0, Number(metadata.charged_credits || 0));
+          if (!(charged > 0)) continue;
+          entries.push({
+            id: "usage:" + String(row.id), entry_type: "ai_charge",
+            feature: String(row.feature || ""), model: String(row.model || ""),
+            amount_credits: -charged, balance_after_credits: null,
+            description: "مصرف اعتبار برای " + String(row.feature || "خدمات ایما"),
+            created_at: row.created_at,
+          });
+        }
+        entries.sort((a, b) => Date.parse(String(b.created_at || "")) - Date.parse(String(a.created_at || "")));
+        return reply({ entries: entries.slice(0, 100) });
       }
 
       if (request.method === "GET" && route === "/v1/billing/orders") {
@@ -529,12 +3386,17 @@ Deno.serve(async (request: Request) => {
         const existing = await serviceFetch(`ema_payment_orders?select=id,status,amount_toman&user_id=eq.${userId}&idempotency_key=eq.${encodeURIComponent(key)}&limit=1`);
         if (existing?.length) return reply({ order: existing[0], duplicate: true });
 
+        const conversionRows = await serviceFetch("ema_billing_settings?select=credits_per_toman&singleton=eq.true&limit=1");
+        if (!(Number(conversionRows?.[0]?.credits_per_toman || 0) > 0)) {
+          return reply({ error: { code: "CREDIT_PURCHASE_NOT_CONFIGURED", message: "خرید کردیت هنوز فعال نشده است؛ نرخ تبدیل باید ابتدا توسط مدیر تنظیم شود." } }, 503);
+        }
+
         let amount = 0;
         let planId: string | null = null;
         if (purpose === "wallet_topup") {
           const settings = await serviceFetch("ema_payment_settings?select=min_topup_toman,max_topup_toman&singleton=eq.true&limit=1");
           const value = Number(body.amountToman);
-          const min = Number(settings?.[0]?.min_topup_toman || 100000);
+          const min = Math.max(500000, Number(settings?.[0]?.min_topup_toman || 500000));
           const max = Number(settings?.[0]?.max_topup_toman || 50000000);
           if (!Number.isSafeInteger(value) || value < min || value > max) {
             return reply({ error: { code: "INVALID_TOPUP_AMOUNT", message: "مبلغ شارژ خارج از محدوده مجاز است." } }, 400);
@@ -560,14 +3422,15 @@ Deno.serve(async (request: Request) => {
       const receiptMatch = route.match(/^\/v1\/billing\/orders\/([0-9a-f-]{36})\/receipt$/i);
       if (request.method === "POST" && receiptMatch) {
         const body = await jsonBody(request);
-        const reference = String(body?.receiptReference || "").trim();
-        if (reference.length < 3 || reference.length > 160) {
-          return reply({ error: { code: "INVALID_RECEIPT_REFERENCE", message: "شماره پیگیری معتبر نیست." } }, 400);
+        const receiptImagePath = String(body?.receiptImagePath || "").trim();
+        const imagePathPattern = new RegExp("^" + receiptMatch[1] + "\\/receipt-[0-9a-f-]{36}\\.(jpg|png|webp)$", "i");
+        if (!imagePathPattern.test(receiptImagePath)) {
+          return reply({ error: { code: "RECEIPT_IMAGE_REQUIRED", message: "تصویر رسید معتبر ارسال نشده است." } }, 400);
         }
         const rows = await serviceFetch(
-          `ema_payment_orders?id=eq.${receiptMatch[1]}&user_id=eq.${userId}&status=eq.pending&select=id,status`,
+          `ema_payment_orders?id=eq.${receiptMatch[1]}&user_id=eq.${userId}&status=eq.pending&select=id,status,receipt_image_path`,
           { method: "PATCH", headers: { Prefer: "return=representation" },
-            body: JSON.stringify({ status: "receipt_submitted", payment_reference: reference, receipt_note: reference, receipt_submitted_at: new Date().toISOString(), updated_at: new Date().toISOString() }) },
+            body: JSON.stringify({ status: "receipt_submitted", payment_reference: null, receipt_note: "رسید تصویری ارسال شد", receipt_image_path: receiptImagePath, receipt_submitted_at: new Date().toISOString(), updated_at: new Date().toISOString() }) },
         );
         if (!rows?.length) return reply({ error: { code: "ORDER_NOT_RECEIVABLE", message: "سفارش پیدا نشد یا قبلاً رسید آن ثبت شده است." } }, 409);
         return reply({ ok: true, order: rows[0] });
@@ -577,6 +3440,34 @@ Deno.serve(async (request: Request) => {
         await requireAdmin();
         const rows = await serviceFetch("ema_payment_orders?select=id,user_id,amount_toman,order_type,plan_id,status,payment_reference,receipt_note,receipt_submitted_at,created_at&status=eq.receipt_submitted&order=created_at.asc&limit=100");
         return reply({ orders: rows || [] });
+      }
+
+      const archiveReceiptMatch = route.match(/^\\/v1\\/billing\\/admin\\/orders\\/([0-9a-f-]{36})\\/archive-receipt$/i);
+      if (request.method === "POST" && archiveReceiptMatch) {
+        await requireAdmin();
+        const orderId = archiveReceiptMatch[1];
+        const archived = await serviceFetch(
+          `ema_payment_orders?id=eq.${orderId}&status=eq.paid&receipt_image_path=not.is.null&receipt_archived_at=is.null&select=id,user_id`,
+          {
+            method: "PATCH",
+            headers: { Prefer: "return=representation" },
+            body: JSON.stringify({ receipt_archived_at: new Date().toISOString(), updated_at: new Date().toISOString() }),
+          },
+        );
+        if (!archived?.length) {
+          return reply({ error: { code: "PAID_RECEIPT_NOT_FOUND", message: "فقط رسیدِ سفارش پرداخت‌شده و دارای تصویر قابل حذف از فهرست است." } }, 409);
+        }
+        await serviceFetch("ema_audit_log", {
+          method: "POST",
+          headers: { Prefer: "return=minimal" },
+          body: JSON.stringify({
+            actor_user_id: userId,
+            action: "paid_receipt_archived",
+            target_user_id: archived[0].user_id,
+            details: { order_id: orderId, effect: "hidden_from_admin_receipt_list_only" },
+          }),
+        });
+        return reply({ ok: true, archived: true });
       }
 
       const reviewMatch = route.match(/^\/v1\/billing\/admin\/orders\/([0-9a-f-]{36})\/review$/i);
@@ -597,78 +3488,507 @@ Deno.serve(async (request: Request) => {
         return reply(result);
       }
 
+      if (route === "/v1/billing/admin/payment-settings" && request.method === "GET") {
+        await requireAdmin();
+        const [rows, billingRows] = await Promise.all([
+          serviceFetch("ema_payment_settings?select=instructions,min_topup_toman,max_topup_toman,updated_at&singleton=eq.true&limit=1"),
+          serviceFetch("ema_billing_settings?select=credits_per_toman&singleton=eq.true&limit=1"),
+        ]);
+        return reply({ settings: {
+          ...(rows?.[0] || { instructions: "", min_topup_toman: 500000, max_topup_toman: 50000000 }),
+          credits_per_toman: Number(billingRows?.[0]?.credits_per_toman || 0),
+        } });
+      }
+
+      if (route === "/v1/billing/admin/payment-settings" && request.method === "PATCH") {
+        await requireAdmin();
+        const body = await jsonBody(request);
+        const instructions = String(body?.instructions || "").trim().slice(0, 1500);
+        const creditsPerToman = Number(body?.creditsPerToman);
+        if (instructions.length < 10) {
+          return reply({ error: { code: "PAYMENT_INSTRUCTIONS_REQUIRED", message: "اطلاعات واریز را کامل وارد کن." } }, 400);
+        }
+        if (!Number.isFinite(creditsPerToman) || creditsPerToman <= 0 || creditsPerToman > 1000000) {
+          return reply({ error: { code: "INVALID_CREDIT_CONVERSION", message: "نرخ کردیت به تومان باید عددی مثبت و معتبر باشد." } }, 400);
+        }
+        const rows = await serviceFetch("ema_payment_settings?singleton=eq.true", {
+          method: "PATCH",
+          headers: { Prefer: "return=representation" },
+          body: JSON.stringify({ instructions, updated_at: new Date().toISOString() }),
+        });
+        const billingRows = await serviceFetch("ema_billing_settings?singleton=eq.true", {
+          method: "PATCH",
+          headers: { Prefer: "return=representation" },
+          body: JSON.stringify({ credits_per_toman: creditsPerToman }),
+        });
+        return reply({ ok: true, settings: { ...(rows?.[0] || {}), credits_per_toman: Number(billingRows?.[0]?.credits_per_toman || creditsPerToman) } });
+      }
+
+      if (route === "/v1/billing/admin/operations/credit-grants" && request.method === "POST") {
+        await requireAdmin();
+        const body = await jsonBody(request);
+        const targetUserId = String(body?.userId || "").trim();
+        const amount = Math.floor(Number(body?.amountCredits || 0));
+        const description = String(body?.reason || "").trim().slice(0, 500);
+        const reference = "admin-credit-grant:" + crypto.randomUUID();
+        if (!/^[0-9a-f-]{36}$/i.test(targetUserId) || !Number.isSafeInteger(amount) || amount <= 0 || description.length < 3) {
+          return reply({ error: { code: "INVALID_CREDIT_GRANT", message: "کاربر، تعداد کردیت و دلیل تخصیص را کامل و درست وارد کن." } }, 400);
+        }
+        const result = await serviceFetch("rpc/ema_admin_grant_user_credits", {
+          method: "POST",
+          body: JSON.stringify({
+            p_admin_id: userId, p_user_id: targetUserId, p_amount_credits: amount,
+            p_reference: reference, p_description: description,
+          }),
+        });
+        return reply(result);
+      }
+
       return reply({ error: { code: "NOT_FOUND", message: "مسیر پرداخت پیدا نشد." } }, 404);
     }
 
-    // Free chat uses GapGPT only; NetArz is reserved for paid features.
+    // Automatic chat uses only Experiential Labs free-only models and Groq; paid routes require a separate wallet-authorized flow.
     if (request.method !== "POST" || !route.endsWith("/chat/completions")) return reply({ error: { code: "NOT_FOUND", message: "مسیر درخواست معتبر نیست." } }, 404);
     const raw = await request.text();
     if (new TextEncoder().encode(raw).length > 1_500_000) return reply({ error: { code: "REQUEST_TOO_LARGE", message: "حجم درخواست بیش از حد مجاز است." } }, 413);
     let body: any;
-    try { body = JSON.parse(raw); } catch { return reply({ error: { code: "INVALID_JSON", message: "ساختار درخواست معتبر نیست." } }, 400); }
+    try { body = JSON.parse(raw); } catch { return reply({ error: { code: "INVALID_JSON", message: "ساختار گفتگو معتبر نیست." } }, 400); }
     if (!Array.isArray(body?.messages) || body.messages.length < 1 || body.messages.length > 30) return reply({ error: { code: "INVALID_REQUEST", message: "ساختار گفتگو معتبر نیست." } }, 400);
-    if (JSON.stringify(body.messages).includes("data:image/")) return reply({ error: { code: "IMAGE_NOT_ENABLED", message: "تحلیل تصویر هنوز در درگاه امن فعال نشده است." } }, 503);
 
-    const freeKey = Deno.env.get("CHAT_SECONDARY_API_KEY") || Deno.env.get("CHAT_SECONDARY_APLIKEY") || "";
-    let freeBase = Deno.env.get("CHAT_SECONDARY_BASE_URL") || "https://api.gapgpt.app/v1";
-    while (freeBase.endsWith("/")) freeBase = freeBase.slice(0, -1);
-    const freeModel = Deno.env.get("CHAT_FREE_MODEL") || Deno.env.get("CHAT_SECONDARY_MODEL") || "gpt-4o-mini";
-    const configuredModels = (Deno.env.get("CHAT_FREE_MODELS") || "").split(",").map((value) => value.trim()).filter(Boolean);
-    const allowedModels = Array.from(new Set([freeModel, ...configuredModels]));
-    const requestedModel = String(body?.model || freeModel).trim();
-    if (!allowedModels.includes(requestedModel)) return reply({ error: { code: "CHAT_MODEL_NOT_AVAILABLE", message: "مدل انتخاب‌شده در حال حاضر برای حساب EMA فعال نیست." } }, 400);
-    if (!freeKey || !freeBase.startsWith("https://")) return reply({ error: { code: "FREE_CHAT_NOT_CONFIGURED", message: "سرویس چت رایگان هنوز روی سرور تنظیم نشده است." } }, 503);
+    // Normalize persisted chat history before it reaches OpenAI-compatible providers.
+    // Older browser sessions may contain malformed history entries without a role.
+    const receivedMessageCount = body.messages.length;
+    body.messages = body.messages
+      .filter((message: any) => message && typeof message === "object" &&
+        ["system", "user", "assistant"].includes(message.role) &&
+        Object.prototype.hasOwnProperty.call(message, "content"))
+      .map((message: any) => ({ role: message.role, content: message.content }));
+    if (!body.messages.length || !body.messages.some((message: any) => message.role === "user")) {
+      return reply({ error: { code: "INVALID_MESSAGE_HISTORY", message: "پیام معتبر برای ارسال پیدا نشد؛ یک گفت‌وگوی تازه شروع کن." } }, 400);
+    }
+    if (body.messages.length !== receivedMessageCount) {
+      console.warn("EMA removed malformed saved chat history entries", {
+        removed: receivedMessageCount - body.messages.length,
+      });
+    }
 
-    const quotaDate = new Date().toISOString().slice(0, 10);
-    const quotaResponse = await fetch(supabaseUrl + "/rest/v1/rpc/ema_consume_chat_quota", {
-      method: "POST",
-      headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey, "Content-Type": "application/json" },
-      body: JSON.stringify({ p_user_id: userId, p_daily_limit: 50 }),
-      signal: AbortSignal.timeout(12000),
-    }).catch((error) => { console.error("EMA chat quota check failed", error instanceof Error ? error.message : "network error"); return null; });
-    if (!quotaResponse?.ok) return reply({ error: { code: "QUOTA_SERVICE_UNAVAILABLE", message: "سرویس سهمیه چت آماده نیست؛ migration سهمیه را اجرا کن." } }, 503);
-    if (await quotaResponse.json().catch(() => null) !== true) return reply({ error: { code: "DAILY_FREE_LIMIT_REACHED", message: "سهمیه رایگان امروز تمام شده است؛ فردا دوباره امتحان کن." } }, 429);
+    const latestUserContent = [...body.messages].reverse().find((message: any) => message?.role === "user")?.content;
+    const latestUserText = typeof latestUserContent === "string"
+      ? latestUserContent
+      : Array.isArray(latestUserContent)
+        ? latestUserContent.map((part: any) => typeof part?.text === "string" ? part.text : "").join(" ")
+        : "";
+    const asksEmaCapabilities = /(چه\s*(?:نسخه|ورژن|قابلیت|امکانات|هوش|مدل)|نسخه.{0,12}ایما|ورژن.{0,12}ایما|قابلیت(?:‌های|های)?\s*(?:ایما|تو|شما)?|اسم.{0,15}(?:هوش|مدل)|لیست.{0,15}(?:مدل|هوش|provider)|مدل(?:‌ها|ها)?\s*(?:در دسترس|داری|دارید)|هوش(?:‌های|های)?\s*مصنوعی|what (?:version|models|capabilities)|which (?:models|providers)|what ai|list (?:all )?(?:models|providers))/i.test(latestUserText);
+    if (asksEmaCapabilities) {
+      try {
+        const inventory = await getAiCapabilityInventory(String(body.app_version || "56"));
+        const providerSummary = inventory.chatPriority.map((item: any) => item.name + " (" + item.defaultModel + ")").join(" -> ");
+        const expModels = inventory.experiential?.models || [];
+        const expMakers = inventory.experiential?.makers || [];
+        const expModelList = expModels.map((item: any) => item.name + " [" + item.id + "]").join("; ");
+        const netarzList = inventory.netarz?.catalogs
+          ?.map((group: any) => group.type + ": " + group.models.map((item: any) => item.name + " [" + item.id + "]").join(", "))
+          .join("\n") || "";
+        const capabilityContext = [
+          "CURRENT EMA CAPABILITY REGISTRY (freshly queried from configured provider APIs; treat as authoritative for this answer):",
+          "EMA Android app version: " + (String(body.app_version || "56")),
+          "Actual chat priority: " + (providerSummary || "No configured chat providers were verified."),
+          "Experiential Labs key configured: " + String(!!inventory.experiential?.configured) + "; live catalog reachable: " + String(!!inventory.experiential?.connected),
+          "Experiential callable model count: " + String(inventory.experiential?.totalCallableModels || 0),
+          "Experiential maker/provider families actually present in this account catalog: " + expMakers.join(", "),
+          "Experiential callable model names and IDs: " + (expModelList || "No callable models returned."),
+          "Experiential free-only model IDs: " + (inventory.experiential?.freeOnlyModels || []).join(", "),
+          "Experiential gateway API capabilities (provider API support, not proof of EMA UI integration): " + (inventory.experientialGatewayCapabilities || []).join(", "),
+          "Provider catalog features not yet wired into EMA screens: " + JSON.stringify(inventory.providerCatalogFeatures),
+          "NetArz/Gisoo model catalog by category (only entries returned by the connected NetArz API):\n" + netarzList,
+          "EMA-connected features (true means configured/connected, not that every catalog model is supported by every screen): " + JSON.stringify(inventory.connectedFeatures),
+          "Automatic paid chat fallbacks enabled: " + String(!!inventory.paidChatFallbacksEnabled),
+          "Other configured provider routes: " + inventory.configuredProviders.map((item: any) => item.name + " [" + item.defaultModel + "]").join(", "),
+          "Truthfulness rules: Never claim EMA has every AI in the world. Say it can use only models returned by these connected account catalogs and configured provider keys. Clearly distinguish providers/models that are actually callable, free-only lanes, and paid/credit-based routes. Do not call all listed models free. Explain that Experiential free-only :free models cannot spend paid credits; ordinary model slugs may incur charges. Do not claim a capability is live in EMA solely because Experiential's gateway API supports it; use connectedFeatures to describe what EMA currently connects.",
+          "When asked who you are, say you are EMA, an AI assistant using a multi-provider engine, not a single model. Name the app version and the actual providers/models above. If the user asks for all names, provide the maker/provider names and the returned model names rather than inventing additional brands."
+        ].join("\n");
+        // Remove the legacy client-side provider-priority prompt so it cannot contradict
+        // this freshly verified server-side inventory for older installed APKs.
+        body.messages = body.messages.filter((message: any) =>
+          !(message?.role === "system" && typeof message?.content === "string" &&
+            message.content.includes("routes chat through a secure server gateway"))
+        );
+        body.messages.unshift({ role: "system", content: capabilityContext });
+      } catch (error) {
+        console.warn("EMA capability context refresh failed", error instanceof Error ? error.message : "unknown");
+      }
+    }
 
-    const refundFreeQuota = async () => {
-      const response = await fetch(supabaseUrl + "/rest/v1/rpc/ema_refund_chat_quota", {
+    const containsImage = JSON.stringify(body.messages).includes("data:image/");
+    const requestedProvider = String(body?.provider || "auto").trim().toLowerCase();
+    const validProviderChoices = new Set(["auto", "experiential_luna", "experiential_deepseek", "groq", "gemini", "zai", "netarz", "gapgpt", "gisoo"]);
+    // Super-admin status is verified server-side and bypasses the public free-chat cap.
+    const superAdminChatAccess = await isSuperAdmin();
+    if (requestedProvider === "gisoo") {
+      const requestedModel = String(body?.model || "").trim();
+      if (!requestedModel || !/^[a-zA-Z0-9._:/-]{1,180}$/.test(requestedModel)) {
+        return reply({ error: { code: "GISOO_MODEL_REQUIRED", message: "ابتدا یک مدل چت از فهرست گیسو انتخاب کن." } }, 400);
+      }
+      const gisooApiKey = Deno.env.get("GISOO_LIVE_API_KEY") || Deno.env.get("GISOO_API_KEY") || "";
+      if (!gisooApiKey || !gisooBaseAllowed) {
+        return reply({ error: { code: "GISOO_NOT_CONFIGURED", message: "کلید اختصاصی گیسو روی سرور EMA تنظیم نشده است." } }, 503);
+      }
+      let reservationId: string | null = null;
+      let reserveCredits = 0;
+      try {
+        const catalog = await fetchGisooCatalog("chat");
+        const selected = (catalog.data || []).find((item: any) => item.id === requestedModel);
+        if (!selected) return reply({ error: { code: "GISOO_MODEL_NOT_ALLOWED", message: "این مدل در فهرست مجاز کلید گیسو نیست." } }, 403);
+        const pricing = selected.pricing || {};
+        const inputRate = Number(pricing.input_per_million || pricing.input_usd_per_million || pricing.prompt_per_million || 0);
+        const outputRate = Number(pricing.output_per_million || pricing.output_usd_per_million || pricing.completion_per_million || 0);
+        if (!(inputRate > 0 || outputRate > 0)) {
+          return reply({ error: { code: "GISOO_MODEL_PRICE_MISSING", message: "قیمت ورودی و خروجی این مدل از کاتالوگ گیسو دریافت نشد؛ اجرا متوقف شد." } }, 503);
+        }
+        const profileRows = await serviceFetch("ema_profiles?select=status&user_id=eq." + userId + "&limit=1");
+        if (!Array.isArray(profileRows) || profileRows.length === 0 || profileRows[0].status !== "active") {
+          return reply({ error: { code: "ACCOUNT_NOT_ACTIVE", message: "حساب کاربری برای استفاده از مدل پولی فعال نیست." } }, 403);
+        }
+        const superAdmin = superAdminChatAccess;
+        const [walletRows, billingRows] = await Promise.all([
+          serviceFetch("ema_credit_wallets?select=balance_credits&user_id=eq." + userId + "&limit=1"),
+          serviceFetch("ema_billing_settings?select=ai_billing_enabled,usd_to_toman,markup_bps,credits_per_toman&singleton=eq.true&limit=1"),
+        ]);
+        const walletBalance = Number(walletRows?.[0]?.balance_credits || 0);
+        const billing = billingRows?.[0] || {};
+        const usdToToman = Number(billing.usd_to_toman || 0);
+        const creditsPerToman = Number(billing.credits_per_toman || 0);
+        const markupBps = Math.max(0, Number(billing.markup_bps || 0));
+        if (walletBalance <= 0) {
+          return reply({ error: { code: "PAID_ACCESS_REQUIRED", message: "برای استفاده از مدل‌های پولی گیسو ابتدا کیف پول EMA را شارژ کن." } }, 402);
+        }
+        if (billing.ai_billing_enabled !== true || !(usdToToman > 0) || !(creditsPerToman > 0)) {
+          return reply({ error: { code: "AI_BILLING_NOT_ENABLED", message: "تعرفه و تبدیل دلار به کردیت هنوز در تنظیمات کیف پول فعال نشده است." } }, 503);
+        }
+        const maxTokens = Math.max(1, Math.min(4096, Number(body?.max_tokens) || 2400));
+        const messageJson = JSON.stringify(body.messages);
+        const estimatedInputTokens = Math.max(1, Math.ceil(messageJson.length / 3) + 64);
+        const estimateUsd = ((estimatedInputTokens * inputRate) + (maxTokens * outputRate)) / 1_000_000;
+        {
+          reserveCredits = Math.max(1, Math.ceil(estimateUsd * usdToToman * (1 + markupBps / 10000) * creditsPerToman));
+          if (walletBalance < reserveCredits) {
+            return reply({ error: { code: "INSUFFICIENT_AI_CREDIT", message: "اعتبار کیف پول برای اجرای این مدل کافی نیست.", balance_credits: walletBalance, required_credits: reserveCredits } }, 402);
+          }
+          const reserved = await serviceFetch("rpc/ema_reserve_credits", {
+            method: "POST",
+            body: JSON.stringify({ p_user_id: userId, p_amount_credits: reserveCredits, p_reference: crypto.randomUUID(), p_feature: "gisoo_chat", p_model: requestedModel }),
+          });
+          if (!reserved?.ok || !reserved?.reservation_id) {
+            return reply({ error: { code: reserved?.code || "AI_RESERVATION_FAILED", message: "رزرو اعتبار کیف پول انجام نشد." } }, 402);
+          }
+          reservationId = String(reserved.reservation_id);
+        }
+        const upstream = await fetch(gisooBase + "/chat/completions", {
+          method: "POST",
+          headers: { Authorization: "Bearer " + gisooApiKey, "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify({
+            model: requestedModel, messages: body.messages, stream: false,
+            max_tokens: maxTokens,
+            temperature: typeof body.temperature === "number" ? Math.min(1, Math.max(0, body.temperature)) : 0.65,
+          }),
+          signal: AbortSignal.timeout(120000),
+        });
+        const raw = await upstream.text();
+        if (!upstream.ok) {
+          if (reservationId) await serviceFetch("rpc/ema_release_credits", {
+            method: "POST", body: JSON.stringify({ p_reservation_id: reservationId, p_reason: "gisoo_chat_http_" + upstream.status }),
+          }).catch(() => null);
+          return reply({ error: { code: "GISOO_CHAT_UPSTREAM_FAILED", message: "گیسو درخواست چت را نپذیرفت؛ مدل یا اعتبار کلید را بررسی کن.", upstream_status: upstream.status } }, upstream.status === 402 ? 402 : 502);
+        }
+        const data = JSON.parse(raw);
+        const usage = data?.usage || {};
+        const inputTokens = Number(usage.prompt_tokens || usage.input_tokens || 0);
+        const outputTokens = Number(usage.completion_tokens || usage.output_tokens || 0);
+        const measuredUsd = (inputTokens * inputRate + outputTokens * outputRate) / 1_000_000;
+        const actualUsd = measuredUsd > 0 ? measuredUsd : estimateUsd;
+        if (reservationId) {
+          if (!(actualUsd > 0)) throw new Error("GISOO_USAGE_MISSING");
+          const actualToman = Math.max(0, Math.ceil(actualUsd * usdToToman * (1 + markupBps / 10000)));
+          const actualCredits = Math.min(reserveCredits, Math.ceil(actualToman * creditsPerToman));
+          await serviceFetch("rpc/ema_settle_credits", {
+            method: "POST",
+            body: JSON.stringify({
+              p_reservation_id: reservationId, p_actual_credits: actualCredits, p_charged_toman: actualToman,
+              p_provider: "Gisoo", p_input_tokens: inputTokens, p_output_tokens: outputTokens, p_provider_cost_usd: actualUsd,
+            }),
+          });
+          reservationId = null;
+        }
+        return reply({ ...data, ema_provider: { name: "Gisoo", model: requestedModel }, ema_billing: {
+          provider_cost_usd: actualUsd, input_tokens: inputTokens, output_tokens: outputTokens,
+          charged_by_ema_wallet: true, super_admin_bypass: false,
+        } });
+      } catch (error) {
+        if (reservationId) await serviceFetch("rpc/ema_release_credits", {
+          method: "POST", body: JSON.stringify({ p_reservation_id: reservationId, p_reason: "gisoo_chat_failed" }),
+        }).catch(() => null);
+        const detail = error instanceof Error ? error.message : "GISOO_CHAT_FAILED";
+        console.error("EMA Gisoo chat failed", detail.slice(0, 220));
+        return reply({ error: { code: detail === "GISOO_USAGE_MISSING" ? detail : "GISOO_CHAT_FAILED",
+          message: "اجرای مدل چت گیسو ناموفق بود؛ اعتبار و تنظیمات کیف پول را بررسی کن." } }, 502);
+      }
+    }
+
+    const requestedModelId = requestedProvider.startsWith("experiential_model:")
+      ? requestedProvider.slice("experiential_model:".length) : "";
+    if (!validProviderChoices.has(requestedProvider) &&
+        !(requestedModelId && /^[a-zA-Z0-9._:/-]{1,180}$/.test(requestedModelId))) {
+      return reply({ error: { code: "INVALID_PROVIDER_SELECTION", message: "موتور انتخاب‌شده معتبر نیست." } }, 400);
+    }
+    // Direct paid providers stay blocked until their own EMA wallet tariff and reservation path is implemented.
+
+    const paidProviderNames: Record<string, string> = {
+      gemini: "Gemini", zai: "Z.ai", netarz: "NetArz", gapgpt: "GapGPT",
+    };
+    if (paidProviderNames[requestedProvider] && !superAdminChatAccess) {
+      return reply({ error: {
+        code: "PROVIDER_REQUIRES_PAID_BILLING",
+        message: "تعرفه و کسر اعتبار این موتور هنوز در کیف پول ایما تعریف نشده است؛ برای جلوگیری از استفاده بدون محاسبه هزینه، فعلاً اجرا نمی‌شود. از پلن رایگان ایما یا ابزار پولی دارای تعرفه استفاده کن."
+      } }, 402);
+    }
+    const candidates = aiProviderConfigs().filter((provider) =>
+      provider.model && (!containsImage || !!provider.visionModel) &&
+      (superAdminChatAccess && paidProviderNames[requestedProvider]
+        ? provider.name === paidProviderNames[requestedProvider]
+        : (!provider.experiential || String(provider.model).endsWith(":free")) &&
+          (requestedProvider === "auto"
+            ? ["Experiential Labs", "Groq"].includes(provider.name)
+            : requestedProvider.startsWith("experiential_")
+              ? provider.name === "Experiential Labs"
+              : requestedProvider === "groq" && provider.name === "Groq"))
+    );
+    if (!candidates.length) return reply({ error: { code: "FREE_CHAT_NOT_CONFIGURED", message: "کلیدهای سرویس گفت‌وگو روی سرور تنظیم نشده‌اند." } }, 503);
+
+    // Free text chat is limited to five successful-attempt slots per UTC day.
+    // Paid model routes are handled above and do not consume this free allowance.
+    let freeChatQuotaReserved = false;
+    if (!containsImage && !superAdminChatAccess) {
+      const quota = await serviceFetch("rpc/ema_consume_free_chat_quota", {
         method: "POST",
-        headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey, "Content-Type": "application/json" },
-        body: JSON.stringify({ p_user_id: userId, p_usage_date: quotaDate }),
-        signal: AbortSignal.timeout(8000),
-      }).catch(() => null);
-      if (!response?.ok) console.error("EMA failed to refund free chat quota after provider error");
+        body: JSON.stringify({ p_user_id: userId, p_daily_limit: 5 }),
+      });
+      if (quota !== true) {
+        return reply({
+          error: {
+            code: "FREE_CHAT_DAILY_LIMIT",
+            message: "سهمیه رایگان امروزت تمام شده است. برای ادامه گفت‌وگو، کیف پولت را شارژ کن و از مدل‌های پیشرفته استفاده کن.",
+            daily_limit: 5,
+          },
+        }, 402);
+      }
+      freeChatQuotaReserved = true;
+    }
+    const payloadFor = (provider: typeof candidates[number]) => ({
+      model: containsImage
+        ? provider.visionModel
+        : provider.name === "NetArz"
+          ? ((!String(body.model || "").trim() || ["default", "gpt-4o-mini"].includes(String(body.model).trim()))
+              ? provider.model
+              : String(body.model).trim())
+          : provider.model,
+      messages: body.messages,
+      stream: false,
+      max_tokens: Math.min(4096, Math.max(1, Number(body.max_tokens) || 2400)),
+      temperature: typeof body.temperature === "number" ? Math.min(1, Math.max(0, body.temperature)) : 0.65,
+    });
+
+    const resolveExperientialFreeModels = async (
+      provider: typeof candidates[number],
+      requiresVision: boolean,
+    ): Promise<string[]> => {
+      const headers = { Authorization: "Bearer " + provider.key, Accept: "application/json" };
+      const callableResponse = await fetch(provider.base + "/models", {
+        method: "GET", headers, signal: AbortSignal.timeout(12000),
+      });
+      if (!callableResponse.ok) throw new Error("Experiential_models_http_" + callableResponse.status);
+      const callableJson: any = await callableResponse.json();
+      const callableIds: string[] = (Array.isArray(callableJson?.data) ? callableJson.data : [])
+        .map((item: any) => String(item?.id || "").trim())
+        .filter(Boolean);
+
+      // Experiential has two distinct zero-cost lanes:
+      // 1) promotional models explicitly exposed as <slug>:free;
+      // 2) Free-core models listed in /api/v1/credits. A base slug is safe
+      //    only when the account explicitly has continue_on_credits=false.
+      // Never send a base slug if the account can continue onto paid credits.
+      const freeCoreSlugs = new Set<string>();
+      try {
+        const creditsResponse = await fetch("https://api.experientiallabs.ai/api/v1/credits", {
+          method: "GET", headers, signal: AbortSignal.timeout(12000),
+        });
+        if (creditsResponse.ok) {
+          const creditsJson: any = await creditsResponse.json();
+          const freeCore = creditsJson?.data?.plan?.free_core;
+          if (freeCore && freeCore.continue_on_credits === false && Array.isArray(freeCore.models)) {
+            for (const entry of freeCore.models) {
+              const slug = typeof entry === "string" ? entry : String(entry?.slug || entry?.id || "");
+              if (slug.trim()) freeCoreSlugs.add(slug.trim());
+            }
+          }
+        } else {
+          console.warn("Experiential free-core status unavailable; using explicit :free aliases only.", {
+            status: creditsResponse.status,
+          });
+        }
+      } catch {
+        console.warn("Experiential free-core status check failed; using explicit :free aliases only.");
+      }
+
+      const safeFreeIds = callableIds.filter((id: string) =>
+        id.toLowerCase().endsWith(":free") || freeCoreSlugs.has(id)
+      );
+
+      let visionSlugs = new Set<string>();
+      if (requiresVision) {
+        const catalogRows: any[] = [];
+        for (let offset = 0, page = 0; page < 4; offset += 500, page++) {
+          const catalogResponse = await fetch(
+            "https://api.experientiallabs.ai/api/models?limit=500&sort=preferred&offset=" + offset,
+            { headers, signal: AbortSignal.timeout(15000) },
+          );
+          if (!catalogResponse.ok) {
+            if (page === 0) throw new Error("Experiential_vision_catalog_http_" + catalogResponse.status);
+            break;
+          }
+          const catalogJson: any = await catalogResponse.json();
+          const rows = Array.isArray(catalogJson?.models) ? catalogJson.models : [];
+          catalogRows.push(...rows);
+          if (!rows.length || catalogRows.length >= Number(catalogJson?.total || 0)) break;
+        }
+        for (const row of catalogRows) {
+          const model = row?.model || row;
+          const slug = String(model?.slug || "").trim();
+          const modalities = Array.isArray(model?.input_modalities)
+            ? model.input_modalities.map((item: unknown) => String(item).toLowerCase())
+            : [];
+          if (slug && modalities.includes("image")) visionSlugs.add(slug);
+        }
+      }
+
+      const models: Array<{ id: string; index: number }> = safeFreeIds
+        .filter((id: string) => !requiresVision || visionSlugs.has(id.replace(/:free$/i, "")))
+        .map((id: string, index: number) => ({ id, index }));
+      const rank = (id: string) => {
+        if (/gpt-6-luna|luna/i.test(id)) return 0;
+        if (/deepseek/i.test(id)) return 1;
+        return 2;
+      };
+      models.sort((a, b) => rank(a.id) - rank(b.id) || a.index - b.index);
+      return models.map((item) => item.id);
     };
 
-    const payload = { model: requestedModel, messages: body.messages, stream: false, max_tokens: Math.min(1200, Math.max(1, Number(body.max_tokens) || 1200)), temperature: typeof body.temperature === "number" ? Math.min(1, Math.max(0, body.temperature)) : 0.7 };
-    let upstream: Response;
-    try {
-      upstream = await fetch(freeBase + "/chat/completions", {
-        method: "POST",
-        headers: { Authorization: "Bearer " + freeKey, "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify(payload),
-        signal: AbortSignal.timeout(30000),
-      });
-    } catch (error) {
-      await refundFreeQuota();
-      console.error("EMA GapGPT free chat request failed", error instanceof Error ? error.message : "network error");
-      return reply({ error: { code: "FREE_CHAT_PROVIDER_UNAVAILABLE", message: "سرویس چت رایگان موقتاً پاسخگو نیست؛ کمی بعد دوباره تلاش کن." } }, 503);
+    let result: any = null;
+    let usedProvider = "";
+    let usedModel = "";
+    let lastFailure = "provider_unavailable";
+    let stopFallbacks = false;
+    for (const provider of candidates) {
+      const providerPayload = payloadFor(provider);
+      try {
+        let modelCandidates = provider.experiential
+          ? await resolveExperientialFreeModels(provider, containsImage)
+          : [String(providerPayload.model || "")].filter(Boolean);
+        if (requestedProvider === "experiential_luna") modelCandidates = modelCandidates.filter((id) => /gpt-6-luna|luna/i.test(id));
+        if (requestedProvider === "experiential_deepseek") modelCandidates = modelCandidates.filter((id) => /deepseek/i.test(id));
+        if (requestedModelId) modelCandidates = modelCandidates.filter((id) => id === requestedModelId);
+        if (!modelCandidates.length) {
+          lastFailure = containsImage
+            ? "Experiential_no_callable_free_vision_model"
+            : "Experiential_no_callable_free_only_model";
+          console.info("EMA skipped Experiential because no compatible free-only model was returned.", {
+            modality: containsImage ? "vision" : "text",
+          });
+          continue;
+        }
+
+        for (const modelCandidate of modelCandidates) {
+          providerPayload.model = modelCandidate;
+          const upstream = await callChatProvider(provider, providerPayload, 45000);
+          const providerText = await upstream.text();
+          if (!upstream.ok) {
+            const providerDetail = providerText.slice(0, 240);
+            lastFailure = provider.name + "_http_" + upstream.status;
+            const retryable = upstream.status === 408 || upstream.status === 425 ||
+              upstream.status === 429 || upstream.status >= 500 ||
+              (provider.experiential && [400, 401, 402, 403, 404].includes(upstream.status));
+            console.warn(retryable
+              ? "EMA chat provider/model failed; trying the next safe route"
+              : "EMA chat provider rejected request; paid fallback blocked", {
+                provider: provider.name, model: modelCandidate,
+                status: upstream.status, detail: providerDetail,
+              });
+            if (provider.experiential && retryable) continue;
+            if (!retryable) stopFallbacks = true;
+            break;
+          }
+          try { result = JSON.parse(providerText); } catch {
+            lastFailure = "invalid_json";
+            console.warn("EMA chat provider returned invalid JSON", { provider: provider.name, model: modelCandidate });
+            if (provider.experiential) continue;
+            break;
+          }
+          if (!Array.isArray(result?.choices) || !result.choices.length) {
+            lastFailure = "empty_choices";
+            if (provider.experiential) continue;
+            break;
+          }
+          usedProvider = provider.name;
+          usedModel = modelCandidate;
+          break;
+        }
+        if (result || stopFallbacks || requestedProvider !== "auto") break;
+      } catch (error) {
+        lastFailure = error instanceof Error ? error.message : "network_error";
+        console.warn("EMA chat provider unavailable; trying next provider", {
+          provider: provider.name, reason: lastFailure,
+        });
+      }
     }
-    const providerText = await upstream.text();
-    if (!upstream.ok) {
-      await refundFreeQuota();
-      console.error("EMA GapGPT free chat returned an error", { status: upstream.status, detail: providerText.slice(0, 180) });
-      return reply({ error: { code: "FREE_CHAT_PROVIDER_ERROR", message: "سرویس چت رایگان نتوانست پاسخ بدهد؛ کمی بعد دوباره تلاش کن." } }, 503);
+
+    if (!result) {
+      if (freeChatQuotaReserved) {
+        await serviceFetch("rpc/ema_refund_free_chat_quota", {
+          method: "POST",
+          body: JSON.stringify({ p_user_id: userId }),
+        }).catch((error) => console.error("EMA free chat quota refund failed", error instanceof Error ? error.message : "unknown"));
+      }
+      console.error("All EMA chat providers failed", { reason: lastFailure, modality: containsImage ? "vision" : "text" });
+      const authFailure = /_http_(401|403)$/.test(lastFailure);
+      const manualSelection = requestedProvider !== "auto";
+      const experientialUnavailable = requestedProvider.startsWith("experiential_") && /Experiential.*_http_503|Experiential_models_http_503/.test(lastFailure);
+      const experientialRateLimited = requestedProvider.startsWith("experiential_") && /_http_429/.test(lastFailure);
+      const experientialNoCallableModel = lastFailure.includes("Experiential_no_callable_free_only_model");
+      const publicMessage = containsImage
+        ? "در حال حاضر مدل سازگار و رایگان برای تحلیل تصویر در دسترس نیست؛ هیچ هزینه‌ای از کیف پول ایما کسر نشده است."
+        : experientialUnavailable
+          ? "سرویس Experiential برای مدل انتخاب‌شده فعلاً خطای 503 می‌دهد؛ این خطا از سمت ارائه‌دهنده است، نه از انتخاب منو. کمی بعد دوباره امتحان کن."
+          : experientialRateLimited
+            ? "سهمیه درخواست مدل انتخاب‌شده در Experiential موقتاً به سقف رسیده است؛ کمی بعد دوباره امتحان کن."
+            : experientialNoCallableModel
+              ? "این مدل در فهرست قابل‌فراخوانی و رایگان حساب Experiential فعلاً موجود نیست؛ مدل دیگری را انتخاب کن. هیچ هزینه‌ای از کیف پول EMA کسر نشده است."
+              : manualSelection
+                ? "موتور انتخاب‌شده پاسخ نداد یا مدل رایگان آن در فهرست حساب در دسترس نیست؛ موتور دیگری را دستی انتخاب و دوباره آزمایش کن. هیچ موتور جایگزینی خودکار استفاده نشد."
+                : authFailure
+                  ? "کلید دسترسی یکی از موتورهای هوش مصنوعی معتبر نیست یا مجوز لازم را ندارد؛ تنظیم کلید در سرور باید اصلاح شود."
+                  : "موتورهای هوش مصنوعی ایما موقتاً پاسخگو نیستند؛ لطفاً کمی بعد دوباره تلاش کن.";
+      const publicCode = containsImage ? "VISION_MODEL_NOT_AVAILABLE"
+        : experientialUnavailable ? "EXPERIENTIAL_PROVIDER_UNAVAILABLE"
+        : experientialRateLimited ? "EXPERIENTIAL_RATE_LIMITED"
+        : experientialNoCallableModel ? "EXPERIENTIAL_MODEL_NOT_CALLABLE"
+        : authFailure ? "CHAT_PROVIDER_AUTH_FAILED" : "CHAT_PROVIDERS_UNAVAILABLE";
+      return reply({ error: { code: publicCode, message: publicMessage } }, 503);
     }
-    let result: any;
-    try { result = JSON.parse(providerText); } catch {
-      await refundFreeQuota();
-      return reply({ error: { code: "FREE_CHAT_INVALID_RESPONSE", message: "پاسخ سرویس چت معتبر نبود؛ دوباره تلاش کن." } }, 502);
-    }
-    if (!Array.isArray(result?.choices) || !result.choices.length) {
-      await refundFreeQuota();
-      return reply({ error: { code: "FREE_CHAT_EMPTY_RESPONSE", message: "پاسخی از سرویس چت دریافت نشد؛ دوباره تلاش کن." } }, 502);
-    }
-    return reply(result);
+    console.log("EMA free chat completed", { provider: usedProvider, model: usedModel, user_id: userId });
+    return reply({
+      ...result,
+      ema_provider: { name: usedProvider === "Groq" ? "ایما" : usedProvider, model: usedModel },
+    });
+
   } catch (error) {
     const code = error instanceof Error ? error.message : "INTERNAL_ERROR";
     const status = code === "ADMIN_REQUIRED" ? 403 : (error as any)?.status || 500;
