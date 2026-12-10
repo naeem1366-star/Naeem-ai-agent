@@ -194,12 +194,12 @@ class ChatClient {
         http.newCall(request).execute().use { response ->
             val raw = response.body?.string().orEmpty()
             if (!response.isSuccessful) {
-                val detail = runCatching {
-                    val json = JSONObject(raw)
-                    val error = json.optJSONObject("error")
-                    error?.optString("message")?.takeIf { it.isNotBlank() }
-                        ?: json.optString("message").ifBlank { json.toString() }
-                }.getOrDefault(raw.take(500))
+                val parsedError = runCatching { JSONObject(raw) }.getOrNull()
+                val error = parsedError?.optJSONObject("error")
+                val detail = error?.optString("message")?.takeIf { it.isNotBlank() }
+                    ?: parsedError?.optString("message")?.takeIf { it.isNotBlank() }
+                    ?: parsedError?.toString()
+                    ?: raw.take(500)
                 val errorCode = error?.optString("code").orEmpty()
                 val hint = when (response.code) {
                     401 -> "برای ادامه دوباره وارد حساب شو."
