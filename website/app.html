@@ -324,7 +324,7 @@ const titles={home:["فضای هوشمند تو","یک نقطهٔ شروع بر�
 function toast(t){$("toast").textContent=t;$("toast").style.display="block";setTimeout(()=>$("toast").style.display="none",3200)}
 function toggleMobileDrawer(force){document.body.classList.toggle("drawer-open",typeof force==="boolean"?force:!document.body.classList.contains("drawer-open"));}
 function closeMobileDrawer(){document.body.classList.remove("drawer-open");}
-function go(v){if(!document.body.classList.contains("authenticated")){closeMobileDrawer();openAuth();return}closeMobileDrawer();document.querySelectorAll(".view").forEach(x=>x.classList.remove("active"));$("view-"+v).classList.add("active");document.querySelectorAll(".nav button").forEach(x=>x.classList.toggle("active",x.dataset.view===v));$("pageTitle").textContent=titles[v][0];$("pageSub").textContent=titles[v][1];if(v==="finance")renderFinance();if(v==="health")renderHealth();if(v==="memory")renderMemory();if(v==="album")renderAlbum();window.scrollTo(0,0)}
+function go(v){if(!document.body.classList.contains("authenticated")){closeMobileDrawer();openAuth();return}closeMobileDrawer();document.querySelectorAll(".view").forEach(x=>x.classList.remove("active"));$("view-"+v).classList.add("active");document.querySelectorAll(".nav button").forEach(x=>x.classList.toggle("active",x.dataset.view===v));$("pageTitle").textContent=titles[v][0];$("pageSub").textContent=titles[v][1];if(v==="finance")renderFinance();if(v==="health")renderHealth();if(v==="discover")discover();if(v==="memory")renderMemory();if(v==="album")renderAlbum();window.scrollTo(0,0)}
 document.querySelectorAll(".nav button").forEach(b=>b.onclick=()=>go(b.dataset.view));
 
 const parityDomains=[
