@@ -4029,10 +4029,10 @@ private fun ThinkingOrb(
         label = "ema-vortex-phase"
     )
     val breath by phaseTransition.animateFloat(
-        initialValue = 0.94f,
-        targetValue = 1.06f,
+        initialValue = 0.99f,
+        targetValue = 1.01f,
         animationSpec = infiniteRepeatable(
-            animation = tween(if (energy > 0.35f) 1050 else 3200, easing = FastOutSlowInEasing),
+            animation = tween(5200, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "ema-vortex-breath"
@@ -4076,12 +4076,14 @@ private fun ThinkingOrb(
     val modifier = Modifier.size(diameter).then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
     Canvas(modifier) {
         val center = Offset(size.width / 2f, size.height / 2f)
-        val power = maxOf(energy.coerceIn(0f, 1f), audioEnergy.coerceIn(0f, 1f), motionEnergy.floatValue).coerceIn(0f, 1f)
-        val base = size.minDimension * 0.30f * breath * (1f + power * 0.24f)
-        // Organic, continuously deforming particle mass: never morph into a sphere or a cylinder.
-        val shapeA = kotlin.math.sin(phase * 0.37f)
-        val shapeB = kotlin.math.sin(phase * 0.23f + 1.4f)
-        val shapeC = kotlin.math.cos(phase * 0.19f + 0.7f)
+        val audioPulse = audioEnergy.coerceIn(0f, 1f)
+        val power = maxOf(energy.coerceIn(0f, 1f), audioPulse, motionEnergy.floatValue).coerceIn(0f, 1f)
+        // The overall mass stays coherent; only real playback amplitude gently expands it.
+        val base = size.minDimension * 0.30f * breath * (1f + audioPulse * 0.12f)
+        // Subtle, slow fluid drift. The silhouette must not continuously reshape.
+        val shapeA = kotlin.math.sin(phase * 0.17f)
+        val shapeB = kotlin.math.sin(phase * 0.11f + 1.4f)
+        val shapeC = kotlin.math.cos(phase * 0.09f + 0.7f)
         val yaw = phase * 0.20f + tiltX.floatValue * 0.42f
         val pitch = kotlin.math.sin(phase * 0.17f) * 0.16f + tiltY.floatValue * 0.32f
         val yawCos = kotlin.math.cos(yaw)
@@ -4098,12 +4100,12 @@ private fun ThinkingOrb(
             val angle = seed + phase * (0.11f + (i % 9) * 0.006f)
             val vertical = sphereZ
             val lobe = 1f +
-                0.22f * kotlin.math.sin(angle * 2.0f + phase * 0.31f) +
-                0.13f * kotlin.math.cos(vertical * 5.2f - phase * 0.27f) +
-                0.10f * kotlin.math.sin(angle * 3.0f + vertical * 4.0f + phase * 0.21f)
-            val horizontalBias = 1.12f + 0.20f * shapeA + 0.10f * kotlin.math.sin(angle + phase * 0.14f)
-            val verticalBias = 0.82f + 0.12f * shapeB + 0.08f * kotlin.math.cos(angle * 2f - phase * 0.12f)
-            val depthBias = 0.88f + 0.16f * shapeC
+                0.055f * kotlin.math.sin(angle * 2.0f + phase * 0.12f) +
+                0.035f * kotlin.math.cos(vertical * 5.2f - phase * 0.10f) +
+                0.025f * kotlin.math.sin(angle * 3.0f + vertical * 4.0f + phase * 0.08f)
+            val horizontalBias = 1.10f + 0.025f * shapeA + 0.018f * kotlin.math.sin(angle + phase * 0.06f)
+            val verticalBias = 0.84f + 0.022f * shapeB + 0.016f * kotlin.math.cos(angle * 2f - phase * 0.05f)
+            val depthBias = 0.92f + 0.03f * shapeC
             var x3d = kotlin.math.cos(angle) * sphereRing * base * lobe * horizontalBias
             var y3d = vertical * base * lobe * verticalBias
             var z3d = kotlin.math.sin(angle) * sphereRing * base * lobe * depthBias
@@ -4135,7 +4137,7 @@ private fun ThinkingOrb(
                 i % 3 == 0 -> blue
                 else -> mint
             }
-            val dot = (0.48f + (i % 5) * 0.17f + power * 0.48f) * (0.72f + depth * 0.58f)
+            val dot = (0.48f + (i % 5) * 0.17f + power * 0.18f) * (0.72f + depth * 0.58f)
             val alpha = (0.26f + depth * 0.70f) * sparkle * (1f - externalGather * 0.18f) * localArrival
             drawCircle(color.copy(alpha = alpha.coerceIn(0f, 1f)), (dot * (0.72f + depth * 0.45f)).coerceAtLeast(0.55f), Offset(x, y))
         }
@@ -4150,6 +4152,8 @@ private fun PostLoginOrbWelcome(onFinished: () -> Unit) {
     var progress by remember { mutableFloatStateOf(0f) }
     var audioLoadError by remember { mutableStateOf(false) }
     var audioRetryCount by remember { mutableIntStateOf(0) }
+    var showWelcomeText by remember { mutableStateOf(false) }
+    val isEnglish = remember { context.getSharedPreferences("naeem_app_state", Context.MODE_PRIVATE).getString("app_language", "en") == "en" }
     val audioEnergy = remember { mutableFloatStateOf(0f) }
     var visualizer by remember { mutableStateOf<android.media.audiofx.Visualizer?>(null) }
     val hasFinished = remember { mutableStateOf(false) }
@@ -4188,7 +4192,12 @@ private fun PostLoginOrbWelcome(onFinished: () -> Unit) {
                                 val centered = (sample.toInt() and 0xFF) - 128
                                 sum += centered * centered
                             }
-                            Handler(Looper.getMainLooper()).post { audioEnergy.floatValue = (kotlin.math.sqrt(sum / samples.size) / 128.0 * 3.4).toFloat().coerceIn(0f, 1f) }
+                            val measured = (kotlin.math.sqrt(sum / samples.size) / 128.0 * 3.4).toFloat().coerceIn(0f, 1f)
+                            Handler(Looper.getMainLooper()).post {
+                                val previous = audioEnergy.floatValue
+                                val smoothing = if (measured > previous) 0.38f else 0.16f
+                                audioEnergy.floatValue = previous + (measured - previous) * smoothing
+                            }
                         }
                         override fun onFftDataCapture(v: android.media.audiofx.Visualizer?, fft: ByteArray?, samplingRate: Int) = Unit
                     }, android.media.audiofx.Visualizer.getMaxCaptureRate() / 2, true, false)
@@ -4237,7 +4246,9 @@ private fun PostLoginOrbWelcome(onFinished: () -> Unit) {
     }
 
     LaunchedEffect(Unit) {
-        delay(45_000)
+        delay(3000)
+        showWelcomeText = true
+        delay(42_000)
         if (!isPlaying && !hasFinished.value) audioLoadError = true
     }
 
@@ -4248,7 +4259,7 @@ private fun PostLoginOrbWelcome(onFinished: () -> Unit) {
         }
     }
 
-    val gathering = ((progress - 0.80f) / 0.20f).coerceIn(0f, 1f)
+    val gathering = (progress / 0.20f).coerceIn(0f, 1f)
     Box(
         Modifier.fillMaxSize().background(SupraGlass.Night),
         contentAlignment = Alignment.Center
@@ -4257,15 +4268,29 @@ private fun PostLoginOrbWelcome(onFinished: () -> Unit) {
             ThinkingOrb(
                 diameter = 286.dp,
                 active = true,
-                energy = audioEnergy.floatValue.coerceAtLeast(0.06f),
+                energy = audioEnergy.floatValue.coerceAtLeast(0.02f),
                 audioEnergy = audioEnergy.floatValue,
                 converge = gathering
             )
+            if (showWelcomeText) {
+                Spacer(Modifier.height(24.dp))
+                Text(
+                    if (isEnglish) "Welcome to EMA. Your personal intelligence starts here." else "به ایما خوش اومدی؛ هوشمندی شخصی تو از اینجا شروع می‌شه.",
+                    color = Color(0xFFDCEBFA),
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 28.dp)
+                )
+            }
             if (audioLoadError) {
                 Spacer(Modifier.height(18.dp))
                 Text("صدای شروع ایما پخش نشد؛ اتصال اینترنت را بررسی کن و دوباره برنامه را باز کن.",
                     color = SupraGlass.Muted, fontSize = 12.sp, textAlign = TextAlign.Center,
                     modifier = Modifier.padding(horizontal = 28.dp))
+                TextButton(onClick = { finishWelcomeOnce() }) {
+                    Text(if (isEnglish) "Continue" else "ادامه", color = SupraGlass.Ice)
+                }
             }
         }
     }
