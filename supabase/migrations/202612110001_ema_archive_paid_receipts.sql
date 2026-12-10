@@ -10,14 +10,11 @@ begin
 
   v_definition := replace(
     v_definition,
-    'po.receipt_image_path,po.created_at,po.receipt_submitted_at,po.reviewed_at,po.reviewed_by
- from public.ema_payment_orders po',
-    'po.receipt_image_path,po.created_at,po.receipt_submitted_at,po.reviewed_at,po.reviewed_by
- from public.ema_payment_orders po
- where po.receipt_archived_at is null'
+    'left join public.ema_plans pl on pl.id=po.plan_id order by po.created_at desc limit 200',
+    'left join public.ema_plans pl on pl.id=po.plan_id where po.receipt_archived_at is null order by po.created_at desc limit 200'
   );
 
-  if position('where po.receipt_archived_at is null' in lower(v_definition)) = 0 then
+  if position('po.receipt_archived_at is null' in lower(v_definition)) = 0 then
     raise exception 'Could not safely update ema_admin_dashboard_snapshot order filter';
   end if;
 
