@@ -77,9 +77,8 @@ img,svg,video,canvas{max-width:100%}
 @media(max-width:700px){.topright #creditBadge{display:inline-flex!important;font-size:10px;padding:7px 9px}.topright{align-items:center}}
 /* Account-first entry and compact, phone-native app layout */
 .modal{z-index:100}
-body:not(.authenticated) .shell,body:not(.authenticated) .mobilebar{display:none!important}
 .auth-gate{position:fixed;inset:0;z-index:80;display:grid;place-items:center;overflow:auto;padding:24px 18px calc(24px + env(safe-area-inset-bottom));background:radial-gradient(ellipse at 50% 20%,#183b5540,transparent 48%),linear-gradient(180deg,#070b18e8,#080d1bf5)}
-.authenticated .auth-gate{display:none}
+.auth-gate{display:none!important}
 .auth-gate-inner{width:min(520px,100%);display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px}
 .auth-gate-brand{display:flex;align-items:center;gap:10px;direction:ltr}
 .auth-gate-brand img{width:38px;height:38px;filter:drop-shadow(0 0 16px #75e9dd88)}
@@ -255,7 +254,7 @@ body.tools-collapsed .side{width:0;padding-left:0;padding-right:0;border:0;overf
 <div class="sidefoot"><div class="userline"><div class="avatar" id="avatar">E</div><div><b id="userLabel">مهمان ایما</b><div id="authLabel">حساب وارد نشده</div></div></div><div>EMA PLATFORM · WEB BETA</div></div>
 </aside>
 <main class="main">
-<header class="top"><button class="btn secondary small mobile-menu-btn" type="button" onclick="toggleMobileDrawer()" aria-label="باز کردن منوی ابزارها">☰ <span>ابزارها</span></button><div class="top-heading"><h1 id="pageTitle">فضای هوشمند تو</h1><p id="pageSub">یک نقطهٔ شروع برای تمام بخش‌های زندگی</p></div><div class="topright"><button class="pill credit-pill" id="creditBadge" type="button" onclick="refreshCreditBadge();emaOpenTool('wallet')" title="مشاهده کیف پول و اعتبار">کردیت: —</button><button class="btn secondary small" id="adminEntry" type="button" style="display:none" onclick="emaOpenTool('adminbilling')">مدیریت حساب</button><span class="pill" id="connection">● حالت محلی</span><button class="btn secondary small" id="installBtn" style="display:none" onclick="installEMA()">نصب اپ وب</button><button class="btn small" id="authBtn">ورود / ثبت‌نام</button></div></header>
+<header class="top"><button class="btn secondary small mobile-menu-btn" type="button" onclick="toggleMobileDrawer()" aria-label="باز کردن منوی ابزارها">☰ <span>ابزارها</span></button><div class="top-heading"><h1 id="pageTitle">گفت‌وگوی ایما</h1><p id="pageSub">از همین‌جا با ایما صحبت کن؛ برای ارسال پیام وارد حساب شو.</p></div><div class="topright"><button class="pill credit-pill" id="creditBadge" type="button" onclick="refreshCreditBadge();emaOpenTool('wallet')" title="مشاهده کیف پول و اعتبار">کردیت: —</button><button class="btn secondary small" id="adminEntry" type="button" style="display:none" onclick="emaOpenTool('adminbilling')">مدیریت حساب</button><span class="pill" id="connection">● حالت محلی</span><button class="btn secondary small" id="installBtn" style="display:none" onclick="installEMA()">نصب اپ وب</button><button class="btn small" id="authBtn">ورود / ثبت‌نام</button></div></header>
 <section class="view active" id="view-chat">
 <div class="chatlayout chatlayout-single"><div class="card chatbox">
 <div class="chat-controls">
