@@ -1,1 +1,8 @@
 .ema-wallet-balance{padding:18px;border:1px solid #65e8d244;background:#65e8d211;border-radius:14px;display:grid;gap:8px;margin-bottom:16px}.ema-wallet-balance small{color:var(--muted)}.ema-wallet-balance strong{font-size:25px;color:var(--mint)}.ema-ticket{width:100%;text-align:right;color:var(--text);background:transparent;font:inherit;border:1px solid var(--line);margin:5px 0}.ema-ticket span{display:grid;gap:5px}
+.ema-topup-box,.ema-admin-settings{display:grid;gap:12px;padding:14px;border:1px solid var(--line);border-radius:14px;margin:10px 0 18px;background:#ffffff06}
+.ema-admin-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:9px;margin:12px 0 20px}
+.ema-admin-stat{display:grid;gap:7px;padding:14px;border:1px solid var(--line);border-radius:12px;background:#ffffff07}
+.ema-admin-stat small{color:var(--muted);font-size:11px}.ema-admin-stat b{font-size:19px;color:var(--mint);overflow-wrap:anywhere}
+.ema-credit-plus{color:var(--mint)}.ema-credit-minus{color:var(--red)}
+.ema-inline-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.ema-record input[type=file]{max-width:210px;font-size:11px}
