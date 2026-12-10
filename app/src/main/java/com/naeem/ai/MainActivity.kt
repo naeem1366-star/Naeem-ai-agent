@@ -1215,12 +1215,48 @@ fun NaeemApp(
     var showVoiceHelp by remember { mutableStateOf(false) }
     var showComposerMenu by remember { mutableStateOf(false) }
 
+    fun releasePlaybackVisualizer() {
+        welcomeVisualizer?.runCatching { enabled = false; release() }
+        welcomeVisualizer = null
+        welcomeAudioLevel = 0f
+    }
+
+    fun attachPlaybackVisualizer(player: MediaPlayer) {
+        if (context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) return
+        releasePlaybackVisualizer()
+        runCatching {
+            val meter = android.media.audiofx.Visualizer(player.audioSessionId)
+            meter.captureSize = android.media.audiofx.Visualizer.getCaptureSizeRange()[1]
+            meter.setDataCaptureListener(object : android.media.audiofx.Visualizer.OnDataCaptureListener {
+                override fun onWaveFormDataCapture(v: android.media.audiofx.Visualizer?, waveform: ByteArray?, samplingRate: Int) {
+                    val samples = waveform ?: return
+                    if (samples.isEmpty()) return
+                    var sum = 0.0
+                    for (sample in samples) {
+                        val centered = (sample.toInt() and 0xFF) - 128
+                        sum += centered * centered
+                    }
+                    val measured = (kotlin.math.sqrt(sum / samples.size) / 128.0 * 3.2).toFloat().coerceIn(0f, 1f)
+                    Handler(Looper.getMainLooper()).post {
+                        val previous = welcomeAudioLevel
+                        val smoothing = if (measured > previous) 0.42f else 0.18f
+                        welcomeAudioLevel = previous + (measured - previous) * smoothing
+                    }
+                }
+                override fun onFftDataCapture(v: android.media.audiofx.Visualizer?, fft: ByteArray?, samplingRate: Int) = Unit
+            }, android.media.audiofx.Visualizer.getMaxCaptureRate() / 2, true, false)
+            meter.enabled = true
+            welcomeVisualizer = meter
+        }
+    }
+
     fun stopSpeech() {
         speechJob?.cancel()
         speechJob = null
         mediaPlayer?.runCatching { stop() }
         mediaPlayer?.runCatching { release() }
         mediaPlayer = null
+        releasePlaybackVisualizer()
         speechPlaying = false
         speechPaused = false
         speechCaptionVisibleWords = 0
@@ -1424,12 +1460,14 @@ fun NaeemApp(
                         player.setDataSource(generatedFile.absolutePath)
                         player.setOnCompletionListener { completed ->
                             if (mediaPlayer === completed) mediaPlayer = null
+                            releasePlaybackVisualizer()
                             completed.release()
                             generatedFile.delete()
                             if (continuation.isActive) continuation.resume(Unit)
                         }
                         player.setOnErrorListener { failed, _, _ ->
                             if (mediaPlayer === failed) mediaPlayer = null
+                            releasePlaybackVisualizer()
                             failed.release()
                             generatedFile.delete()
                             if (continuation.isActive) continuation.resumeWithException(IllegalStateException("پخش یکی از بخش‌های صدای فارسی ناموفق بود."))
@@ -1438,6 +1476,7 @@ fun NaeemApp(
                         player.setOnPreparedListener { prepared ->
                             if (continuation.isActive) {
                                 prepared.start()
+                                attachPlaybackVisualizer(prepared)
                                 val wordsInChunk = textChunk.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
                                 scope.launch {
                                     val wordDelay = (prepared.duration.toLong() / wordsInChunk.size.coerceAtLeast(1)).coerceIn(110L, 650L)
@@ -1463,6 +1502,7 @@ fun NaeemApp(
             } finally {
                 mediaPlayer?.runCatching { release() }
                 mediaPlayer = null
+                releasePlaybackVisualizer()
                 speechPlaying = false
                 speechPaused = false
                 speechJob = null
