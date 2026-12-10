@@ -882,7 +882,7 @@ fun NaeemApp(
     var showLiveConversation by remember { mutableStateOf(false) }
     var showGisooStudio by remember { mutableStateOf(false) }
     var showToolbarTutorial by remember {
-        mutableStateOf(!toolbarTutorialPrefs.getBoolean("top_toolbar_tutorial_v4_done", false))
+        mutableStateOf(!toolbarTutorialPrefs.getBoolean("top_toolbar_tutorial_v5_done", false))
     }
     var showGiftDialog by remember { mutableStateOf(false) }
     var toolbarTutorialStep by remember { mutableIntStateOf(0) }
@@ -898,7 +898,7 @@ fun NaeemApp(
     var toolbarSendBounds by remember { mutableStateOf<Rect?>(null) }
     LaunchedEffect(Unit) {
         // Keep the first-run tour still and complete it before starting the orb welcome.
-        if (toolbarTutorialPrefs.getBoolean("top_toolbar_tutorial_v4_done", false)) {
+        if (toolbarTutorialPrefs.getBoolean("top_toolbar_tutorial_v5_done", false)) {
             showToolbarTutorial = false
             onTutorialCompleted()
         } else {
@@ -2679,7 +2679,7 @@ fun NaeemApp(
                             style = MaterialTheme.typography.bodyMedium
                         )
                         Spacer(Modifier.height(34.dp))
-                        if (orbWelcomeCompleted) ThinkingOrb(
+                        if (orbWelcomeCompleted && !showToolbarTutorial) ThinkingOrb(
                             diameter = 123.dp,
                             active = true,
                             energy = when {
@@ -3045,7 +3045,7 @@ fun NaeemApp(
             }
             val finishToolbarTutorial = {
                 showToolbarTutorial = false
-                toolbarTutorialPrefs.edit().putBoolean("top_toolbar_tutorial_v4_done", true).apply()
+                toolbarTutorialPrefs.edit().putBoolean("top_toolbar_tutorial_v5_done", true).apply()
                 onTutorialCompleted()
             }
             Dialog(
