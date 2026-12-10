@@ -87,7 +87,7 @@ Deno.serve(async (request: Request) => {
     try {
       const body = await jsonBody(request);
       const contentType = String(body?.content_type || "").toLowerCase();
-      const fileName = String(body?.file_name || "reference-media").split(/[\\\\/]/).pop() || "reference-media";
+      const fileName = String(body?.file_name || "reference-media").split(/[\\\/]/).pop() || "reference-media";
       const fileSize = Number(body?.file_size || 0);
       const allowedTypes = new Set([
         "video/mp4", "video/quicktime",
@@ -3423,7 +3423,7 @@ Deno.serve(async (request: Request) => {
       if (request.method === "POST" && receiptMatch) {
         const body = await jsonBody(request);
         const receiptImagePath = String(body?.receiptImagePath || "").trim();
-        const imagePathPattern = new RegExp("^" + receiptMatch[1] + "\\/receipt-[0-9a-f-]{36}\\.(jpg|png|webp)$", "i");
+        const imagePathPattern = new RegExp("^" + receiptMatch[1] + "\/receipt-[0-9a-f-]{36}\\.(jpg|png|webp)$", "i");
         if (!imagePathPattern.test(receiptImagePath)) {
           return reply({ error: { code: "RECEIPT_IMAGE_REQUIRED", message: "تصویر رسید معتبر ارسال نشده است." } }, 400);
         }
@@ -3442,7 +3442,7 @@ Deno.serve(async (request: Request) => {
         return reply({ orders: rows || [] });
       }
 
-      const archiveReceiptMatch = route.match(/^\\/v1\\/billing\\/admin\\/orders\\/([0-9a-f-]{36})\\/archive-receipt$/i);
+      const archiveReceiptMatch = route.match(/^\/v1\/billing\/admin\/orders\/([0-9a-f-]{36})\/archive-receipt$/i);
       if (request.method === "POST" && archiveReceiptMatch) {
         await requireAdmin();
         const orderId = archiveReceiptMatch[1];
