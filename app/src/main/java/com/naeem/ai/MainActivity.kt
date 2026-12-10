@@ -2742,7 +2742,7 @@ fun NaeemApp(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
-                            ThinkingOrb(diameter = 84.dp, active = true)
+                            if (!showToolbarTutorial) ThinkingOrb(diameter = 84.dp, active = true)
                             Text(
                                 appText(when {
                                     speechPlaying -> "در حال صحبت با تو"
@@ -4109,6 +4109,11 @@ private fun ThinkingOrb(
             var x3d = kotlin.math.cos(angle) * sphereRing * base * lobe * horizontalBias
             var y3d = vertical * base * lobe * verticalBias
             var z3d = kotlin.math.sin(angle) * sphereRing * base * lobe * depthBias
+            // Fine particle vibration is enabled only by the measured playback amplitude.
+            val audioVibration = base * audioPulse * 0.018f
+            x3d += kotlin.math.sin(seed * 1.7f + phase * 8.0f) * audioVibration
+            y3d += kotlin.math.cos(seed * 1.3f + phase * 7.0f) * audioVibration * 0.7f
+            z3d += kotlin.math.sin(seed * 1.1f - phase * 9.0f) * audioVibration
             x3d *= 1f - externalGather * 0.94f
             y3d *= 1f - externalGather * 0.94f
             z3d *= 1f - externalGather * 0.94f
