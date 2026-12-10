@@ -2726,7 +2726,7 @@ fun NaeemApp(
                             style = MaterialTheme.typography.bodyMedium
                         )
                         Spacer(Modifier.height(34.dp))
-                        if (orbWelcomeCompleted && !showToolbarTutorial) ThinkingOrb(
+                        if (!showToolbarTutorial) ThinkingOrb(
                             diameter = 220.dp,
                             active = true,
                             energy = when {
@@ -4248,7 +4248,7 @@ private fun PostLoginOrbWelcome(onFinished: () -> Unit) {
         factory = { viewContext ->
             android.webkit.WebView(viewContext).apply {
                 introWebView = this
-                setBackgroundColor(android.graphics.Color.rgb(10, 11, 24))
+                setBackgroundColor(android.graphics.Color.rgb(8, 13, 27))
                 settings.javaScriptEnabled = true
                 settings.domStorageEnabled = true
                 settings.allowFileAccess = true
