@@ -145,3 +145,4 @@ tasks.named("preBuild").configure { dependsOn("downloadModuleBackdropImages") }
 // Rebuild trigger for EMA-72 live echo-cancellation routing.
 
 // Publish EMA 99 with restored pre-login intro and shared particle orb renderer.
+// Release build trigger: EMA-99 intro and particle orb corrections.
