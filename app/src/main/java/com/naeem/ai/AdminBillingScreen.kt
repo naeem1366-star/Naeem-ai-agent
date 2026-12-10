@@ -49,6 +49,7 @@ fun AdminBillingScreen(client: BillingClient, accessToken: String, isEnglish: Bo
     var creditsPerToman by remember { mutableDoubleStateOf(1.0) }
     var paymentSaving by remember { mutableStateOf(false) }
     var rejectOrderId by remember { mutableStateOf("") }
+    var archiveOrderId by remember { mutableStateOf("") }
     var rejectionReason by remember { mutableStateOf("") }
     val accent = Color(0xFF8CC4FF)
     val panel = Color(0xFF10243B)
@@ -256,6 +257,14 @@ fun AdminBillingScreen(client: BillingClient, accessToken: String, isEnglish: Bo
                                 }
                             } else if (order.optString("status") == "receipt_submitted") {
                                 Text(if (isEnglish) "Receipt image missing" else "تصویر رسید برای این سفارش ثبت نشده است.", color = Color(0xFFFFC58C), style = MaterialTheme.typography.bodySmall)
+                            }
+                            if (orderStatus == "paid" && receiptPath.isNotBlank()) {
+                                OutlinedButton(
+                                    onClick = { archiveOrderId = order.optString("id") },
+                                    enabled = working.isEmpty(),
+                                    modifier = Modifier.fillMaxWidth(),
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFFFB2A8))
+                                ) { Text(if (isEnglish) "Remove receipt from list" else "حذف رسید از فهرست") }
                             }
                             if (order.optString("status") == "receipt_submitted") {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -467,6 +476,38 @@ fun AdminBillingScreen(client: BillingClient, accessToken: String, isEnglish: Bo
                     ) { Text(if (isEnglish) "Confirm rejection" else "ثبت رد رسید") }
                 },
                 dismissButton = { TextButton(onClick = { rejectOrderId = "" }) { Text(if (isEnglish) "Cancel" else "انصراف") } }
+            )
+        }
+        if (archiveOrderId.isNotBlank()) {
+            AlertDialog(
+                onDismissRequest = { if (working.isEmpty()) archiveOrderId = "" },
+                title = { Text(if (isEnglish) "Remove paid receipt?" else "رسید پرداخت‌شده از فهرست حذف شود؟") },
+                text = { Text(if (isEnglish) "This only hides the receipt from this management list. The paid order, wallet credit, and financial history remain unchanged." else "فقط رسید از فهرست مدیریت پنهان می‌شود؛ سفارش پرداخت‌شده، اعتبار کیف پول و سابقه مالی دست‌نخورده باقی می‌مانند.") },
+                confirmButton = {
+                    TextButton(
+                        enabled = working.isEmpty(),
+                        onClick = {
+                            val id = archiveOrderId
+                            scope.launch {
+                                working = id
+                                error = ""
+                                try {
+                                    client.archivePaidReceipt(accessToken, id)
+                                    archiveOrderId = ""
+                                    notice = if (isEnglish) "Receipt removed from the management list." else "رسید از فهرست مدیریت حذف شد."
+                                    refresh()
+                                } catch (e: Exception) {
+                                    error = e.message ?: if (isEnglish) "Could not remove receipt." else "حذف رسید ناموفق بود."
+                                } finally { working = "" }
+                            }
+                        }
+                    ) { Text(if (working == archiveOrderId) "…" else if (isEnglish) "Remove" else "حذف") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { archiveOrderId = "" }, enabled = working.isEmpty()) {
+                        Text(if (isEnglish) "Cancel" else "انصراف")
+                    }
+                }
             )
         }
         if (previewOrderId.isNotBlank()) {
