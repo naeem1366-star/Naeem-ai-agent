@@ -53,13 +53,8 @@ object SupraGlass {
 
 @Composable
 fun SupraGlassBackdrop(content: @Composable BoxScope.() -> Unit) {
-    val transition = rememberInfiniteTransition(label = "supra-glass-atmosphere")
-    val drift by transition.animateFloat(
-        initialValue = 0.12f,
-        targetValue = 0.88f,
-        animationSpec = infiniteRepeatable(tween(14000, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "supra-glass-light-drift"
-    )
+    // Keep the backdrop completely still; the EMA orb is the only animated visual.
+    val drift = 0.45f
     Box(
         Modifier.fillMaxSize().background(
             Brush.verticalGradient(listOf(SupraGlass.Night, SupraGlass.Deep, SupraGlass.Navy, SupraGlass.Night))
