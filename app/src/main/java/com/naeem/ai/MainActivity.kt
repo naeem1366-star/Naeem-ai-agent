@@ -77,6 +77,7 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.Font
@@ -4220,179 +4221,44 @@ private fun ThinkingOrb(
 @Composable
 private fun PostLoginOrbWelcome(onFinished: () -> Unit) {
     val context = LocalContext.current
-    val player = remember { MediaPlayer() }
-    var isPlaying by remember { mutableStateOf(false) }
-    var durationMs by remember { mutableIntStateOf(0) }
-    var progress by remember { mutableFloatStateOf(0f) }
-    var audioLoadError by remember { mutableStateOf(false) }
-    var audioRetryCount by remember { mutableIntStateOf(0) }
-    var showWelcomeText by remember { mutableStateOf(false) }
-    val isEnglish = remember { context.getSharedPreferences("naeem_app_state", Context.MODE_PRIVATE).getString("app_language", "en") == "en" }
-    val audioEnergy = remember { mutableFloatStateOf(0f) }
-    var visualizer by remember { mutableStateOf<android.media.audiofx.Visualizer?>(null) }
-    var audioCaptureGranted by remember {
-        mutableStateOf(context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED)
-    }
-    fun attachVisualizer() {
-        if (!audioCaptureGranted || !player.isPlaying || visualizer != null) return
-        runCatching {
-            val meter = android.media.audiofx.Visualizer(player.audioSessionId)
-            meter.captureSize = android.media.audiofx.Visualizer.getCaptureSizeRange()[1]
-            meter.setDataCaptureListener(object : android.media.audiofx.Visualizer.OnDataCaptureListener {
-                override fun onWaveFormDataCapture(v: android.media.audiofx.Visualizer?, waveform: ByteArray?, samplingRate: Int) {
-                    val samples = waveform ?: return
-                    if (samples.isEmpty()) return
-                    var sum = 0.0
-                    for (sample in samples) {
-                        val centered = (sample.toInt() and 0xFF) - 128
-                        sum += centered * centered
-                    }
-                    val measured = (kotlin.math.sqrt(sum / samples.size) / 128.0 * 3.4).toFloat().coerceIn(0f, 1f)
-                    Handler(Looper.getMainLooper()).post {
-                        val previous = audioEnergy.floatValue
-                        val smoothing = if (measured > previous) 0.38f else 0.16f
-                        audioEnergy.floatValue = previous + (measured - previous) * smoothing
-                    }
-                }
-                override fun onFftDataCapture(v: android.media.audiofx.Visualizer?, fft: ByteArray?, samplingRate: Int) = Unit
-            }, android.media.audiofx.Visualizer.getMaxCaptureRate() / 2, true, false)
-            meter.enabled = true
-            visualizer = meter
-        }
-    }
-    val audioPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        audioCaptureGranted = granted
-        if (granted) attachVisualizer()
-    }
-    val hasFinished = remember { mutableStateOf(false) }
     val finishCallback by rememberUpdatedState(onFinished)
-    fun finishWelcomeOnce() {
-        if (!hasFinished.value) {
-            hasFinished.value = true
-            isPlaying = false
-            audioEnergy.floatValue = 0f
-            finishCallback()
-        }
-    }
+    var introWebView by remember { mutableStateOf<android.webkit.WebView?>(null) }
 
-    DisposableEffect(player) {
-        try {
-            player.setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_MEDIA)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                    .build()
-            )
-            player.setOnPreparedListener { prepared ->
-                durationMs = prepared.duration.coerceAtLeast(1)
-                prepared.setVolume(1f, 1f)
-                prepared.start()
-                isPlaying = true
-                attachVisualizer()
-            }
-            player.setOnCompletionListener {
-                progress = 1f
-                finishWelcomeOnce()
-            }
-            player.setOnErrorListener { failed, _, _ ->
-                if (audioRetryCount < 2) {
-                    audioRetryCount += 1
-                    runCatching {
-                        failed.reset()
-                        failed.setAudioAttributes(
-                            AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
-                                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build()
-                        )
-                        failed.setDataSource(context, android.net.Uri.parse("https://d2ol7oe51mr4n9.cloudfront.net/user_3LJBYNPO9aE8CSFfEtbq4j6U6fY/69503153-1ce0-4db0-8928-c21578b71f23.mp3"))
-                        failed.prepareAsync()
-                    }.onFailure { audioLoadError = true }
-                } else {
-                    audioLoadError = true
-                }
-                true
-            }
-            player.setDataSource(
-                context,
-                android.net.Uri.parse("https://d2ol7oe51mr4n9.cloudfront.net/user_3LJBYNPO9aE8CSFfEtbq4j6U6fY/69503153-1ce0-4db0-8928-c21578b71f23.mp3")
-            )
-            player.prepareAsync()
-        } catch (_: Exception) {
-            audioLoadError = true
-        }
+    DisposableEffect(Unit) {
         onDispose {
-            visualizer?.runCatching { enabled = false; release() }
-            visualizer = null
-            runCatching { player.setOnPreparedListener(null) }
-            runCatching { player.setOnCompletionListener(null) }
-            runCatching { player.setOnErrorListener(null) }
-            runCatching { if (player.isPlaying) player.stop() }
-            runCatching { player.release() }
-        }
-    }
-
-    LaunchedEffect(Unit) {
-        if (!audioCaptureGranted) {
-            audioPermissionLauncher.launch(android.Manifest.permission.RECORD_AUDIO)
-        }
-    }
-
-    LaunchedEffect(Unit) {
-        delay(3000)
-        showWelcomeText = true
-        delay(42_000)
-        if (!isPlaying && !hasFinished.value) audioLoadError = true
-    }
-
-    LaunchedEffect(isPlaying, durationMs) {
-        while (isPlaying && durationMs > 0) {
-            progress = (player.currentPosition.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
-            delay(32)
-        }
-    }
-
-    Box(
-        Modifier.fillMaxSize().background(SupraGlass.Night),
-        contentAlignment = Alignment.Center
-    ) {
-        ThinkingOrb(
-            diameter = 286.dp,
-            active = true,
-            energy = audioEnergy.floatValue.coerceAtLeast(0.02f),
-            audioEnergy = audioEnergy.floatValue,
-            converge = 0f,
-            fullScreenScatter = true,
-            startArrival = isPlaying
-        )
-        Column(
-            Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
-                .fillMaxWidth().padding(horizontal = 24.dp, vertical = 28.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            if (showWelcomeText) {
-                Text(
-                    if (isEnglish) "Welcome to EMA. Your personal intelligence starts here." else "به ایما خوش اومدی؛ هوشمندی شخصی تو از اینجا شروع می‌شه.",
-                    color = Color(0xFFDCEBFA),
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 4.dp)
-                )
+            introWebView?.runCatching {
+                stopLoading()
+                loadUrl("about:blank")
+                removeJavascriptInterface("EmaBridge")
+                destroy()
             }
-            if (audioLoadError) {
-                Spacer(Modifier.height(12.dp))
-                Text("صدای شروع ایما پخش نشد؛ اتصال اینترنت را بررسی کن و دوباره برنامه را باز کن.",
-                    color = SupraGlass.Muted, fontSize = 12.sp, textAlign = TextAlign.Center)
-                TextButton(onClick = { finishWelcomeOnce() }) {
-                    Text(if (isEnglish) "Continue" else "ادامه", color = SupraGlass.Ice)
-                }
-            }
-            if (!audioCaptureGranted) {
-                TextButton(onClick = { audioPermissionLauncher.launch(android.Manifest.permission.RECORD_AUDIO) }) {
-                    Text(if (isEnglish) "Allow audio sync" else "فعال‌کردن هماهنگی گوی با صدا", color = SupraGlass.Ice)
-                }
-            }
+            introWebView = null
         }
     }
+
+    AndroidView(
+        modifier = Modifier.fillMaxSize(),
+        factory = { viewContext ->
+            android.webkit.WebView(viewContext).apply {
+                introWebView = this
+                setBackgroundColor(android.graphics.Color.rgb(10, 11, 24))
+                settings.javaScriptEnabled = true
+                settings.domStorageEnabled = true
+                settings.allowFileAccess = true
+                settings.mediaPlaybackRequiresUserGesture = true
+                webViewClient = android.webkit.WebViewClient()
+                val hostView = this
+                addJavascriptInterface(object {
+                    @android.webkit.JavascriptInterface
+                    fun onIntroFinished() {
+                        hostView.post { finishCallback() }
+                    }
+                }, "EmaBridge")
+                loadUrl("file:///android_asset/ema_particle_intro.html?mode=app")
+            }
+        },
+        update = {}
+    )
 }
 
 
