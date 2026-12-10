@@ -4079,15 +4079,6 @@ private fun ThinkingOrb(
         ),
         label = "ema-vortex-phase"
     )
-    val breath by phaseTransition.animateFloat(
-        initialValue = 0.99f,
-        targetValue = 1.01f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(5200, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "ema-vortex-breath"
-    )
     val arrival by animateFloatAsState(
         targetValue = 1f,
         animationSpec = tween(3200, easing = FastOutSlowInEasing),
@@ -4096,30 +4087,35 @@ private fun ThinkingOrb(
     val motionEnergy = remember { mutableFloatStateOf(0f) }
     val tiltX = remember { mutableFloatStateOf(0f) }
     val tiltY = remember { mutableFloatStateOf(0f) }
-    DisposableEffect(context) {
-        val manager = context.getSystemService(Context.SENSOR_SERVICE) as? android.hardware.SensorManager
-        val sensor = manager?.getDefaultSensor(android.hardware.Sensor.TYPE_ACCELEROMETER)
-        var gravityX = 0f
-        var gravityY = 0f
-        var gravityZ = 0f
-        val listener = object : android.hardware.SensorEventListener {
-            override fun onSensorChanged(event: android.hardware.SensorEvent) {
-                val alpha = 0.82f
-                gravityX = alpha * gravityX + (1f - alpha) * event.values[0]
-                gravityY = alpha * gravityY + (1f - alpha) * event.values[1]
-                gravityZ = alpha * gravityZ + (1f - alpha) * event.values[2]
-                val dx = event.values[0] - gravityX
-                val dy = event.values[1] - gravityY
-                val dz = event.values[2] - gravityZ
-                val movement = (kotlin.math.sqrt(dx * dx + dy * dy + dz * dz) / 8f).coerceIn(0f, 1f)
-                motionEnergy.floatValue = maxOf(motionEnergy.floatValue * 0.84f, movement)
-                tiltX.floatValue = (event.values[0] / 10f).coerceIn(-0.45f, 0.45f)
-                tiltY.floatValue = (event.values[1] / 10f).coerceIn(-0.45f, 0.45f)
+    DisposableEffect(context, fullScreenScatter) {
+        if (fullScreenScatter) {
+            // The welcome orb is driven by actual playback audio, not phone movement.
+            onDispose { }
+        } else {
+            val manager = context.getSystemService(Context.SENSOR_SERVICE) as? android.hardware.SensorManager
+            val sensor = manager?.getDefaultSensor(android.hardware.Sensor.TYPE_ACCELEROMETER)
+            var gravityX = 0f
+            var gravityY = 0f
+            var gravityZ = 0f
+            val listener = object : android.hardware.SensorEventListener {
+                override fun onSensorChanged(event: android.hardware.SensorEvent) {
+                    val alpha = 0.82f
+                    gravityX = alpha * gravityX + (1f - alpha) * event.values[0]
+                    gravityY = alpha * gravityY + (1f - alpha) * event.values[1]
+                    gravityZ = alpha * gravityZ + (1f - alpha) * event.values[2]
+                    val dx = event.values[0] - gravityX
+                    val dy = event.values[1] - gravityY
+                    val dz = event.values[2] - gravityZ
+                    val movement = (kotlin.math.sqrt(dx * dx + dy * dy + dz * dz) / 8f).coerceIn(0f, 1f)
+                    motionEnergy.floatValue = maxOf(motionEnergy.floatValue * 0.84f, movement)
+                    tiltX.floatValue = (event.values[0] / 10f).coerceIn(-0.45f, 0.45f)
+                    tiltY.floatValue = (event.values[1] / 10f).coerceIn(-0.45f, 0.45f)
+                }
+                override fun onAccuracyChanged(sensor: android.hardware.Sensor?, accuracy: Int) = Unit
             }
-            override fun onAccuracyChanged(sensor: android.hardware.Sensor?, accuracy: Int) = Unit
+            if (sensor != null) manager?.registerListener(listener, sensor, android.hardware.SensorManager.SENSOR_DELAY_GAME)
+            onDispose { manager?.unregisterListener(listener) }
         }
-        if (sensor != null) manager?.registerListener(listener, sensor, android.hardware.SensorManager.SENSOR_DELAY_GAME)
-        onDispose { manager?.unregisterListener(listener) }
     }
     val mint = SupraGlass.Ice
     val blue = SupraGlass.Blue
@@ -4131,7 +4127,7 @@ private fun ThinkingOrb(
         val audioPulse = audioEnergy.coerceIn(0f, 1f)
         val power = maxOf(energy.coerceIn(0f, 1f), audioPulse, motionEnergy.floatValue).coerceIn(0f, 1f)
         // The overall mass stays coherent; only real playback amplitude gently expands it.
-        val base = size.minDimension * 0.30f * breath * (1f + audioPulse * 0.12f)
+        val base = size.minDimension * 0.30f * (1f + audioPulse * 0.12f)
         // Subtle, slow fluid drift. The silhouette must not continuously reshape.
         val yaw = phase * 0.20f + tiltX.floatValue * 0.42f
         val pitch = tiltY.floatValue * 0.32f
@@ -4192,7 +4188,7 @@ private fun ThinkingOrb(
             val y = startY + (targetY - startY) * localArrival
 
             val depth = ((finalZ / (base * 2.4f)) + 0.5f).coerceIn(0f, 1f)
-            val sparkle = 0.50f + 0.50f * kotlin.math.abs(kotlin.math.sin(seed + phase * 2.1f))
+            val sparkle = 0.50f + 0.50f * kotlin.math.abs(kotlin.math.sin(seed))
             val color = when {
                 i % 7 == 0 -> violet
                 i % 3 == 0 -> blue
