@@ -4093,11 +4093,8 @@ private fun ThinkingOrb(
         // The overall mass stays coherent; only real playback amplitude gently expands it.
         val base = size.minDimension * 0.30f * breath * (1f + audioPulse * 0.12f)
         // Subtle, slow fluid drift. The silhouette must not continuously reshape.
-        val shapeA = kotlin.math.sin(phase * 0.17f)
-        val shapeB = kotlin.math.sin(phase * 0.11f + 1.4f)
-        val shapeC = kotlin.math.cos(phase * 0.09f + 0.7f)
         val yaw = phase * 0.20f + tiltX.floatValue * 0.42f
-        val pitch = kotlin.math.sin(phase * 0.17f) * 0.16f + tiltY.floatValue * 0.32f
+        val pitch = tiltY.floatValue * 0.32f
         val yawCos = kotlin.math.cos(yaw)
         val yawSin = kotlin.math.sin(yaw)
         val pitchCos = kotlin.math.cos(pitch)
@@ -4108,19 +4105,22 @@ private fun ThinkingOrb(
             val sphereZ = 1f - 2f * u
             val sphereRing = kotlin.math.sqrt((1f - sphereZ * sphereZ).coerceAtLeast(0f))
             val seed = i * 2.3999632f
-            val radial = kotlin.math.sqrt(u)
+            // Fill a softly irregular 3D volume instead of drawing a hollow geometric sphere.
+            val radialSample = ((i * 73) % 1050) / 1050f
+            val radial = 0.28f + 0.72f * Math.cbrt(radialSample.toDouble()).toFloat()
             val angle = seed + phase * (0.11f + (i % 9) * 0.006f)
             val vertical = sphereZ
             val lobe = 1f +
-                0.055f * kotlin.math.sin(angle * 2.0f + phase * 0.12f) +
-                0.035f * kotlin.math.cos(vertical * 5.2f - phase * 0.10f) +
-                0.025f * kotlin.math.sin(angle * 3.0f + vertical * 4.0f + phase * 0.08f)
-            val horizontalBias = 1.10f + 0.025f * shapeA + 0.018f * kotlin.math.sin(angle + phase * 0.06f)
-            val verticalBias = 0.84f + 0.022f * shapeB + 0.016f * kotlin.math.cos(angle * 2f - phase * 0.05f)
-            val depthBias = 0.92f + 0.03f * shapeC
-            var x3d = kotlin.math.cos(angle) * sphereRing * base * lobe * horizontalBias
-            var y3d = vertical * base * lobe * verticalBias
-            var z3d = kotlin.math.sin(angle) * sphereRing * base * lobe * depthBias
+                0.105f * kotlin.math.sin(angle * 2.0f + vertical * 1.8f) +
+                0.075f * kotlin.math.cos(vertical * 5.2f - angle * 0.6f) +
+                0.045f * kotlin.math.sin(angle * 3.0f + vertical * 4.0f) +
+                0.025f * kotlin.math.cos(angle * 5.0f - vertical * 2.1f)
+            val horizontalBias = 1.04f + 0.025f * kotlin.math.sin(angle * 1.7f + vertical * 2.1f)
+            val verticalBias = 0.90f + 0.025f * kotlin.math.cos(angle * 2.1f + vertical * 1.3f)
+            val depthBias = 0.94f + 0.04f * kotlin.math.sin(angle * 0.8f + vertical * 2.2f)
+            var x3d = kotlin.math.cos(angle) * sphereRing * base * lobe * horizontalBias * radial
+            var y3d = vertical * base * lobe * verticalBias * radial
+            var z3d = kotlin.math.sin(angle) * sphereRing * base * lobe * depthBias * radial
             // Fine particle vibration is enabled only by the measured playback amplitude.
             val audioVibration = base * audioPulse * 0.040f
             x3d += kotlin.math.sin(seed * 1.7f + phase * 8.0f) * audioVibration
