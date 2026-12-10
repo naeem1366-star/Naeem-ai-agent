@@ -140,3 +140,19 @@ Existing web views detected in `website/app.html`: Home, Chat, Finance, Health, 
 - Test Persian audio generation and playback with an authenticated account and confirm the provider returns audible Farsi rather than a silent/invalid audio file.
 - Confirm the response model shown in Settings matches the model actually used in the gateway; add other model IDs only after configuring and verifying them server-side.
 - The broader Android-to-web migration remains in progress. This UI/gateway update does not mark the remaining tool modules as complete; each still requires its own end-to-end feature and persistence checks.
+
+### Web parity expansion — 2026-12-10 (continued)
+
+- Health & Nutrition: expanded the web dashboard to match Android's body profile (height, weight, age, sex, activity and goal), BMI/BMR/TDEE estimates, daily calorie target, food bank with gram-based energy/protein/carbohydrate/fat calculations, meal tagging, water counter, walking estimate/log, manual entries and history deletion. Health profile and water count are stored with the existing authenticated profile preferences alongside health logs; browser-local storage remains a fallback when cloud sync is unavailable.
+- Games: replaced the single arithmetic card with the Android Game Studio flow: two-team charades, word decks by category, 60-second timer, team turns and score, quick multiplication challenge and color-sequence memory game.
+- Cinema discovery: added the Android curated film set, daily pick, mood/genre filters, synopsis and spoiler-free AI prompt handoff. The web version does not claim film streaming or licensing availability.
+- Finance: added a monthly expense-by-category breakdown and proportion bars, matching Android's spending category summary.
+- Conversation manager: expanded account conversation history to show active and archived conversations, resume a conversation into the main chat, rename, archive, restore and delete with confirmation. Operations use the authenticated user's Supabase row-level access.
+- Service worker cache bumped to v15 for the expanded web modules.
+
+### Verification status for continued migration
+
+- Changes are committed to main. Deployment and automated JavaScript validation are running through GitHub Actions; a successful run is required before calling this batch published.
+- The health formulas are estimates and are not medical diagnoses; walking calories are estimates based on distance and profile weight.
+- Account-based persistence, conversation management permissions, and behavior on a real mobile browser still require end-to-end testing with a signed-in account.
+- Remaining Android parity work includes media generation/editing integrations, full live two-way voice, browser background reminders, GPS/offline trail maps, verified news/market feeds, Desktop Bridge, and other remaining modules listed above.
