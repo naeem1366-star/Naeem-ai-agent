@@ -53,7 +53,8 @@ class AudioSpeechClient {
         gatewayUrl: String,
         accessToken: String,
         text: String,
-        model: String = "gpt-4o-mini-tts"
+        model: String = "gpt-4o-mini-tts",
+        voice: String = "Charon"
     ): ByteArray = withContext(Dispatchers.IO) {
         val root = gatewayUrl.trim().trimEnd('/')
         require(root.startsWith("https://", ignoreCase = true)) { "نشانی درگاه امن گفتار تنظیم نشده است." }
@@ -61,7 +62,7 @@ class AudioSpeechClient {
         require(text.isNotBlank()) { "متنی برای تبدیل به صدا وجود ندارد." }
         val payload = JSONObject()
             .put("model", model.trim().ifBlank { "gpt-4o-mini-tts" })
-            .put("voice", "nova")
+            .put("voice", voice.trim().ifBlank { "Charon" })
             .put("input", text.take(4096))
             .put("instructions", "Speak in fluent, natural Iranian Persian (fa-IR), like a friendly person having a relaxed live conversation. Connect words and phrases smoothly; do not read word by word, do not insert pauses between words, and do not sound like a text reader. Use accurate Persian pronunciation, natural sentence rhythm, expressive but subtle intonation, and short pauses only at commas and sentence boundaries. Keep a steady, comfortable conversational pace. Read numbers and common Persian expressions naturally.")
             .put("response_format", "mp3")
