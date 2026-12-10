@@ -1650,6 +1650,21 @@ fun NaeemApp(
     }
 
     val groqVoiceRecorder = remember { EmaVoiceRecorder(context) }
+    LaunchedEffect(listening) {
+        if (listening) {
+            while (listening) {
+                val amplitude = groqVoiceRecorder.currentAmplitude()
+                val normalized = if (amplitude < 180) 0f else
+                    ((amplitude / 32767f).coerceIn(0f, 1f).pow(0.42f) * 1.35f).coerceIn(0f, 1f)
+                val previous = welcomeAudioLevel
+                val response = if (normalized > previous) 0.78f else 0.20f
+                welcomeAudioLevel = previous + (normalized - previous) * response
+                delay(45)
+            }
+        } else if (!speechPlaying) {
+            welcomeAudioLevel = 0f
+        }
+    }
     val groqSpeechClient = remember { GroqSpeechClient() }
     val microphonePermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) startVoiceCapture?.invoke()
@@ -2727,7 +2742,7 @@ fun NaeemApp(
                         )
                         Spacer(Modifier.height(34.dp))
                         if (orbWelcomeCompleted && !showToolbarTutorial) ThinkingOrb(
-                            diameter = 184.dp,
+                            diameter = 220.dp,
                             active = true,
                             energy = when {
                                 listening -> 0.88f
@@ -2780,16 +2795,16 @@ fun NaeemApp(
                     Card(
                         modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
                         shape = RoundedCornerShape(26.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color(0x2B9CCBFF))
+                        colors = CardDefaults.cardColors(containerColor = Color.Transparent)
                     ) {
                         Column(
                             Modifier.fillMaxWidth()
-                                .background(Brush.verticalGradient(listOf(Color(0x22D7E9FF), Color(0x0C8CC4FF))))
+                                .background(Color.Transparent)
                                 .padding(horizontal = 18.dp, vertical = 12.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
-                            if (!showToolbarTutorial) ThinkingOrb(diameter = 84.dp, active = true)
+                            if (!showToolbarTutorial) ThinkingOrb(diameter = 108.dp, active = true, energy = if (listening) 0.9f else if (speechPlaying) 0.72f else if (busy) 0.42f else 0.08f, audioEnergy = welcomeAudioLevel)
                             Text(
                                 appText(when {
                                     speechPlaying -> "در حال صحبت با تو"
@@ -4144,7 +4159,9 @@ private fun ThinkingOrb(
         val motionPhase = if (startArrival) phase else 0f
         val power = maxOf(energy.coerceIn(0f, 1f), audioPulse, motionEnergy.floatValue).coerceIn(0f, 1f)
         // The overall mass stays coherent; only real playback amplitude gently expands it.
-        val base = size.minDimension * 0.30f * (1f + audioPulse * 0.12f)
+        val base = size.minDimension * 0.34f * (1f + audioPulse * 0.20f)
+        val horizontalExpansion = 1f + audioPulse * 0.58f
+        val verticalExpansion = 1f + audioPulse * 0.12f
         // Subtle, slow fluid drift. The silhouette must not continuously reshape.
         val yaw = motionPhase * 0.20f + tiltX.floatValue * 0.42f
         val pitch = tiltY.floatValue * 0.32f
@@ -4176,10 +4193,13 @@ private fun ThinkingOrb(
             var y3d = vertical * base * lobe * verticalBias * radial
             var z3d = kotlin.math.sin(angle) * sphereRing * base * lobe * depthBias * radial
             // Fine particle vibration is enabled only by the measured playback amplitude.
-            val audioVibration = base * audioPulse * 0.040f
-            x3d += kotlin.math.sin(seed * 1.7f + motionPhase * 8.0f) * audioVibration
-            y3d += kotlin.math.cos(seed * 1.3f + motionPhase * 7.0f) * audioVibration * 0.7f
+            val audioVibration = base * audioPulse * 0.16f
+            val voiceWave = kotlin.math.sin(angle * 5.0f + motionPhase * 10.0f) * audioVibration
+            x3d += kotlin.math.sin(seed * 1.7f + motionPhase * 8.0f) * audioVibration + voiceWave * 0.55f
+            y3d += kotlin.math.cos(seed * 1.3f + motionPhase * 7.0f) * audioVibration * 0.85f
             z3d += kotlin.math.sin(seed * 1.1f - motionPhase * 9.0f) * audioVibration
+            x3d *= horizontalExpansion
+            y3d *= verticalExpansion
             x3d *= 1f - externalGather * 0.94f
             y3d *= 1f - externalGather * 0.94f
             z3d *= 1f - externalGather * 0.94f
@@ -4212,9 +4232,9 @@ private fun ThinkingOrb(
                 i % 3 == 0 -> blue
                 else -> mint
             }
-            val dot = (0.48f + (i % 5) * 0.17f + power * 0.18f) * (0.72f + depth * 0.58f)
+            val dot = (0.48f + (i % 5) * 0.17f + power * 0.30f + audioPulse * 0.24f) * (0.72f + depth * 0.58f)
             val arrivalVisibility = if (fullScreenScatter) 0.30f + localArrival * 0.70f else localArrival
-            val alpha = (0.26f + depth * 0.70f) * sparkle * (1f - externalGather * 0.18f) * arrivalVisibility
+            val alpha = (0.26f + depth * 0.70f + audioPulse * 0.16f) * sparkle * (1f - externalGather * 0.18f) * arrivalVisibility
             drawCircle(color.copy(alpha = alpha.coerceIn(0f, 1f)), (dot * (0.72f + depth * 0.45f)).coerceAtLeast(0.55f), Offset(x, y))
         }
     }
