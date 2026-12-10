@@ -199,6 +199,8 @@ class MainActivity : FragmentActivity() {
         val guestMode = mutableStateOf(appPrefs.getBoolean("guest_mode", false))
         val showAuthScreen = mutableStateOf(false)
         val postLoginWelcome = mutableStateOf(false)
+        val welcomePending = mutableStateOf(!appPrefs.getBoolean("ema_orb_welcome_completed_v1", false))
+        val orbWelcomeCompleted = mutableStateOf(appPrefs.getBoolean("ema_orb_welcome_completed_v1", false))
         val savedProfileName = profilePrefs.getString("user_name", "").orEmpty().trim()
         val profileCompleted = mutableStateOf(profilePrefs.getBoolean("profile_completed", false) && savedProfileName.split(Regex("\\s+")).size >= 2)
         val languageChosen = mutableStateOf(appPrefs.getBoolean("language_selected", false))
@@ -265,13 +267,13 @@ class MainActivity : FragmentActivity() {
                         SupabaseAuthScreen(
                             auth,
                             isEnglish = appLanguage.value == "en",
-                            onAuthenticated = { session -> authSession.value = session; postLoginWelcome.value = true; guestMode.value = false; appPrefs.edit().putBoolean("guest_mode", false).apply(); showAuthScreen.value = false },
+                            onAuthenticated = { session -> authSession.value = session; welcomePending.value = true; guestMode.value = false; appPrefs.edit().putBoolean("guest_mode", false).apply(); showAuthScreen.value = false },
                             onGuestAccess = {
                                 authScope.launch {
                                     runCatching { auth.signInAnonymously() }
                                         .onSuccess { result ->
                                             authSession.value = result.session
-                                            postLoginWelcome.value = result.session != null
+                                            welcomePending.value = result.session != null
                                             guestMode.value = true
                                             appPrefs.edit().putBoolean("guest_mode", true).apply()
                                             showAuthScreen.value = false
@@ -321,8 +323,12 @@ class MainActivity : FragmentActivity() {
                                 .apply()
                             profileCompleted.value = true
                         })
-                    } else if (authSession.value != null && postLoginWelcome.value) {
-                        PostLoginOrbWelcome { postLoginWelcome.value = false }
+                    } else if (postLoginWelcome.value) {
+                        PostLoginOrbWelcome {
+                            postLoginWelcome.value = false
+                            orbWelcomeCompleted.value = true
+                            appPrefs.edit().putBoolean("ema_orb_welcome_completed_v1", true).apply()
+                        }
                     } else {
                         NaeemApp(
                             store,
@@ -344,6 +350,13 @@ class MainActivity : FragmentActivity() {
                             },
                             loginGiftCredits = loginGiftNotice.value,
                             onLoginGiftNoticeShown = { loginGiftNotice.value = 0 },
+                            onTutorialCompleted = {
+                                if (welcomePending.value) {
+                                    welcomePending.value = false
+                                    postLoginWelcome.value = true
+                                }
+                            },
+                            orbWelcomeCompleted = orbWelcomeCompleted.value,
                             onRequestLogin = { showAuthScreen.value = true },
                             onSignOut = {
                                 authScope.launch {
@@ -724,7 +737,9 @@ fun NaeemApp(
     chatAccessTokenProvider: suspend () -> String = { chatAccessToken },
     chatAccessTokenRefreshProvider: suspend () -> String = chatAccessTokenProvider,
     loginGiftCredits: Int = 0,
-    onLoginGiftNoticeShown: () -> Unit = {}
+    onLoginGiftNoticeShown: () -> Unit = {},
+    onTutorialCompleted: () -> Unit = {},
+    orbWelcomeCompleted: Boolean = false
 ) {
     val context = LocalContext.current
     val profilePrefs = remember { context.getSharedPreferences("naeem_user_profile", Context.MODE_PRIVATE) }
@@ -866,7 +881,9 @@ fun NaeemApp(
     var showEmaSocial by remember { mutableStateOf(false) }
     var showLiveConversation by remember { mutableStateOf(false) }
     var showGisooStudio by remember { mutableStateOf(false) }
-    var showToolbarTutorial by remember { mutableStateOf(false) }
+    var showToolbarTutorial by remember {
+        mutableStateOf(!toolbarTutorialPrefs.getBoolean("top_toolbar_tutorial_v4_done", false))
+    }
     var showGiftDialog by remember { mutableStateOf(false) }
     var toolbarTutorialStep by remember { mutableIntStateOf(0) }
     var toolbarModelBounds by remember { mutableStateOf<Rect?>(null) }
@@ -880,10 +897,13 @@ fun NaeemApp(
     var toolbarInputBounds by remember { mutableStateOf<Rect?>(null) }
     var toolbarSendBounds by remember { mutableStateOf<Rect?>(null) }
     LaunchedEffect(Unit) {
-        // The first-run guide has been replaced by the particle-orb welcome screen.
-        onboardingPrefs.edit().putBoolean("guided_tour_completed_v2", true).apply()
-        toolbarTutorialPrefs.edit().putBoolean("top_toolbar_tutorial_v4_done", true).apply()
-        showToolbarTutorial = false
+        // Keep the first-run tour still and complete it before starting the orb welcome.
+        if (toolbarTutorialPrefs.getBoolean("top_toolbar_tutorial_v4_done", false)) {
+            showToolbarTutorial = false
+            onTutorialCompleted()
+        } else {
+            showToolbarTutorial = true
+        }
     }
     LaunchedEffect(loginGiftCredits) {
         if (loginGiftCredits > 0) {
@@ -2659,14 +2679,14 @@ fun NaeemApp(
                             style = MaterialTheme.typography.bodyMedium
                         )
                         Spacer(Modifier.height(34.dp))
-                        ThinkingOrb(
+                        if (orbWelcomeCompleted) ThinkingOrb(
                             diameter = 123.dp,
                             active = true,
                             energy = when {
                                 listening -> 0.88f
                                 speechPlaying -> 0.62f
                                 busy -> 0.32f
-                                else -> welcomeAudioLevel.coerceIn(0f, 1f).coerceAtLeast(0.08f)
+                                else -> 0.06f
                             },
                             audioEnergy = welcomeAudioLevel
                         )
@@ -3026,6 +3046,7 @@ fun NaeemApp(
             val finishToolbarTutorial = {
                 showToolbarTutorial = false
                 toolbarTutorialPrefs.edit().putBoolean("top_toolbar_tutorial_v4_done", true).apply()
+                onTutorialCompleted()
             }
             Dialog(
                 onDismissRequest = { finishToolbarTutorial() },
@@ -3096,7 +3117,7 @@ fun NaeemApp(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    if (isEnglish) "${toolbarTutorialStep + 1} of 4" else "مرحله ${toolbarTutorialStep + 1} از ۴",
+                                    if (isEnglish) "${toolbarTutorialStep + 1} of 6" else "مرحله ${toolbarTutorialStep + 1} از ۶",
                                     color = Color(0xFF9FB2C8),
                                     style = MaterialTheme.typography.labelMedium
                                 )
@@ -3106,7 +3127,7 @@ fun NaeemApp(
                                 }
                                 Button(
                                     onClick = {
-                                        if (toolbarTutorialStep < 3) toolbarTutorialStep++ else finishToolbarTutorial()
+                                        if (toolbarTutorialStep < 5) toolbarTutorialStep++ else finishToolbarTutorial()
                                     },
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = SupraGlass.Ice,
@@ -3115,7 +3136,7 @@ fun NaeemApp(
                                     shape = RoundedCornerShape(14.dp)
                                 ) {
                                     Text(
-                                        if (toolbarTutorialStep < 3) {
+                                        if (toolbarTutorialStep < 5) {
                                             if (isEnglish) "Next" else "بعدی"
                                         } else {
                                             if (isEnglish) "Finish" else "پایان آموزش"
