@@ -16,8 +16,8 @@ android {
         applicationId 'com.naeem.ai'
         minSdk 26
         targetSdk 35
-        versionCode 98
-        versionName '98'
+        versionCode 99
+        versionName '99'
         buildConfigField 'String', 'CHAT_GATEWAY_URL', '"' + chatGatewayUrl.replace('\\', '\\\\').replace('"', '\\"') + '"'
     }
 
@@ -144,4 +144,4 @@ tasks.register("downloadModuleBackdropImages") {
 tasks.named("preBuild").configure { dependsOn("downloadModuleBackdropImages") }
 // Rebuild trigger for EMA-72 live echo-cancellation routing.
 
-// Publish EMA 96 as the latest website and Android package.
+// Publish EMA 99 with restored pre-login intro and shared particle orb renderer.
