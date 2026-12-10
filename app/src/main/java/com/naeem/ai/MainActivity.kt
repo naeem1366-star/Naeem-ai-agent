@@ -1712,7 +1712,6 @@ fun NaeemApp(
                             if (question.isBlank()) throw IllegalStateException("صدایی برای تبدیل به متن پیدا نشد.")
                             prompt = question
                             error = ""
-                            providerTestStatus = "متن گفتار آماده است؛ قبل از ارسال می‌توانی آن را ویرایش کنی."
                         } catch (e: Exception) {
                             error = e.message ?: "تشخیص گفتار فارسی ناموفق بود."
                         } finally {
