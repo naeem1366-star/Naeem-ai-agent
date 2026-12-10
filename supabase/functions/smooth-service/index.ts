@@ -1644,9 +1644,11 @@ Deno.serve(async (request: Request) => {
             ...voicesFromData,
             ...allowedVoices,
           ].filter((voice, index, all) => !!voice && all.indexOf(voice) === index);
-          const voice = allowedVoices.length
-            ? (candidateVoices.find((candidate) => allowedVoices.includes(candidate)) || String(modelVoiceConfig.default_voice || allowedVoices[0]))
-            : (candidateVoices[0] || (isGeminiTts ? "Achird" : "arash"));
+          const voice = isGeminiTts
+            ? (requestedVoice || "Charon")
+            : allowedVoices.length
+              ? (candidateVoices.find((candidate) => allowedVoices.includes(candidate)) || String(modelVoiceConfig.default_voice || allowedVoices[0]))
+              : (candidateVoices[0] || "arash");
 
           const payload: Record<string, unknown> = {
             model, input, voice, language_code: "fa", response_format: "mp3", speed: 1,
