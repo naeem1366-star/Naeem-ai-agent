@@ -149,6 +149,10 @@ class BillingClient(private val gatewayUrl:String) {
         } }
     }
 
+    suspend fun archivePaidReceipt(token:String,orderId:String) {
+        call("/v1/billing/admin/orders/"+orderId+"/archive-receipt",token,"POST",JSONObject())
+    }
+
     suspend fun reviewOrder(token:String,orderId:String,decision:String,reason:String="") {
         call("/v1/billing/admin/orders/"+orderId+"/review",token,"POST",
             JSONObject().put("decision",decision).put("reason",reason))
