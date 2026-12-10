@@ -816,7 +816,8 @@ fun NaeemApp(
     var selectedChatProvider by remember {
         val prefs = context.getSharedPreferences("ema_provider_preferences", Context.MODE_PRIVATE)
         val savedProvider = prefs.getString("chat_provider", null)
-        val initialProvider = if (savedProvider.isNullOrBlank() || savedProvider == "gisoo" || savedProvider == "auto") "auto" else savedProvider
+        // Keep a previously selected paid Gisoo model selected after app restart.
+        val initialProvider = if (savedProvider.isNullOrBlank() || savedProvider == "auto") "auto" else savedProvider
         prefs.edit().putString("chat_provider", initialProvider)
             .putBoolean("chat_provider_auto_default_v1", true).apply()
         mutableStateOf(initialProvider)
