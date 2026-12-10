@@ -251,10 +251,12 @@ Deno.serve(async (request: Request) => {
       const freeKey = Deno.env.get("CHAT_SECONDARY_API_KEY") || Deno.env.get("CHAT_SECONDARY_APLIKEY") || "";
       const freeBase = Deno.env.get("CHAT_SECONDARY_BASE_URL") || "https://api.gapgpt.app/v1";
       const freeModel = Deno.env.get("CHAT_FREE_MODEL") || Deno.env.get("CHAT_SECONDARY_MODEL") || "gpt-4o-mini";
+      const configuredModels = (Deno.env.get("CHAT_FREE_MODELS") || "").split(",").map((value) => value.trim()).filter(Boolean);
+      const allowedModels = Array.from(new Set([freeModel, ...configuredModels]));
       const primaryKey = Deno.env.get("CHAT_PRIMARY_API_KEY") || Deno.env.get("Netarz") || "";
       const primaryBase = Deno.env.get("CHAT_PRIMARY_BASE_URL") || "https://netarz.ir/api/ai/v1";
       return reply({
-        chat: freeKey && freeBase.startsWith("https://") ? [{ id: "auto", model: freeModel, role: "free", enabled: true }] : [],
+        chat: freeKey && freeBase.startsWith("https://") ? allowedModels.map((model) => ({ id: "auto", model, role: "free", enabled: true })) : [],
         image: primaryKey && primaryBase.startsWith("https://") ? [{ id: "image_gateway", model: Deno.env.get("CHAT_IMAGE_MODEL") || "gpt-image-1-mini", enabled: false, note: "قیمت‌گذاری و رزرو اعتبار هنوز تنظیم نشده است." }] : [],
         speech: Boolean(primaryKey || freeKey),
       });
@@ -611,6 +613,10 @@ Deno.serve(async (request: Request) => {
     let freeBase = Deno.env.get("CHAT_SECONDARY_BASE_URL") || "https://api.gapgpt.app/v1";
     while (freeBase.endsWith("/")) freeBase = freeBase.slice(0, -1);
     const freeModel = Deno.env.get("CHAT_FREE_MODEL") || Deno.env.get("CHAT_SECONDARY_MODEL") || "gpt-4o-mini";
+    const configuredModels = (Deno.env.get("CHAT_FREE_MODELS") || "").split(",").map((value) => value.trim()).filter(Boolean);
+    const allowedModels = Array.from(new Set([freeModel, ...configuredModels]));
+    const requestedModel = String(body?.model || freeModel).trim();
+    if (!allowedModels.includes(requestedModel)) return reply({ error: { code: "CHAT_MODEL_NOT_AVAILABLE", message: "مدل انتخاب‌شده در حال حاضر برای حساب EMA فعال نیست." } }, 400);
     if (!freeKey || !freeBase.startsWith("https://")) return reply({ error: { code: "FREE_CHAT_NOT_CONFIGURED", message: "سرویس چت رایگان هنوز روی سرور تنظیم نشده است." } }, 503);
 
     const quotaDate = new Date().toISOString().slice(0, 10);
@@ -633,7 +639,7 @@ Deno.serve(async (request: Request) => {
       if (!response?.ok) console.error("EMA failed to refund free chat quota after provider error");
     };
 
-    const payload = { model: freeModel, messages: body.messages, stream: false, max_tokens: Math.min(1200, Math.max(1, Number(body.max_tokens) || 1200)), temperature: typeof body.temperature === "number" ? Math.min(1, Math.max(0, body.temperature)) : 0.7 };
+    const payload = { model: requestedModel, messages: body.messages, stream: false, max_tokens: Math.min(1200, Math.max(1, Number(body.max_tokens) || 1200)), temperature: typeof body.temperature === "number" ? Math.min(1, Math.max(0, body.temperature)) : 0.7 };
     let upstream: Response;
     try {
       upstream = await fetch(freeBase + "/chat/completions", {
