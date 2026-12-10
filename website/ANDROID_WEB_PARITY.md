@@ -152,7 +152,7 @@ Existing web views detected in `website/app.html`: Home, Chat, Finance, Health, 
 
 ### Verification status for continued migration
 
-- Changes are committed to main. Deployment and automated JavaScript validation are running through GitHub Actions; a successful run is required before calling this batch published.
+- Changes are committed to main. Automated JavaScript validation and GitHub Pages deployment succeeded on workflow run 48467718428 (commit 8ae16621be14cb038896aa12a7e76b787ea20ae6).
 - The health formulas are estimates and are not medical diagnoses; walking calories are estimates based on distance and profile weight.
 - Account-based persistence, conversation management permissions, and behavior on a real mobile browser still require end-to-end testing with a signed-in account.
 - Remaining Android parity work includes media generation/editing integrations, full live two-way voice, browser background reminders, GPS/offline trail maps, verified news/market feeds, Desktop Bridge, and other remaining modules listed above.
