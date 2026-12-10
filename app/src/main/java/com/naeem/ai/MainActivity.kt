@@ -778,7 +778,11 @@ fun NaeemApp(
     }
     var responseVoiceMode by remember {
         mutableStateOf(context.getSharedPreferences("ema_voice_preferences", Context.MODE_PRIVATE)
-            .getString("response_voice_mode", "free") ?: "free")
+            .getString("response_voice_mode", "paid") ?: "paid")
+    }
+    var responseVoiceId by remember {
+        mutableStateOf(context.getSharedPreferences("ema_voice_preferences", Context.MODE_PRIVATE)
+            .getString("response_voice_id", "Charon") ?: "Charon")
     }
     var baseUrl by remember { mutableStateOf(store.baseUrl()) }
     var model by remember { mutableStateOf(store.model()) }
@@ -1432,7 +1436,7 @@ fun NaeemApp(
                         if (freshToken.isBlank()) {
                             throw IllegalStateException("برای صدای روان ایما وارد حساب شو؛ یا در تنظیمات حالت صدای رایگان گوشی را انتخاب کن.")
                         }
-                        audioClient.synthesizeViaGateway(BuildConfig.CHAT_GATEWAY_URL, freshToken, textChunk, store.speechModel())
+                        audioClient.synthesizeViaGateway(BuildConfig.CHAT_GATEWAY_URL, freshToken, textChunk, store.speechModel(), responseVoiceId)
                     } catch (first: Exception) {
                         if (!first.message.orEmpty().contains("HTTP 401")) throw first
                         val refreshedToken = chatAccessTokenRefreshProvider()
@@ -1440,7 +1444,7 @@ fun NaeemApp(
                             throw IllegalStateException("نشست حساب منقضی شده است؛ دوباره وارد حساب شو.")
                         }
                         try {
-                            audioClient.synthesizeViaGateway(BuildConfig.CHAT_GATEWAY_URL, refreshedToken, textChunk, store.speechModel())
+                            audioClient.synthesizeViaGateway(BuildConfig.CHAT_GATEWAY_URL, refreshedToken, textChunk, store.speechModel(), responseVoiceId)
                         } catch (retry: Exception) {
                             throw retry
                         }
@@ -2730,7 +2734,7 @@ fun NaeemApp(
                         )
                         Spacer(Modifier.height(34.dp))
                         if (orbWelcomeCompleted && !showToolbarTutorial) ThinkingOrb(
-                            diameter = 123.dp,
+                            diameter = 184.dp,
                             active = true,
                             energy = when {
                                 listening -> 0.88f
@@ -3942,8 +3946,8 @@ fun NaeemApp(
                         Divider(color = SupraGlass.Edge, modifier = Modifier.padding(vertical = 5.dp))
                         Text(if (isEnglish) "Response voice" else "صدای پاسخ‌گو", color = Gold, fontWeight = FontWeight.SemiBold)
                         Text(
-                            if (isEnglish) "EMA uses your phone's free voice by default and starts playback immediately. You can manually select the paid smooth voice in Settings."
-                            else "ایما به‌صورت پیش‌فرض از صدای رایگان گوشی استفاده می‌کند و پخش را بدون تأیید هزینه شروع می‌کند. اگر بخواهی، می‌توانی صدای روان پولی ایما را دستی انتخاب کنی.",
+                            if (isEnglish) "EMA uses paid Gisoo speech by default. Choose a voice below; phone TTS remains an optional fallback."
+                            else "ایما به‌صورت پیش‌فرض از تبدیل متن به گفتار پولی گیسو استفاده می‌کند. صدای دلخواهت را انتخاب کن؛ صدای رایگان گوشی فقط یک گزینهٔ جایگزین است.",
                             color = Muted, style = MaterialTheme.typography.bodySmall
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -3965,6 +3969,24 @@ fun NaeemApp(
                                 },
                                 label = { Text(if (isEnglish) "Phone voice · Free" else "صدای گوشی · رایگان") }
                             )
+                        }
+                        Text(if (isEnglish) "Gisoo voice character" else "شخصیت صدای گیسو", color = Gold, fontWeight = FontWeight.SemiBold)
+                        Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                            listOf(
+                                "Aoede" to (if (isEnglish) "Female voice" else "صدای زنانه"),
+                                "Charon" to (if (isEnglish) "Male voice" else "صدای مردانه"),
+                                "Orus" to (if (isEnglish) "Deeper, mature voice" else "صدای بم‌تر و پخته‌تر")
+                            ).forEach { (voiceId, label) ->
+                                FilterChip(
+                                    selected = responseVoiceId == voiceId,
+                                    onClick = {
+                                        responseVoiceId = voiceId
+                                        context.getSharedPreferences("ema_voice_preferences", Context.MODE_PRIVATE)
+                                            .edit().putString("response_voice_id", voiceId).apply()
+                                    },
+                                    label = { Text(label) }
+                                )
+                            }
                         }
                         Divider(color = SupraGlass.Edge, modifier = Modifier.padding(vertical = 5.dp))
                         Text(if (isEnglish) "EMA account" else "حساب کاربری ایما", color = Gold, fontWeight = FontWeight.SemiBold)
@@ -4149,10 +4171,11 @@ private fun ThinkingOrb(
             val angle = seed + motionPhase * (0.11f + (i % 9) * 0.006f)
             val vertical = sphereZ
             val lobe = 1f +
-                0.105f * kotlin.math.sin(angle * 2.0f + vertical * 1.8f) +
-                0.075f * kotlin.math.cos(vertical * 5.2f - angle * 0.6f) +
-                0.045f * kotlin.math.sin(angle * 3.0f + vertical * 4.0f) +
-                0.025f * kotlin.math.cos(angle * 5.0f - vertical * 2.1f)
+                0.155f * kotlin.math.sin(angle * 2.0f + vertical * 1.8f) +
+                0.105f * kotlin.math.cos(vertical * 5.2f - angle * 0.6f) +
+                0.075f * kotlin.math.sin(angle * 3.0f + vertical * 4.0f) +
+                0.040f * kotlin.math.cos(angle * 5.0f - vertical * 2.1f) +
+                0.035f * kotlin.math.sin(motionPhase * 1.15f + vertical * 2.3f)
             val horizontalBias = 1.04f + 0.025f * kotlin.math.sin(angle * 1.7f + vertical * 2.1f)
             val verticalBias = 0.90f + 0.025f * kotlin.math.cos(angle * 2.1f + vertical * 1.3f)
             val depthBias = 0.94f + 0.04f * kotlin.math.sin(angle * 0.8f + vertical * 2.2f)
