@@ -195,12 +195,12 @@ class ChatClient {
             val raw = response.body?.string().orEmpty()
             if (!response.isSuccessful) {
                 val parsedError = runCatching { JSONObject(raw) }.getOrNull()
-                val error = parsedError?.optJSONObject("error")
-                val detail = error?.optString("message")?.takeIf { it.isNotBlank() }
+                val errorObj = parsedError?.optJSONObject("error")
+                val detail = errorObj?.optString("message")?.takeIf { it.isNotBlank() }
                     ?: parsedError?.optString("message")?.takeIf { it.isNotBlank() }
                     ?: parsedError?.toString()
                     ?: raw.take(500)
-                val errorCode = error?.optString("code").orEmpty()
+                val errorCode = errorObj?.optString("code").orEmpty()
                 val hint = when (response.code) {
                     401 -> "برای ادامه دوباره وارد حساب شو."
                     429 -> "سرویس هوش مصنوعی فعلاً به محدودیت درخواست رسیده است؛ چند لحظه بعد دوباره تلاش کن."
