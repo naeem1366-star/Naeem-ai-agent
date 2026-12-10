@@ -4252,7 +4252,7 @@ private fun PostLoginOrbWelcome(onFinished: () -> Unit) {
                 settings.javaScriptEnabled = true
                 settings.domStorageEnabled = true
                 settings.allowFileAccess = true
-                settings.mediaPlaybackRequiresUserGesture = true
+                settings.mediaPlaybackRequiresUserGesture = false
                 webViewClient = android.webkit.WebViewClient()
                 val hostView = this
                 addJavascriptInterface(object {
