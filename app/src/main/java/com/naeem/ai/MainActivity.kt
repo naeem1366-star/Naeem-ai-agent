@@ -1710,20 +1710,9 @@ fun NaeemApp(
                                 ).trim()
                             }
                             if (question.isBlank()) throw IllegalStateException("صدایی برای تبدیل به متن پیدا نشد.")
-                            messages.add(ChatMessage(question, true))
-                            if (twinStore.learnExplicitPreference(question) != null) {
-                                messages[messages.lastIndex] = messages.last().copy(dnaSaved = true)
-                            }
-                            val actionReply = routeAssistantIntent(question)
-                            if (actionReply != null) {
-                                messages.add(ChatMessage(actionReply, false))
-                                playAnswer(actionReply)
-                            } else {
-                                val answer = sendChat(question)
-                                learnDna(question, answer)
-                                messages.add(ChatMessage(answer, false))
-                                playAnswer(answer)
-                            }
+                            prompt = question
+                            error = ""
+                            providerTestStatus = "متن گفتار آماده است؛ قبل از ارسال می‌توانی آن را ویرایش کنی."
                         } catch (e: Exception) {
                             error = e.message ?: "تشخیص گفتار فارسی ناموفق بود."
                         } finally {
@@ -2578,9 +2567,11 @@ fun NaeemApp(
                                 }
                             )
                         }
+                        CompositionLocalProvider(LocalMinimumInteractiveComponentEnforcement provides false) {
                         Row(
+                            modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
                             Box {
                                 IconButton(
@@ -2646,7 +2637,7 @@ fun NaeemApp(
                             ) {
                                 Icon(
                                     if (listening) Icons.Default.Stop else Icons.Default.Mic,
-                                    contentDescription = if (listening) "توقف ضبط و ارسال صدا" else "شروع ضبط پیام صوتی",
+                                    contentDescription = if (listening) "توقف ضبط و تبدیل گفتار به متن" else "شروع ضبط پیام صوتی",
                                     tint = if (listening) Color.White else Gold
                                 )
                             }
@@ -2656,8 +2647,8 @@ fun NaeemApp(
                                     title = { Text(if (isEnglish) "EMA Life Assistant" else "دستیار زندگی ایما", color = Color.White, fontWeight = FontWeight.Bold) },
                                     text = {
                                         Text(
-                                             if (isEnglish) "Tap the microphone once to dictate a single message. EMA sends the recognized text automatically. The microphone is never kept on in the background."
-                                             else "میکروفون را یک‌بار لمس کن و صحبت کن؛ متن تشخیص‌داده‌شده خودکار به گفتگو ارسال می‌شود. میکروفون در پس‌زمینه شنود نمی‌کند.",
+                                             if (isEnglish) "Tap the microphone to dictate. The recognized text appears in the message box so you can review or edit it, then press Send. The microphone is never kept on in the background."
+                                             else "میکروفون را لمس کن و صحبتت را بگو؛ متن تشخیص‌داده‌شده داخل کادر پیام قرار می‌گیرد تا بخوانی یا ویرایشش کنی. هر وقت آماده بودی خودت دکمه ارسال را بزن. میکروفون در پس‌زمینه شنود نمی‌کند.",
                                             color = SupraGlass.Silver,
                                             style = MaterialTheme.typography.bodyMedium,
                                             lineHeight = 22.sp
@@ -2688,6 +2679,7 @@ fun NaeemApp(
                             ) {
                                 Icon(Icons.Default.Send, contentDescription = if (imageMode) "ساخت تصویر" else "ارسال", tint = if (!busy && (prompt.isNotBlank() || !selectedImageBase64.isNullOrBlank() || !selectedFileText.isNullOrBlank())) Ink else Muted)
                             }
+                        }
                         }
                     }
                 }
