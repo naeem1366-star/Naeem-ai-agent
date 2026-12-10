@@ -204,6 +204,7 @@ class MainActivity : FragmentActivity() {
         val profileCompleted = mutableStateOf(profilePrefs.getBoolean("profile_completed", false) && savedProfileName.split(Regex("\\s+")).size >= 2)
         val languageChosen = mutableStateOf(appPrefs.getBoolean("language_selected", false))
         val appLanguage = mutableStateOf(appPrefs.getString("app_language", "en") ?: "en")
+        val introCompleted = mutableStateOf(false)
 
         setContent {
             val authScope = rememberCoroutineScope()
@@ -249,6 +250,11 @@ class MainActivity : FragmentActivity() {
                             appPrefs.edit().putString("app_language", language).putBoolean("language_selected", true).apply()
                             languageChosen.value = true
                         }
+                    } else if (!introCompleted.value) {
+                        AppIntegrationIntro(
+                            isEnglish = appLanguage.value == "en",
+                            onEnter = { introCompleted.value = true }
+                        )
                     } else if (!authReady.value) {
                         Box(Modifier.fillMaxSize().background(Color.Transparent), contentAlignment = Alignment.Center) {
                             CircularProgressIndicator(color = SupraGlass.Ice)
@@ -4157,7 +4163,7 @@ private fun ThinkingOrb(
         val pitchSin = kotlin.math.sin(pitch)
         val externalGather = if (fullScreenScatter) 0f else converge.coerceIn(0f, 1f)
         for (i in 0 until 1800) {
-            val u = (i + 0.5f) / 1050f
+            val u = (i + 0.5f) / 1800f
             val sphereZ = 1f - 2f * u
             val sphereRing = kotlin.math.sqrt((1f - sphereZ * sphereZ).coerceAtLeast(0f))
             val seed = i * 2.3999632f
