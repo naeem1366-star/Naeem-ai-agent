@@ -163,3 +163,13 @@ Existing web views detected in `website/app.html`: Home, Chat, Finance, Health, 
 - Live voice requests now inherit the selected chat model where the secure gateway allowlist permits it.
 - Podcast: added public catalog search, saving a selected RSS feed, loading episode listings from the catalog, and in-browser episode playback when the catalog provides a playable episode URL. External RSS feed parsing still depends on the provider/browser exposing the feed or episode media URL.
 - Voice tool consistency: the dedicated TTS and live conversation modules no longer call browser speech synthesis; they share the authenticated Persian speech endpoint. Live input still depends on browser speech recognition support and mic permission.
+
+### Web parity update — 2026-12-10 (chat workspace and voice controls)
+
+- Reworked the signed-in web app landing workspace to open directly into the chat; removed the promotional hero, dashboard cards and tool shortcuts from the chat landing surface. The old secondary tools card beneath the chat is gone.
+- Kept tools in the existing category-aware side navigation and added a desktop collapse/expand control; mobile continues to use the slide-out drawer.
+- Added a chat-type selector for text chat versus the existing web voice tool, and a persistent male/female Persian speech-voice preference.
+- Extended the secure /v1/audio/speech gateway to request Persian voices for the selected gender and to retry only with voices matching that selection. Default remains male; female voice availability depends on the active Gisoo TTS model voice catalog.
+- Updated the web service-worker cache to v24.
+- The web voice tool remains browser-mediated speech recognition plus server TTS, not a native full-duplex live call. Full Android live voice parity is still not complete.
+- Automated JavaScript validation and Pages deployment for the chat workspace update are pending verification; real-device layout and authenticated voice playback also remain to be tested.
