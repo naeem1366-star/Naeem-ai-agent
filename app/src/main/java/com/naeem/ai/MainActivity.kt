@@ -4157,7 +4157,7 @@ private fun ThinkingOrb(
         val pitchSin = kotlin.math.sin(pitch)
         val externalGather = if (fullScreenScatter) 0f else converge.coerceIn(0f, 1f)
         for (i in 0 until 1800) {
-            val u = (i + 0.5f) / 1050f
+            val u = (i + 0.5f) / 1800f
             val sphereZ = 1f - 2f * u
             val sphereRing = kotlin.math.sqrt((1f - sphereZ * sphereZ).coerceAtLeast(0f))
             val seed = i * 2.3999632f
