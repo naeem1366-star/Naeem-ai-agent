@@ -4151,7 +4151,8 @@ private fun ThinkingOrb(
     val mint = SupraGlass.Ice
     val blue = SupraGlass.Blue
     val violet = SupraGlass.Violet
-    val modifier = (if (fullScreenScatter) Modifier.fillMaxSize() else Modifier.size(diameter))
+    val orbWidth = diameter * (1f + audioEnergy.coerceIn(0f, 1f) * 0.38f)
+    val modifier = (if (fullScreenScatter) Modifier.fillMaxSize() else Modifier.width(orbWidth).height(diameter))
         .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
     Canvas(modifier) {
         val center = Offset(size.width / 2f, size.height / 2f)
@@ -4160,8 +4161,8 @@ private fun ThinkingOrb(
         val power = maxOf(energy.coerceIn(0f, 1f), audioPulse, motionEnergy.floatValue).coerceIn(0f, 1f)
         // The overall mass stays coherent; only real playback amplitude gently expands it.
         val base = size.minDimension * 0.34f * (1f + audioPulse * 0.20f)
-        val horizontalExpansion = 1f + audioPulse * 0.58f
-        val verticalExpansion = 1f + audioPulse * 0.12f
+        val horizontalExpansion = 1f + audioPulse * 0.92f
+        val verticalExpansion = 1f + audioPulse * 0.20f
         // Subtle, slow fluid drift. The silhouette must not continuously reshape.
         val yaw = motionPhase * 0.20f + tiltX.floatValue * 0.42f
         val pitch = tiltY.floatValue * 0.32f
@@ -4170,13 +4171,13 @@ private fun ThinkingOrb(
         val pitchCos = kotlin.math.cos(pitch)
         val pitchSin = kotlin.math.sin(pitch)
         val externalGather = if (fullScreenScatter) 0f else converge.coerceIn(0f, 1f)
-        for (i in 0 until 1050) {
+        for (i in 0 until 1800) {
             val u = (i + 0.5f) / 1050f
             val sphereZ = 1f - 2f * u
             val sphereRing = kotlin.math.sqrt((1f - sphereZ * sphereZ).coerceAtLeast(0f))
             val seed = i * 2.3999632f
             // Fill a softly irregular 3D volume instead of drawing a hollow geometric sphere.
-            val radialSample = ((i * 73) % 1050) / 1050f
+            val radialSample = ((i * 73) % 1800) / 1800f
             val radial = 0.28f + 0.72f * Math.cbrt(radialSample.toDouble()).toFloat()
             val angle = seed + motionPhase * (0.11f + (i % 9) * 0.006f)
             val vertical = sphereZ
@@ -4193,11 +4194,11 @@ private fun ThinkingOrb(
             var y3d = vertical * base * lobe * verticalBias * radial
             var z3d = kotlin.math.sin(angle) * sphereRing * base * lobe * depthBias * radial
             // Fine particle vibration is enabled only by the measured playback amplitude.
-            val audioVibration = base * audioPulse * 0.16f
-            val voiceWave = kotlin.math.sin(angle * 5.0f + motionPhase * 10.0f) * audioVibration
-            x3d += kotlin.math.sin(seed * 1.7f + motionPhase * 8.0f) * audioVibration + voiceWave * 0.55f
-            y3d += kotlin.math.cos(seed * 1.3f + motionPhase * 7.0f) * audioVibration * 0.85f
-            z3d += kotlin.math.sin(seed * 1.1f - motionPhase * 9.0f) * audioVibration
+            val audioVibration = base * audioPulse * 0.34f
+            val voiceWave = kotlin.math.sin(angle * 5.0f + motionPhase * 15.0f) * audioVibration
+            x3d += kotlin.math.sin(seed * 1.7f + motionPhase * 13.0f) * audioVibration + voiceWave * 0.55f
+            y3d += kotlin.math.cos(seed * 1.3f + motionPhase * 12.0f) * audioVibration * 0.85f
+            z3d += kotlin.math.sin(seed * 1.1f - motionPhase * 14.0f) * audioVibration
             x3d *= horizontalExpansion
             y3d *= verticalExpansion
             x3d *= 1f - externalGather * 0.94f
@@ -4228,9 +4229,9 @@ private fun ThinkingOrb(
             val depth = ((finalZ / (base * 2.4f)) + 0.5f).coerceIn(0f, 1f)
             val sparkle = 0.50f + 0.50f * kotlin.math.abs(kotlin.math.sin(seed))
             val color = when {
-                i % 7 == 0 -> violet
-                i % 3 == 0 -> blue
-                else -> mint
+                i % 5 == 0 -> Color(0xFFFFB18A)
+                i % 2 == 0 -> Color(0xFF8CE7F1)
+                else -> Color(0xFFB9D9FF)
             }
             val dot = (0.48f + (i % 5) * 0.17f + power * 0.30f + audioPulse * 0.24f) * (0.72f + depth * 0.58f)
             val arrivalVisibility = if (fullScreenScatter) 0.30f + localArrival * 0.70f else localArrival
