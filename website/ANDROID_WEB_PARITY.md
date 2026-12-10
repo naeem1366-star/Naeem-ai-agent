@@ -170,6 +170,6 @@ Existing web views detected in `website/app.html`: Home, Chat, Finance, Health, 
 - Kept tools in the existing category-aware side navigation and added a desktop collapse/expand control; mobile continues to use the slide-out drawer.
 - Added a chat-type selector for text chat versus the existing web voice tool, and a persistent male/female Persian speech-voice preference.
 - Extended the secure /v1/audio/speech gateway to request Persian voices for the selected gender and to retry only with voices matching that selection. Default remains male; female voice availability depends on the active Gisoo TTS model voice catalog.
-- Updated the web service-worker cache to v24.
+- Updated the web service-worker cache to v26 and exposed the live, server-allowlisted chat model selector directly in the chat header; it stays synchronized with EMA Settings.
 - The web voice tool remains browser-mediated speech recognition plus server TTS, not a native full-duplex live call. Full Android live voice parity is still not complete.
 - Automated JavaScript validation and Pages deployment for the chat workspace update are pending verification; real-device layout and authenticated voice playback also remain to be tested.
