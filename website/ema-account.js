@@ -4,7 +4,7 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const extras=new Set(["wallet","support","agent","profile","adminbilling","conversations","digitaltwin","dailypulse","gisoostudio"]);
 let active="",cachedWorkspace=null;
-const title={wallet:"کیف پول و اشتراک",support:"پشتیبانی EMA",agent:"ایجنت هوشمند EMA",profile:"پروفایل حساب",adminbilling:"مدیریت پرداخت‌ها",conversations:"مدیریت گفت‌وگوها",digitaltwin:"دوقلوی دیجیتال",dailypulse:"نبض روزانه",gisoostudio:"استودیوی خلاقیت GISOO"};
+const title={wallet:"کیف پول و اشتراک",support:"پشتیبانی EMA",agent:"ایجنت هوشمند EMA",profile:"پروفایل حساب",adminbilling:"مدیریت پرداخت‌ها",conversations:"مدیریت گفت‌وگوها",digitaltwin:"دوقلوی دیجیتال",dailypulse:"نبض روزانه",gisoostudio:"استودیوی خلاقیت"};
 async function api(route,opts){return emaRequest(route,opts||{})}
 function shell(id,form,desc){const root=$("emaToolContent");root.innerHTML='<div class="ema-tool-head"><div><div class="tag">EMA · ACCOUNT SERVICES</div><h2>'+esc(title[id])+'</h2><p>'+esc(desc)+'</p></div><span class="ema-sync" id="emaAccountStatus">اتصال امن حساب EMA</span></div><div class="ema-tool-layout"><section class="card ema-tool-form"><div class="ema-section-title">اطلاعات و عملیات</div>'+form+'</section><section class="card ema-tool-result"><div class="ema-section-title">وضعیت و نتیجه</div><div id="emaAccountResult" class="ema-result-body">در انتظار اقدام</div></section></div>'}
 function field(label,id,ph,type){return '<label class="ema-field"><span>'+esc(label)+'</span><input id="'+id+'" type="'+(type||"text")+'" placeholder="'+esc(ph||"")+'"></label>'}
