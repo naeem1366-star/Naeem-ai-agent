@@ -24,7 +24,12 @@ jobs:
         with:
           gradle-version: "8.9"
       - name: Build EMA 96 preview APK
-        run: gradle assembleDebug
+        shell: bash
+        run: |
+          if gradle assembleDebug; then exit 0; fi
+          echo "Gradle dependency resolution failed; retrying once with refreshed metadata."
+          sleep 15
+          gradle assembleDebug --refresh-dependencies
       - name: Upload preview APK (no release publish)
         uses: actions/upload-artifact@v4
         with:
