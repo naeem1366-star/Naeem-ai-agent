@@ -1633,13 +1633,14 @@ Deno.serve(async (request: Request) => {
           const allowedVoices: string[] = Array.isArray(modelVoiceConfig.voices) ? modelVoiceConfig.voices : [];
           const isGeminiTts = /^gemini-3\.8-flash-tts/i.test(model);
           const geminiMaleVoices = ["Achird", "Algenib", "Algieba", "Alnilam", "Charon", "Enceladus", "Fenrir", "Iapetus", "Orus", "Puck", "Rasalgethi", "Schedar", "Umbriel"];
+          const geminiFemaleVoices = ["Aoede", "Autonoe", "Callirrhoe", "Kore", "Leda", "Pulcherrima", "Zephyr"];
           const voicesFromData = voiceData
             .filter((voice: any) => (!voice?.language || String(voice.language).toLowerCase().startsWith("fa")) &&
               (!voice?.gender || String(voice.gender).toLowerCase() === "male"))
             .flatMap((voice: any) => [voice.voice_id, voice.name].filter((v: any) => typeof v === "string"));
           const candidateVoices = [
-            isGeminiTts ? "" : requestedVoice,
-            ...(isGeminiTts ? geminiMaleVoices : malePersianNames),
+            requestedVoice,
+            ...(isGeminiTts ? [...geminiFemaleVoices, ...geminiMaleVoices] : malePersianNames),
             ...voicesFromData,
             ...allowedVoices,
           ].filter((voice, index, all) => !!voice && all.indexOf(voice) === index);
