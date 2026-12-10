@@ -1227,7 +1227,7 @@ fun NaeemApp(
     }
 
     fun playLocalWelcomeGreeting() {
-        // Original soundtrack extracted from EMA's approved welcome video.
+        // Audio-only EMA welcome sound. This flow never opens or plays a video.
         // Do not fall back to Android TTS here: on some devices it produces hiss/static.
         welcomeAudioPlayer?.runCatching { stop() }
         welcomeAudioPlayer?.runCatching { release() }
