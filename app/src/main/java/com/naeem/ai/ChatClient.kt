@@ -200,10 +200,16 @@ class ChatClient {
                     error?.optString("message")?.takeIf { it.isNotBlank() }
                         ?: json.optString("message").ifBlank { json.toString() }
                 }.getOrDefault(raw.take(500))
+                val errorCode = error?.optString("code").orEmpty()
                 val hint = when (response.code) {
                     401 -> "برای ادامه دوباره وارد حساب شو."
                     429 -> "سرویس هوش مصنوعی فعلاً به محدودیت درخواست رسیده است؛ چند لحظه بعد دوباره تلاش کن."
-                    402 -> "اعتبار رایگان فعال نیست؛ برای استفاده از هوش مصنوعی باید کیف پول پولی فعال و شارژ شده باشد."
+                    402 -> when (errorCode) {
+                        "FREE_CHAT_DAILY_LIMIT" -> "سهمیه رایگان روزانه تمام شده است؛ برای استفاده از اعتبار، یک مدل پولی را از فهرست مدل‌ها انتخاب کن."
+                        "INSUFFICIENT_AI_CREDIT" -> "موجودی کردیت برای رزرو هزینه این مدل کافی نیست."
+                        "AI_BILLING_NOT_ENABLED" -> "تنظیمات تعرفه و کیف پول ایما کامل نیست."
+                        else -> "برای این مسیر پولی، کیف پول فعال و دارای اعتبار لازم است."
+                    }
                     503 -> "سرویس چت موقتاً در دسترس نیست."
                     else -> ""
                 }
