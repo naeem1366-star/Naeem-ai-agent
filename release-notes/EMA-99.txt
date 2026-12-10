@@ -1,0 +1,4 @@
+EMA Android version 99
+- Restore the chat home particle orb immediately after onboarding.
+- Align intro background colors to remove the visible edge.
+- Retune particle morph/scatter timing against the supplied 15-second reference clip.
