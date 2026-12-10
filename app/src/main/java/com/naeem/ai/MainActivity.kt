@@ -203,6 +203,7 @@ class MainActivity : FragmentActivity() {
         val savedProfileName = profilePrefs.getString("user_name", "").orEmpty().trim()
         val profileCompleted = mutableStateOf(profilePrefs.getBoolean("profile_completed", false) && savedProfileName.split(Regex("\\s+")).size >= 2)
         val languageChosen = mutableStateOf(appPrefs.getBoolean("language_selected", false))
+        val introScreensCompleted = mutableStateOf(appPrefs.getBoolean("ema_intro_screens_v2_completed", false))
         val appLanguage = mutableStateOf(appPrefs.getString("app_language", "en") ?: "en")
 
         setContent {
@@ -248,6 +249,11 @@ class MainActivity : FragmentActivity() {
                             appLanguage.value = language
                             appPrefs.edit().putString("app_language", language).putBoolean("language_selected", true).apply()
                             languageChosen.value = true
+                        }
+                    } else if (!introScreensCompleted.value) {
+                        AppIntegrationIntro(isEnglish = appLanguage.value == "en") {
+                            appPrefs.edit().putBoolean("ema_intro_screens_v2_completed", true).apply()
+                            introScreensCompleted.value = true
                         }
                     } else if (!authReady.value) {
                         Box(Modifier.fillMaxSize().background(Color.Transparent), contentAlignment = Alignment.Center) {
@@ -2726,17 +2732,7 @@ fun NaeemApp(
                             style = MaterialTheme.typography.bodyMedium
                         )
                         Spacer(Modifier.height(34.dp))
-                        if (orbWelcomeCompleted && !showToolbarTutorial) ThinkingOrb(
-                            diameter = 220.dp,
-                            active = true,
-                            energy = when {
-                                listening -> 0.88f
-                                speechPlaying -> 0.62f
-                                busy -> 0.32f
-                                else -> 0.06f
-                            },
-                            audioEnergy = welcomeAudioLevel
-                        )
+                        if (orbWelcomeCompleted && !showToolbarTutorial) EmaParticleOrb(diameter = 220.dp, audioEnergy = welcomeAudioLevel)
                         Spacer(Modifier.height(12.dp))
                         val captionWords = speechCaption.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
                         val visibleCaption = captionWords.take(speechCaptionVisibleWords).joinToString(" ")
@@ -2789,7 +2785,7 @@ fun NaeemApp(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
-                            if (!showToolbarTutorial) ThinkingOrb(diameter = 108.dp, active = true, energy = if (listening) 0.9f else if (speechPlaying) 0.72f else if (busy) 0.42f else 0.08f, audioEnergy = welcomeAudioLevel)
+                            if (!showToolbarTutorial) EmaParticleOrb(diameter = 108.dp, audioEnergy = welcomeAudioLevel)
                             Text(
                                 appText(when {
                                     speechPlaying -> "در حال صحبت با تو"
@@ -4072,6 +4068,45 @@ fun NaeemApp(
     }
 }
 
+
+@Composable
+private fun EmaParticleOrb(
+    diameter: androidx.compose.ui.unit.Dp,
+    audioEnergy: Float = 0f
+) {
+    var orbWebView by remember { mutableStateOf<android.webkit.WebView?>(null) }
+    DisposableEffect(Unit) {
+        onDispose {
+            orbWebView?.runCatching {
+                stopLoading()
+                loadUrl("about:blank")
+                destroy()
+            }
+            orbWebView = null
+        }
+    }
+    AndroidView(
+        modifier = Modifier.size(diameter),
+        factory = { viewContext ->
+            android.webkit.WebView(viewContext).apply {
+                orbWebView = this
+                setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                isVerticalScrollBarEnabled = false
+                isHorizontalScrollBarEnabled = false
+                settings.javaScriptEnabled = true
+                settings.domStorageEnabled = true
+                settings.allowFileAccess = true
+                settings.mediaPlaybackRequiresUserGesture = true
+                webViewClient = android.webkit.WebViewClient()
+                loadUrl("file:///android_asset/ema_particle_intro.html?mode=orb")
+            }
+        },
+        update = { view ->
+            val energy = audioEnergy.coerceIn(0f, 1f)
+            view.evaluateJavascript("if(window.setEnergy){window.setEnergy($energy);}", null)
+        }
+    )
+}
 
 @Composable
 private fun ThinkingOrb(
