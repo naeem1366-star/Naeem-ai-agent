@@ -4176,7 +4176,7 @@ private fun ThinkingOrb(
             val targetX = center.x + rotatedX * perspective + tiltX.floatValue * base * 0.25f
             val targetY = center.y + rotatedY * perspective + tiltY.floatValue * base * 0.25f
 
-            val startAngle = seed * 1.73f + phase * 0.11f
+            val startAngle = seed * 1.73f + motionPhase * 0.11f
             val startRadius = size.minDimension * (0.68f + (i % 17) * 0.055f)
             val startX = if (fullScreenScatter) {
                 (0.5f + 0.5f * kotlin.math.sin(seed * 1.73f + i * 0.31f)) * size.width
