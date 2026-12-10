@@ -183,7 +183,6 @@ private fun isImageGenerationRequest(text: String): Boolean {
 data class ChatMessage(val text: String, val fromUser: Boolean, val image: androidx.compose.ui.graphics.ImageBitmap? = null, val dnaSaved: Boolean = false, val provider: String? = null)
 
 class MainActivity : FragmentActivity() {
-    private val introCompleted = mutableStateOf(false)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
@@ -199,14 +198,12 @@ class MainActivity : FragmentActivity() {
         val appPrefs = getSharedPreferences("naeem_app_state", Context.MODE_PRIVATE)
         val guestMode = mutableStateOf(appPrefs.getBoolean("guest_mode", false))
         val showAuthScreen = mutableStateOf(false)
-        val postLoginWelcome = mutableStateOf(false)
-        val welcomePending = mutableStateOf(true) // Play the audio-only particle welcome on each fresh app entry.
+        val introVideoPending = mutableStateOf(!appPrefs.getBoolean("ema_intro_video_completed_v1", false))
         val orbWelcomeCompleted = mutableStateOf(appPrefs.getBoolean("ema_orb_welcome_completed_v1", false))
         val savedProfileName = profilePrefs.getString("user_name", "").orEmpty().trim()
         val profileCompleted = mutableStateOf(profilePrefs.getBoolean("profile_completed", false) && savedProfileName.split(Regex("\\s+")).size >= 2)
         val languageChosen = mutableStateOf(appPrefs.getBoolean("language_selected", false))
         val appLanguage = mutableStateOf(appPrefs.getString("app_language", "en") ?: "en")
-        introCompleted.value = false // Show the short EMA introduction on every fresh app launch.
 
         setContent {
             val authScope = rememberCoroutineScope()
@@ -252,14 +249,6 @@ class MainActivity : FragmentActivity() {
                             appPrefs.edit().putString("app_language", language).putBoolean("language_selected", true).apply()
                             languageChosen.value = true
                         }
-                    } else if (!introCompleted.value) {
-                        AppIntegrationIntro(
-                            isEnglish = appLanguage.value == "en",
-                            onEnter = {
-                                introCompleted.value = true
-                                appPrefs.edit().putBoolean("ema_intro_completed_v1", true).apply()
-                            }
-                        )
                     } else if (!authReady.value) {
                         Box(Modifier.fillMaxSize().background(Color.Transparent), contentAlignment = Alignment.Center) {
                             CircularProgressIndicator(color = SupraGlass.Ice)
@@ -268,14 +257,13 @@ class MainActivity : FragmentActivity() {
                         SupabaseAuthScreen(
                             auth,
                             isEnglish = appLanguage.value == "en",
-                            onAuthenticated = { session -> authSession.value = session; welcomePending.value = true; guestMode.value = false; appPrefs.edit().putBoolean("guest_mode", false).apply(); showAuthScreen.value = false },
+                            onAuthenticated = { session -> authSession.value = session; guestMode.value = false; appPrefs.edit().putBoolean("guest_mode", false).apply(); showAuthScreen.value = false },
                             onGuestAccess = {
                                 authScope.launch {
                                     runCatching { auth.signInAnonymously() }
                                         .onSuccess { result ->
                                             authSession.value = result.session
-                                            welcomePending.value = result.session != null
-                                            guestMode.value = true
+                                                                                        guestMode.value = true
                                             appPrefs.edit().putBoolean("guest_mode", true).apply()
                                             showAuthScreen.value = false
                                         }
@@ -294,7 +282,7 @@ class MainActivity : FragmentActivity() {
                         SupabaseAuthScreen(
                             auth,
                             isEnglish = appLanguage.value == "en",
-                            onAuthenticated = { session -> authSession.value = session; postLoginWelcome.value = true; guestMode.value = false; appPrefs.edit().putBoolean("guest_mode", false).apply(); showAuthScreen.value = false },
+                            onAuthenticated = { session -> authSession.value = session; guestMode.value = false; appPrefs.edit().putBoolean("guest_mode", false).apply(); showAuthScreen.value = false },
                             onGuestAccess = {
                                 authScope.launch {
                                     runCatching { auth.signInAnonymously() }
@@ -324,11 +312,13 @@ class MainActivity : FragmentActivity() {
                                 .apply()
                             profileCompleted.value = true
                         })
-                    } else if (postLoginWelcome.value) {
+                    } else if (introVideoPending.value) {
                         PostLoginOrbWelcome {
-                            postLoginWelcome.value = false
-                            orbWelcomeCompleted.value = true
-                            appPrefs.edit().putBoolean("ema_orb_welcome_completed_v1", true).apply()
+                            introVideoPending.value = false
+                            appPrefs.edit()
+                                .putBoolean("ema_intro_video_completed_v1", true)
+                                .putBoolean("top_toolbar_tutorial_v5_done", false)
+                                .apply()
                         }
                     } else {
                         NaeemApp(
@@ -351,12 +341,7 @@ class MainActivity : FragmentActivity() {
                             },
                             loginGiftCredits = loginGiftNotice.value,
                             onLoginGiftNoticeShown = { loginGiftNotice.value = 0 },
-                            onTutorialCompleted = {
-                                if (welcomePending.value) {
-                                    welcomePending.value = false
-                                    postLoginWelcome.value = true
-                                }
-                            },
+                            onTutorialCompleted = {},
                             orbWelcomeCompleted = orbWelcomeCompleted.value,
                             onRequestLogin = { showAuthScreen.value = true },
                             onSignOut = {
@@ -4267,7 +4252,7 @@ private fun PostLoginOrbWelcome(onFinished: () -> Unit) {
                 settings.javaScriptEnabled = true
                 settings.domStorageEnabled = true
                 settings.allowFileAccess = true
-                settings.mediaPlaybackRequiresUserGesture = true
+                settings.mediaPlaybackRequiresUserGesture = false
                 webViewClient = android.webkit.WebViewClient()
                 val hostView = this
                 addJavascriptInterface(object {
