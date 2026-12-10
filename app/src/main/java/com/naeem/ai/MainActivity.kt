@@ -199,7 +199,7 @@ class MainActivity : FragmentActivity() {
         val guestMode = mutableStateOf(appPrefs.getBoolean("guest_mode", false))
         val showAuthScreen = mutableStateOf(false)
         val postLoginWelcome = mutableStateOf(false)
-        val welcomePending = mutableStateOf(!appPrefs.getBoolean("ema_orb_welcome_completed_v1", false))
+        val welcomePending = mutableStateOf(true) // Play the audio-only particle welcome on each fresh app entry.
         val orbWelcomeCompleted = mutableStateOf(appPrefs.getBoolean("ema_orb_welcome_completed_v1", false))
         val savedProfileName = profilePrefs.getString("user_name", "").orEmpty().trim()
         val profileCompleted = mutableStateOf(profilePrefs.getBoolean("profile_completed", false) && savedProfileName.split(Regex("\\s+")).size >= 2)
@@ -379,7 +379,10 @@ class MainActivity : FragmentActivity() {
 @Composable
 private fun AppLanguageSelection(selectedLanguage: String, onLanguageSelected: (String) -> Unit) {
     Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().background(SupraGlass.Night))
+        Image(painter = painterResource(R.drawable.bg_mountain), contentDescription = null,
+            modifier = Modifier.fillMaxSize().graphicsLayer { alpha = 0.58f }.blur(5.dp),
+            contentScale = ContentScale.Crop)
+        Box(Modifier.fillMaxSize().background(Color(0x88050B16)))
         Column(
             Modifier.align(Alignment.Center).fillMaxWidth().padding(horizontal = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -419,7 +422,10 @@ private fun UserProfileSetup(isEnglish: Boolean = false, onSave: (String, String
     var style by remember { mutableStateOf(if (isEnglish) "Friendly & natural" else "صمیمی و طبیعی") }
     val silver = Color(0xFFE0E5EC)
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Box(Modifier.fillMaxSize().background(SupraGlass.Night))
+        Image(painter = painterResource(R.drawable.bg_mountain), contentDescription = null,
+            modifier = Modifier.fillMaxSize().graphicsLayer { alpha = 0.56f }.blur(5.dp),
+            contentScale = ContentScale.Crop)
+        Box(Modifier.fillMaxSize().background(Color(0x77050B16)))
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 24.dp, vertical = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -460,7 +466,10 @@ private fun AppIntegrationIntro(isEnglish: Boolean = false, onEnter: () -> Unit)
     val silver = SupraGlass.Silver
     val muted = SupraGlass.Muted
     Box(Modifier.fillMaxSize().background(Color.Transparent)) {
-        Box(Modifier.fillMaxSize().background(SupraGlass.Night))
+        Image(painter = painterResource(R.drawable.bg_mountain), contentDescription = null,
+            modifier = Modifier.fillMaxSize().graphicsLayer { alpha = 0.48f }.blur(6.dp),
+            contentScale = ContentScale.Crop)
+        Box(Modifier.fillMaxSize().background(Color(0x99050B16)))
         if (page == -1) {
             Column(Modifier.align(Alignment.Center).fillMaxWidth().padding(horizontal = 24.dp).offset(y = (-8).dp),
                 horizontalAlignment = Alignment.CenterHorizontally) {
@@ -483,7 +492,8 @@ private fun AppIntegrationIntro(isEnglish: Boolean = false, onEnter: () -> Unit)
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(11.dp)) {
                     if (page == 0) {
-                        DnaAnimatedVisual(Modifier.size(64.dp))
+                        Image(painter = painterResource(R.drawable.ic_brain_mark), contentDescription = "EMA",
+                            modifier = Modifier.size(64.dp), contentScale = ContentScale.Fit)
                     } else {
                         Image(painter = painterResource(R.drawable.ic_brain_mark), contentDescription = "EMA", modifier = Modifier.size(58.dp))
                     }
@@ -4015,7 +4025,8 @@ private fun ThinkingOrb(
     onClick: (() -> Unit)? = null,
     energy: Float = 0.08f,
     audioEnergy: Float = 0f,
-    converge: Float = 0f
+    converge: Float = 0f,
+    fullScreenScatter: Boolean = false
 ) {
     val context = LocalContext.current
     val phaseTransition = rememberInfiniteTransition(label = "ema-3d-vortex")
@@ -4073,7 +4084,8 @@ private fun ThinkingOrb(
     val mint = SupraGlass.Ice
     val blue = SupraGlass.Blue
     val violet = SupraGlass.Violet
-    val modifier = Modifier.size(diameter).then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
+    val modifier = (if (fullScreenScatter) Modifier.fillMaxSize() else Modifier.size(diameter))
+        .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
     Canvas(modifier) {
         val center = Offset(size.width / 2f, size.height / 2f)
         val audioPulse = audioEnergy.coerceIn(0f, 1f)
@@ -4090,7 +4102,7 @@ private fun ThinkingOrb(
         val yawSin = kotlin.math.sin(yaw)
         val pitchCos = kotlin.math.cos(pitch)
         val pitchSin = kotlin.math.sin(pitch)
-        val externalGather = converge.coerceIn(0f, 1f)
+        val externalGather = if (fullScreenScatter) 0f else converge.coerceIn(0f, 1f)
         for (i in 0 until 1050) {
             val u = (i + 0.5f) / 1050f
             val sphereZ = 1f - 2f * u
@@ -4110,7 +4122,7 @@ private fun ThinkingOrb(
             var y3d = vertical * base * lobe * verticalBias
             var z3d = kotlin.math.sin(angle) * sphereRing * base * lobe * depthBias
             // Fine particle vibration is enabled only by the measured playback amplitude.
-            val audioVibration = base * audioPulse * 0.018f
+            val audioVibration = base * audioPulse * 0.040f
             x3d += kotlin.math.sin(seed * 1.7f + phase * 8.0f) * audioVibration
             y3d += kotlin.math.cos(seed * 1.3f + phase * 7.0f) * audioVibration * 0.7f
             z3d += kotlin.math.sin(seed * 1.1f - phase * 9.0f) * audioVibration
@@ -4128,8 +4140,12 @@ private fun ThinkingOrb(
 
             val startAngle = seed * 1.73f + phase * 0.11f
             val startRadius = size.minDimension * (0.68f + (i % 17) * 0.055f)
-            val startX = center.x + kotlin.math.cos(startAngle) * startRadius
-            val startY = center.y + kotlin.math.sin(startAngle) * startRadius * (0.72f + (i % 5) * 0.08f)
+            val startX = if (fullScreenScatter) {
+                (0.5f + 0.5f * kotlin.math.sin(seed * 1.73f + i * 0.31f)) * size.width
+            } else center.x + kotlin.math.cos(startAngle) * startRadius
+            val startY = if (fullScreenScatter) {
+                (0.5f + 0.5f * kotlin.math.cos(seed * 1.31f + i * 0.17f)) * size.height
+            } else center.y + kotlin.math.sin(startAngle) * startRadius * (0.72f + (i % 5) * 0.08f)
             val stagger = ((i * 37) % 1050) / 1050f * 0.34f
             val localArrival = ((arrival - stagger) / (1f - stagger)).coerceIn(0f, 1f)
             val x = startX + (targetX - startX) * localArrival
@@ -4143,7 +4159,8 @@ private fun ThinkingOrb(
                 else -> mint
             }
             val dot = (0.48f + (i % 5) * 0.17f + power * 0.18f) * (0.72f + depth * 0.58f)
-            val alpha = (0.26f + depth * 0.70f) * sparkle * (1f - externalGather * 0.18f) * localArrival
+            val arrivalVisibility = if (fullScreenScatter) 0.30f + localArrival * 0.70f else localArrival
+            val alpha = (0.26f + depth * 0.70f) * sparkle * (1f - externalGather * 0.18f) * arrivalVisibility
             drawCircle(color.copy(alpha = alpha.coerceIn(0f, 1f)), (dot * (0.72f + depth * 0.45f)).coerceAtLeast(0.55f), Offset(x, y))
         }
     }
@@ -4161,6 +4178,40 @@ private fun PostLoginOrbWelcome(onFinished: () -> Unit) {
     val isEnglish = remember { context.getSharedPreferences("naeem_app_state", Context.MODE_PRIVATE).getString("app_language", "en") == "en" }
     val audioEnergy = remember { mutableFloatStateOf(0f) }
     var visualizer by remember { mutableStateOf<android.media.audiofx.Visualizer?>(null) }
+    var audioCaptureGranted by remember {
+        mutableStateOf(context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED)
+    }
+    fun attachVisualizer() {
+        if (!audioCaptureGranted || !player.isPlaying || visualizer != null) return
+        runCatching {
+            val meter = android.media.audiofx.Visualizer(player.audioSessionId)
+            meter.captureSize = android.media.audiofx.Visualizer.getCaptureSizeRange()[1]
+            meter.setDataCaptureListener(object : android.media.audiofx.Visualizer.OnDataCaptureListener {
+                override fun onWaveFormDataCapture(v: android.media.audiofx.Visualizer?, waveform: ByteArray?, samplingRate: Int) {
+                    val samples = waveform ?: return
+                    if (samples.isEmpty()) return
+                    var sum = 0.0
+                    for (sample in samples) {
+                        val centered = (sample.toInt() and 0xFF) - 128
+                        sum += centered * centered
+                    }
+                    val measured = (kotlin.math.sqrt(sum / samples.size) / 128.0 * 3.4).toFloat().coerceIn(0f, 1f)
+                    Handler(Looper.getMainLooper()).post {
+                        val previous = audioEnergy.floatValue
+                        val smoothing = if (measured > previous) 0.38f else 0.16f
+                        audioEnergy.floatValue = previous + (measured - previous) * smoothing
+                    }
+                }
+                override fun onFftDataCapture(v: android.media.audiofx.Visualizer?, fft: ByteArray?, samplingRate: Int) = Unit
+            }, android.media.audiofx.Visualizer.getMaxCaptureRate() / 2, true, false)
+            meter.enabled = true
+            visualizer = meter
+        }
+    }
+    val audioPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        audioCaptureGranted = granted
+        if (granted) attachVisualizer()
+    }
     val hasFinished = remember { mutableStateOf(false) }
     val finishCallback by rememberUpdatedState(onFinished)
     fun finishWelcomeOnce() {
@@ -4185,30 +4236,7 @@ private fun PostLoginOrbWelcome(onFinished: () -> Unit) {
                 prepared.setVolume(1f, 1f)
                 prepared.start()
                 isPlaying = true
-                runCatching {
-                    val meter = android.media.audiofx.Visualizer(prepared.audioSessionId)
-                    meter.captureSize = android.media.audiofx.Visualizer.getCaptureSizeRange()[1]
-                    meter.setDataCaptureListener(object : android.media.audiofx.Visualizer.OnDataCaptureListener {
-                        override fun onWaveFormDataCapture(v: android.media.audiofx.Visualizer?, waveform: ByteArray?, samplingRate: Int) {
-                            val samples = waveform ?: return
-                            if (samples.isEmpty()) return
-                            var sum = 0.0
-                            for (sample in samples) {
-                                val centered = (sample.toInt() and 0xFF) - 128
-                                sum += centered * centered
-                            }
-                            val measured = (kotlin.math.sqrt(sum / samples.size) / 128.0 * 3.4).toFloat().coerceIn(0f, 1f)
-                            Handler(Looper.getMainLooper()).post {
-                                val previous = audioEnergy.floatValue
-                                val smoothing = if (measured > previous) 0.38f else 0.16f
-                                audioEnergy.floatValue = previous + (measured - previous) * smoothing
-                            }
-                        }
-                        override fun onFftDataCapture(v: android.media.audiofx.Visualizer?, fft: ByteArray?, samplingRate: Int) = Unit
-                    }, android.media.audiofx.Visualizer.getMaxCaptureRate() / 2, true, false)
-                    meter.enabled = true
-                    visualizer = meter
-                }
+                attachVisualizer()
             }
             player.setOnCompletionListener {
                 progress = 1f
@@ -4251,6 +4279,12 @@ private fun PostLoginOrbWelcome(onFinished: () -> Unit) {
     }
 
     LaunchedEffect(Unit) {
+        if (!audioCaptureGranted) {
+            audioPermissionLauncher.launch(android.Manifest.permission.RECORD_AUDIO)
+        }
+    }
+
+    LaunchedEffect(Unit) {
         delay(3000)
         showWelcomeText = true
         delay(42_000)
@@ -4264,37 +4298,44 @@ private fun PostLoginOrbWelcome(onFinished: () -> Unit) {
         }
     }
 
-    val gathering = (progress / 0.20f).coerceIn(0f, 1f)
     Box(
         Modifier.fillMaxSize().background(SupraGlass.Night),
         contentAlignment = Alignment.Center
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            ThinkingOrb(
-                diameter = 286.dp,
-                active = true,
-                energy = audioEnergy.floatValue.coerceAtLeast(0.02f),
-                audioEnergy = audioEnergy.floatValue,
-                converge = gathering
-            )
+        ThinkingOrb(
+            diameter = 286.dp,
+            active = true,
+            energy = audioEnergy.floatValue.coerceAtLeast(0.02f),
+            audioEnergy = audioEnergy.floatValue,
+            converge = 0f,
+            fullScreenScatter = true
+        )
+        Column(
+            Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
+                .fillMaxWidth().padding(horizontal = 24.dp, vertical = 28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
             if (showWelcomeText) {
-                Spacer(Modifier.height(24.dp))
                 Text(
                     if (isEnglish) "Welcome to EMA. Your personal intelligence starts here." else "به ایما خوش اومدی؛ هوشمندی شخصی تو از اینجا شروع می‌شه.",
                     color = Color(0xFFDCEBFA),
                     fontSize = 17.sp,
                     fontWeight = FontWeight.SemiBold,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 28.dp)
+                    modifier = Modifier.padding(horizontal = 4.dp)
                 )
             }
             if (audioLoadError) {
-                Spacer(Modifier.height(18.dp))
+                Spacer(Modifier.height(12.dp))
                 Text("صدای شروع ایما پخش نشد؛ اتصال اینترنت را بررسی کن و دوباره برنامه را باز کن.",
-                    color = SupraGlass.Muted, fontSize = 12.sp, textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 28.dp))
+                    color = SupraGlass.Muted, fontSize = 12.sp, textAlign = TextAlign.Center)
                 TextButton(onClick = { finishWelcomeOnce() }) {
                     Text(if (isEnglish) "Continue" else "ادامه", color = SupraGlass.Ice)
+                }
+            }
+            if (!audioCaptureGranted) {
+                TextButton(onClick = { audioPermissionLauncher.launch(android.Manifest.permission.RECORD_AUDIO) }) {
+                    Text(if (isEnglish) "Allow audio sync" else "فعال‌کردن هماهنگی گوی با صدا", color = SupraGlass.Ice)
                 }
             }
         }
@@ -4362,7 +4403,8 @@ private fun GuidedTourOverlay(step: Int, targetBounds: Rect, isEnglish: Boolean,
                         }
                         LinearProgressIndicator(progress = { (index + 1).toFloat() / guidedTourItems.size }, modifier = Modifier.fillMaxWidth().height(3.dp), color = Color(0xFF9CB9F4), trackColor = Color(0xFF303847))
                         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                            DnaAnimatedVisual(Modifier.size(112.dp))
+                            Image(painter = painterResource(R.drawable.ic_brain_mark), contentDescription = "EMA",
+                                modifier = Modifier.size(112.dp), contentScale = ContentScale.Fit)
                         }
                         Text(targetText, color = SupraGlass.Blue, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                         Text(titleText, color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
