@@ -6,6 +6,7 @@ plugins {
 }
 
 // EMA-72 aligns live playback with voice-communication routing so Android AEC can suppress speaker echo.
+// EMA-94 release: fluid centered orb and paid Gisoo TTS voice selection.
 def chatGatewayUrl = 'https://ifloyzpvgjgmneqgcggu.supabase.co/functions/v1/smooth-service'
 
 android {
