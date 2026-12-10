@@ -4066,7 +4066,8 @@ private fun ThinkingOrb(
     energy: Float = 0.08f,
     audioEnergy: Float = 0f,
     converge: Float = 0f,
-    fullScreenScatter: Boolean = false
+    fullScreenScatter: Boolean = false,
+    startArrival: Boolean = true
 ) {
     val context = LocalContext.current
     val phaseTransition = rememberInfiniteTransition(label = "ema-3d-vortex")
@@ -4080,7 +4081,7 @@ private fun ThinkingOrb(
         label = "ema-vortex-phase"
     )
     val arrival by animateFloatAsState(
-        targetValue = 1f,
+        targetValue = if (startArrival) 1f else 0f,
         animationSpec = tween(3200, easing = FastOutSlowInEasing),
         label = "ema-vortex-arrival"
     )
@@ -4125,11 +4126,12 @@ private fun ThinkingOrb(
     Canvas(modifier) {
         val center = Offset(size.width / 2f, size.height / 2f)
         val audioPulse = audioEnergy.coerceIn(0f, 1f)
+        val motionPhase = if (startArrival) phase else 0f
         val power = maxOf(energy.coerceIn(0f, 1f), audioPulse, motionEnergy.floatValue).coerceIn(0f, 1f)
         // The overall mass stays coherent; only real playback amplitude gently expands it.
         val base = size.minDimension * 0.30f * (1f + audioPulse * 0.12f)
         // Subtle, slow fluid drift. The silhouette must not continuously reshape.
-        val yaw = phase * 0.20f + tiltX.floatValue * 0.42f
+        val yaw = motionPhase * 0.20f + tiltX.floatValue * 0.42f
         val pitch = tiltY.floatValue * 0.32f
         val yawCos = kotlin.math.cos(yaw)
         val yawSin = kotlin.math.sin(yaw)
@@ -4144,7 +4146,7 @@ private fun ThinkingOrb(
             // Fill a softly irregular 3D volume instead of drawing a hollow geometric sphere.
             val radialSample = ((i * 73) % 1050) / 1050f
             val radial = 0.28f + 0.72f * Math.cbrt(radialSample.toDouble()).toFloat()
-            val angle = seed + phase * (0.11f + (i % 9) * 0.006f)
+            val angle = seed + motionPhase * (0.11f + (i % 9) * 0.006f)
             val vertical = sphereZ
             val lobe = 1f +
                 0.105f * kotlin.math.sin(angle * 2.0f + vertical * 1.8f) +
@@ -4159,9 +4161,9 @@ private fun ThinkingOrb(
             var z3d = kotlin.math.sin(angle) * sphereRing * base * lobe * depthBias * radial
             // Fine particle vibration is enabled only by the measured playback amplitude.
             val audioVibration = base * audioPulse * 0.040f
-            x3d += kotlin.math.sin(seed * 1.7f + phase * 8.0f) * audioVibration
-            y3d += kotlin.math.cos(seed * 1.3f + phase * 7.0f) * audioVibration * 0.7f
-            z3d += kotlin.math.sin(seed * 1.1f - phase * 9.0f) * audioVibration
+            x3d += kotlin.math.sin(seed * 1.7f + motionPhase * 8.0f) * audioVibration
+            y3d += kotlin.math.cos(seed * 1.3f + motionPhase * 7.0f) * audioVibration * 0.7f
+            z3d += kotlin.math.sin(seed * 1.1f - motionPhase * 9.0f) * audioVibration
             x3d *= 1f - externalGather * 0.94f
             y3d *= 1f - externalGather * 0.94f
             z3d *= 1f - externalGather * 0.94f
@@ -4344,7 +4346,8 @@ private fun PostLoginOrbWelcome(onFinished: () -> Unit) {
             energy = audioEnergy.floatValue.coerceAtLeast(0.02f),
             audioEnergy = audioEnergy.floatValue,
             converge = 0f,
-            fullScreenScatter = true
+            fullScreenScatter = true,
+            startArrival = isPlaying
         )
         Column(
             Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
