@@ -204,6 +204,7 @@ class MainActivity : FragmentActivity() {
         val profileCompleted = mutableStateOf(profilePrefs.getBoolean("profile_completed", false) && savedProfileName.split(Regex("\\s+")).size >= 2)
         val languageChosen = mutableStateOf(appPrefs.getBoolean("language_selected", false))
         val appLanguage = mutableStateOf(appPrefs.getString("app_language", "en") ?: "en")
+        val introCompleted = mutableStateOf(false)
 
         setContent {
             val authScope = rememberCoroutineScope()
@@ -249,6 +250,11 @@ class MainActivity : FragmentActivity() {
                             appPrefs.edit().putString("app_language", language).putBoolean("language_selected", true).apply()
                             languageChosen.value = true
                         }
+                    } else if (!introCompleted.value) {
+                        AppIntegrationIntro(
+                            isEnglish = appLanguage.value == "en",
+                            onEnter = { introCompleted.value = true }
+                        )
                     } else if (!authReady.value) {
                         Box(Modifier.fillMaxSize().background(Color.Transparent), contentAlignment = Alignment.Center) {
                             CircularProgressIndicator(color = SupraGlass.Ice)
