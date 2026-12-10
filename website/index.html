@@ -399,6 +399,10 @@ h1{font-size:clamp(34px,4.9vw,62px)}
 .hero{grid-template-columns:1fr}.hero-copy{max-width:850px}
 </style>
 
+
+<style>
+.ema-intro-video-wrap{padding:22px 0 8px}.ema-intro-video-inner{width:min(900px,calc(100% - 32px));margin:auto;padding:20px;border:1px solid #ffffff20;border-radius:24px;background:linear-gradient(145deg,#14233cdd,#101629dd);box-shadow:0 24px 70px #0005}.ema-intro-video-heading{text-align:center;margin:0 auto 15px}.ema-intro-video-heading h2{font-size:clamp(21px,3vw,30px);margin:8px 0}.ema-intro-video-heading p{color:#aab7cf;font-size:12px;margin:0}.ema-intro-video{display:block;width:100%;aspect-ratio:16/9;object-fit:contain;background:#030711;border-radius:16px}.ema-shared-orb-wrap{width:100%;min-height:300px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;position:relative}.ema-shared-orb{width:min(420px,78vw);aspect-ratio:1;border:0;padding:0;background:transparent;border-radius:50%;cursor:pointer;display:block;outline:none;box-shadow:none}.ema-shared-orb:focus-visible{outline:2px solid #78eadb;outline-offset:8px}.ema-shared-orb canvas{display:block;width:100%;height:100%;border:0;outline:0}.ema-shared-orb-wrap p{font-size:11px;color:#aab7cf;margin:0}@media(max-width:600px){.ema-intro-video-inner{padding:12px;border-radius:18px}.ema-shared-orb-wrap{min-height:230px}.ema-shared-orb{width:min(300px,78vw)}}
+</style>
 </head>
 <body>
 <canvas id="particles"></canvas>
@@ -406,9 +410,13 @@ h1{font-size:clamp(34px,4.9vw,62px)}
 <div class="wrap">
 <header><nav class="nav"><a href="#how-it-works">قابلیت‌ها</a><button onclick="showAbout()">ایما چیست؟</button></nav></header>
 <main>
+<section class="ema-intro-video-wrap" aria-label="معرفی ایما"><div class="ema-intro-video-inner"><div class="ema-intro-video-heading"><span class="eyebrow">MEET EMA</span><h2>ایما؛ همراه هوشمند زندگی تو</h2><p>ویدیوی معرفی اصلی ایما با تصویر و صدای خود فایل</p></div><video class="ema-intro-video" controls playsinline preload="metadata"><source src="preview60fps.mp4" type="video/mp4">مرورگر شما از پخش ویدئو پشتیبانی نمی‌کند.</video></div></section>
+
 <section class="hero">
 <div class="hero-copy"><div class="web-beta-label">نسخه آزمایشی وب</div><div class="eyebrow"><span class="dot"></span> YOUR LIFE · ONE INTELLIGENCE</div><h1>تو زندگی کن؛<br><span>ایما حواسش هست.</span></h1><p class="lead">ایما فقط یک چت‌بات برای جواب‌دادن نیست؛ یک همراه هوشمند و چندابزاری است. با او حرف می‌زنی، ایده‌ها و اتفاق‌های روزمره‌ات را تعریف می‌کنی و با اجازهٔ تو، اطلاعات مهم در حافظه و بخش‌های مرتبط زندگی‌ات ثبت می‌شوند. هرچه شناخت دقیق‌تر و اطلاعاتت کامل‌تر شود، پیشنهادها و راهنمایی‌های ایما هم می‌توانند مرتبط‌تر و کاربردی‌تر شوند.</p><p class="hero-tagline">همراه هوشمند برای فکر کردن، خلق کردن و انجام دادن.</p><div class="micro">یک حساب کاربری · تجربهٔ وب و اندروید · طراحی‌شده برای همراهی روزمره</div><div class="hero-actions"><a id="android-download" class="btn btn-main" href="https://github.com/naeem1366-star/Naeem-ai-agent/releases/download/ema-android-latest/EMA-Android.apk">دانلود اپلیکیشن اندروید <span id="android-version" style="font-size:11px;opacity:.85;margin-inline-start:6px;white-space:nowrap">v83</span> <span>↓</span></a><a class="btn btn-ghost" href="app.html">ورود به وب‌اپ <span>↗</span></a><button class="btn btn-ghost" type="button" onclick="showIosInstallGuide()">نسخه آزمایشی iOS <span>＋</span></button></div></div>
 
+
+<div class="ema-shared-orb-wrap"><button id="emaParticleOrb" class="ema-shared-orb" type="button" aria-label="فعال‌سازی گوی هوشمند ایما" aria-pressed="false"><canvas id="emaParticleCanvas"></canvas></button><p id="emaOrbHint">برای واکنش گوی به صدایت لمس کن</p></div>
 </section>
 <section class="demo-section" id="how-it-works">
 <div class="demo-intro"><div class="eyebrow">SEE EMA IN ACTION</div><h2>یک گفت‌وگو؛ چند بخش هماهنگ از زندگی تو</h2><p>اتفاق‌ها، هدف‌ها و سؤال‌هایت را به زبان خودت می‌گویی. ایما موضوع را مرتب می‌کند و برای ثبت در بخش مناسب، با امکان بررسی و تأیید تو پیشنهاد می‌دهد.</p></div>
@@ -827,5 +835,6 @@ addEventListener('resize',resize,{passive:true});resize();if('serviceWorker'in n
 #ema-welcome-skip{position:absolute;top:auto;left:50%;bottom:calc(30% + env(safe-area-inset-bottom));transform:translateX(-50%);min-width:172px;min-height:48px;padding:9px 20px;border:1px solid rgba(220,245,255,.42);background:linear-gradient(115deg,rgba(170,225,235,.20),rgba(150,175,235,.16));backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);color:#e7f8ff;border-radius:16px;font:700 15px Vazirmatn,system-ui;box-shadow:0 8px 24px rgba(80,170,200,.12),inset 0 1px 0 rgba(255,255,255,.32);cursor:pointer;z-index:5}
 @media(max-width:600px){.ema-welcome-brand strong{font-size:25px}#ema-welcome-greeting{top:68%}#ema-welcome-skip{bottom:calc(30% + env(safe-area-inset-bottom));min-width:min(58vw,200px);min-height:48px;font-size:15px;padding:9px 20px;border-radius:16px}}
 </style>
+<script src="ema-particle-orb.js"></script>
 <script src="ema-particle-welcome.js"></script>
 </body></html>
