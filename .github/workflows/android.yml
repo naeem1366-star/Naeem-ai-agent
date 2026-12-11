@@ -1,6 +1,9 @@
 name: Android APK
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - "release/ema-107-stable-signing-20261211"
 
 permissions:
   contents: write
