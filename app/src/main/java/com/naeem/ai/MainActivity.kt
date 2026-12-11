@@ -2098,10 +2098,10 @@ fun NaeemApp(
             },
             bottomBar = {
                 Surface(
-                    color = Color(0xCC10243B),
+                    color = Color(0xCC0B2B23),
                     tonalElevation = 0.dp,
                     shape = RoundedCornerShape(25.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = 0.18f)),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF39765F).copy(alpha = 0.38f)),
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 5.dp)
                 ) {
                     Column(
@@ -2512,9 +2512,9 @@ fun NaeemApp(
                         ) {
                             Surface(
                                 modifier = Modifier.fillMaxWidth().padding(bottom = 7.dp),
-                                color = Color(0xF0182B43),
+                                color = Color(0xF00A3026),
                                 shape = RoundedCornerShape(22.dp),
-                                border = androidx.compose.foundation.BorderStroke(1.dp, SupraGlass.Ice.copy(alpha = 0.22f))
+                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF39765F).copy(alpha = 0.42f))
                             ) {
                                 Column(
                                     Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
@@ -2573,9 +2573,10 @@ fun NaeemApp(
                                 containerColor = Panel
                             )
                         }
+                        val GreenAccent = Color(0xFF4F9B78)
                         CompositionLocalProvider(LocalMinimumInteractiveComponentEnforcement provides false) {
                             Surface(
-                                color = Color(0xE8172B43),
+                                color = Color(0xE80A3026),
                                 tonalElevation = 0.dp,
                                 shape = RoundedCornerShape(30.dp),
                                 border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = 0.28f)),
@@ -2586,40 +2587,44 @@ fun NaeemApp(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(5.dp)
                                 ) {
-                                    IconButton(
-                                        onClick = { showComposerMenu = !showComposerMenu },
-                                        enabled = !busy,
-                                        modifier = Modifier.size(38.dp).onGloballyPositioned { toolbarAttachBounds = it.boundsInWindow() }
-                                    ) {
-                                        Icon(if (showComposerMenu) Icons.Default.Close else Icons.Default.Add, contentDescription = if (isEnglish) "Tools and attachments" else "ابزارها و پیوست‌ها", tint = Gold, modifier = Modifier.size(24.dp))
-                                    }
-                                    IconButton(
-                                        onClick = {
-                                            if (!busy) {
-                                                if (listening) stopVoiceCapture?.invoke()
-                                                else { conversationMode = true; startVoiceCapture?.invoke() }
-                                            }
-                                        },
-                                        enabled = !busy || conversationMode,
-                                        modifier = Modifier.size(36.dp).background(if (conversationMode || listening) Gold else Color.Transparent, CircleShape).onGloballyPositioned { micTargetBounds = it.boundsInWindow(); toolbarMicBounds = it.boundsInWindow() }
-                                    ) {
-                                        Icon(if (listening) Icons.Default.Stop else Icons.Default.Mic, contentDescription = if (listening) "توقف ضبط" else "پیام صوتی", tint = if (listening) Color.White else SupraGlass.Ice)
-                                    }
                                     OutlinedTextField(
                                         value = prompt,
                                         onValueChange = { prompt = it },
-                                        modifier = Modifier.weight(1f).heightIn(min = 42.dp).onGloballyPositioned { inputTargetBounds = it.boundsInWindow(); toolbarInputBounds = it.boundsInWindow() },
+                                        modifier = Modifier.weight(1f).heightIn(min = 46.dp).onGloballyPositioned { inputTargetBounds = it.boundsInWindow(); toolbarInputBounds = it.boundsInWindow() },
                                         placeholder = { Text(appText(if (imageMode) "توضیح تصویری که می‌خواهی بسازم…" else if (conversationMode) "در حال ضبط پیام صوتی…" else "پیامت رو بنویس…", isEnglish), color = Muted, maxLines = 1) },
                                         minLines = 1,
                                         maxLines = 3,
-                                        shape = RoundedCornerShape(24.dp),
+                                        shape = RoundedCornerShape(28.dp),
+                                        leadingIcon = {
+                                            IconButton(
+                                                onClick = { showComposerMenu = !showComposerMenu },
+                                                enabled = !busy,
+                                                modifier = Modifier.size(34.dp).onGloballyPositioned { toolbarAttachBounds = it.boundsInWindow() }
+                                            ) {
+                                                Icon(if (showComposerMenu) Icons.Default.Close else Icons.Default.Add, contentDescription = if (isEnglish) "Tools and attachments" else "ابزارها و پیوست‌ها", tint = GreenAccent, modifier = Modifier.size(22.dp))
+                                            }
+                                        },
+                                        trailingIcon = {
+                                            IconButton(
+                                                onClick = {
+                                                    if (!busy) {
+                                                        if (listening) stopVoiceCapture?.invoke()
+                                                        else { conversationMode = true; startVoiceCapture?.invoke() }
+                                                    }
+                                                },
+                                                enabled = !busy || conversationMode,
+                                                modifier = Modifier.size(34.dp).background(if (conversationMode || listening) GreenAccent else Color.Transparent, CircleShape).onGloballyPositioned { micTargetBounds = it.boundsInWindow(); toolbarMicBounds = it.boundsInWindow() }
+                                            ) {
+                                                Icon(if (listening) Icons.Default.Stop else Icons.Default.Mic, contentDescription = if (listening) "توقف ضبط" else "پیام صوتی", tint = if (listening) Color.White else GreenAccent)
+                                            }
+                                        },
                                         colors = OutlinedTextFieldDefaults.colors(
                                             focusedBorderColor = Color.Transparent,
                                             unfocusedBorderColor = Color.Transparent,
                                             disabledBorderColor = Color.Transparent,
                                             focusedContainerColor = Color.Transparent,
                                             unfocusedContainerColor = Color.Transparent,
-                                            cursorColor = SupraGlass.Ice
+                                            cursorColor = GreenAccent
                                         )
                                     )
                                     IconButton(
@@ -2641,13 +2646,13 @@ fun NaeemApp(
                 Modifier.fillMaxSize()
                     .background(
                     Brush.verticalGradient(
-                        listOf(Color(0xFF080D1B), Color(0xFF0B1021), Color(0xFF111A31), Color(0xFF080D1B))
+                        listOf(Color(0xFF061A15), Color(0xFF09231B), Color(0xFF0D3024), Color(0xFF061A15))
                     )
                 )
                     .drawBehind {
                         drawCircle(
                             Brush.radialGradient(
-                                listOf(Color(0x334B8DCE), Color(0x183B68A8), Color.Transparent),
+                                listOf(Color(0x333C9A70), Color(0x18306E54), Color.Transparent),
                                 center = Offset(size.width * 0.5f, size.height * (0.92f - chatFlowPosition * 0.50f)),
                                 radius = size.height * 0.92f
                             ),
