@@ -801,7 +801,6 @@ fun NaeemApp(store: SecureConfigStore) {
 
 
 @Composable
-@Composable
 private fun ThinkingOrb() {
     AndroidView(
         modifier = Modifier.size(132.dp),
