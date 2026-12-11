@@ -2046,7 +2046,7 @@ fun NaeemApp(
                             }
                             Surface(
                                 onClick = { showWallet = true },
-                                color = Color(0x332D4058),
+                                color = Color(0x33314A38),
                                 shape = RoundedCornerShape(18.dp),
                                 border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = 0.30f)),
                                 modifier = Modifier.onGloballyPositioned { toolbarWalletBounds = it.boundsInWindow() }
@@ -2098,10 +2098,10 @@ fun NaeemApp(
             },
             bottomBar = {
                 Surface(
-                    color = Color(0xCC10243B),
+                    color = Color(0xCC102A22),
                     tonalElevation = 0.dp,
                     shape = RoundedCornerShape(25.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = 0.18f)),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF4F8B69).copy(alpha = 0.38f)),
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 5.dp)
                 ) {
                     Column(
@@ -2158,6 +2158,67 @@ fun NaeemApp(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
+                            Surface(
+                                onClick = {
+                                    showEmaChatModelPicker = true
+                                    if (!emaChatModelsLoaded && !emaChatModelsLoading) {
+                                        emaChatModelsLoading = true
+                                        emaChatModelsError = ""
+                                        scope.launch {
+                                            runCatching { GisooCatalogClient(BuildConfig.CHAT_GATEWAY_URL, chatAccessToken).models("chat") }
+                                                .onSuccess { emaChatModels = it; emaChatModelsLoaded = true }
+                                                .onFailure { emaChatModelsError = it.message ?: "دریافت مدل‌های چت ناموفق بود." }
+                                            emaChatModelsLoading = false
+                                        }
+                                    }
+                                },
+                                enabled = !busy,
+                                color = SupraGlass.Navy,
+                                shape = RoundedCornerShape(13.dp),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x558DE6C3)),
+                                modifier = Modifier.onGloballyPositioned { toolbarModelBounds = it.boundsInWindow() }
+                            ) {
+                                Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Default.Psychology, null, tint = SupraGlass.Ice, modifier = Modifier.size(17.dp))
+                                    Spacer(Modifier.width(7.dp))
+                                    Text(
+                                        if (selectedChatProvider == "auto") "پلن: رایگان ایما" else "پلن: مدل انتخابی",
+                                        color = Color.White, style = MaterialTheme.typography.labelLarge, maxLines = 1
+                                    )
+                                    Spacer(Modifier.width(5.dp))
+                                    Icon(Icons.Default.ExpandLess, null, tint = SupraGlass.Ice, modifier = Modifier.size(16.dp))
+                                }
+                            }
+                            Spacer(Modifier.weight(1f))
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                IconButton(
+                                    onClick = { showHub = true },
+                                    enabled = !busy,
+                                    modifier = Modifier.size(38.dp).onGloballyPositioned { toolbarAppsBounds = it.boundsInWindow() }
+                                ) {
+                                    Icon(Icons.Default.Apps, contentDescription = if (isEnglish) "My spaces and tools" else "فضاهای من و مرکز فرماندهی امکانات", tint = SupraGlass.Ice)
+                                }
+                                IconButton(
+                                    onClick = { requestDnaAccess() },
+                                    modifier = Modifier.size(38.dp).onGloballyPositioned { dnaTargetBounds = it.boundsInWindow() }
+                                ) {
+                                    Icon(Icons.Default.Fingerprint, contentDescription = if (isEnglish) "My Digital DNA" else "شناخت دیجیتال من", tint = SupraGlass.Ice)
+                                }
+                                IconButton(
+                                    onClick = { showLiveConversation = true },
+                                    modifier = Modifier.size(38.dp).onGloballyPositioned { toolbarLiveBounds = it.boundsInWindow() }
+                                ) {
+                                    Icon(Icons.Default.GraphicEq, contentDescription = if (isEnglish) "EMA Live" else "ایما لایو؛ گفتگوی زنده با ایما", tint = SupraGlass.Ice)
+                                }
+                                IconButton(
+                                    onClick = { showGisooStudio = true },
+                                    enabled = !busy,
+                                    modifier = Modifier.size(38.dp).onGloballyPositioned { toolbarPlusBounds = it.boundsInWindow() }
+                                ) {
+                                    Icon(Icons.Default.AutoAwesome, contentDescription = "EMA Plus", tint = SupraGlass.Ice)
+                                }
+                            }
+                        }
                         if (showEmaChatModelPicker) {
                             val filteredChatModels = emaChatModels.filter {
                                 val q = emaChatModelSearch.trim()
@@ -2575,10 +2636,10 @@ fun NaeemApp(
                         }
                         CompositionLocalProvider(LocalMinimumInteractiveComponentEnforcement provides false) {
                             Surface(
-                                color = Color(0xE8172B43),
+                                color = Color(0xE8173025),
                                 tonalElevation = 0.dp,
                                 shape = RoundedCornerShape(30.dp),
-                                border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = 0.28f)),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF4F8B69).copy(alpha = 0.48f)),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Row(
