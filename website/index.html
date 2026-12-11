@@ -886,10 +886,10 @@ addEventListener('resize',resize,{passive:true});resize();if('serviceWorker'in n
 #ema-welcome-splash.is-leaving{opacity:0;visibility:hidden;pointer-events:none}
 #ema-intro-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#070b18}
 .hero{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:0;min-height:calc(100svh - 82px);padding:clamp(10px,2.5vh,28px) 16px 42px}
-.hero-visual{order:0;position:relative;z-index:2;width:min(100%,760px);min-height:clamp(250px,39vh,410px);margin:0 auto;display:grid;place-items:center}
+.hero-visual{order:0!important;position:relative;z-index:2;width:min(100%,760px);min-height:clamp(250px,39vh,410px);margin:0 auto;display:grid;place-items:center}
 .ema-landing-orb{width:clamp(240px,31vw,370px);max-width:72vw;z-index:2}
 .hero-halo{width:min(440px,85%);background:radial-gradient(circle,#526fe033 0%,#8c6ee72a 38%,transparent 70%);filter:blur(20px)}
-.hero-copy{order:1;flex:0 0 auto;margin:0 auto;width:min(900px,100%);max-width:900px}
+.hero-copy{order:1!important;flex:0 0 auto;margin:0 auto;width:min(900px,100%);max-width:900px}
 .hero:before{background:radial-gradient(ellipse at 50% 18%,rgba(78,119,220,.12),transparent 34%),radial-gradient(ellipse at 50% 55%,rgba(141,104,222,.10),transparent 54%)}
 @media(max-width:850px){
  .hero{min-height:calc(100svh - 58px);padding:8px 12px 34px}
@@ -928,24 +928,34 @@ addEventListener('resize',resize,{passive:true});resize();if('serviceWorker'in n
   const splash=document.getElementById('ema-welcome-splash');
   const video=document.getElementById('ema-intro-video');
   if(!splash||!video)return;
-  const key='ema_welcome_intro_played_v4';
+  const key='ema_welcome_intro_played_v5';
   try{if(sessionStorage.getItem(key)==='1'){splash.remove();return}}catch(e){}
-  let closed=false;
+  let closed=false,started=false,startTimer,hardTimer;
   const close=()=>{
     if(closed)return;
     closed=true;
+    clearTimeout(startTimer);
+    clearTimeout(hardTimer);
     try{sessionStorage.setItem(key,'1')}catch(e){}
     video.pause();
     splash.classList.add('is-leaving');
-    setTimeout(()=>splash.remove(),850);
+    setTimeout(()=>splash.remove(),500);
   };
   video.muted=true;
   video.defaultMuted=true;
   video.playsInline=true;
+  video.addEventListener('playing',()=>{
+    started=true;
+    clearTimeout(startTimer);
+  },{once:true});
   video.addEventListener('ended',close,{once:true});
   video.addEventListener('error',close,{once:true});
-  const playback=video.play();
-  if(playback&&typeof playback.catch==='function')playback.catch(close);
+  startTimer=setTimeout(()=>{if(!started)close()},2800);
+  hardTimer=setTimeout(close,22000);
+  try{
+    const playback=video.play();
+    if(playback&&typeof playback.catch==='function')playback.catch(close);
+  }catch(e){close()}
 })();
 </script>
 <script src="ema-particle-orb.js"></script>
