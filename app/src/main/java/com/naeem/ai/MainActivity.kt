@@ -2034,35 +2034,37 @@ fun NaeemApp(
                 TopAppBar(
                     title = {},
                     navigationIcon = {
-                        IconButton(onClick = { scope.launch { drawerState.open() } },
-                            modifier = Modifier.onGloballyPositioned { menuTargetBounds = it.boundsInWindow() }) {
-                            Icon(Icons.Default.Menu, contentDescription = "باز کردن نوار ابزار", tint = Gold)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            IconButton(onClick = { scope.launch { drawerState.open() } },
+                                modifier = Modifier.onGloballyPositioned { menuTargetBounds = it.boundsInWindow() }) {
+                                Icon(Icons.Default.Menu, contentDescription = "باز کردن نوار ابزار", tint = Gold)
+                            }
+                            Surface(
+                                onClick = { showWallet = true },
+                                color = Color(0x332D4058),
+                                shape = RoundedCornerShape(18.dp),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = 0.30f)),
+                                modifier = Modifier.onGloballyPositioned { toolbarWalletBounds = it.boundsInWindow() }
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    Icon(Icons.Default.AccountBalanceWallet, contentDescription = if (isEnglish) "EMA Wallet" else "کیف پول ایما", tint = Gold, modifier = Modifier.size(17.dp))
+                                    Text(
+                                        (if (creditBalanceLoaded) NumberFormat.getNumberInstance(Locale.US).format(creditBalance) else "—") +
+                                            if (isEnglish) " credits" else " کردیت",
+                                        color = Gold,
+                                        fontWeight = FontWeight.Bold,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
                         }
                     },
                     actions = {
-                                        Surface(
-                            onClick = { showWallet = true },
-                            color = Color(0x332D4058),
-                            shape = RoundedCornerShape(18.dp),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = 0.30f)),
-                            modifier = Modifier.onGloballyPositioned { toolbarWalletBounds = it.boundsInWindow() }
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Icon(Icons.Default.AccountBalanceWallet, contentDescription = if (isEnglish) "EMA Wallet" else "کیف پول ایما", tint = Gold, modifier = Modifier.size(18.dp))
-                                Text(
-                                    (if (creditBalanceLoaded) NumberFormat.getNumberInstance(Locale.US).format(creditBalance) else "—") +
-                                        if (isEnglish) " credits" else " کردیت",
-                                    color = Gold,
-                                    fontWeight = FontWeight.Bold,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    maxLines = 1
-                                )
-                            }
-                        }
                         IconButton(onClick = { showSettings = true }) {
                             Icon(Icons.Default.Settings, contentDescription = if (isEnglish) "Settings" else "تنظیمات", tint = Gold)
                         }
@@ -2699,15 +2701,27 @@ fun NaeemApp(
                     .padding(horizontal = 16.dp)
             ) {
                 if (messages.isEmpty()) {
-                    Text(
-                        if (isEnglish) "Hi $firstName, how are you? Want to talk about anything on your mind?"
-                        else "سلام $firstName، خوبی؟ دوست داری با هم درباره هر چیزی که توی ذهنته صحبت کنیم؟",
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp),
-                        color = SupraGlass.Silver,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Medium,
-                        textAlign = TextAlign.Center
-                    )
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Text(
+                            if (isEnglish) "Hi $firstName, how are you?" else "سلام $firstName، خوبی؟",
+                            color = SupraGlass.Silver,
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontSize = 25.sp,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center
+                        )
+                        Text(
+                            if (isEnglish) "Want to talk about anything on your mind?" else "دوست داری درباره هر چیزی که توی ذهنته با هم صحبت کنیم؟",
+                            color = SupraGlass.Muted,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontSize = 12.sp,
+                            textAlign = TextAlign.Center
+                        )
+                    }
                 }
                 if (error.isNotBlank()) {
                     Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF3A2425)), modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
