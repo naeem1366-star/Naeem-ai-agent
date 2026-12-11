@@ -45,6 +45,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -749,6 +750,7 @@ fun NaeemApp(
     var appLanguage by remember { mutableStateOf(context.getSharedPreferences("naeem_app_state", Context.MODE_PRIVATE).getString("app_language", "en") ?: "en") }
     val isEnglish = appLanguage == "en"
     val userName = remember { profilePrefs.getString("user_name", "").orEmpty() }
+    val firstName = remember(userName) { userName.trim().split(Regex("\\s+")).firstOrNull().orEmpty().ifBlank { "نعیم" } }
     val userInterests = remember { profilePrefs.getString("user_interests", "").orEmpty() }
     val userAbout = remember { profilePrefs.getString("user_about", "").orEmpty() }
     val responseStyle = remember { profilePrefs.getString("response_style", "صمیمی و طبیعی").orEmpty() }
@@ -2030,24 +2032,7 @@ fun NaeemApp(
             containerColor = Color.Transparent,
             topBar = {
                 TopAppBar(
-                    title = {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(7.dp)
-                        ) {
-                            Image(
-                                painter = painterResource(id = R.drawable.ic_brain_mark),
-                                contentDescription = "لوگوی ایما",
-                                modifier = Modifier.size(46.dp)
-                            )
-                            Text(
-                                text = if (isEnglish) "v" + BuildConfig.VERSION_NAME else "نسخه " + BuildConfig.VERSION_NAME,
-                                color = SupraGlass.Muted,
-                                style = MaterialTheme.typography.labelSmall,
-                                maxLines = 1
-                            )
-                        }
-                    },
+                    title = {},
                     navigationIcon = {
                         IconButton(onClick = { scope.launch { drawerState.open() } },
                             modifier = Modifier.onGloballyPositioned { menuTargetBounds = it.boundsInWindow() }) {
@@ -2713,74 +2698,16 @@ fun NaeemApp(
                     .padding(padding)
                     .padding(horizontal = 16.dp)
             ) {
-                Column(
-                        Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        var homeOrbWebView by remember { mutableStateOf<android.webkit.WebView?>(null) }
-                        val homeOrbEnergy = when {
-                            listening -> 0.88f
-                            speechPlaying -> maxOf(0.62f, welcomeAudioLevel)
-                            busy -> 0.32f
-                            else -> welcomeAudioLevel
-                        }
-                        AndroidView(
-                            modifier = Modifier.size(if (messages.isEmpty()) 240.dp else 116.dp),
-                            factory = { viewContext ->
-                                android.webkit.WebView(viewContext).apply {
-                                    setBackgroundColor(android.graphics.Color.TRANSPARENT)
-                                    isVerticalScrollBarEnabled = false
-                                    isHorizontalScrollBarEnabled = false
-                                    settings.javaScriptEnabled = true
-                                    settings.allowFileAccess = true
-                                    webViewClient = object : android.webkit.WebViewClient() {
-                                        override fun onPageFinished(view: android.webkit.WebView, url: String) {
-                                            view.evaluateJavascript("window.emaSetEnergy && window.emaSetEnergy($homeOrbEnergy);", null)
-                                        }
-                                    }
-                                    homeOrbWebView = this
-                                    loadUrl("file:///android_asset/ema_particle_orb.html")
-                                }
-                            },
-                            update = { view ->
-                                homeOrbWebView = view
-                                view.evaluateJavascript("window.emaSetEnergy && window.emaSetEnergy($homeOrbEnergy);", null)
-                            }
-                        )
-                        LaunchedEffect(homeOrbEnergy) {
-                            homeOrbWebView?.evaluateJavascript("window.emaSetEnergy && window.emaSetEnergy($homeOrbEnergy);", null)
-                        }
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            appText("سلام ", isEnglish) + userName.ifBlank { appText("دوست من", isEnglish) },
-                            color = SupraGlass.Silver,
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Spacer(Modifier.height(7.dp))
-                        Text(
-                            appText("امروز دوست داری درباره چی صحبت کنیم؟", isEnglish),
-                            color = Color(0xFFAFBED2),
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                        Spacer(Modifier.height(12.dp))
-                        val captionWords = speechCaption.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
-                        val visibleCaption = captionWords.take(speechCaptionVisibleWords).joinToString(" ")
-                        Text(
-                            when {
-                                visibleCaption.isNotBlank() -> visibleCaption
-                                speechPlaying -> ""
-                                listening -> "در حال شنیدن صدای تو…"
-                                busy -> "دارم فکر می‌کنم…"
-                                else -> if (isEnglish) "Welcome to EMA! Tell me about your interests so I can get to know you better." else "به ایما خوش اومدی. همین الان در مورد علایقت به من بگو تا بهتر بشناسمت."
-                            },
-                            color = Color(0xFFDCEBFA),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Medium,
-                            textAlign = TextAlign.Center,
-                            minLines = 2
-                        )
+                if (messages.isEmpty()) {
+                    Text(
+                        if (isEnglish) "Hi $firstName, how are you? Want to talk about anything on your mind?"
+                        else "سلام $firstName، خوبی؟ دوست داری با هم درباره هر چیزی که توی ذهنته صحبت کنیم؟",
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp),
+                        color = SupraGlass.Silver,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Medium,
+                        textAlign = TextAlign.Center
+                    )
                 }
                 if (error.isNotBlank()) {
                     Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF3A2425)), modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
@@ -2802,13 +2729,12 @@ fun NaeemApp(
                         }
                     }
                 }
-                if ((conversationMode || listening || speechPlaying || busy) && messages.isNotEmpty()) {
+                if (conversationMode || listening || speechPlaying || busy) {
                     Column(
-                        Modifier.fillMaxWidth().padding(top = 10.dp).padding(horizontal = 18.dp, vertical = 12.dp),
+                        Modifier.fillMaxWidth().padding(vertical = 4.dp, horizontal = 4.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        ThinkingOrb(diameter = 108.dp, active = true, energy = if (listening) 0.9f else if (speechPlaying) 0.72f else if (busy) 0.42f else 0.08f, audioEnergy = welcomeAudioLevel)
                         Text(
                             appText(when {
                                 speechPlaying -> "در حال صحبت با تو"
@@ -2818,12 +2744,13 @@ fun NaeemApp(
                                 busy -> "دارم فکر می‌کنم…"
                                 else -> "حالت مکالمه فعال است"
                             }, isEnglish),
-                            color = Gold, fontWeight = FontWeight.SemiBold
+                            color = Gold,
+                            fontWeight = FontWeight.SemiBold,
+                            style = MaterialTheme.typography.labelMedium
                         )
-                        Text(appText("گوی هوشمند ایما", isEnglish), color = Muted, style = MaterialTheme.typography.labelSmall)
                         if (busy) {
                             LinearProgressIndicator(
-                                Modifier.fillMaxWidth().padding(top = 5.dp),
+                                Modifier.fillMaxWidth().padding(top = 2.dp),
                                 color = Gold, trackColor = Panel
                             )
                         }
@@ -2877,7 +2804,9 @@ fun NaeemApp(
                                 Column(Modifier.padding(14.dp)) {
                                     Text(if (msg.fromUser) "شما" else "ایما", color = Gold, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                                     Spacer(Modifier.height(5.dp))
-                                    Text(msg.text, color = SupraGlass.Silver, style = MaterialTheme.typography.bodyLarge)
+                                    SelectionContainer {
+                                        Text(msg.text, color = SupraGlass.Silver, style = MaterialTheme.typography.bodyLarge)
+                                    }
                                     if (msg.fromUser && msg.dnaSaved) {
                                         var showDnaBadge by remember(msg.text) { mutableStateOf(true) }
                                         val dnaBadgeAlpha by animateFloatAsState(
@@ -2903,9 +2832,24 @@ fun NaeemApp(
                                         Spacer(Modifier.height(8.dp))
                                         Image(bitmap = image, contentDescription = "تصویر گفتگو", modifier = Modifier.fillMaxWidth().heightIn(max = 280.dp), contentScale = ContentScale.Fit)
                                     }
-                                    if (!msg.fromUser && msg.image == null) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            TextButton(onClick = { playAnswer(msg.text) }) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
+                                        TextButton(
+                                            onClick = {
+                                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("EMA", msg.text))
+                                                Toast.makeText(context, "متن پیام کپی شد.", Toast.LENGTH_SHORT).show()
+                                            },
+                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                                        ) {
+                                            Icon(Icons.Default.ContentCopy, contentDescription = null, tint = Gold, modifier = Modifier.size(16.dp))
+                                            Spacer(Modifier.width(4.dp))
+                                            Text("کپی متن", color = Gold, style = MaterialTheme.typography.labelMedium)
+                                        }
+                                        if (!msg.fromUser && msg.image == null) {
+                                            TextButton(onClick = { playAnswer(msg.text) }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) {
                                                 Icon(Icons.Default.VolumeUp, contentDescription = null, tint = Gold)
                                                 Spacer(Modifier.width(5.dp))
                                                 Text(appText("پخش کامل", isEnglish), color = Gold)
