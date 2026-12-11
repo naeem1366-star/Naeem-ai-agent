@@ -57,7 +57,7 @@ internal fun RecordingWaveform(
                 val height = (size.height * (0.12f + level * wave * 0.88f)).coerceIn(3.dp.toPx(), size.height)
                 val x = i * (barWidth + gap)
                 drawLine(
-                    color = Color(0xFF75E6C1),
+                    color = SupraGlass.Ice,
                     start = androidx.compose.ui.geometry.Offset(x + barWidth / 2f, (size.height - height) / 2f),
                     end = androidx.compose.ui.geometry.Offset(x + barWidth / 2f, (size.height + height) / 2f),
                     strokeWidth = barWidth,
@@ -67,7 +67,7 @@ internal fun RecordingWaveform(
         }
         Text(
             text = if (isEnglish) "Listening" else "در حال شنیدن صدای تو",
-            color = Color(0xFFFFC56E),
+            color = SupraGlass.Muted,
             fontSize = 11.sp,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1
