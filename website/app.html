@@ -202,7 +202,7 @@ body.tools-collapsed .side{width:0;padding-left:0;padding-right:0;border:0;overf
  .compose{position:sticky;bottom:8px}
 }
 @media(prefers-reduced-motion:reduce){.side,.drawer-scrim{transition:none}}
-</style><link rel="stylesheet" href="ema-modules.css"><link rel="stylesheet" href="ema-account.css"><link rel="stylesheet" href="ema-social.css"></head>
+</style><style id="ema-chat-entry-fix">body.authenticated #authBtn{display:none!important}#view-chat.active{display:block!important;visibility:visible!important;opacity:1!important}#view-chat.active .chatbox,#view-chat.active .messages,#view-chat.active .compose{visibility:visible!important;opacity:1!important}#view-chat.active .compose{display:flex!important}</style><link rel="stylesheet" href="ema-modules.css"><link rel="stylesheet" href="ema-account.css"><link rel="stylesheet" href="ema-social.css"></head>
 <body>
 <section class="auth-gate" id="authGate" aria-label="ورود به ایما">
  <div class="auth-gate-inner">
@@ -306,7 +306,9 @@ function showChatAfterLogin(){
   if(modal)modal.classList.remove("show");
   document.querySelectorAll(".view").forEach(x=>x.classList.remove("active"));
   const chat=$("view-chat");
-  if(chat)chat.classList.add("active");
+  if(chat){chat.classList.add("active");chat.setAttribute("aria-hidden","false");}
+  const composer=chat?.querySelector(".compose");
+  if(composer){composer.style.visibility="visible";composer.style.opacity="1";}
   document.querySelectorAll(".nav button").forEach(x=>x.classList.toggle("active",x.dataset.view==="chat"));
   if($("pageTitle"))$("pageTitle").textContent=titles.chat[0];
   if($("pageSub"))$("pageSub").textContent=titles.chat[1];
