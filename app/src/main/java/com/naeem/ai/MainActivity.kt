@@ -2206,7 +2206,7 @@ fun NaeemApp(
                                                             providerTestStatus = "پلن رایگان ایما فعال شد؛ استفاده از سهمیه رایگان سرویس‌های در دسترس."
                                                         },
                                                         color = SupraGlass.Navy, shape = RoundedCornerShape(10.dp),
-                                                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x668DE6C3))
+                                                        border = androidx.compose.foundation.BorderStroke(1.dp, SupraGlass.Edge)
                                                     ) {
                                                         Row(Modifier.fillMaxWidth().padding(11.dp), verticalAlignment = Alignment.CenterVertically) {
                                                             Icon(Icons.Default.AutoAwesome, null, tint = SupraGlass.Ice)
@@ -2792,7 +2792,7 @@ fun NaeemApp(
                                         if (dnaBadgeAlpha > 0.01f) {
                                             Text(
                                                 "در دی‌اِن‌اِی تو ثبت شد",
-                                                color = Color(0xFF9BE0C1),
+                                                color = SupraGlass.Ice,
                                                 style = MaterialTheme.typography.labelSmall,
                                                 modifier = Modifier.fillMaxWidth().padding(top = 5.dp).graphicsLayer { alpha = dnaBadgeAlpha },
                                                 textAlign = TextAlign.End
@@ -3067,7 +3067,7 @@ fun NaeemApp(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 22.dp),
                         color = SupraGlass.Navy,
                         shape = RoundedCornerShape(24.dp),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x668DE6C3)),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, SupraGlass.Edge),
                         shadowElevation = 18.dp
                     ) {
                         Column(
