@@ -2635,8 +2635,6 @@ fun NaeemApp(
                     }
                 }
             }
-            }
-        }
         ) { padding ->
             Column(
                 Modifier.fillMaxSize()
