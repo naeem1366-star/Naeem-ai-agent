@@ -2038,6 +2038,7 @@ fun NaeemApp(
                             IconButton(onClick = { scope.launch { drawerState.open() } },
                                 modifier = Modifier.onGloballyPositioned { menuTargetBounds = it.boundsInWindow() }) {
                                 Icon(Icons.Default.Menu, contentDescription = "باز کردن نوار ابزار", tint = Gold)
+                            }
                             Surface(
                                 onClick = { showWallet = true },
                                 color = Color(0x332D4058),
