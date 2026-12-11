@@ -326,7 +326,7 @@ class MainActivity : FragmentActivity() {
                                 .apply()
                             profileCompleted.value = true
                         })
- else {
+                    } else {
                         NaeemApp(
                             store,
                             onExternalActivityStarted = {},
@@ -2732,7 +2732,7 @@ fun NaeemApp(
                             style = MaterialTheme.typography.bodyMedium
                         )
                         Spacer(Modifier.height(34.dp))
-                        if (!showToolbarTutorial) ThinkingOrb(
+                        ThinkingOrb(
                             diameter = 220.dp,
                             active = true,
                             energy = when {
@@ -2788,7 +2788,7 @@ fun NaeemApp(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
-                        if (!showToolbarTutorial) ThinkingOrb(diameter = 108.dp, active = true, energy = if (listening) 0.9f else if (speechPlaying) 0.72f else if (busy) 0.42f else 0.08f, audioEnergy = welcomeAudioLevel)
+                        ThinkingOrb(diameter = 108.dp, active = true, energy = if (listening) 0.9f else if (speechPlaying) 0.72f else if (busy) 0.42f else 0.08f, audioEnergy = welcomeAudioLevel)
                         Text(
                             appText(when {
                                 speechPlaying -> "در حال صحبت با تو"
@@ -4181,10 +4181,15 @@ private fun PostLoginOrbWelcome(onFinished: () -> Unit) {
         factory = { viewContext ->
             androidx.media3.ui.PlayerView(viewContext).apply {
                 useController = false
-                resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                // Keep the player full-screen and black; scale only the video surface.
+                resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
                 setShutterBackgroundColor(android.graphics.Color.BLACK)
                 setBackgroundColor(android.graphics.Color.BLACK)
                 this.player = player
+                videoSurfaceView?.apply {
+                    scaleX = 0.90f
+                    scaleY = 0.90f
+                }
             }
         },
         update = { view -> if (view.player !== player) view.player = player }
