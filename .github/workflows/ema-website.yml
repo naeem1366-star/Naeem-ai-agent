@@ -1,5 +1,10 @@
 name: Deploy EMA website
 on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'website/**'
+      - '.github/workflows/ema-website.yml'
   push:
     branches: [main]
     paths:
@@ -27,6 +32,8 @@ jobs:
           node --check website/ema-account.js
           node --check website/ema-social.js
           node --check website/ema-particle-welcome.js
+          node --check website/ema-particle-orb.js
+          node --check app/src/main/assets/ema-particle-orb.js
           node <<'NODE'
           const fs = require('node:fs');
           const vm = require('node:vm');
