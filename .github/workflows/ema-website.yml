@@ -1,10 +1,5 @@
 name: Deploy EMA website
 on:
-  pull_request:
-    branches: [main]
-    paths:
-      - 'website/**'
-      - '.github/workflows/ema-website.yml'
   push:
     branches: [main]
     paths:
