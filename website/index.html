@@ -492,8 +492,7 @@ h1{font-size:clamp(34px,4.9vw,62px)}
 <div id="ema-welcome-splash" aria-label="EMA welcome">
  <div id="ema-welcome-orb" data-ema-particle-orb></div>
  <h1 class="ema-welcome-slogan">تو زندگی کن؛ ایما حواسش هست.</h1>
- <p class="ema-welcome-subtitle">YOUR LIFE · ONE INTELLIGENCE</p>
- <button id="ema-welcome-enter" type="button">ورود به سایت</button>
+
 </div>
 <canvas id="particles"></canvas>
 <canvas id="code-rain" aria-hidden="true"></canvas>
@@ -946,15 +945,14 @@ addEventListener('resize',resize,{passive:true});resize();if('serviceWorker'in n
 <script>
 (()=>{
   const splash=document.getElementById('ema-welcome-splash');
-  const action=document.getElementById('ema-welcome-enter');
-  if(!splash||!action)return;
-  let closed=false;
-  action.addEventListener('click',()=>{
-    if(closed)return;
-    closed=true;
+  if(!splash)return;
+  const finish=()=>{
+    if(!splash.isConnected||splash.classList.contains('is-leaving'))return;
     splash.classList.add('is-leaving');
-    setTimeout(()=>splash.remove(),700);
-  });
+    setTimeout(()=>splash.remove(),750);
+  };
+  // Let the particle orb play its opening animation, then reveal the website automatically.
+  window.setTimeout(finish,6500);
 })();</script>
 <script src="ema-particle-orb.js"></script>
 </body></html>
