@@ -25,7 +25,7 @@ const VS=[
 'mat3 ry=mat3(cos(a),0.,-sin(a),0.,1.,0.,sin(a),0.,cos(a));',
 'mat3 rx=mat3(1.,0.,0.,0.,cos(b),sin(b),0.,-sin(b),cos(b));',
 'vec3 v=rx*ry*p;float w=4.5-v.z;',
-'gl_Position=vec4(v.xy*0.68*uScale,v.z*0.1,w);',
+'gl_Position=vec4(v.xy*2.35*uScale,v.z*0.1,w);',
 'gl_PointSize=uSize*(4.5/w)*(1.0+0.6*uScatter+0.7*uEnv);',
 'vec3 warm=vec3(0.70,0.54,1.0);vec3 cool=vec3(0.36,0.62,1.0);',
 'float m=smoothstep(-0.55,0.55,(p.x*0.6-p.y*0.8)+0.15*sin(q.z*2.0));',
