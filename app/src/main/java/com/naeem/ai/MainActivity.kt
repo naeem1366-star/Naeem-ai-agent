@@ -255,6 +255,14 @@ class MainActivity : FragmentActivity() {
                             isEnglish = appLanguage.value == "en",
                             onEnter = { introCompleted.value = true }
                         )
+                    } else if (introVideoPending.value) {
+                        PostLoginOrbWelcome {
+                            introVideoPending.value = false
+                            appPrefs.edit()
+                                .putBoolean("ema_intro_video_completed_v2", true)
+                                .putBoolean("top_toolbar_tutorial_v5_done", false)
+                                .apply()
+                        }
                     } else if (!authReady.value) {
                         Box(Modifier.fillMaxSize().background(Color.Transparent), contentAlignment = Alignment.Center) {
                             CircularProgressIndicator(color = SupraGlass.Ice)
@@ -318,15 +326,7 @@ class MainActivity : FragmentActivity() {
                                 .apply()
                             profileCompleted.value = true
                         })
-                    } else if (introVideoPending.value) {
-                        PostLoginOrbWelcome {
-                            introVideoPending.value = false
-                            appPrefs.edit()
-                                .putBoolean("ema_intro_video_completed_v2", true)
-                                .putBoolean("top_toolbar_tutorial_v5_done", false)
-                                .apply()
-                        }
-                    } else {
+ else {
                         NaeemApp(
                             store,
                             onExternalActivityStarted = {},
@@ -2783,37 +2783,29 @@ fun NaeemApp(
                     }
                 }
                 if ((conversationMode || listening || speechPlaying || busy) && messages.isNotEmpty()) {
-                    Card(
-                        modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
-                        shape = RoundedCornerShape(26.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color.Transparent)
+                    Column(
+                        Modifier.fillMaxWidth().padding(top = 10.dp).padding(horizontal = 18.dp, vertical = 12.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
-                        Column(
-                            Modifier.fillMaxWidth()
-                                .background(Color.Transparent)
-                                .padding(horizontal = 18.dp, vertical = 12.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(5.dp)
-                        ) {
-                            if (!showToolbarTutorial) ThinkingOrb(diameter = 108.dp, active = true, energy = if (listening) 0.9f else if (speechPlaying) 0.72f else if (busy) 0.42f else 0.08f, audioEnergy = welcomeAudioLevel)
-                            Text(
-                                appText(when {
-                                    speechPlaying -> "در حال صحبت با تو"
-                                    listening -> "در حال شنیدن صدای تو"
-                                    searchMode && busy -> "در حال جست‌وجو و بررسی منابع…"
-                                    imageMode && busy -> "در حال ساخت تصویر…"
-                                    busy -> "دارم فکر می‌کنم…"
-                                    else -> "حالت مکالمه فعال است"
-                                }, isEnglish),
-                                color = Gold, fontWeight = FontWeight.SemiBold
+                        if (!showToolbarTutorial) ThinkingOrb(diameter = 108.dp, active = true, energy = if (listening) 0.9f else if (speechPlaying) 0.72f else if (busy) 0.42f else 0.08f, audioEnergy = welcomeAudioLevel)
+                        Text(
+                            appText(when {
+                                speechPlaying -> "در حال صحبت با تو"
+                                listening -> "در حال شنیدن صدای تو"
+                                searchMode && busy -> "در حال جست‌وجو و بررسی منابع…"
+                                imageMode && busy -> "در حال ساخت تصویر…"
+                                busy -> "دارم فکر می‌کنم…"
+                                else -> "حالت مکالمه فعال است"
+                            }, isEnglish),
+                            color = Gold, fontWeight = FontWeight.SemiBold
+                        )
+                        Text(appText("گوی هوشمند ایما", isEnglish), color = Muted, style = MaterialTheme.typography.labelSmall)
+                        if (busy) {
+                            LinearProgressIndicator(
+                                Modifier.fillMaxWidth().padding(top = 5.dp),
+                                color = Gold, trackColor = Panel
                             )
-                            Text(appText("گوی هوشمند ایما", isEnglish), color = Muted, style = MaterialTheme.typography.labelSmall)
-                            if (busy) {
-                                LinearProgressIndicator(
-                                    Modifier.fillMaxWidth().padding(top = 5.dp),
-                                    color = Gold, trackColor = Panel
-                                )
-                            }
                         }
                     }
                 }
@@ -4137,7 +4129,7 @@ private fun ThinkingOrb(
     }
     AndroidView(
         factory = { orbWebView },
-        modifier = orbModifier.background(Color.Transparent),
+        modifier = orbModifier,
         update = { view ->
             view.evaluateJavascript(
                 "window.emaSetEnergy && window.emaSetEnergy(${energyNow});",
