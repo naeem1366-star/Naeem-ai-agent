@@ -17,10 +17,6 @@
 @media(max-width:1000px){.shell{grid-template-columns:220px 1fr}.modules{grid-template-columns:repeat(3,1fr)}.stats{grid-template-columns:repeat(2,1fr)}.chatlayout{grid-template-columns:1fr}.chatlayout .card:last-child{display:none}}
 @media(max-width:700px){.shell{display:block}.side{position:fixed;inset:auto 0 0;height:auto;padding:7px 5px calc(7px + env(safe-area-inset-bottom));border:0;border-top:1px solid var(--line);background:#100e19f7;overflow-x:auto;overflow-y:hidden}.brand,.sidefoot{display:none}.nav{display:flex;justify-content:flex-start;gap:5px;width:max-content;min-width:100%;padding:0 3px}.nav button{display:grid;justify-items:center;align-content:center;gap:3px;padding:6px 9px;font-size:9px;flex:0 0 66px;min-height:54px}.nav button .txt{display:block;font-size:9px;white-space:nowrap}.nav .ico{font-size:18px;line-height:1.1}.main{padding:18px 13px 105px}.top{margin-bottom:18px}.top h1{font-size:20px}.heroapp{grid-template-columns:1fr;min-height:unset;padding:22px}.orb{width:130px;grid-row:1}.heroapp h2{font-size:26px}.modules{grid-template-columns:repeat(2,minmax(0,1fr))}.stats{gap:8px}.stat strong{font-size:20px}.chatbox{min-height:calc(100dvh - 175px)}.messages{max-height:calc(100dvh - 300px);min-height:180px}.compose{position:sticky;bottom:75px;z-index:3}.compose textarea{min-width:0}.formgrid{grid-template-columns:1fr}.topright .pill{display:none}}
 
-/* EMA shared visual identity + strict mobile frame containment */
-html,body{width:100%;max-width:100%;overflow-x:hidden}
-body{position:relative;isolation:isolate}
-#app-code-rain{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;opacity:.22;mix-blend-mode:screen}
 .shell{position:relative;z-index:1;width:100%;max-width:100%;min-width:0}
 .main,.view,.card,.grid,.heroapp,.chatlayout,.formgrid{min-width:0;max-width:100%}
 .heroapp{position:relative;isolation:isolate;grid-template-columns:minmax(0,1.15fr) minmax(150px,.85fr);gap:clamp(10px,2vw,24px)}
@@ -39,9 +35,7 @@ body{position:relative;isolation:isolate}
 input,textarea,select{max-width:100%;min-width:0}
 button,.btn{max-width:100%;white-space:normal}
 img,svg,video,canvas{max-width:100%}
-@media(max-width:700px){
- #app-code-rain{opacity:.15}
- .shell{width:100%;display:block;min-height:100dvh}
+@media(max-width:700px){ .shell{width:100%;display:block;min-height:100dvh}
  .main{width:100%;max-width:100%;padding:14px 12px calc(92px + env(safe-area-inset-bottom));overflow-x:clip}
  .top{width:100%;min-width:0;align-items:flex-start;flex-wrap:wrap;gap:10px}
  .top>div:first-child{min-width:0;max-width:100%}
@@ -155,18 +149,6 @@ img,svg,video,canvas{max-width:100%}
 @media(prefers-reduced-motion:reduce){.auth-gate-orb,.auth-gate-orb:before,.auth-gate-orb:after{animation:none}}
 
 
-/* Matrix rain behind EMA sign-in while preserving the latest sign-in layout */
-#app-code-rain{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;opacity:.31;mix-blend-mode:screen}
-.auth-gate{
-  background:
-    radial-gradient(ellipse at 50% 18%,rgba(15,76,54,.36),rgba(4,10,18,.52) 54%,rgba(4,9,17,.70)),
-    linear-gradient(180deg,rgba(4,10,18,.42),rgba(4,9,17,.66))!important;
-  backdrop-filter:blur(1px);-webkit-backdrop-filter:blur(1px);
-}
-.auth-gate-inner{position:relative;z-index:2}
-.auth-gate-brand,.auth-gate h1,.auth-gate p,.auth-gate-actions,.auth-gate .gate-note{text-shadow:0 2px 16px rgba(0,0,0,.9)}
-@media(max-width:700px){#app-code-rain{opacity:.24}}
-@media(prefers-reduced-motion:reduce){#app-code-rain{opacity:.12}}
 
 .parity-intro{margin-bottom:14px;padding:14px}.parity-filters{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
 .parity-domain{grid-column:1/-1;background:rgba(17,26,48,.78);border:1px solid var(--line);border-radius:16px;padding:12px}
@@ -296,16 +278,6 @@ body.tools-collapsed .side{width:0;padding-left:0;padding-right:0;border:0;overf
 <div class="mobilebar"></div><div class="toast" id="toast"></div>
 <div class="modal" id="authModal"><div class="modalbox"><h2 id="authTitle">ورود به ایما</h2><p id="authIntro">با ایمیل و رمز عبور وارد شو یا حساب تازه بساز.</p><input class="field" id="authEmail" type="email" autocomplete="email" placeholder="ایمیل"><div style="position:relative;margin-top:6px"><input class="field" id="authPassword" type="password" autocomplete="current-password" placeholder="رمز عبور" style="padding-left:76px;margin:0"><button class="btn secondary small" id="togglePasswordBtn" type="button" onclick="toggleAuthPassword()" style="position:absolute;left:5px;top:5px;padding:6px 9px">نمایش</button></div><div id="authNormalActions" style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn" id="signInBtn" type="button" onclick="signIn()">ورود</button><button class="btn secondary" id="signUpBtn" type="button" onclick="signUp()">ثبت‌نام</button><button class="btn secondary" type="button" onclick="sendPasswordReset()">بازیابی رمز</button><button class="btn secondary" type="button" onclick="closeAuth()">بستن</button></div><div id="authResetActions" style="display:none;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn" id="saveNewPasswordBtn" type="button" onclick="saveNewPassword()">ثبت رمز جدید</button><button class="btn secondary" type="button" onclick="closeAuth()">بستن</button></div><p id="authError" role="status" aria-live="polite"></p></div></div>
 <script>
-/* Continuous, low-contrast falling code background */
-(()=>{const c=document.getElementById('app-code-rain');if(!c)return;const x=c.getContext('2d',{alpha:true});if(!x)return;
-const chars='01アイウエオカキクケコサシスセソ{}[]<>/\\+-=*EMA';let w=0,h=0,drops=[],font=13,step=18,raf=0,last=0;
-function resize(){const d=Math.min(window.devicePixelRatio||1,1.35);w=window.innerWidth;h=window.innerHeight;c.width=Math.round(w*d);c.height=Math.round(h*d);c.style.width=w+'px';c.style.height=h+'px';x.setTransform(d,0,0,d,0,0);font=w<600?10:13;step=font*1.65;const n=Math.ceil(w/step);drops=Array.from({length:n},()=>Math.random()*-h/step);x.font=font+'px monospace'}
-function frame(t){raf=requestAnimationFrame(frame);if(t-last<48)return;last=t;x.fillStyle='rgba(5,10,19,.13)';x.fillRect(0,0,w,h);x.font=font+'px monospace';
-for(let i=0;i<drops.length;i++){const y=drops[i]*step;const ch=chars[Math.floor(Math.random()*chars.length)];x.fillStyle=Math.random()>.965?'rgba(181,255,207,.85)':'rgba(72,226,137,.55)';x.fillText(ch,i*step,y);if(y>h&&Math.random()>.972)drops[i]=Math.random()*-18;else drops[i]+=.45+Math.random()*.38}}
-function start(){if(!raf)raf=requestAnimationFrame(frame)}function stop(){if(raf)cancelAnimationFrame(raf);raf=0}
-resize();start();window.addEventListener('resize',resize,{passive:true});document.addEventListener('visibilitychange',()=>document.hidden?stop():start());
-})();
-</script>
 <script src="ema-chat-particle-orb.js"></script>
 <script src="ema-modules.js"></script>
 <script src="ema-account.js"></script>
