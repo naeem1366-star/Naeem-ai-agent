@@ -2034,36 +2034,37 @@ fun NaeemApp(
                 TopAppBar(
                     title = {},
                     navigationIcon = {
-                        IconButton(onClick = { scope.launch { drawerState.open() } },
-                            modifier = Modifier.onGloballyPositioned { menuTargetBounds = it.boundsInWindow() }) {
-                            Icon(Icons.Default.Menu, contentDescription = "باز کردن نوار ابزار", tint = Gold)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            IconButton(onClick = { scope.launch { drawerState.open() } },
+                                modifier = Modifier.onGloballyPositioned { menuTargetBounds = it.boundsInWindow() }) {
+                                Icon(Icons.Default.Menu, contentDescription = "باز کردن نوار ابزار", tint = Gold)
+                            Surface(
+                                onClick = { showWallet = true },
+                                color = Color(0x332D4058),
+                                shape = RoundedCornerShape(18.dp),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = 0.30f)),
+                                modifier = Modifier.onGloballyPositioned { toolbarWalletBounds = it.boundsInWindow() }
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(Icons.Default.AccountBalanceWallet, contentDescription = if (isEnglish) "EMA Wallet" else "کیف پول ایما", tint = Gold, modifier = Modifier.size(18.dp))
+                                    Text(
+                                        (if (creditBalanceLoaded) NumberFormat.getNumberInstance(Locale.US).format(creditBalance) else "—") +
+                                            if (isEnglish) " credits" else " کردیت",
+                                        color = Gold,
+                                        fontWeight = FontWeight.Bold,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
                         }
                     },
                     actions = {
-                                        Surface(
-                            onClick = { showWallet = true },
-                            color = Color(0x332D4058),
-                            shape = RoundedCornerShape(18.dp),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = 0.30f)),
-                            modifier = Modifier.onGloballyPositioned { toolbarWalletBounds = it.boundsInWindow() }
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Icon(Icons.Default.AccountBalanceWallet, contentDescription = if (isEnglish) "EMA Wallet" else "کیف پول ایما", tint = Gold, modifier = Modifier.size(18.dp))
-                                Text(
-                                    (if (creditBalanceLoaded) NumberFormat.getNumberInstance(Locale.US).format(creditBalance) else "—") +
-                                        if (isEnglish) " credits" else " کردیت",
-                                    color = Gold,
-                                    fontWeight = FontWeight.Bold,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    maxLines = 1
-                                )
-                            }
-                        }
-                        IconButton(onClick = { showSettings = true }) {
+                                        IconButton(onClick = { showSettings = true }) {
                             Icon(Icons.Default.Settings, contentDescription = if (isEnglish) "Settings" else "تنظیمات", tint = Gold)
                         }
                         IconButton(onClick = {
@@ -2565,74 +2566,11 @@ fun NaeemApp(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
-                            Box {
-                                IconButton(
-                                    onClick = { showComposerMenu = true },
-                                    enabled = !busy,
-                                    modifier = Modifier.size(32.dp).onGloballyPositioned { toolbarAttachBounds = it.boundsInWindow() }
-                                 ) { Icon(Icons.Default.Add, contentDescription = "پیوست و ابزارها", tint = Gold, modifier = Modifier.size(22.dp)) }
-                                DropdownMenu(
-                                    expanded = showComposerMenu,
-                                    onDismissRequest = { showComposerMenu = false },
-                                    containerColor = Panel
-                                ) {
-                                    DropdownMenuItem(
-                                        text = { Text("گرفتن عکس با دوربین") },
-                                        leadingIcon = { Icon(Icons.Default.PhotoCamera, contentDescription = null) },
-                                        onClick = { showComposerMenu = false; showCameraCapture = true }
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text("پیوست فایل (PDF، Word، Excel و متن)") },
-                                        leadingIcon = { Icon(Icons.Default.AttachFile, contentDescription = null) },
-                                        onClick = { showComposerMenu = false; textFilePicker.launch(arrayOf(
-                                            "application/pdf",
-                                            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-                                            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                                            "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-                                            "text/*", "application/json", "application/xml"
-                                        )) }
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text("استودیوی ساخت تصویر") },
-                                        leadingIcon = { Icon(Icons.Default.AutoAwesome, contentDescription = null) },
-                                        onClick = { showComposerMenu = false; imageMode = false; selectedImage = null; selectedImageBase64 = null; showImageStudio = true; prompt = "" }
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text(if (searchMode) "خاموش‌کردن جست‌وجوی وب" else "جست‌وجوی وب") },
-                                        leadingIcon = { Icon(Icons.Default.TravelExplore, contentDescription = null) },
-                                        onClick = { showComposerMenu = false; searchMode = !searchMode }
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text("راهنمای دستیار صوتی") },
-                                        leadingIcon = { Icon(Icons.Default.Info, contentDescription = null) },
-                                        onClick = { showComposerMenu = false; showVoiceHelp = true }
-                                    )
-                                }
-                            }
                             IconButton(
                                 onClick = { imagePicker.launch("image/*") },
                                 enabled = !busy,
                                 modifier = Modifier.size(32.dp).onGloballyPositioned { toolbarImageBounds = it.boundsInWindow() }
                              ) { Icon(Icons.Default.Image, contentDescription = "افزودن تصویر", tint = Gold, modifier = Modifier.size(20.dp)) }
-                            IconButton(
-                                onClick = {
-                                    if (!busy) {
-                                        if (listening) stopVoiceCapture?.invoke()
-                                        else {
-                                            conversationMode = true
-                                            startVoiceCapture?.invoke()
-                                        }
-                                    }
-                                },
-                                enabled = !busy || conversationMode,
-                                modifier = Modifier.size(34.dp).background(if (conversationMode || listening) Gold else Panel, CircleShape).onGloballyPositioned { micTargetBounds = it.boundsInWindow(); toolbarMicBounds = it.boundsInWindow() }
-                            ) {
-                                Icon(
-                                    if (listening) Icons.Default.Stop else Icons.Default.Mic,
-                                    contentDescription = if (listening) "توقف ضبط و تبدیل گفتار به متن" else "شروع ضبط پیام صوتی",
-                                    tint = if (listening) Color.White else Gold
-                                )
-                            }
                             if (showVoiceHelp) {
                                 AlertDialog(
                                     onDismissRequest = { showVoiceHelp = false },
@@ -2657,6 +2595,73 @@ fun NaeemApp(
                             OutlinedTextField(
                                 value = prompt, onValueChange = { prompt = it },
                                 modifier = Modifier.weight(1f).heightIn(min = 44.dp).onGloballyPositioned { inputTargetBounds = it.boundsInWindow(); toolbarInputBounds = it.boundsInWindow() },
+                                leadingIcon = {
+                                    IconButton(
+                                    onClick = {
+                                    if (!busy) {
+                                    if (listening) stopVoiceCapture?.invoke()
+                                    else {
+                                    conversationMode = true
+                                    startVoiceCapture?.invoke()
+                                    }
+                                    }
+                                    },
+                                    enabled = !busy || conversationMode,
+                                    modifier = Modifier.size(34.dp).background(if (conversationMode || listening) Gold else Panel, CircleShape).onGloballyPositioned { micTargetBounds = it.boundsInWindow(); toolbarMicBounds = it.boundsInWindow() }
+                                    ) {
+                                    Icon(
+                                    if (listening) Icons.Default.Stop else Icons.Default.Mic,
+                                    contentDescription = if (listening) "توقف ضبط و تبدیل گفتار به متن" else "شروع ضبط پیام صوتی",
+                                    tint = if (listening) Color.White else Gold
+                                    )
+                                    }
+                                },
+                                trailingIcon = {
+                                    Box {
+                                    IconButton(
+                                    onClick = { showComposerMenu = true },
+                                    enabled = !busy,
+                                    modifier = Modifier.size(32.dp).onGloballyPositioned { toolbarAttachBounds = it.boundsInWindow() }
+                                    ) { Icon(Icons.Default.Add, contentDescription = "پیوست و ابزارها", tint = Gold, modifier = Modifier.size(22.dp)) }
+                                    DropdownMenu(
+                                    expanded = showComposerMenu,
+                                    onDismissRequest = { showComposerMenu = false },
+                                    containerColor = Panel
+                                    ) {
+                                    DropdownMenuItem(
+                                    text = { Text("گرفتن عکس با دوربین") },
+                                    leadingIcon = { Icon(Icons.Default.PhotoCamera, contentDescription = null) },
+                                    onClick = { showComposerMenu = false; showCameraCapture = true }
+                                    )
+                                    DropdownMenuItem(
+                                    text = { Text("پیوست فایل (PDF، Word، Excel و متن)") },
+                                    leadingIcon = { Icon(Icons.Default.AttachFile, contentDescription = null) },
+                                    onClick = { showComposerMenu = false; textFilePicker.launch(arrayOf(
+                                    "application/pdf",
+                                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                                    "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+                                    "text/*", "application/json", "application/xml"
+                                    )) }
+                                    )
+                                    DropdownMenuItem(
+                                    text = { Text("استودیوی ساخت تصویر") },
+                                    leadingIcon = { Icon(Icons.Default.AutoAwesome, contentDescription = null) },
+                                    onClick = { showComposerMenu = false; imageMode = false; selectedImage = null; selectedImageBase64 = null; showImageStudio = true; prompt = "" }
+                                    )
+                                    DropdownMenuItem(
+                                    text = { Text(if (searchMode) "خاموش‌کردن جست‌وجوی وب" else "جست‌وجوی وب") },
+                                    leadingIcon = { Icon(Icons.Default.TravelExplore, contentDescription = null) },
+                                    onClick = { showComposerMenu = false; searchMode = !searchMode }
+                                    )
+                                    DropdownMenuItem(
+                                    text = { Text("راهنمای دستیار صوتی") },
+                                    leadingIcon = { Icon(Icons.Default.Info, contentDescription = null) },
+                                    onClick = { showComposerMenu = false; showVoiceHelp = true }
+                                    )
+                                    }
+                                    }
+                                },
                                 placeholder = { Text(appText(if (imageMode) "توضیح تصویری که می‌خواهی بسازم…" else if (conversationMode) "در حال ضبط پیام صوتی…" else "پیامت رو بنویس…", isEnglish), color = Muted) },
                                 minLines = 1, maxLines = 4, shape = RoundedCornerShape(22.dp),
                                 colors = OutlinedTextFieldDefaults.colors(
@@ -2696,7 +2701,7 @@ fun NaeemApp(
                         )
                     }
                     .padding(padding)
-                    .padding(horizontal = 16.dp)
+                    .padding(horizontal = 8.dp)
             ) {
                 if (messages.isEmpty()) {
                     Text(
