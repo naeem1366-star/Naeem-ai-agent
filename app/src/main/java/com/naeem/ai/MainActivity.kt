@@ -4091,189 +4091,113 @@ private fun ThinkingOrb(
     startArrival: Boolean = true
 ) {
     val context = LocalContext.current
-    val phaseTransition = rememberInfiniteTransition(label = "ema-3d-vortex")
-    val phase by phaseTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = (Math.PI * 2.0).toFloat(),
-        animationSpec = infiniteRepeatable(
-            animation = tween(if (active) 9200 else 16000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "ema-vortex-phase"
+    val energyNow by rememberUpdatedState(
+        if (active) maxOf(energy, audioEnergy, converge).coerceIn(0f, 1f) else 0f
     )
-    val arrival by animateFloatAsState(
-        targetValue = if (startArrival) 1f else 0f,
-        animationSpec = tween(3200, easing = FastOutSlowInEasing),
-        label = "ema-vortex-arrival"
-    )
-    val motionEnergy = remember { mutableFloatStateOf(0f) }
-    val tiltX = remember { mutableFloatStateOf(0f) }
-    val tiltY = remember { mutableFloatStateOf(0f) }
-    DisposableEffect(context, fullScreenScatter) {
-        if (fullScreenScatter) {
-            // The welcome orb is driven by actual playback audio, not phone movement.
-            onDispose { }
-        } else {
-            val manager = context.getSystemService(Context.SENSOR_SERVICE) as? android.hardware.SensorManager
-            val sensor = manager?.getDefaultSensor(android.hardware.Sensor.TYPE_ACCELEROMETER)
-            var gravityX = 0f
-            var gravityY = 0f
-            var gravityZ = 0f
-            val listener = object : android.hardware.SensorEventListener {
-                override fun onSensorChanged(event: android.hardware.SensorEvent) {
-                    val alpha = 0.82f
-                    gravityX = alpha * gravityX + (1f - alpha) * event.values[0]
-                    gravityY = alpha * gravityY + (1f - alpha) * event.values[1]
-                    gravityZ = alpha * gravityZ + (1f - alpha) * event.values[2]
-                    val dx = event.values[0] - gravityX
-                    val dy = event.values[1] - gravityY
-                    val dz = event.values[2] - gravityZ
-                    val movement = (kotlin.math.sqrt(dx * dx + dy * dy + dz * dz) / 8f).coerceIn(0f, 1f)
-                    motionEnergy.floatValue = maxOf(motionEnergy.floatValue * 0.84f, movement)
-                    tiltX.floatValue = (event.values[0] / 10f).coerceIn(-0.45f, 0.45f)
-                    tiltY.floatValue = (event.values[1] / 10f).coerceIn(-0.45f, 0.45f)
+    val orbWebView = remember(context) {
+        android.webkit.WebView(context).apply {
+            setBackgroundColor(android.graphics.Color.TRANSPARENT)
+            setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null)
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = false
+            settings.allowFileAccess = true
+            settings.allowContentAccess = false
+            settings.mediaPlaybackRequiresUserGesture = false
+            isVerticalScrollBarEnabled = false
+            isHorizontalScrollBarEnabled = false
+            overScrollMode = android.view.View.OVER_SCROLL_NEVER
+            webViewClient = object : android.webkit.WebViewClient() {
+                override fun onPageFinished(view: android.webkit.WebView, url: String) {
+                    view.evaluateJavascript(
+                        "window.emaSetEnergy && window.emaSetEnergy(${energyNow});",
+                        null
+                    )
                 }
-                override fun onAccuracyChanged(sensor: android.hardware.Sensor?, accuracy: Int) = Unit
             }
-            if (sensor != null) manager?.registerListener(listener, sensor, android.hardware.SensorManager.SENSOR_DELAY_GAME)
-            onDispose { manager?.unregisterListener(listener) }
+            setOnClickListener { onClick?.invoke() }
+            loadUrl("file:///android_asset/ema_particle_orb.html")
         }
     }
-    val mint = SupraGlass.Ice
-    val blue = SupraGlass.Blue
-    val violet = SupraGlass.Violet
-    val orbWidth = diameter * (1f + audioEnergy.coerceIn(0f, 1f) * 0.38f)
-    val modifier = (if (fullScreenScatter) Modifier.fillMaxSize() else Modifier.width(orbWidth).height(diameter))
-        .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
-    Canvas(modifier) {
-        val center = Offset(size.width / 2f, size.height / 2f)
-        val audioPulse = audioEnergy.coerceIn(0f, 1f)
-        val motionPhase = if (startArrival) phase else 0f
-        val power = maxOf(energy.coerceIn(0f, 1f), audioPulse, motionEnergy.floatValue).coerceIn(0f, 1f)
-        // The overall mass stays coherent; only real playback amplitude gently expands it.
-        val base = size.minDimension * 0.34f * (1f + audioPulse * 0.20f)
-        val horizontalExpansion = 1f + audioPulse * 0.92f
-        val verticalExpansion = 1f + audioPulse * 0.20f
-        // Subtle, slow fluid drift. The silhouette must not continuously reshape.
-        val yaw = motionPhase * 0.20f + tiltX.floatValue * 0.42f
-        val pitch = tiltY.floatValue * 0.32f
-        val yawCos = kotlin.math.cos(yaw)
-        val yawSin = kotlin.math.sin(yaw)
-        val pitchCos = kotlin.math.cos(pitch)
-        val pitchSin = kotlin.math.sin(pitch)
-        val externalGather = if (fullScreenScatter) 0f else converge.coerceIn(0f, 1f)
-        for (i in 0 until 1800) {
-            val u = (i + 0.5f) / 1800f
-            val sphereZ = 1f - 2f * u
-            val sphereRing = kotlin.math.sqrt((1f - sphereZ * sphereZ).coerceAtLeast(0f))
-            val seed = i * 2.3999632f
-            // Fill a softly irregular 3D volume instead of drawing a hollow geometric sphere.
-            val radialSample = ((i * 73) % 1800) / 1800f
-            val radial = 0.28f + 0.72f * Math.cbrt(radialSample.toDouble()).toFloat()
-            val angle = seed + motionPhase * (0.11f + (i % 9) * 0.006f)
-            val vertical = sphereZ
-            val lobe = 1f +
-                0.155f * kotlin.math.sin(angle * 2.0f + vertical * 1.8f) +
-                0.105f * kotlin.math.cos(vertical * 5.2f - angle * 0.6f) +
-                0.075f * kotlin.math.sin(angle * 3.0f + vertical * 4.0f) +
-                0.040f * kotlin.math.cos(angle * 5.0f - vertical * 2.1f) +
-                0.035f * kotlin.math.sin(motionPhase * 1.15f + vertical * 2.3f)
-            val horizontalBias = 1.04f + 0.025f * kotlin.math.sin(angle * 1.7f + vertical * 2.1f)
-            val verticalBias = 0.90f + 0.025f * kotlin.math.cos(angle * 2.1f + vertical * 1.3f)
-            val depthBias = 0.94f + 0.04f * kotlin.math.sin(angle * 0.8f + vertical * 2.2f)
-            var x3d = kotlin.math.cos(angle) * sphereRing * base * lobe * horizontalBias * radial
-            var y3d = vertical * base * lobe * verticalBias * radial
-            var z3d = kotlin.math.sin(angle) * sphereRing * base * lobe * depthBias * radial
-            // Fine particle vibration is enabled only by the measured playback amplitude.
-            val audioVibration = base * audioPulse * 0.34f
-            val voiceWave = kotlin.math.sin(angle * 5.0f + motionPhase * 15.0f) * audioVibration
-            x3d += kotlin.math.sin(seed * 1.7f + motionPhase * 13.0f) * audioVibration + voiceWave * 0.55f
-            y3d += kotlin.math.cos(seed * 1.3f + motionPhase * 12.0f) * audioVibration * 0.85f
-            z3d += kotlin.math.sin(seed * 1.1f - motionPhase * 14.0f) * audioVibration
-            x3d *= horizontalExpansion
-            y3d *= verticalExpansion
-            x3d *= 1f - externalGather * 0.94f
-            y3d *= 1f - externalGather * 0.94f
-            z3d *= 1f - externalGather * 0.94f
 
-            val rotatedX = x3d * yawCos - z3d * yawSin
-            val rotatedZ = x3d * yawSin + z3d * yawCos
-            val rotatedY = y3d * pitchCos - rotatedZ * pitchSin
-            val finalZ = y3d * pitchSin + rotatedZ * pitchCos
-            val perspective = (1.0f / (1f + finalZ / (size.minDimension * 1.75f))).coerceIn(0.58f, 1.55f)
-            val targetX = center.x + rotatedX * perspective + tiltX.floatValue * base * 0.25f
-            val targetY = center.y + rotatedY * perspective + tiltY.floatValue * base * 0.25f
-
-            val startAngle = seed * 1.73f + motionPhase * 0.11f
-            val startRadius = size.minDimension * (0.68f + (i % 17) * 0.055f)
-            val startX = if (fullScreenScatter) {
-                (0.5f + 0.5f * kotlin.math.sin(seed * 1.73f + i * 0.31f)) * size.width
-            } else center.x + kotlin.math.cos(startAngle) * startRadius
-            val startY = if (fullScreenScatter) {
-                (0.5f + 0.5f * kotlin.math.cos(seed * 1.31f + i * 0.17f)) * size.height
-            } else center.y + kotlin.math.sin(startAngle) * startRadius * (0.72f + (i % 5) * 0.08f)
-            val stagger = ((i * 37) % 1050) / 1050f * 0.34f
-            val localArrival = ((arrival - stagger) / (1f - stagger)).coerceIn(0f, 1f)
-            val x = startX + (targetX - startX) * localArrival
-            val y = startY + (targetY - startY) * localArrival
-
-            val depth = ((finalZ / (base * 2.4f)) + 0.5f).coerceIn(0f, 1f)
-            val sparkle = 0.50f + 0.50f * kotlin.math.abs(kotlin.math.sin(seed))
-            val color = when {
-                i % 5 == 0 -> Color(0xFFFFB18A)
-                i % 2 == 0 -> Color(0xFF8CE7F1)
-                else -> Color(0xFFB9D9FF)
+    DisposableEffect(orbWebView) {
+        onDispose {
+            runCatching {
+                orbWebView.stopLoading()
+                orbWebView.loadUrl("about:blank")
+                orbWebView.destroy()
             }
-            val dot = (0.48f + (i % 5) * 0.17f + power * 0.30f + audioPulse * 0.24f) * (0.72f + depth * 0.58f)
-            val arrivalVisibility = if (fullScreenScatter) 0.30f + localArrival * 0.70f else localArrival
-            val alpha = (0.26f + depth * 0.70f + audioPulse * 0.16f) * sparkle * (1f - externalGather * 0.18f) * arrivalVisibility
-            drawCircle(color.copy(alpha = alpha.coerceIn(0f, 1f)), (dot * (0.72f + depth * 0.45f)).coerceAtLeast(0.55f), Offset(x, y))
         }
     }
+
+    val orbModifier = if (fullScreenScatter) {
+        Modifier.fillMaxSize()
+    } else {
+        Modifier.width(diameter * (1f + audioEnergy.coerceIn(0f, 1f) * 0.38f))
+            .height(diameter)
+    }
+    AndroidView(
+        factory = { orbWebView },
+        modifier = orbModifier.background(Color.Transparent),
+        update = { view ->
+            view.evaluateJavascript(
+                "window.emaSetEnergy && window.emaSetEnergy(${energyNow});",
+                null
+            )
+        }
+    )
 }
+
 @Composable
 private fun PostLoginOrbWelcome(onFinished: () -> Unit) {
     val context = LocalContext.current
     val finishCallback by rememberUpdatedState(onFinished)
-    var introWebView by remember { mutableStateOf<android.webkit.WebView?>(null) }
-
-    DisposableEffect(Unit) {
-        onDispose {
-            introWebView?.runCatching {
-                stopLoading()
-                loadUrl("about:blank")
-                removeJavascriptInterface("EmaBridge")
-                destroy()
+    val player = remember(context) {
+        androidx.media3.exoplayer.ExoPlayer.Builder(context).build().apply {
+            setAudioAttributes(androidx.media3.common.AudioAttributes.DEFAULT, true)
+            volume = 1f
+            repeatMode = androidx.media3.common.Player.REPEAT_MODE_OFF
+            setMediaItem(androidx.media3.common.MediaItem.fromUri("asset:///preview60fps.mp4"))
+            prepare()
+            playWhenReady = true
+        }
+    }
+    val finishOnce = remember(player) { java.util.concurrent.atomic.AtomicBoolean(false) }
+    val playerListener = remember(player) {
+        object : androidx.media3.common.Player.Listener {
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == androidx.media3.common.Player.STATE_ENDED &&
+                    finishOnce.compareAndSet(false, true)
+                ) finishCallback()
             }
-            introWebView = null
+
+            override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                if (finishOnce.compareAndSet(false, true)) finishCallback()
+            }
+        }
+    }
+
+    DisposableEffect(player, playerListener) {
+        player.addListener(playerListener)
+        onDispose {
+            player.removeListener(playerListener)
+            player.release()
         }
     }
 
     AndroidView(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().background(Color.Black),
         factory = { viewContext ->
-            android.webkit.WebView(viewContext).apply {
-                introWebView = this
-                setBackgroundColor(android.graphics.Color.rgb(8, 13, 27))
-                settings.javaScriptEnabled = true
-                settings.domStorageEnabled = true
-                settings.allowFileAccess = true
-                settings.mediaPlaybackRequiresUserGesture = false
-                webViewClient = android.webkit.WebViewClient()
-                val hostView = this
-                addJavascriptInterface(object {
-                    @android.webkit.JavascriptInterface
-                    fun onIntroFinished() {
-                        hostView.post { finishCallback() }
-                    }
-                }, "EmaBridge")
-                loadUrl("file:///android_asset/ema_particle_intro.html?mode=app")
+            androidx.media3.ui.PlayerView(viewContext).apply {
+                useController = false
+                resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                setShutterBackgroundColor(android.graphics.Color.BLACK)
+                setBackgroundColor(android.graphics.Color.BLACK)
+                player = player
             }
         },
-        update = {}
+        update = { view -> if (view.player !== player) view.player = player }
     )
 }
-
 
 private fun assistantActionPreview(action: AssistantAction): String {
     val p = action.parameters
