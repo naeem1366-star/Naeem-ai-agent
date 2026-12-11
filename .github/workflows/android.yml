@@ -60,7 +60,14 @@ jobs:
           const end = html.indexOf('</script>', start);
           if (start < 0 || end < 0) throw new Error('Android particle orb script is missing.');
           new vm.Script(html.slice(start + 8, end), { filename: 'ema_particle_orb.html' });
-          console.log('Android particle orb JavaScript validation passed.');
+          const amin = fs.readFileSync('app/src/main/assets/amin-avatar.js', 'utf8');
+          new vm.Script(amin, { filename: 'amin-avatar.js' });
+          const aminHtml = fs.readFileSync('app/src/main/assets/amin-avatar.html', 'utf8');
+          const aminStart = aminHtml.indexOf('<script>');
+          const aminEnd = aminHtml.indexOf('</script>', aminStart);
+          if (aminStart < 0 || aminEnd < 0) throw new Error('Amin avatar bootstrap script is missing.');
+          new vm.Script(aminHtml.slice(aminStart + 8, aminEnd), { filename: 'amin-avatar.html' });
+          console.log('Android particle orb and Amin avatar JavaScript validation passed.');
           NODE
 
       - name: Build release APK
