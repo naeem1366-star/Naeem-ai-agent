@@ -17,7 +17,14 @@ header{height:82px;display:flex;align-items:center;justify-content:space-between
 .brand{display:flex;align-items:center;gap:12px;direction:ltr}.brand img{width:42px;height:42px;filter:drop-shadow(0 0 18px #8f86ff66)}.brand strong{font-size:21px;letter-spacing:5px}.brand small{display:block;color:#9aa9c5;font-size:9px;letter-spacing:2px}
 .nav{display:flex;align-items:center;gap:12px}.nav a,.nav button{border:1px solid var(--line);border-radius:30px;padding:10px 17px;background:#ffffff08;color:#e8edff;font-size:13px;cursor:pointer}.nav .nav-primary{background:linear-gradient(110deg,#8de9df,#9bb7ff);border:0;color:#091526;font-weight:800}
 .hero{min-height:660px;display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:35px;padding:55px 0 68px}
-.hero-copy{max-width:570px}.eyebrow{display:inline-flex;align-items:center;gap:9px;border:1px solid #8eafff44;border-radius:30px;padding:8px 14px;color:#b9d1ff;background:#6c8cff12;font-size:11px;letter-spacing:1.5px}
+.hero-copy{max-width:570px}
+.hero-visual{position:relative;display:grid;place-items:center;min-width:0;min-height:360px;isolation:isolate}
+.hero-halo{position:absolute;width:min(440px,95%);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#5a77d62c 0%,#30c9c326 34%,transparent 68%);filter:blur(18px);animation:breathe 5s ease-in-out infinite}
+.ema-particle-orb{position:relative;display:block;overflow:visible;background:transparent!important;border:0;box-shadow:none!important}
+.ema-particle-orb canvas{display:block;width:100%;height:100%;background:transparent;filter:drop-shadow(0 0 24px #56e6ce55)}
+.ema-landing-orb{width:min(310px,72%);aspect-ratio:1;z-index:2}
+@media(max-width:850px){.hero-visual{min-height:280px}.ema-landing-orb{width:min(260px,66vw)}}
+@media(max-width:560px){.hero{grid-template-columns:1fr;gap:0;padding-top:22px}.hero-visual{min-height:235px;grid-row:1}.ema-landing-orb{width:min(220px,60vw)}.hero-copy{grid-row:2}}.eyebrow{display:inline-flex;align-items:center;gap:9px;border:1px solid #8eafff44;border-radius:30px;padding:8px 14px;color:#b9d1ff;background:#6c8cff12;font-size:11px;letter-spacing:1.5px}
 .dot{width:7px;height:7px;border-radius:50%;background:#79eddb;box-shadow:0 0 14px #79eddb;animation:pulse 2s infinite}
 h1{font-size:clamp(38px,5.3vw,68px);line-height:1.28;letter-spacing:-1.5px;margin:22px 0 14px;font-weight:800}h1 span{background:linear-gradient(90deg,#f5ffff,#8fe9e1 45%,#b5a2ff);-webkit-background-clip:text;background-clip:text;color:transparent}
 .lead{font-size:16px;line-height:2.1;color:#b5c1d7;max-width:530px;margin:0 0 26px}.cta{display:flex;gap:12px;flex-wrap:wrap}.hero-tagline{font-size:15px;font-weight:600;color:#d4dcf2;margin:0 0 25px}.hero-actions{position:relative;z-index:4;display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:12px;flex-wrap:nowrap;width:min(100%,420px);margin:24px auto 0}.hero-actions .btn{display:flex;width:100%;flex:0 0 auto;min-width:0;min-height:58px;padding:0 18px;font-size:15px;white-space:normal}.btn{min-height:50px;display:inline-flex;align-items:center;justify-content:center;gap:10px;padding:0 22px;border-radius:14px;font-size:14px;font-weight:700;transition:transform .25s,filter .25s,border-color .25s}.btn:hover{transform:translateY(-3px);filter:brightness(1.1)}.btn-main{background:linear-gradient(110deg,#8ce9dc,#93b6ff);color:#071524;box-shadow:0 12px 35px #65d8db25}.btn-ghost{border:1px solid #ffffff30;background:#ffffff08;color:#f4f7ff}.micro{font-size:11px;color:#8492ac;margin-top:13px}
@@ -408,6 +415,7 @@ h1{font-size:clamp(34px,4.9vw,62px)}
 <main>
 <section class="hero">
 <div class="hero-copy"><div class="web-beta-label">نسخه آزمایشی وب</div><div class="eyebrow"><span class="dot"></span> YOUR LIFE · ONE INTELLIGENCE</div><h1>تو زندگی کن؛<br><span>ایما حواسش هست.</span></h1><p class="lead">ایما فقط یک چت‌بات برای جواب‌دادن نیست؛ یک همراه هوشمند و چندابزاری است. با او حرف می‌زنی، ایده‌ها و اتفاق‌های روزمره‌ات را تعریف می‌کنی و با اجازهٔ تو، اطلاعات مهم در حافظه و بخش‌های مرتبط زندگی‌ات ثبت می‌شوند. هرچه شناخت دقیق‌تر و اطلاعاتت کامل‌تر شود، پیشنهادها و راهنمایی‌های ایما هم می‌توانند مرتبط‌تر و کاربردی‌تر شوند.</p><p class="hero-tagline">همراه هوشمند برای فکر کردن، خلق کردن و انجام دادن.</p><div class="micro">یک حساب کاربری · تجربهٔ وب و اندروید · طراحی‌شده برای همراهی روزمره</div><div class="hero-actions"><a class="btn btn-main" href="#applications">رفتن به بخش اپلیکیشن <span>↓</span></a></div></div>
+<div class="hero-visual"><div class="hero-halo"></div><div class="ema-particle-orb ema-landing-orb" data-ema-particle-orb aria-label="گوی ذرات هوشمند ایما"><canvas aria-hidden="true"></canvas></div></div>
 
 </section>
 <section class="demo-section" id="how-it-works">
@@ -823,4 +831,5 @@ addEventListener('resize',resize,{passive:true});resize();if('serviceWorker'in n
 <script>
 (()=>{const splash=document.getElementById('ema-welcome-splash');const video=document.getElementById('ema-intro-video');const enter=document.getElementById('ema-welcome-skip');if(!splash||!enter)return;const key='ema_welcome_intro_played_v2';try{if(sessionStorage.getItem(key)==='1'){splash.remove();return}}catch(e){}let needsGesture=false;const close=()=>{try{sessionStorage.setItem(key,'1')}catch(e){}if(video)video.pause();splash.classList.add('is-leaving');setTimeout(()=>splash.remove(),850)};if(video){video.play().catch(()=>{needsGesture=true;enter.textContent='برای پخش ویدیو با صدا لمس کن'});video.addEventListener('error',()=>{video.style.display='none'},{once:true})}enter.addEventListener('click',()=>{if(video&&needsGesture){video.muted=false;video.play().then(()=>{needsGesture=false;enter.textContent='ورود به سایت'}).catch(()=>{enter.textContent='پخش ویدیو ممکن نشد؛ دوباره تلاش کن'});return}close()})})();
 </script>
+<script src="ema-particle-orb.js"></script>
 </body></html>
