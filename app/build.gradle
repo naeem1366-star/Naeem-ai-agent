@@ -16,8 +16,8 @@ android {
         applicationId 'com.naeem.ai'
         minSdk 26
         targetSdk 35
-        versionCode 101
-        versionName '101'
+        versionCode 102
+        versionName '102'
         buildConfigField 'String', 'CHAT_GATEWAY_URL', '"' + chatGatewayUrl.replace('\\', '\\\\').replace('"', '\\"') + '"'
     }
 
@@ -145,3 +145,18 @@ tasks.named("preBuild").configure { dependsOn("downloadModuleBackdropImages") }
 // Rebuild trigger for EMA-72 live echo-cancellation routing.
 
 // Publish EMA 96 as the latest website and Android package.
+
+ 
+// Bundle the exact website intro MP4 so video and soundtrack stay in sync in the Android app.
+tasks.register("copyEmaIntroVideo", Copy) {
+    def sourceVideo = rootProject.file("preview60fps.mp4")
+    from(sourceVideo)
+    into("$projectDir/src/main/assets")
+    rename { "preview60fps.mp4" }
+    doFirst {
+        if (!sourceVideo.exists() || sourceVideo.length() < 1000000L) {
+            throw new GradleException("The shared EMA intro video preview60fps.mp4 is missing or incomplete.")
+        }
+    }
+}
+tasks.named("preBuild").configure { dependsOn("copyEmaIntroVideo") }
