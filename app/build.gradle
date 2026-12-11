@@ -144,7 +144,7 @@ tasks.register("downloadModuleBackdropImages") {
 tasks.named("preBuild").configure { dependsOn("downloadModuleBackdropImages") }
 // Rebuild trigger for EMA-72 live echo-cancellation routing.
 
-// Publish EMA 96 as the latest website and Android package.
+// Publish EMA 105 with refreshed chat toolbar, greeting hierarchy, and live recording waveform.
 
  
 // Bundle the exact website intro MP4 so video and soundtrack stay in sync in the Android app.
