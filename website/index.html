@@ -943,7 +943,7 @@ addEventListener('resize',resize,{passive:true});resize();if('serviceWorker'in n
   if(!splash||!video||!action)return;
   const key='ema_intro_seen_20261211';
   try{if(sessionStorage.getItem(key)==='1'){splash.remove();return}}catch(e){}
-  let closed=false,playing=false;
+  let closed=false,playing=false,mode='play';
   const close=()=>{
     if(closed)return;
     closed=true;
@@ -954,33 +954,37 @@ addEventListener('resize',resize,{passive:true});resize();if('serviceWorker'in n
   };
   action.addEventListener('click',()=>{
     if(closed)return;
-    if(video.ended){close();return;}
-    if(video.paused){
-      video.muted=false;
-      video.play().then(()=>{action.hidden=true;}).catch(()=>{action.textContent='ورود به سایت';});
-    }else{
-      video.muted=false;
+    if(mode==='enter'){close();return;}
+    video.muted=false;
+    video.play().then(()=>{
+      mode='playing';
       action.hidden=true;
-    }
+    }).catch(()=>{
+      mode='enter';
+      action.textContent='ورود به سایت';
+      action.hidden=false;
+    });
   });
-  video.addEventListener('playing',()=>{playing=true;action.hidden=true;},{once:true});
+  video.addEventListener('playing',()=>{playing=true;mode='playing';action.hidden=true;},{once:true});
   video.addEventListener('ended',()=>{
+    mode='enter';
     action.textContent='ورود به سایت';
     action.hidden=false;
   });
   video.addEventListener('error',()=>{
+    mode='enter';
     action.textContent='ورود به سایت';
     action.hidden=false;
-    action.onclick=close;
   });
   const start=video.play();
   if(start&&typeof start.catch==='function'){
     start.catch(()=>{
+      mode='play';
       action.textContent='برای پخش ویدیو لمس کن';
       action.hidden=false;
     });
   }
-  setTimeout(()=>{if(!playing&&!video.ended){action.textContent='ورود به سایت';action.hidden=false;action.onclick=close;}},15000);
+  setTimeout(()=>{if(!playing&&!video.ended){mode='enter';action.textContent='ورود به سایت';action.hidden=false;}},15000);
 })();
 </script>
 <script src="ema-particle-orb.js"></script>
