@@ -57,12 +57,16 @@ jobs:
           gh release view ema-android-latest >/dev/null 2>&1 || gh release create ema-android-latest --title "EMA Android — Latest" --notes "Automatically updated with every EMA Android release."
           gh release upload ema-android-latest EMA-Android.apk --clobber
 
+      - name: Use current website from main
+        run: |
+          git fetch origin main --depth=1
+          git checkout origin/main -- website
+
       - name: Write website download version
         env:
           VERSION_CODE: ${{ steps.app_version.outputs.code }}
           VERSION_NAME: ${{ steps.app_version.outputs.name }}
         run: |
-          mkdir -p website
           cat > website/download.json <<EOF
           {
             "version": "$VERSION_NAME",
@@ -72,11 +76,6 @@ jobs:
           }
           EOF
 
-      - name: Use current website from main
-        run: |
-          git fetch origin main --depth=1
-          git checkout origin/main -- website
-
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
         with:
@@ -85,8 +84,14 @@ jobs:
       - name: Upload website
         uses: actions/upload-pages-artifact@v3
         with:
+          name: github-pages-${{ github.run_attempt }}
           path: website
+
+      - name: Wait for Pages artifact indexing
+        run: sleep 10
 
       - name: Deploy website with new download version
         id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
