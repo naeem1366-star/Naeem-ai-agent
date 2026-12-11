@@ -129,7 +129,7 @@ jobs:
             "version": "$VERSION_NAME",
             "versionCode": "$VERSION_CODE",
             "file": "EMA-Android.apk",
-            "downloadUrl": "https://github.com/${{ github.repository }}/releases/download/ema-android-${VERSION_NAME}/EMA-Android.apk"
+            "downloadUrl": "https://github.com/${{ github.repository }}/releases/download/ema-android-${VERSION_NAME}-signed/EMA-Android.apk"
           }
           EOF
 
