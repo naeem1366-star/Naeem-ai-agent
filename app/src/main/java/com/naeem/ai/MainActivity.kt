@@ -92,7 +92,7 @@ class MainActivity : ComponentActivity() {
 
 private val Ink = Color(0xFF101114)
 private val Panel = Color(0xFF1B1D22)
-private val Gold = Color(0xFFD1B078)
+private val Gold = Color(0xFF9A9BE8)
 private val Muted = Color(0xFF9A9DA6)
 
 
@@ -389,7 +389,7 @@ fun NaeemApp(store: SecureConfigStore) {
         colorScheme = darkColorScheme(
             primary = Gold, onPrimary = Ink, background = Ink, onBackground = Color(0xFFF2F0EA),
             surface = Panel, onSurface = Color(0xFFF2F0EA), surfaceVariant = Color(0xFF292C33),
-            onSurfaceVariant = Color(0xFFE0DED8), secondary = Color(0xFFB7A17C)
+            onSurfaceVariant = Color(0xFFE0DED8), secondary = Color(0xFF91A9D8)
         )
     ) {
         Scaffold(
@@ -545,19 +545,19 @@ fun NaeemApp(store: SecureConfigStore) {
                             Column(verticalArrangement = Arrangement.spacedBy(13.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Column(Modifier.weight(1f)) {
-                                        Text("YOUR PERSONAL AI STUDIO", color = Color(0xFF9BE5C4), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                        Text("YOUR PERSONAL AI STUDIO", color = Color(0xFFB5A5D8), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                                         Spacer(Modifier.height(9.dp))
                                         Text("سلام نعیم", color = Color.White, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Black)
                                         Text("امروز چی توی ذهنته؟", color = Color(0xFFC4D1CD), style = MaterialTheme.typography.titleMedium)
                                     }
-                                    Box(Modifier.size(94.dp).background(Brush.radialGradient(listOf(Color(0xFF7DE0B1), Color(0xFF285E50), Color.Transparent)), CircleShape), contentAlignment = Alignment.Center) {
-                                        Box(Modifier.size(66.dp).background(Color(0xFF24483F), CircleShape), contentAlignment = Alignment.Center) {
-                                            Icon(Icons.Default.AutoAwesome, null, tint = Color(0xFFB5F4D5), modifier = Modifier.size(34.dp))
+                                    Box(Modifier.size(94.dp).background(Brush.radialGradient(listOf(Color(0xFF9A9BE8), Color(0xFF49518A), Color.Transparent)), CircleShape), contentAlignment = Alignment.Center) {
+                                        Box(Modifier.size(66.dp).background(Color(0xFF30365F), CircleShape), contentAlignment = Alignment.Center) {
+                                            Icon(Icons.Default.AutoAwesome, null, tint = Color(0xFFD8D8FF), modifier = Modifier.size(34.dp))
                                         }
                                     }
                                 }
                                 Text("دستیار هوشمند و فضای شخصی تو؛ برای فکر کردن، ساختن و مدیریت روزمره.", color = Color(0xFFD5DFDC), style = MaterialTheme.typography.bodyMedium)
-                                Button(onClick = { showHub = true }, modifier = Modifier.fillMaxWidth().height(54.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF9BE5C4), contentColor = Color(0xFF10251D)), shape = RoundedCornerShape(18.dp), elevation = ButtonDefaults.buttonElevation(defaultElevation = 4.dp)) {
+                                Button(onClick = { showHub = true }, modifier = Modifier.fillMaxWidth().height(54.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB5A5D8), contentColor = Color(0xFF10152A)), shape = RoundedCornerShape(18.dp), elevation = ButtonDefaults.buttonElevation(defaultElevation = 4.dp)) {
                                     Icon(Icons.Default.GridView, null); Spacer(Modifier.width(9.dp)); Text("ورود به فضای برنامه‌ها", fontWeight = FontWeight.Bold); Spacer(Modifier.weight(1f)); Icon(Icons.Default.ArrowForward, null)
                                 }
                             }
@@ -570,7 +570,7 @@ fun NaeemApp(store: SecureConfigStore) {
                     }
                     Spacer(Modifier.height(10.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        HomeShortcut("سلامت", "تغذیه و تندرستی", Icons.Default.Favorite, Color(0xFF77D7A8), Modifier.weight(1f)) { showHealth = true }
+                        HomeShortcut("سلامت", "تغذیه و تندرستی", Icons.Default.Favorite, Color(0xFF91A9D8), Modifier.weight(1f)) { showHealth = true }
                         HomeShortcut("بازی‌ها", "چالش و سرگرمی", Icons.Default.SportsEsports, Color(0xFF9D9BFF), Modifier.weight(1f)) { showGames = true }
                     }
                     Spacer(Modifier.height(10.dp))
