@@ -511,7 +511,11 @@ h1{font-size:clamp(34px,4.9vw,62px)}
 </header>
 <main>
 <section class="hero">
-<div class="hero-copy"><div class="web-beta-label">نسخه آزمایشی وب</div><div class="eyebrow"><span class="dot"></span> YOUR LIFE · ONE INTELLIGENCE</div><h1>تو زندگی کن؛<br><span>ایما حواسش هست.</span></h1><p class="lead">ایما فقط یک چت‌بات برای جواب‌دادن نیست؛ یک همراه هوشمند و چندابزاری است. با او حرف می‌زنی، ایده‌ها و اتفاق‌های روزمره‌ات را تعریف می‌کنی و با اجازهٔ تو، اطلاعات مهم در حافظه و بخش‌های مرتبط زندگی‌ات ثبت می‌شوند. هرچه شناخت دقیق‌تر و اطلاعاتت کامل‌تر شود، پیشنهادها و راهنمایی‌های ایما هم می‌توانند مرتبط‌تر و کاربردی‌تر شوند.</p><p class="hero-tagline">همراه هوشمند برای فکر کردن، خلق کردن و انجام دادن.</p><div class="micro">یک حساب کاربری · تجربهٔ وب و اندروید · طراحی‌شده برای همراهی روزمره</div><div class="hero-actions"><a class="btn btn-main" href="#applications">رفتن به بخش اپلیکیشن <span>↓</span></a></div></div>
+<div class="hero-copy"><div class="web-beta-label">نسخه آزمایشی وب</div><div class="eyebrow"><span class="dot"></span> YOUR LIFE · ONE INTELLIGENCE</div><h1>تو زندگی کن؛<br><span>ایما حواسش هست.</span></h1><p class="lead">ایما فقط یک چت‌بات برای جواب‌دادن نیست؛ یک همراه هوشمند و چندابزاری است. با او حرف می‌زنی، ایده‌ها و اتفاق‌های روزمره‌ات را تعریف می‌کنی و با اجازهٔ تو، اطلاعات مهم در حافظه و بخش‌های مرتبط زندگی‌ات ثبت می‌شوند. هرچه شناخت دقیق‌تر و اطلاعاتت کامل‌تر شود، پیشنهادها و راهنمایی‌های ایما هم می‌توانند مرتبط‌تر و کاربردی‌تر شوند.</p><p class="hero-tagline">همراه هوشمند برای فکر کردن، خلق کردن و انجام دادن.</p><div class="micro">یک حساب کاربری · تجربهٔ وب و اندروید · طراحی‌شده برای همراهی روزمره</div><div class="hero-actions hero-downloads">
+<a class="btn btn-main" id="android-download-hero" href="https://github.com/naeem1366-star/Naeem-ai-agent/releases/download/ema-android-latest/EMA-Android.apk">دانلود اپلیکیشن اندروید <span id="android-version-hero">v101</span> ↓</a>
+<button class="btn btn-ghost" type="button" onclick="showIosInstallGuide()">نصب نسخه iOS ↗</button>
+<a class="btn btn-ghost" href="#applications">آشنایی با قابلیت‌های ایما ↓</a>
+</div></div>
 <div class="hero-visual"><div class="hero-halo"></div><div class="ema-particle-orb ema-landing-orb" data-ema-particle-orb aria-label="گوی ذرات هوشمند ایما"><canvas aria-hidden="true"></canvas></div></div>
 
 </section>
@@ -929,8 +933,8 @@ addEventListener('resize',resize,{passive:true});resize();if('serviceWorker'in n
     const response = await fetch('./download.json?v=' + Date.now(), {cache:'no-store'});
     if (!response.ok) return;
     const info = await response.json();
-    const links = [document.getElementById('android-download'), document.getElementById('android-download-top')];
-    const versions = [document.getElementById('android-version'), document.getElementById('android-version-top')];
+    const links = [document.getElementById('android-download'), document.getElementById('android-download-top'), document.getElementById('android-download-hero')];
+    const versions = [document.getElementById('android-version'), document.getElementById('android-version-top'), document.getElementById('android-version-hero')];
     links.forEach(link => { if (link && info.downloadUrl) link.href = info.downloadUrl; });
     versions.forEach(version => { if (version && info.version) version.textContent = 'v' + String(info.version).replace(/^v/i, ''); });
   } catch (error) {
@@ -984,8 +988,8 @@ addEventListener('resize',resize,{passive:true});resize();if('serviceWorker'in n
   const start=video.play();
   if(start&&typeof start.catch==='function'){
     start.catch(()=>{
-      mode='play';
-      action.textContent='برای پخش ویدیو لمس کن';
+      mode='enter';
+      action.textContent='ورود به سایت';
       action.hidden=false;
     });
   }
