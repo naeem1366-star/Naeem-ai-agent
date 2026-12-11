@@ -491,11 +491,9 @@ h1{font-size:clamp(34px,4.9vw,62px)}
 </head>
 <body>
 <div id="ema-welcome-splash" aria-label="EMA video introduction">
- <video id="ema-intro-video" autoplay playsinline preload="auto" poster="ema-mark.svg">
+ <video id="ema-intro-video" autoplay muted playsinline webkit-playsinline preload="auto">
   <source src="preview60fps.mp4" type="video/mp4">
  </video>
- <div class="ema-welcome-brand"><strong>EMA</strong><span>YOUR LIFE · ONE INTELLIGENCE</span></div>
- <button id="ema-welcome-skip" type="button">ورود به سایت</button>
 </div>
 <canvas id="particles"></canvas>
 <canvas id="code-rain" aria-hidden="true"></canvas>
@@ -883,6 +881,31 @@ addEventListener('resize',resize,{passive:true});resize();if('serviceWorker'in n
 }
 
 </style>
+<style id="ema-home-layout-fix">
+#ema-welcome-splash{position:fixed;inset:0;z-index:99999;display:grid;place-items:center;overflow:hidden;background:#070b18;opacity:1;visibility:visible;transition:opacity .85s ease,visibility .85s ease}
+#ema-welcome-splash.is-leaving{opacity:0;visibility:hidden;pointer-events:none}
+#ema-intro-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#070b18}
+.hero{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:0;min-height:calc(100svh - 82px);padding:clamp(10px,2.5vh,28px) 16px 42px}
+.hero-visual{order:0;position:relative;z-index:2;width:min(100%,760px);min-height:clamp(250px,39vh,410px);margin:0 auto;display:grid;place-items:center}
+.ema-landing-orb{width:clamp(240px,31vw,370px);max-width:72vw;z-index:2}
+.hero-halo{width:min(440px,85%);background:radial-gradient(circle,#526fe033 0%,#8c6ee72a 38%,transparent 70%);filter:blur(20px)}
+.hero-copy{order:1;flex:0 0 auto;margin:0 auto;width:min(900px,100%);max-width:900px}
+.hero:before{background:radial-gradient(ellipse at 50% 18%,rgba(78,119,220,.12),transparent 34%),radial-gradient(ellipse at 50% 55%,rgba(141,104,222,.10),transparent 54%)}
+@media(max-width:850px){
+ .hero{min-height:calc(100svh - 58px);padding:8px 12px 34px}
+ .hero-visual{min-height:clamp(230px,35vh,330px)}
+ .ema-landing-orb{width:min(290px,68vw)}
+ .hero-copy{margin-top:0}
+}
+@media(max-width:560px){
+ .hero{min-height:calc(100svh - 58px);padding:4px 9px 28px}
+ .hero-visual{min-height:clamp(205px,31vh,270px)}
+ .ema-landing-orb{width:min(245px,66vw)}
+ .hero-copy{padding:20px 14px;border-radius:20px}
+ .hero-copy h1{font-size:clamp(26px,7.2vw,34px);line-height:1.35;margin:12px 0}
+ .hero-copy .lead{font-size:11px;line-height:1.9}
+}
+</style>
 <script>
 (async function(){
   try {
@@ -901,7 +924,29 @@ addEventListener('resize',resize,{passive:true});resize();if('serviceWorker'in n
 
 
 <script>
-(()=>{const splash=document.getElementById('ema-welcome-splash');const video=document.getElementById('ema-intro-video');const enter=document.getElementById('ema-welcome-skip');if(!splash||!enter)return;const key='ema_welcome_intro_played_v3';try{if(sessionStorage.getItem(key)==='1'){splash.remove();return}}catch(e){}let needsGesture=false;const close=()=>{try{sessionStorage.setItem(key,'1')}catch(e){}if(video)video.pause();splash.classList.add('is-leaving');setTimeout(()=>splash.remove(),850)};if(video){video.play().catch(()=>{needsGesture=true;enter.textContent='برای پخش ویدیو با صدا لمس کن'});video.addEventListener('ended',close,{once:true});video.addEventListener('error',()=>{video.style.display='none'},{once:true})}enter.addEventListener('click',()=>{if(video&&needsGesture){video.muted=false;video.play().then(()=>{needsGesture=false;enter.textContent='ورود به سایت'}).catch(()=>{enter.textContent='پخش ویدیو ممکن نشد؛ دوباره تلاش کن'});return}close()})})();
+(()=> {
+  const splash=document.getElementById('ema-welcome-splash');
+  const video=document.getElementById('ema-intro-video');
+  if(!splash||!video)return;
+  const key='ema_welcome_intro_played_v4';
+  try{if(sessionStorage.getItem(key)==='1'){splash.remove();return}}catch(e){}
+  let closed=false;
+  const close=()=>{
+    if(closed)return;
+    closed=true;
+    try{sessionStorage.setItem(key,'1')}catch(e){}
+    video.pause();
+    splash.classList.add('is-leaving');
+    setTimeout(()=>splash.remove(),850);
+  };
+  video.muted=true;
+  video.defaultMuted=true;
+  video.playsInline=true;
+  video.addEventListener('ended',close,{once:true});
+  video.addEventListener('error',close,{once:true});
+  const playback=video.play();
+  if(playback&&typeof playback.catch==='function')playback.catch(close);
+})();
 </script>
 <script src="ema-particle-orb.js"></script>
 </body></html>
