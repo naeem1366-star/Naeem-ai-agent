@@ -50,6 +50,18 @@ jobs:
           git checkout origin/main -- preview60fps.mp4
           test -s preview60fps.mp4
 
+      - name: Validate Android particle orb script
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const vm = require('node:vm');
+          const html = fs.readFileSync('app/src/main/assets/ema_particle_orb.html', 'utf8');
+          const match = html.match(/<script>([\\s\\S]*?)<\\/script>/);
+          if (!match) throw new Error('Android particle orb script is missing.');
+          new vm.Script(match[1], { filename: 'ema_particle_orb.html' });
+          console.log('Android particle orb JavaScript validation passed.');
+          NODE
+
       - name: Build release APK
         run: gradle --no-daemon --stacktrace --console=plain assembleDebug
 
