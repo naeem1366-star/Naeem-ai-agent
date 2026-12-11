@@ -1,0 +1,35 @@
+name: EMA web PR validation
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'website/**'
+      - '.github/workflows/ema-web-pr-check.yml'
+      - 'app/src/main/assets/ema-particle-orb.js'
+jobs:
+  validate-web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate JavaScript syntax
+        run: |
+          node --check website/ema-modules.js
+          node --check website/ema-account.js
+          node --check website/ema-social.js
+          node --check website/ema-particle-welcome.js
+          node --check website/ema-particle-orb.js
+          node --check app/src/main/assets/ema-particle-orb.js
+      - name: Validate orb placement and intro preservation
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const index = fs.readFileSync('website/index.html', 'utf8');
+          const app = fs.readFileSync('website/app.html', 'utf8');
+          if (!index.includes('preview60fps.mp4') || !index.includes('ema-intro-video')) throw new Error('Original intro video missing');
+          if (!index.includes('ema-landing-orb') || !app.includes('ema-chat-orb')) throw new Error('Particle orb placement missing');
+          if (!app.includes('ema-particle-orb.js') || !index.includes('ema-particle-orb.js')) throw new Error('Shared particle engine not loaded');
+          const web = fs.readFileSync('website/ema-particle-orb.js', 'utf8');
+          const android = fs.readFileSync('app/src/main/assets/ema-particle-orb.js', 'utf8');
+          if (web !== android) throw new Error('Web and Android particle engines differ');
+          console.log('EMA orb source and intro checks passed.');
+          NODE
