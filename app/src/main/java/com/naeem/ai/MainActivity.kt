@@ -198,7 +198,7 @@ class MainActivity : FragmentActivity() {
         val appPrefs = getSharedPreferences("naeem_app_state", Context.MODE_PRIVATE)
         val guestMode = mutableStateOf(appPrefs.getBoolean("guest_mode", false))
         val showAuthScreen = mutableStateOf(false)
-        val introVideoPending = mutableStateOf(!appPrefs.getBoolean("ema_intro_video_completed_v1", false))
+        val introVideoPending = mutableStateOf(!appPrefs.getBoolean("ema_intro_video_completed_v2", false))
         val orbWelcomeCompleted = mutableStateOf(appPrefs.getBoolean("ema_orb_welcome_completed_v1", false))
         val savedProfileName = profilePrefs.getString("user_name", "").orEmpty().trim()
         val profileCompleted = mutableStateOf(profilePrefs.getBoolean("profile_completed", false) && savedProfileName.split(Regex("\\s+")).size >= 2)
@@ -322,7 +322,7 @@ class MainActivity : FragmentActivity() {
                         PostLoginOrbWelcome {
                             introVideoPending.value = false
                             appPrefs.edit()
-                                .putBoolean("ema_intro_video_completed_v1", true)
+                                .putBoolean("ema_intro_video_completed_v2", true)
                                 .putBoolean("top_toolbar_tutorial_v5_done", false)
                                 .apply()
                         }
