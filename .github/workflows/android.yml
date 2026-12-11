@@ -62,6 +62,12 @@ jobs:
           git fetch origin main --depth=1
           git checkout origin/main -- website
 
+      - name: Include original intro video in website artifact
+        run: |
+          test -s preview60fps.mp4
+          cp preview60fps.mp4 website/preview60fps.mp4
+          test -s website/preview60fps.mp4
+
       - name: Write website download version
         env:
           VERSION_CODE: ${{ steps.app_version.outputs.code }}
