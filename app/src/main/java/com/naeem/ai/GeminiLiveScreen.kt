@@ -685,7 +685,7 @@ fun GeminiLiveScreen(
         // Main call action is centered and does not move when an error is shown.
         Spacer(Modifier.weight(0.02f))
         Box(
-            Modifier.size(208.dp).scale(if (running || connecting) scale else 1f),
+            Modifier.size(300.dp).scale(if (running || connecting) scale else 1f),
             contentAlignment = Alignment.Center
         ) {
             AndroidView(
