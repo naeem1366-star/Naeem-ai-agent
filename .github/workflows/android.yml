@@ -16,6 +16,7 @@ concurrency:
 
 jobs:
   build-and-publish:
+    if: startsWith(github.ref, 'refs/heads/release/')
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
