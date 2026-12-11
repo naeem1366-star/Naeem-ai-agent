@@ -2713,9 +2713,9 @@ fun NaeemApp(
                     .padding(padding)
                     .padding(horizontal = 16.dp)
             ) {
-                if (messages.isEmpty()) {
+                {
                     Column(
-                        Modifier.fillMaxSize().weight(1f).padding(horizontal = 8.dp),
+                        Modifier.fillMaxWidth().padding(horizontal = 8.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
@@ -2727,7 +2727,7 @@ fun NaeemApp(
                             else -> welcomeAudioLevel
                         }
                         AndroidView(
-                            modifier = Modifier.size(240.dp),
+                            modifier = Modifier.size(if (messages.isEmpty()) 240.dp else 116.dp),
                             factory = { viewContext ->
                                 android.webkit.WebView(viewContext).apply {
                                     setBackgroundColor(android.graphics.Color.TRANSPARENT)
