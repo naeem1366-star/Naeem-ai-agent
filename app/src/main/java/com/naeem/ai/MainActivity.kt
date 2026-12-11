@@ -4192,7 +4192,7 @@ private fun PostLoginOrbWelcome(onFinished: () -> Unit) {
                 resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM
                 setShutterBackgroundColor(android.graphics.Color.BLACK)
                 setBackgroundColor(android.graphics.Color.BLACK)
-                player = player
+                this.player = player
             }
         },
         update = { view -> if (view.player !== player) view.player = player }
