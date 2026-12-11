@@ -2713,8 +2713,7 @@ fun NaeemApp(
                     .padding(padding)
                     .padding(horizontal = 16.dp)
             ) {
-                {
-                    Column(
+                Column(
                         Modifier.fillMaxWidth().padding(horizontal = 8.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
@@ -2782,7 +2781,6 @@ fun NaeemApp(
                             textAlign = TextAlign.Center,
                             minLines = 2
                         )
-                    }
                 }
                 if (error.isNotBlank()) {
                     Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF3A2425)), modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
