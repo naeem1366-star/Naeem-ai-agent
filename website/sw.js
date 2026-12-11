@@ -1,4 +1,4 @@
-const CACHE = "ema-web-v43";
+const CACHE = "ema-web-v44";
 const ASSETS = [
   "./",
   "./index.html",
