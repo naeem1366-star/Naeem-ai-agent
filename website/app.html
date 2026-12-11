@@ -264,7 +264,7 @@ body.tools-collapsed .side{width:0;padding-left:0;padding-right:0;border:0;overf
 <span class="chat-control chat-service-note" id="chatServiceNote">تنظیمات مدل و صدا از بخش تنظیمات</span>
 <button class="btn secondary small" type="button" onclick="newChat()">＋ گفتگوی تازه</button>
 </div>
-<div class="ema-particle-orb ema-chat-orb" data-ema-particle-orb role="img" aria-label="گوی ذرات هوشمند ایما"><canvas aria-hidden="true"></canvas></div>
+<div class="ema-particle-orb ema-chat-orb" role="img" aria-label="گوی ذرات هوشمند ایما"></div>
 <div class="messages" id="messages"><div class="msg ai">سلام! من ایما هستم. 🌙<br>برای شروع وارد حساب ایما شو؛ بعد از آن به هستهٔ هوشمند مرکزی وصل می‌شوی و نیازی به واردکردن API Key نداری.</div></div>
 <div class="compose"><input id="chatImage" type="file" accept="image/*" hidden><button class="btn secondary" title="پیوست تصویر" onclick="document.getElementById('chatImage').click()">＋</button><button class="btn secondary" id="chatMicBtn" title="برای ضبط صدا بزن؛ برای پایان دوباره بزن" aria-label="ضبط صدای فارسی" aria-pressed="false" onclick="voiceInput()">🎙</button><textarea id="prompt" placeholder="پیامت را برای ایما بنویس… (Enter برای ارسال)" rows="1"></textarea><button class="btn" id="sendBtn">ارسال ↗</button></div>
 </div></div></section>
@@ -307,7 +307,7 @@ function start(){if(!raf)raf=requestAnimationFrame(frame)}function stop(){if(raf
 resize();start();window.addEventListener('resize',resize,{passive:true});document.addEventListener('visibilitychange',()=>document.hidden?stop():start());
 })();
 </script>
-<script src="ema-particle-orb.js"></script>
+<script src="ema-chat-particle-orb.js"></script>
 <script src="ema-modules.js"></script>
 <script src="ema-account.js"></script>
 <script src="ema-social.js"></script>
