@@ -61,6 +61,8 @@ import java.util.concurrent.TimeUnit
 import kotlin.math.max
 import kotlin.math.sqrt
 
+private fun safeLiveText(value: String): String = value.replace(Regex("(?i)gemini|gisoo(?:\\.pro)?"), "ایما")
+
 private data class GeminiLiveGrant(
     val model: String,
     val sessionLimitSeconds: Int,
@@ -255,7 +257,7 @@ private class GeminiLiveClient(private val context: Context) {
                         val code = serverError?.optString("code").orEmpty()
                         ready = false
                         recording = false
-                        onError("سرویس مکالمه زنده خطا داد${if (code.isNotBlank()) " ($code)" else ""}: ${message.ifBlank { "تنظیم نشست پذیرفته نشد." }}")
+                        onError(safeLiveText("سرویس مکالمه زنده خطا داد${if (code.isNotBlank()) " ($code)" else ""}: ${message.ifBlank { "تنظیم نشست پذیرفته نشد." }}"))
                         stopAudio()
                         return
                     }
@@ -294,7 +296,7 @@ private class GeminiLiveClient(private val context: Context) {
                         if (serverError != null) {
                             ready = false
                             recording = false
-                            onError("گفت‌وگوی زنده خطا داد: " + serverError.optString("message", "تنظیم نشست پذیرفته نشد."))
+                            onError(safeLiveText("گفت‌وگوی زنده خطا داد: " + serverError.optString("message", "تنظیم نشست پذیرفته نشد.")))
                             stopAudio()
                             webSocket.close(1011, "EMA Live error")
                         }
@@ -341,7 +343,7 @@ private class GeminiLiveClient(private val context: Context) {
                     if (eventType == "response.done") onStatus("گوش می‌دم…")
                 }.onFailure {
                     val detail = it.message ?: "دریافت پاسخ صوتی ناموفق بود."
-                    onError("پاسخ صوتی قابل پردازش نبود: $detail")
+                    onError(safeLiveText("پاسخ صوتی قابل پردازش نبود: $detail"))
                 }
             }
 
@@ -366,7 +368,7 @@ private class GeminiLiveClient(private val context: Context) {
                 }.orEmpty()
                 val serverBody = response?.body?.string()?.take(900).orEmpty()
                 val detail = causes.ifBlank { "UnknownSocketFailure" }
-                onError("خطای اتصال زنده: $detail$responseInfo${if (serverBody.isNotBlank()) " · $serverBody" else ""}")
+                onError(safeLiveText("خطای اتصال زنده: $detail$responseInfo${if (serverBody.isNotBlank()) " · $serverBody" else ""}"))
                 stopAudio()
                 onFinished()
             }
@@ -376,7 +378,7 @@ private class GeminiLiveClient(private val context: Context) {
                 setupTimeout = null
                 val wasReady = ready
                 ready = false
-                if (!wasReady) onError("اتصال پیش از آماده‌شدن نشست بسته شد؛ کد $code · ${reason.ifBlank { "بدون توضیح سرور" }}")
+                if (!wasReady) onError(safeLiveText("اتصال پیش از آماده‌شدن نشست بسته شد؛ کد $code · ${reason.ifBlank { "بدون توضیح سرور" }}"))
                 stopAudio()
                 onFinished()
             }
