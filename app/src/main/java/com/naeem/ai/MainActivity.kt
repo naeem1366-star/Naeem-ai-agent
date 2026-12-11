@@ -29,6 +29,11 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.animation.core.*
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.BlendMode
@@ -2153,67 +2158,6 @@ fun NaeemApp(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Surface(
-                                onClick = {
-                                    showEmaChatModelPicker = true
-                                    if (!emaChatModelsLoaded && !emaChatModelsLoading) {
-                                        emaChatModelsLoading = true
-                                        emaChatModelsError = ""
-                                        scope.launch {
-                                            runCatching { GisooCatalogClient(BuildConfig.CHAT_GATEWAY_URL, chatAccessToken).models("chat") }
-                                                .onSuccess { emaChatModels = it; emaChatModelsLoaded = true }
-                                                .onFailure { emaChatModelsError = it.message ?: "دریافت مدل‌های چت ناموفق بود." }
-                                            emaChatModelsLoading = false
-                                        }
-                                    }
-                                },
-                                enabled = !busy,
-                                color = SupraGlass.Navy,
-                                shape = RoundedCornerShape(13.dp),
-                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x558DE6C3)),
-                                modifier = Modifier.onGloballyPositioned { toolbarModelBounds = it.boundsInWindow() }
-                            ) {
-                                Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Default.Psychology, null, tint = SupraGlass.Ice, modifier = Modifier.size(17.dp))
-                                    Spacer(Modifier.width(7.dp))
-                                    Text(
-                                        if (selectedChatProvider == "auto") "پلن: رایگان ایما" else "پلن: مدل انتخابی",
-                                        color = Color.White, style = MaterialTheme.typography.labelLarge, maxLines = 1
-                                    )
-                                    Spacer(Modifier.width(5.dp))
-                                    Icon(Icons.Default.ExpandLess, null, tint = SupraGlass.Ice, modifier = Modifier.size(16.dp))
-                                }
-                            }
-                            Spacer(Modifier.weight(1f))
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                                IconButton(
-                                    onClick = { showHub = true },
-                                    enabled = !busy,
-                                    modifier = Modifier.size(38.dp).onGloballyPositioned { toolbarAppsBounds = it.boundsInWindow() }
-                                ) {
-                                    Icon(Icons.Default.Apps, contentDescription = if (isEnglish) "My spaces and tools" else "فضاهای من و مرکز فرماندهی امکانات", tint = SupraGlass.Ice)
-                                }
-                                IconButton(
-                                    onClick = { requestDnaAccess() },
-                                    modifier = Modifier.size(38.dp).onGloballyPositioned { dnaTargetBounds = it.boundsInWindow() }
-                                ) {
-                                    Icon(Icons.Default.Fingerprint, contentDescription = if (isEnglish) "My Digital DNA" else "شناخت دیجیتال من", tint = SupraGlass.Ice)
-                                }
-                                IconButton(
-                                    onClick = { showLiveConversation = true },
-                                    modifier = Modifier.size(38.dp).onGloballyPositioned { toolbarLiveBounds = it.boundsInWindow() }
-                                ) {
-                                    Icon(Icons.Default.GraphicEq, contentDescription = if (isEnglish) "EMA Live" else "ایما لایو؛ گفتگوی زنده با ایما", tint = SupraGlass.Ice)
-                                }
-                                IconButton(
-                                    onClick = { showGisooStudio = true },
-                                    enabled = !busy,
-                                    modifier = Modifier.size(38.dp).onGloballyPositioned { toolbarPlusBounds = it.boundsInWindow() }
-                                ) {
-                                    Icon(Icons.Default.AutoAwesome, contentDescription = "EMA Plus", tint = SupraGlass.Ice)
-                                }
-                            }
-                        }
                         if (showEmaChatModelPicker) {
                             val filteredChatModels = emaChatModels.filter {
                                 val q = emaChatModelSearch.trim()
@@ -2561,119 +2505,132 @@ fun NaeemApp(
                                 }
                             )
                         }
-                        CompositionLocalProvider(LocalMinimumInteractiveComponentEnforcement provides false) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        AnimatedVisibility(
+                            visible = showComposerMenu,
+                            enter = slideInVertically(initialOffsetY = { -it }) + fadeIn(),
+                            exit = slideOutVertically(targetOffsetY = { -it }) + fadeOut()
                         ) {
-                            Box {
-                                IconButton(
-                                    onClick = { showComposerMenu = true },
-                                    enabled = !busy,
-                                    modifier = Modifier.size(32.dp).onGloballyPositioned { toolbarAttachBounds = it.boundsInWindow() }
-                                 ) { Icon(Icons.Default.Add, contentDescription = "پیوست و ابزارها", tint = Gold, modifier = Modifier.size(22.dp)) }
-                                DropdownMenu(
-                                    expanded = showComposerMenu,
-                                    onDismissRequest = { showComposerMenu = false },
-                                    containerColor = Panel
+                            Surface(
+                                modifier = Modifier.fillMaxWidth().padding(bottom = 7.dp),
+                                color = Color(0xF0182B43),
+                                shape = RoundedCornerShape(22.dp),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, SupraGlass.Ice.copy(alpha = 0.22f))
+                            ) {
+                                Column(
+                                    Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(9.dp)
                                 ) {
-                                    DropdownMenuItem(
-                                        text = { Text("گرفتن عکس با دوربین") },
-                                        leadingIcon = { Icon(Icons.Default.PhotoCamera, contentDescription = null) },
-                                        onClick = { showComposerMenu = false; showCameraCapture = true }
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text("پیوست فایل (PDF، Word، Excel و متن)") },
-                                        leadingIcon = { Icon(Icons.Default.AttachFile, contentDescription = null) },
-                                        onClick = { showComposerMenu = false; textFilePicker.launch(arrayOf(
-                                            "application/pdf",
-                                            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-                                            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                                            "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-                                            "text/*", "application/json", "application/xml"
-                                        )) }
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text("استودیوی ساخت تصویر") },
-                                        leadingIcon = { Icon(Icons.Default.AutoAwesome, contentDescription = null) },
-                                        onClick = { showComposerMenu = false; imageMode = false; selectedImage = null; selectedImageBase64 = null; showImageStudio = true; prompt = "" }
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text(if (searchMode) "خاموش‌کردن جست‌وجوی وب" else "جست‌وجوی وب") },
-                                        leadingIcon = { Icon(Icons.Default.TravelExplore, contentDescription = null) },
-                                        onClick = { showComposerMenu = false; searchMode = !searchMode }
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text("راهنمای دستیار صوتی") },
-                                        leadingIcon = { Icon(Icons.Default.Info, contentDescription = null) },
-                                        onClick = { showComposerMenu = false; showVoiceHelp = true }
-                                    )
-                                }
-                            }
-                            IconButton(
-                                onClick = { imagePicker.launch("image/*") },
-                                enabled = !busy,
-                                modifier = Modifier.size(32.dp).onGloballyPositioned { toolbarImageBounds = it.boundsInWindow() }
-                             ) { Icon(Icons.Default.Image, contentDescription = "افزودن تصویر", tint = Gold, modifier = Modifier.size(20.dp)) }
-                            IconButton(
-                                onClick = {
-                                    if (!busy) {
-                                        if (listening) stopVoiceCapture?.invoke()
-                                        else {
-                                            conversationMode = true
-                                            startVoiceCapture?.invoke()
+                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                        Spacer(Modifier.weight(1f))
+                                        Text(if (isEnglish) "Tools" else "ابزارها", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                                        Spacer(Modifier.weight(1f))
+                                        IconButton(onClick = { showComposerMenu = false }, modifier = Modifier.size(28.dp)) {
+                                            Icon(Icons.Default.Close, contentDescription = "بستن ابزارها", tint = SupraGlass.Silver)
                                         }
                                     }
-                                },
-                                enabled = !busy || conversationMode,
-                                modifier = Modifier.size(34.dp).background(if (conversationMode || listening) Gold else Panel, CircleShape).onGloballyPositioned { micTargetBounds = it.boundsInWindow(); toolbarMicBounds = it.boundsInWindow() }
-                            ) {
-                                Icon(
-                                    if (listening) Icons.Default.Stop else Icons.Default.Mic,
-                                    contentDescription = if (listening) "توقف ضبط و تبدیل گفتار به متن" else "شروع ضبط پیام صوتی",
-                                    tint = if (listening) Color.White else Gold
-                                )
-                            }
-                            if (showVoiceHelp) {
-                                AlertDialog(
-                                    onDismissRequest = { showVoiceHelp = false },
-                                    title = { Text(if (isEnglish) "EMA Life Assistant" else "دستیار زندگی ایما", color = Color.White, fontWeight = FontWeight.Bold) },
-                                    text = {
-                                        Text(
-                                             if (isEnglish) "Tap the microphone to dictate. The recognized text appears in the message box so you can review or edit it, then press Send. The microphone is never kept on in the background."
-                                             else "میکروفون را لمس کن و صحبتت را بگو؛ متن تشخیص‌داده‌شده داخل کادر پیام قرار می‌گیرد تا بخوانی یا ویرایشش کنی. هر وقت آماده بودی خودت دکمه ارسال را بزن. میکروفون در پس‌زمینه شنود نمی‌کند.",
-                                            color = SupraGlass.Silver,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            lineHeight = 22.sp
-                                        )
-                                    },
-                                    confirmButton = {
-                                        TextButton(onClick = { showVoiceHelp = false }) { Text(if (isEnglish) "Got it" else "متوجه شدم", color = Gold) }
-                                    },
-                                    containerColor = Panel,
-                                    titleContentColor = Color.White,
-                                    textContentColor = SupraGlass.Silver
-                                )
-                            }
-                            OutlinedTextField(
-                                value = prompt, onValueChange = { prompt = it },
-                                modifier = Modifier.weight(1f).heightIn(min = 44.dp).onGloballyPositioned { inputTargetBounds = it.boundsInWindow(); toolbarInputBounds = it.boundsInWindow() },
-                                placeholder = { Text(appText(if (imageMode) "توضیح تصویری که می‌خواهی بسازم…" else if (conversationMode) "در حال ضبط پیام صوتی…" else "پیامت رو بنویس…", isEnglish), color = Muted) },
-                                minLines = 1, maxLines = 4, shape = RoundedCornerShape(22.dp),
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    focusedBorderColor = Gold, unfocusedBorderColor = SupraGlass.Edge,
-                                    focusedContainerColor = Color(0x16FFFFFF), unfocusedContainerColor = Color(0x10FFFFFF)
-                                )
-                            )
-                            IconButton(
-                                onClick = { sendMessage(false) },
-                                enabled = !busy && (prompt.isNotBlank() || !selectedImageBase64.isNullOrBlank() || !selectedFileText.isNullOrBlank()),
-                                modifier = Modifier.size(36.dp).background(if (!busy && (prompt.isNotBlank() || !selectedImageBase64.isNullOrBlank() || !selectedFileText.isNullOrBlank())) Gold else Panel, CircleShape).onGloballyPositioned { sendTargetBounds = it.boundsInWindow(); toolbarSendBounds = it.boundsInWindow() }
-                            ) {
-                                Icon(Icons.Default.Send, contentDescription = if (imageMode) "ساخت تصویر" else "ارسال", tint = if (!busy && (prompt.isNotBlank() || !selectedImageBase64.isNullOrBlank() || !selectedFileText.isNullOrBlank())) Ink else Muted)
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                        AssistChip(onClick = { showComposerMenu = false; imagePicker.launch("image/*") }, label = { Text("انتخاب عکس") }, leadingIcon = { Icon(Icons.Default.Image, null) }, modifier = Modifier.weight(1f))
+                                        AssistChip(onClick = { showComposerMenu = false; showCameraCapture = true }, label = { Text("دوربین") }, leadingIcon = { Icon(Icons.Default.PhotoCamera, null) }, modifier = Modifier.weight(1f))
+                                        AssistChip(onClick = { showComposerMenu = false; textFilePicker.launch(arrayOf("application/pdf","application/vnd.openxmlformats-officedocument.wordprocessingml.document","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","application/vnd.openxmlformats-officedocument.presentationml.presentation","text/*","application/json","application/xml")) }, label = { Text("فایل") }, leadingIcon = { Icon(Icons.Default.AttachFile, null) }, modifier = Modifier.weight(1f))
+                                    }
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                        AssistChip(onClick = { showComposerMenu = false; showImageStudio = true; prompt = "" }, label = { Text("ساخت تصویر") }, leadingIcon = { Icon(Icons.Default.AutoAwesome, null) }, modifier = Modifier.weight(1f))
+                                        AssistChip(onClick = { showComposerMenu = false; searchMode = !searchMode }, label = { Text(if (searchMode) "وب: روشن" else "جست‌وجوی وب") }, leadingIcon = { Icon(Icons.Default.TravelExplore, null) }, modifier = Modifier.weight(1f))
+                                        AssistChip(onClick = {
+                                            showComposerMenu = false
+                                            showEmaChatModelPicker = true
+                                            if (!emaChatModelsLoaded && !emaChatModelsLoading) {
+                                                emaChatModelsLoading = true
+                                                emaChatModelsError = ""
+                                                scope.launch {
+                                                    runCatching { GisooCatalogClient(BuildConfig.CHAT_GATEWAY_URL, chatAccessToken).models("chat") }
+                                                        .onSuccess { emaChatModels = it; emaChatModelsLoaded = true }
+                                                        .onFailure { emaChatModelsError = it.message ?: "دریافت مدل‌های چت ناموفق بود." }
+                                                    emaChatModelsLoading = false
+                                                }
+                                            }
+                                        }, label = { Text("مدل چت") }, leadingIcon = { Icon(Icons.Default.Psychology, null) }, modifier = Modifier.weight(1f))
+                                    }
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                        AssistChip(onClick = { showComposerMenu = false; showHub = true }, label = { Text("همه ابزارها") }, leadingIcon = { Icon(Icons.Default.Apps, null) }, modifier = Modifier.weight(1f))
+                                        AssistChip(onClick = { showComposerMenu = false; requestDnaAccess() }, label = { Text("DNA من") }, leadingIcon = { Icon(Icons.Default.Fingerprint, null) }, modifier = Modifier.weight(1f))
+                                        AssistChip(onClick = { showComposerMenu = false; showLiveConversation = true }, label = { Text("گفتگوی زنده") }, leadingIcon = { Icon(Icons.Default.GraphicEq, null) }, modifier = Modifier.weight(1f))
+                                    }
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                        AssistChip(onClick = { showComposerMenu = false; showGisooStudio = true }, label = { Text("استودیو") }, leadingIcon = { Icon(Icons.Default.AutoAwesome, null) }, modifier = Modifier.weight(1f))
+                                        AssistChip(onClick = { showComposerMenu = false; showVoiceHelp = true }, label = { Text("راهنمای صدا") }, leadingIcon = { Icon(Icons.Default.Info, null) }, modifier = Modifier.weight(1f))
+                                        AssistChip(onClick = { showComposerMenu = false; showSettings = true }, label = { Text("تنظیمات") }, leadingIcon = { Icon(Icons.Default.Settings, null) }, modifier = Modifier.weight(1f))
+                                    }
+                                }
                             }
                         }
+                        if (showVoiceHelp) {
+                            AlertDialog(
+                                onDismissRequest = { showVoiceHelp = false },
+                                title = { Text(if (isEnglish) "EMA Life Assistant" else "دستیار صوتی ایما", color = Color.White, fontWeight = FontWeight.Bold) },
+                                text = { Text(if (isEnglish) "Tap the microphone to dictate. The recognized text appears in the message box so you can review or edit it. The microphone is never kept on in the background." else "میکروفون را لمس کن و صحبتت را بگو؛ متن تشخیص‌داده‌شده داخل کادر پیام قرار می‌گیرد تا بررسی یا ویرایشش کنی. میکروفون در پس‌زمینه شنود نمی‌کند.", color = SupraGlass.Silver, style = MaterialTheme.typography.bodyMedium, lineHeight = 22.sp) },
+                                confirmButton = { TextButton(onClick = { showVoiceHelp = false }) { Text(if (isEnglish) "Got it" else "متوجه شدم", color = Gold) } },
+                                containerColor = Panel
+                            )
+                        }
+                        CompositionLocalProvider(LocalMinimumInteractiveComponentEnforcement provides false) {
+                            Surface(
+                                color = Color(0xE8172B43),
+                                tonalElevation = 0.dp,
+                                shape = RoundedCornerShape(30.dp),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = 0.28f)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 7.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    IconButton(
+                                        onClick = { showComposerMenu = !showComposerMenu },
+                                        enabled = !busy,
+                                        modifier = Modifier.size(38.dp).onGloballyPositioned { toolbarAttachBounds = it.boundsInWindow() }
+                                    ) {
+                                        Icon(if (showComposerMenu) Icons.Default.Close else Icons.Default.Add, contentDescription = if (isEnglish) "Tools and attachments" else "ابزارها و پیوست‌ها", tint = Gold, modifier = Modifier.size(24.dp))
+                                    }
+                                    IconButton(
+                                        onClick = {
+                                            if (!busy) {
+                                                if (listening) stopVoiceCapture?.invoke()
+                                                else { conversationMode = true; startVoiceCapture?.invoke() }
+                                            }
+                                        },
+                                        enabled = !busy || conversationMode,
+                                        modifier = Modifier.size(36.dp).background(if (conversationMode || listening) Gold else Color.Transparent, CircleShape).onGloballyPositioned { micTargetBounds = it.boundsInWindow(); toolbarMicBounds = it.boundsInWindow() }
+                                    ) {
+                                        Icon(if (listening) Icons.Default.Stop else Icons.Default.Mic, contentDescription = if (listening) "توقف ضبط" else "پیام صوتی", tint = if (listening) Color.White else SupraGlass.Ice)
+                                    }
+                                    OutlinedTextField(
+                                        value = prompt,
+                                        onValueChange = { prompt = it },
+                                        modifier = Modifier.weight(1f).heightIn(min = 42.dp).onGloballyPositioned { inputTargetBounds = it.boundsInWindow(); toolbarInputBounds = it.boundsInWindow() },
+                                        placeholder = { Text(appText(if (imageMode) "توضیح تصویری که می‌خواهی بسازم…" else if (conversationMode) "در حال ضبط پیام صوتی…" else "پیامت رو بنویس…", isEnglish), color = Muted, maxLines = 1) },
+                                        minLines = 1,
+                                        maxLines = 3,
+                                        shape = RoundedCornerShape(24.dp),
+                                        colors = OutlinedTextFieldDefaults.colors(
+                                            focusedBorderColor = Color.Transparent,
+                                            unfocusedBorderColor = Color.Transparent,
+                                            disabledBorderColor = Color.Transparent,
+                                            focusedContainerColor = Color.Transparent,
+                                            unfocusedContainerColor = Color.Transparent,
+                                            cursorColor = SupraGlass.Ice
+                                        )
+                                    )
+                                    IconButton(
+                                        onClick = { sendMessage(false) },
+                                        enabled = !busy && (prompt.isNotBlank() || !selectedImageBase64.isNullOrBlank() || !selectedFileText.isNullOrBlank()),
+                                        modifier = Modifier.size(38.dp).background(if (!busy && (prompt.isNotBlank() || !selectedImageBase64.isNullOrBlank() || !selectedFileText.isNullOrBlank())) Gold else Panel, CircleShape).onGloballyPositioned { sendTargetBounds = it.boundsInWindow(); toolbarSendBounds = it.boundsInWindow() }
+                                    ) {
+                                        Icon(Icons.Default.Send, contentDescription = if (imageMode) "ساخت تصویر" else "ارسال", tint = if (!busy && (prompt.isNotBlank() || !selectedImageBase64.isNullOrBlank() || !selectedFileText.isNullOrBlank())) Ink else Muted)
+                                    }
+                                }
+                            }
                         }
                     }
                 }
