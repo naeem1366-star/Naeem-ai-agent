@@ -799,94 +799,92 @@ fun NaeemApp(store: SecureConfigStore) {
 
 @Composable
 private fun ThinkingOrb() {
-    val transition = rememberInfiniteTransition(label = "ema-orb")
-    val orbitPhase by transition.animateFloat(
+    val transition = rememberInfiniteTransition(label = "ema-particle-orb")
+    val phase by transition.animateFloat(
         0f, 360f,
-        infiniteRepeatable(tween(7200, easing = LinearEasing)),
-        label = "orbit-rotation"
-    )
-    val spherePhase by transition.animateFloat(
-        360f, 0f,
-        infiniteRepeatable(tween(5100, easing = LinearEasing)),
-        label = "sphere-counter-rotation"
+        infiniteRepeatable(tween(18000, easing = LinearEasing)),
+        label = "particle-orbit"
     )
     val pulse by transition.animateFloat(
         0.96f, 1.04f,
-        infiniteRepeatable(tween(1900, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "orb-pulse"
+        infiniteRepeatable(tween(2200, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "particle-pulse"
     )
-    Canvas(Modifier.size(112.dp)) {
+    // Lightweight native rendering of the same spherical particle-orb motion used on the web.
+    val particles = remember {
+        List(820) {
+            floatArrayOf(
+                kotlin.random.Random.nextFloat(),
+                kotlin.random.Random.nextFloat() * 2f - 1f,
+                kotlin.random.Random.nextFloat(),
+                kotlin.random.Random.nextFloat(),
+                kotlin.random.Random.nextFloat()
+            )
+        }
+    }
+    Canvas(Modifier.size(132.dp)) {
         val center = Offset(size.width / 2f, size.height / 2f)
-        val radius = size.minDimension * 0.285f * pulse
-        val sphereBounds = Rect(center.x - radius, center.y - radius, center.x + radius, center.y + radius)
-        // Soft volumetric aura, with no rectangular frame.
-        drawCircle(Color(0xFF7DE0B1).copy(alpha = 0.14f), radius * 1.72f, center)
-        drawCircle(Color(0xFF000000).copy(alpha = 0.38f), radius * 1.12f, Offset(center.x + radius * 0.12f, center.y + radius * 0.25f))
+        val base = size.minDimension * 0.285f * pulse
         drawCircle(
             brush = Brush.radialGradient(
-                colors = listOf(Color(0xFFEFFFF7), Color(0xFFB8F3D8), Color(0xFF65C99A), Color(0xFF285E50), Color(0xFF101B19)),
-                center = Offset(center.x - radius * 0.34f, center.y - radius * 0.43f),
-                radius = radius * 1.95f
+                colors = listOf(Color(0x3374E8D5), Color(0x1A6E9BFF), Color.Transparent),
+                center = center,
+                radius = base * 2.35f
             ),
-            radius = radius,
+            radius = base * 2.35f,
             center = center
         )
-        // Rotating curved meridians make the sphere itself visibly spin opposite to its rings.
-        clipPath(Path().apply { addOval(sphereBounds) }) {
-            rotate(spherePhase, center) {
-                drawOval(
-                    color = Color(0xFFD8FFEA).copy(alpha = 0.46f),
-                    topLeft = Offset(center.x - radius * 0.40f, center.y - radius),
-                    size = androidx.compose.ui.geometry.Size(radius * 0.80f, radius * 2f),
-                    style = Stroke(width = 1.5.dp.toPx())
-                )
-                drawOval(
-                    color = Color(0xFF174B3C).copy(alpha = 0.48f),
-                    topLeft = Offset(center.x - radius * 0.76f, center.y - radius),
-                    size = androidx.compose.ui.geometry.Size(radius * 1.52f, radius * 2f),
-                    style = Stroke(width = 2.dp.toPx())
-                )
-                drawArc(
-                    color = Color.White.copy(alpha = 0.25f),
-                    startAngle = 205f,
-                    sweepAngle = 125f,
-                    useCenter = false,
-                    topLeft = Offset(center.x - radius, center.y - radius * 0.42f),
-                    size = androidx.compose.ui.geometry.Size(radius * 2f, radius * 0.84f),
-                    style = Stroke(width = 2.dp.toPx())
+        val spin = Math.toRadians(phase.toDouble())
+        particles.forEach { p ->
+            val z = p[1]
+            val ring = kotlin.math.sqrt((1f - z * z).coerceAtLeast(0f))
+            val angle = p[0] * (Math.PI * 2.0) - spin * (0.24 + p[4] * 0.05)
+            val orbit = base * ring * (0.82f + p[2] * 0.18f)
+            val x = center.x + kotlin.math.cos(angle).toFloat() * orbit
+            val y = center.y + kotlin.math.sin(angle).toFloat() * orbit * 0.82f
+            val depth = 0.54f + 0.46f * ((z + 1f) / 2f)
+            val shimmer = 0.78f + 0.22f * kotlin.math.sin(spin * 1.8 + p[4] * 6.28).toFloat()
+            val alpha = (0.22f + depth * 0.68f) * shimmer
+            val color = if (p[4] > 0.86f) {
+                Color(0xFFFFB17D).copy(alpha = alpha * 0.9f)
+            } else {
+                Color(
+                    red = 0.34f + depth * 0.18f,
+                    green = 0.78f + depth * 0.12f,
+                    blue = 0.74f + depth * 0.18f,
+                    alpha = alpha
                 )
             }
+            drawCircle(
+                color = color,
+                radius = (0.55f + p[3] * 0.95f) * (0.72f + depth * 0.52f),
+                center = Offset(x, y)
+            )
         }
+        // Two transparent orbital paths give the particle sphere its familiar EMA silhouette.
+        rotate(phase, center) {
+            drawOval(
+                color = Color(0xAA9AF0E2),
+                topLeft = Offset(center.x - base * 1.55f, center.y - base * 0.43f),
+                size = androidx.compose.ui.geometry.Size(base * 3.10f, base * 0.86f),
+                style = Stroke(width = 1.15.dp.toPx())
+            )
+        }
+        rotate(-phase * 0.72f + 58f, center) {
+            drawOval(
+                color = Color(0x887FB7FF),
+                topLeft = Offset(center.x - base * 1.72f, center.y - base * 0.49f),
+                size = androidx.compose.ui.geometry.Size(base * 3.44f, base * 0.98f),
+                style = Stroke(width = 0.9.dp.toPx())
+            )
+        }
+        val markerAngle = spin
         drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(Color.White.copy(alpha = 0.82f), Color(0xFFC9FFE3).copy(alpha = 0.24f), Color.Transparent),
-                center = Offset(center.x - radius * 0.40f, center.y - radius * 0.52f),
-                radius = radius * 0.95f
-            ),
-            radius = radius * 0.95f,
-            center = center
-        )
-        // Two independent orbital rings spin in the opposite direction to the sphere.
-        drawArc(
-            Color(0xFF9AF0C5).copy(alpha = 0.94f),
-            orbitPhase, 205f, false,
-            Offset(center.x - radius * 1.52f, center.y - radius * 0.45f),
-            androidx.compose.ui.geometry.Size(radius * 3.04f, radius * 0.90f),
-            style = Stroke(width = 1.8.dp.toPx())
-        )
-        drawArc(
-            Color(0xFF3B9C78).copy(alpha = 0.84f),
-            orbitPhase + 180f, 205f, false,
-            Offset(center.x - radius * 1.60f, center.y - radius * 0.32f),
-            androidx.compose.ui.geometry.Size(radius * 3.20f, radius * 0.66f),
-            style = Stroke(width = 1.2.dp.toPx())
-        )
-        val orbitAngle = Math.toRadians(orbitPhase.toDouble())
-        drawCircle(
-            Color(0xFFB8F3D8), 3.5.dp.toPx(),
-            Offset(
-                center.x + (radius * 1.48f * kotlin.math.cos(orbitAngle)).toFloat(),
-                center.y + (radius * 0.46f * kotlin.math.sin(orbitAngle)).toFloat()
+            color = Color(0xFFE4FFF9),
+            radius = 2.3.dp.toPx(),
+            center = Offset(
+                center.x + kotlin.math.cos(markerAngle).toFloat() * base * 1.52f,
+                center.y + kotlin.math.sin(markerAngle).toFloat() * base * 0.43f
             )
         )
     }
