@@ -2635,6 +2635,7 @@ fun NaeemApp(
                     }
                 }
             }
+            }
         ) { padding ->
             Column(
                 Modifier.fillMaxSize()
@@ -2663,14 +2664,36 @@ fun NaeemApp(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
-                        Text(
-                            if (isEnglish) "Hi $firstName, how are you?" else "سلام $firstName، خوبی؟",
-                            color = SupraGlass.Silver,
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontSize = 25.sp,
-                            fontWeight = FontWeight.Bold,
-                            textAlign = TextAlign.Center
-                        )
+                        if (isEnglish) {
+                            Text(
+                                "Hi $firstName, how are you?",
+                                color = SupraGlass.Silver,
+                                style = MaterialTheme.typography.headlineSmall,
+                                fontSize = 25.sp,
+                                fontWeight = FontWeight.Bold,
+                                textAlign = TextAlign.Center
+                            )
+                        } else {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    "سلام",
+                                    color = SupraGlass.Silver,
+                                    fontSize = 27.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    "$firstName، خوبی؟",
+                                    color = SupraGlass.Silver,
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
+                        }
                         Text(
                             if (isEnglish) "Want to talk about anything on your mind?" else "دوست داری درباره هر چیزی که توی ذهنته با هم صحبت کنیم؟",
                             color = SupraGlass.Muted,
