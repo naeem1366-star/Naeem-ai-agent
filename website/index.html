@@ -491,14 +491,24 @@ h1{font-size:clamp(34px,4.9vw,62px)}
 </head>
 <body>
 <div id="ema-welcome-splash" aria-label="EMA video introduction">
- <video id="ema-intro-video" autoplay muted playsinline webkit-playsinline preload="auto">
+ <video id="ema-intro-video" playsinline webkit-playsinline preload="auto">
   <source src="preview60fps.mp4" type="video/mp4">
  </video>
+ <button id="ema-welcome-enter" type="button" hidden>پخش ویدیو</button>
 </div>
 <canvas id="particles"></canvas>
 <canvas id="code-rain" aria-hidden="true"></canvas>
 <div class="wrap">
-<header><nav class="nav"><a href="#how-it-works">قابلیت‌ها</a><button onclick="showAbout()">ایما چیست؟</button></nav></header>
+<header>
+ <div class="brand"><strong>EMA</strong><small>YOUR LIFE · ONE INTELLIGENCE</small></div>
+ <nav class="nav">
+  <a href="#how-it-works">قابلیت‌ها</a>
+  <a id="android-download-top" href="https://github.com/naeem1366-star/Naeem-ai-agent/releases/download/ema-android-latest/EMA-Android.apk">اندروید <span id="android-version-top">v101</span> ↓</a>
+  <button type="button" onclick="showIosInstallGuide()">نسخه iOS</button>
+  <a class="nav-primary" href="app.html">ورود به وب‌اپ ↗</a>
+  <button onclick="showAbout()">ایما چیست؟</button>
+ </nav>
+</header>
 <main>
 <section class="hero">
 <div class="hero-copy"><div class="web-beta-label">نسخه آزمایشی وب</div><div class="eyebrow"><span class="dot"></span> YOUR LIFE · ONE INTELLIGENCE</div><h1>تو زندگی کن؛<br><span>ایما حواسش هست.</span></h1><p class="lead">ایما فقط یک چت‌بات برای جواب‌دادن نیست؛ یک همراه هوشمند و چندابزاری است. با او حرف می‌زنی، ایده‌ها و اتفاق‌های روزمره‌ات را تعریف می‌کنی و با اجازهٔ تو، اطلاعات مهم در حافظه و بخش‌های مرتبط زندگی‌ات ثبت می‌شوند. هرچه شناخت دقیق‌تر و اطلاعاتت کامل‌تر شود، پیشنهادها و راهنمایی‌های ایما هم می‌توانند مرتبط‌تر و کاربردی‌تر شوند.</p><p class="hero-tagline">همراه هوشمند برای فکر کردن، خلق کردن و انجام دادن.</p><div class="micro">یک حساب کاربری · تجربهٔ وب و اندروید · طراحی‌شده برای همراهی روزمره</div><div class="hero-actions"><a class="btn btn-main" href="#applications">رفتن به بخش اپلیکیشن <span>↓</span></a></div></div>
@@ -631,7 +641,7 @@ h1{font-size:clamp(34px,4.9vw,62px)}
 
 <div class="demo-feature-note"><b>حریم خصوصی و شفافیت:</b> اطلاعات شخصی با اجازه و کنترل تو نگهداری می‌شوند. می‌توانی موارد ذخیره‌شده را مرور و اصلاح کنی؛ قابلیت‌های هر بخش نیز به اتصال‌ها و سرویس‌های فعال وابسته است.</div>
 </section>
-<section class="section" id="applications" style="padding-top:0"><div class="band"><div><h2>اپلیکیشن ایما</h2><p>برای ورود به فضای اصلی ایما، نسخهٔ وب را باز کن. گفت‌وگو و بخش‌های مختلف ایما از همین‌جا در دسترس‌اند.</p></div><div class="hero-actions" style="display:flex;gap:10px;flex-wrap:wrap;margin:0"><a class="btn btn-main" href="app.html">ورود به وب‌اپ ایما ↗</a><a class="btn btn-ghost" id="android-download" href="https://github.com/naeem1366-star/Naeem-ai-agent/releases/download/ema-android-latest/EMA-Android.apk">دانلود اپلیکیشن اندروید <span id="android-version">v101</span> ↓</a></div></div></section>
+<section class="section" id="applications" style="padding-top:0"><div class="band"><div><h2>اپلیکیشن ایما</h2><p>برای ورود به فضای اصلی ایما، نسخهٔ وب را باز کن. گفت‌وگو و بخش‌های مختلف ایما از همین‌جا در دسترس‌اند.</p></div><div class="hero-actions" style="display:flex;gap:10px;flex-wrap:wrap;margin:0"><a class="btn btn-main" href="app.html">ورود به وب‌اپ ایما ↗</a><a class="btn btn-ghost" id="android-download" href="https://github.com/naeem1366-star/Naeem-ai-agent/releases/download/ema-android-latest/EMA-Android.apk">دانلود اپلیکیشن اندروید <span id="android-version">v101</span> ↓</a><button class="btn btn-ghost" type="button" onclick="showIosInstallGuide()">نصب نسخه iOS ↗</button></div></div></section>
 </main>
 <footer><span>EMA PLATFORM · PRIVATE BY DESIGN</span><span>© 2026 EMA</span><span><a href="app.html">ورود به نسخهٔ وب ↗</a></span></footer>
 </div>
@@ -885,6 +895,8 @@ addEventListener('resize',resize,{passive:true});resize();if('serviceWorker'in n
 #ema-welcome-splash{position:fixed;inset:0;z-index:99999;display:grid;place-items:center;overflow:hidden;background:#070b18;opacity:1;visibility:visible;transition:opacity .85s ease,visibility .85s ease}
 #ema-welcome-splash.is-leaving{opacity:0;visibility:hidden;pointer-events:none}
 #ema-intro-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#070b18}
+#ema-welcome-enter{position:absolute;z-index:4;left:50%;bottom:calc(8% + env(safe-area-inset-bottom));transform:translateX(-50%);min-width:190px;min-height:52px;padding:10px 24px;border:1px solid rgba(220,245,255,.5);background:linear-gradient(115deg,rgba(110,220,210,.28),rgba(130,150,235,.25));color:#f3ffff;border-radius:16px;font:700 16px Vazirmatn,system-ui;box-shadow:0 8px 28px rgba(80,170,200,.2);cursor:pointer}
+#ema-welcome-enter[hidden]{display:none!important}
 .hero{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:0;min-height:calc(100svh - 82px);padding:clamp(10px,2.5vh,28px) 16px 42px}
 .hero-visual{order:0!important;position:relative;z-index:2;width:min(100%,760px);min-height:clamp(250px,39vh,410px);margin:0 auto;display:grid;place-items:center}
 .ema-landing-orb{width:clamp(240px,31vw,370px);max-width:72vw;z-index:2}
@@ -912,10 +924,10 @@ addEventListener('resize',resize,{passive:true});resize();if('serviceWorker'in n
     const response = await fetch('./download.json?v=' + Date.now(), {cache:'no-store'});
     if (!response.ok) return;
     const info = await response.json();
-    const link = document.getElementById('android-download');
-    const version = document.getElementById('android-version');
-    if (link && info.downloadUrl) link.href = info.downloadUrl;
-    if (version && info.version) version.textContent = 'v' + String(info.version).replace(/^v/i, '');
+    const links = [document.getElementById('android-download'), document.getElementById('android-download-top')];
+    const versions = [document.getElementById('android-version'), document.getElementById('android-version-top')];
+    links.forEach(link => { if (link && info.downloadUrl) link.href = info.downloadUrl; });
+    versions.forEach(version => { if (version && info.version) version.textContent = 'v' + String(info.version).replace(/^v/i, ''); });
   } catch (error) {
     console.warn('EMA download version is temporarily unavailable.', error);
   }
@@ -927,35 +939,48 @@ addEventListener('resize',resize,{passive:true});resize();if('serviceWorker'in n
 (()=> {
   const splash=document.getElementById('ema-welcome-splash');
   const video=document.getElementById('ema-intro-video');
-  if(!splash||!video)return;
-  const key='ema_welcome_intro_played_v5';
+  const action=document.getElementById('ema-welcome-enter');
+  if(!splash||!video||!action)return;
+  const key='ema_intro_seen_20261211';
   try{if(sessionStorage.getItem(key)==='1'){splash.remove();return}}catch(e){}
-  let closed=false,started=false,startTimer,hardTimer;
+  let closed=false,playing=false;
   const close=()=>{
     if(closed)return;
     closed=true;
-    clearTimeout(startTimer);
-    clearTimeout(hardTimer);
     try{sessionStorage.setItem(key,'1')}catch(e){}
     video.pause();
     splash.classList.add('is-leaving');
-    setTimeout(()=>splash.remove(),500);
+    setTimeout(()=>splash.remove(),650);
   };
-  video.muted=true;
-  video.defaultMuted=true;
-  video.playsInline=true;
-  video.addEventListener('playing',()=>{
-    started=true;
-    clearTimeout(startTimer);
-  },{once:true});
-  video.addEventListener('ended',close,{once:true});
-  video.addEventListener('error',close,{once:true});
-  startTimer=setTimeout(()=>{if(!started)close()},2800);
-  hardTimer=setTimeout(close,22000);
-  try{
-    const playback=video.play();
-    if(playback&&typeof playback.catch==='function')playback.catch(close);
-  }catch(e){close()}
+  action.addEventListener('click',()=>{
+    if(closed)return;
+    if(video.ended){close();return;}
+    if(video.paused){
+      video.muted=false;
+      video.play().then(()=>{action.hidden=true;}).catch(()=>{action.textContent='ورود به سایت';});
+    }else{
+      video.muted=false;
+      action.hidden=true;
+    }
+  });
+  video.addEventListener('playing',()=>{playing=true;action.hidden=true;},{once:true});
+  video.addEventListener('ended',()=>{
+    action.textContent='ورود به سایت';
+    action.hidden=false;
+  });
+  video.addEventListener('error',()=>{
+    action.textContent='ورود به سایت';
+    action.hidden=false;
+    action.onclick=close;
+  });
+  const start=video.play();
+  if(start&&typeof start.catch==='function'){
+    start.catch(()=>{
+      action.textContent='برای پخش ویدیو لمس کن';
+      action.hidden=false;
+    });
+  }
+  setTimeout(()=>{if(!playing&&!video.ended){action.textContent='ورود به سایت';action.hidden=false;action.onclick=close;}},15000);
 })();
 </script>
 <script src="ema-particle-orb.js"></script>
