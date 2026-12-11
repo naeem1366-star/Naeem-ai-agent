@@ -42,8 +42,8 @@ const ss=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*x*(x*(x*6-15
 const phases=t=>({morph:ss(2,4.4,t)*(1-ss(13.6,15,t)),shrink:ss(6.6,7.75,t)*(1-ss(7.75,8.1,t)),scatter:ss(7.7,8.5,t)*(1-ss(9.7,11.9,t)),env:envAt(t)});
 function ParticleOrb(container,opts){
  opts=Object.assign({audio:null,audioOffset:0,count:CFG.count,minCount:CFG.minCount,loop:CFG.loop,size:CFG.size,alpha:CFG.alpha},opts||{});
- const cv=document.createElement('canvas');cv.setAttribute('aria-hidden','true');cv.style.cssText='position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none';
- if(getComputedStyle(container).position==='static')container.style.position='relative';container.appendChild(cv);
+ const cv=container.querySelector('canvas')||document.createElement('canvas');cv.setAttribute('aria-hidden','true');cv.style.cssText='position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none';
+ if(getComputedStyle(container).position==='static')container.style.position='relative';if(!cv.parentNode)container.appendChild(cv);
  const gl=cv.getContext('webgl',{alpha:true,premultipliedAlpha:true,antialias:false,powerPreference:'high-performance'});
  if(!gl){cv.remove();return{restart(){},destroy(){}}}
  const compile=(type,src)=>{const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s)||'Shader compile failed');return s};
