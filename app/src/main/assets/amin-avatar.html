@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="fa">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<style>
+html,body,#amin{margin:0;width:100%;height:100%;overflow:hidden;background:transparent}
+body{display:flex;align-items:center;justify-content:center}
+#amin{position:relative;display:block;pointer-events:none}
+#amin canvas{position:absolute;inset:0;width:100%;height:100%;display:block;background:transparent}
+</style>
+</head>
+<body>
+<div id="amin" aria-label="شخصیت زنده امین"></div>
+<script src="amin-avatar.js"></script>
+<script>
+(function(){
+  const host=document.getElementById('amin');
+  if(!host||!window.AminAvatar)return;
+  const amin=new window.AminAvatar(host,{quality:0.62,dprMax:1.5,bloom:true,idleSway:true,view:'bust',seed:11});
+  window.emaAminUpdate=function(level,state){
+    amin.setLevel(Number(level)||0);
+    amin.setState(state==='speaking'?'speaking':state==='listening'?'listening':state==='thinking'?'thinking':'idle');
+  };
+  window.emaAminUpdate(0,'idle');
+  window.addEventListener('pagehide',function(){amin.destroy()},{once:true});
+})();
+</script>
+</body>
+</html>
