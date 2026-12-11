@@ -977,6 +977,7 @@ addEventListener('resize',resize,{passive:true});resize();if('serviceWorker'in n
   video.muted=false;
   video.volume=1;
   video.addEventListener('playing',()=>{
+    if(watchdog)clearTimeout(watchdog);
     hasPlayed=true;
     action.textContent='ویدئوی معرفی در حال پخش است…';
   });
@@ -993,7 +994,6 @@ addEventListener('resize',resize,{passive:true});resize();if('serviceWorker'in n
     action.textContent='در حال آماده‌سازی ویدئو…';
     watchdog=setTimeout(()=>{
       if(!hasPlayed||video.paused||video.readyState<2)offerSkip('video did not start within 12 seconds');
-      else offerSkip('video appears to be stuck');
     },12000);
     try{
       video.currentTime=0;
