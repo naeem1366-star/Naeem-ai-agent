@@ -222,7 +222,6 @@ body.tools-collapsed .side{width:0;padding-left:0;padding-right:0;border:0;overf
 @media(prefers-reduced-motion:reduce){.side,.drawer-scrim{transition:none}}
 </style><link rel="stylesheet" href="ema-modules.css"><link rel="stylesheet" href="ema-account.css"><link rel="stylesheet" href="ema-social.css"></head>
 <body>
-<canvas id="app-code-rain" aria-hidden="true"></canvas>
 <section class="auth-gate" id="authGate" aria-label="ورود به ایما">
  <div class="auth-gate-inner">
   <div class="auth-gate-brand"><div><strong>EMA</strong><small>YOUR LIFE · ONE INTELLIGENCE</small></div></div>
@@ -536,8 +535,8 @@ async function sendPasswordReset(){const email=$("authEmail").value.trim();if(!e
 function showPasswordRecovery(){ $("authModal").classList.add("show");$("authTitle").textContent="تنظیم رمز عبور جدید";$("authIntro").textContent="رمز جدید و امنی برای حساب EMA انتخاب کن."; $("authEmail").style.display="none";$("authPassword").value="";$("authPassword").placeholder="رمز جدید (حداقل ۸ کاراکتر)";$("authPassword").autocomplete="new-password";$("authNormalActions").style.display="none";$("authResetActions").style.display="flex";$("togglePasswordBtn").style.display="block";$("authError").textContent="" }
 async function saveNewPassword(){const password=$("authPassword").value;if(password.length<8){$("authError").textContent="رمز جدید باید حداقل ۸ کاراکتر باشد.";return}const b=$("saveNewPasswordBtn");b.disabled=true;b.textContent="در حال ذخیره…";try{const {error}=await withAuthTimeout(sb.auth.updateUser({password}),20000,"ذخیره رمز جدید بیش از حد طول کشید.");if(error)throw error;$("authError").textContent="رمز عبور با موفقیت تغییر کرد. حالا می‌توانی وارد ایما شوی.";setTimeout(()=>{closeAuth();location.hash="";location.reload()},1200)}catch(e){$("authError").textContent=e.message||"تغییر رمز انجام نشد؛ لینک بازیابی را دوباره باز کن."}finally{b.disabled=false;b.textContent="ثبت رمز جدید"}}
 $("authBtn").onclick=openAuth;
-async function signIn(){const email=$("authEmail").value.trim(),password=$("authPassword").value;if(!email||!password){$("authError").textContent="ایمیل و رمز عبور را وارد کن.";return}const ready=await ensureAuthReady();if(!ready){$("authError").textContent="سرویس ورود بارگذاری نشد. اتصال اینترنت را بررسی و دوباره تلاش کن.";return}const btn=$("signInBtn"),old=btn.textContent;btn.disabled=true;btn.textContent="در حال ورود…";$("authError").textContent="";try{const {data,error}=await withAuthTimeout(sb.auth.signInWithPassword({email,password}),20000,"پاسخ سرویس ورود بیش از حد طول کشید. دوباره تلاش کن.");if(error)throw error;if(!data.session)throw new Error("ورود انجام نشد؛ نشست کاربری دریافت نشد.");authChanged(data.session);loadLatestConversation().catch(()=>{});closeAuth();toast("با موفقیت وارد شدی.")}catch(e){$("authError").textContent=e.message||"ورود ناموفق بود. دوباره تلاش کن."}finally{btn.disabled=false;btn.textContent=old}}
-async function signUp(){const email=$("authEmail").value.trim(),password=$("authPassword").value;if(!email||password.length<8){$("authError").textContent="ایمیل معتبر و رمز حداقل ۸ کاراکتری وارد کن.";return}const ready=await ensureAuthReady();if(!ready){$("authError").textContent="سرویس ثبت‌نام بارگذاری نشد. اتصال اینترنت را بررسی و دوباره تلاش کن.";return}const btn=$("signUpBtn"),old=btn.textContent;btn.disabled=true;btn.textContent="در حال ثبت‌نام…";$("authError").textContent="";try{const {data,error}=await withAuthTimeout(sb.auth.signUp({email,password}),20000,"پاسخ سرویس ثبت‌نام بیش از حد طول کشید. دوباره تلاش کن.");if(error)throw error;if(data.session){authChanged(data.session);loadLatestConversation().catch(()=>{});closeAuth();toast("حساب ساخته شد.")}else $("authError").textContent="درخواست ثبت‌نام ارسال شد؛ اگر تأیید ایمیل فعال باشد، صندوق ورودی را بررسی کن."}catch(e){$("authError").textContent=e.message||"ثبت‌نام ناموفق بود. دوباره تلاش کن."}finally{btn.disabled=false;btn.textContent=old}}
+async function signIn(){const email=$("authEmail").value.trim(),password=$("authPassword").value;if(!email||!password){$("authError").textContent="ایمیل و رمز عبور را وارد کن.";return}const ready=await ensureAuthReady();if(!ready){$("authError").textContent="سرویس ورود بارگذاری نشد. اتصال اینترنت را بررسی و دوباره تلاش کن.";return}const btn=$("signInBtn"),old=btn.textContent;btn.disabled=true;btn.textContent="در حال ورود…";$("authError").textContent="";try{const {data,error}=await withAuthTimeout(sb.auth.signInWithPassword({email,password}),20000,"پاسخ سرویس ورود بیش از حد طول کشید. دوباره تلاش کن.");if(error)throw error;if(!data.session)throw new Error("ورود انجام نشد؛ نشست کاربری دریافت نشد.");authChanged(data.session);go("chat");loadLatestConversation().catch(()=>{});closeAuth();toast("با موفقیت وارد شدی.")}catch(e){$("authError").textContent=e.message||"ورود ناموفق بود. دوباره تلاش کن."}finally{btn.disabled=false;btn.textContent=old}}
+async function signUp(){const email=$("authEmail").value.trim(),password=$("authPassword").value;if(!email||password.length<8){$("authError").textContent="ایمیل معتبر و رمز حداقل ۸ کاراکتری وارد کن.";return}const ready=await ensureAuthReady();if(!ready){$("authError").textContent="سرویس ثبت‌نام بارگذاری نشد. اتصال اینترنت را بررسی و دوباره تلاش کن.";return}const btn=$("signUpBtn"),old=btn.textContent;btn.disabled=true;btn.textContent="در حال ثبت‌نام…";$("authError").textContent="";try{const {data,error}=await withAuthTimeout(sb.auth.signUp({email,password}),20000,"پاسخ سرویس ثبت‌نام بیش از حد طول کشید. دوباره تلاش کن.");if(error)throw error;if(data.session){authChanged(data.session);go("chat");loadLatestConversation().catch(()=>{});closeAuth();toast("حساب ساخته شد.")}else $("authError").textContent="درخواست ثبت‌نام ارسال شد؛ اگر تأیید ایمیل فعال باشد، صندوق ورودی را بررسی کن."}catch(e){$("authError").textContent=e.message||"ثبت‌نام ناموفق بود. دوباره تلاش کن."}finally{btn.disabled=false;btn.textContent=old}}
 let emaGiftCheckedUserId="";async function claimEmaLoginGift(session){if(!session?.user?.id||!sb||emaGiftCheckedUserId===session.user.id)return;emaGiftCheckedUserId=session.user.id;try{const {data,error}=await sb.rpc("ema_claim_login_gift");if(error)throw error;if(data?.granted){toast("🎁 ۵۰۰ کردیت هدیه گرفتید! به کیف پول EMA اضافه شد.");}await refreshCreditBadge();}catch(e){console.warn("EMA login gift claim failed",e?.message||e);refreshCreditBadge().catch(()=>{});}}
 function authChanged(session){document.body.classList.toggle("authenticated",!!session);if(session){$("userLabel").textContent=session.user.email||"کاربر ایما";$("authLabel").textContent="حساب متصل";$("avatar").textContent=(session.user.email||"E")[0].toUpperCase();$("connection").textContent="● حساب متصل";refreshCreditBadge().catch(()=>{});claimEmaLoginGift(session).catch(()=>{});loadCloudMemory().catch(()=>{});loadCloudJournal().catch(()=>{});loadImageModels().catch(()=>{});checkEngine().catch(()=>{})}else{emaGiftCheckedUserId="";$("userLabel").textContent="مهمان ایما";$("authLabel").textContent="حساب وارد نشده";$("avatar").textContent="E";$("connection").textContent="● ورود لازم است";$("creditBadge").textContent="کردیت: —";$("adminEntry").style.display="none"}}
 async function logout(){if(sb)await sb.auth.signOut();authChanged(null);toast("از حساب خارج شدی.")}
@@ -550,38 +549,7 @@ async function loadCloudMemory(){try{const d=await emaRequest("/v1/memory/items"
 async function loadSupabaseClient(){if(window.supabase?.createClient)return true;const sources=["https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js","https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.js"];for(const src of sources){const ok=await new Promise(resolve=>{const s=document.createElement("script");let settled=false;const finish=value=>{if(settled)return;settled=true;clearTimeout(timer);if(!value)s.remove();resolve(value)};const timer=setTimeout(()=>finish(false),9000);s.src=src;s.async=true;s.onload=()=>finish(!!window.supabase?.createClient);s.onerror=()=>finish(false);document.head.appendChild(s)});if(ok)return true}return !!window.supabase?.createClient}
 async function init(){if(/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1))$("installBtn").style.display="inline-flex";settings();parityRender();renderStats();renderFinance();renderHealth();renderMemory();renderAlbum();const ready=await ensureAuthReady();if(!ready){$("connection").textContent="● سرویس ورود در دسترس نیست";$("engineStatus").textContent="کتابخانهٔ ورود از دو مسیر بارگذاری نشد؛ اتصال اینترنت را بررسی کن."}else{loadImageModels().catch(()=>{});}if(messages.length){$("messages").innerHTML="";messages.slice(-30).forEach(m=>addMsg(m.content,m.role==="user"?"user":"ai"))}newMath();if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{})}
 
-/* EMA Matrix rain for the sign-in screen and workspace */
-(function initAppCodeRain(){
- const canvas=document.getElementById("app-code-rain");if(!canvas)return;
- const ctx=canvas.getContext("2d",{alpha:true});if(!ctx)return;
- const glyphs="01アイウエオカキクケコサシスセソタチツテトナニヌネノ<>[]{}()/\\\\=+-_*#$%";
- const reduced=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;
- let width=0,height=0,ratio=1,step=20,font=13,drops=[],raf=0,lastPaint=0;
- function resizeMatrix(){
-  ratio=Math.min(window.devicePixelRatio||1,1.5);width=window.innerWidth;height=window.innerHeight;
-  canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio);
-  canvas.style.width=width+"px";canvas.style.height=height+"px";ctx.setTransform(ratio,0,0,ratio,0,0);
-  step=width<600?23:19;font=width<600?11:13;
-  drops=Array.from({length:Math.ceil(width/step)},()=>({y:Math.random()*height,speed:.55+Math.random()*.75,trail:Array.from({length:11},()=>glyphs[Math.floor(Math.random()*glyphs.length)])}));
-  drawMatrix(true);
- }
- function drawMatrix(staticOnly){
-  const now=performance.now();
-  if(!staticOnly && now-lastPaint<66){raf=requestAnimationFrame(()=>drawMatrix(false));return;}
-  lastPaint=now;
-  ctx.clearRect(0,0,width,height);ctx.font=font+"px ui-monospace,SFMono-Regular,Consolas,monospace";ctx.textBaseline="top";
-  drops.forEach((d,i)=>{
-   const x=i*step;if(Math.random()<.22)d.trail[Math.floor(Math.random()*d.trail.length)]=glyphs[Math.floor(Math.random()*glyphs.length)];
-   for(let j=0;j<d.trail.length;j++){const alpha=Math.max(.12,.58-j*.045)*(width<600?.86:1);ctx.fillStyle=j===0?"rgba(206,255,220,.94)":"rgba(67,255,125,"+alpha+")";ctx.fillText(d.trail[j],x,d.y-j*font)}
-   if(!staticOnly){d.y+=d.speed*(width<600?1.05:1.35);if(d.y>height+font*11){d.y=-Math.random()*height*.3;d.speed=.55+Math.random()*.75}}
-  });
-  if(!staticOnly&&!document.hidden)raf=requestAnimationFrame(()=>drawMatrix(false));
- }
- function startMatrix(){if(reduced){drawMatrix(true);return}if(document.hidden||raf)return;raf=requestAnimationFrame(()=>{raf=0;drawMatrix(false)})}
- window.addEventListener("resize",()=>{resizeMatrix();startMatrix()},{passive:true});
- document.addEventListener("visibilitychange",()=>{if(document.hidden){if(raf)cancelAnimationFrame(raf);raf=0}else startMatrix()});
- resizeMatrix();startMatrix();
-})();
+
 
 init();
 </script>
