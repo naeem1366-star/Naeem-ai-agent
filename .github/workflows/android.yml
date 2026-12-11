@@ -1,4 +1,5 @@
 name: Android APK
+# Stable v104 restoration build; keep isolated palette tests out of the latest release.
 on:
   workflow_dispatch:
   push:
