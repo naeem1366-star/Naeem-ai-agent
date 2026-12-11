@@ -950,39 +950,44 @@ addEventListener('resize',resize,{passive:true});resize();if('serviceWorker'in n
   const video=document.getElementById('ema-intro-video');
   const action=document.getElementById('ema-welcome-enter');
   if(!splash||!video||!action)return;
-  let closed=false,playing=false;
-  const close=()=>{
+  let started=false,closed=false;
+  const enterMainSite=()=>{
     if(closed)return;
     closed=true;
     try{video.pause()}catch(e){}
     splash.classList.add('is-leaving');
-    setTimeout(()=>splash.remove(),700);
+    setTimeout(()=>splash.remove(),750);
   };
   action.hidden=false;
+  action.disabled=false;
   action.textContent='ورود به سایت';
-  action.addEventListener('click',()=>{
-    if(closed)return;
-    if(playing&&video.muted){
-      video.muted=false;
-      video.volume=1;
-      action.textContent='ورود به سایت';
-      return;
-    }
-    close();
-  });
-  video.addEventListener('playing',()=>{
-    playing=true;
-    action.textContent='فعال‌کردن صدا';
-  });
-  video.addEventListener('ended',()=>{action.textContent='ورود به سایت';playing=false;});
-  video.addEventListener('error',()=>{action.textContent='ورود به سایت';close();});
-  video.muted=true;
+  video.pause();
+  video.currentTime=0;
+  video.muted=false;
+  video.volume=1;
   video.playsInline=true;
-  const p=video.play();
-  if(p&&p.catch)p.catch(()=>{action.textContent='ورود به سایت';});
-  setTimeout(()=>{
-    if(!playing&&!closed)close();
-  },7000);
+  action.addEventListener('click',async()=>{
+    if(closed||started)return;
+    started=true;
+    action.disabled=true;
+    action.textContent='در حال پخش ویدئوی معرفی…';
+    try{
+      video.currentTime=0;
+      await video.play();
+    }catch(error){
+      console.warn('EMA intro video could not play:',error);
+      action.disabled=false;
+      action.textContent='تلاش دوباره برای پخش ویدئو';
+      started=false;
+    }
+  });
+  video.addEventListener('ended',enterMainSite,{once:true});
+  video.addEventListener('error',()=>{
+    console.error('EMA intro video failed to load.');
+    action.disabled=false;
+    action.textContent='ویدئو بارگذاری نشد؛ ورود به سایت';
+    action.onclick=enterMainSite;
+  },{once:true});
 })();</script>
 <script src="ema-particle-orb.js"></script>
 </body></html>
