@@ -184,6 +184,11 @@ Deno.serve(async (request: Request) => {
     );
     return Array.isArray(rows) && rows.some((row: any) => String(row?.role || "").toLowerCase() === "superadmin");
   };
+  // Manager access is derived from the server-side admin table, never client input.
+  const hasAdminAccess = async (): Promise<boolean> => {
+    const rows = await serviceFetch("ema_admin_users?select=role&user_id=eq." + userId + "&limit=1");
+    return Array.isArray(rows) && rows.length > 0;
+  };
 
   const requireAdmin = async () => {
     const rows = await serviceFetch(`ema_admin_users?select=role&user_id=eq.${userId}&limit=1`);
@@ -652,31 +657,31 @@ Deno.serve(async (request: Request) => {
       ]);
       const model = String(liveBody?.model || "gemini-3.8-live").trim();
       if (!allowedLiveModels.has(model)) {
-        return reply({ error: { code: "LIVE_MODEL_NOT_ALLOWED", message: "مدل انتخاب‌شده در فهرست مدل‌های Realtime گیسو نیست." } }, 400);
+        return reply({ error: { code: "LIVE_MODEL_NOT_ALLOWED", message: "مدل انتخاب‌شده در فهرست مدل‌های گفت‌وگوی زنده ایما نیست." } }, 400);
       }
-      const superAdmin = await isSuperAdmin();
-      // Paid Gisoo remains fail-closed for every account until a tariff and
-      // wallet reservation flow are configured.
+      const adminAccess = await hasAdminAccess();
+      // Manager accounts can use Live without waiting for the general wallet tariff.
+      // Other accounts require the explicit wallet billing configuration.
       const livePricePerMinute = Number(Deno.env.get("EMA_LIVE_PRICE_PER_MINUTE_TOMAN") || 0);
       const liveWalletBillingReady = Deno.env.get("EMA_LIVE_WALLET_BILLING_READY") === "true";
-      if (!Number.isFinite(livePricePerMinute) || livePricePerMinute <= 0 || !liveWalletBillingReady) {
+      if (!adminAccess && (!Number.isFinite(livePricePerMinute) || livePricePerMinute <= 0 || !liveWalletBillingReady)) {
         return reply({ error: {
           code: "LIVE_PRICE_NOT_CONFIGURED",
-          message: "گفت‌وگوی زندهٔ گیسو سرویس پولی است. برای جلوگیری از هزینهٔ ناخواسته، تا زمان تعیین تعرفه و فعال‌شدن رزرو اعتبار کیف پول، این قابلیت تا زمان تعیین تعرفه و فعال‌شدن رزرو اعتبار برای هیچ حسابی فعال نیست."
+          message: "این حالت گفت‌وگوی زنده هنوز برای حساب شما فعال نشده است."
         } }, 503);
       }
       const gisooKey = Deno.env.get("GISOO_LIVE_API_KEY") || Deno.env.get("GISOO_API_KEY") || "";
-      if (!gisooKey) return reply({ error: { code: "LIVE_NOT_CONFIGURED", message: "اتصال Realtime گیسو روی سرور EMA تنظیم نشده است." } }, 503);
-      const rows = await serviceFetch("ema_live_daily_usage?select=sessions_used,usage_date&user_id=eq." + userId + "&limit=1");
+      if (!gisooKey) return reply({ error: { code: "LIVE_NOT_CONFIGURED", message: "اتصال گفت‌وگوی زنده روی سرور ایما تنظیم نشده است." } }, 503);
+      const rows = adminAccess ? [] : await serviceFetch("ema_live_daily_usage?select=sessions_used,usage_date&user_id=eq." + userId + "&limit=1");
       const used = Number(rows?.[0]?.sessions_used || 0);
       return reply({
         model,
-        session_limit_seconds: 300,
-        daily_limit_seconds: 600,
+        session_limit_seconds: adminAccess ? 3600 : 300,
+        daily_limit_seconds: adminAccess ? 3600 : 600,
         sessions_used_today: used,
-        sessions_remaining_today: Math.max(0, 2 - used),
-        unlimited: false,
-        is_super_admin: superAdmin,
+        sessions_remaining_today: adminAccess ? 999 : Math.max(0, 2 - used),
+        unlimited: adminAccess,
+        is_admin: adminAccess,
         quota_date: rows?.[0]?.usage_date || new Date().toISOString().slice(0, 10),
         transport: "ema_secure_websocket_proxy",
       });
@@ -691,24 +696,24 @@ Deno.serve(async (request: Request) => {
       if (!allowedLiveModels.has(model)) {
         return reply({ error: { code: "LIVE_MODEL_NOT_ALLOWED", message: "مدل انتخاب‌شده برای اتصال زنده مجاز نیست." } }, 400);
       }
-      const superAdmin = await isSuperAdmin();
-      // Repeat the paid-route gate at the socket boundary for every account.
+      const adminAccess = await hasAdminAccess();
+      // Enforce wallet pricing for regular accounts at the socket boundary too.
       const livePricePerMinute = Number(Deno.env.get("EMA_LIVE_PRICE_PER_MINUTE_TOMAN") || 0);
       const liveWalletBillingReady = Deno.env.get("EMA_LIVE_WALLET_BILLING_READY") === "true";
-      if (!Number.isFinite(livePricePerMinute) || livePricePerMinute <= 0 || !liveWalletBillingReady) {
+      if (!adminAccess && (!Number.isFinite(livePricePerMinute) || livePricePerMinute <= 0 || !liveWalletBillingReady)) {
         return reply({ error: {
           code: "LIVE_PRICE_NOT_CONFIGURED",
-          message: "گفت‌وگوی زندهٔ گیسو سرویس پولی است. برای جلوگیری از هزینهٔ ناخواسته، تا زمان تعیین تعرفه و فعال‌شدن رزرو اعتبار کیف پول، این قابلیت برای حساب‌های عادی فعال نیست."
+          message: "این حالت گفت‌وگوی زنده هنوز برای حساب شما فعال نشده است."
         } }, 503);
       }
       if ((request.headers.get("upgrade") || "").toLowerCase() !== "websocket") {
         return reply({ error: { code: "LIVE_WEBSOCKET_REQUIRED", message: "برای مکالمه زنده باید اتصال WebSocket برقرار شود." } }, 426);
       }
       const gisooKey = Deno.env.get("GISOO_LIVE_API_KEY") || Deno.env.get("GISOO_API_KEY") || "";
-      if (!gisooKey) return reply({ error: { code: "LIVE_NOT_CONFIGURED", message: "کلید گیسو روی سرور EMA تنظیم نشده است." } }, 503);
+      if (!gisooKey) return reply({ error: { code: "LIVE_NOT_CONFIGURED", message: "اتصال امن گفت‌وگوی زنده روی سرور ایما تنظیم نشده است." } }, 503);
 
       let quotaClaimed = false;
-      {
+      if (!adminAccess) {
         const claimResponse = await fetch(supabaseUrl + "/rest/v1/rpc/ema_consume_live_session", {
           method: "POST",
           headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey, "Content-Type": "application/json" },
@@ -724,13 +729,13 @@ Deno.serve(async (request: Request) => {
         quotaClaimed = true;
       }
 
-      // Gisoo Realtime is a paid service. Reserve the maximum five-minute
-      // session cost before opening the provider socket; settle by actual time.
+      // Regular accounts reserve wallet credits before the session.
+      // Manager accounts are exempt from the wallet charge.
       let liveReservationId: string | null = null;
       let liveReserveCredits = 0;
       let liveRate = 0;
       let liveCreditsPerToman = 0;
-      {
+      if (!adminAccess) {
         const [walletRows, billingRows] = await Promise.all([
           serviceFetch("ema_credit_wallets?select=balance_credits&user_id=eq." + userId + "&limit=1"),
           serviceFetch("ema_billing_settings?select=ai_billing_enabled,usd_to_toman,credits_per_toman&singleton=eq.true&limit=1"),
@@ -822,7 +827,7 @@ Deno.serve(async (request: Request) => {
         }
         const detail = error instanceof Error ? error.message : "unknown";
         console.error("EMA Gisoo Realtime upstream connection failed", detail);
-        return reply({ error: { code: "GISOO_REALTIME_CONNECT_FAILED", message: "اتصال زنده به گیسو برقرار نشد؛ دسترسی مدل Realtime و اعتبار حساب را بررسی کن. سهمیه این نوبت آزاد شد." } }, 502);
+        return reply({ error: { code: "GISOO_REALTIME_CONNECT_FAILED", message: "اتصال زنده برقرار نشد؛ دسترسی مدل و اعتبار حساب را بررسی کن. سهمیه این نوبت آزاد شد." } }, 502);
       }
 
       const { socket: clientSocket, response } = Deno.upgradeWebSocket(request);
@@ -834,6 +839,7 @@ Deno.serve(async (request: Request) => {
       const closeBoth = (code = 1000, reason = "Live session ended") => {
         if (closed) return;
         closed = true;
+        const wasWalletCharged = liveReservationId !== null;
         if (sessionTimer) clearTimeout(sessionTimer);
         const durationSeconds = Math.max(1, Math.ceil((Date.now() - sessionStartedAt) / 1000));
         try { if (clientSocket.readyState < WebSocket.CLOSING) clientSocket.close(code, reason.slice(0, 120)); } catch { /* ignore */ }
@@ -851,10 +857,10 @@ Deno.serve(async (request: Request) => {
               });
               liveReservationId = null;
             }
-            if (superAdmin) {
-              console.log("EMA SUPERADMIN GISOO LIVE SESSION AUDIT", {
+            if (adminAccess) {
+              console.log("EMA ADMIN LIVE SESSION AUDIT", {
                 user_id: userId, model, duration_seconds: durationSeconds,
-                ended_at: new Date().toISOString(), reason: reason.slice(0, 120), wallet_charged: true,
+                ended_at: new Date().toISOString(), reason: reason.slice(0, 120), wallet_charged: wasWalletCharged,
               });
             }
           } catch (error) {
@@ -864,8 +870,9 @@ Deno.serve(async (request: Request) => {
           }
         })();
       };
-      // Every account is limited to five minutes per live session.
-      sessionTimer = setTimeout(() => closeBoth(1000, "EMA Live five-minute limit reached"), 300000);
+      // Manager sessions are limited to one hour; regular sessions to five minutes.
+      const maxSessionMs = adminAccess ? 3600000 : 300000;
+      sessionTimer = setTimeout(() => closeBoth(1000, "EMA Live session limit reached"), maxSessionMs);
 
       clientSocket.onmessage = (event) => {
         if (upstream.readyState !== GisooWebSocket.OPEN) return;
@@ -925,7 +932,7 @@ Deno.serve(async (request: Request) => {
         closeBoth(code || 1000, reason?.toString() || "Gisoo closed the session"));
       upstream.on("error", (error: Error) => {
         if (clientSocket.readyState === WebSocket.OPEN) {
-          try { clientSocket.send(JSON.stringify({ type: "error", error: { code: "GISOO_REALTIME_UPSTREAM_ERROR", message: "اتصال زنده گیسو دچار اختلال شد." } })); } catch { /* ignore */ }
+          try { clientSocket.send(JSON.stringify({ type: "error", error: { code: "GISOO_REALTIME_UPSTREAM_ERROR", message: "اتصال زنده ایما دچار اختلال شد." } })); } catch { /* ignore */ }
         }
         console.warn("EMA Gisoo Realtime socket error", error.message);
         closeBoth(1011, "Gisoo realtime error");
@@ -933,8 +940,8 @@ Deno.serve(async (request: Request) => {
 
       const edgeRuntime = (globalThis as any).EdgeRuntime;
       if (edgeRuntime?.waitUntil) edgeRuntime.waitUntil(lifetime);
-      console.log(superAdmin ? "EMA SUPERADMIN GISOO LIVE SESSION STARTED" : "EMA Gisoo Realtime session connected", {
-        user_id: userId, model, super_admin: superAdmin, wallet_charged: true,
+      console.log(adminAccess ? "EMA ADMIN LIVE SESSION STARTED" : "EMA Live session connected", {
+        user_id: userId, model, admin_access: adminAccess, wallet_charged: liveReservationId !== null,
       });
       return response;
     }
