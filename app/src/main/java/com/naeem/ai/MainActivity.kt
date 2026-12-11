@@ -2732,17 +2732,7 @@ fun NaeemApp(
                             style = MaterialTheme.typography.bodyMedium
                         )
                         Spacer(Modifier.height(34.dp))
-                        if (!showToolbarTutorial) ThinkingOrb(
-                            diameter = 220.dp,
-                            active = true,
-                            energy = when {
-                                listening -> 0.88f
-                                speechPlaying -> 0.62f
-                                busy -> 0.32f
-                                else -> 0.06f
-                            },
-                            audioEnergy = welcomeAudioLevel
-                        )
+                        if (!showToolbarTutorial) ChatParticleOrb(diameter = 220.dp)
                         Spacer(Modifier.height(12.dp))
                         val captionWords = speechCaption.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
                         val visibleCaption = captionWords.take(speechCaptionVisibleWords).joinToString(" ")
@@ -2795,7 +2785,7 @@ fun NaeemApp(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
-                            if (!showToolbarTutorial) ThinkingOrb(diameter = 108.dp, active = true, energy = if (listening) 0.9f else if (speechPlaying) 0.72f else if (busy) 0.42f else 0.08f, audioEnergy = welcomeAudioLevel)
+                            if (!showToolbarTutorial) ChatParticleOrb(diameter = 108.dp)
                             Text(
                                 appText(when {
                                     speechPlaying -> "در حال صحبت با تو"
@@ -4354,3 +4344,31 @@ private fun GuidedTourOverlay(step: Int, targetBounds: Rect, isEnglish: Boolean,
     }
 }
 
+
+@Composable
+private fun ChatParticleOrb(diameter: androidx.compose.ui.unit.Dp) {
+    val context = LocalContext.current
+    val webView = remember(context) {
+        android.webkit.WebView(context).apply {
+            setBackgroundColor(android.graphics.Color.TRANSPARENT)
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = false
+            isVerticalScrollBarEnabled = false
+            isHorizontalScrollBarEnabled = false
+            overScrollMode = android.view.View.OVER_SCROLL_NEVER
+            webViewClient = android.webkit.WebViewClient()
+            loadUrl("file:///android_asset/ema_chat_particle_orb.html")
+        }
+    }
+    DisposableEffect(webView) {
+        onDispose {
+            webView.stopLoading()
+            webView.destroy()
+        }
+    }
+    AndroidView(
+        factory = { webView },
+        modifier = Modifier.size(diameter),
+        update = {}
+    )
+}
