@@ -251,6 +251,77 @@ footer{padding:28px 0 34px;border-top:1px solid #ffffff12;color:#8391aa;font-siz
   78%,100%{left:115%;opacity:0}
 }
 
+
+/* EMA homepage layout correction: centered copy, centered particle orb below */
+.hero{
+  display:flex!important;
+  flex-direction:column!important;
+  align-items:center!important;
+  justify-content:center!important;
+  gap:0!important;
+  text-align:center!important;
+}
+.hero-copy{
+  order:1!important;
+  width:min(900px,100%)!important;
+  max-width:900px!important;
+  margin:0 auto!important;
+  text-align:center!important;
+}
+.hero-visual{
+  order:2!important;
+  position:relative!important;
+  inset:auto!important;
+  width:min(100%,760px)!important;
+  height:auto!important;
+  min-height:clamp(180px,26vh,270px)!important;
+  margin:0 auto!important;
+  display:grid!important;
+  place-items:center!important;
+  z-index:2!important;
+  opacity:1!important;
+  overflow:visible!important;
+}
+.hero-visual .hero-halo{
+  position:absolute!important;
+  top:50%!important;left:50%!important;
+  transform:translate(-50%,-50%)!important;
+  width:min(360px,85vw)!important;
+  background:radial-gradient(circle,rgba(104,130,255,.18),rgba(130,104,220,.10) 42%,transparent 72%)!important;
+}
+.ema-landing-orb{
+  position:relative!important;
+  top:auto!important;left:auto!important;
+  transform:none!important;
+  width:min(250px,55vw)!important;
+  max-width:250px!important;
+  margin:0 auto!important;
+  opacity:1!important;
+}
+.hero:before{
+  background:
+    radial-gradient(ellipse at 50% 48%,rgba(104,130,255,.10),transparent 28%),
+    radial-gradient(ellipse at 50% 50%,rgba(116,91,190,.10),transparent 55%),
+    linear-gradient(115deg,transparent 35%,rgba(132,154,255,.045) 49%,transparent 56%)!important;
+}
+.hero-copy .eyebrow{color:#c4d1ff!important}
+.hero-copy h1 span{
+  background:linear-gradient(90deg,#f5f7ff,#a9bdff 42%,#c1a9ff 75%,#91e9e1)!important;
+  -webkit-background-clip:text!important;background-clip:text!important;
+}
+@media(max-width:850px){
+  .hero{flex-direction:column!important}
+  .hero-copy{order:1!important}
+  .hero-visual{order:2!important;min-height:clamp(160px,23vh,220px)!important}
+  .ema-landing-orb{width:min(220px,52vw)!important}
+}
+@media(max-width:560px){
+  .hero{flex-direction:column!important;gap:0!important}
+  .hero-copy{order:1!important}
+  .hero-visual{order:2!important;min-height:170px!important}
+  .ema-landing-orb{width:min(190px,52vw)!important}
+}
+
 </style>
 
 <style>
