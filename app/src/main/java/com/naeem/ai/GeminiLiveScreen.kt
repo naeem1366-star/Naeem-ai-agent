@@ -107,7 +107,7 @@ private class GeminiLiveClient(private val context: Context) {
             val raw = response.body?.string().orEmpty()
             if (!response.isSuccessful) {
                 val message = runCatching { JSONObject(raw).optJSONObject("error")?.optString("message") }.getOrNull()
-                throw IllegalStateException(message?.takeIf { it.isNotBlank() } ?: "صدور توکن Gemini Live ناموفق بود.")
+                throw IllegalStateException(message?.takeIf { it.isNotBlank() } ?: "دریافت دسترسی گفت‌وگوی زنده ناموفق بود.")
             }
             val json = JSONObject(raw)
             val token = json.optString("token")
@@ -198,9 +198,9 @@ private class GeminiLiveClient(private val context: Context) {
                         .put("realtimeInputConfig", JSONObject().put("automaticActivityDetection",
                             JSONObject().put("disabled", false).put("silenceDurationMs", 450).put("prefixPaddingMs", 300)))
                     if (!webSocket.send(JSONObject().put("setup", setup).toString())) {
-                        onError("ارسال تنظیمات اولیه به Gemini Live انجام نشد.")
+                        onError("آماده‌سازی گفت‌وگوی زنده انجام نشد.")
                     } else {
-                        onStatus("اتصال WebSocket برقرار شد؛ منتظر تأیید Gemini هستم…")
+                        onStatus("اتصال برقرار شد؛ در انتظار آماده‌سازی گفت‌وگو هستم…")
                     }
                     return
                 }
@@ -264,10 +264,10 @@ private class GeminiLiveClient(private val context: Context) {
                             setupTimeout?.let(mainHandler::removeCallbacks)
                             setupTimeout = null
                             ready = true
-                            onStatus("نشست Gemini تأیید شد؛ میکروفون در حال فعال‌شدن است…")
+                            onStatus("گفت‌وگو آماده شد؛ میکروفون در حال فعال‌شدن است…")
                             onReady()
                             startAudioCapture(webSocket, onError, true)
-                            onStatus("به Gemini Live وصل شدی؛ صحبت کن")
+                            onStatus("به ایما وصل شدی؛ صحبت کن")
                         }
                         val content = root.optJSONObject("serverContent")
                         val inputText = content?.optJSONObject("inputTranscription")?.optString("text").orEmpty()
@@ -284,7 +284,7 @@ private class GeminiLiveClient(private val context: Context) {
                                     val audioBytes = runCatching { Base64.decode(encoded, Base64.DEFAULT) }.getOrNull()
                                     if (audioBytes != null && audioBytes.isNotEmpty()) {
                                         if (player?.state == AudioTrack.STATE_INITIALIZED) playAudio(audioBytes, onError)
-                                        else onError("پاسخ متنی Gemini رسید، اما خروجی صوتی آماده نیست.")
+                                        else onError("پاسخ دریافت شد، اما خروجی صوتی آماده نیست.")
                                     }
                                 }
                             }
@@ -294,9 +294,9 @@ private class GeminiLiveClient(private val context: Context) {
                         if (serverError != null) {
                             ready = false
                             recording = false
-                            onError("Gemini Live خطا داد: " + serverError.optString("message", "تنظیم نشست پذیرفته نشد."))
+                            onError("گفت‌وگوی زنده خطا داد: " + serverError.optString("message", "تنظیم نشست پذیرفته نشد."))
                             stopAudio()
-                            webSocket.close(1011, "Gemini Live error")
+                            webSocket.close(1011, "EMA Live error")
                         }
                         return
                     }
@@ -824,7 +824,7 @@ fun GeminiLiveScreen(
                     maxLines = 2
                 )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(if (unlimitedAccess) "دسترسی نامحدود مدیر کل" else "نوبت باقی‌مانده: $remainingSessions", color = Color(0xFFB6FFE1), style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp))
+                    Text(if (unlimitedAccess) "دسترسی نامحدود مدیر" else "نوبت باقی‌مانده: $remainingSessions", color = Color(0xFFB6FFE1), style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp))
                     Text("میکروفون با اجازه شما", color = Color(0xFF839D9C), style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp))
                 }
             }
