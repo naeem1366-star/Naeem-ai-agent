@@ -477,17 +477,7 @@ h1{font-size:clamp(34px,4.9vw,62px)}
 .hero{grid-template-columns:1fr}.hero-copy{max-width:850px}
 </style>
 
-<style>
-#ema-welcome-splash{position:fixed;inset:0;z-index:99999;display:grid;place-items:center;overflow:hidden;background:#03050d;color:#effffb;transition:opacity .8s ease,visibility .8s ease}
-#ema-welcome-splash.is-leaving{opacity:0;visibility:hidden;pointer-events:none}
-#ema-intro-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#03050d}
-#ema-welcome-splash:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(2,5,14,.18),transparent 45%,rgba(2,5,14,.42))}
-.ema-welcome-brand{position:absolute;top:calc(24px + env(safe-area-inset-top));z-index:2;display:grid;gap:4px;text-align:center;direction:ltr;pointer-events:none}
-.ema-welcome-brand strong{font:700 30px system-ui;letter-spacing:10px;text-shadow:0 0 25px #9ae9e9}
-.ema-welcome-brand span{font:9px system-ui;letter-spacing:2px;color:#d4e7ee}
-#ema-welcome-skip{position:absolute;z-index:3;left:50%;bottom:calc(8% + env(safe-area-inset-bottom));transform:translateX(-50%);min-width:190px;min-height:52px;padding:10px 24px;border:1px solid rgba(220,245,255,.5);background:linear-gradient(115deg,rgba(110,220,210,.28),rgba(130,150,235,.25));backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);color:#f3ffff;border-radius:16px;font:700 16px Vazirmatn,system-ui;box-shadow:0 8px 28px rgba(80,170,200,.2),inset 0 1px 0 rgba(255,255,255,.32);cursor:pointer}
-@media(max-width:600px){.ema-welcome-brand strong{font-size:25px}#ema-welcome-skip{bottom:calc(7% + env(safe-area-inset-bottom));min-width:min(65vw,230px);min-height:50px;font-size:15px}}
-</style>
+
 
 <style id="ema-orb-layout-final">
 /* Final EMA hero composition: orb first, copy beneath, generous transparent particle stage. */
@@ -549,13 +539,7 @@ h1{font-size:clamp(34px,4.9vw,62px)}
 
 </head>
 <body>
-<div id="ema-welcome-splash" aria-label="EMA video introduction">
- <video id="ema-intro-video" autoplay playsinline preload="auto" poster="ema-mark.svg">
-  <source src="preview60fps.mp4" type="video/mp4">
- </video>
- <div class="ema-welcome-brand"><strong>EMA</strong><span>YOUR LIFE · ONE INTELLIGENCE</span></div>
- <button id="ema-welcome-skip" type="button">ورود به سایت</button>
-</div>
+
 <canvas id="particles"></canvas>
 <canvas id="code-rain" aria-hidden="true"></canvas>
 <div class="wrap">
@@ -959,8 +943,6 @@ addEventListener('resize',resize,{passive:true});resize();if('serviceWorker'in n
 </script>
 
 
-<script>
-(()=>{const splash=document.getElementById('ema-welcome-splash');const video=document.getElementById('ema-intro-video');const enter=document.getElementById('ema-welcome-skip');if(!splash||!enter)return;const key='ema_welcome_intro_played_v3';try{if(sessionStorage.getItem(key)==='1'){splash.remove();return}}catch(e){}let needsGesture=false;const close=()=>{try{sessionStorage.setItem(key,'1')}catch(e){}if(video)video.pause();splash.classList.add('is-leaving');setTimeout(()=>splash.remove(),850)};if(video){video.play().catch(()=>{needsGesture=true;enter.textContent='برای پخش ویدیو با صدا لمس کن'});video.addEventListener('ended',close,{once:true});video.addEventListener('error',()=>{video.style.display='none'},{once:true})}enter.addEventListener('click',()=>{if(video&&needsGesture){video.muted=false;video.play().then(()=>{needsGesture=false;enter.textContent='ورود به سایت'}).catch(()=>{enter.textContent='پخش ویدیو ممکن نشد؛ دوباره تلاش کن'});return}close()})})();
-</script>
+
 <script src="ema-particle-orb.js"></script>
 </body></html>
