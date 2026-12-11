@@ -4177,19 +4177,15 @@ private fun PostLoginOrbWelcome(onFinished: () -> Unit) {
     }
 
     AndroidView(
-        modifier = Modifier.fillMaxSize().background(Color.Black),
+        modifier = Modifier.fillMaxSize(),
         factory = { viewContext ->
             androidx.media3.ui.PlayerView(viewContext).apply {
                 useController = false
-                // Keep the player full-screen and black; scale only the video surface.
-                resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
-                setShutterBackgroundColor(android.graphics.Color.BLACK)
-                setBackgroundColor(android.graphics.Color.BLACK)
+                // Fill the available screen area; zoom avoids letterbox bars on different aspect ratios.
+                resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                setShutterBackgroundColor(android.graphics.Color.TRANSPARENT)
+                setBackgroundColor(android.graphics.Color.TRANSPARENT)
                 this.player = player
-                videoSurfaceView?.apply {
-                    scaleX = 0.90f
-                    scaleY = 0.90f
-                }
             }
         },
         update = { view -> if (view.player !== player) view.player = player }
