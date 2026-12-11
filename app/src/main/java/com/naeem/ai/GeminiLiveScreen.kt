@@ -638,25 +638,24 @@ fun GeminiLiveScreen(
     }
     val pulse = rememberInfiniteTransition(label = "livePulse")
     val scale by pulse.animateFloat(1f, 1.035f, infiniteRepeatable(tween(1100, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "orbScale")
-    var aminWebView by remember { mutableStateOf<WebView?>(null) }
-    val aminUiHandler = remember { Handler(Looper.getMainLooper()) }
+    var particleOrbWebView by remember { mutableStateOf<WebView?>(null) }
+    val particleOrbUiHandler = remember { Handler(Looper.getMainLooper()) }
 
-    // Feed real microphone and EMA speaker levels to Amin's particle face.
+    // Drive the same particle orb with real microphone input and EMA speaker audio.
     DisposableEffect(client) {
         client.onAudioLevel = { level, assistantSpeaking ->
             val safeLevel = level.coerceIn(0f, 1f)
-            val state = if (assistantSpeaking) "speaking" else if (safeLevel > 0.045f) "listening" else "idle"
-            aminUiHandler.post {
-                aminWebView?.evaluateJavascript(
-                    "window.emaAminUpdate && window.emaAminUpdate($safeLevel, '$state');",
+            particleOrbUiHandler.post {
+                particleOrbWebView?.evaluateJavascript(
+                    "window.emaSetEnergy && window.emaSetEnergy($safeLevel);",
                     null
                 )
             }
         }
         onDispose {
             client.onAudioLevel = null
-            aminWebView?.stopLoading()
-            aminWebView = null
+            particleOrbWebView?.stopLoading()
+            particleOrbWebView = null
         }
     }
 
@@ -685,7 +684,7 @@ fun GeminiLiveScreen(
         // Main call action is centered and does not move when an error is shown.
         Spacer(Modifier.weight(0.02f))
         Box(
-            Modifier.size(300.dp).scale(if (running || connecting) scale else 1f),
+            Modifier.size(320.dp).scale(if (running || connecting) scale else 1f),
             contentAlignment = Alignment.Center
         ) {
             AndroidView(
@@ -700,16 +699,16 @@ fun GeminiLiveScreen(
                         webViewClient = object : WebViewClient() {
                             override fun onPageFinished(view: WebView, url: String) {
                                 view.evaluateJavascript(
-                                    "window.emaAminUpdate && window.emaAminUpdate(0, 'idle');",
+                                    "window.emaSetEnergy && window.emaSetEnergy(0);",
                                     null
                                 )
                             }
                         }
-                        aminWebView = this
-                        loadUrl("file:///android_asset/amin-avatar.html")
+                        particleOrbWebView = this
+                        loadUrl("file:///android_asset/ema_particle_orb.html")
                     }
                 },
-                update = { aminWebView = it }
+                update = { particleOrbWebView = it }
             )
         }
         Spacer(Modifier.height(10.dp))
