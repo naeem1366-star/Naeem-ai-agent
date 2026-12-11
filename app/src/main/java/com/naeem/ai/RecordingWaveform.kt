@@ -36,7 +36,8 @@ internal fun RecordingWaveform(
     LaunchedEffect(recorder) {
         while (true) {
             val raw = recorder.currentAmplitude()
-            level = (raw / 12000f).coerceIn(0.06f, 1f)
+            val target = (raw / 10500f).coerceIn(0.05f, 1f)
+            level += (target - level) * 0.42f
             tick += 0.42f
             delay(65)
         }
@@ -47,16 +48,16 @@ internal fun RecordingWaveform(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp)
     ) {
-        Canvas(Modifier.width(58.dp).height(30.dp)) {
-            val bars = 17
-            val gap = 2.4.dp.toPx()
+        Canvas(Modifier.width(104.dp).height(38.dp)) {
+            val bars = 25
+            val gap = 2.6.dp.toPx()
             val barWidth = (size.width - gap * (bars - 1)) / bars
             for (i in 0 until bars) {
                 val wave = (0.18f + 0.82f * (0.5f + 0.5f * sin(tick + i * 0.62f))).toFloat()
                 val height = (size.height * (0.12f + level * wave * 0.88f)).coerceIn(3.dp.toPx(), size.height)
                 val x = i * (barWidth + gap)
                 drawLine(
-                    color = Color(0xFFFFB84D),
+                    color = Color(0xFF75E6C1),
                     start = androidx.compose.ui.geometry.Offset(x + barWidth / 2f, (size.height - height) / 2f),
                     end = androidx.compose.ui.geometry.Offset(x + barWidth / 2f, (size.height + height) / 2f),
                     strokeWidth = barWidth,
@@ -65,9 +66,9 @@ internal fun RecordingWaveform(
             }
         }
         Text(
-            text = if (isEnglish) "Recording" else "در حال ضبط",
+            text = if (isEnglish) "Listening" else "در حال شنیدن صدای تو",
             color = Color(0xFFFFC56E),
-            fontSize = 10.sp,
+            fontSize = 11.sp,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1
         )
