@@ -494,7 +494,7 @@ h1{font-size:clamp(34px,4.9vw,62px)}
  <video id="ema-intro-video" muted autoplay playsinline webkit-playsinline preload="auto">
   <source src="preview60fps.mp4" type="video/mp4">
  </video>
- <button id="ema-welcome-enter" type="button" hidden>پخش ویدیو</button>
+ <button id="ema-welcome-enter" type="button">ورود به سایت</button>
 </div>
 <canvas id="particles"></canvas>
 <canvas id="code-rain" aria-hidden="true"></canvas>
@@ -945,67 +945,44 @@ addEventListener('resize',resize,{passive:true});resize();if('serviceWorker'in n
 
 
 <script>
-(()=> {
+(()=>{
   const splash=document.getElementById('ema-welcome-splash');
   const video=document.getElementById('ema-intro-video');
   const action=document.getElementById('ema-welcome-enter');
   if(!splash||!video||!action)return;
-  let closed=false,playing=false,mode='start';
+  let closed=false,playing=false;
   const close=()=>{
     if(closed)return;
     closed=true;
-    video.pause();
+    try{video.pause()}catch(e){}
     splash.classList.add('is-leaving');
-    setTimeout(()=>splash.remove(),650);
+    setTimeout(()=>splash.remove(),700);
   };
-  const showAction=(label)=>{action.textContent=label;action.hidden=false;};
+  action.hidden=false;
+  action.textContent='ورود به سایت';
   action.addEventListener('click',()=>{
     if(closed)return;
-    if(mode==='enter'){close();return;}
-    if(mode==='start'){
-      video.muted=true;
-      video.play().then(()=>{
-        mode='playing';
-        showAction('فعال‌کردن صدا');
-      }).catch(()=>{
-        showAction('تلاش دوباره برای پخش');
-      });
-      return;
-    }
-    if(video.muted){
+    if(playing&&video.muted){
       video.muted=false;
       video.volume=1;
-      action.hidden=true;
+      action.textContent='ورود به سایت';
+      return;
     }
+    close();
   });
   video.addEventListener('playing',()=>{
     playing=true;
-    mode='playing';
-    showAction('فعال‌کردن صدا');
+    action.textContent='فعال‌کردن صدا';
   });
-  video.addEventListener('ended',()=>{
-    mode='enter';
-    showAction('ورود به سایت');
-  });
-  video.addEventListener('error',()=>{
-    mode='enter';
-    showAction('ورود به سایت');
-  });
+  video.addEventListener('ended',()=>{action.textContent='ورود به سایت';playing=false;});
+  video.addEventListener('error',()=>{action.textContent='ورود به سایت';close();});
   video.muted=true;
-  const start=video.play();
-  if(start&&typeof start.catch==='function'){
-    start.catch(()=>{
-      mode='start';
-      showAction('پخش ویدیو');
-    });
-  }
+  video.playsInline=true;
+  const p=video.play();
+  if(p&&p.catch)p.catch(()=>{action.textContent='ورود به سایت';});
   setTimeout(()=>{
-    if(!playing&&!video.ended){
-      mode='enter';
-      showAction('ورود به سایت');
-    }
-  },20000);
-})();
-</script>
+    if(!playing&&!closed)close();
+  },7000);
+})();</script>
 <script src="ema-particle-orb.js"></script>
 </body></html>
