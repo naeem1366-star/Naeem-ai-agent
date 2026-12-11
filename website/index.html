@@ -950,13 +950,10 @@ addEventListener('resize',resize,{passive:true});resize();if('serviceWorker'in n
   const video=document.getElementById('ema-intro-video');
   const action=document.getElementById('ema-welcome-enter');
   if(!splash||!video||!action)return;
-  const key='ema_intro_seen_20261211';
-  try{if(sessionStorage.getItem(key)==='1'){splash.remove();return}}catch(e){}
   let closed=false,playing=false,mode='play';
   const close=()=>{
     if(closed)return;
     closed=true;
-    try{sessionStorage.setItem(key,'1')}catch(e){}
     video.pause();
     splash.classList.add('is-leaving');
     setTimeout(()=>splash.remove(),650);
