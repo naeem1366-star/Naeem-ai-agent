@@ -27,6 +27,8 @@ jobs:
           node --check website/ema-account.js
           node --check website/ema-social.js
           node --check website/ema-particle-welcome.js
+          node --check website/ema-particle-orb.js
+          node --check app/src/main/assets/ema-particle-orb.js
           node <<'NODE'
           const fs = require('node:fs');
           const vm = require('node:vm');
@@ -48,6 +50,11 @@ jobs:
           scripts.forEach((source, i) => new vm.Script(source, { filename: 'app.html inline script ' + (i + 1) }));
           console.log('EMA web JavaScript validation passed.');
           NODE
+      - name: Include original intro video in website artifact
+        run: |
+          test -s preview60fps.mp4
+          cp preview60fps.mp4 website/preview60fps.mp4
+          test -s website/preview60fps.mp4
       - uses: actions/configure-pages@v5
         with:
           enablement: true
