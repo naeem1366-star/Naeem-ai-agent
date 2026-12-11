@@ -70,19 +70,42 @@ jobs:
           console.log('Android particle orb and Amin avatar JavaScript validation passed.');
           NODE
 
-      - name: Build release APK
-        run: gradle --no-daemon --stacktrace --console=plain assembleDebug
+      - name: Decode protected release signing key
+        env:
+          EMA_RELEASE_KEYSTORE_BASE64: ${{ secrets.EMA_RELEASE_KEYSTORE_BASE64 }}
+          EMA_RELEASE_STORE_PASSWORD: ${{ secrets.EMA_RELEASE_STORE_PASSWORD }}
+          EMA_RELEASE_KEY_ALIAS: ${{ secrets.EMA_RELEASE_KEY_ALIAS }}
+          EMA_RELEASE_KEY_PASSWORD: ${{ secrets.EMA_RELEASE_KEY_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$EMA_RELEASE_KEYSTORE_BASE64" || { echo "Missing EMA_RELEASE_KEYSTORE_BASE64 repository secret."; exit 1; }
+          test -n "$EMA_RELEASE_STORE_PASSWORD" || { echo "Missing EMA_RELEASE_STORE_PASSWORD repository secret."; exit 1; }
+          test -n "$EMA_RELEASE_KEY_ALIAS" || { echo "Missing EMA_RELEASE_KEY_ALIAS repository secret."; exit 1; }
+          test -n "$EMA_RELEASE_KEY_PASSWORD" || { echo "Missing EMA_RELEASE_KEY_PASSWORD repository secret."; exit 1; }
+          KEYSTORE_PATH="$RUNNER_TEMP/ema-release.jks"
+          printf '%s' "$EMA_RELEASE_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+          test -s "$KEYSTORE_PATH"
+          chmod 600 "$KEYSTORE_PATH"
+          echo "EMA_RELEASE_STORE_FILE=$KEYSTORE_PATH" >> "$GITHUB_ENV"
+          echo "EMA_RELEASE_STORE_PASSWORD=$EMA_RELEASE_STORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "EMA_RELEASE_KEY_ALIAS=$EMA_RELEASE_KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "EMA_RELEASE_KEY_PASSWORD=$EMA_RELEASE_KEY_PASSWORD" >> "$GITHUB_ENV"
+          keytool -list -keystore "$KEYSTORE_PATH" -storepass "$EMA_RELEASE_STORE_PASSWORD" -alias "$EMA_RELEASE_KEY_ALIAS" >/dev/null
+
+      - name: Build signed release APK
+        run: gradle --no-daemon --stacktrace --console=plain assembleRelease
 
       - name: Prepare stable APK
-        run: cp app/build/outputs/apk/debug/app-debug.apk EMA-Android.apk
+        run: cp app/build/outputs/apk/release/app-release.apk EMA-Android.apk
 
       - name: Publish versioned Android release
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION_NAME: ${{ steps.app_version.outputs.name }}
         run: |
-          RELEASE_TAG="ema-android-${VERSION_NAME}"
-          gh release create "${RELEASE_TAG}" --title "EMA Android — ${VERSION_NAME}" --notes "EMA Android version ${VERSION_NAME}. Built from the v104 visual baseline with only the requested UI adjustments."
+          RELEASE_TAG="ema-android-${VERSION_NAME}-signed"
+          gh release create "${RELEASE_TAG}" --title "EMA Android — ${VERSION_NAME} (stable signing)" --notes "EMA Android version ${VERSION_NAME}, signed with the permanent EMA release key."
           gh release upload "${RELEASE_TAG}" EMA-Android.apk
 
       - name: Use current website from main
