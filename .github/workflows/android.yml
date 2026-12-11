@@ -44,6 +44,12 @@ jobs:
           echo "name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
           echo "APK_VERSION=EMA-$VERSION_NAME" >> "$GITHUB_ENV"
 
+      - name: Fetch shared intro video from main
+        run: |
+          git fetch origin main --depth=1
+          git checkout origin/main -- preview60fps.mp4
+          test -s preview60fps.mp4
+
       - name: Build release APK
         run: gradle --no-daemon --stacktrace --console=plain assembleDebug
 
