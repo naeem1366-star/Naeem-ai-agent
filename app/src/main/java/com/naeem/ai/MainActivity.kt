@@ -2719,6 +2719,40 @@ fun NaeemApp(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
+                        var homeOrbWebView by remember { mutableStateOf<android.webkit.WebView?>(null) }
+                        val homeOrbEnergy = when {
+                            listening -> 0.88f
+                            speechPlaying -> maxOf(0.62f, welcomeAudioLevel)
+                            busy -> 0.32f
+                            else -> welcomeAudioLevel
+                        }
+                        AndroidView(
+                            modifier = Modifier.size(240.dp),
+                            factory = { viewContext ->
+                                android.webkit.WebView(viewContext).apply {
+                                    setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                                    isVerticalScrollBarEnabled = false
+                                    isHorizontalScrollBarEnabled = false
+                                    settings.javaScriptEnabled = true
+                                    settings.allowFileAccess = true
+                                    webViewClient = object : android.webkit.WebViewClient() {
+                                        override fun onPageFinished(view: android.webkit.WebView, url: String) {
+                                            view.evaluateJavascript("window.emaSetEnergy && window.emaSetEnergy($homeOrbEnergy);", null)
+                                        }
+                                    }
+                                    homeOrbWebView = this
+                                    loadUrl("file:///android_asset/ema_particle_orb.html")
+                                }
+                            },
+                            update = { view ->
+                                homeOrbWebView = view
+                                view.evaluateJavascript("window.emaSetEnergy && window.emaSetEnergy($homeOrbEnergy);", null)
+                            }
+                        )
+                        LaunchedEffect(homeOrbEnergy) {
+                            homeOrbWebView?.evaluateJavascript("window.emaSetEnergy && window.emaSetEnergy($homeOrbEnergy);", null)
+                        }
+                        Spacer(Modifier.height(8.dp))
                         Text(
                             appText("سلام ", isEnglish) + userName.ifBlank { appText("دوست من", isEnglish) },
                             color = SupraGlass.Silver,
@@ -2730,18 +2764,6 @@ fun NaeemApp(
                             appText("امروز دوست داری درباره چی صحبت کنیم؟", isEnglish),
                             color = Color(0xFFAFBED2),
                             style = MaterialTheme.typography.bodyMedium
-                        )
-                        Spacer(Modifier.height(34.dp))
-                        ThinkingOrb(
-                            diameter = 220.dp,
-                            active = true,
-                            energy = when {
-                                listening -> 0.88f
-                                speechPlaying -> 0.62f
-                                busy -> 0.32f
-                                else -> 0.06f
-                            },
-                            audioEnergy = welcomeAudioLevel
                         )
                         Spacer(Modifier.height(12.dp))
                         val captionWords = speechCaption.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
