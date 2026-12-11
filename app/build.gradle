@@ -8,6 +8,13 @@ plugins {
 // EMA-107 refines the empty-chat welcome greeting hierarchy; all other app settings remain unchanged.
 def chatGatewayUrl = 'https://ifloyzpvgjgmneqgcggu.supabase.co/functions/v1/smooth-service'
 
+// Release signing is enabled only in CI when the protected GitHub Actions secrets are present.
+def emaReleaseStoreFile = System.getenv("EMA_RELEASE_STORE_FILE")
+def emaReleaseStorePassword = System.getenv("EMA_RELEASE_STORE_PASSWORD")
+def emaReleaseKeyAlias = System.getenv("EMA_RELEASE_KEY_ALIAS")
+def emaReleaseKeyPassword = System.getenv("EMA_RELEASE_KEY_PASSWORD")
+def emaReleaseSigningConfigured = [emaReleaseStoreFile, emaReleaseStorePassword, emaReleaseKeyAlias, emaReleaseKeyPassword].every { it != null && !it.trim().isEmpty() }
+
 android {
     namespace 'com.naeem.ai'
     compileSdk 35
@@ -19,6 +26,26 @@ android {
         versionCode 107
         versionName '107'
         buildConfigField 'String', 'CHAT_GATEWAY_URL', '"' + chatGatewayUrl.replace('\\', '\\\\').replace('"', '\\"') + '"'
+    }
+
+    if (emaReleaseSigningConfigured) {
+        signingConfigs {
+            release {
+                storeFile file(emaReleaseStoreFile)
+                storePassword emaReleaseStorePassword
+                keyAlias emaReleaseKeyAlias
+                keyPassword emaReleaseKeyPassword
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            if (emaReleaseSigningConfigured) {
+                signingConfig signingConfigs.release
+            }
+            minifyEnabled false
+        }
     }
 
     buildFeatures {
