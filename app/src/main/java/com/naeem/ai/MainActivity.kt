@@ -57,6 +57,9 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.window.Dialog
@@ -798,94 +801,24 @@ fun NaeemApp(store: SecureConfigStore) {
 
 
 @Composable
+@Composable
 private fun ThinkingOrb() {
-    val transition = rememberInfiniteTransition(label = "ema-particle-orb")
-    val phase by transition.animateFloat(
-        0f, 360f,
-        infiniteRepeatable(tween(18000, easing = LinearEasing)),
-        label = "particle-orbit"
-    )
-    val pulse by transition.animateFloat(
-        0.96f, 1.04f,
-        infiniteRepeatable(tween(2200, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "particle-pulse"
-    )
-    // Lightweight native rendering of the same spherical particle-orb motion used on the web.
-    val particles = remember {
-        List(820) {
-            floatArrayOf(
-                kotlin.random.Random.nextFloat(),
-                kotlin.random.Random.nextFloat() * 2f - 1f,
-                kotlin.random.Random.nextFloat(),
-                kotlin.random.Random.nextFloat(),
-                kotlin.random.Random.nextFloat()
-            )
-        }
-    }
-    Canvas(Modifier.size(132.dp)) {
-        val center = Offset(size.width / 2f, size.height / 2f)
-        val base = size.minDimension * 0.285f * pulse
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(Color(0x3374E8D5), Color(0x1A6E9BFF), Color.Transparent),
-                center = center,
-                radius = base * 2.35f
-            ),
-            radius = base * 2.35f,
-            center = center
-        )
-        val spin = Math.toRadians(phase.toDouble())
-        particles.forEach { p ->
-            val z = p[1]
-            val ring = kotlin.math.sqrt((1f - z * z).coerceAtLeast(0f))
-            val angle = p[0] * (Math.PI * 2.0) - spin * (0.24 + p[4] * 0.05)
-            val orbit = base * ring * (0.82f + p[2] * 0.18f)
-            val x = center.x + kotlin.math.cos(angle).toFloat() * orbit
-            val y = center.y + kotlin.math.sin(angle).toFloat() * orbit * 0.82f
-            val depth = 0.54f + 0.46f * ((z + 1f) / 2f)
-            val shimmer = 0.78f + 0.22f * kotlin.math.sin(spin * 1.8 + p[4] * 6.28).toFloat()
-            val alpha = (0.22f + depth * 0.68f) * shimmer
-            val color = if (p[4] > 0.86f) {
-                Color(0xFFFFB17D).copy(alpha = alpha * 0.9f)
-            } else {
-                Color(
-                    red = 0.34f + depth * 0.18f,
-                    green = 0.78f + depth * 0.12f,
-                    blue = 0.74f + depth * 0.18f,
-                    alpha = alpha
-                )
+    AndroidView(
+        modifier = Modifier.size(132.dp),
+        factory = { context ->
+            WebView(context).apply {
+                setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null)
+                isVerticalScrollBarEnabled = false
+                isHorizontalScrollBarEnabled = false
+                overScrollMode = android.view.View.OVER_SCROLL_NEVER
+                settings.javaScriptEnabled = true
+                settings.domStorageEnabled = false
+                settings.allowFileAccess = true
+                settings.mediaPlaybackRequiresUserGesture = false
+                webViewClient = WebViewClient()
+                loadUrl("file:///android_asset/ema-particle-orb.html")
             }
-            drawCircle(
-                color = color,
-                radius = (0.55f + p[3] * 0.95f) * (0.72f + depth * 0.52f),
-                center = Offset(x, y)
-            )
         }
-        // Two transparent orbital paths give the particle sphere its familiar EMA silhouette.
-        rotate(phase, center) {
-            drawOval(
-                color = Color(0xAA9AF0E2),
-                topLeft = Offset(center.x - base * 1.55f, center.y - base * 0.43f),
-                size = androidx.compose.ui.geometry.Size(base * 3.10f, base * 0.86f),
-                style = Stroke(width = 1.15.dp.toPx())
-            )
-        }
-        rotate(-phase * 0.72f + 58f, center) {
-            drawOval(
-                color = Color(0x887FB7FF),
-                topLeft = Offset(center.x - base * 1.72f, center.y - base * 0.49f),
-                size = androidx.compose.ui.geometry.Size(base * 3.44f, base * 0.98f),
-                style = Stroke(width = 0.9.dp.toPx())
-            )
-        }
-        val markerAngle = spin
-        drawCircle(
-            color = Color(0xFFE4FFF9),
-            radius = 2.3.dp.toPx(),
-            center = Offset(
-                center.x + kotlin.math.cos(markerAngle).toFloat() * base * 1.52f,
-                center.y + kotlin.math.sin(markerAngle).toFloat() * base * 0.43f
-            )
-        )
-    }
+    )
 }
