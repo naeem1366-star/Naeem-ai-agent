@@ -40,14 +40,14 @@ object SupraGlass {
     val Night = Color(0xFF080D1B)
     val Deep = Color(0xFF0B1021)
     val Navy = Color(0xFF101A2D)
-    val Ice = Color(0xFF76EADC)
+    val Ice = Color(0xFF58C9A8)
     val Blue = Color(0xFF8DAAFF)
     val Violet = Color(0xFFB69AFF)
     val Silver = Color(0xFFF4F7FF)
     val Muted = Color(0xFFAAB7CF)
     val Glass = Color(0x16101A2D)
-    val GlassStrong = Color(0x2576EADC)
-    val Edge = Color(0x4576EADC)
+    val GlassStrong = Color(0x2558C9A8)
+    val Edge = Color(0x4558C9A8)
     val Glow = Color(0x668DAAFF)
 }
 
