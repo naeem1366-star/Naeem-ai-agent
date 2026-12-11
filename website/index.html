@@ -950,44 +950,59 @@ addEventListener('resize',resize,{passive:true});resize();if('serviceWorker'in n
   const video=document.getElementById('ema-intro-video');
   const action=document.getElementById('ema-welcome-enter');
   if(!splash||!video||!action)return;
-  let started=false,closed=false;
+  let started=false,closed=false,watchdog=0,hasPlayed=false;
   const enterMainSite=()=>{
     if(closed)return;
     closed=true;
+    if(watchdog)clearTimeout(watchdog);
     try{video.pause()}catch(e){}
     splash.classList.add('is-leaving');
-    setTimeout(()=>splash.remove(),750);
+    setTimeout(()=>splash.remove(),850);
+  };
+  const offerSkip=(reason)=>{
+    if(closed)return;
+    console.warn('EMA intro fallback:',reason);
+    action.disabled=false;
+    action.textContent='رد کردن و ورود به سایت';
+    action.onclick=enterMainSite;
   };
   action.hidden=false;
   action.disabled=false;
   action.textContent='ورود به سایت';
   video.pause();
-  video.currentTime=0;
+  video.playsInline=true;
+  video.setAttribute('playsinline','');
+  video.setAttribute('webkit-playsinline','');
+  video.preload='auto';
   video.muted=false;
   video.volume=1;
-  video.playsInline=true;
+  video.addEventListener('playing',()=>{
+    hasPlayed=true;
+    action.textContent='ویدئوی معرفی در حال پخش است…';
+  });
+  video.addEventListener('waiting',()=>offerSkip('video waiting for data'));
+  video.addEventListener('stalled',()=>offerSkip('video stalled'));
+  video.addEventListener('error',()=>offerSkip('video load/decode error'));
+  video.addEventListener('ended',enterMainSite,{once:true});
   action.addEventListener('click',async()=>{
-    if(closed||started)return;
+    if(closed)return;
+    if(action.onclick===enterMainSite){enterMainSite();return;}
+    if(started)return;
     started=true;
     action.disabled=true;
-    action.textContent='در حال پخش ویدئوی معرفی…';
+    action.textContent='در حال آماده‌سازی ویدئو…';
+    watchdog=setTimeout(()=>{
+      if(!hasPlayed||video.paused||video.readyState<2)offerSkip('video did not start within 12 seconds');
+      else offerSkip('video appears to be stuck');
+    },12000);
     try{
       video.currentTime=0;
       await video.play();
+      if(video.paused)offerSkip('play request did not start playback');
     }catch(error){
-      console.warn('EMA intro video could not play:',error);
-      action.disabled=false;
-      action.textContent='تلاش دوباره برای پخش ویدئو';
-      started=false;
+      offerSkip(error&&error.message?error.message:'playback was blocked');
     }
   });
-  video.addEventListener('ended',enterMainSite,{once:true});
-  video.addEventListener('error',()=>{
-    console.error('EMA intro video failed to load.');
-    action.disabled=false;
-    action.textContent='ویدئو بارگذاری نشد؛ ورود به سایت';
-    action.onclick=enterMainSite;
-  },{once:true});
 })();</script>
 <script src="ema-particle-orb.js"></script>
 </body></html>
