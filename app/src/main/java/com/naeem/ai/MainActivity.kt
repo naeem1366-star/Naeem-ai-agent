@@ -2705,15 +2705,28 @@ fun NaeemApp(
                     .padding(horizontal = 8.dp)
             ) {
                 if (messages.isEmpty()) {
-                    Text(
-                        if (isEnglish) "Hi $firstName, how are you? Want to talk about anything on your mind?"
-                        else "سلام $firstName، خوبی؟ دوست داری با هم درباره هر چیزی که توی ذهنته صحبت کنیم؟",
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp),
-                        color = SupraGlass.Silver,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Medium,
-                        textAlign = TextAlign.Center
-                    )
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 14.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            if (isEnglish) "Hi $firstName, how are you?"
+                            else "سلام $firstName، خوبی؟",
+                            color = SupraGlass.Silver,
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center
+                        )
+                        Text(
+                            if (isEnglish) "Want to talk about anything on your mind?"
+                            else "دوست داری با هم درباره هر چیزی که توی ذهنت هست صحبت کنیم؟",
+                            color = SupraGlass.Silver.copy(alpha = 0.78f),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Normal,
+                            textAlign = TextAlign.Center
+                        )
+                    }
                 }
                 if (error.isNotBlank()) {
                     Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF3A2425)), modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
