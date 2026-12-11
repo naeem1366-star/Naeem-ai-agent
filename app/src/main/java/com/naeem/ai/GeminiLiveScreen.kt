@@ -15,6 +15,8 @@ import android.media.MediaRecorder
 import android.os.Handler
 import android.os.Looper
 import android.util.Base64
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -44,6 +46,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -56,6 +59,7 @@ import org.json.JSONObject
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.TimeUnit
 import kotlin.math.max
+import kotlin.math.sqrt
 
 private data class GeminiLiveGrant(
     val model: String,
@@ -80,6 +84,7 @@ private class GeminiLiveClient(private val context: Context) {
     @Volatile private var recording = false
     @Volatile private var playbackRunning = false
     @Volatile private var outputPlaying = false
+    @Volatile var onAudioLevel: ((Float, Boolean) -> Unit)? = null
     private val audioQueue = ArrayBlockingQueue<ByteArray>(64)
     @Volatile private var ready = false
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -378,6 +383,19 @@ private class GeminiLiveClient(private val context: Context) {
         })
     }
 
+    private fun pcm16Level(bytes: ByteArray): Float {
+        var sum = 0.0
+        var samples = 0
+        var i = 0
+        while (i + 1 < bytes.size) {
+            val value = ((bytes[i + 1].toInt() shl 8) or (bytes[i].toInt() and 0xff)).toShort().toInt()
+            sum += value.toDouble() * value
+            samples++
+            i += 2
+        }
+        return if (samples == 0) 0f else (sqrt(sum / samples) / 32768.0 * 5.0).toFloat().coerceIn(0f, 1f)
+    }
+
     private fun startAudioCapture(webSocket: WebSocket, onFailure: (String) -> Unit, gemini: Boolean) {
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             onFailure("دسترسی میکروفون داده نشده است.")
@@ -464,6 +482,8 @@ private class GeminiLiveClient(private val context: Context) {
                 val chunk = try { audioQueue.poll(100, TimeUnit.MILLISECONDS) } catch (_: InterruptedException) { null }
                 if (chunk != null) {
                     outputPlaying = true
+                    // Drive Amin from the actual EMA playback PCM, not a simulated animation.
+                    onAudioLevel?.invoke(pcm16Level(chunk), true)
                     var offset = 0
                     while (playbackRunning && offset < chunk.size) {
                         val written = outputTrack.write(chunk, offset, chunk.size - offset, AudioTrack.WRITE_BLOCKING)
@@ -480,7 +500,10 @@ private class GeminiLiveClient(private val context: Context) {
                 }
 
                 val playedFrames = outputTrack.playbackHeadPosition.toLong() and 0xFFFFFFFFL
-                if (playedFrames >= totalFramesWritten) outputPlaying = false
+                if (playedFrames >= totalFramesWritten && outputPlaying) {
+                    outputPlaying = false
+                    onAudioLevel?.invoke(0f, false)
+                }
             }
         }, "EMA-Live-Playback").start()
         recording = true
@@ -490,7 +513,15 @@ private class GeminiLiveClient(private val context: Context) {
             while (recording && ready) {
                 val count = audioRecord.read(samples, 0, samples.size, AudioRecord.READ_BLOCKING)
                 if (count > 0) {
-                    // Do not feed EMA's own loudspeaker voice back into server VAD.
+                    // While the user speaks, the face subtly reacts in listening mode.
+                    // Do not analyze the microphone while EMA is speaking: avoid echo animation.
+                    if (!outputPlaying) {
+                        var sum = 0.0
+                        for (i in 0 until count) sum += samples[i].toDouble() * samples[i]
+                        val level = (sqrt(sum / count) / 32768.0 * 6.0).toFloat().coerceIn(0f, 1f)
+                        onAudioLevel?.invoke(level, false)
+                    }
+                    // Do not feed EMA's own loudspeaker voice back to server VAD.
                     // Capture continues locally; only uplink pauses until playback drains.
                     if (outputPlaying) continue
                     val bytes = ByteArray(count * 2)
@@ -606,7 +637,28 @@ fun GeminiLiveScreen(
         }
     }
     val pulse = rememberInfiniteTransition(label = "livePulse")
-    val scale by pulse.animateFloat(1f, 1.08f, infiniteRepeatable(tween(1100, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "orbScale")
+    val scale by pulse.animateFloat(1f, 1.035f, infiniteRepeatable(tween(1100, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "orbScale")
+    var aminWebView by remember { mutableStateOf<WebView?>(null) }
+    val aminUiHandler = remember { Handler(Looper.getMainLooper()) }
+
+    // Feed real microphone and EMA speaker levels to Amin's particle face.
+    DisposableEffect(client) {
+        client.onAudioLevel = { level, assistantSpeaking ->
+            val safeLevel = level.coerceIn(0f, 1f)
+            val state = if (assistantSpeaking) "speaking" else if (safeLevel > 0.045f) "listening" else "idle"
+            aminUiHandler.post {
+                aminWebView?.evaluateJavascript(
+                    "window.emaAminUpdate && window.emaAminUpdate($safeLevel, '$state');",
+                    null
+                )
+            }
+        }
+        onDispose {
+            client.onAudioLevel = null
+            aminWebView?.stopLoading()
+            aminWebView = null
+        }
+    }
 
     Column(
         Modifier.fillMaxSize()
@@ -633,25 +685,32 @@ fun GeminiLiveScreen(
         // Main call action is centered and does not move when an error is shown.
         Spacer(Modifier.weight(0.02f))
         Box(
-            Modifier.size(108.dp).scale(if (running || connecting) scale else 1f)
-                .background(
-                    Brush.radialGradient(listOf(Color(0xAA54F0B0), Color(0x5545BFA2), Color(0x0020A080))),
-                    CircleShape
-                ),
+            Modifier.size(208.dp).scale(if (running || connecting) scale else 1f),
             contentAlignment = Alignment.Center
         ) {
-            Box(
-                Modifier.size(92.dp).background(
-                    Brush.radialGradient(listOf(Color(0xFFB6FFE1), Color(0xFF2AB88B), Color(0xFF0D5B53))),
-                    CircleShape
-                )
+            AndroidView(
+                modifier = Modifier.fillMaxSize(),
+                factory = { viewContext ->
+                    WebView(viewContext).apply {
+                        setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                        isVerticalScrollBarEnabled = false
+                        isHorizontalScrollBarEnabled = false
+                        settings.javaScriptEnabled = true
+                        settings.allowFileAccess = true
+                        webViewClient = object : WebViewClient() {
+                            override fun onPageFinished(view: WebView, url: String) {
+                                view.evaluateJavascript(
+                                    "window.emaAminUpdate && window.emaAminUpdate(0, 'idle');",
+                                    null
+                                )
+                            }
+                        }
+                        aminWebView = this
+                        loadUrl("file:///android_asset/amin-avatar.html")
+                    }
+                },
+                update = { aminWebView = it }
             )
-            Box(
-                Modifier.size(66.dp).background(Color(0xFF0D292D), CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(Icons.Default.Mic, contentDescription = null, tint = Color(0xFFB6FFE1), modifier = Modifier.size(30.dp))
-            }
         }
         Spacer(Modifier.height(10.dp))
         Text(
