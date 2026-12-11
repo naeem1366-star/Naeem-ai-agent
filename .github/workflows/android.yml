@@ -84,7 +84,7 @@ jobs:
           test -n "$EMA_RELEASE_KEY_ALIAS" || { echo "Missing EMA_RELEASE_KEY_ALIAS repository secret."; exit 1; }
           test -n "$EMA_RELEASE_KEY_PASSWORD" || { echo "Missing EMA_RELEASE_KEY_PASSWORD repository secret."; exit 1; }
           KEYSTORE_PATH="$RUNNER_TEMP/ema-release.jks"
-          printf '%s' "$EMA_RELEASE_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+          printf '%s' "$EMA_RELEASE_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > "$KEYSTORE_PATH"
           test -s "$KEYSTORE_PATH"
           chmod 600 "$KEYSTORE_PATH"
           echo "EMA_RELEASE_STORE_FILE=$KEYSTORE_PATH" >> "$GITHUB_ENV"
