@@ -25,13 +25,13 @@ const VS=[
 'mat3 ry=mat3(cos(a),0.,-sin(a),0.,1.,0.,sin(a),0.,cos(a));',
 'mat3 rx=mat3(1.,0.,0.,0.,cos(b),sin(b),0.,-sin(b),cos(b));',
 'vec3 v=rx*ry*p;float w=4.5-v.z;',
-'gl_Position=vec4(v.xy*2.9*uScale,v.z*0.1,w);',
+'gl_Position=vec4(v.xy*2.35*uScale,v.z*0.1,w);',
 'gl_PointSize=uSize*(4.5/w)*(1.0+0.6*uScatter+0.7*uEnv);',
-'vec3 warm=vec3(1.0,0.5,0.26);vec3 cool=vec3(0.34,0.88,0.96);',
+'vec3 warm=vec3(0.70,0.54,1.0);vec3 cool=vec3(0.36,0.62,1.0);',
 'float m=smoothstep(-0.55,0.55,(p.x*0.6-p.y*0.8)+0.15*sin(q.z*2.0));',
 'vec3 ribbon=mix(warm,cool,m);',
-'vec3 blob=mix(vec3(1.0,0.72,0.58),vec3(0.55,0.82,1.0),smoothstep(-0.8,0.9,d.y*-0.6+d.x*0.5));',
-'vec3 col=mix(blob,ribbon,uMorph);col=mix(col,vec3(1.0,0.93,0.84),uScatter*0.8);col+=uEnv*0.08;',
+'vec3 blob=mix(vec3(0.82,0.76,1.0),vec3(0.48,0.66,1.0),smoothstep(-0.8,0.9,d.y*-0.6+d.x*0.5));',
+'vec3 col=mix(blob,ribbon,uMorph);col=mix(col,vec3(1.0,0.93,0.84),uScatter*0.8);col+=uEnv*vec3(0.035,0.045,0.12);',
 'vCol=col;vA=uFade*(0.55+0.45*h(aSeed.z*17.0))*mix(1.0,0.75,uScatter)*(1.0+0.3*uEnv);','}'
 ].join('\n');
 const FS=[
