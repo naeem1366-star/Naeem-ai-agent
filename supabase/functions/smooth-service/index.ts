@@ -2424,6 +2424,7 @@ Deno.serve(async (request: Request) => {
       if (model.startsWith("gisoo:")) {
         const gisooModel = model.substring("gisoo:".length);
         let access: any = null;
+        let createdUpstreamId = "";
         try {
           const catalog = await fetchGisooCatalog("music");
           const item = (catalog.data || []).find((entry: any) => entry.id === gisooModel);
@@ -2474,6 +2475,18 @@ Deno.serve(async (request: Request) => {
           console.log("EMA Gisoo music completed", { user_id: userId, model: gisooModel, cost_usd: actualUsd });
           return reply({ ...result, ema_provider: { name: "Gisoo", model: gisooModel }, ema_billing: { provider_cost_usd: actualUsd, charged_by_ema_wallet: true } });
         } catch (error) {
+          // If Gisoo created a paid job but EMA could not persist it, cancel it immediately.
+          // Gisoo refunds cancelled video jobs; this prevents orphaned paid renders.
+          if (createdUpstreamId) {
+            await fetch(gisooBase + "/videos/" + encodeURIComponent(createdUpstreamId), {
+              method: "DELETE",
+              headers: { Authorization: "Bearer " + gisooKey, Accept: "application/json" },
+              signal: AbortSignal.timeout(20000),
+            }).then((response) => {
+              if (!response.ok) console.warn("EMA could not cancel orphaned Gisoo video job", { status: response.status });
+              else console.info("EMA cancelled orphaned Gisoo video job after persistence failure");
+            }).catch((cancelError) => console.warn("EMA orphaned Gisoo video cancellation failed", cancelError instanceof Error ? cancelError.message : "unknown"));
+          }
           if (access?.reservationId) await serviceFetch("rpc/ema_release_credits", {
             method: "POST", body: JSON.stringify({ p_reservation_id: access.reservationId, p_reason: "gisoo_music_failed" }),
           }).catch(() => null);
@@ -2707,6 +2720,7 @@ Deno.serve(async (request: Request) => {
           const job = JSON.parse(raw);
           const upstreamId = String(job?.id || job?.data?.id || "");
           if (!upstreamId || !/^[A-Za-z0-9_-]{1,150}$/.test(upstreamId)) throw new Error("GISOO_INVALID_VIDEO_JOB");
+          createdUpstreamId = upstreamId;
           const providerJobId = "gisoo_" + upstreamId;
           await serviceFetch("ema_media_jobs", {
             method: "POST", headers: { Prefer: "return=minimal" },
@@ -2717,6 +2731,7 @@ Deno.serve(async (request: Request) => {
               settled: false,
             }),
           });
+          createdUpstreamId = "";
           return reply({ ...job, id: providerJobId, model: gisooModel, usd: estimateUsd, provider: "Gisoo", ema_job_id: providerJobId }, 202);
         } catch (error) {
           if (access?.reservationId) await serviceFetch("rpc/ema_release_credits", {
