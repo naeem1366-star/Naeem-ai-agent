@@ -10,6 +10,15 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
+data class EmaModelOption(
+    val id: String,
+    val name: String,
+    val provider: String = "gisoo",
+    val free: Boolean = false,
+    val capabilities: JSONObject = JSONObject(),
+    val pricing: JSONObject = JSONObject()
+)
+
 class ChatClient {
     private val http = OkHttpClient.Builder()
         .connectTimeout(30, TimeUnit.SECONDS)
@@ -105,7 +114,7 @@ class ChatClient {
 
     // Ordinary EMA chat uses the secure server gateway: the app never stores provider API keys.
     // The gateway selects Groq first and falls back only to explicitly free Gisoo chat models.
-    suspend fun sendFreeEma(accessToken: String, prompt: String, imageBase64: String? = null): String =
+    suspend fun sendFreeEma(accessToken: String, prompt: String, imageBase64: String? = null, provider: String = "auto", model: String = "auto", allowPaid: Boolean = false): String =
         withContext(Dispatchers.IO) {
             require(accessToken.isNotBlank()) { "برای گفت‌وگو ابتدا وارد حساب EMA شو." }
             val userContent: Any = if (imageBase64.isNullOrBlank()) {
@@ -125,8 +134,9 @@ class ChatClient {
                 ))
                 .put(JSONObject().put("role", "user").put("content", userContent))
             val payload = JSONObject()
-                .put("provider", "auto")
-                .put("model", "auto")
+                .put("provider", provider)
+                .put("model", model)
+                .put("allow_paid", allowPaid)
                 .put("messages", messages)
                 .put("temperature", 0.65)
                 .put("max_tokens", 1800)
@@ -176,4 +186,38 @@ class ChatClient {
             }
         }.getOrDefault("")
     }
+
+    suspend fun loadGisooModels(accessToken: String, type: String): List<EmaModelOption> =
+        withContext(Dispatchers.IO) {
+            require(accessToken.isNotBlank()) { "برای دریافت فهرست مدل‌ها ابتدا وارد حساب EMA شو." }
+            val allowed = setOf("chat", "image", "video", "music", "audio_tts")
+            require(type in allowed) { "دسته مدل معتبر نیست." }
+            val request = Request.Builder()
+                .url(EmaSupabaseConfig.URL + "/functions/v1/smooth-service/v1/gisoo/models?type=" + type)
+                .header("apikey", EmaSupabaseConfig.PUBLISHABLE_KEY)
+                .header("Authorization", "Bearer " + accessToken)
+                .header("Accept", "application/json")
+                .get().build()
+            http.newCall(request).execute().use { response ->
+                val raw = response.body?.string().orEmpty()
+                val json = runCatching { JSONObject(raw) }.getOrElse { JSONObject() }
+                if (!response.isSuccessful) {
+                    val message = json.optJSONObject("error")?.optString("message")
+                        ?.takeIf { it.isNotBlank() } ?: "دریافت فهرست مدل‌ها ناموفق بود."
+                    throw IllegalStateException(message + " (HTTP " + response.code + ")")
+                }
+                val data = json.optJSONArray("data") ?: JSONArray()
+                buildList {
+                    for (i in 0 until data.length()) {
+                        val item = data.optJSONObject(i) ?: continue
+                        val id = item.optString("id").trim()
+                        if (id.isBlank()) continue
+                        val caps = item.optJSONObject("capabilities") ?: JSONObject()
+                        val pricing = item.optJSONObject("ema_pricing_credits") ?: item.optJSONObject("pricing") ?: JSONObject()
+                        add(EmaModelOption(id, item.optString("name").ifBlank { id }, "gisoo", item.optBoolean("free", false), caps, pricing))
+                    }
+                }
+            }
+        }
+
 }
