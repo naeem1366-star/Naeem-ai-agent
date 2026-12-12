@@ -246,6 +246,27 @@ fun NaeemApp(store: SecureConfigStore) {
         }
     }
 
+    fun selectMediaModel(item: EmaMediaModel) {
+        selectedMediaTaskModel = item
+        showMediaModelPicker = false
+        if (mediaTaskType == "audio_tts") {
+            scope.launch {
+                try {
+                    val session = authSession ?: authClient.restoreSession()
+                        ?: throw IllegalStateException("برای ساخت صدا وارد حساب EMA شو.")
+                    authSession = session
+                    mediaSpeechEstimate = mediaTaskClient.estimateSpeech(session.accessToken, item.id, mediaTaskPrompt)
+                    showMediaCostConfirmation = true
+                } catch (e: Exception) {
+                    selectedMediaTaskModel = null
+                    error = e.message ?: "برآورد هزینه گفتار ناموفق بود."
+                }
+            }
+        } else {
+            showMediaCostConfirmation = true
+        }
+    }
+
     LaunchedEffect(Unit) {
         val restored = authClient.restoreSession()
         authSession = restored
@@ -1097,6 +1118,85 @@ fun NaeemApp(store: SecureConfigStore) {
                             }
                         }
                     }
+                    item(key = "ema-audio-action-panel") {
+                        if (showAudioActionPicker) {
+                            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
+                                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text("فایل صوتی آماده است", color = Gold, fontWeight = FontWeight.Bold)
+                                    Text(selectedAudioName, color = Color.White)
+                                    Text("مدت تقریبی: $selectedAudioSeconds ثانیه", color = Muted)
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Button(onClick = { showAudioActionPicker = false; loadMediaModelsForTask("audio_stt") }) { Text("تبدیل به متن") }
+                                        OutlinedButton(onClick = { showAudioActionPicker = false; loadMediaModelsForTask("audio_sts") }) { Text("تغییر صدا") }
+                                        TextButton(onClick = { showAudioActionPicker = false }) { Text("انصراف") }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    item(key = "ema-media-model-picker") {
+                        if (showMediaModelPicker) {
+                            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
+                                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text("انتخاب مدل ${when (mediaTaskType) { "image" -> "تصویر"; "video" -> "ویدئو"; "music" -> "موسیقی"; "audio_tts" -> "صدای فارسی"; "audio_stt" -> "تبدیل گفتار به متن"; "audio_sts" -> "تغییر صدا"; else -> "رسانه" }}", color = Gold, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                                        TextButton(onClick = { showMediaModelPicker = false }) { Text("بستن") }
+                                    }
+                                    if (mediaTaskType == "video" || mediaTaskType == "music") {
+                                        OutlinedTextField(
+                                            value = mediaTaskSeconds,
+                                            onValueChange = { mediaTaskSeconds = it.filter(Char::isDigit).take(2) },
+                                            label = { Text("مدت خروجی به ثانیه") },
+                                            singleLine = true,
+                                            modifier = Modifier.fillMaxWidth()
+                                        )
+                                    }
+                                    if (loadingMediaModels) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Gold)
+                                    mediaTaskModels.forEach { item ->
+                                        Column(Modifier.fillMaxWidth().clickable { selectMediaModel(item) }.padding(vertical = 9.dp)) {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Text(item.name, color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                                                if (item.free) Text("رایگان", color = Color(0xFF9BE5C4), style = MaterialTheme.typography.labelSmall)
+                                            }
+                                            Text("${item.provider} · ${item.id}", color = Muted, style = MaterialTheme.typography.labelSmall)
+                                            if (item.description.isNotBlank()) Text(item.description, color = Muted, style = MaterialTheme.typography.bodySmall, maxLines = 2)
+                                            Divider(color = Color(0xFF383B42))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    item(key = "ema-media-cost-confirmation") {
+                        if (showMediaCostConfirmation) {
+                            val chosen = selectedMediaTaskModel
+                            val estimate = if (mediaTaskType == "audio_tts") mediaSpeechEstimate?.first
+                                else chosen?.let { mediaTaskClient.estimateCredits(mediaTaskType, it, mediaTaskSeconds.toIntOrNull() ?: 5) }
+                            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
+                                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text("تأیید اجرای ابزار", color = Gold, fontWeight = FontWeight.Bold)
+                                    Text(chosen?.name.orEmpty(), color = Color.White, fontWeight = FontWeight.SemiBold)
+                                    if (estimate == 0) {
+                                        Text("این مدل رایگان است؛ از کیف پول EMA کردیتی کسر نمی‌شود.", color = Color(0xFF9BE5C4), fontWeight = FontWeight.Bold)
+                                    } else if (estimate != null) {
+                                        Text("برآورد هزینه: حدود $estimate کردیت", color = Color(0xFF9BE5C4), fontWeight = FontWeight.Bold)
+                                        if (mediaTaskType == "audio_tts") Text("موجودی کیف پول: ${mediaSpeechEstimate?.second ?: 0} کردیت", color = Muted)
+                                        Text("هزینه نهایی طبق مصرف واقعی سرور محاسبه می‌شود.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                                    } else {
+                                        Text("تعرفه قابل محاسبه دریافت نشد؛ برای جلوگیری از هزینه نامعلوم اجرا غیرفعال است.", color = Color(0xFFFF9B91))
+                                    }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Button(
+                                            enabled = chosen != null && estimate != null &&
+                                                (estimate == 0 || mediaTaskType != "audio_tts" || (mediaSpeechEstimate?.second ?: 0) >= estimate) && !busy,
+                                            onClick = { chosen?.let { executeMediaTask(it) }; selectedMediaTaskModel = null; mediaSpeechEstimate = null }
+                                        ) { Text("تأیید و اجرا") }
+                                        TextButton(onClick = { showMediaCostConfirmation = false; selectedMediaTaskModel = null; mediaSpeechEstimate = null }) { Text("انصراف", color = Muted) }
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -1327,118 +1427,6 @@ fun NaeemApp(store: SecureConfigStore) {
                     }
                 },
                 confirmButton = { TextButton(onClick = { showGisooModelPicker = false }) { Text("بستن", color = Gold) } }
-            )
-        }
-
-        if (showAudioActionPicker) {
-            AlertDialog(
-                onDismissRequest = { showAudioActionPicker = false },
-                containerColor = Panel,
-                title = { Text("فایل صوتی آماده است", color = Gold) },
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(selectedAudioName, color = Color.White, fontWeight = FontWeight.SemiBold)
-                        Text("مدت تقریبی: ${selectedAudioSeconds} ثانیه", color = Muted)
-                        Text("حالا مشخص کن EMA چه کاری روی این فایل انجام بدهد.", color = Muted)
-                    }
-                },
-                confirmButton = {
-                    Column(horizontalAlignment = Alignment.End) {
-                        TextButton(onClick = { showAudioActionPicker = false; loadMediaModelsForTask("audio_stt") }) {
-                            Text("تبدیل گفتار به متن", color = Gold)
-                        }
-                        TextButton(onClick = { showAudioActionPicker = false; loadMediaModelsForTask("audio_sts") }) {
-                            Text("تغییر صدا با هوش مصنوعی", color = Gold)
-                        }
-                    }
-                },
-                dismissButton = { TextButton(onClick = { showAudioActionPicker = false }) { Text("انصراف", color = Muted) } }
-            )
-        }
-
-        if (showMediaModelPicker) {
-            AlertDialog(
-                onDismissRequest = { if (!loadingMediaModels) showMediaModelPicker = false },
-                containerColor = Panel,
-                title = { Text("انتخاب مدل ${when (mediaTaskType) { "image" -> "تصویر"; "video" -> "ویدئو"; "music" -> "موسیقی"; "audio_tts" -> "صدای فارسی"; else -> "رسانه" }}", color = Gold) },
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (mediaTaskType == "video" || mediaTaskType == "music") {
-                            OutlinedTextField(
-                                value = mediaTaskSeconds,
-                                onValueChange = { mediaTaskSeconds = it.filter(Char::isDigit).take(2) },
-                                label = { Text("مدت خروجی به ثانیه") },
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
-                        LazyColumn(modifier = Modifier.heightIn(max = 360.dp)) {
-                            items(mediaTaskModels) { item ->
-                                Column(
-                                    Modifier.fillMaxWidth().clickable {
-                                        showMediaModelPicker = false
-                                        selectedMediaTaskModel = item
-                                        if (mediaTaskType == "audio_tts") {
-                                            scope.launch {
-                                                try {
-                                                    val session = authSession ?: authClient.restoreSession()
-                                                        ?: throw IllegalStateException("برای ساخت صدا وارد حساب EMA شو.")
-                                                    authSession = session
-                                                    mediaSpeechEstimate = mediaTaskClient.estimateSpeech(session.accessToken, item.id, mediaTaskPrompt)
-                                                    showMediaCostConfirmation = true
-                                                } catch (e: Exception) {
-                                                    selectedMediaTaskModel = null
-                                                    error = e.message ?: "برآورد هزینه گفتار ناموفق بود."
-                                                }
-                                            }
-                                        } else {
-                                            showMediaCostConfirmation = true
-                                        }
-                                    }.padding(vertical = 10.dp)
-                                ) {
-                                    Text(item.name, color = Color.White, fontWeight = FontWeight.SemiBold)
-                                    Text(item.id, color = Color(0xFF9BE5C4), style = MaterialTheme.typography.labelSmall)
-                                    if (item.description.isNotBlank()) Text(item.description, color = Muted, style = MaterialTheme.typography.bodySmall, maxLines = 2)
-                                    Divider(color = Color(0xFF383B42))
-                                }
-                            }
-                        }
-                    }
-                },
-                confirmButton = { TextButton(onClick = { showMediaModelPicker = false }) { Text("بستن", color = Gold) } }
-            )
-        }
-
-        if (showMediaCostConfirmation) {
-            val chosen = selectedMediaTaskModel
-            val estimate = if (mediaTaskType == "audio_tts") mediaSpeechEstimate?.first
-                else chosen?.let { mediaTaskClient.estimateCredits(mediaTaskType, it, mediaTaskSeconds.toIntOrNull() ?: 5) }
-            AlertDialog(
-                onDismissRequest = { showMediaCostConfirmation = false; selectedMediaTaskModel = null },
-                containerColor = Panel,
-                title = { Text("تأیید ساخت رسانه", color = Gold) },
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(chosen?.name.orEmpty(), color = Color.White, fontWeight = FontWeight.Bold)
-                        if (estimate == 0) {
-                            Text("این مدل در کاتالوگ به‌عنوان رایگان معرفی شده است؛ از کیف پول EMA کردیتی کسر نمی‌شود.", color = Color(0xFF9BE5C4), fontWeight = FontWeight.Bold)
-                        } else if (estimate != null) {
-                            Text("برآورد هزینه: حدود $estimate کردیت", color = Color(0xFF9BE5C4), fontWeight = FontWeight.Bold)
-                            if (mediaTaskType == "audio_tts") Text("موجودی کیف پول: ${mediaSpeechEstimate?.second ?: 0} کردیت", color = Muted)
-                            Text("هزینه نهایی طبق مصرف واقعی سرور محاسبه می‌شود و ممکن است کمی تفاوت داشته باشد.", color = Muted, style = MaterialTheme.typography.bodySmall)
-                        } else {
-                            Text("تعرفه قابل محاسبه از کاتالوگ دریافت نشد؛ برای جلوگیری از هزینه نامعلوم، اجرا غیرفعال است.", color = Color(0xFFFF9B91))
-                        }
-                    }
-                },
-                confirmButton = {
-                    TextButton(
-                        enabled = chosen != null && estimate != null &&
-                            (estimate == 0 || mediaTaskType != "audio_tts" || (mediaSpeechEstimate?.second ?: 0) >= estimate) && !busy,
-                        onClick = { chosen?.let { executeMediaTask(it) }; selectedMediaTaskModel = null; mediaSpeechEstimate = null }
-                    ) { Text("تأیید هزینه و اجرا", color = Gold) }
-                },
-                dismissButton = { TextButton(onClick = { showMediaCostConfirmation = false; selectedMediaTaskModel = null }) { Text("انصراف", color = Muted) } }
             )
         }
 
