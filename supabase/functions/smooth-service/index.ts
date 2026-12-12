@@ -3689,12 +3689,15 @@ Deno.serve(async (request: Request) => {
     }
 
     const containsImage = JSON.stringify(body.messages).includes("data:image/");
-    // Ordinary text chat is always routed through verified free providers. Ignore stale client selections (NetArz/Gisoo paid model IDs) so chat can never reserve EMA wallet credits.
-    const requestedProvider = "auto";
+    // Text chat defaults to verified free providers. A paid Gisoo route is entered only after explicit client confirmation and server-side wallet checks.
+    const requestedProvider = String(body?.provider || "auto").trim();
     const validProviderChoices = new Set(["auto", "experiential_luna", "experiential_deepseek", "groq", "gemini", "zai", "netarz", "gapgpt", "gisoo"]);
     // Super-admin status is verified server-side and bypasses the public free-chat cap.
     const superAdminChatAccess = await isSuperAdmin();
     if (requestedProvider === "gisoo") {
+      if (body?.allow_paid !== true) {
+        return reply({ error: { code: "EXPLICIT_PAID_MODEL_CONFIRMATION_REQUIRED", message: "برای اجرای مدل پولی تحلیل تصویر، ابتدا هزینه را در سایت بررسی و صریحاً تأیید کن." } }, 409);
+      }
       const requestedModel = String(body?.model || "").trim();
       if (!requestedModel || !/^[a-zA-Z0-9._:/-]{1,180}$/.test(requestedModel)) {
         return reply({ error: { code: "GISOO_MODEL_REQUIRED", message: "ابتدا یک مدل چت از فهرست گیسو انتخاب کن." } }, 400);
@@ -3709,6 +3712,14 @@ Deno.serve(async (request: Request) => {
         const catalog = await fetchGisooCatalog("chat");
         const selected = (catalog.data || []).find((item: any) => item.id === requestedModel);
         if (!selected) return reply({ error: { code: "GISOO_MODEL_NOT_ALLOWED", message: "این مدل در فهرست مجاز کلید گیسو نیست." } }, 403);
+        if (containsImage) {
+          const capabilities = selected.capabilities || {};
+          const supportsVision = capabilities.vision === true || capabilities.image_input === true ||
+            capabilities.input_image === true || capabilities.image === true;
+          if (!supportsVision) {
+            return reply({ error: { code: "GISOO_VISION_MODEL_REQUIRED", message: "مدل انتخاب‌شده ورودی تصویر را پشتیبانی نمی‌کند؛ یک مدل بینایی سازگار انتخاب کن." } }, 400);
+          }
+        }
         const pricing = selected.pricing || {};
         const inputRate = Number(pricing.input_per_million || pricing.input_usd_per_million || pricing.prompt_per_million || 0);
         const outputRate = Number(pricing.output_per_million || pricing.output_usd_per_million || pricing.completion_per_million || 0);
