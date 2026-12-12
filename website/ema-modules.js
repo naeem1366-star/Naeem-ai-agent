@@ -196,11 +196,40 @@ async function generateMusic(){
   await add("musiccreation",{title:"ساخت موسیقی",detail:prompt.slice(0,240),model,provider:d.ema_provider?.name||"NetArz"});
  }catch(e){box.textContent="ساخت موسیقی انجام نشد: "+e.message}
 }
+function clearToolError(box){
+ const form=box?.closest(".ema-tool-layout")?.querySelector(".ema-tool-form");
+ form?.querySelector(".ema-inline-error")?.remove();
+}
+function showToolError(box,message){
+ if(!box)return;
+ const alert=document.createElement("div");
+ alert.className="ema-tool-error";
+ alert.setAttribute("role","alert");
+ alert.setAttribute("aria-live","assertive");
+ alert.textContent=message;
+ box.replaceChildren(alert);
+ const form=box.closest(".ema-tool-layout")?.querySelector(".ema-tool-form");
+ if(form){
+  let inline=form.querySelector(".ema-inline-error");
+  if(!inline){
+   inline=document.createElement("div");
+   inline.className="ema-inline-error";
+   inline.setAttribute("role","alert");
+   inline.setAttribute("aria-live","assertive");
+   const actions=form.querySelector(".ema-form-actions");
+   form.insertBefore(inline,actions||null);
+  }
+  inline.textContent=message;
+  inline.scrollIntoView({behavior:"smooth",block:"center"});
+ }else{
+  alert.scrollIntoView({behavior:"smooth",block:"center"});
+ }
+}
 async function generateVideo(){
  const prompt=val("emaInput"),model=val("emaMediaModel");
  if(!prompt)return toast("شرح ویدئو را وارد کن.");
  if(!model)return toast("یک مدل تولید ویدئو انتخاب کن.");
- const box=$("emaToolResult");box.textContent="در حال ارسال درخواست تولید ویدئو…";
+ const box=$("emaToolResult");clearToolError(box);box.textContent="در حال ارسال درخواست تولید ویدئو…";
  try{
   const ratio=val("emaRatio"),size=ratio==="16:9"?"1280x720":ratio==="1:1"?"1024x1024":"720x1280";
   const body={model,prompt,seconds:Number(val("emaDuration")||5),size};
@@ -225,7 +254,7 @@ async function generateVideo(){
   const link=document.createElement("a");link.className="btn";link.href=url;link.download="EMA-video.mp4";link.textContent="دریافت ویدئوی ساخته‌شده";
   box.append(video,link);
   await add(active,{title:"ویدئوی ساخته‌شده",detail:prompt.slice(0,240),jobId:id,provider:job.provider||"Media provider"});
- }catch(e){box.textContent="تولید ویدئو انجام نشد: "+e.message}
+ }catch(e){showToolError(box,"تولید ویدئو انجام نشد: "+(e?.message||"خطای نامشخص"))}
 }
 async function changeVoice(){
  const file=$("emaVoiceFile")?.files?.[0],model=val("emaMediaModel");
