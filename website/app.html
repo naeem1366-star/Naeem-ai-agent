@@ -485,7 +485,7 @@ async function openVisionModelChooser(mode="analysis"){
   const catalog=await emaRequest(isEdit?"/v1/gisoo/models?type=image":"/v1/gisoo/models?type=chat");
   const priceNumber=value=>{
    if(typeof value==="number")return Number.isFinite(value)&&value>0?value:0;
-   if(typeof value==="string"){const normalized=value.trim().replace(/,/g,"").replace(/[$€£]/g,"").replace(/USD/gi,"");const match=normalized.match(/[-+]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:e[-+]?\\d+)?/i);const n=match?Number(match[0]):0;return Number.isFinite(n)&&n>0?n:0}
+   if(typeof value==="string"){const normalized=value.trim().replace(/,/g,"").replace(/[$€£]/g,"").replace(/USD/gi,"");const match=normalized.match(/[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[-+]?\d+)?/i);const n=match?Number(match[0]):0;return Number.isFinite(n)&&n>0?n:0}
    if(Array.isArray(value))return Math.max(0,...value.map(priceNumber));
    if(value&&typeof value==="object")return Math.max(0,...Object.values(value).map(priceNumber));
    return 0;
