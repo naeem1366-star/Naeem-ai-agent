@@ -123,6 +123,9 @@ fun NaeemApp(store: SecureConfigStore) {
     var model by remember { mutableStateOf(store.model()) }
     var modelCapabilitiesText by remember { mutableStateOf("") }
     var capabilityChecking by remember { mutableStateOf(false) }
+    var useSelectedGisooModel by remember { mutableStateOf(false) }
+    var showPaidChatConfirmation by remember { mutableStateOf(false) }
+    var paidChatEstimate by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     var apiKey by remember { mutableStateOf(store.apiKey()) }
     var imageModel by remember { mutableStateOf(store.imageModel()) }
     var selectedImageBase64 by remember { mutableStateOf<String?>(null) }
@@ -410,11 +413,23 @@ fun NaeemApp(store: SecureConfigStore) {
         }
     }
 
-    fun sendMessage(speakAnswer: Boolean = false) {
+    fun sendMessage(speakAnswer: Boolean = false, paidConfirmed: Boolean = false) {
         val question = prompt.trim()
         val imageToSend = selectedImageBase64
         val imagePreview = selectedImage
         if ((question.isBlank() && imageToSend.isNullOrBlank()) || busy) return
+        if (useSelectedGisooModel && !paidConfirmed) {
+            scope.launch {
+                try {
+                    val session = authSession ?: authClient.restoreSession()
+                        ?: throw IllegalStateException("برای استفاده از مدل انتخابی ابتدا وارد حساب EMA شو.")
+                    authSession = session
+                    paidChatEstimate = client.estimatePaidGisooChat(session.accessToken, model.trim(), question.ifBlank { "تحلیل تصویر پیوست‌شده" })
+                    showPaidChatConfirmation = true
+                } catch (e: Exception) { error = e.message ?: "برآورد هزینه مدل ناموفق بود." }
+            }
+            return
+        }
         val finalQuestion = question.ifBlank { "این تصویر را با جزئیات بررسی و تحلیل کن." }
         val shouldGenerateImage = imageMode || isImageGenerationRequest(finalQuestion)
         prompt = ""
@@ -473,7 +488,11 @@ fun NaeemApp(store: SecureConfigStore) {
                         }
                         authSession = session
                         conversationSyncClient.save(session.accessToken, session.userId, conversationId, messages.toList())
-                        client.sendFreeEma(session.accessToken, memoryAwarePrompt, imageToSend)
+                        if (useSelectedGisooModel) {
+                            client.sendPaidGisooChat(session.accessToken, model.trim(), memoryAwarePrompt, imageToSend)
+                        } else {
+                            client.sendFreeEma(session.accessToken, memoryAwarePrompt, imageToSend)
+                        }
                     }
                     messages.add(ChatMessage(answer, false))
                     val syncSession = authSession ?: authClient.restoreSession()
@@ -969,6 +988,35 @@ fun NaeemApp(store: SecureConfigStore) {
             )
         }
 
+        if (showPaidChatConfirmation) {
+            val estimate = paidChatEstimate
+            AlertDialog(
+                onDismissRequest = { showPaidChatConfirmation = false; paidChatEstimate = null },
+                containerColor = Panel,
+                title = { Text("تأیید هزینه مدل انتخابی", color = Gold) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("این پیام با مدل گیسوی انتخاب‌شده اجرا می‌شود و از چت رایگان استفاده نمی‌کند.", color = Color.White)
+                        if (estimate != null) {
+                            Text("برآورد هزینه: ${estimate.first} کردیت", color = Color(0xFF9BE5C4), fontWeight = FontWeight.Bold)
+                            Text("موجودی کیف پول: ${estimate.second} کردیت", color = Muted)
+                            if (estimate.second < estimate.first) Text("موجودی برای این درخواست کافی نیست.", color = Color(0xFFFF9A9A))
+                        }
+                        Text("هزینه نهایی بر اساس مصرف واقعی محاسبه می‌شود. بدون تأیید، هیچ درخواست پولی ارسال نمی‌شود.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        enabled = estimate != null && estimate.second >= estimate.first && !busy,
+                        onClick = { showPaidChatConfirmation = false; paidChatEstimate = null; sendMessage(paidConfirmed = true) }
+                    ) { Text("تأیید و اجرا", color = Gold) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showPaidChatConfirmation = false; paidChatEstimate = null }) { Text("انصراف", color = Muted) }
+                }
+            )
+        }
+
         if (showSettings) {
             AlertDialog(
                 onDismissRequest = { showSettings = false },
@@ -1004,6 +1052,13 @@ fun NaeemApp(store: SecureConfigStore) {
                         }
                         if (modelCapabilitiesText.isNotBlank()) {
                             Text(modelCapabilitiesText, color = Color(0xFF9BE5C4), style = MaterialTheme.typography.bodySmall)
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("استفاده از مدل انتخابی گیسو برای چت", color = Color.White, fontWeight = FontWeight.SemiBold)
+                                Text("فقط پس از نمایش هزینه و تأیید تو؛ چت رایگان پیش‌فرض خاموش می‌ماند.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                            }
+                            Switch(checked = useSelectedGisooModel, onCheckedChange = { useSelectedGisooModel = it })
                         }
                         Text("مدل ساخت تصویر در GapGPT")
                         OutlinedTextField(imageModel, { imageModel = it }, singleLine = true)
