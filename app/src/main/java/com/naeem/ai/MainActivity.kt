@@ -83,6 +83,13 @@ private fun isImageGenerationRequest(text: String): Boolean {
 }
 
 
+private fun isAppBuildRequest(text: String): Boolean {
+    val value = text.lowercase().replace('ي', 'ی').replace('ك', 'ک')
+    val app = Regex("(?:^|\\s)(?:اپلیکیشن|اپ|برنامه\\s*اندروید|android\\s*app|mobile\\s*app)(?:$|\\s)")
+    val action = Regex("(بساز|ساخت|ایجاد|طراحی|توسعه|build|create|make|develop)")
+    return app.containsMatchIn(value) && action.containsMatchIn(value)
+}
+
 private fun detectMediaTaskType(text: String, hasReferenceImage: Boolean = false): String? {
     val value = text.lowercase().replace('ي', 'ی').replace('ك', 'ک')
     val create = Regex("(بساز|تولید\\s*کن|ایجاد\\s*کن|ساخت|تبدیل|بخوان|بخون|کوتاه|بلند|حذف|پاک\\s*کن|generate|create|make|edit|remove|erase|replace|cartoon|anime|کارتونی|انیمه|ویرایش|تغییر|عوض)")
@@ -162,6 +169,8 @@ fun NaeemApp(store: SecureConfigStore) {
     var selectedAudioMime by remember { mutableStateOf("audio/mp4") }
     var selectedAudioSeconds by remember { mutableStateOf(60) }
     var showAudioActionPicker by remember { mutableStateOf(false) }
+    var showAppBuilderPanel by remember { mutableStateOf(false) }
+    var appBuilderBrief by remember { mutableStateOf("") }
 
     var selectedImageBase64 by remember { mutableStateOf<String?>(null) }
     var selectedImage by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
@@ -206,6 +215,7 @@ fun NaeemApp(store: SecureConfigStore) {
     val authClient = remember { SupabaseAuthClient(context) }
     val imageClient = remember { ImageGenerationClient() }
     val modelCapabilityClient = remember { ModelCapabilityClient() }
+    val appProjectBuilderClient = remember { AppProjectBuilderClient(client) }
     fun loadMediaModelsForTask(taskType: String) {
         mediaTaskType = taskType
         mediaTaskPrompt = when (taskType) {
@@ -693,6 +703,12 @@ fun NaeemApp(store: SecureConfigStore) {
         val imageToSend = selectedImageBase64
         val imagePreview = selectedImage
         if ((question.isBlank() && imageToSend.isNullOrBlank()) || busy) return
+        if (question.isNotBlank() && isAppBuildRequest(question) && !paidConfirmed) {
+            appBuilderBrief = question
+            showAppBuilderPanel = true
+            prompt = ""
+            return
+        }
         val detectedMediaTask = detectMediaTaskType(question, imageToSend != null) ?: if (imageMode) "image" else null
         if (detectedMediaTask != null && !paidConfirmed) {
             mediaTaskType = detectedMediaTask
