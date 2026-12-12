@@ -2439,12 +2439,7 @@ fun NaeemApp(
                                                             Text(option.name, color = Color.White, fontWeight = FontWeight.SemiBold)
                                                             Text(option.id, color = Muted, style = MaterialTheme.typography.labelSmall)
                                                             Text(
-                                                                when {
-                                                                    option.freeOnly -> "رایگان · بدون برداشت از اعتبار"
-                                                                    option.inputPriceUsdPerMillion != null ->
-                                                                        "پولی · ورودی ${"%.4f".format(option.inputPriceUsdPerMillion)} دلار به‌ازای یک میلیون توکن"
-                                                                    else -> "قیمت نامشخص · فعلاً غیرقابل انتخاب"
-                                                                },
+                                                                if (option.freeOnly) "رایگان" else "پولی",
                                                                 color = if (option.freeOnly) SupraGlass.Ice else Color(0xFFFFCC80),
                                                                 style = MaterialTheme.typography.labelSmall
                                                             )
@@ -2539,13 +2534,7 @@ fun NaeemApp(
                                         if (capabilityHints.isNotEmpty() && option.description.isNotBlank()) {
                                             Text(capabilityHints.joinToString("\n"), color = Muted, style = MaterialTheme.typography.bodySmall)
                                         }
-                                        if (option.inputPriceUsdPerMillion != null || option.outputPriceUsdPerMillion != null) {
-                                            Text(
-                                                "قیمت اعلام‌شده به‌ازای یک میلیون توکن — ورودی: ${option.inputPriceUsdPerMillion?.let { "%.4f".format(it) } ?: "نامشخص"} دلار؛ خروجی: ${option.outputPriceUsdPerMillion?.let { "%.4f".format(it) } ?: "نامشخص"} دلار",
-                                                color = Muted,
-                                                style = MaterialTheme.typography.bodySmall
-                                            )
-                                        }
+                                        // Technical provider pricing is not shown in the user interface.
                                         Text(
                                             if (option.freeOnly) "وضعیت: رایگان و قابل انتخاب" else "وضعیت: پولی یا بدون مسیر رایگان تأییدشده",
                                             color = if (option.freeOnly) SupraGlass.Ice else Color(0xFFFFCC80)
