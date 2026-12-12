@@ -123,6 +123,9 @@ fun NaeemApp(store: SecureConfigStore) {
     var model by remember { mutableStateOf(store.model()) }
     var modelCapabilitiesText by remember { mutableStateOf("") }
     var capabilityChecking by remember { mutableStateOf(false) }
+    var loadingGisooModels by remember { mutableStateOf(false) }
+    var showGisooModelPicker by remember { mutableStateOf(false) }
+    var gisooChatModels by remember { mutableStateOf<List<GisooChatModel>>(emptyList()) }
     var useSelectedGisooModel by remember { mutableStateOf(store.useSelectedGisooModel()) }
     var showPaidChatConfirmation by remember { mutableStateOf(false) }
     var paidChatEstimate by remember { mutableStateOf<Pair<Int, Int>?>(null) }
@@ -988,6 +991,33 @@ fun NaeemApp(store: SecureConfigStore) {
             )
         }
 
+        if (showGisooModelPicker) {
+            AlertDialog(
+                onDismissRequest = { showGisooModelPicker = false },
+                containerColor = Panel,
+                title = { Text("مدل چت گیسو", color = Gold) },
+                text = {
+                    LazyColumn(modifier = Modifier.heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        items(gisooChatModels) { item ->
+                            Column(
+                                Modifier.fillMaxWidth().clickable {
+                                    model = item.id
+                                    modelCapabilitiesText = ""
+                                    showGisooModelPicker = false
+                                }.padding(vertical = 9.dp)
+                            ) {
+                                Text(item.name, color = Color.White, fontWeight = FontWeight.SemiBold)
+                                Text(item.id, color = Color(0xFF9BE5C4), style = MaterialTheme.typography.labelSmall)
+                                if (item.description.isNotBlank()) Text(item.description, color = Muted, style = MaterialTheme.typography.bodySmall, maxLines = 2)
+                            }
+                            Divider(color = Color(0xFF383B42))
+                        }
+                    }
+                },
+                confirmButton = { TextButton(onClick = { showGisooModelPicker = false }) { Text("بستن", color = Gold) } }
+            )
+        }
+
         if (showPaidChatConfirmation) {
             val estimate = paidChatEstimate
             AlertDialog(
@@ -1028,6 +1058,24 @@ fun NaeemApp(store: SecureConfigStore) {
                         OutlinedTextField(baseUrl, { baseUrl = it }, singleLine = true)
                         Text("نام مدل گفتگو")
                         OutlinedTextField(model, { model = it; modelCapabilitiesText = "" }, singleLine = true)
+                        OutlinedButton(
+                            onClick = {
+                                scope.launch {
+                                    loadingGisooModels = true
+                                    try {
+                                        val session = authSession ?: authClient.restoreSession()
+                                            ?: throw IllegalStateException("برای دریافت مدل‌ها ابتدا وارد حساب EMA شو.")
+                                        authSession = session
+                                        gisooChatModels = modelCapabilityClient.listChatModels(session.accessToken)
+                                        if (gisooChatModels.isEmpty()) throw IllegalStateException("مدلی در کاتالوگ زنده گیسو پیدا نشد.")
+                                        showGisooModelPicker = true
+                                    } catch (e: Exception) { modelCapabilitiesText = e.message ?: "دریافت مدل‌ها ناموفق بود." }
+                                    finally { loadingGisooModels = false }
+                                }
+                            },
+                            enabled = !loadingGisooModels,
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text(if (loadingGisooModels) "در حال دریافت فهرست زنده…" else "انتخاب از مدل‌های زنده گیسو") }
                         Button(
                             onClick = {
                                 scope.launch {
