@@ -131,6 +131,13 @@ fun NaeemApp(store: SecureConfigStore) {
     var busy by remember { mutableStateOf(false) }
     var listening by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
+    var authSession by remember { mutableStateOf<SupabaseSession?>(null) }
+    var authDisplayName by remember { mutableStateOf("") }
+    var showAuthDialog by remember { mutableStateOf(false) }
+    var authEmail by remember { mutableStateOf("") }
+    var authPassword by remember { mutableStateOf("") }
+    var authBusy by remember { mutableStateOf(false) }
+    var authMessage by remember { mutableStateOf("") }
     val conversationStore = remember { ConversationStore(context) }
     val messages = remember { mutableStateListOf<ChatMessage>().apply { addAll(conversationStore.load().map { ChatMessage(it.text, it.fromUser) }) } }
     val dataStore = remember { AssistantDataStore(context) }
@@ -154,7 +161,13 @@ fun NaeemApp(store: SecureConfigStore) {
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
     val client = remember { ChatClient() }
+    val authClient = remember { SupabaseAuthClient(context) }
     val imageClient = remember { ImageGenerationClient() }
+    LaunchedEffect(Unit) {
+        val restored = authClient.restoreSession()
+        authSession = restored
+        if (restored != null) authDisplayName = client.loadDisplayName(restored.accessToken)
+    }
     fun attachBitmap(source: Bitmap) {
         try {
             val scale = minOf(1f, 1280f / maxOf(source.width, source.height).toFloat())
@@ -293,7 +306,14 @@ fun NaeemApp(store: SecureConfigStore) {
                         playAnswer(financeReply, continueListening = true)
                         return@launch
                     }
-                    val answer = client.send(baseUrl, model, apiKey, question)
+                    val session = authSession ?: authClient.restoreSession()
+                    if (session == null) {
+                        showAuthDialog = true
+                        error = "برای گفت‌وگوی رایگان وارد حساب EMA شو یا ورود مهمان را انتخاب کن."
+                        return@launch
+                    }
+                    authSession = session
+                    val answer = client.sendFreeEma(session.accessToken, question)
                     messages.add(ChatMessage(answer, false))
                     playAnswer(answer, continueListening = true)
                 } catch (e: Exception) {
@@ -372,7 +392,13 @@ fun NaeemApp(store: SecureConfigStore) {
                             val note = finalQuestion.replace("به خاطر بسپار", "").replace("یادت باشه", "").trim()
                             if (note.isNotBlank()) { dataStore.addMemory(note); memories = dataStore.memories() }
                         }
-                        client.send(baseUrl, model, apiKey, memoryAwarePrompt, imageToSend)
+                        val session = authSession ?: authClient.restoreSession()
+                        if (session == null) {
+                            showAuthDialog = true
+                            throw IllegalStateException("برای گفت‌وگوی رایگان وارد حساب EMA شو یا ورود مهمان را انتخاب کن.")
+                        }
+                        authSession = session
+                        client.sendFreeEma(session.accessToken, memoryAwarePrompt, imageToSend)
                     }
                     messages.add(ChatMessage(answer, false))
                     if (speakAnswer) playAnswer(answer)
@@ -417,6 +443,9 @@ fun NaeemApp(store: SecureConfigStore) {
                         }
                         IconButton(onClick = { showMemory = true; memories = dataStore.memories() }) {
                             Icon(Icons.Default.Bookmark, contentDescription = "حافظه", tint = Gold)
+                        }
+                        IconButton(onClick = { authMessage = ""; showAuthDialog = true }) {
+                            Icon(Icons.Default.AccountCircle, contentDescription = "حساب EMA", tint = if (authSession != null) Color(0xFF8FE2B1) else Gold)
                         }
                         IconButton(onClick = { showSettings = true }) {
                             Icon(Icons.Default.Settings, contentDescription = "تنظیمات", tint = Gold)
@@ -550,7 +579,7 @@ fun NaeemApp(store: SecureConfigStore) {
                                     Column(Modifier.weight(1f)) {
                                         Text("YOUR PERSONAL AI STUDIO", color = Color(0xFF9BE5C4), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                                         Spacer(Modifier.height(9.dp))
-                                        Text("سلام!", color = Color.White, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Black)
+                                        Text(if (authDisplayName.isNotBlank()) "سلام $authDisplayName" else "سلام!", color = Color.White, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Black)
                                         Text("امروز چی توی ذهنته؟", color = Color(0xFFC4D1CD), style = MaterialTheme.typography.titleMedium)
                                     }
                                     Box(Modifier.size(94.dp).background(Brush.radialGradient(listOf(Color(0xFF7DE0B1), Color(0xFF285E50), Color.Transparent)), CircleShape), contentAlignment = Alignment.Center) {
@@ -768,6 +797,95 @@ fun NaeemApp(store: SecureConfigStore) {
             )
         }
 
+        if (showAuthDialog) {
+            AlertDialog(
+                onDismissRequest = { if (!authBusy) showAuthDialog = false },
+                containerColor = Panel,
+                title = { Text(if (authSession == null) "ورود به حساب EMA" else "حساب EMA", color = Gold) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                        if (authSession != null) {
+                            Text("واردشده با: " + authSession?.email.orEmpty(), color = Color.White)
+                            Text("گفت‌وگوی رایگان فعال است؛ کیف پول کردیت برای چت استفاده نمی‌شود.", color = Color(0xFF9BE5C4), style = MaterialTheme.typography.bodySmall)
+                        } else {
+                            Text("با همان حسابی که در نسخه وب استفاده می‌کنی وارد شو.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                            OutlinedTextField(
+                                value = authEmail, onValueChange = { authEmail = it },
+                                modifier = Modifier.fillMaxWidth(), singleLine = true,
+                                label = { Text("ایمیل حساب EMA") }
+                            )
+                            OutlinedTextField(
+                                value = authPassword, onValueChange = { authPassword = it },
+                                modifier = Modifier.fillMaxWidth(), singleLine = true,
+                                label = { Text("رمز عبور") },
+                                visualTransformation = PasswordVisualTransformation()
+                            )
+                        }
+                        if (authMessage.isNotBlank()) Text(authMessage, color = Color(0xFFFF9B91), style = MaterialTheme.typography.bodySmall)
+                    }
+                },
+                confirmButton = {
+                    if (authSession != null) {
+                        TextButton(onClick = {
+                            scope.launch {
+                                authBusy = true
+                                try {
+                                    authClient.signOut()
+                                    authSession = null
+                                    authDisplayName = ""
+                                    authMessage = ""
+                                    showAuthDialog = false
+                                } catch (e: Exception) {
+                                    authMessage = e.message ?: "خروج از حساب ناموفق بود."
+                                } finally { authBusy = false }
+                            }
+                        }, enabled = !authBusy) { Text("خروج از حساب", color = Color(0xFFFF9B91)) }
+                    } else {
+                        TextButton(onClick = {
+                            scope.launch {
+                                authBusy = true
+                                authMessage = ""
+                                try {
+                                    val result = authClient.signIn(authEmail, authPassword)
+                                    authSession = result.session
+                                    authDisplayName = result.session?.let { client.loadDisplayName(it.accessToken) }.orEmpty()
+                                    showAuthDialog = false
+                                    authPassword = ""
+                                } catch (e: Exception) {
+                                    authMessage = e.message ?: "ورود ناموفق بود."
+                                } finally { authBusy = false }
+                            }
+                        }, enabled = !authBusy && authEmail.isNotBlank() && authPassword.isNotBlank()) {
+                            Text(if (authBusy) "در حال ورود…" else "ورود", color = Gold)
+                        }
+                    }
+                },
+                dismissButton = {
+                    if (authSession == null) {
+                        Row {
+                            TextButton(onClick = {
+                                scope.launch {
+                                    authBusy = true
+                                    authMessage = ""
+                                    try {
+                                        val result = authClient.signInAnonymously()
+                                        authSession = result.session
+                                        authDisplayName = ""
+                                        showAuthDialog = false
+                                    } catch (e: Exception) {
+                                        authMessage = e.message ?: "ورود مهمان فعال نیست."
+                                    } finally { authBusy = false }
+                                }
+                            }, enabled = !authBusy) { Text("ادامه به‌عنوان مهمان", color = Muted) }
+                            TextButton(onClick = { showAuthDialog = false }) { Text("بستن", color = Muted) }
+                        }
+                    } else {
+                        TextButton(onClick = { showAuthDialog = false }) { Text("بستن", color = Muted) }
+                    }
+                }
+            )
+        }
+
         if (showSettings) {
             AlertDialog(
                 onDismissRequest = { showSettings = false },
@@ -783,7 +901,8 @@ fun NaeemApp(store: SecureConfigStore) {
                         OutlinedTextField(imageModel, { imageModel = it }, singleLine = true)
                         Text("کلید API")
                         OutlinedTextField(apiKey, { apiKey = it }, singleLine = true, visualTransformation = PasswordVisualTransformation())
-                        Text("کلید به‌صورت رمزگذاری‌شده روی همین گوشی ذخیره می‌شود.", style = MaterialTheme.typography.bodySmall, color = Muted)
+                        Text("گفت‌وگوی عادی رایگان است و از مسیر امن EMA با اولویت Groq و جایگزین رایگان گیسو انجام می‌شود؛ برای چت نیازی به کلید API یا کردیت نیست.", style = MaterialTheme.typography.bodySmall, color = Color(0xFF9BE5C4))
+                        Text("کلید فعلی فقط برای ابزارهای مستقلی مثل ساخت تصویر و صدا استفاده می‌شود و به چت عادی ارتباطی ندارد.", style = MaterialTheme.typography.bodySmall, color = Muted)
                     }
                 },
                 confirmButton = {

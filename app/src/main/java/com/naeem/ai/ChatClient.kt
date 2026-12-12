@@ -102,4 +102,78 @@ class ChatClient {
                 }
             }
         }
+
+    // Ordinary EMA chat uses the secure server gateway: the app never stores provider API keys.
+    // The gateway selects Groq first and falls back only to explicitly free Gisoo chat models.
+    suspend fun sendFreeEma(accessToken: String, prompt: String, imageBase64: String? = null): String =
+        withContext(Dispatchers.IO) {
+            require(accessToken.isNotBlank()) { "برای گفت‌وگو ابتدا وارد حساب EMA شو." }
+            val userContent: Any = if (imageBase64.isNullOrBlank()) {
+                prompt
+            } else {
+                JSONArray()
+                    .put(JSONObject().put("type", "text").put("text", prompt.ifBlank { "این تصویر را بررسی و تحلیل کن." }))
+                    .put(JSONObject().put("type", "image_url").put(
+                        "image_url",
+                        JSONObject().put("url", "data:image/jpeg;base64,$imageBase64").put("detail", "auto")
+                    ))
+            }
+            val messages = JSONArray()
+                .put(JSONObject().put("role", "system").put(
+                    "content",
+                    "تو ایما هستی؛ دستیار هوشمند زندگی، کار و تصمیم‌گیری. به زبان پیام کاربر پاسخ بده و اگر فارسی می‌نویسد، فارسی طبیعی و صمیمی استفاده کن."
+                ))
+                .put(JSONObject().put("role", "user").put("content", userContent))
+            val payload = JSONObject()
+                .put("provider", "auto")
+                .put("model", "auto")
+                .put("messages", messages)
+                .put("temperature", 0.65)
+                .put("max_tokens", 1800)
+                .put("app_version", "android-free-chat")
+            val request = Request.Builder()
+                .url(EmaSupabaseConfig.URL + "/functions/v1/smooth-service/v1/chat/completions")
+                .header("apikey", EmaSupabaseConfig.PUBLISHABLE_KEY)
+                .header("Authorization", "Bearer " + accessToken)
+                .header("Accept", "application/json")
+                .post(payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
+                .build()
+            http.newCall(request).execute().use { response ->
+                val raw = response.body?.string().orEmpty()
+                val json = runCatching { JSONObject(raw) }.getOrElse { JSONObject() }
+                if (!response.isSuccessful) {
+                    val err = json.optJSONObject("error")
+                    val message = err?.optString("message")?.takeIf { it.isNotBlank() }
+                        ?: json.optString("message").ifBlank { "سرویس چت رایگان EMA پاسخ نداد." }
+                    throw IllegalStateException(message + " (HTTP " + response.code + ")")
+                }
+                val content = json.optJSONArray("choices")?.optJSONObject(0)
+                    ?.optJSONObject("message")?.opt("content")
+                when (content) {
+                    is String -> content
+                    is JSONArray -> buildString {
+                        for (i in 0 until content.length()) append(content.optJSONObject(i)?.optString("text").orEmpty())
+                    }.ifBlank { "پاسخی دریافت نشد." }
+                    else -> "پاسخی دریافت نشد."
+                }
+            }
+        }
+
+    suspend fun loadDisplayName(accessToken: String): String = withContext(Dispatchers.IO) {
+        if (accessToken.isBlank()) return@withContext ""
+        val request = Request.Builder()
+            .url(EmaSupabaseConfig.URL + "/functions/v1/smooth-service/v1/memory/profile")
+            .header("apikey", EmaSupabaseConfig.PUBLISHABLE_KEY)
+            .header("Authorization", "Bearer " + accessToken)
+            .header("Accept", "application/json")
+            .get()
+            .build()
+        runCatching {
+            http.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return@use ""
+                JSONObject(response.body?.string().orEmpty())
+                    .optJSONObject("profile")?.optString("display_name").orEmpty().trim()
+            }
+        }.getOrDefault("")
+    }
 }
