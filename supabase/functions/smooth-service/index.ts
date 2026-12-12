@@ -1254,22 +1254,59 @@ Deno.serve(async (request: Request) => {
               !["gpt-image-1-mini", "gpt-image-1.5"].includes(gisooModel)) {
             return reply({ error: { code: "IMAGE_TRANSPARENT_BACKGROUND_UNSUPPORTED", message: "این مدل پس‌زمینه شفاف تولید نمی‌کند." } }, 400);
           }
-          const pricing = item.pricing || {};
-          const nestedPrice = (value: any): number => {
-            if (typeof value === "number") return value;
-            if (typeof value === "string") return Number(value) || 0;
-            if (value && typeof value === "object") return Math.max(0, ...Object.values(value).map(nestedPrice));
+          const pricing = item.pricing && typeof item.pricing === "object" ? item.pricing : {};
+          const pricingUnit = String(item.pricing_unit || "").toLowerCase();
+          // Gisoo returns image tariffs in several documented forms: per-image,
+          // per-request, or input/output tokens per million. Values may be JSON
+          // numbers, numeric strings, currency strings, or quality/size maps.
+          const priceNumber = (value: any): number => {
+            if (typeof value === "number") return Number.isFinite(value) && value > 0 ? value : 0;
+            if (typeof value === "string") {
+              const normalized = value.trim().replace(/,/g, "").replace(/[$€£]/g, "").replace(/\\bUSD\\b/gi, "");
+              const match = normalized.match(/[-+]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:e[-+]?\\d+)?/i);
+              const parsed = match ? Number(match[0]) : 0;
+              return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+            }
+            if (Array.isArray(value)) return Math.max(0, ...value.map(priceNumber));
+            if (value && typeof value === "object") return Math.max(0, ...Object.values(value).map(priceNumber));
             return 0;
           };
-          const perImage = nestedPrice(pricing.per_image || pricing.image_per_image);
-          const perRequest = nestedPrice(pricing.per_request);
-          const outputRate = nestedPrice(pricing.output_per_million || pricing.image_output_per_million);
-          const inputRate = nestedPrice(pricing.input_per_million || pricing.image_input_per_million);
+          const priceFor = (...keys: string[]) => {
+            for (const key of keys) {
+              const value = priceNumber(pricing[key]);
+              if (value > 0) return value;
+            }
+            return 0;
+          };
+          let perImage = priceFor("per_image", "image_per_image", "price_per_image", "usd_per_image", "output_per_image", "image_output_per_image");
+          let perRequest = priceFor("per_request", "price_per_request", "usd_per_request");
+          let outputRate = priceFor("output_per_million", "image_output_per_million", "output_usd_per_million",
+            "usd_output_per_million", "completion_per_million", "output_tokens_per_million", "image_output_tokens_per_million");
+          let inputRate = priceFor("input_per_million", "image_input_per_million", "input_usd_per_million",
+            "usd_input_per_million", "prompt_per_million", "input_tokens_per_million", "image_input_tokens_per_million");
+          if (!(perImage > 0) && /per[_\\s-]?image/.test(pricingUnit)) {
+            perImage = priceFor("price", "amount", "rate", "usd");
+          }
+          if (!(perRequest > 0) && /per[_\\s-]?request/.test(pricingUnit)) {
+            perRequest = priceFor("price", "amount", "rate", "usd");
+          }
+          if (/per[_\\s-]?(?:1m|million)[_\\s-]*tokens?|tokens?[_\\s-]*per[_\\s-]?(?:1m|million)/.test(pricingUnit)) {
+            inputRate = inputRate || priceFor("input", "prompt", "input_usd", "prompt_usd");
+            outputRate = outputRate || priceFor("output", "completion", "output_usd", "completion_usd");
+          }
           const estimateUsd = perImage > 0 ? perImage * count :
             perRequest > 0 ? perRequest * count :
             outputRate > 0 ? (outputRate * 8000 * count / 1_000_000) +
               (inputRate > 0 ? inputRate * 1200 * inputImages.length / 1_000_000 : 0) : 0;
-          if (!(estimateUsd > 0)) return reply({ error: { code: "GISOO_IMAGE_PRICE_MISSING", message: "قیمت مدل تصویر از گیسو دریافت نشد؛ برای جلوگیری از هزینه ناخواسته اجرا متوقف شد." } }, 503);
+          if (!(estimateUsd > 0)) {
+            console.warn("EMA Gisoo image price missing", {
+              model: gisooModel, pricing_keys: Object.keys(pricing), pricing_unit: String(item.pricing_unit || ""),
+            });
+            return reply({ error: {
+              code: "GISOO_IMAGE_PRICE_MISSING",
+              message: "تعرفه مدل «" + gisooModel + "» در کاتالوگ گیسو با قالب قابل‌اعتماد دریافت نشد؛ برای جلوگیری از هزینه نامعلوم اجرا متوقف شد."
+            } }, 503);
+          }
           access = await getGisooMediaAccess("gisoo_image", gisooModel, estimateUsd);
           const upstreamPayload: Record<string, unknown> = { model: gisooModel, prompt, n: count };
           if (size) upstreamPayload.size = size;
@@ -3637,7 +3674,8 @@ Deno.serve(async (request: Request) => {
     }
 
     const containsImage = JSON.stringify(body.messages).includes("data:image/");
-    const requestedProvider = String(body?.provider || "auto").trim().toLowerCase();
+    // Ordinary text chat is always routed through verified free providers. Ignore stale client selections (NetArz/Gisoo paid model IDs) so chat can never reserve EMA wallet credits.
+    const requestedProvider = "auto";
     const validProviderChoices = new Set(["auto", "experiential_luna", "experiential_deepseek", "groq", "gemini", "zai", "netarz", "gapgpt", "gisoo"]);
     // Super-admin status is verified server-side and bypasses the public free-chat cap.
     const superAdminChatAccess = await isSuperAdmin();
