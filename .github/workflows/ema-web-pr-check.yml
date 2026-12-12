@@ -30,7 +30,7 @@ jobs:
           const app = fs.readFileSync('website/app.html', 'utf8');
           if (!index.includes('ema-welcome-splash') || !index.includes('ema-welcome-orb')) throw new Error('EMA welcome splash missing');
           if (!index.includes('ema-landing-orb') || !app.includes('ema-chat-orb')) throw new Error('Particle orb placement missing');
-          if (!app.includes('ema-particle-orb.js') || !index.includes('ema-particle-orb.js')) throw new Error('Shared particle engine not loaded');
+          if (!app.includes('ema-chat-particle-orb.js') || !index.includes('ema-particle-orb.js')) throw new Error('Page-specific particle engines are not loaded');
           const web = fs.readFileSync('website/ema-particle-orb.js', 'utf8');
           const android = fs.readFileSync('app/src/main/assets/ema-particle-orb.js', 'utf8');
           if (web !== android) throw new Error('Web and Android particle engines differ');
