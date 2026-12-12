@@ -102,7 +102,6 @@ class ChatClient {
                 }
             }
         }
-    }
 
     // Ordinary EMA chat uses the secure server gateway: the app never stores provider API keys.
     // The gateway selects Groq first and falls back only to explicitly free Gisoo chat models.
