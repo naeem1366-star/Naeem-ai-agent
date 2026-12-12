@@ -4065,7 +4065,7 @@ fun NaeemApp(
             )
         }
     }
-
+}
 
 @Composable
 private fun ThinkingOrb(
