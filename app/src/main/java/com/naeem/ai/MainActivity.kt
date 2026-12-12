@@ -85,7 +85,7 @@ private fun isImageGenerationRequest(text: String): Boolean {
 
 private fun detectMediaTaskType(text: String, hasReferenceImage: Boolean = false): String? {
     val value = text.lowercase().replace('ي', 'ی').replace('ك', 'ک')
-    val create = Regex("(بساز|تولید\\s*کن|ایجاد\\s*کن|ساخت|generate|create|make|edit|ویرایش|تغییر|عوض)")
+    val create = Regex("(بساز|تولید\\s*کن|ایجاد\\s*کن|ساخت|تبدیل|بخوان|بخون|کوتاه|بلند|حذف|پاک\\s*کن|generate|create|make|edit|remove|erase|replace|cartoon|anime|کارتونی|انیمه|ویرایش|تغییر|عوض)")
     val video = Regex("(ویدیو|ویدئو|کلیپ|video)")
     val music = Regex("(موسیقی|آهنگ|ملودی|موزیک|music|song|soundtrack)")
     val speech = Regex("(صدا|گفتار|voice|speech|tts)")
