@@ -123,7 +123,7 @@ fun NaeemApp(store: SecureConfigStore) {
     var model by remember { mutableStateOf(store.model()) }
     var modelCapabilitiesText by remember { mutableStateOf("") }
     var capabilityChecking by remember { mutableStateOf(false) }
-    var useSelectedGisooModel by remember { mutableStateOf(false) }
+    var useSelectedGisooModel by remember { mutableStateOf(store.useSelectedGisooModel()) }
     var showPaidChatConfirmation by remember { mutableStateOf(false) }
     var paidChatEstimate by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     var apiKey by remember { mutableStateOf(store.apiKey()) }
@@ -1072,6 +1072,7 @@ fun NaeemApp(store: SecureConfigStore) {
                     TextButton(onClick = {
                         store.save(baseUrl.trim(), model.trim(), apiKey.trim())
                         store.saveImageModel(imageModel)
+                        store.saveUseSelectedGisooModel(useSelectedGisooModel)
                         showSettings = false
                     }) { Text("ذخیره", color = Gold) }
                 },
