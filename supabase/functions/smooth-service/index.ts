@@ -1196,16 +1196,16 @@ Deno.serve(async (request: Request) => {
       const prompt = String(body?.prompt || "").trim();
       const requestedModel = String(body?.model || "").trim();
       const count = Math.max(1, Math.min(10, Math.floor(Number(body?.n || 1))));
-      const size = String(body?.size || "1024x1024").trim();
-      const quality = String(body?.quality || "medium").trim();
-      const outputFormat = String(body?.output_format || "png").trim().toLowerCase();
+      const size = String(body?.size || "").trim();
+      const quality = String(body?.quality || "").trim();
+      const outputFormat = String(body?.output_format || "").trim().toLowerCase();
       const background = String(body?.background || "").trim().toLowerCase();
       const inputImages = typeof body?.image === "string" ? [body.image] :
         Array.isArray(body?.image) ? body.image.filter((value: unknown) => typeof value === "string" && String(value).trim()) as string[] : [];
       if (!prompt || prompt.length > 4000 || requestedModel.length > 120 ||
           !Number.isInteger(count) || count < 1 || count > 10 ||
-          !/^(\d{3,4})x(\d{3,4})$/.test(size) ||
-          !["png", "jpeg", "webp"].includes(outputFormat) ||
+          (size && !/^(\d{3,4})x(\d{3,4})$/.test(size)) ||
+          (outputFormat && !["png", "jpeg", "webp"].includes(outputFormat)) ||
           (background && background !== "transparent")) {
         return reply({ error: { code: "INVALID_IMAGE_REQUEST", message: "مدل، توضیح یا تنظیمات تصویر معتبر نیست." } }, 400);
       }
@@ -1233,9 +1233,9 @@ Deno.serve(async (request: Request) => {
           const allowedSizes = options(caps.sizes);
           const allowedQualities = options(caps.quality || caps.qualities);
           const allowedFormats = options(caps.output_formats || caps.output_format);
-          if ((allowedSizes.length && !allowedSizes.includes(size)) ||
-              (allowedQualities.length && !allowedQualities.includes(quality)) ||
-              (allowedFormats.length && !allowedFormats.includes(outputFormat))) {
+          if ((size && allowedSizes.length && !allowedSizes.includes(size)) ||
+              (quality && allowedQualities.length && !allowedQualities.includes(quality)) ||
+              (outputFormat && allowedFormats.length && !allowedFormats.includes(outputFormat))) {
             return reply({ error: { code: "IMAGE_OPTION_UNSUPPORTED", message: "یکی از تنظیمات انتخاب‌شده برای این مدل پشتیبانی نمی‌شود." } }, 400);
           }
           if (background === "transparent" && !["png", "webp"].includes(outputFormat)) {
@@ -1263,9 +1263,10 @@ Deno.serve(async (request: Request) => {
               (inputRate > 0 ? inputRate * 1200 * inputImages.length / 1_000_000 : 0) : 0;
           if (!(estimateUsd > 0)) return reply({ error: { code: "GISOO_IMAGE_PRICE_MISSING", message: "قیمت مدل تصویر از گیسو دریافت نشد؛ برای جلوگیری از هزینه ناخواسته اجرا متوقف شد." } }, 503);
           access = await getGisooMediaAccess("gisoo_image", gisooModel, estimateUsd);
-          const upstreamPayload: Record<string, unknown> = {
-            model: gisooModel, prompt, n: count, size, quality, output_format: outputFormat,
-          };
+          const upstreamPayload: Record<string, unknown> = { model: gisooModel, prompt, n: count };
+          if (size) upstreamPayload.size = size;
+          if (quality) upstreamPayload.quality = quality;
+          if (outputFormat) upstreamPayload.output_format = outputFormat;
           if (background) upstreamPayload.background = background;
           if (inputImages.length) upstreamPayload.image = inputImages;
           const upstream = await fetch(gisooBase + "/images/generations", {
