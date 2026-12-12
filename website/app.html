@@ -580,8 +580,8 @@ async function send(){
   }
   try{await persistCurrentConversation(session)}
   catch(error){console.warn("EMA conversation pre-save failed:",error);toast("پیام ارسال می‌شود؛ ذخیرهٔ ابری تاریخچه فعلاً انجام نشد.")}
-  if(visionChoice?.mode==="edit"){
-   const edited=await emaRequest("/v1/images/generations",{method:"POST",body:JSON.stringify({model:visionChoice.model,prompt:text||"عکس را با حفظ سوژه اصلی بهبود بده.",image:imageSnapshot,n:1,output_format:"png"})});
+  if(visionChoice?.mode==="image"){
+   const edited=await emaRequest("/v1/images/generations",{method:"POST",body:JSON.stringify({model:visionChoice.model,prompt:text||"عکس را با حفظ سوژه اصلی بهبود بده.",...(imageSnapshot?{image:imageSnapshot}:{}),n:1,output_format:"png"})});
    const item=edited.data?.[0]||{};
    const imageUrl=item.url||(item.b64_json?"data:image/png;base64,"+item.b64_json:"");
    if(!imageUrl)throw new Error("موتور ویرایش تصویر خروجی قابل نمایش برنگرداند.");
