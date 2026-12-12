@@ -1157,14 +1157,24 @@ fun NaeemApp(store: SecureConfigStore) {
                                     msg.filePath?.let { path ->
                                         Spacer(Modifier.height(6.dp))
                                         Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Icon(if (msg.fileMimeType?.startsWith("video/") == true) Icons.Default.Movie else Icons.Default.AudioFile, contentDescription = null, tint = Gold)
-                                            TextButton(onClick = { playGeneratedMedia(path, msg.fileMimeType) }) {
-                                                Icon(Icons.Default.PlayArrow, contentDescription = null, tint = Gold)
-                                                Text(if (msg.fileMimeType?.startsWith("video/") == true) "پخش ویدئو" else "پخش فایل صوتی", color = Gold)
+                                            Icon(
+                                                when {
+                                                    msg.fileMimeType?.startsWith("video/") == true -> Icons.Default.Movie
+                                                    msg.fileMimeType == "application/zip" -> Icons.Default.FolderZip
+                                                    else -> Icons.Default.AudioFile
+                                                },
+                                                contentDescription = null,
+                                                tint = Gold
+                                            )
+                                            if (msg.fileMimeType != "application/zip") {
+                                                TextButton(onClick = { playGeneratedMedia(path, msg.fileMimeType) }) {
+                                                    Icon(Icons.Default.PlayArrow, contentDescription = null, tint = Gold)
+                                                    Text(if (msg.fileMimeType?.startsWith("video/") == true) "پخش ویدئو" else "پخش فایل صوتی", color = Gold)
+                                                }
                                             }
                                             TextButton(onClick = { shareGeneratedMedia(path, msg.fileMimeType) }) {
                                                 Icon(Icons.Default.Share, contentDescription = null, tint = Gold)
-                                                Text("اشتراک‌گذاری", color = Gold)
+                                                Text(if (msg.fileMimeType == "application/zip") "اشتراک پروژه ZIP" else "اشتراک‌گذاری", color = Gold)
                                             }
                                         }
                                     }
@@ -1200,6 +1210,32 @@ fun NaeemApp(store: SecureConfigStore) {
                                         Button(onClick = { showAudioActionPicker = false; loadMediaModelsForTask("audio_stt") }) { Text("تبدیل به متن") }
                                         OutlinedButton(onClick = { showAudioActionPicker = false; loadMediaModelsForTask("audio_sts") }) { Text("تغییر صدا") }
                                         TextButton(onClick = { showAudioActionPicker = false }) { Text("انصراف") }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    item(key = "ema-app-builder-panel") {
+                        if (showAppBuilderPanel) {
+                            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
+                                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                                    Text("سازندهٔ اپلیکیشن اندروید", color = Gold, fontWeight = FontWeight.Bold)
+                                    Text("ایما ساختار پروژه و فایل‌های Kotlin را تولید و در یک فایل ZIP بسته‌بندی می‌کند.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                                    OutlinedTextField(
+                                        value = appBuilderBrief,
+                                        onValueChange = { appBuilderBrief = it },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        minLines = 3,
+                                        maxLines = 7,
+                                        label = { Text("توضیح اپلیکیشن") },
+                                        placeholder = { Text("مثلاً یک اپ مدیریت هزینه با ثبت درآمد، نمودار ماهانه و ذخیره اطلاعات روی گوشی…") }
+                                    )
+                                    Text("خروجی فعلی سورس پروژهٔ Android Studio است، نه APK آمادهٔ نصب. ساخت ابری APK هنوز به سرویس Build متصل نشده است.", color = Color(0xFFFFC58A), style = MaterialTheme.typography.bodySmall)
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Button(onClick = { executeAppBuild(appBuilderBrief) }, enabled = appBuilderBrief.isNotBlank() && !busy) {
+                                            Text("تولید پروژه و ZIP")
+                                        }
+                                        TextButton(onClick = { showAppBuilderPanel = false }) { Text("انصراف", color = Muted) }
                                     }
                                 }
                             }
