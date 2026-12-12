@@ -128,10 +128,14 @@ class MediaTaskClient {
         val p = model.pricingCredits
         val candidates = when (type) {
             "image" -> listOf(p.optDouble("per_image", 0.0), p.optDouble("per_request", 0.0), p.optDouble("price", 0.0))
-            "video", "music", "audio_stt", "audio_sts" -> listOf(
+            "video", "music" -> listOf(
                 p.optDouble("per_second", 0.0) * seconds,
                 p.optDouble("per_minute", 0.0) * seconds / 60.0,
                 p.optDouble("per_request", 0.0)
+            )
+            "audio_stt", "audio_sts" -> listOf(
+                p.optDouble("per_second", 0.0) * seconds,
+                p.optDouble("per_minute", 0.0) * seconds / 60.0
             )
             else -> emptyList()
         }
