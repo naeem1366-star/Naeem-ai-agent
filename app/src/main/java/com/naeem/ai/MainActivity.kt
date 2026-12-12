@@ -516,7 +516,7 @@ fun NaeemApp(store: SecureConfigStore) {
         val taskType = mediaTaskType
         val taskPrompt = mediaTaskPrompt.trim()
         val reference = selectedImageBase64
-        val seconds = mediaTaskSeconds.toIntOrNull()?.coerceIn(1, 60) ?: 5
+        val seconds = if (taskType == "audio_stt" || taskType == "audio_sts") selectedAudioSeconds.coerceIn(1, 3600) else mediaTaskSeconds.toIntOrNull()?.coerceIn(1, 60) ?: 5
         if (taskPrompt.isBlank()) {
             error = "توضیح ساخت رسانه را بنویس."
             return
@@ -551,7 +551,7 @@ fun NaeemApp(store: SecureConfigStore) {
                             val folder = context.getExternalFilesDir(android.os.Environment.DIRECTORY_MUSIC) ?: context.cacheDir
                             val output = File(folder, "EMA_music_${System.currentTimeMillis()}.mp3")
                             output.writeBytes(generated.bytes)
-                            messages.add(ChatMessage("🎵 موسیقی ساخته شد و ذخیره شد: ${output.name}", false))
+                            messages.add(ChatMessage("🎵 موسیقی ساخته شد و ذخیره شد: ${output.name}", false, filePath = output.absolutePath, fileMimeType = "audio/mpeg"))
                         } else {
                             val detail = generated.url?.let { "\nلینک فایل: $it" } ?: generated.text
                             messages.add(ChatMessage("🎵 موسیقی: $detail", false))
@@ -562,7 +562,20 @@ fun NaeemApp(store: SecureConfigStore) {
                         val folder = context.getExternalFilesDir(android.os.Environment.DIRECTORY_MUSIC) ?: context.cacheDir
                         val output = File(folder, "EMA_voice_${System.currentTimeMillis()}.mp3")
                         output.writeBytes(bytes)
-                        messages.add(ChatMessage("صدای فارسی ساخته شد و ذخیره شد: ${output.name}", false))
+                        messages.add(ChatMessage("صدای فارسی ساخته شد و ذخیره شد: ${output.name}", false, filePath = output.absolutePath, fileMimeType = "audio/mpeg"))
+                    }
+                    "audio_stt" -> {
+                        val bytes = selectedAudioBytes ?: throw IllegalStateException("ابتدا فایل صوتی را انتخاب کن.")
+                        val transcript = mediaTaskClient.transcribeAudio(session.accessToken, modelChoice.id, bytes, selectedAudioName, selectedAudioMime)
+                        messages.add(ChatMessage("متن تشخیص‌داده‌شده از فایل صوتی:\n\n$transcript", false))
+                    }
+                    "audio_sts" -> {
+                        val bytes = selectedAudioBytes ?: throw IllegalStateException("ابتدا فایل صوتی را انتخاب کن.")
+                        val converted = mediaTaskClient.changeVoice(session.accessToken, modelChoice.id, bytes, selectedAudioName, selectedAudioMime)
+                        val folder = context.getExternalFilesDir(android.os.Environment.DIRECTORY_MUSIC) ?: context.cacheDir
+                        val output = File(folder, "EMA_voice_changed_${System.currentTimeMillis()}.mp3")
+                        output.writeBytes(converted)
+                        messages.add(ChatMessage("تغییر صدا انجام شد و فایل ذخیره شد: ${output.name}", false, filePath = output.absolutePath, fileMimeType = "audio/mpeg"))
                     }
                     "video" -> {
                         val job = mediaTaskClient.createVideo(session.accessToken, modelChoice.id, taskPrompt, seconds, reference)
@@ -579,7 +592,7 @@ fun NaeemApp(store: SecureConfigStore) {
                             val folder = context.getExternalFilesDir(android.os.Environment.DIRECTORY_MOVIES) ?: context.cacheDir
                             val output = File(folder, "EMA_${System.currentTimeMillis()}.mp4")
                             output.writeBytes(bytes)
-                            messages.add(ChatMessage("ویدئو آماده شد و در حافظهٔ برنامه ذخیره شد: ${output.name}", false))
+                            messages.add(ChatMessage("ویدئو آماده شد و در حافظهٔ برنامه ذخیره شد: ${output.name}", false, filePath = output.absolutePath, fileMimeType = "video/mp4"))
                         } else if (latest.status.lowercase() in listOf("failed", "cancelled", "error")) {
                             throw IllegalStateException("ساخت ویدئو با وضعیت ${latest.status} متوقف شد.")
                         } else {
