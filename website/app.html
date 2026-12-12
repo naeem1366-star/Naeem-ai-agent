@@ -551,7 +551,7 @@ async function openVisionModelChooser(taskOrMode="analysis"){
    const item=models.find(x=>x.id===chosen);if(!item)return;
    const paid=item.free!==true&&item.provider!=="Experiential Labs";
    if(paid&&!window.confirm("مدل «"+String(item.name||item.id)+"» پولی است."+(estimateTaskCredits(item,task)?" برآورد اولیه حدود "+estimateTaskCredits(item,task).toLocaleString("fa-IR")+" کردیت است.":" قیمت نهایی پیش از رزرو توسط سرور بررسی می‌شود.")+" مبلغ نهایی به مصرف واقعی بستگی دارد. فقط با تأیید تو اجرا می‌شود. ادامه می‌دهی؟"))return;
-   pendingVisionSelection={mode:task.type,provider:item.provider||"gisoo",model:item.model||item.id,paid,edit:!!task.edit};
+   pendingVisionSelection={mode:task.type,provider:item.provider||"gisoo",model:item.model||item.id,paid,edit:!!task.edit,capabilities:item.capabilities||{},pricing:item.pricing||{}};
   }
   close();send();
  };
@@ -609,12 +609,12 @@ async function send(){
    return;
   }
   if(visionChoice?.mode==="video"){
-   const job=await emaRequest("/v1/media/videos",{method:"POST",body:JSON.stringify({model:visionChoice.model,prompt:text,seconds:4,size:"auto"})});
+   const videoCaps=visionChoice.capabilities||{},allowedSeconds=Array.isArray(videoCaps.seconds)?videoCaps.seconds.map(Number).filter(x=>Number.isFinite(x)&&x>0):[],videoSeconds=allowedSeconds.length?(allowedSeconds.includes(4)?4:allowedSeconds[0]):4;\n   const job=await emaRequest("/v1/media/videos",{method:"POST",body:JSON.stringify({model:visionChoice.model,prompt:text,seconds:videoSeconds,size:"auto",...(imageSnapshot?{image:imageSnapshot}:{})})});
    const summary="درخواست ساخت ویدئو ثبت شد. شناسه کار: "+String(job.id||job.job_id||"دریافت نشد")+"\nوضعیت: "+String(job.status||"در صف اجرا")+"\nبرای پیگیری، بخش استودیوی ویدئوی ایما را باز کن.";
    messages.push({role:"assistant",content:summary});write("messages",messages);addMsg(summary,"ai");try{await persistCurrentConversation(session)}catch{}return;
   }
   if(visionChoice?.mode==="music"){
-   const music=await emaRequest("/v1/media/music",{method:"POST",body:JSON.stringify({model:visionChoice.model,prompt:text,seconds:30})});
+   const musicCaps=visionChoice.capabilities||{},musicPricing=visionChoice.pricing||{},allowedMusicSeconds=Array.isArray(musicCaps.seconds)?musicCaps.seconds.map(Number).filter(x=>Number.isFinite(x)&&x>0):[],needsMusicDuration=allowedMusicSeconds.length>0||Number(musicCaps.min_seconds||0)>0||Number(musicPricing.per_second||musicPricing.per_minute||0)>0,musicSeconds=allowedMusicSeconds.length?(allowedMusicSeconds.includes(30)?30:allowedMusicSeconds[0]):Math.max(3,Number(musicCaps.min_seconds||30));\n   const music=await emaRequest("/v1/media/music",{method:"POST",body:JSON.stringify({model:visionChoice.model,prompt:text,...(needsMusicDuration?{seconds:musicSeconds}:{})})});
    const summary="درخواست ساخت موسیقی ثبت شد. "+JSON.stringify(music).slice(0,1200);
    messages.push({role:"assistant",content:summary});write("messages",messages);addMsg(summary,"ai");try{await persistCurrentConversation(session)}catch{}return;
   }
