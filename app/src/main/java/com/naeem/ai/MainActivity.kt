@@ -147,6 +147,7 @@ private fun HomeShortcut(title: String, subtitle: String, icon: androidx.compose
 fun NaeemApp(store: SecureConfigStore) {
     val context = LocalContext.current
     var showSettings by remember { mutableStateOf(false) }
+    var cloudConversations by remember { mutableStateOf<List<CloudConversation>>(emptyList()) }
     var baseUrl by remember { mutableStateOf(store.baseUrl()) }
     var model by remember { mutableStateOf(store.model()) }
     var modelCapabilitiesText by remember { mutableStateOf("") }
@@ -193,13 +194,10 @@ fun NaeemApp(store: SecureConfigStore) {
     var authBusy by remember { mutableStateOf(false) }
     var authMessage by remember { mutableStateOf("") }
     val conversationStore = remember { ConversationStore(context) }
-    var conversationId by remember { mutableStateOf(conversationStore.conversationId()) }
+    var conversationId by remember { mutableStateOf(java.util.UUID.randomUUID().toString()) }
     val conversationSyncClient = remember { ConversationSyncClient() }
-    val messages = remember { mutableStateListOf<ChatMessage>().apply {
-        addAll(conversationStore.load().map {
-            ChatMessage(it.text, it.fromUser, filePath = it.filePath, fileMimeType = it.fileMimeType)
-        })
-    } }
+    val messages = remember { mutableStateListOf<ChatMessage>() }
+    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val dataStore = remember { AssistantDataStore(context) }
     val deepSearchClient = remember { DeepSearchClient() }
     var memories by remember { mutableStateOf(dataStore.memories()) }
@@ -294,28 +292,10 @@ fun NaeemApp(store: SecureConfigStore) {
         if (restored != null) {
             authDisplayName = client.loadDisplayName(restored.accessToken)
             runCatching {
-                val cloud = conversationSyncClient.loadRecent(restored.accessToken, limit = 5)
-                val matching = cloud.firstOrNull { it.id == conversationId }
-                if (messages.any { it.fromUser }) {
-                    if (matching != null) {
-                        val cloudMessages = conversationSyncClient.restoreMessages(matching)
-                        if (cloudMessages.size > messages.size) {
-                            messages.clear()
-                            messages.addAll(cloudMessages)
-                        } else {
-                            conversationSyncClient.save(restored.accessToken, restored.userId, conversationId, messages.toList())
-                        }
-                    } else {
-                        conversationSyncClient.save(restored.accessToken, restored.userId, conversationId, messages.toList())
-                    }
-                } else if (cloud.isNotEmpty()) {
-                    val latest = cloud.first()
-                    conversationId = latest.id
-                    conversationStore.setConversationId(latest.id)
-                    messages.clear()
-                    messages.addAll(conversationSyncClient.restoreMessages(latest))
-                }
-            }.onFailure { error = "همگام‌سازی تاریخچه انجام نشد: ${it.message}" }
+                // A new blank chat is created on every app launch. History is restored
+                // only after the user explicitly selects an item in the history drawer.
+                cloudConversations = conversationSyncClient.loadRecent(restored.accessToken, limit = 10)
+            }.onFailure { error = "دریافت فهرست تاریخچه انجام نشد: ${it.message}" }
         }
     }
     fun attachBitmap(source: Bitmap) {
@@ -603,12 +583,31 @@ fun NaeemApp(store: SecureConfigStore) {
                     return@launch
                 }
             }
+            runCatching {
+                val session = authSession ?: authClient.restoreSession()
+                if (session != null) {
+                    authSession = session
+                    cloudConversations = conversationSyncClient.loadRecent(session.accessToken, limit = 10)
+                }
+            }
             val nextId = java.util.UUID.randomUUID().toString()
             conversationId = nextId
             conversationStore.setConversationId(nextId)
             messages.clear()
-            conversationStore.clear()
             error = ""
+        }
+    }
+
+    fun openPreviousConversation(conversation: CloudConversation) {
+        if (busy) return
+        scope.launch {
+            messages.clear()
+            messages.addAll(conversationSyncClient.restoreMessages(conversation))
+            conversationId = conversation.id
+            conversationStore.setConversationId(conversation.id)
+            conversationStore.save(messages)
+            error = ""
+            drawerState.close()
         }
     }
 
@@ -892,8 +891,10 @@ fun NaeemApp(store: SecureConfigStore) {
     }
 
     LaunchedEffect(messages.size) {
-        conversationStore.save(messages)
-        if (messages.isNotEmpty()) listState.animateScrollToItem(messages.lastIndex)
+        if (messages.isNotEmpty()) {
+            conversationStore.save(messages)
+            listState.animateScrollToItem(messages.lastIndex)
+        }
     }
 
     MaterialTheme(
@@ -903,6 +904,59 @@ fun NaeemApp(store: SecureConfigStore) {
             onSurfaceVariant = Color(0xFFE0DED8), secondary = Color(0xFFB7A17C)
         )
     ) {
+        ModalNavigationDrawer(
+            drawerState = drawerState,
+            gesturesEnabled = true,
+            drawerContent = {
+                ModalDrawerSheet(drawerContainerColor = Panel, drawerContentColor = Color.White) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("گفت‌وگوهای قبلی", color = Gold, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        Text("با باز کردن برنامه، یک گفت‌وگوی تازه می‌بینی. مکالمه‌های قبلی اینجا باقی می‌مانند.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                        Button(
+                            onClick = {
+                                scope.launch { drawerState.close() }
+                                startNewChat()
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(Icons.Default.AddComment, null)
+                            Spacer(Modifier.width(8.dp))
+                            Text("گفت‌وگوی جدید")
+                        }
+                        HorizontalDivider(color = Color(0xFF383B42))
+                        if (cloudConversations.isEmpty()) {
+                            Text("هنوز گفت‌وگوی ابری‌ای پیدا نشد. برای همگام‌سازی تاریخچه وارد حساب EMA شو.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                        } else {
+                            LazyColumn(
+                                modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                items(cloudConversations, key = { it.id }) { conversation ->
+                                    NavigationDrawerItem(
+                                        label = {
+                                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                                Text(conversation.title.ifBlank { "گفت‌وگوی قبلی" }, maxLines = 2)
+                                                Text("باز کردن مکالمه", color = Muted, style = MaterialTheme.typography.labelSmall)
+                                            }
+                                        },
+                                        selected = conversation.id == conversationId,
+                                        onClick = { openPreviousConversation(conversation) },
+                                        icon = { Icon(Icons.Default.ChatBubbleOutline, null) },
+                                        colors = NavigationDrawerItemDefaults.colors(
+                                            selectedContainerColor = Color(0xFF34302A),
+                                            selectedTextColor = Gold,
+                                            selectedIconColor = Gold,
+                                            unselectedTextColor = Color.White,
+                                            unselectedIconColor = Muted
+                                        )
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        ) {
         Scaffold(
             containerColor = Ink,
             topBar = {
@@ -917,6 +971,34 @@ fun NaeemApp(store: SecureConfigStore) {
                         IconButton(onClick = { showHub = true }) { Icon(Icons.Default.Menu, contentDescription = "همه قابلیت‌ها", tint = Gold) }
                     },
                     actions = {
+                        IconButton(onClick = {
+                            scope.launch {
+                                val session = authSession ?: authClient.restoreSession()
+                                if (session != null) {
+                                    authSession = session
+                                    runCatching { cloudConversations = conversationSyncClient.loadRecent(session.accessToken, limit = 10) }
+                                        .onFailure { error = "تاریخچه دریافت نشد: ${it.message}" }
+                                }
+                                drawerState.open()
+                            }
+                        }) {
+                            Icon(Icons.Default.History, contentDescription = "تاریخچه گفتگوها", tint = Gold)
+                        }
+                        IconButton(onClick = {
+                            scope.launch {
+                                loadingGisooModels = true
+                                try {
+                                    val session = authSession ?: authClient.restoreSession()
+                                        ?: throw IllegalStateException("برای دریافت مدل‌های زنده وارد حساب EMA شو.")
+                                    authSession = session
+                                    gisooChatModels = modelCapabilityClient.listChatModels(session.accessToken)
+                                    showGisooModelPicker = true
+                                } catch (e: Exception) { error = e.message ?: "دریافت فهرست مدل‌ها ناموفق بود." }
+                                finally { loadingGisooModels = false }
+                            }
+                        }, enabled = !loadingGisooModels) {
+                            Icon(Icons.Default.Tune, contentDescription = "انتخاب مدل گفتگو", tint = Gold)
+                        }
                         IconButton(onClick = { startNewChat() }, enabled = !busy) {
                             Icon(Icons.Default.AddComment, contentDescription = "گفت‌وگوی تازه", tint = Gold)
                         }
@@ -1324,7 +1406,8 @@ fun NaeemApp(store: SecureConfigStore) {
                 }
             }
         }
-
+ 
+        }
         if (showHub) {
             Dialog(onDismissRequest = { showHub = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
                 Box(Modifier.fillMaxSize()) {
@@ -1531,13 +1614,31 @@ fun NaeemApp(store: SecureConfigStore) {
             AlertDialog(
                 onDismissRequest = { showGisooModelPicker = false },
                 containerColor = Panel,
-                title = { Text("مدل چت گیسو", color = Gold) },
+                title = { Text("انتخاب مدل گفتگو", color = Gold) },
                 text = {
                     LazyColumn(modifier = Modifier.heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        item {
+                            Column(
+                                Modifier.fillMaxWidth().clickable {
+                                    useSelectedGisooModel = false
+                                    store.saveUseSelectedGisooModel(false)
+                                    showGisooModelPicker = false
+                                }.padding(vertical = 10.dp)
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text("EMA رایگان", color = Color.White, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                                    Text("پیشنهادی", color = Color(0xFF9BE5C4), style = MaterialTheme.typography.labelSmall)
+                                }
+                                Text("چت عادی رایگان EMA؛ انتخاب مدل‌های دیگر همچنان در دسترس است.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                            }
+                            Divider(color = Color(0xFF383B42))
+                        }
                         items(gisooChatModels) { item ->
                             Column(
                                 Modifier.fillMaxWidth().clickable {
                                     model = item.id
+                                    useSelectedGisooModel = true
+                                    store.saveUseSelectedGisooModel(true)
                                     modelCapabilitiesText = ""
                                     showGisooModelPicker = false
                                 }.padding(vertical = 9.dp)
