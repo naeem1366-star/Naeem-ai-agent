@@ -2363,7 +2363,7 @@ Deno.serve(async (request: Request) => {
       if (!model || model.length > 180 || !prompt || prompt.length > 4000) {
         return reply({ error: { code: "INVALID_MUSIC_REQUEST", message: "مدل یا توضیح موسیقی معتبر نیست." } }, 400);
       }
-      if (!model.startsWith("gisoo:")) return reply({ error: { code: "GISOO_MUSIC_MODEL_REQUIRED", message: "برای ساخت موسیقی باید یک مدل از فهرست گیسو انتخاب کنی." } }, 403);
+      // Accept NetArz catalogue IDs as well as explicitly prefixed Gisoo IDs; the paid NetArz branch below must remain reachable.
       if (model.startsWith("gisoo:")) {
         const gisooModel = model.substring("gisoo:".length);
         let access: any = null;
@@ -2489,7 +2489,7 @@ Deno.serve(async (request: Request) => {
           (!/^(\d{3,4})x(\d{3,4})$/.test(size) && size !== "auto")) {
         return reply({ error: { code: "INVALID_VIDEO_REQUEST", message: "مدل، توضیح یا ابعاد ویدیو معتبر نیست." } }, 400);
       }
-      if (!model.startsWith("gisoo:")) return reply({ error: { code: "GISOO_VIDEO_MODEL_REQUIRED", message: "برای ساخت ویدیو باید یک مدل از فهرست گیسو انتخاب کنی." } }, 403);
+      // The model catalogue returns Experiential :free IDs and NetArz-prefixed IDs; do not reject them before provider routing.
       if (model.endsWith(":free")) {
         try {
           const freeModels = await getExperientialFreeMediaModels("video");
