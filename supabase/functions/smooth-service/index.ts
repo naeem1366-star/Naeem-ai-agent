@@ -305,15 +305,7 @@ Deno.serve(async (request: Request) => {
     const gapKey = Deno.env.get("CHAT_SECONDARY_API_KEY") || Deno.env.get("CHAT_SECONDARY_APLIKEY") || "";
     const gapBase = (Deno.env.get("CHAT_SECONDARY_BASE_URL") || "https://api.gapgpt.app/v1").replace(/\/+$/, "");
     return [
-      // Experiential is the first chat route, but ONLY its explicit :free lane is used.
-      // The :free suffix is fail-closed: it must never spill into paid credits.
-      ...(experientialKey ? [{
-        name: "Experiential Labs", key: experientialKey,
-        base: "https://api.experientiallabs.ai/v1",
-        model: experientialFreeModel,
-        visionModel: experientialFreeModel,
-        imageModel: "", speechModel: "", experiential: true,
-      }] : []),
+      // Groq is the first free chat route. Never bill the EMA wallet for this lane.
       {
         name: "Groq", key: Deno.env.get("GROQ_API_KEY") || "",
         base: "https://api.groq.com/openai/v1",
@@ -321,6 +313,14 @@ Deno.serve(async (request: Request) => {
         visionModel: Deno.env.get("GROQ_VISION_MODEL") || "",
         imageModel: "", speechModel: "",
       },
+      // Experiential is retained as a tertiary free-only fallback; :free is fail-closed.
+      ...(experientialKey ? [{
+        name: "Experiential Labs", key: experientialKey,
+        base: "https://api.experientiallabs.ai/v1",
+        model: experientialFreeModel,
+        visionModel: experientialFreeModel,
+        imageModel: "", speechModel: "", experiential: true,
+      }] : []),
       // Z.ai standard API remains available after the requested Experiential -> Groq order.
       ...((Deno.env.get("ZAI_API_KEY") || "") && Deno.env.get("ZAI_CHAT_ENABLED") !== "false" ? [{
         name: "Z.ai", key: Deno.env.get("ZAI_API_KEY") || "",
@@ -2269,6 +2269,8 @@ Deno.serve(async (request: Request) => {
           description: String(item.description || ""), type: String(item.type || type),
           pricing: item.pricing && typeof item.pricing === "object" ? item.pricing : {},
           pricing_unit: String(item.pricing_unit || ""),
+          free: item.free === true || item.is_free === true || item.isFree === true ||
+            item.pricing?.free === true || item.pricing?.is_free === true,
           capabilities: item.capabilities && typeof item.capabilities === "object" ? item.capabilities : {},
           context_length: Number(item.context_length || item.context_window || 0),
         })),
@@ -3772,32 +3774,43 @@ Deno.serve(async (request: Request) => {
         ? provider.name === paidProviderNames[requestedProvider]
         : (!provider.experiential || String(provider.model).endsWith(":free")) &&
           (requestedProvider === "auto"
-            ? ["Experiential Labs", "Groq"].includes(provider.name)
+            ? ["Groq", "Experiential Labs"].includes(provider.name)
             : requestedProvider.startsWith("experiential_")
               ? provider.name === "Experiential Labs"
               : requestedProvider === "groq" && provider.name === "Groq"))
     );
+    // Append only Gisoo chat models explicitly marked free by its live catalog.
+    // Unknown or missing pricing is never assumed to be free.
+    if (requestedProvider === "auto" && !containsImage && gisooKey && gisooBaseAllowed) {
+      try {
+        const catalog = await fetchGisooCatalog("chat");
+        const pinnedFreeModel = String(Deno.env.get("GISOO_FREE_CHAT_MODEL") || "").trim();
+        const freeRows = (catalog.data || []).filter((item: any) => {
+          const pricing = item?.pricing || {};
+          const rateFields = Object.entries(pricing).filter(([key, value]) =>
+            /input|output|prompt|completion|request|token|price|cost/i.test(String(key)) &&
+            (typeof value === "number" || (typeof value === "string" && value.trim() !== ""))
+          ).map(([, value]) => Number(value));
+          const zeroRated = rateFields.length > 0 && rateFields.every((value) => Number.isFinite(value) && value <= 0);
+          return item.free === true || item.is_free === true || item.isFree === true ||
+            pricing.free === true || pricing.is_free === true || zeroRated ||
+            (!!pinnedFreeModel && item.id === pinnedFreeModel);
+        });
+        const gisooFreeProviders = freeRows.map((item: any) => ({
+          name: "Gisoo Free", key: gisooKey, base: gisooBase,
+          model: String(item.id), visionModel: "", imageModel: "", speechModel: "",
+          gisooFree: true,
+        }));
+        const groqIndex = candidates.findIndex((provider) => provider.name === "Groq");
+        candidates.splice(groqIndex >= 0 ? groqIndex + 1 : 0, 0, ...gisooFreeProviders);
+      } catch (error) {
+        console.warn("EMA free Gisoo chat catalog unavailable; continuing with Groq and other free routes.", error instanceof Error ? error.message : "unknown");
+      }
+    }
     if (!candidates.length) return reply({ error: { code: "FREE_CHAT_NOT_CONFIGURED", message: "کلیدهای سرویس گفت‌وگو روی سرور تنظیم نشده‌اند." } }, 503);
 
-    // Free text chat is limited to five successful-attempt slots per UTC day.
-    // Paid model routes are handled above and do not consume this free allowance.
+    // Ordinary chat is free: no EMA wallet reservation and no artificial EMA daily cap.
     let freeChatQuotaReserved = false;
-    if (!containsImage && !superAdminChatAccess) {
-      const quota = await serviceFetch("rpc/ema_consume_free_chat_quota", {
-        method: "POST",
-        body: JSON.stringify({ p_user_id: userId, p_daily_limit: 5 }),
-      });
-      if (quota !== true) {
-        return reply({
-          error: {
-            code: "FREE_CHAT_DAILY_LIMIT",
-            message: "سهمیه رایگان امروزت تمام شده است. برای ادامه گفت‌وگو، کیف پولت را شارژ کن و از مدل‌های پیشرفته استفاده کن.",
-            daily_limit: 5,
-          },
-        }, 402);
-      }
-      freeChatQuotaReserved = true;
-    }
     const payloadFor = (provider: typeof candidates[number]) => ({
       model: containsImage
         ? provider.visionModel
