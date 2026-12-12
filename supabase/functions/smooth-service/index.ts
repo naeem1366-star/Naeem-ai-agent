@@ -2438,7 +2438,8 @@ Deno.serve(async (request: Request) => {
         const seconds = Number(body?.seconds || 0);
         const perRequest = Number(pricing.per_request || 0);
         const perMinute = Number(pricing.per_minute || 0);
-        const perSecond = Number(pricing.per_second || 0);\n        const estimateUsd = perRequest + (perMinute > 0 && seconds > 0 ? perMinute * seconds / 60 : 0) + (perSecond > 0 && seconds > 0 ? perSecond * seconds : 0);
+        const perSecond = Number(pricing.per_second || 0);
+        const estimateUsd = perRequest + (perMinute > 0 && seconds > 0 ? perMinute * seconds / 60 : 0) + (perSecond > 0 && seconds > 0 ? perSecond * seconds : 0);
         if (!(estimateUsd > 0)) return reply({ error: { code: "MEDIA_MODEL_PRICE_MISSING", message: "قیمت این مدل موسیقی از فهرست NetArz دریافت نشد؛ تولید متوقف شد." } }, 503);
         const access = await getMediaAccess("ai_music", model, estimateUsd);
         reservationId = access.reservationId;
@@ -2686,7 +2687,8 @@ Deno.serve(async (request: Request) => {
         const caps = item?.capabilities || {};
         const multiplier = Number(caps.size_multipliers?.[size] || 1);
         const perSecond = Number(pricing.per_second || 0);
-        const perMinute = Number(pricing.per_minute || 0);\n        const perRequest = Number(pricing.per_request || 0);\n        const estimateUsd = (perSecond > 0 ? perSecond * seconds : perMinute > 0 ? perMinute * seconds / 60 : perRequest) * multiplier;
+        const perMinute = Number(pricing.per_minute || 0);\n        const perRequest = Number(pricing.per_request || 0);
+        const estimateUsd = (perSecond > 0 ? perSecond * seconds : perMinute > 0 ? perMinute * seconds / 60 : perRequest) * multiplier;
         if (!(estimateUsd > 0)) return reply({ error: { code: "MEDIA_MODEL_PRICE_MISSING", message: "قیمت این مدل ویدیو از فهرست NetArz دریافت نشد؛ تولید متوقف شد." } }, 503);
         const access = await getMediaAccess("professional_video", netarzRequestedModel, estimateUsd);
         reservationId = access.reservationId;
