@@ -1,7 +1,7 @@
 name: EMA backend checks
 on:
   push:
-    branches: ["feature/ema-asi-platform", "feature/ema-netarz-media-secure-routing"]
+    branches: ["feature/ema-asi-platform", "feature/ema-netarz-media-secure-routing", "release/ema-108-stable-signing-20261212"]
     paths:
       - "backend/auth-worker/**"
       - ".github/workflows/backend-checks.yml"
