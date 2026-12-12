@@ -3941,28 +3941,29 @@ Deno.serve(async (request: Request) => {
           if (!upstream.ok) {
             const providerDetail = providerText.slice(0, 240);
             lastFailure = provider.name + "_http_" + upstream.status;
+            const isFreeRoute = provider.experiential || provider.name === "Groq" || provider.gisooFree;
             const retryable = upstream.status === 408 || upstream.status === 425 ||
               upstream.status === 429 || upstream.status >= 500 ||
-              (provider.experiential && [400, 401, 402, 403, 404].includes(upstream.status));
+              (isFreeRoute && [400, 401, 402, 403, 404].includes(upstream.status));
             console.warn(retryable
-              ? "EMA chat provider/model failed; trying the next safe route"
+              ? "EMA free chat provider/model failed; trying the next free route"
               : "EMA chat provider rejected request; paid fallback blocked", {
                 provider: provider.name, model: modelCandidate,
                 status: upstream.status, detail: providerDetail,
               });
-            if (provider.experiential && retryable) continue;
+            if (isFreeRoute && retryable) continue;
             if (!retryable) stopFallbacks = true;
             break;
           }
           try { result = JSON.parse(providerText); } catch {
             lastFailure = "invalid_json";
             console.warn("EMA chat provider returned invalid JSON", { provider: provider.name, model: modelCandidate });
-            if (provider.experiential) continue;
+            if (provider.experiential || provider.name === "Groq" || provider.gisooFree) continue;
             break;
           }
           if (!Array.isArray(result?.choices) || !result.choices.length) {
             lastFailure = "empty_choices";
-            if (provider.experiential) continue;
+            if (provider.experiential || provider.name === "Groq" || provider.gisooFree) continue;
             break;
           }
           usedProvider = provider.name;
