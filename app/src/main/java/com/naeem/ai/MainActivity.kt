@@ -505,27 +505,6 @@ fun NaeemApp(store: SecureConfigStore) {
                     messages.add(ChatMessage(if (taskType == "image_edit") "ویرایش تصویر انجام شد و در آلبوم ذخیره شد." else "تصویر ساخته شد و در آلبوم ذخیره شد.", false, bitmap.asImageBitmap()))
                     conversationSyncClient.save(imageSession.accessToken, imageSession.userId, conversationId, messages.toList())
                 } else {
-        val finalQuestion = question.ifBlank { "این تصویر را با جزئیات بررسی و تحلیل کن." }
-        val shouldGenerateImage = imageMode || isImageGenerationRequest(finalQuestion)
-        prompt = ""
-        selectedImageBase64 = null
-        selectedImage = null
-        messages.add(ChatMessage(if (shouldGenerateImage) "ساخت تصویر: $finalQuestion" else finalQuestion, true, imagePreview))
-        busy = true
-        error = ""
-        scope.launch {
-            try {
-                if (shouldGenerateImage) {
-                    val bitmap = imageClient.generate(baseUrl, apiKey, imageModel, finalQuestion)
-                    dataStore.saveImage(bitmap, finalQuestion)
-                    albumImages = dataStore.images()
-                    messages.add(ChatMessage("تصویر ساخته شد و در آلبوم ذخیره شد.", false, bitmap.asImageBitmap()))
-                    val imageSession = authSession ?: authClient.restoreSession()
-                    if (imageSession != null) {
-                        authSession = imageSession
-                        conversationSyncClient.save(imageSession.accessToken, imageSession.userId, conversationId, messages.toList())
-                    }
-                } else {
                     val financeReply = recordFinanceCommand(finalQuestion)
                     if (financeReply != null) {
                         messages.add(ChatMessage(financeReply, false))
