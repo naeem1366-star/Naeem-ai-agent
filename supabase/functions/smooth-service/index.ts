@@ -2801,7 +2801,8 @@ Deno.serve(async (request: Request) => {
       const raw = await statusResponse.text();
       if (!statusResponse.ok) return reply({ error: { code: "NETARZ_VIDEO_STATUS_FAILED", message: "دریافت وضعیت ویدیو از NetArz ناموفق بود." } }, 502);
       const job = JSON.parse(raw);
-      const status = String(job?.status || "unknown");
+      const providerStatus = String(job?.status || "unknown");
+      const status = ["succeeded", "success"].includes(providerStatus.toLowerCase()) ? "completed" : providerStatus;
       if (isExperientialJob && !savedJob.settled && (status === "completed" || status === "failed" || status === "cancelled")) {
         await serviceFetch(`ema_media_jobs?id=eq.${savedJob.id}`, {
           method: "PATCH", headers: { Prefer: "return=minimal" },
