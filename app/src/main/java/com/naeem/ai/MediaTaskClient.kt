@@ -57,7 +57,7 @@ class MediaTaskClient {
                 "نوع ابزار رسانه‌ای معتبر نیست."
             }
             val merged = linkedMapOf<String, EmaMediaModel>()
-            if (type != "image") {
+            if (type != "image" && type != "audio_tts") {
                 try {
                     val publicResponse = http.newCall(request(accessToken, "/v1/media/models?type=$type").get().build()).execute()
                     publicResponse.use { response ->
@@ -227,6 +227,7 @@ class MediaTaskClient {
             val url = findString(json, listOf("url", "audio_url", "download_url", "output_url"))
             val b64 = findString(json, listOf("b64_json", "audio_base64", "base64"))
             val bytes = b64?.let { value -> runCatching { Base64.decode(value.substringAfter("base64,", value), Base64.DEFAULT) }.getOrNull() }
+                ?: url?.takeIf { it.startsWith("https://") || it.startsWith("http://") }?.let { download(it) }
             EmaGeneratedMedia(
                 text = if (url != null || bytes != null) "موسیقی ساخته شد." else "درخواست موسیقی ثبت شد؛ پاسخ سرویس دریافت شد.",
                 bytes = bytes,
