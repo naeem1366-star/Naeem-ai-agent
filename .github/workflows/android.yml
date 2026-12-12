@@ -3,8 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches:
-      - "release/ema-107-stable-signing-20261211"
-      - "release/ema-108-stable-signing-20261212"
+      - "release/**"
 
 permissions:
   contents: write
@@ -12,8 +11,8 @@ permissions:
   id-token: write
 
 concurrency:
-  group: ema-android-release-108
-  cancel-in-progress: true
+  group: ema-android-release
+  cancel-in-progress: false
 
 jobs:
   build-and-publish:
