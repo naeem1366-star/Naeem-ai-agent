@@ -213,7 +213,9 @@ fun NaeemApp(store: SecureConfigStore) {
             "audio_sts" -> "تغییر صدای فایل $selectedAudioName"
             else -> selectedAudioName
         }
-        mediaTaskSeconds = selectedAudioSeconds.coerceIn(1, 3600).toString()
+        val audioBillingMinutes = selectedAudioBytes?.size?.let { ((it + 479999) / 480000).coerceAtLeast(1) } ?: 1
+        mediaTaskSeconds = if (taskType == "audio_stt" || taskType == "audio_sts") (audioBillingMinutes * 60).toString()
+            else selectedAudioSeconds.coerceIn(1, 3600).toString()
         scope.launch {
             loadingMediaModels = true
             error = ""
