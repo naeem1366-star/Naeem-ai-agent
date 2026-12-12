@@ -139,6 +139,8 @@ fun NaeemApp(store: SecureConfigStore) {
     var authBusy by remember { mutableStateOf(false) }
     var authMessage by remember { mutableStateOf("") }
     val conversationStore = remember { ConversationStore(context) }
+    var conversationId by remember { mutableStateOf(conversationStore.conversationId()) }
+    val conversationSyncClient = remember { ConversationSyncClient() }
     val messages = remember { mutableStateListOf<ChatMessage>().apply { addAll(conversationStore.load().map { ChatMessage(it.text, it.fromUser) }) } }
     val dataStore = remember { AssistantDataStore(context) }
     val deepSearchClient = remember { DeepSearchClient() }
@@ -166,7 +168,32 @@ fun NaeemApp(store: SecureConfigStore) {
     LaunchedEffect(Unit) {
         val restored = authClient.restoreSession()
         authSession = restored
-        if (restored != null) authDisplayName = client.loadDisplayName(restored.accessToken)
+        if (restored != null) {
+            authDisplayName = client.loadDisplayName(restored.accessToken)
+            runCatching {
+                val cloud = conversationSyncClient.loadRecent(restored.accessToken, limit = 5)
+                val matching = cloud.firstOrNull { it.id == conversationId }
+                if (messages.any { it.fromUser }) {
+                    if (matching != null) {
+                        val cloudMessages = conversationSyncClient.restoreMessages(matching)
+                        if (cloudMessages.size > messages.size) {
+                            messages.clear()
+                            messages.addAll(cloudMessages)
+                        } else {
+                            conversationSyncClient.save(restored.accessToken, restored.userId, conversationId, messages.toList())
+                        }
+                    } else {
+                        conversationSyncClient.save(restored.accessToken, restored.userId, conversationId, messages.toList())
+                    }
+                } else if (cloud.isNotEmpty()) {
+                    val latest = cloud.first()
+                    conversationId = latest.id
+                    conversationStore.setConversationId(latest.id)
+                    messages.clear()
+                    messages.addAll(conversationSyncClient.restoreMessages(latest))
+                }
+            }.onFailure { error = "همگام‌سازی تاریخچه انجام نشد: ${it.message}" }
+        }
     }
     fun attachBitmap(source: Bitmap) {
         try {
@@ -352,6 +379,26 @@ fun NaeemApp(store: SecureConfigStore) {
     }
     SideEffect { startVoiceCapture = beginListening }
 
+    fun startNewChat() {
+        if (busy) return
+        val previousMessages = messages.toList()
+        val previousId = conversationId
+        scope.launch {
+            val session = authSession ?: authClient.restoreSession()
+            if (session != null && previousMessages.any { it.fromUser }) {
+                runCatching {
+                    conversationSyncClient.save(session.accessToken, session.userId, previousId, previousMessages)
+                }.onFailure { error = "ذخیرهٔ گفت‌وگوی قبلی ناموفق بود: ${it.message}" }
+            }
+            val nextId = java.util.UUID.randomUUID().toString()
+            conversationId = nextId
+            conversationStore.setConversationId(nextId)
+            messages.clear()
+            conversationStore.clear()
+            error = ""
+        }
+    }
+
     fun sendMessage(speakAnswer: Boolean = false) {
         val question = prompt.trim()
         val imageToSend = selectedImageBase64
@@ -379,7 +426,13 @@ fun NaeemApp(store: SecureConfigStore) {
                         if (speakAnswer) playAnswer(financeReply)
                         return@launch
                     }
-                    val memoryContext = memories.takeIf { it.isNotEmpty() }?.joinToString("\n") { "- $it" }?.let { "\n\nاطلاعاتی که کاربر قبلاً برای یادآوری ذخیره کرده:\n$it" }.orEmpty()
+                    val savedChatContext = runCatching {
+                        val session = authSession ?: authClient.restoreSession()
+                        if (session == null) "" else conversationSyncClient.buildContext(
+                            conversationSyncClient.loadRecent(session.accessToken, excludeId = conversationId, limit = 5)
+                        )
+                    }.getOrDefault("")
+                    val memoryContext = memories.takeIf { it.isNotEmpty() }?.joinToString("\n") { "- $it" }?.let { "\n\nاطلاعاتی که کاربر قبلاً برای یادآوری ذخیره کرده:\n$it" }.orEmpty() + savedChatContext
                     val answer = if (searchMode) {
                         val findings = deepSearchClient.search(finalQuestion, 8)
                         val sourceText = findings.mapIndexed { index, item -> "[$index] ${item.title}\n${item.snippet}\nURL: ${item.url}" }.joinToString("\n\n")
@@ -398,9 +451,15 @@ fun NaeemApp(store: SecureConfigStore) {
                             throw IllegalStateException("برای گفت‌وگوی رایگان وارد حساب EMA شو یا ورود مهمان را انتخاب کن.")
                         }
                         authSession = session
+                        conversationSyncClient.save(session.accessToken, session.userId, conversationId, messages.toList())
                         client.sendFreeEma(session.accessToken, memoryAwarePrompt, imageToSend)
                     }
                     messages.add(ChatMessage(answer, false))
+                    val syncSession = authSession ?: authClient.restoreSession()
+                    if (syncSession != null) {
+                        authSession = syncSession
+                        conversationSyncClient.save(syncSession.accessToken, syncSession.userId, conversationId, messages.toList())
+                    }
                     if (speakAnswer) playAnswer(answer)
                 }
             } catch (e: Exception) {
@@ -435,6 +494,9 @@ fun NaeemApp(store: SecureConfigStore) {
                         IconButton(onClick = { showHub = true }) { Icon(Icons.Default.Menu, contentDescription = "همه قابلیت‌ها", tint = Gold) }
                     },
                     actions = {
+                        IconButton(onClick = { startNewChat() }, enabled = !busy) {
+                            Icon(Icons.Default.AddComment, contentDescription = "گفت‌وگوی تازه", tint = Gold)
+                        }
                         IconButton(onClick = { showAlbum = true; albumImages = dataStore.images() }) {
                             Icon(Icons.Default.Collections, contentDescription = "آلبوم تصاویر", tint = Gold)
                         }
