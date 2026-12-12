@@ -98,7 +98,7 @@ private fun detectMediaTaskType(text: String, hasReferenceImage: Boolean = false
     return null
 }
 
-data class ChatMessage(val text: String, val fromUser: Boolean, val image: androidx.compose.ui.graphics.ImageBitmap? = null)
+data class ChatMessage(val text: String, val fromUser: Boolean, val image: androidx.compose.ui.graphics.ImageBitmap? = null, val filePath: String? = null, val fileMimeType: String? = null)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -157,6 +157,11 @@ fun NaeemApp(store: SecureConfigStore) {
     var loadingMediaModels by remember { mutableStateOf(false) }
     var mediaTaskSeconds by remember { mutableStateOf("5") }
     var mediaSpeechEstimate by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    var selectedAudioBytes by remember { mutableStateOf<ByteArray?>(null) }
+    var selectedAudioName by remember { mutableStateOf("ema-audio.m4a") }
+    var selectedAudioMime by remember { mutableStateOf("audio/mp4") }
+    var selectedAudioSeconds by remember { mutableStateOf(60) }
+    var showAudioActionPicker by remember { mutableStateOf(false) }
 
     var selectedImageBase64 by remember { mutableStateOf<String?>(null) }
     var selectedImage by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
@@ -201,6 +206,46 @@ fun NaeemApp(store: SecureConfigStore) {
     val authClient = remember { SupabaseAuthClient(context) }
     val imageClient = remember { ImageGenerationClient() }
     val modelCapabilityClient = remember { ModelCapabilityClient() }
+    fun loadMediaModelsForTask(taskType: String) {
+        mediaTaskType = taskType
+        mediaTaskPrompt = when (taskType) {
+            "audio_stt" -> "تبدیل فایل صوتی $selectedAudioName به متن"
+            "audio_sts" -> "تغییر صدای فایل $selectedAudioName"
+            else -> selectedAudioName
+        }
+        mediaTaskSeconds = selectedAudioSeconds.coerceIn(1, 3600).toString()
+        scope.launch {
+            loadingMediaModels = true
+            error = ""
+            try {
+                val session = authSession ?: authClient.restoreSession()
+                    ?: throw IllegalStateException("برای استفاده از ابزار صوتی ابتدا وارد حساب EMA شو.")
+                authSession = session
+                mediaTaskModels = mediaTaskClient.listModels(session.accessToken, taskType)
+                if (mediaTaskModels.isEmpty()) throw IllegalStateException("مدل قابل‌استفاده‌ای برای این ابزار پیدا نشد.")
+                val selectedCapability = if (useSelectedGisooModel && model.isNotBlank()) {
+                    runCatching { modelCapabilityClient.inspect(session.accessToken, model.trim()) }.getOrNull()
+                } else null
+                val sameModelSupported = when (taskType) {
+                    "audio_stt" -> selectedCapability != null && selectedCapability.speechToText && "audioStt" in selectedCapability.catalogTypes
+                    "audio_sts" -> selectedCapability != null && selectedCapability.speechToSpeech && "audioSts" in selectedCapability.catalogTypes
+                    else -> false
+                }
+                val sameModel = if (sameModelSupported) mediaTaskModels.firstOrNull {
+                    it.id.removePrefix("gisoo:") == model.trim()
+                } else null
+                if (sameModel != null) {
+                    selectedMediaTaskModel = sameModel
+                    showMediaCostConfirmation = true
+                } else {
+                    showMediaModelPicker = true
+                }
+            } catch (e: Exception) {
+                error = e.message ?: "دریافت مدل‌های ابزار صوتی ناموفق بود."
+            } finally { loadingMediaModels = false }
+        }
+    }
+
     LaunchedEffect(Unit) {
         val restored = authClient.restoreSession()
         authSession = restored
@@ -261,6 +306,30 @@ fun NaeemApp(store: SecureConfigStore) {
     val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { bitmap ->
         if (bitmap != null) attachBitmap(bitmap)
         else error = "تصویری از دوربین دریافت نشد؛ دوباره تلاش کن."
+    }
+    val audioFilePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            try {
+                val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                    ?: throw IllegalStateException("خواندن فایل صوتی ممکن نشد.")
+                if (bytes.size !in 1024..(24 * 1024 * 1024)) throw IllegalStateException("حجم فایل باید بین ۱ کیلوبایت و ۲۴ مگابایت باشد.")
+                selectedAudioBytes = bytes
+                selectedAudioMime = context.contentResolver.getType(uri) ?: "audio/mpeg"
+                selectedAudioName = uri.lastPathSegment?.substringAfterLast('/')?.takeIf { it.isNotBlank() } ?: "ema-audio.m4a"
+                val duration = runCatching {
+                    val retriever = android.media.MediaMetadataRetriever()
+                    retriever.setDataSource(context, uri)
+                    val value = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 60000L
+                    retriever.release()
+                    (value / 1000L).toInt().coerceIn(1, 3600)
+                }.getOrDefault(60)
+                selectedAudioSeconds = duration
+                showAudioActionPicker = true
+                error = ""
+            } catch (e: Exception) {
+                error = e.message ?: "خواندن فایل صوتی ناموفق بود."
+            }
+        }
     }
     val audioClient = remember { AudioSpeechClient() }
     var mediaPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
