@@ -1262,8 +1262,8 @@ Deno.serve(async (request: Request) => {
           const priceNumber = (value: any): number => {
             if (typeof value === "number") return Number.isFinite(value) && value > 0 ? value : 0;
             if (typeof value === "string") {
-              const normalized = value.trim().replace(/,/g, "").replace(/[$€£]/g, "").replace(/\\bUSD\\b/gi, "");
-              const match = normalized.match(/[-+]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:e[-+]?\\d+)?/i);
+              const normalized = value.trim().replace(/,/g, "").replace(/[$€£]/g, "").replace(/\bUSD\b/gi, "");
+              const match = normalized.match(/[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[-+]?\d+)?/i);
               const parsed = match ? Number(match[0]) : 0;
               return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
             }
@@ -1284,13 +1284,13 @@ Deno.serve(async (request: Request) => {
             "usd_output_per_million", "completion_per_million", "output_tokens_per_million", "image_output_tokens_per_million");
           let inputRate = priceFor("input_per_million", "image_input_per_million", "input_usd_per_million",
             "usd_input_per_million", "prompt_per_million", "input_tokens_per_million", "image_input_tokens_per_million");
-          if (!(perImage > 0) && /per[_\\s-]?image/.test(pricingUnit)) {
+          if (!(perImage > 0) && /per[_\s-]?image/.test(pricingUnit)) {
             perImage = priceFor("price", "amount", "rate", "usd");
           }
-          if (!(perRequest > 0) && /per[_\\s-]?request/.test(pricingUnit)) {
+          if (!(perRequest > 0) && /per[_\s-]?request/.test(pricingUnit)) {
             perRequest = priceFor("price", "amount", "rate", "usd");
           }
-          if (/per[_\\s-]?(?:1m|million)[_\\s-]*tokens?|tokens?[_\\s-]*per[_\\s-]?(?:1m|million)/.test(pricingUnit)) {
+          if (/per[_\s-]?(?:1m|million)[_\s-]*tokens?|tokens?[_\s-]*per[_\s-]?(?:1m|million)/.test(pricingUnit)) {
             inputRate = inputRate || priceFor("input", "prompt", "input_usd", "prompt_usd");
             outputRate = outputRate || priceFor("output", "completion", "output_usd", "completion_usd");
           }
