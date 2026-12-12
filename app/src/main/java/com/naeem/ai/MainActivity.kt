@@ -855,24 +855,24 @@ fun NaeemApp(
         providerTestStatus = if (apiKey.isBlank()) "برای این درگاه هنوز کلید ذخیره نشده؛ کلید مربوط به همان سرویس را وارد کن." else ""
         availableModels = emptyList()
     }
-    val conversationStore = remember { ConversationStore(context) }
+    val conversationStore = remember(chatUserId) { ConversationStore(context, chatUserId.takeIf { it.isNotBlank() }) }
     val conversationSyncClient = remember { ConversationSyncClient() }
-    var activeConversationId by remember { mutableStateOf(conversationStore.activeId()) }
-    var conversationReload by remember { mutableStateOf(0) }
+    var activeConversationId by remember(conversationStore) { mutableStateOf(conversationStore.activeId()) }
+    var conversationReload by remember(conversationStore) { mutableStateOf(0) }
     var conversationCloudReady by remember(chatUserId) { mutableStateOf(chatUserId.isBlank()) }
-    var conversationCloudSyncStatus by remember { mutableStateOf("") }
-    val messages = remember(activeConversationId, conversationReload) {
+    var conversationCloudSyncStatus by remember(chatUserId) { mutableStateOf("") }
+    val messages = remember(conversationStore, activeConversationId, conversationReload) {
         mutableStateListOf<ChatMessage>().apply {
             addAll(conversationStore.load(activeConversationId).map { ChatMessage(it.text, it.fromUser) })
         }
     }
-    var showConversationManager by remember { mutableStateOf(false) }
-    var conversationSearch by remember { mutableStateOf("") }
-    var showArchivedConversations by remember { mutableStateOf(false) }
-    var conversationRefresh by remember { mutableStateOf(0) }
-    var renameConversationId by remember { mutableStateOf<String?>(null) }
-    var deleteConversationTarget by remember { mutableStateOf<StoredConversation?>(null) }
-    var renameConversationDraft by remember { mutableStateOf("") }
+    var showConversationManager by remember(chatUserId) { mutableStateOf(false) }
+    var conversationSearch by remember(chatUserId) { mutableStateOf("") }
+    var showArchivedConversations by remember(chatUserId) { mutableStateOf(false) }
+    var conversationRefresh by remember(chatUserId) { mutableStateOf(0) }
+    var renameConversationId by remember(chatUserId) { mutableStateOf<String?>(null) }
+    var deleteConversationTarget by remember(chatUserId) { mutableStateOf<StoredConversation?>(null) }
+    var renameConversationDraft by remember(chatUserId) { mutableStateOf("") }
     val dataStore = remember { AssistantDataStore(context) }
     val twinStore = remember { DigitalTwinStore(context) }
     // DNA insights stay local to this installation unless the user exports a backup.
@@ -1056,7 +1056,7 @@ fun NaeemApp(
         conversationSyncClient.delete(token, conversationId)
     }
 
-    LaunchedEffect(chatUserId) {
+    LaunchedEffect(chatUserId, conversationStore) {
         conversationCloudReady = chatUserId.isBlank()
         if (chatUserId.isBlank()) {
             conversationCloudSyncStatus = ""
@@ -1107,7 +1107,7 @@ fun NaeemApp(
         }
     }
 
-    val backupManager = remember {
+    val backupManager = remember(conversationStore) {
         NaeemBackupManager(ledgerStore, SportStore(context), TravelStore(context), dataStore, conversationStore)
     }
     var backupPassphrase by remember { mutableStateOf("") }
@@ -1823,7 +1823,7 @@ fun NaeemApp(
         stopVoiceCapture = endListening
     }
 
-    LaunchedEffect(activeConversationId, conversationReload) {
+    LaunchedEffect(conversationStore, activeConversationId, conversationReload) {
         // Older builds stored the welcome line as a chat bubble, which hid the empty-home orb.
         // Remove only that standalone greeting when the conversation has no user messages.
         if (messages.none { it.fromUser }) {
@@ -2068,7 +2068,7 @@ fun NaeemApp(
         }
     }
 
-    LaunchedEffect(activeConversationId, messages.size, conversationReload) {
+    LaunchedEffect(conversationStore, activeConversationId, messages.size, conversationReload) {
         conversationStore.save(activeConversationId, messages)
         if (conversationCloudReady && chatUserId.isNotBlank() && messages.any { it.fromUser }) {
             runCatching { syncConversationToCloud(activeConversationId) }
@@ -3864,7 +3864,7 @@ fun NaeemApp(
         }
 
         if (showConversationManager) {
-            val visibleThreads = remember(conversationSearch, showArchivedConversations, conversationRefresh) {
+            val visibleThreads = remember(conversationStore, conversationSearch, showArchivedConversations, conversationRefresh) {
                 conversationStore.search(conversationSearch, showArchivedConversations)
             }
             AlertDialog(
