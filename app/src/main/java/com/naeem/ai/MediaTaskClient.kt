@@ -6,6 +6,7 @@ import android.util.Base64
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -106,6 +107,17 @@ class MediaTaskClient {
             } catch (_: Exception) {
                 // Keep any free/NetArz choices already loaded if Gisoo is unavailable.
             }
+            if (type == "audio_stt") {
+                merged["groq:whisper-large-v3-turbo"] = EmaMediaModel(
+                    id = "groq:whisper-large-v3-turbo",
+                    name = "Whisper Large v3 Turbo (رایگان)",
+                    description = "تبدیل گفتار فارسی به متن با سرویس رایگان EMA",
+                    provider = "Groq",
+                    free = true,
+                    capabilities = JSONObject().put("speech_to_text", true),
+                    pricingCredits = JSONObject()
+                )
+            }
             if (merged.isEmpty()) throw IllegalStateException("هیچ مدل قابل‌استفاده‌ای از کاتالوگ‌های زنده دریافت نشد.")
             merged.values.toList()
         }
@@ -115,7 +127,7 @@ class MediaTaskClient {
         val p = model.pricingCredits
         val candidates = when (type) {
             "image" -> listOf(p.optDouble("per_image", 0.0), p.optDouble("per_request", 0.0), p.optDouble("price", 0.0))
-            "video", "music" -> listOf(
+            "video", "music", "audio_stt", "audio_sts" -> listOf(
                 p.optDouble("per_second", 0.0) * seconds,
                 p.optDouble("per_minute", 0.0) * seconds / 60.0,
                 p.optDouble("per_request", 0.0)
@@ -124,6 +136,42 @@ class MediaTaskClient {
         }
         val amount = candidates.firstOrNull { it.isFinite() && it > 0.0 } ?: return null
         return kotlin.math.ceil(amount).toInt().coerceAtLeast(1)
+    }
+
+    suspend fun transcribeAudio(accessToken: String, model: String, audioBytes: ByteArray, fileName: String, mimeType: String): String = withContext(Dispatchers.IO) {
+        require(audioBytes.size in 1024..(24 * 1024 * 1024)) { "حجم فایل صوتی باید بین ۱ کیلوبایت و ۲۴ مگابایت باشد." }
+        val body = MultipartBody.Builder().setType(MultipartBody.FORM)
+            .addFormDataPart("model", model)
+            .addFormDataPart("file", fileName, audioBytes.toRequestBody(mimeType.toMediaType()))
+            .build()
+        val response = http.newCall(request(accessToken, "/v1/audio/transcriptions").post(body).build()).execute()
+        response.use {
+            val json = readJson(it, "تبدیل گفتار به متن")
+            json.optString("text").trim().takeIf { value -> value.isNotBlank() }
+                ?: throw IllegalStateException("متنی از فایل صوتی تشخیص داده نشد.")
+        }
+    }
+
+    suspend fun changeVoice(accessToken: String, model: String, audioBytes: ByteArray, fileName: String, mimeType: String, voice: String = "george"): ByteArray = withContext(Dispatchers.IO) {
+        require(model.startsWith("gisoo:")) { "تغییر صدا در حال حاضر فقط با مدل‌های مجاز گیسو انجام می‌شود." }
+        require(audioBytes.size in 1024..(24 * 1024 * 1024)) { "حجم فایل صوتی باید بین ۱ کیلوبایت و ۲۴ مگابایت باشد." }
+        val body = MultipartBody.Builder().setType(MultipartBody.FORM)
+            .addFormDataPart("model", model)
+            .addFormDataPart("voice", voice)
+            .addFormDataPart("file", fileName, audioBytes.toRequestBody(mimeType.toMediaType()))
+            .build()
+        val response = http.newCall(request(accessToken, "/v1/audio/voice-change").header("Accept", "audio/mpeg, application/octet-stream").post(body).build()).execute()
+        response.use {
+            if (!it.isSuccessful) {
+                val raw = it.body?.string().orEmpty()
+                val json = runCatching { JSONObject(raw) }.getOrElse { JSONObject() }
+                val message = json.optJSONObject("error")?.optString("message")?.takeIf { value -> value.isNotBlank() } ?: raw.take(500)
+                throw IllegalStateException("تغییر صدای فایل ناموفق بود: $message (HTTP ${it.code})")
+            }
+            val bytes = it.body?.bytes() ?: ByteArray(0)
+            require(bytes.isNotEmpty()) { "فایل صوتی تبدیل‌شده خالی است." }
+            bytes
+        }
     }
 
     suspend fun estimateSpeech(accessToken: String, model: String, input: String): Pair<Int, Int> =
@@ -320,7 +368,7 @@ class MediaTaskClient {
     }
 
     private fun normalizeGisooId(model: String): String =
-        if (model.startsWith("gisoo:") || model.startsWith("netarz:") || model.endsWith(":free")) model else "gisoo:$model"
+        if (model.startsWith("gisoo:") || model.startsWith("netarz:") || model.startsWith("groq:") || model.endsWith(":free")) model else "gisoo:$model"
 
     private fun asImageDataUri(value: String): String =
         if (value.startsWith("data:image/")) value else "data:image/jpeg;base64,$value"
