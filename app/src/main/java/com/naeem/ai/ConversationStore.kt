@@ -15,11 +15,33 @@ data class StoredConversation(
     val messages: List<StoredChatMessage>
 )
 
-class ConversationStore(context: Context) {
-    private val prefs = context.getSharedPreferences("naeem_ai_conversations_v2", Context.MODE_PRIVATE)
+class ConversationStore(context: Context, accountId: String? = null) {
+    private val prefs = context.getSharedPreferences(
+        if (accountId.isNullOrBlank()) "naeem_ai_conversations_v2"
+        else "naeem_ai_conversations_v2_user_$accountId",
+        Context.MODE_PRIVATE
+    )
     private val legacyPrefs = context.getSharedPreferences("naeem_ai_conversation", Context.MODE_PRIVATE)
 
-    init { migrateLegacyHistoryOnce() }
+    init {
+        if (!accountId.isNullOrBlank() && !prefs.contains("threads_json")) {
+            val syncPrefs = context.getSharedPreferences("ema_conversation_sync", Context.MODE_PRIVATE)
+            if (!syncPrefs.contains("first_account_owner")) {
+                // Attribute pre-account local chats only to the first signed-in account.
+                // Never copy one account's local conversations into a different account.
+                val localStore = ConversationStore(context, null)
+                val localThreads = localStore.list(includeArchived = true)
+                if (localThreads.isNotEmpty()) {
+                    persist(localThreads)
+                    prefs.edit().putString("active_id", localStore.activeId()).apply()
+                }
+                localStore.prefs.edit().remove("threads_json").remove("active_id").apply()
+                localStore.legacyPrefs.edit().remove("history").apply()
+                syncPrefs.edit().putString("first_account_owner", accountId).apply()
+            }
+        }
+        migrateLegacyHistoryOnce()
+    }
 
     @Synchronized
     fun list(includeArchived: Boolean = false): List<StoredConversation> =
