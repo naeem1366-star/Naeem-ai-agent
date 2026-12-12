@@ -384,11 +384,19 @@ fun NaeemApp(store: SecureConfigStore) {
         val previousMessages = messages.toList()
         val previousId = conversationId
         scope.launch {
-            val session = authSession ?: authClient.restoreSession()
-            if (session != null && previousMessages.any { it.fromUser }) {
-                runCatching {
+            if (previousMessages.any { it.fromUser }) {
+                val session = authSession ?: authClient.restoreSession()
+                if (session == null) {
+                    error = "برای حفظ گفت‌وگوی قبلی، ابتدا وارد حساب EMA شو و دوباره گفت‌وگوی تازه را بزن."
+                    return@launch
+                }
+                val saved = runCatching {
                     conversationSyncClient.save(session.accessToken, session.userId, previousId, previousMessages)
-                }.onFailure { error = "ذخیرهٔ گفت‌وگوی قبلی ناموفق بود: ${it.message}" }
+                }
+                if (saved.isFailure) {
+                    error = "گفت‌وگوی قبلی ذخیره نشد؛ برای جلوگیری از گم‌شدن تاریخچه، چت تازه باز نشد: ${saved.exceptionOrNull()?.message}"
+                    return@launch
+                }
             }
             val nextId = java.util.UUID.randomUUID().toString()
             conversationId = nextId
@@ -419,19 +427,29 @@ fun NaeemApp(store: SecureConfigStore) {
                     dataStore.saveImage(bitmap, finalQuestion)
                     albumImages = dataStore.images()
                     messages.add(ChatMessage("تصویر ساخته شد و در آلبوم ذخیره شد.", false, bitmap.asImageBitmap()))
+                    val imageSession = authSession ?: authClient.restoreSession()
+                    if (imageSession != null) {
+                        authSession = imageSession
+                        conversationSyncClient.save(imageSession.accessToken, imageSession.userId, conversationId, messages.toList())
+                    }
                 } else {
                     val financeReply = recordFinanceCommand(finalQuestion)
                     if (financeReply != null) {
                         messages.add(ChatMessage(financeReply, false))
+                        val financeSession = authSession ?: authClient.restoreSession()
+                        if (financeSession != null) {
+                            authSession = financeSession
+                            conversationSyncClient.save(financeSession.accessToken, financeSession.userId, conversationId, messages.toList())
+                        }
                         if (speakAnswer) playAnswer(financeReply)
                         return@launch
                     }
-                    val savedChatContext = runCatching {
+                    val savedChatContext = if (messages.count { it.fromUser } == 1) runCatching {
                         val session = authSession ?: authClient.restoreSession()
                         if (session == null) "" else conversationSyncClient.buildContext(
                             conversationSyncClient.loadRecent(session.accessToken, excludeId = conversationId, limit = 5)
                         )
-                    }.getOrDefault("")
+                    }.getOrDefault("") else ""
                     val memoryContext = memories.takeIf { it.isNotEmpty() }?.joinToString("\n") { "- $it" }?.let { "\n\nاطلاعاتی که کاربر قبلاً برای یادآوری ذخیره کرده:\n$it" }.orEmpty() + savedChatContext
                     val answer = if (searchMode) {
                         val findings = deepSearchClient.search(finalQuestion, 8)
