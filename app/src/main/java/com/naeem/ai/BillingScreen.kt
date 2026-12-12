@@ -1,5 +1,6 @@
 package com.naeem.ai
 
+import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -88,8 +89,11 @@ fun BillingScreen(accessToken:String,gatewayUrl:String,isEnglish:Boolean,onClose
     val scope= rememberCoroutineScope()
     val context=LocalContext.current
     var hiddenRejectedOrderIds by remember {
-        mutableStateOf(context.getSharedPreferences("ema_wallet_ui", 0).getStringSet("hidden_rejected_orders", emptySet())?.toSet().orEmpty())
+        val prefs = context.getSharedPreferences("ema_wallet_ui", 0)
+        mutableStateOf(prefs.getStringSet("hidden_payment_orders", prefs.getStringSet("hidden_rejected_orders", emptySet()))?.toSet().orEmpty())
     }
+    var selectedOrderId by remember { mutableStateOf("") }
+    var knownPaidOrderIds by remember { mutableStateOf<Set<String>?>(null) }
     var snapshot by remember { mutableStateOf<BillingSnapshot?>(null) }
     var activeAccessToken by remember(accessToken) { mutableStateOf(accessToken) }
     var liveImagePricing by remember { mutableStateOf<JSONObject?>(null) }
@@ -149,6 +153,18 @@ fun BillingScreen(accessToken:String,gatewayUrl:String,isEnglish:Boolean,onClose
         }
     }
     LaunchedEffect(accessToken,gatewayUrl) { refresh() }
+    LaunchedEffect(snapshot?.orders) {
+        val paidNow = snapshot?.orders.orEmpty().filter { it.status == "paid" }.map { it.id }.toSet()
+        val previous = knownPaidOrderIds
+        if (previous == null) {
+            knownPaidOrderIds = paidNow
+        } else {
+            if (paidNow.any { it !in previous }) {
+                Toast.makeText(context, if (isEnglish) "Your EMA account has been topped up successfully." else "حساب شما با موفقیت شارژ شد.", Toast.LENGTH_LONG).show()
+            }
+            knownPaidOrderIds = paidNow
+        }
+    }
     fun createOrder(purpose:String,amount:Long=0,planId:String?=null) {
         val actionKey = if (purpose=="subscription") "subscription:"+planId else "wallet_topup:"+amount
         val requestKey = retryKeys[actionKey] ?: UUID.randomUUID().toString()
@@ -398,30 +414,64 @@ fun BillingScreen(accessToken:String,gatewayUrl:String,isEnglish:Boolean,onClose
                 } else {
                     Text(if(isEnglish) "DEPOSIT HISTORY" else "سوابق واریزی‌ها",color=Color.White,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleMedium)
                     if(data.orders.isEmpty()) Text(if(isEnglish) "No deposits yet." else "هنوز واریزی ثبت نکرده‌ای.",color=Color.LightGray)
-                    data.orders.filterNot { it.status == "rejected" && it.id in hiddenRejectedOrderIds }.forEach { order ->
-                        Card(colors=CardDefaults.cardColors(containerColor=panel),shape=RoundedCornerShape(16.dp)) {
-                            Column(Modifier.fillMaxWidth().padding(14.dp),horizontalAlignment=Alignment.End,verticalArrangement=Arrangement.spacedBy(7.dp)) {
-                                Text(money(order.amountToman),color=Color.White,fontWeight=FontWeight.Bold)
-                                val statusText=when(order.status) { "paid" -> "تأیید و اعتباردهی شد"; "rejected" -> "رسید رد شد"; "receipt_submitted" -> "در انتظار تأیید مدیر"; else -> "در انتظار ارسال رسید" }
-                                Text(if(isEnglish) order.status else statusText,color=when(order.status) {"paid"->Color(0xFF9BE7C4);"rejected"->Color(0xFFFFB2A8);else->Color(0xFFFFD18A)},fontWeight=FontWeight.SemiBold)
-                                if(order.rejectionReason.isNotBlank()) {
-                                    Text(if(isEnglish) "Admin note" else "توضیح مدیر:",color=Color(0xFFFFB2A8),fontWeight=FontWeight.Bold)
-                                    Text(order.rejectionReason,color=Color.White,textAlign=TextAlign.End)
+                    data.orders.filterNot { it.id in hiddenRejectedOrderIds }.forEach { order ->
+                        val statusText = when(order.status) {
+                            "paid" -> if(isEnglish) "Paid" else "پرداخت تأیید شد"
+                            "rejected" -> if(isEnglish) "Rejected" else "رد شده"
+                            "receipt_submitted" -> if(isEnglish) "Under review" else "در انتظار بررسی"
+                            else -> if(isEnglish) "Awaiting receipt" else "در انتظار رسید"
+                        }
+                        val statusColor = when(order.status) {
+                            "paid" -> Color(0xFF9BE7C4)
+                            "rejected" -> Color(0xFFFFB2A8)
+                            else -> Color(0xFFFFD18A)
+                        }
+                        Card(onClick = { selectedOrderId = order.id }, colors=CardDefaults.cardColors(containerColor=panel),shape=RoundedCornerShape(14.dp)) {
+                            Row(Modifier.fillMaxWidth().padding(horizontal=14.dp, vertical=11.dp), verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.SpaceBetween) {
+                                Column(horizontalAlignment=Alignment.End, verticalArrangement=Arrangement.spacedBy(3.dp)) {
+                                    Text(money(order.amountToman),color=Color.White,fontWeight=FontWeight.Bold)
+                                    Text(statusText,color=statusColor,style=MaterialTheme.typography.labelSmall,fontWeight=FontWeight.SemiBold)
                                 }
-                                if(order.status=="receipt_submitted") Text(if(isEnglish) "We will review your receipt within 24 hours." else "رسید شما حداکثر تا ۲۴ ساعت بررسی می‌شود.",color=Color.LightGray,style=MaterialTheme.typography.bodySmall)
-                                if(order.status=="rejected") {
-                                    TextButton(
-                                        onClick = {
-                                            hiddenRejectedOrderIds = (hiddenRejectedOrderIds + order.id).toSet()
-                                            context.getSharedPreferences("ema_wallet_ui", 0).edit()
-                                                .putStringSet("hidden_rejected_orders", hiddenRejectedOrderIds.toMutableSet())
-                                                .apply()
-                                        },
-                                        contentPadding = PaddingValues(horizontal = 4.dp)
-                                    ) { Text(if(isEnglish) "Remove from history" else "پاک کردن از سوابق", color = Color(0xFFFFB2A8)) }
-                                }
+                                Text(if(isEnglish) "Details  ›" else "مشاهده جزئیات  ‹",color=accent,style=MaterialTheme.typography.labelMedium)
                             }
                         }
+                        if (order.status == "rejected" || (order.status == "pending" && !order.receiptSubmitted)) {
+                            TextButton(onClick = {
+                                hiddenRejectedOrderIds = (hiddenRejectedOrderIds + order.id).toSet()
+                                context.getSharedPreferences("ema_wallet_ui", 0).edit()
+                                    .putStringSet("hidden_payment_orders", hiddenRejectedOrderIds.toMutableSet())
+                                    .apply()
+                            }, contentPadding = PaddingValues(horizontal = 4.dp)) {
+                                Text(if(isEnglish) "Delete from list" else "حذف از فهرست", color = Color(0xFFFFB2A8), style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                    }
+                    val selectedOrder = data.orders.firstOrNull { it.id == selectedOrderId }
+                    if (selectedOrder != null) {
+                        val detailStatus = when(selectedOrder.status) {
+                            "paid" -> if(isEnglish) "Payment confirmed and wallet credited" else "پرداخت تأیید و کیف پول شارژ شده است"
+                            "rejected" -> if(isEnglish) "Receipt rejected" else "رسید پرداخت رد شده است"
+                            "receipt_submitted" -> if(isEnglish) "Receipt submitted; awaiting review" else "رسید ارسال شده و منتظر بررسی است"
+                            else -> if(isEnglish) "Awaiting receipt" else "در انتظار ارسال رسید"
+                        }
+                        AlertDialog(
+                            onDismissRequest = { selectedOrderId = "" },
+                            containerColor = panel,
+                            title = { Text(if(isEnglish) "Payment details" else "جزئیات پرداخت", color = Color.White) },
+                            text = {
+                                Column(verticalArrangement = Arrangement.spacedBy(9.dp), horizontalAlignment = Alignment.End) {
+                                    Text(money(selectedOrder.amountToman), color = Color.White, fontWeight = FontWeight.Bold)
+                                    Text(detailStatus, color = accent)
+                                    Text((if(isEnglish) "Order ID: " else "شناسه سفارش: ") + selectedOrder.id, color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                                    if(selectedOrder.rejectionReason.isNotBlank()) {
+                                        Text(if(isEnglish) "Admin note" else "توضیح مدیر", color = Color(0xFFFFB2A8), fontWeight = FontWeight.Bold)
+                                        Text(selectedOrder.rejectionReason, color = Color.White, textAlign = TextAlign.End)
+                                    }
+                                    if(selectedOrder.receiptSubmitted) Text(if(isEnglish) "Your receipt has been received." else "رسید شما دریافت شده است.", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                                }
+                            },
+                            confirmButton = { TextButton(onClick = { selectedOrderId = "" }) { Text(if(isEnglish) "Close" else "بستن", color = accent) } }
+                        )
                     }
                 }
             }
