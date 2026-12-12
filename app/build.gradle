@@ -5,7 +5,7 @@ plugins {
     id 'com.google.devtools.ksp'
 }
 
-// EMA-109 introduces the updated composer, creative studios, wallet history, and account profile flow.
+// EMA-110 adds secure cross-device conversation history and continuity across new chats.
 def chatGatewayUrl = 'https://ifloyzpvgjgmneqgcggu.supabase.co/functions/v1/smooth-service'
 
 // Release signing is enabled only in CI when the protected GitHub Actions secrets are present.
@@ -23,8 +23,8 @@ android {
         applicationId 'com.naeem.ai'
         minSdk 26
         targetSdk 35
-        versionCode 109
-        versionName '109'
+        versionCode 110
+        versionName '110'
         buildConfigField 'String', 'CHAT_GATEWAY_URL', '"' + chatGatewayUrl.replace('\\', '\\\\').replace('"', '\\"') + '"'
     }
 
