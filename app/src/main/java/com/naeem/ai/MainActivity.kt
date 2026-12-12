@@ -1042,7 +1042,7 @@ fun NaeemApp(
     val scope = rememberCoroutineScope()
 
     suspend fun syncConversationToCloud(conversationId: String) {
-        if (chatUserId.isBlank()) return
+        if (chatUserId.isBlank() || !conversationCloudReady) return
         val token = chatAccessTokenProvider()
         if (token.isBlank()) throw IllegalStateException("نشست حساب برای همگام‌سازی گفت‌وگو در دسترس نیست.")
         val thread = conversationStore.list(includeArchived = true).firstOrNull { it.id == conversationId } ?: return
@@ -1050,7 +1050,7 @@ fun NaeemApp(
     }
 
     suspend fun deleteConversationFromCloud(conversationId: String) {
-        if (chatUserId.isBlank()) return
+        if (chatUserId.isBlank() || !conversationCloudReady) return
         val token = chatAccessTokenProvider()
         if (token.isBlank()) throw IllegalStateException("نشست حساب برای حذف گفت‌وگوی ابری در دسترس نیست.")
         conversationSyncClient.delete(token, conversationId)
@@ -1062,6 +1062,7 @@ fun NaeemApp(
             conversationCloudSyncStatus = ""
             return@LaunchedEffect
         }
+        conversationCloudSyncStatus = "در حال دریافت پیشینهٔ گفت‌وگوها…"
         try {
             val token = chatAccessTokenProvider()
             check(token.isNotBlank()) { "نشست حساب برای دریافت تاریخچه در دسترس نیست." }
@@ -2043,7 +2044,7 @@ fun NaeemApp(
         val previousMessages = messages.toList()
         scope.launch {
             conversationStore.save(previousId, previousMessages)
-            if (chatUserId.isNotBlank() && previousMessages.any { it.fromUser }) {
+            if (conversationCloudReady && chatUserId.isNotBlank() && previousMessages.any { it.fromUser }) {
                 runCatching { syncConversationToCloud(previousId) }
                     .onFailure { conversationCloudSyncStatus = "گفت‌وگوی قبلی روی گوشی حفظ شد؛ همگام‌سازی ابری ناموفق بود: ${it.message.orEmpty()}" }
             }
@@ -3932,7 +3933,13 @@ fun NaeemApp(
                                                         }
                                                     }) { Text(appText("بازگردانی", isEnglish), color = Gold) }
                                                 }
-                                                TextButton(onClick = { deleteConversationTarget = thread }) { Text(appText("حذف", isEnglish), color = Color(0xFFFF8B80)) }
+                                                TextButton(onClick = {
+                            if (chatUserId.isNotBlank() && !conversationCloudReady) {
+                                conversationCloudSyncStatus = "تا پایان همگام‌سازی، حذف گفت‌وگو را کمی صبر کن."
+                            } else {
+                                deleteConversationTarget = thread
+                            }
+                        }) { Text(appText("حذف", isEnglish), color = Color(0xFFFF8B80)) }
                                             }
                                         }
                                     }
