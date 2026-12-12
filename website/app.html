@@ -477,7 +477,7 @@ function detectChatTask(value,hasImage=false){
  if(/(?:ویدئو|ویدیو|کلیپ|فیلم|انیمیشن|video|clip|animation)/i.test(q))return {type:"video",label:"ساخت ویدئو"};
  if(/(?:موسیقی|آهنگ|ملودی|موزیک|موسیقی متن|افکت صوتی|soundtrack|music|song|sound effect)/i.test(q))return {type:"music",label:"ساخت موسیقی و صدا"};
  if(/(?:بخون|بخوان|با صدا|صداش کن|تلفظ کن|گویندگی|نریشن|voice.?over|read aloud|speak|text.?to.?speech|tts)/i.test(q))return {type:"tts",label:"تبدیل متن به گفتار"};
- if(hasImage){if(isLikelyImageEditRequest(q))return {type:"image",label:"ویرایش تصویر مرجع",edit:true};return {type:"chat",label:"تحلیل تصویر"};}
+ if(hasImage){if(isLikelyImageEditRequest(q))return {type:"image",label:"ویرایش تصویر مرجع",edit:true};return {type:"chat",label:"تحلیل تصویر",imageInput:true};}
  if(/(?:عکس|تصویر|پوستر|لوگو|طرح گرافیکی|image|photo|picture|poster|logo)/i.test(q))return {type:"image",label:"ساخت تصویر",edit:false};
  return {type:"chat",label:"گفت‌وگو و تحلیل"};
 }
@@ -493,7 +493,7 @@ async function loadChatTaskModels(task){
  const type=task.type;
  if(type==="chat"){
   const d=await emaRequest("/v1/gisoo/models?type=chat");
-  return (d.data||[]).filter(catalogHasPrice).map(x=>({...x,provider:"gisoo",model:x.id}));
+  return (d.data||[]).filter(item=>catalogHasPrice(item)&&(!task.imageInput||(item.capabilities?.vision===true||item.capabilities?.image_input===true||item.capabilities?.input_image===true||item.capabilities?.image===true))).map(x=>({...x,provider:"gisoo",model:x.id}));
  }
  if(type==="image"){
   const d=await emaRequest("/v1/gisoo/models?type=image");
@@ -523,12 +523,12 @@ async function openVisionModelChooser(taskOrMode="analysis"){
  const title=document.createElement("h3");title.textContent="انتخاب مدل برای "+task.label;title.style.margin="0 0 8px";
  const desc=document.createElement("p");desc.textContent="مدل‌های سازگار با همین درخواست نمایش داده می‌شوند. انتخاب و تأیید نهایی با توست.";desc.className="hint";
  const select=document.createElement("select");select.className="field";select.style.width="100%";
- if(task.type==="chat"){const free=document.createElement("option");free.value="auto";free.textContent="گفت‌وگوی رایگان ایما — بدون کسر اعتبار";select.appendChild(free)}
+ if(task.type==="chat"&&!task.imageInput){const free=document.createElement("option");free.value="auto";free.textContent="گفت‌وگوی رایگان ایما — بدون کسر اعتبار";select.appendChild(free)}
  for(const item of models){const opt=document.createElement("option");opt.value=item.id;const price=item.ema_pricing_credits||item.pricing||{};const priceText=Object.keys(price).length?" · تعرفه زنده":" · قیمت نامشخص";opt.textContent=String(item.name||item.display_name||item.id)+priceText;select.appendChild(opt)}
  const note=document.createElement("p");note.className="hint";note.textContent=catalogNote;note.style.margin="10px 0";
  const actions=document.createElement("div");Object.assign(actions.style,{display:"flex",gap:"8px",justifyContent:"flex-end",marginTop:"16px"});
  const cancel=document.createElement("button");cancel.type="button";cancel.className="btn secondary";cancel.textContent="انصراف";
- const proceed=document.createElement("button");proceed.type="button";proceed.className="btn";proceed.textContent="انتخاب و ادامه";proceed.disabled=!models.length&&task.type!=="chat";
+ const proceed=document.createElement("button");proceed.type="button";proceed.className="btn";proceed.textContent="انتخاب و ادامه";proceed.disabled=!models.length&&(task.type!=="chat"||task.imageInput);
  const close=()=>{overlay.remove();visionPickerBusy=false};
  cancel.onclick=close;
  proceed.onclick=()=>{
