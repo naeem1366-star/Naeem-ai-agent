@@ -437,12 +437,24 @@ fun BillingScreen(accessToken:String,gatewayUrl:String,isEnglish:Boolean,onClose
                         }
                         if (order.status == "rejected" || (order.status == "pending" && !order.receiptSubmitted)) {
                             TextButton(onClick = {
-                                hiddenRejectedOrderIds = (hiddenRejectedOrderIds + order.id).toSet()
-                                context.getSharedPreferences("ema_wallet_ui", 0).edit()
-                                    .putStringSet("hidden_payment_orders", hiddenRejectedOrderIds.toMutableSet())
-                                    .apply()
-                            }, contentPadding = PaddingValues(horizontal = 4.dp)) {
-                                Text(if(isEnglish) "Delete from list" else "حذف از فهرست", color = Color(0xFFFFB2A8), style = MaterialTheme.typography.labelSmall)
+                                scope.launch {
+                                    workingOrder = order.id
+                                    try {
+                                        client.deleteOrder(activeAccessToken, order.id)
+                                        hiddenRejectedOrderIds = (hiddenRejectedOrderIds + order.id).toSet()
+                                        context.getSharedPreferences("ema_wallet_ui", 0).edit()
+                                            .putStringSet("hidden_payment_orders", hiddenRejectedOrderIds.toMutableSet())
+                                            .apply()
+                                        if (selectedOrderId == order.id) selectedOrderId = ""
+                                        refresh()
+                                    } catch (e: Exception) {
+                                        error = e.message ?: if(isEnglish) "Could not delete this payment order." else "حذف سفارش پرداخت انجام نشد."
+                                    } finally {
+                                        workingOrder = ""
+                                    }
+                                }
+                            }, enabled = workingOrder.isEmpty(), contentPadding = PaddingValues(horizontal = 4.dp)) {
+                                Text(if(workingOrder == order.id) "…" else if(isEnglish) "Delete" else "حذف", color = Color(0xFFFFB2A8), style = MaterialTheme.typography.labelSmall)
                             }
                         }
                     }
