@@ -3558,7 +3558,7 @@ fun NaeemApp(
             }
         }
         if (showMusic) {
-            Dialog(onDismissRequest = { showMusic = false }, properties = DialogProperties(usePlatformDefaultWidth = false))
+            Dialog(onDismissRequest = { showMusic = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
                 Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = SupraGlass.Night) {
                     ModuleScreenBackdrop("music") { MusicDashboard(onClose = { showMusic = false }, onAskAi = { question -> showMusic = false; prompt = question }, initialTab = if (musicCreationStart) "ساخت موسیقی" else "کشف آهنگ", gatewayUrl = BuildConfig.CHAT_GATEWAY_URL, accessToken = chatAccessToken) }
                 }
