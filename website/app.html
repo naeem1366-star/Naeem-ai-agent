@@ -485,6 +485,19 @@ function isLikelyImageEditRequest(value){
  const q=String(value||"").toLowerCase();
  return /(?:ادیت|ویرایش|تغییر|اصلاح|بازساز|بساز|درستش کن|تبدیلش کن|رنگش|نورش|پس.?زمینه|لباسش|موهاش|حذف کن|اضافه کن|روشن.?تر|تیره.?تر|سافت.?لایت|soft\s*light|edit|retouch|modify|change|transform|restyle|recreate|make it|turn it into|replace|remove|add to|relight)/i.test(q);
 }
+function estimateTaskCredits(item,task){
+ const p=item?.ema_pricing_credits||{};
+ const n=(...keys)=>{for(const key of keys){const v=p[key];const value=typeof v==="number"?v:Number(String(v??"").replace(/[^0-9.eE+-]/g,""));if(Number.isFinite(value)&&value>0)return value;}return 0;};
+ const input=n("input_per_million","text_input_per_million","input_usd_per_million","prompt_per_million");
+ const output=n("output_per_million","completion_per_million","output_usd_per_million","completion_per_million");
+ let value=0;
+ if(task.type==="chat")value=(3000*input+700*output)/1000000;
+ else if(task.type==="image")value=n("per_image","image_per_image","price_per_image","per_request","price_per_request")||((1200*input+8000*output)/1000000);
+ else if(task.type==="video")value=n("per_request","price_per_request")||n("per_second")*4||n("per_minute")*4/60;
+ else if(task.type==="music")value=n("per_request","price_per_request")||n("per_second")*30||n("per_minute")*.5;
+ else if(task.type==="tts")value=n("per_character","price_per_character")*Math.max(1,String(task.prompt||"").length)||n("per_1k_characters","per_1k_chars")*Math.max(1,String(task.prompt||"").length)/1000||n("per_million_characters","per_million_chars")*Math.max(1,String(task.prompt||"").length)/1000000;
+ return value>0?Math.max(1,Math.ceil(value)):0;
+}
 function catalogHasPrice(item){
  const scan=v=>{if(typeof v==="number")return Number.isFinite(v)&&v>0;if(typeof v==="string"){const n=Number(v.replace(/[^0-9.eE+-]/g,""));return Number.isFinite(n)&&n>0}if(Array.isArray(v))return v.some(scan);if(v&&typeof v==="object")return Object.values(v).some(scan);return false};
  return scan(item?.pricing)||scan(item?.ema_pricing_credits);
@@ -524,7 +537,7 @@ async function openVisionModelChooser(taskOrMode="analysis"){
  const desc=document.createElement("p");desc.textContent="مدل‌های سازگار با همین درخواست نمایش داده می‌شوند. انتخاب و تأیید نهایی با توست.";desc.className="hint";
  const select=document.createElement("select");select.className="field";select.style.width="100%";
  if(task.type==="chat"&&!task.imageInput){const free=document.createElement("option");free.value="auto";free.textContent="گفت‌وگوی رایگان ایما — بدون کسر اعتبار";select.appendChild(free)}
- for(const item of models){const opt=document.createElement("option");opt.value=item.id;const price=item.ema_pricing_credits||item.pricing||{};const priceText=Object.keys(price).length?" · تعرفه زنده":" · قیمت نامشخص";opt.textContent=String(item.name||item.display_name||item.id)+priceText;select.appendChild(opt)}
+ for(const item of models){const opt=document.createElement("option");opt.value=item.id;const estimate=estimateTaskCredits(item,task);const priceText=item.free===true?" · رایگان":estimate?" · حدود "+estimate.toLocaleString("fa-IR")+" کردیت":" · تعرفه زنده؛ برآورد در دسترس نیست";opt.textContent=String(item.name||item.display_name||item.id)+priceText;select.appendChild(opt)}
  const note=document.createElement("p");note.className="hint";note.textContent=catalogNote;note.style.margin="10px 0";
  const actions=document.createElement("div");Object.assign(actions.style,{display:"flex",gap:"8px",justifyContent:"flex-end",marginTop:"16px"});
  const cancel=document.createElement("button");cancel.type="button";cancel.className="btn secondary";cancel.textContent="انصراف";
@@ -537,7 +550,7 @@ async function openVisionModelChooser(taskOrMode="analysis"){
   else{
    const item=models.find(x=>x.id===chosen);if(!item)return;
    const paid=item.free!==true&&item.provider!=="Experiential Labs";
-   if(paid&&!window.confirm("مدل «"+String(item.name||item.id)+"» پولی است. هزینه طبق تعرفه زنده و مصرف واقعی محاسبه می‌شود. فقط با تأیید تو اجرا خواهد شد. ادامه می‌دهی؟"))return;
+   if(paid&&!window.confirm("مدل «"+String(item.name||item.id)+"» پولی است."+(estimateTaskCredits(item,task)?" برآورد اولیه حدود "+estimateTaskCredits(item,task).toLocaleString("fa-IR")+" کردیت است.":" قیمت نهایی پیش از رزرو توسط سرور بررسی می‌شود.")+" مبلغ نهایی به مصرف واقعی بستگی دارد. فقط با تأیید تو اجرا می‌شود. ادامه می‌دهی؟"))return;
    pendingVisionSelection={mode:task.type,provider:item.provider||"gisoo",model:item.model||item.id,paid,edit:!!task.edit};
   }
   close();send();
@@ -550,7 +563,7 @@ async function send(){
  const text=input.value.trim();
  if(!text&&!attachedImage)return;
  if(button.disabled)return;
- const requestedTask=detectChatTask(text,!!attachedImage);
+ const requestedTask=detectChatTask(text,!!attachedImage);requestedTask.prompt=text;
  if(!pendingVisionSelection&&(requestedTask.type!=="chat"||attachedImage)){openVisionModelChooser(requestedTask);return;}
  const visionChoice=pendingVisionSelection;pendingVisionSelection=null;
  chatBillingMode="free";
