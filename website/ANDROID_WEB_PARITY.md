@@ -189,3 +189,13 @@ This audit supersedes the older version-83 baseline above for determining what i
 - Social profile/discovery routes exist, but real multi-account consent-based end-to-end testing remains pending.
 - Finance/health/profile/account data and workspace persistence must be tested with a signed-in user and across a second browser/device before declaring full sync parity. Browser-local fallback is not the same as confirmed cloud sync.
 - The previous Android-to-web matrix remains useful as a feature wish-list, but its version-83 labels and counts are historical. Mark a tool complete only after matching the current Android release's behavior and passing the acceptance gates above.
+
+
+### Media tools connected to the secure gateway — 2026-12-12
+
+- Web Professional Video and Free Video now load the live video model catalogue, submit generation jobs through `/v1/media/videos`, poll job status, and retrieve the finished MP4 through the authenticated gateway. The Free Video workspace filters to callable free Experiential models only; the Professional Video workspace exposes available free and explicitly selected paid models.
+- AI Music now loads the live NetArz music catalogue and submits real generation requests through `/v1/media/music`. The workspace plays or links to provider audio URLs when the provider returns them.
+- Voice Changer now loads the Gisoo audio voice-conversion catalogue and sends the selected audio file through the authenticated `/v1/audio/voice-change` endpoint.
+- Fixed gateway routing that previously rejected NetArz music/video and free Experiential video before their provider handlers could run. Corrected per-second/per-minute/request cost estimation and normalized successful video job states before download settlement.
+- Paid requests continue through the existing wallet reservation and settlement paths; free video is only shown when the provider returns a callable free model. These integrations still require live account/provider end-to-end testing with available model catalogues and wallet conditions.
+- Supabase `smooth-service` deployed successfully as version 132. GitHub Pages deployment succeeded on workflow run 48948059788.
