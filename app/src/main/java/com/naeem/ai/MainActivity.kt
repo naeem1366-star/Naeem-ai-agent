@@ -4045,6 +4045,33 @@ fun NaeemApp(
                             ) { Text(appText("بازیابی", isEnglish), color = Gold) }
                         }
                         if (backupStatus.isNotBlank()) Text(backupStatus, color = if (backupStatus.contains("موفق")) Color(0xFFD4D9E0) else Color(0xFFFFB2A8), style = MaterialTheme.typography.bodySmall)
+
+                        Divider(color = SupraGlass.Edge, modifier = Modifier.padding(vertical = 8.dp))
+                        Text(
+                            if (isEnglish) "ABOUT EMA" else "دربارهٔ ایما",
+                            color = Gold,
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        Text(
+                            if (isEnglish) "Installed app version: ${BuildConfig.VERSION_NAME}  •  Build: ${BuildConfig.VERSION_CODE}"
+                            else "نسخهٔ نصب‌شده روی این گوشی: ${BuildConfig.VERSION_NAME}  •  کد ساخت: ${BuildConfig.VERSION_CODE}",
+                            color = Color(0xFFD8C39A),
+                            fontWeight = FontWeight.SemiBold,
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        Text(
+                            if (isEnglish) "Package: ${BuildConfig.APPLICATION_ID}"
+                            else "شناسهٔ برنامه: ${BuildConfig.APPLICATION_ID}",
+                            color = Muted,
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                        Text(
+                            if (isEnglish) "EMA is a Persian-first personal AI workspace designed to bring everyday information and tools into one connected environment. You can chat with the assistant, use voice input and spoken responses, explore research, create and organize images, and work with dedicated spaces for memory, personal knowledge, finance, health and nutrition, fitness, planning, journaling, travel, entertainment, music, and other creative tools. Depending on the services enabled for your account, EMA can also connect to media generation, product analysis, social discovery, and other specialist workflows. Your settings and some personal records are stored on this device; account-based features and cloud services require an internet connection and a valid EMA session. Features that use the microphone, camera, files, location, notifications, or paid services require the relevant Android permission, provider availability, and—in paid cases—your confirmation. Availability may vary by device, region, account, and connected provider."
+                            else "ایما یک فضای هوشمند شخصی با تمرکز بر زبان فارسی است که برای کنار هم قرار دادن دستیار هوش مصنوعی، اطلاعات روزمره و ابزارهای کاربردی طراحی شده است. در ایما می‌توانی گفت‌وگوی متنی داشته باشی، از ورودی صوتی و پاسخ گفتاری استفاده کنی، پژوهش و جست‌وجو انجام بدهی، تصویر بسازی و آثار را در آلبوم نگه‌داری کنی و از فضاهای تخصصی حافظه و شناخت شخصی، امور مالی، سلامت و تغذیه، ورزش، برنامه‌ریزی، دفتر روزانه، سفر، سرگرمی، موسیقی و ابزارهای خلاقانه استفاده کنی. با توجه به سرویس‌های فعال حساب، برخی امکانات تخصصی مانند تولید رسانه، تحلیل محصول و شبکه‌سازی اجتماعی نیز در دسترس قرار می‌گیرند. تنظیمات و بخشی از اطلاعات شخصی روی همین گوشی نگه‌داری می‌شوند؛ امکانات وابسته به حساب و سرویس‌های ابری به اینترنت و نشست معتبر ایما نیاز دارند. قابلیت‌هایی که از میکروفون، دوربین، فایل‌ها، مکان، اعلان‌ها یا سرویس‌های پولی استفاده می‌کنند، به مجوز مربوط در اندروید، فعال بودن ارائه‌دهنده و در موارد پولی به تأیید خودت نیاز دارند. دسترسی به امکانات ممکن است با توجه به گوشی، منطقه، حساب کاربری و سرویس متصل متفاوت باشد.",
+                            color = Muted,
+                            style = MaterialTheme.typography.bodySmall
+                        )
                     }
                 },
                 confirmButton = {
