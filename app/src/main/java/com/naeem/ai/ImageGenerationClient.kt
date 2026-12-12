@@ -114,6 +114,57 @@ class ImageGenerationClient {
         }
     }
 
+    suspend fun generateViaEma(
+        accessToken: String,
+        model: String,
+        prompt: String,
+        referenceImageBase64: String? = null
+    ): Bitmap = withContext(Dispatchers.IO) {
+        require(accessToken.isNotBlank()) { "برای ساخت یا ویرایش تصویر ابتدا وارد حساب EMA شو." }
+        require(model.startsWith("gisoo:")) { "مدل انتخاب‌شده برای ساخت تصویر معتبر نیست." }
+        require(prompt.isNotBlank()) { "توضیح تغییر تصویر را بنویس." }
+        val payload = JSONObject()
+            .put("model", model)
+            .put("prompt", prompt.trim())
+            .put("n", 1)
+            .put("output_format", "png")
+        if (!referenceImageBase64.isNullOrBlank()) {
+            payload.put("image", "data:image/jpeg;base64," + referenceImageBase64)
+        }
+        val request = Request.Builder()
+            .url(EmaSupabaseConfig.URL + "/functions/v1/smooth-service/v1/images/generations")
+            .header("apikey", EmaSupabaseConfig.PUBLISHABLE_KEY)
+            .header("Authorization", "Bearer " + accessToken)
+            .header("Accept", "application/json")
+            .post(payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
+            .build()
+        http.newCall(request).execute().use { response ->
+            val raw = response.body?.string().orEmpty()
+            val json = runCatching { JSONObject(raw) }.getOrElse { JSONObject() }
+            if (!response.isSuccessful) {
+                val detail = json.optJSONObject("error")?.optString("message")
+                    ?.takeIf { it.isNotBlank() } ?: json.optString("message").ifBlank { raw.take(500) }
+                throw IllegalStateException("خطای ساخت/ویرایش تصویر (HTTP " + response.code + "): " + detail)
+            }
+            val item = findImageObject(json)
+                ?: throw IllegalStateException("پاسخ سرویس تصویر، فایل یا لینک قابل استفاده ندارد.")
+            val encoded = firstString(item, "b64_json", "image_base64", "base64", "image")
+                ?.substringAfter("base64,", firstString(item, "b64_json", "image_base64", "base64", "image") ?: "")
+                ?.takeIf { it.isNotBlank() }
+            val url = firstString(item, "url", "image_url", "imageUrl")
+                ?.replace("\\/", "/")?.trim()
+                ?.takeIf { it.startsWith("https://", true) || it.startsWith("http://", true) }
+            val bytes = when {
+                !encoded.isNullOrBlank() -> decodeBase64(encoded)
+                    ?: throw IllegalStateException("داده تصویر برگشتی قابل رمزگشایی نیست.")
+                !url.isNullOrBlank() -> downloadImage(url)
+                else -> throw IllegalStateException("سرویس تصویر داده قابل نمایش برنگرداند.")
+            }
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                ?: throw IllegalStateException("فایل تصویر برگشتی قابل نمایش نیست.")
+        }
+    }
+
     private fun findImageObject(root: JSONObject): JSONObject? {
         val arrays = listOf("data", "images", "output", "results")
         for (key in arrays) {
