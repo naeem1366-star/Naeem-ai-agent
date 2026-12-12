@@ -138,6 +138,7 @@ fun NaeemApp(store: SecureConfigStore) {
     var modelPickerOptions by remember { mutableStateOf<List<EmaModelOption>>(emptyList()) }
     var modelPickerConfirmed by remember { mutableStateOf(false) }
     var selectedTaskModel by remember { mutableStateOf<EmaModelOption?>(null) }
+    var paidModelPending by remember { mutableStateOf<EmaModelOption?>(null) }
     var selectedTaskType by remember { mutableStateOf("chat") }
     var authSession by remember { mutableStateOf<SupabaseSession?>(null) }
     var authDisplayName by remember { mutableStateOf("") }
@@ -1067,10 +1068,14 @@ fun NaeemApp(store: SecureConfigStore) {
                                 items(modelPickerOptions) { option ->
                                     Card(
                                         modifier = Modifier.fillMaxWidth().clickable(enabled = !modelPickerLoading) {
-                                            selectedTaskModel = option
-                                            modelPickerConfirmed = true
-                                            modelPickerOpen = false
-                                            sendMessage(false)
+                                            if (option.free) {
+                                                selectedTaskModel = option
+                                                modelPickerConfirmed = true
+                                                modelPickerOpen = false
+                                                sendMessage(false)
+                                            } else {
+                                                paidModelPending = option
+                                            }
                                         },
                                         colors = CardDefaults.cardColors(containerColor = Color(0xFF292C33))
                                     ) {
@@ -1078,7 +1083,7 @@ fun NaeemApp(store: SecureConfigStore) {
                                             Column(Modifier.weight(1f)) {
                                                 Text(option.name, color = Color.White, fontWeight = FontWeight.SemiBold)
                                                 Text(
-                                                    if (option.free) "رایگان · بدون کسر کردیت" else "مدل پولی · هزینه فقط پس از تأیید سرور",
+                                                    if (option.free) "رایگان · بدون کسر کردیت" else "مدل پولی · برای ادامه لمس کن و هزینه را تأیید کن",
                                                     color = if (option.free) Color(0xFF9BE5C4) else Muted,
                                                     style = MaterialTheme.typography.labelSmall
                                                 )
@@ -1094,6 +1099,33 @@ fun NaeemApp(store: SecureConfigStore) {
                 },
                 confirmButton = {
                     TextButton(onClick = { modelPickerOpen = false }) { Text("بستن", color = Gold) }
+                }
+            )
+        }
+
+
+        if (paidModelPending != null) {
+            AlertDialog(
+                onDismissRequest = { paidModelPending = null },
+                containerColor = Panel,
+                title = { Text("تأیید مدل پولی", color = Gold) },
+                text = {
+                    Text(
+                        "مدل «" + paidModelPending!!.name + "» رایگان نیست. هزینه بر اساس تعرفه فعال و مصرف واقعی از کیف پول EMA محاسبه می‌شود. هیچ درخواستی تا تأیید تو ارسال نخواهد شد. ادامه می‌دهی؟",
+                        color = Color.White
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        selectedTaskModel = paidModelPending
+                        paidModelPending = null
+                        modelPickerConfirmed = true
+                        modelPickerOpen = false
+                        sendMessage(false)
+                    }) { Text("تأیید و ادامه", color = Gold) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { paidModelPending = null }) { Text("انصراف", color = Muted) }
                 }
             )
         }
