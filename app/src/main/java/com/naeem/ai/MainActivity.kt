@@ -824,6 +824,11 @@ fun NaeemApp(store: SecureConfigStore) {
                                         onClick = { showAttachMenu = false; imagePicker.launch("image/*") }
                                     )
                                     DropdownMenuItem(
+                                        text = { Text("انتخاب فایل صوتی؛ تبدیل به متن یا تغییر صدا") },
+                                        leadingIcon = { Icon(Icons.Default.AudioFile, null) },
+                                        onClick = { showAttachMenu = false; audioFilePicker.launch(arrayOf("audio/*")) }
+                                    )
+                                    DropdownMenuItem(
                                         text = { Text("گرفتن عکس با دوربین") },
                                         leadingIcon = { Icon(Icons.Default.CameraAlt, null) },
                                         onClick = { showAttachMenu = false; cameraLauncher.launch(null) }
@@ -1250,6 +1255,32 @@ fun NaeemApp(store: SecureConfigStore) {
                     }
                 },
                 confirmButton = { TextButton(onClick = { showGisooModelPicker = false }) { Text("بستن", color = Gold) } }
+            )
+        }
+
+        if (showAudioActionPicker) {
+            AlertDialog(
+                onDismissRequest = { showAudioActionPicker = false },
+                containerColor = Panel,
+                title = { Text("فایل صوتی آماده است", color = Gold) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(selectedAudioName, color = Color.White, fontWeight = FontWeight.SemiBold)
+                        Text("مدت تقریبی: ${selectedAudioSeconds} ثانیه", color = Muted)
+                        Text("حالا مشخص کن EMA چه کاری روی این فایل انجام بدهد.", color = Muted)
+                    }
+                },
+                confirmButton = {
+                    Column(horizontalAlignment = Alignment.End) {
+                        TextButton(onClick = { showAudioActionPicker = false; loadMediaModelsForTask("audio_stt") }) {
+                            Text("تبدیل گفتار به متن", color = Gold)
+                        }
+                        TextButton(onClick = { showAudioActionPicker = false; loadMediaModelsForTask("audio_sts") }) {
+                            Text("تغییر صدا با هوش مصنوعی", color = Gold)
+                        }
+                    }
+                },
+                dismissButton = { TextButton(onClick = { showAudioActionPicker = false }) { Text("انصراف", color = Muted) } }
             )
         }
 
