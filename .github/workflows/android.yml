@@ -74,15 +74,20 @@ jobs:
           test -s "$APK"
           SIZE=$(stat -c%s "$APK")
           test "$SIZE" -ge 20000000 || { echo "APK unexpectedly small ($SIZE bytes); refusing release."; exit 1; }
-          BADGING=$(aapt dump badging "$APK")
+          SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          BUILD_TOOLS=$(find "$SDK_ROOT/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n1)
+          AAPT="$BUILD_TOOLS/aapt"
+          APKSIGNER="$BUILD_TOOLS/apksigner"
+          test -x "$AAPT" && test -x "$APKSIGNER"
+          BADGING=$("$AAPT" dump badging "$APK")
           echo "$BADGING" | grep -q "package: name='com.naeem.ai' versionCode='6' versionName='1.5'"
-          NEW_CERT=$(apksigner verify --print-certs "$APK" | sed -n 's/.*Signer #1 certificate SHA-256 digest: //p' | head -n1)
+          NEW_CERT=$("$APKSIGNER" verify --print-certs "$APK" | sed -n 's/.*Signer #1 certificate SHA-256 digest: //p' | head -n1)
           test -n "$NEW_CERT"
           mkdir -p "$RUNNER_TEMP/ema-v111"
           gh release download ema-android-111-signed --dir "$RUNNER_TEMP/ema-v111" --pattern '*.apk'
           OLD_APK=$(find "$RUNNER_TEMP/ema-v111" -maxdepth 1 -name '*.apk' | head -n1)
           test -n "$OLD_APK"
-          OLD_CERT=$(apksigner verify --print-certs "$OLD_APK" | sed -n 's/.*Signer #1 certificate SHA-256 digest: //p' | head -n1)
+          OLD_CERT=$("$APKSIGNER" verify --print-certs "$OLD_APK" | sed -n 's/.*Signer #1 certificate SHA-256 digest: //p' | head -n1)
           test -n "$OLD_CERT"
           test "$NEW_CERT" = "$OLD_CERT" || { echo "Signing certificate differs from EMA v111; refusing update."; exit 1; }
           sha256sum "$APK" | tee EMA-Android.sha256
