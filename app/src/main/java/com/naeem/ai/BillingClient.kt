@@ -35,6 +35,7 @@ class BillingClient(private val gatewayUrl:String) {
         when(method) {
             "POST" -> builder.post(requestBody ?: "{}".toRequestBody("application/json".toMediaType()))
             "PATCH" -> builder.patch(requestBody ?: "{}".toRequestBody("application/json".toMediaType()))
+            "DELETE" -> builder.delete()
             else -> builder.get()
         }
         http.newCall(builder.build()).execute().use { response ->
@@ -95,6 +96,10 @@ class BillingClient(private val gatewayUrl:String) {
             )
         } }
         return BillingSnapshot(catalog,orders,ledger)
+    }
+
+    suspend fun deleteOrder(token:String,orderId:String) {
+        call("/v1/billing/orders/"+orderId,token,"DELETE")
     }
 
     suspend fun createOrder(token:String,purpose:String,amountToman:Long=0,planId:String?=null,idempotencyKey:String=UUID.randomUUID().toString()):String {
