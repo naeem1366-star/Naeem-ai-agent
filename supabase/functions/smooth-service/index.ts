@@ -2400,17 +2400,28 @@ Deno.serve(async (request: Request) => {
         }
         const flags = chat.capabilities || {};
         const has = (type: string) => matches.some((entry) => entry.type === type);
+        const explicit = (...keys: string[]) => keys.some((key) => flags[key] === true);
+        // "availableForExecution" is strict: the exact model ID must exist in the
+        // corresponding live modality catalog because EMA's media executors validate it there.
         const capabilities = {
           chat: true,
-          imageInput: flags.vision === true || flags.image_input === true || flags.input_image === true || flags.image === true,
-          imageGeneration: has("image"),
-          videoGeneration: has("video"),
-          musicGeneration: has("music"),
-          textToSpeech: has("audio_tts"),
-          speechToText: has("audio_stt"),
-          speechToSpeech: has("audio_sts"),
-          tools: flags.tools === true || flags.function_calling === true,
-          reasoning: flags.reasoning === true,
+          imageInput: explicit("vision", "image_input", "input_image", "image"),
+          imageGeneration: has("image") || explicit("image_generation", "image_generation_enabled"),
+          videoGeneration: has("video") || explicit("video_generation", "video_generation_enabled"),
+          musicGeneration: has("music") || explicit("music_generation", "audio_generation"),
+          textToSpeech: has("audio_tts") || explicit("text_to_speech", "tts"),
+          speechToText: has("audio_stt") || explicit("speech_to_text", "stt"),
+          speechToSpeech: has("audio_sts") || explicit("speech_to_speech", "sts"),
+          tools: explicit("tools", "function_calling", "tool_use"),
+          reasoning: explicit("reasoning", "reasoning_effort"),
+          executable: {
+            image: has("image"),
+            video: has("video"),
+            music: has("music"),
+            audioTts: has("audio_tts"),
+            audioStt: has("audio_stt"),
+            audioSts: has("audio_sts"),
+          },
         };
         return reply({
           provider: "Gisoo", model: requestedModel,
