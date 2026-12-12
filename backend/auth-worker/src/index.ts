@@ -400,6 +400,24 @@ async function billingOrders(request: Request, env: Env): Promise<Response> {
   return json({ orders: rows.results || [] });
 }
 
+async function deletePaymentOrder(request: Request, env: Env, orderId: string): Promise<Response> {
+  const user = await authenticatedUser(request, env);
+  if (!user || user.status !== "active") return json({ error: "UNAUTHORIZED" }, 401);
+  const order = await env.DB.prepare(
+    "SELECT id, status, receipt_submitted_at FROM payment_orders WHERE id = ? AND user_id = ?"
+  ).bind(orderId, user.id).first<any>();
+  if (!order) return json({ error: "ORDER_NOT_FOUND" }, 404);
+  const canDelete = order.status === "rejected" ||
+    (order.status === "pending" && !Number(order.receipt_submitted_at || 0));
+  if (!canDelete) return json({ error: "ORDER_CANNOT_BE_DELETED" }, 409);
+  const results = await env.DB.batch([
+    env.DB.prepare("DELETE FROM manual_payment_reviews WHERE payment_order_id = ? AND user_id = ?").bind(orderId, user.id),
+    env.DB.prepare("DELETE FROM payment_orders WHERE id = ? AND user_id = ? AND (status = 'rejected' OR (status = 'pending' AND receipt_submitted_at IS NULL))").bind(orderId, user.id)
+  ]);
+  if ((results[1]?.meta?.changes || 0) !== 1) return json({ error: "ORDER_CANNOT_BE_DELETED" }, 409);
+  return json({ success: true, deleted: true, orderId });
+}
+
 async function createPaymentOrder(request: Request, env: Env): Promise<Response> {
   const user = await authenticatedUser(request, env);
   if (!user || user.status !== "active") return json({ error: "UNAUTHORIZED" }, 401);
@@ -942,6 +960,8 @@ export default {
       }
       if (request.method === "GET" && url.pathname === "/v1/billing/catalog") return withHeaders(await billingCatalog(request, env), headers);
       if (request.method === "GET" && url.pathname === "/v1/billing/orders") return withHeaders(await billingOrders(request, env), headers);
+      const deleteOrderMatch = url.pathname.match(/^\/v1\/billing\/orders\/([^/]+)$/);
+      if (request.method === "DELETE" && deleteOrderMatch) return withHeaders(await deletePaymentOrder(request, env, deleteOrderMatch[1]), headers);
       if (request.method === "POST" && url.pathname === "/v1/billing/orders") return withHeaders(await createPaymentOrder(request, env), headers);
       const receiptMatch = url.pathname.match(/^\/v1\/billing\/orders\/([^/]+)\/receipt$/);
       if (request.method === "POST" && receiptMatch) return withHeaders(await submitPaymentReceipt(request, env, receiptMatch[1]), headers);
