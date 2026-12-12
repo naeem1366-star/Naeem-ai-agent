@@ -56,31 +56,53 @@ class MediaTaskClient {
             require(type in setOf("image", "video", "music", "audio_tts", "audio_stt", "audio_sts")) {
                 "نوع ابزار رسانه‌ای معتبر نیست."
             }
-            val request = request(accessToken, "/v1/gisoo/models?type=$type").get().build()
-            http.newCall(request).execute().use { response ->
-                val json = readJson(response, "دریافت فهرست مدل‌های $type")
-                val data = json.optJSONArray("data") ?: JSONArray()
-                buildList {
+            val merged = linkedMapOf<String, EmaMediaModel>()
+            if (type != "image") {
+                val publicResponse = http.newCall(request(accessToken, "/v1/media/models?type=$type").get().build()).execute()
+                publicResponse.use { response ->
+                    val json = readJson(response, "دریافت فهرست مدل‌های $type")
+                    val data = json.optJSONArray("data") ?: JSONArray()
                     for (i in 0 until data.length()) {
                         val item = data.optJSONObject(i) ?: continue
                         val id = item.optString("id").trim()
                         if (id.isBlank()) continue
-                        val caps = item.optJSONObject("capabilities") ?: JSONObject()
-                        add(EmaMediaModel(
-                            id = if (id.startsWith("gisoo:")) id else "gisoo:$id",
+                        merged[id] = EmaMediaModel(
+                            id = id,
                             name = item.optString("name").ifBlank { item.optString("display_name").ifBlank { id } },
                             description = item.optString("description"),
-                            provider = "Gisoo",
-                            free = false,
-                            capabilities = caps,
-                            pricingCredits = item.optJSONObject("ema_pricing_credits") ?: item.optJSONObject("pricing") ?: JSONObject()
-                        ))
+                            provider = item.optString("provider").ifBlank { "NetArz" },
+                            free = item.optBoolean("free") || id.endsWith(":free"),
+                            capabilities = item.optJSONObject("capabilities") ?: JSONObject(),
+                            pricingCredits = item.optJSONObject("ema_pricing_credits") ?: JSONObject()
+                        )
                     }
                 }
             }
+            val gisooResponse = http.newCall(request(accessToken, "/v1/gisoo/models?type=$type").get().build()).execute()
+            gisooResponse.use { response ->
+                val json = readJson(response, "دریافت فهرست زنده مدل‌های گیسو")
+                val data = json.optJSONArray("data") ?: JSONArray()
+                for (i in 0 until data.length()) {
+                    val item = data.optJSONObject(i) ?: continue
+                    val rawId = item.optString("id").trim()
+                    if (rawId.isBlank()) continue
+                    val id = if (rawId.startsWith("gisoo:")) rawId else "gisoo:$rawId"
+                    merged[id] = EmaMediaModel(
+                        id = id,
+                        name = item.optString("name").ifBlank { item.optString("display_name").ifBlank { rawId } },
+                        description = item.optString("description"),
+                        provider = "Gisoo",
+                        free = false,
+                        capabilities = item.optJSONObject("capabilities") ?: JSONObject(),
+                        pricingCredits = item.optJSONObject("ema_pricing_credits") ?: JSONObject()
+                    )
+                }
+            }
+            merged.values.toList()
         }
 
     fun estimateCredits(type: String, model: EmaMediaModel, seconds: Int = 5): Int? {
+        if (model.free) return 0
         val p = model.pricingCredits
         val candidates = when (type) {
             "image" -> listOf(p.optDouble("per_image", 0.0), p.optDouble("per_request", 0.0), p.optDouble("price", 0.0))
@@ -242,7 +264,7 @@ class MediaTaskClient {
     }
 
     private fun normalizeGisooId(model: String): String =
-        if (model.startsWith("gisoo:")) model else "gisoo:$model"
+        if (model.startsWith("gisoo:") || model.startsWith("netarz:") || model.endsWith(":free")) model else "gisoo:$model"
 
     private fun asImageDataUri(value: String): String =
         if (value.startsWith("data:image/")) value else "data:image/jpeg;base64,$value"
