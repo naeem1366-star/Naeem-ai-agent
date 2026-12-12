@@ -2373,6 +2373,69 @@ Deno.serve(async (request: Request) => {
       }
     }
 
+    // Resolve every verified modality for one exact Gisoo model ID.
+    // A provider family name is never enough: only exact IDs and explicit capability flags count.
+    if (request.method === "GET" && route === "/v1/gisoo/model-capabilities") {
+      const requestedModel = String(url.searchParams.get("model") || "").trim();
+      if (!requestedModel || !/^[a-zA-Z0-9._:/-]{1,180}$/.test(requestedModel)) {
+        return reply({ error: { code: "GISOO_MODEL_REQUIRED", message: "شناسه دقیق مدل معتبر نیست." } }, 400);
+      }
+      const types = ["chat", "image", "video", "music", "audio_tts", "audio_stt", "audio_sts"];
+      try {
+        const catalogs = await Promise.all(types.map(async (type) => {
+          try {
+            const catalog = await fetchGisooCatalog(type);
+            return { type, item: (catalog.data || []).find((entry: any) => entry.id === requestedModel) || null };
+          } catch (error) {
+            console.warn("EMA model capability category unavailable", {
+              type, reason: error instanceof Error ? error.message.slice(0, 120) : "unknown",
+            });
+            return { type, item: null };
+          }
+        }));
+        const matches = catalogs.filter((entry) => entry.item);
+        const chat = matches.find((entry) => entry.type === "chat")?.item || null;
+        if (!chat) {
+          return reply({ error: { code: "GISOO_CHAT_MODEL_NOT_FOUND", message: "این شناسه در فهرست زنده مدل‌های چت گیسو پیدا نشد." } }, 404);
+        }
+        const flags = chat.capabilities || {};
+        const has = (type: string) => matches.some((entry) => entry.type === type);
+        const explicit = (...keys: string[]) => keys.some((key) => flags[key] === true);
+        // "availableForExecution" is strict: the exact model ID must exist in the
+        // corresponding live modality catalog because EMA's media executors validate it there.
+        const capabilities = {
+          chat: true,
+          imageInput: explicit("vision", "image_input", "input_image", "image"),
+          imageGeneration: has("image") || explicit("image_generation", "image_generation_enabled"),
+          videoGeneration: has("video") || explicit("video_generation", "video_generation_enabled"),
+          musicGeneration: has("music") || explicit("music_generation", "audio_generation"),
+          textToSpeech: has("audio_tts") || explicit("text_to_speech", "tts"),
+          speechToText: has("audio_stt") || explicit("speech_to_text", "stt"),
+          speechToSpeech: has("audio_sts") || explicit("speech_to_speech", "sts"),
+          tools: explicit("tools", "function_calling", "tool_use"),
+          reasoning: explicit("reasoning", "reasoning_effort"),
+          executable: {
+            image: has("image"),
+            video: has("video"),
+            music: has("music"),
+            audioTts: has("audio_tts"),
+            audioStt: has("audio_stt"),
+            audioSts: has("audio_sts"),
+          },
+        };
+        return reply({
+          provider: "Gisoo", model: requestedModel,
+          name: String(chat.name || chat.display_name || requestedModel),
+          capabilities,
+          verifiedCatalogTypes: matches.map((entry) => entry.type),
+          refreshedAt: new Date().toISOString(),
+        });
+      } catch (error) {
+        console.error("EMA exact model capability lookup failed", error instanceof Error ? error.message : "unknown");
+        return reply({ error: { code: "GISOO_MODEL_CAPABILITIES_FAILED", message: "بررسی قابلیت‌های دقیق این مدل از کاتالوگ زنده ناموفق بود." } }, 502);
+      }
+    }
+
     if (request.method === "GET" && route === "/v1/media/models") {
       const type = url.searchParams.get("type");
       const supportedTypes = ["chat", "image", "video", "music", "embedding", "audio_stt", "audio_tts", "moderation"];

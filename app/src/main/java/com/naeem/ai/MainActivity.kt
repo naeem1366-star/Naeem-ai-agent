@@ -121,6 +121,8 @@ fun NaeemApp(store: SecureConfigStore) {
     var showSettings by remember { mutableStateOf(false) }
     var baseUrl by remember { mutableStateOf(store.baseUrl()) }
     var model by remember { mutableStateOf(store.model()) }
+    var modelCapabilitiesText by remember { mutableStateOf("") }
+    var capabilityChecking by remember { mutableStateOf(false) }
     var apiKey by remember { mutableStateOf(store.apiKey()) }
     var imageModel by remember { mutableStateOf(store.imageModel()) }
     var selectedImageBase64 by remember { mutableStateOf<String?>(null) }
@@ -174,6 +176,7 @@ fun NaeemApp(store: SecureConfigStore) {
     val client = remember { ChatClient() }
     val authClient = remember { SupabaseAuthClient(context) }
     val imageClient = remember { ImageGenerationClient() }
+    val modelCapabilityClient = remember { ModelCapabilityClient() }
     LaunchedEffect(Unit) {
         val restored = authClient.restoreSession()
         authSession = restored
@@ -1144,7 +1147,32 @@ fun NaeemApp(store: SecureConfigStore) {
                         Text("نشانی سرویس (Base URL)")
                         OutlinedTextField(baseUrl, { baseUrl = it }, singleLine = true)
                         Text("نام مدل گفتگو")
-                        OutlinedTextField(model, { model = it }, singleLine = true)
+                        OutlinedTextField(model, { model = it; modelCapabilitiesText = "" }, singleLine = true)
+                        Button(
+                            onClick = {
+                                scope.launch {
+                                    capabilityChecking = true
+                                    modelCapabilitiesText = ""
+                                    try {
+                                        val session = authSession ?: authClient.restoreSession()
+                                        if (session == null) throw IllegalStateException("برای بررسی کاتالوگ زنده، ابتدا وارد حساب EMA شو.")
+                                        authSession = session
+                                        val verified = modelCapabilityClient.inspect(session.accessToken, model)
+                                        modelCapabilitiesText = "قابلیت‌های تأییدشده برای ${verified.name}: ${verified.summary()}\nدسته‌های تأییدشده در کاتالوگ: ${verified.verifiedTypes.joinToString("، ")}"
+                                    } catch (e: Exception) {
+                                        modelCapabilitiesText = e.message ?: "بررسی قابلیت‌ها ناموفق بود."
+                                    } finally { capabilityChecking = false }
+                                }
+                            },
+                            enabled = !capabilityChecking && model.isNotBlank(),
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF315A4A))
+                        ) {
+                            Text(if (capabilityChecking) "در حال بررسی کاتالوگ زنده…" else "بررسی قابلیت‌های واقعی این مدل")
+                        }
+                        if (modelCapabilitiesText.isNotBlank()) {
+                            Text(modelCapabilitiesText, color = Color(0xFF9BE5C4), style = MaterialTheme.typography.bodySmall)
+                        }
                         Text("مدل ساخت تصویر در GapGPT")
                         OutlinedTextField(imageModel, { imageModel = it }, singleLine = true)
                         Text("کلید API")
