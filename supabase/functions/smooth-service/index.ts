@@ -5,7 +5,7 @@ import GisooWebSocket from "npm:ws@8.18.0";
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
-  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+  "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
   "Content-Type": "application/json; charset=utf-8",
 };
 const reply = (data: unknown, status = 200) =>
@@ -3417,6 +3417,27 @@ Deno.serve(async (request: Request) => {
           }),
         });
         return reply({ order: inserted?.[0] || null, duplicate: false }, 201);
+      }
+
+      const deleteOrderMatch = route.match(/^\/v1\/billing\/orders\/([0-9a-f-]{36})$/i);
+      if (request.method === "DELETE" && deleteOrderMatch) {
+        const orderId = deleteOrderMatch[1];
+        const rows = await serviceFetch(
+          `ema_payment_orders?select=id,status,receipt_submitted_at&id=eq.${orderId}&user_id=eq.${userId}&limit=1`
+        );
+        const order = rows?.[0];
+        if (!order) return reply({ error: { code: "ORDER_NOT_FOUND", message: "سفارش پرداخت پیدا نشد." } }, 404);
+        const canDelete = order.status === "rejected" ||
+          (order.status === "pending" && !order.receipt_submitted_at);
+        if (!canDelete) {
+          return reply({ error: { code: "ORDER_CANNOT_BE_DELETED", message: "این سفارش پس از ارسال رسید یا تأیید پرداخت قابل حذف نیست." } }, 409);
+        }
+        const deleted = await serviceFetch(
+          `ema_payment_orders?id=eq.${orderId}&user_id=eq.${userId}&status=eq.${encodeURIComponent(String(order.status))}&select=id`,
+          { method: "DELETE", headers: { Prefer: "return=representation" } },
+        );
+        if (!deleted?.length) return reply({ error: { code: "ORDER_CANNOT_BE_DELETED", message: "حذف سفارش انجام نشد؛ وضعیت آن تغییر کرده است." } }, 409);
+        return reply({ success: true, deleted: true, orderId });
       }
 
       const receiptMatch = route.match(/^\/v1\/billing\/orders\/([0-9a-f-]{36})\/receipt$/i);
