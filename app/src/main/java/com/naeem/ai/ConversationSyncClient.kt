@@ -38,7 +38,7 @@ class ConversationSyncClient {
         .header("Accept", "application/json")
 
     private fun parseTime(value: String?): Long =
-        runCatching { Instant.parse(value).toEpochMilli() }.getOrDefault(System.currentTimeMillis())
+        value?.let { raw -> runCatching { Instant.parse(raw).toEpochMilli() }.getOrNull() } ?: System.currentTimeMillis()
 
     private fun textContent(value: Any?): String = when (value) {
         is String -> value
