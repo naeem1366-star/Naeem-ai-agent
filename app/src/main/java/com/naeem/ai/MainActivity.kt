@@ -745,7 +745,8 @@ fun NaeemApp(store: SecureConfigStore) {
             prompt = ""
             return
         }
-        if (isResearchRequest(question)) searchMode = true
+        val explicitResearchRequest = isResearchRequest(question)
+        if (explicitResearchRequest) searchMode = true
         val detectedMediaTask = detectMediaTaskType(question, imageToSend != null) ?: if (imageMode) "image" else null
         if (detectedMediaTask != null && !paidConfirmed) {
             mediaTaskType = detectedMediaTask
@@ -879,7 +880,10 @@ fun NaeemApp(store: SecureConfigStore) {
                 }
             } catch (e: Exception) {
                 error = e.message ?: "خطای نامشخص"
-            } finally { busy = false }
+            } finally {
+                busy = false
+                if (explicitResearchRequest) searchMode = false
+            }
         }
     }
 
