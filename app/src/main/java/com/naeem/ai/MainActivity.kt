@@ -348,6 +348,44 @@ fun NaeemApp(store: SecureConfigStore) {
         speechPaused = false
     }
 
+    fun playGeneratedMedia(path: String) {
+        stopSpeech()
+        val file = File(path)
+        if (!file.exists()) {
+            error = "فایل خروجی دیگر در حافظهٔ برنامه وجود ندارد."
+            return
+        }
+        try {
+            val player = MediaPlayer()
+            mediaPlayer = player
+            speechPlaying = true
+            player.setDataSource(file.absolutePath)
+            player.setOnPreparedListener { prepared ->
+                if (mediaPlayer === prepared) prepared.start()
+            }
+            player.setOnCompletionListener { completed ->
+                if (mediaPlayer === completed) mediaPlayer = null
+                completed.release()
+                speechPlaying = false
+                speechPaused = false
+            }
+            player.setOnErrorListener { failed, _, _ ->
+                if (mediaPlayer === failed) mediaPlayer = null
+                failed.release()
+                speechPlaying = false
+                speechPaused = false
+                error = "پخش فایل خروجی ناموفق بود."
+                true
+            }
+            player.prepareAsync()
+        } catch (e: Exception) {
+            mediaPlayer?.runCatching { release() }
+            mediaPlayer = null
+            speechPlaying = false
+            error = e.message ?: "پخش فایل خروجی ناموفق بود."
+        }
+    }
+
     fun playAnswer(text: String, continueListening: Boolean = false) {
         stopSpeech()
         speechJob = scope.launch {
@@ -1003,6 +1041,16 @@ fun NaeemApp(store: SecureConfigStore) {
                                     msg.image?.let { image ->
                                         Spacer(Modifier.height(8.dp))
                                         Image(bitmap = image, contentDescription = "تصویر گفتگو", modifier = Modifier.fillMaxWidth().heightIn(max = 280.dp), contentScale = ContentScale.Fit)
+                                    }
+                                    msg.filePath?.let { path ->
+                                        Spacer(Modifier.height(6.dp))
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Icon(Icons.Default.AudioFile, contentDescription = null, tint = Gold)
+                                            TextButton(onClick = { playGeneratedMedia(path) }) {
+                                                Icon(Icons.Default.PlayArrow, contentDescription = null, tint = Gold)
+                                                Text("پخش فایل خروجی", color = Gold)
+                                            }
+                                        }
                                     }
                                     if (!msg.fromUser && msg.image == null) {
                                         Row(verticalAlignment = Alignment.CenterVertically) {
