@@ -58,24 +58,28 @@ class MediaTaskClient {
             }
             val merged = linkedMapOf<String, EmaMediaModel>()
             if (type != "image") {
-                val publicResponse = http.newCall(request(accessToken, "/v1/media/models?type=$type").get().build()).execute()
-                publicResponse.use { response ->
-                    val json = readJson(response, "دریافت فهرست مدل‌های $type")
-                    val data = json.optJSONArray("data") ?: JSONArray()
-                    for (i in 0 until data.length()) {
-                        val item = data.optJSONObject(i) ?: continue
-                        val id = item.optString("id").trim()
-                        if (id.isBlank()) continue
-                        merged[id] = EmaMediaModel(
-                            id = id,
-                            name = item.optString("name").ifBlank { item.optString("display_name").ifBlank { id } },
-                            description = item.optString("description"),
-                            provider = item.optString("provider").ifBlank { "NetArz" },
-                            free = item.optBoolean("free") || id.endsWith(":free"),
-                            capabilities = item.optJSONObject("capabilities") ?: JSONObject(),
-                            pricingCredits = item.optJSONObject("ema_pricing_credits") ?: JSONObject()
-                        )
+                try {
+                    val publicResponse = http.newCall(request(accessToken, "/v1/media/models?type=$type").get().build()).execute()
+                    publicResponse.use { response ->
+                        val json = readJson(response, "دریافت فهرست مدل‌های $type")
+                        val data = json.optJSONArray("data") ?: JSONArray()
+                        for (i in 0 until data.length()) {
+                            val item = data.optJSONObject(i) ?: continue
+                            val id = item.optString("id").trim()
+                            if (id.isBlank()) continue
+                            merged[id] = EmaMediaModel(
+                                id = id,
+                                name = item.optString("name").ifBlank { item.optString("display_name").ifBlank { id } },
+                                description = item.optString("description"),
+                                provider = item.optString("provider").ifBlank { "NetArz" },
+                                free = item.optBoolean("free") || id.endsWith(":free"),
+                                capabilities = item.optJSONObject("capabilities") ?: JSONObject(),
+                                pricingCredits = item.optJSONObject("ema_pricing_credits") ?: JSONObject()
+                            )
+                        }
                     }
+                } catch (_: Exception) {
+                    // Keep the Gisoo catalog available if NetArz/Experiential is temporarily offline.
                 }
             }
             val gisooResponse = http.newCall(request(accessToken, "/v1/gisoo/models?type=$type").get().build()).execute()
