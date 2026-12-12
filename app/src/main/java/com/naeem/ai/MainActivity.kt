@@ -202,7 +202,7 @@ class MainActivity : FragmentActivity() {
         val introVideoPending = mutableStateOf(!appPrefs.getBoolean("ema_intro_video_completed_v2", false))
         val orbWelcomeCompleted = mutableStateOf(appPrefs.getBoolean("ema_orb_welcome_completed_v1", false))
         val savedProfileName = profilePrefs.getString("user_name", "").orEmpty().trim()
-        val profileCompleted = mutableStateOf(profilePrefs.getBoolean("profile_completed", false) && savedProfileName.split(Regex("\\s+")).size >= 2)
+        val profileCompleted = mutableStateOf(profilePrefs.getBoolean("profile_completed", false) && savedProfileName.isNotBlank())
         val languageChosen = mutableStateOf(appPrefs.getBoolean("language_selected", false))
         val appLanguage = mutableStateOf(appPrefs.getString("app_language", "en") ?: "en")
         val introCompleted = mutableStateOf(false)
@@ -210,7 +210,15 @@ class MainActivity : FragmentActivity() {
         setContent {
             val authScope = rememberCoroutineScope()
             LaunchedEffect(Unit) {
-                authSession.value = withContext(Dispatchers.IO) { auth.restoreSession() }
+                val restored = withContext(Dispatchers.IO) { auth.restoreSession() }
+                authSession.value = restored
+                if (restored != null && !profileCompleted.value) {
+                    val accountName = runCatching { auth.profileName(restored.accessToken) }.getOrNull().orEmpty()
+                    if (accountName.isNotBlank()) {
+                        profilePrefs.edit().putString("user_name", accountName).putBoolean("profile_completed", true).apply()
+                        profileCompleted.value = true
+                    }
+                }
                 authReady.value = true
             }
 
@@ -325,6 +333,10 @@ class MainActivity : FragmentActivity() {
                                 .putString("response_style", style)
                                 .putBoolean("profile_completed", true)
                                 .apply()
+                            val nameParts = name.trim().split(Regex("\\s+"), limit = 2)
+                            authScope.launch {
+                                runCatching { auth.updateProfileName(authSession.value?.accessToken.orEmpty(), nameParts.firstOrNull().orEmpty(), nameParts.getOrNull(1).orEmpty()) }
+                            }
                             profileCompleted.value = true
                         })
                     } else {
@@ -445,7 +457,7 @@ private fun UserProfileSetup(isEnglish: Boolean = false, onSave: (String, String
                     FilterChip(selected = style == option, onClick = { style = option }, label = { Text(option, style = MaterialTheme.typography.labelSmall) })
                 }
             }
-            Button(onClick = { if (firstName.isNotBlank() && lastName.isNotBlank()) onSave("${firstName.trim()} ${lastName.trim()}", interests.trim(), about.trim(), style) }, enabled = firstName.isNotBlank() && lastName.isNotBlank(), modifier = Modifier.fillMaxWidth().height(54.dp), colors = ButtonDefaults.buttonColors(containerColor = SupraGlass.Ice, contentColor = Color(0xFF071426)), shape = RoundedCornerShape(17.dp)) {
+            Button(onClick = { if (firstName.isNotBlank()) onSave(listOf(firstName.trim(), lastName.trim()).filter { it.isNotBlank() }.joinToString(" "), interests.trim(), about.trim(), style) }, enabled = firstName.isNotBlank(), modifier = Modifier.fillMaxWidth().height(54.dp), colors = ButtonDefaults.buttonColors(containerColor = SupraGlass.Ice, contentColor = Color(0xFF071426)), shape = RoundedCornerShape(17.dp)) {
                 Text(appText("ذخیره و ورود به برنامه", isEnglish), fontWeight = FontWeight.Bold)
             }
             Text(appText("این اطلاعات فقط روی همین گوشی ذخیره می‌شوند و هر زمان می‌توانی تغییرشان بدهی.", isEnglish), color = SupraGlass.Muted, style = MaterialTheme.typography.labelSmall)
@@ -947,6 +959,7 @@ fun NaeemApp(
     var showGames by remember { mutableStateOf(false) }
     var showDiscover by remember { mutableStateOf(false) }
     var showMusic by remember { mutableStateOf(false) }
+    var showMusicStudio by remember { mutableStateOf(false) }
     var musicCreationStart by remember { mutableStateOf(false) }
     var showPodcast by remember { mutableStateOf(false) }
     var showVideoCreator by remember { mutableStateOf(false) }
@@ -2567,11 +2580,9 @@ fun NaeemApp(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
-                            IconButton(
-                                onClick = { imagePicker.launch("image/*") },
-                                enabled = !busy,
-                                modifier = Modifier.size(32.dp).onGloballyPositioned { toolbarImageBounds = it.boundsInWindow() }
-                             ) { Icon(Icons.Default.Image, contentDescription = "افزودن تصویر", tint = Gold, modifier = Modifier.size(20.dp)) }
+                            IconButton(onClick = { showVoiceHelp = true }, modifier = Modifier.size(32.dp)) {
+                                Icon(Icons.Default.Info, contentDescription = if (isEnglish) "Voice assistant help" else "راهنمای دستیار صوتی", tint = Gold, modifier = Modifier.size(20.dp))
+                            }
                             if (showVoiceHelp) {
                                 AlertDialog(
                                     onDismissRequest = { showVoiceHelp = false },
@@ -2630,12 +2641,17 @@ fun NaeemApp(
                                     containerColor = Panel
                                     ) {
                                     DropdownMenuItem(
-                                    text = { Text("گرفتن عکس با دوربین") },
+                                    text = { Text(if (isEnglish) "Choose photo" else "انتخاب عکس") },
+                                    leadingIcon = { Icon(Icons.Default.Image, contentDescription = null) },
+                                    onClick = { showComposerMenu = false; imagePicker.launch("image/*") }
+                                    )
+                                    DropdownMenuItem(
+                                    text = { Text(if (isEnglish) "Take a photo" else "گرفتن عکس با دوربین") },
                                     leadingIcon = { Icon(Icons.Default.PhotoCamera, contentDescription = null) },
                                     onClick = { showComposerMenu = false; showCameraCapture = true }
                                     )
                                     DropdownMenuItem(
-                                    text = { Text("پیوست فایل (PDF، Word، Excel و متن)") },
+                                    text = { Text("PDF · Excel · Word") },
                                     leadingIcon = { Icon(Icons.Default.AttachFile, contentDescription = null) },
                                     onClick = { showComposerMenu = false; textFilePicker.launch(arrayOf(
                                     "application/pdf",
@@ -2656,9 +2672,24 @@ fun NaeemApp(
                                     onClick = { showComposerMenu = false; searchMode = !searchMode }
                                     )
                                     DropdownMenuItem(
-                                    text = { Text("راهنمای دستیار صوتی") },
-                                    leadingIcon = { Icon(Icons.Default.Info, contentDescription = null) },
-                                    onClick = { showComposerMenu = false; showVoiceHelp = true }
+                                    text = { Text(if (isEnglish) "Create music" else "تولید موسیقی") },
+                                    leadingIcon = { Icon(Icons.Default.MusicNote, contentDescription = null) },
+                                    onClick = { showComposerMenu = false; musicCreationStart = true; showMusic = true }
+                                    )
+                                    DropdownMenuItem(
+                                    text = { Text(if (isEnglish) "Music production studio" else "استودیوی تولید موسیقی") },
+                                    leadingIcon = { Icon(Icons.Default.GraphicEq, contentDescription = null) },
+                                    onClick = { showComposerMenu = false; showMusicStudio = true }
+                                    )
+                                    DropdownMenuItem(
+                                    text = { Text(if (isEnglish) "Video generation studio" else "استودیوی تولید ویدیو") },
+                                    leadingIcon = { Icon(Icons.Default.MovieCreation, contentDescription = null) },
+                                    onClick = { showComposerMenu = false; selectedProfessionalVideoModel = ""; showProfessionalVideo = true }
+                                    )
+                                    DropdownMenuItem(
+                                    text = { Text(if (isEnglish) "Video editing studio" else "استودیوی تدوین ویدیو") },
+                                    leadingIcon = { Icon(Icons.Default.VideoLibrary, contentDescription = null) },
+                                    onClick = { showComposerMenu = false; showVideoCreator = true }
                                     )
                                     }
                                     }
@@ -3528,8 +3559,17 @@ fun NaeemApp(
                 }
             }
         }
+        if (showMusicStudio) {
+            Dialog(onDismissRequest = { showMusicStudio = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = SupraGlass.Night) {
+                    ModuleScreenBackdrop("music") {
+                        MusicStudioDashboard(onClose = { showMusicStudio = false }, onAskAi = { question -> showMusicStudio = false; prompt = question }, initialTab = "ساخت موسیقی", gatewayUrl = BuildConfig.CHAT_GATEWAY_URL, accessToken = chatAccessToken)
+                    }
+                }
+            }
+        }
         if (showMusic) {
-            Dialog(onDismissRequest = { showMusic = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            Dialog(onDismissRequest = { showMusic = false }, properties = DialogProperties(usePlatformDefaultWidth = false))
                 Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = SupraGlass.Night) {
                     ModuleScreenBackdrop("music") { MusicDashboard(onClose = { showMusic = false }, onAskAi = { question -> showMusic = false; prompt = question }, initialTab = if (musicCreationStart) "ساخت موسیقی" else "کشف آهنگ", gatewayUrl = BuildConfig.CHAT_GATEWAY_URL, accessToken = chatAccessToken) }
                 }
