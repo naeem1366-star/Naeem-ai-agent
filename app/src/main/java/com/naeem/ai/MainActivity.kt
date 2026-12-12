@@ -543,10 +543,10 @@ fun NaeemApp(store: SecureConfigStore) {
                         runCatching { modelCapabilityClient.inspect(session.accessToken, model.trim()) }.getOrNull()
                     } else null
                     val capabilityAndCatalogMatch = when (detectedMediaTask) {
-                        "image" -> selectedCapability?.imageGeneration == true && "image" in selectedCapability.catalogTypes
-                        "video" -> selectedCapability?.videoGeneration == true && "video" in selectedCapability.catalogTypes
-                        "music" -> selectedCapability?.musicGeneration == true && "music" in selectedCapability.catalogTypes
-                        "audio_tts" -> selectedCapability?.textToSpeech == true && "audioTts" in selectedCapability.catalogTypes
+                        "image" -> selectedCapability != null && selectedCapability.imageGeneration && "image" in selectedCapability.catalogTypes
+                        "video" -> selectedCapability != null && selectedCapability.videoGeneration && "video" in selectedCapability.catalogTypes
+                        "music" -> selectedCapability != null && selectedCapability.musicGeneration && "music" in selectedCapability.catalogTypes
+                        "audio_tts" -> selectedCapability != null && selectedCapability.textToSpeech && "audioTts" in selectedCapability.catalogTypes
                         else -> false
                     }
                     val sameModelExecutor = if (capabilityAndCatalogMatch) {
