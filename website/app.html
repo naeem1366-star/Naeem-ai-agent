@@ -477,7 +477,7 @@ function detectChatTask(value,hasImage=false){
  if(/(?:ویدئو|ویدیو|کلیپ|فیلم|انیمیشن|video|clip|animation)/i.test(q))return {type:"video",label:"ساخت ویدئو"};
  if(/(?:موسیقی|آهنگ|ملودی|موزیک|موسیقی متن|افکت صوتی|soundtrack|music|song|sound effect)/i.test(q))return {type:"music",label:"ساخت موسیقی و صدا"};
  if(/(?:بخون|بخوان|با صدا|صداش کن|تلفظ کن|گویندگی|نریشن|voice.?over|read aloud|speak|text.?to.?speech|tts)/i.test(q))return {type:"tts",label:"تبدیل متن به گفتار"};
- if(hasImage||/(?:عکس|تصویر|پوستر|لوگو|طرح گرافیکی|image|photo|picture|poster|logo)/i.test(q))return {type:"image",label:hasImage?"ویرایش تصویر مرجع":"ساخت تصویر",edit:hasImage&&isLikelyImageEditRequest(q)};
+ if(hasImage){if(isLikelyImageEditRequest(q))return {type:"image",label:"ویرایش تصویر مرجع",edit:true};return {type:"chat",label:"تحلیل تصویر"};}\n if(/(?:عکس|تصویر|پوستر|لوگو|طرح گرافیکی|image|photo|picture|poster|logo)/i.test(q))return {type:"image",label:"ساخت تصویر",edit:false};
  return {type:"chat",label:"گفت‌وگو و تحلیل"};
 }
 function isLikelyImageEditRequest(value){
@@ -548,9 +548,7 @@ async function send(){
  const text=input.value.trim();
  if(!text&&!attachedImage)return;
  if(button.disabled)return;
- if(attachedImage&&!pendingVisionSelection){openVisionModelChooser(isLikelyImageEditRequest(text)?"edit":"analysis");return;}
- const visionChoice=attachedImage?pendingVisionSelection:null;
- chatBillingMode="free";
+ const requestedTask=detectChatTask(text,!!attachedImage);\n if(!pendingVisionSelection&&(requestedTask.type!=="chat"||attachedImage)){openVisionModelChooser(requestedTask);return;}\n const visionChoice=pendingVisionSelection;pendingVisionSelection=null;\n chatBillingMode="free";
  button.disabled=true;button.textContent="در حال اتصال…";
  let userMessageAdded=false;
  try{
@@ -592,8 +590,25 @@ async function send(){
    try{await persistCurrentConversation(session)}catch(error){console.warn("EMA edited image chat save failed:",error);toast("تصویر آماده شد؛ ذخیره تاریخچه انجام نشد.")}
    return;
   }
+  if(visionChoice?.mode==="video"){
+   const job=await emaRequest("/v1/media/videos",{method:"POST",body:JSON.stringify({model:visionChoice.model,prompt:text,seconds:4,size:"auto"})});
+   const summary="درخواست ساخت ویدئو ثبت شد. شناسه کار: "+String(job.id||job.job_id||"دریافت نشد")+"\nوضعیت: "+String(job.status||"در صف اجرا")+"\nبرای پیگیری، بخش استودیوی ویدئوی ایما را باز کن.";
+   messages.push({role:"assistant",content:summary});write("messages",messages);addMsg(summary,"ai");try{await persistCurrentConversation(session)}catch{}return;
+  }
+  if(visionChoice?.mode==="music"){
+   const music=await emaRequest("/v1/media/music",{method:"POST",body:JSON.stringify({model:visionChoice.model,prompt:text,seconds:30})});
+   const summary="درخواست ساخت موسیقی ثبت شد. "+JSON.stringify(music).slice(0,1200);
+   messages.push({role:"assistant",content:summary});write("messages",messages);addMsg(summary,"ai");try{await persistCurrentConversation(session)}catch{}return;
+  }
+  if(visionChoice?.mode==="tts"){
+   const response=await fetch(EDGE_BASE+"/v1/audio/speech",{method:"POST",headers:{Authorization:"Bearer "+session.access_token,apikey:SUPABASE_KEY,"Content-Type":"application/json"},body:JSON.stringify({input:text,model:visionChoice.model.replace(/^gisoo:/,"")})});
+   if(!response.ok){const raw=await response.text();let err={};try{err=JSON.parse(raw)}catch{}throw new Error(err?.error?.message||"ساخت گفتار ناموفق بود.");}
+   const audioBlob=await response.blob(),audioUrl=URL.createObjectURL(audioBlob),node=addMsg("فایل گفتار ساخته شد.","ai"),player=document.createElement("audio");
+   player.controls=true;player.src=audioUrl;player.style.display="block";player.style.width="100%";player.style.marginTop="8px";node.appendChild(player);
+   messages.push({role:"assistant",content:"فایل گفتار ساخته شد."});write("messages",messages);try{await persistCurrentConversation(session)}catch{}return;
+  }
   const systemText="تو ایما هستی؛ دستیار هوشمند و عامل اجرایی زندگی، کار و خلاقیت. پاسخ را به زبان پیام کاربر بده؛ اگر کاربر فارسی می‌نویسد فقط فارسی طبیعی و صمیمی پاسخ بده. اصل مهم: درخواست را انجام بده، نه اینکه صرفاً دربارهٔ چگونگی انجام آن توضیح بدهی. از پرسش‌نامه و فهرست چندسؤالی استفاده نکن؛ اگر برای شروع واقعاً یک اطلاعات ضروری کم است، فقط همان یک سؤال کوتاه را بپرس. اگر پاسخ یا ترجیحی در همین گفت‌وگو یا پیشینهٔ مجاز موجود است، دوباره نپرس. وقتی کاربر دربارهٔ ساخت ویدیو، تصویر، صدا یا طراحی درخواست می‌دهد، ابتدا مشخص کن آیا ابزار اجرایی مربوطه در قابلیت‌های فعال ایما در دسترس است؛ اگر هست، کار را با اطلاعات موجود شروع کن و فقط ورودی ضروریِ مفقود را بپرس. اگر ابزار در این گفت‌وگو در دسترس نیست، شفاف بگو که فعلاً نمی‌توانی مستقیماً خروجی را تولید کنی و نزدیک‌ترین کمک عملی را ارائه بده؛ هرگز وانمود نکن که ابزار را اجرا کرده‌ای یا کار را ساخته‌ای. نرم‌افزارهای بیرونی مثل Premiere یا Canva را بی‌درخواست کاربر به‌عنوان پیش‌نیاز ردیف نکن. پاسخ‌های کلیشه‌ای مثل «برای اینکه بهتر کمکت کنم چند سؤال دارم» و سؤال‌های متعدد دربارهٔ مدت، سبک، مخاطب و ابزار ممنوع است؛ با یک فرض معقول شروع کن و بعداً جزئیات را اصلاح کن. از حافظه فقط با رضایت روشن کاربر استفاده کن."+priorContext;
-  const data=await emaRequest("/v1/chat/completions",{method:"POST",body:JSON.stringify({provider:imageSnapshot?(visionChoice?.provider||"auto"):"auto",model:imageSnapshot?(visionChoice?.model||"auto"):"auto",allow_paid:imageSnapshot&&visionChoice?.provider==="gisoo",messages:[{role:"system",content:systemText},...messages.filter(m=>m&&["user","assistant"].includes(m.role)&&m.content!==undefined).slice(-24).map(m=>({role:m.role,content:m.content}))],temperature:.65,max_tokens:1800,app_version:"web-1"})});
+  const data=await emaRequest("/v1/chat/completions",{method:"POST",body:JSON.stringify({provider:visionChoice?.mode==="chat"?(visionChoice.provider||"auto"):(imageSnapshot?(visionChoice?.provider||"auto"):"auto"),model:visionChoice?.mode==="chat"?(visionChoice.model||"auto"):(imageSnapshot?(visionChoice?.model||"auto"):"auto"),allow_paid:!!visionChoice?.paid||!!(imageSnapshot&&visionChoice?.provider==="gisoo"),messages:[{role:"system",content:systemText},...messages.filter(m=>m&&["user","assistant"].includes(m.role)&&m.content!==undefined).slice(-24).map(m=>({role:m.role,content:m.content}))],temperature:.65,max_tokens:1800,app_version:"web-1"})});
   let answer=data.choices?.[0]?.message?.content;
   if(Array.isArray(answer))answer=answer.map(x=>x.text||"").join("");
   if(!answer)throw new Error("موتور گفت‌وگو پاسخ خالی برگرداند.");
