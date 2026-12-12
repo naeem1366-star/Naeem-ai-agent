@@ -605,7 +605,7 @@ async function ensureAuthReady(){
   authBootstrap=(async()=>{
    if(!window.supabase?.createClient){
     const loaded=await loadSupabaseClient();
-    if(!loaded)throw new Error("کتابخانهٔ Supabase از CDNهای جایگزین بارگذاری نشد. ممکن است مرورگر یا شبکه دسترسی به CDN را مسدود کرده باشد.");
+    if(!loaded)throw new Error(authBootstrapError||"کتابخانهٔ Supabase از CDNهای جایگزین بارگذاری نشد. ممکن است مرورگر یا شبکه دسترسی به CDN را مسدود کرده باشد.");
    }
    sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
    initAuth().catch(e=>console.warn("EMA auth initialization:",e));
@@ -620,7 +620,7 @@ async function ensureAuthReady(){
  }
  return await authBootstrap;
 }
-async function openAuth(){$("authModal").classList.add("show");$("authEmail").disabled=false;$("authPassword").disabled=false;$("authError").textContent="در حال اتصال به سرویس ورود…";const ready=await ensureAuthReady();if(!ready){$("authError").textContent="اتصال سرویس ورود برقرار نشد. چند لحظه بعد دوباره تلاش کن؛ فرم قفل نشده و می‌توانی اطلاعاتت را وارد کنی.";return}$("authError").textContent="";$("authEmail").focus()}
+async function openAuth(){$("authModal").classList.add("show");$("authEmail").disabled=false;$("authPassword").disabled=false;$("authError").textContent="در حال اتصال به سرویس ورود…";const ready=await ensureAuthReady();if(!ready){$("authError").textContent=authBootstrapError||"اتصال سرویس ورود برقرار نشد. چند لحظه بعد دوباره تلاش کن؛ فرم قفل نشده و می‌توانی اطلاعاتت را وارد کنی.";return}$("authError").textContent="";$("authEmail").focus()}
 function closeAuth(){$("authModal").classList.remove("show")}
 function toggleAuthPassword(){const p=$("authPassword"),b=$("togglePasswordBtn");const show=p.type==="password";p.type=show?"text":"password";b.textContent=show?"مخفی‌کردن":"نمایش"}
 async function sendPasswordReset(){const email=$("authEmail").value.trim();if(!email){$("authError").textContent="ابتدا ایمیل حساب خودت را وارد کن."; $("authEmail").focus();return}const ready=await ensureAuthReady();if(!ready){$("authError").textContent="سرویس ورود در دسترس نیست؛ دوباره تلاش کن.";return}const b=$("authNormalActions").querySelector("button[onclick=\"sendPasswordReset()\"]");const old=b.textContent;b.disabled=true;b.textContent="در حال ارسال…";$("authError").textContent="";try{const {error}=await withAuthTimeout(sb.auth.resetPasswordForEmail(email,{redirectTo:window.location.origin+window.location.pathname}),20000,"ارسال ایمیل بازیابی بیش از حد طول کشید.");if(error)throw error;$("authError").textContent="لینک بازیابی به ایمیلت ارسال شد. صندوق ورودی و پوشهٔ هرزنامه را بررسی کن."; }catch(e){$("authError").textContent=e.message||"ارسال لینک بازیابی ناموفق بود."}finally{b.disabled=false;b.textContent=old}}
@@ -675,7 +675,7 @@ async function loadSupabaseClient(){
  authBootstrapError="کتابخانهٔ ورود بارگذاری نشد. مسیرهای جایگزین هم ناموفق بودند: "+failures.join("؛ ");
  return !!window.supabase?.createClient;
 }
-async function init(){if(/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1))$("installBtn").style.display="inline-flex";settings();parityRender();renderStats();renderFinance();renderHealth();renderMemory();renderAlbum();const ready=await ensureAuthReady();if(!ready){$("connection").textContent="● سرویس ورود در دسترس نیست";$("engineStatus").textContent="کتابخانهٔ ورود از دو مسیر بارگذاری نشد؛ اتصال اینترنت را بررسی کن."}else{loadImageModels().catch(()=>{});}if(messages.length){$("messages").innerHTML="";messages.slice(-30).forEach(m=>addMsg(m.content,m.role==="user"?"user":"ai"))}else{$("messages").innerHTML="";addMsg(chatGreeting,"ai")}newMath();if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{})}
+async function init(){if(/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1))$("installBtn").style.display="inline-flex";settings();parityRender();renderStats();renderFinance();renderHealth();renderMemory();renderAlbum();const ready=await ensureAuthReady();if(!ready){$("connection").textContent="● سرویس ورود در دسترس نیست";$("engineStatus").textContent=authBootstrapError||"کتابخانهٔ ورود بارگذاری نشد؛ اتصال شبکه را بررسی کن."}else{loadImageModels().catch(()=>{});}if(messages.length){$("messages").innerHTML="";messages.slice(-30).forEach(m=>addMsg(m.content,m.role==="user"?"user":"ai"))}else{$("messages").innerHTML="";addMsg(chatGreeting,"ai")}newMath();if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{})}
 
 
 
