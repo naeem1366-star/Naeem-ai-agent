@@ -99,7 +99,8 @@ html+='<div class="ema-tool-layout"><section class="card ema-tool-form"><div cla
 html+='<section class="card ema-tool-history"><div class="ema-section-title">سوابق ذخیره‌شده</div><div id="emaToolRecords">'+list(active)+'</div></section>';
 root.innerHTML=html;
 if(active==="emasocial")loadSocial();
-if(active==="professionalvideo"||active==="freevideo")loadMediaModels("video");
+if(active==="professionalvideo")loadMediaModels("video");
+if(active==="freevideo")loadMediaModels("video",true);
 if(active==="musiccreation")loadMediaModels("music");
 if(active==="voicechanger")loadMediaModels("audio_sts");
 if(active==="productlens")$("emaProductImage").addEventListener("change",previewProduct);
@@ -151,7 +152,7 @@ const read=k=>{try{return JSON.parse(localStorage.getItem(k)||"[]")}catch{return
 const days=val("emaPeriod")==="week"?7:31,from=Date.now()-days*86400000;
 return {days,finance:read("finance").filter(x=>new Date(x.date).getTime()>=from),health:read("health").filter(x=>new Date(x.date).getTime()>=from),planner:records("planner").filter(x=>new Date(x.createdAt).getTime()>=from),sport:records("sport").filter(x=>new Date(x.createdAt).getTime()>=from),journal:records("journal").filter(x=>new Date(x.createdAt).getTime()>=from)};
 }
-async function loadMediaModels(type){
+async function loadMediaModels(type,freeOnly=false){
  const selectEl=$("emaMediaModel");if(!selectEl)return;
  selectEl.innerHTML='<option value="">در حال دریافت مدل‌ها…</option>';
  try{
@@ -160,7 +161,7 @@ async function loadMediaModels(type){
   else d=await emaRequest("/v1/media/models?type="+encodeURIComponent(type));
   const rows=Array.isArray(d.data)?d.data:[];
   mediaModelCache[type]=rows;
-  const usable=rows.filter(x=>x&&x.id);
+  const usable=rows.filter(x=>x&&x.id&&(!freeOnly||(x.free===true||String(x.id).endsWith(":free"))));
   selectEl.innerHTML=usable.map(x=>'<option value="'+esc(type==="audio_sts"?"gisoo:"+x.id:x.id)+'">'+esc(x.name||x.display_name||x.id)+(x.free?' · رایگان':'')+'</option>').join("")||'<option value="">مدلی در دسترس نیست</option>';
   if(!usable.length)throw new Error("در حال حاضر مدلی برای این ابزار از سرویس دریافت نشد.");
  }catch(e){selectEl.innerHTML='<option value="">دریافت مدل ناموفق بود</option>';const box=$("emaToolResult");if(box)box.textContent="فهرست مدل‌ها دریافت نشد: "+e.message}
