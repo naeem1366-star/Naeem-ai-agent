@@ -539,7 +539,28 @@ fun NaeemApp(store: SecureConfigStore) {
                     authSession = session
                     mediaTaskModels = mediaTaskClient.listModels(session.accessToken, detectedMediaTask)
                     if (mediaTaskModels.isEmpty()) throw IllegalStateException("برای این بخش فعلاً مدل قابل‌استفاده‌ای در کاتالوگ زنده پیدا نشد.")
-                    showMediaModelPicker = true
+                    val selectedCapability = if (useSelectedGisooModel && model.isNotBlank()) {
+                        runCatching { modelCapabilityClient.inspect(session.accessToken, model.trim()) }.getOrNull()
+                    } else null
+                    val capabilityAndCatalogMatch = when (detectedMediaTask) {
+                        "image" -> selectedCapability?.imageGeneration == true && "image" in selectedCapability.catalogTypes
+                        "video" -> selectedCapability?.videoGeneration == true && "video" in selectedCapability.catalogTypes
+                        "music" -> selectedCapability?.musicGeneration == true && "music" in selectedCapability.catalogTypes
+                        "audio_tts" -> selectedCapability?.textToSpeech == true && "audioTts" in selectedCapability.catalogTypes
+                        else -> false
+                    }
+                    val sameModelExecutor = if (capabilityAndCatalogMatch) {
+                        mediaTaskModels.firstOrNull { it.id.removePrefix("gisoo:") == model.trim() }
+                    } else null
+                    if (sameModelExecutor != null) {
+                        selectedMediaTaskModel = sameModelExecutor
+                        if (detectedMediaTask == "audio_tts") {
+                            mediaSpeechEstimate = mediaTaskClient.estimateSpeech(session.accessToken, sameModelExecutor.id, mediaTaskPrompt)
+                        }
+                        showMediaCostConfirmation = true
+                    } else {
+                        showMediaModelPicker = true
+                    }
                 } catch (e: Exception) {
                     error = e.message ?: "دریافت مدل‌های رسانه‌ای ناموفق بود."
                 } finally { loadingMediaModels = false }
@@ -1147,10 +1168,10 @@ fun NaeemApp(store: SecureConfigStore) {
             AlertDialog(
                 onDismissRequest = { if (!loadingMediaModels) showMediaModelPicker = false },
                 containerColor = Panel,
-                title = { Text("انتخاب مدل ${when (mediaTaskType) { "image" -> "تصویر"; "video" -> "ویدئو"; "music" -> "موسیقی"; else -> "رسانه" }}", color = Gold) },
+                title = { Text("انتخاب مدل ${when (mediaTaskType) { "image" -> "تصویر"; "video" -> "ویدئو"; "music" -> "موسیقی"; "audio_tts" -> "صدای فارسی"; else -> "رسانه" }}", color = Gold) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (mediaTaskType != "image") {
+                        if (mediaTaskType == "video" || mediaTaskType == "music") {
                             OutlinedTextField(
                                 value = mediaTaskSeconds,
                                 onValueChange = { mediaTaskSeconds = it.filter(Char::isDigit).take(2) },
@@ -1207,7 +1228,9 @@ fun NaeemApp(store: SecureConfigStore) {
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(chosen?.name.orEmpty(), color = Color.White, fontWeight = FontWeight.Bold)
-                        if (estimate != null) {
+                        if (estimate == 0) {
+                            Text("این مدل در کاتالوگ به‌عنوان رایگان معرفی شده است؛ از کیف پول EMA کردیتی کسر نمی‌شود.", color = Color(0xFF9BE5C4), fontWeight = FontWeight.Bold)
+                        } else if (estimate != null) {
                             Text("برآورد هزینه: حدود $estimate کردیت", color = Color(0xFF9BE5C4), fontWeight = FontWeight.Bold)
                             if (mediaTaskType == "audio_tts") Text("موجودی کیف پول: ${mediaSpeechEstimate?.second ?: 0} کردیت", color = Muted)
                             Text("هزینه نهایی طبق مصرف واقعی سرور محاسبه می‌شود و ممکن است کمی تفاوت داشته باشد.", color = Muted, style = MaterialTheme.typography.bodySmall)
@@ -1218,8 +1241,8 @@ fun NaeemApp(store: SecureConfigStore) {
                 },
                 confirmButton = {
                     TextButton(
-                        enabled = chosen != null && estimate != null && estimate > 0 &&
-                            (mediaTaskType != "audio_tts" || (mediaSpeechEstimate?.second ?: 0) >= estimate) && !busy,
+                        enabled = chosen != null && estimate != null &&
+                            (estimate == 0 || mediaTaskType != "audio_tts" || (mediaSpeechEstimate?.second ?: 0) >= estimate) && !busy,
                         onClick = { chosen?.let { executeMediaTask(it) }; selectedMediaTaskModel = null; mediaSpeechEstimate = null }
                     ) { Text("تأیید هزینه و اجرا", color = Gold) }
                 },
