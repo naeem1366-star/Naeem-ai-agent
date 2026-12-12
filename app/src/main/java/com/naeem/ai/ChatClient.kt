@@ -105,7 +105,7 @@ class ChatClient {
 
     // Ordinary EMA chat uses the secure server gateway: the app never stores provider API keys.
     // The gateway selects Groq first and falls back only to explicitly free Gisoo chat models.
-    suspend fun sendFreeEma(accessToken: String, prompt: String, imageBase64: String? = null): String =
+    suspend fun sendFreeEma(accessToken: String, prompt: String, imageBase64: String? = null, maxTokens: Int = 1800): String =
         withContext(Dispatchers.IO) {
             require(accessToken.isNotBlank()) { "برای گفت‌وگو ابتدا وارد حساب EMA شو." }
             val userContent: Any = if (imageBase64.isNullOrBlank()) {
@@ -129,7 +129,7 @@ class ChatClient {
                 .put("model", "auto")
                 .put("messages", messages)
                 .put("temperature", 0.65)
-                .put("max_tokens", 1800)
+                .put("max_tokens", maxTokens.coerceIn(512, 6000))
                 .put("app_version", "android-free-chat")
             val request = Request.Builder()
                 .url(EmaSupabaseConfig.URL + "/functions/v1/smooth-service/v1/chat/completions")
