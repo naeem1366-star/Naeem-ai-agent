@@ -59,9 +59,9 @@ class ImageGenerationClient {
             .put("model", model.trim().ifBlank { "gpt-image-1-mini" })
             .put("prompt", prompt.trim())
             .put("n", count)
-            .put("size", size)
-            .put("quality", quality)
-            .put("output_format", outputFormat)
+        if (size.isNotBlank()) payload.put("size", size)
+        if (quality.isNotBlank()) payload.put("quality", quality)
+        if (outputFormat.isNotBlank()) payload.put("output_format", outputFormat)
         if (!background.isNullOrBlank()) payload.put("background", background)
         if (referenceImages.isNotEmpty()) payload.put("image", JSONArray().apply {
             referenceImages.forEach { encoded ->
