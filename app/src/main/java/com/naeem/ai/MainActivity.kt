@@ -881,10 +881,17 @@ fun NaeemApp(store: SecureConfigStore) {
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         if (selectedImage != null) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                                Image(bitmap = selectedImage!!, contentDescription = "تصویر انتخاب‌شده", modifier = Modifier.size(58.dp).background(Panel, RoundedCornerShape(12.dp)), contentScale = ContentScale.Crop)
-                                Text("تصویر برای تحلیل آماده است", color = Muted, style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
-                                TextButton(onClick = { selectedImage = null; selectedImageBase64 = null }) { Text("حذف", color = Gold) }
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                                    Image(bitmap = selectedImage!!, contentDescription = "تصویر انتخاب‌شده", modifier = Modifier.size(58.dp).background(Panel, RoundedCornerShape(12.dp)), contentScale = ContentScale.Crop)
+                                    Text("عکس آماده است؛ انتخاب کن چه کاری انجام بدهم.", color = Muted, style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
+                                    TextButton(onClick = { selectedImage = null; selectedImageBase64 = null }) { Text("حذف", color = Gold) }
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    TextButton(onClick = { prompt = "این تصویر را با جزئیات تحلیل کن." }) { Text("تحلیل عکس", color = Gold) }
+                                    TextButton(onClick = { prompt = "این تصویر را ویرایش کن و کیفیت آن را بهتر کن." }) { Text("ویرایش تصویر", color = Gold) }
+                                    TextButton(onClick = { prompt = "پس‌زمینه این تصویر را حذف کن و خروجی شفاف بده." }) { Text("حذف پس‌زمینه", color = Gold) }
+                                }
                             }
                         }
                         Row(
