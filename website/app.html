@@ -435,7 +435,29 @@ function saveSettings(){checkEngine()}
 function clearSettings(){toast("کلید شخصی در این نسخه استفاده نمی‌شود.")}
 const EDGE_BASE=SUPABASE_URL+"/functions/v1/smooth-service";
 async function refreshCreditBadge(){const badge=$("creditBadge");if(!badge)return;try{const d=await emaRequest("/v1/billing/catalog");const amount=Number(d.balanceCredits||0);badge.textContent="کردیت: "+amount.toLocaleString("fa-IR");badge.title="موجودی کردیت؛ برای شارژ و سوابق لمس کن";const admin=$("adminEntry");if(admin)admin.style.display=d.isAdmin?"inline-flex":"none";}catch(e){badge.textContent="کردیت: —";badge.title=e.message||"دریافت موجودی ناموفق بود";const admin=$("adminEntry");if(admin)admin.style.display="none";}}
-async function emaRequest(route,options={}){if(!sb)throw new Error("کتابخانهٔ اتصال ایما بارگذاری نشده؛ اتصال اینترنت را بررسی و صفحه را دوباره باز کن.");const {data:{session}}=await sb.auth.getSession();if(!session?.access_token)throw new Error("برای استفاده از ایما ابتدا وارد حساب شو.");const headers=new Headers(options.headers||{});headers.set("Authorization","Bearer "+session.access_token);headers.set("apikey",SUPABASE_KEY);if(!(options.body instanceof FormData))headers.set("Content-Type","application/json");const response=await fetch(EDGE_BASE+route,{...options,headers});const raw=await response.text();let data={};try{data=raw?JSON.parse(raw):{}}catch{data={message:raw}}if(!response.ok)throw new Error(data?.error?.message||data?.message||"خطای سرویس ایما ("+response.status+")");return data}
+async function emaRequest(route,options={}){
+ if(!sb)throw new Error("کتابخانهٔ اتصال ایما بارگذاری نشده؛ اتصال اینترنت را بررسی و صفحه را دوباره باز کن.");
+ const {data:{session}}=await sb.auth.getSession();
+ if(!session?.access_token)throw new Error("برای استفاده از ایما ابتدا وارد حساب شو.");
+ const headers=new Headers(options.headers||{});
+ headers.set("Authorization","Bearer "+session.access_token);
+ headers.set("apikey",SUPABASE_KEY);
+ if(!(options.body instanceof FormData))headers.set("Content-Type","application/json");
+ const controller=new AbortController();
+ const timeoutMs=route==="/v1/chat/completions"?65000:30000;
+ const timer=setTimeout(()=>controller.abort(new DOMException("مهلت پاسخ سرویس تمام شد.","TimeoutError")),timeoutMs);
+ try{
+  const response=await fetch(EDGE_BASE+route,{...options,headers,signal:options.signal||controller.signal});
+  const raw=await response.text();
+  let data={};try{data=raw?JSON.parse(raw):{}}catch{data={message:raw}}
+  if(!response.ok)throw new Error(data?.error?.message||data?.message||"خطای سرویس ایما ("+response.status+")");
+  return data;
+ }catch(error){
+  if(error?.name==="AbortError"||error?.name==="TimeoutError")throw new Error("پاسخ موتور گفت‌وگو در ۶۵ ثانیه نرسید. اتصال را بررسی کن و دوباره بفرست.");
+  if(error instanceof TypeError)throw new Error("ارتباط مرورگر با درگاه گفت‌وگوی ایما برقرار نشد (احتمال خطای شبکه یا CORS). صفحه را تازه‌سازی کن و دوباره تلاش کن.");
+  throw error;
+ }finally{clearTimeout(timer)}
+}
 async function checkEngine(){if(!$("engineStatus"))return;$("engineStatus").textContent="در حال بررسی اتصال امن…";const results=await Promise.allSettled([emaRequest("/v1/ai/providers"),emaRequest("/v1/gisoo/models?type=chat"),emaRequest("/v1/gisoo/models?type=audio_stt")]);const freeData=results[0].status==="fulfilled"?results[0].value:{chat:[]};const paidData=results[1].status==="fulfilled"?results[1].value:{data:[]};const sttData=results[2].status==="fulfilled"?results[2].value:{data:[]};const freeAvailable=(freeData.chat||[]).some(x=>x.enabled!==false&&x.model);const paidModels=(paidData.data||[]).filter(x=>x&&x.id&&x.pricing&&(Number(x.pricing.input_per_million||x.pricing.input_usd_per_million||x.pricing.prompt_per_million||0)+Number(x.pricing.output_per_million||x.pricing.output_usd_per_million||x.pricing.completion_per_million||0)>0));const select=$("paidChatModel");if(select){if(!paidModels.some(x=>x.id===selectedChatModel))selectedChatModel=paidModels[0]?.id||"";select.innerHTML=paidModels.map(x=>'<option value="'+esc(x.id)+'">'+esc(String(x.name||x.id).replace(/گیسو|Gisoo|GISOO/gi,"سرویس"))+'</option>').join("")||'<option value="">مدل پیشرفته در دسترس نیست</option>';select.value=selectedChatModel;select.disabled=!paidModels.length;window.emaSelectedChatModel=selectedChatModel;try{if(selectedChatModel)localStorage.setItem("ema_chat_model",selectedChatModel)}catch{}}const stt=(sttData.data||[]).find(x=>x&&x.id&&x.pricing&&Number(x.pricing.per_minute||x.pricing.per_minute_usd||x.pricing.usd_per_minute||x.pricing.per_second||x.pricing.input_per_million||x.pricing.output_per_million||0)>0);selectedSttModel=stt?.id||"";const paidReady=paidModels.length>0;$("engineStatus").textContent="اتصال امن · "+(paidReady?"مدل پیشرفته آماده":"مدل پیشرفته در دسترس نیست")+" · "+(freeAvailable?"مسیر رایگان آماده":"مسیر رایگان در دسترس نیست");$("engineBadge").textContent=paidReady?"متصل":"محدود";if($("responseModelHint"))$("responseModelHint").textContent=chatBillingMode==="paid"?"چت عادی رایگان است و از کیف پول EMA اعتباری کم نمی‌کند.":"گفت‌وگوی رایگان با اولویت Groq و مسیر جایگزین رایگان گیسو انجام می‌شود؛ کیف پول EMA درگیر نیست.";if($("chatBillingMode"))$("chatBillingMode").value=chatBillingMode;if($("chatServiceNote"))$("chatServiceNote").textContent=chatBillingMode==="paid"?"گفت‌وگوی پیشرفته":"گفت‌وگوی رایگان";if(results[1].status==="rejected"&&results[0].status==="rejected")$("engineStatus").textContent="اتصال گفت‌وگو در دسترس نیست؛ بعداً دوباره بررسی کن.";}
 function saveChatModel(value){selectedChatModel=value||"";window.emaSelectedChatModel=selectedChatModel;try{localStorage.setItem("ema_chat_model",selectedChatModel)}catch{}if($("paidChatModel"))$("paidChatModel").value=selectedChatModel;toast("مدل گفت‌وگو ذخیره شد.");}
 let activeSpeechAudio=null,activeSpeechUrl=null,activeSpeechButton=null;
@@ -449,23 +471,57 @@ async function persistCurrentConversation(sessionOverride){if(!sb)return;const s
 async function loadPriorChatContext(session){if(!sb||!session?.user?.id)return "";const {data,error}=await sb.from("ema_conversations").select("id,title,messages").is("archived_at",null).neq("id",chatId).order("updated_at",{ascending:false}).limit(5);if(error)throw error;const sections=(data||[]).map(chat=>{const turns=(Array.isArray(chat.messages)?chat.messages:[]).filter(m=>m&&["user","assistant"].includes(m.role)).map(m=>{const value=conversationText(m.content).trim();return value?(m.role==="user"?"کاربر: ":"ایما: ")+value.slice(0,420):""}).filter(Boolean).slice(-4);return turns.length?"موضوع: "+String(chat.title||"گفت‌وگوی قبلی")+"\n"+turns.join("\n"):null}).filter(Boolean).slice(0,4);return sections.length?"\n\nپیشینهٔ مرتبط گفت‌وگوهای قبلی کاربر (برای حفظ پیوستگی؛ اگر موضوع فعلی متفاوت است، این پیشینه را تحمیل نکن):\n"+sections.join("\n\n").slice(0,2600):""}
 async function newChat(){if($("sendBtn")?.disabled){toast("ابتدا صبر کن پاسخ گفت‌وگوی فعلی کامل شود.");return}if(messages.some(m=>m?.role==="user")){try{await persistCurrentConversation()}catch(e){toast("گفت‌وگوی قبلی ذخیره نشد؛ برای جلوگیری از گم‌شدن تاریخچه، فعلاً چت تازه باز نشد: "+e.message);return}}messages=[];chatId=crypto.randomUUID();write("messages",messages);$("messages").innerHTML="";addMsg(chatGreeting,"ai")}
 async function send(){
- let text=$("prompt").value.trim();if(!text&&!attachedImage)return;chatBillingMode="free";
- if(!sb){addMsg("اتصال ورود ایما بارگذاری نشده است. صفحه را یک‌بار تازه‌سازی کن؛ اگر مشکل ادامه داشت، اینترنت یا دسترسی به سرویس ورود را بررسی کن.","ai");return}
- const {data:{session}}=await sb.auth.getSession();if(!session){openAuth();toast("برای گفت‌وگو با هستهٔ ایما وارد حساب شو.");return}
- let content=attachedImage?[{type:"text",text:text||"این تصویر را بررسی کن."},{type:"image_url",image_url:{url:attachedImage}}]:text;
- addMsg(text||(attachedImage?"تصویر پیوست شد":""),"user");messages.push({role:"user",content});$("prompt").value="";attachedImage=null;$("chatImage").value="";$("sendBtn").disabled=true;$("sendBtn").textContent="…";
+ const input=$("prompt"),button=$("sendBtn");
+ const text=input.value.trim();
+ if(!text&&!attachedImage)return;
+ if(button.disabled)return;
+ chatBillingMode="free";
+ button.disabled=true;button.textContent="در حال اتصال…";
+ let userMessageAdded=false;
  try{
+  if(!sb)throw new Error("کتابخانهٔ ورود ایما بارگذاری نشده؛ صفحه را تازه‌سازی کن.");
+  let authResult;
+  try{authResult=await sb.auth.getSession()}catch(error){throw new Error("بررسی نشست ورود ناموفق بود: "+(error?.message||"خطای اتصال"))}
+  const session=authResult?.data?.session;
+  if(!session?.access_token){openAuth();throw new Error("نشست حساب پیدا نشد؛ دوباره وارد حساب EMA شو.")}
+  const imageSnapshot=attachedImage;
+  const content=imageSnapshot?[{type:"text",text:text||"این تصویر را بررسی کن."},{type:"image_url",image_url:{url:imageSnapshot}}]:text;
+  addMsg(text||(imageSnapshot?"تصویر پیوست شد":""),"user");
+  messages.push({role:"user",content});
+  userMessageAdded=true;
+  input.value="";
+  attachedImage=null;
+  $("chatImage").value="";
+  button.textContent="در حال پاسخ‌گویی…";
   const freshConversation=messages.filter(m=>m?.role==="user").length===1;
-  let priorContext="";if(freshConversation){try{priorContext=await loadPriorChatContext(session)}catch(e){toast("پیشینهٔ چت‌های قبلی فعلاً بارگذاری نشد: "+e.message)}}
-  try{await persistCurrentConversation(session)}catch(e){toast("پیام فعلی در این دستگاه نگه داشته شد، اما همگام‌سازی ابری ناموفق بود: "+e.message)}
+  let priorContext="";
+  if(freshConversation){
+   try{priorContext=await loadPriorChatContext(session)}
+   catch(error){console.warn("EMA prior chat context unavailable:",error);toast("پیشینهٔ چت‌های قبلی فعلاً بارگذاری نشد؛ پیام فعلی ادامه پیدا می‌کند.")}
+  }
+  try{await persistCurrentConversation(session)}
+  catch(error){console.warn("EMA conversation pre-save failed:",error);toast("پیام ارسال می‌شود؛ ذخیرهٔ ابری تاریخچه فعلاً انجام نشد.")}
   const systemText="تو ایما هستی؛ دستیار هوشمند زندگی، کار و تصمیم‌گیری. پاسخ را به زبان پیام کاربر بده؛ اگر کاربر فارسی می‌نویسد فقط فارسی طبیعی و صمیمی پاسخ بده. از حافظه فقط با رضایت روشن کاربر استفاده کن."+priorContext;
   const data=await emaRequest("/v1/chat/completions",{method:"POST",body:JSON.stringify({provider:"auto",model:"auto",messages:[{role:"system",content:systemText},...messages.filter(m=>m&&["user","assistant"].includes(m.role)&&m.content!==undefined).slice(-24).map(m=>({role:m.role,content:m.content}))],temperature:.65,max_tokens:1800,app_version:"web-1"})});
-  let answer=data.choices?.[0]?.message?.content;if(Array.isArray(answer))answer=answer.map(x=>x.text||"").join("");if(!answer)throw Error("پاسخی دریافت نشد.");
-  messages.push({role:"assistant",content:answer});write("messages",messages);const answerNode=addMsg(answer,"ai");
-  if(chatModeSelect?.value==="live"){const speakButton=answerNode?.querySelector("button");if(speakButton)await playPersianSpeech(answer,speakButton)}
-  try{await persistCurrentConversation(session)}catch(e){toast("پاسخ دریافت شد، اما ذخیرهٔ ابری تاریخچه ناموفق بود: "+e.message)}
- }catch(e){const safeMessage=String(e.message||"خطای ناشناخته").replace(/گیسو|Gisoo|GISOO/gi,"سرویس هوش مصنوعی");addMsg("خطا: "+safeMessage,"ai")}
- finally{$("sendBtn").disabled=false;$("sendBtn").textContent="ارسال ↗"}
+  let answer=data.choices?.[0]?.message?.content;
+  if(Array.isArray(answer))answer=answer.map(x=>x.text||"").join("");
+  if(!answer)throw new Error("موتور گفت‌وگو پاسخ خالی برگرداند.");
+  messages.push({role:"assistant",content:answer});
+  write("messages",messages);
+  const answerNode=addMsg(answer,"ai");
+  if(chatModeSelect?.value==="live"){
+   const speakButton=answerNode?.querySelector("button");
+   if(speakButton)await playPersianSpeech(answer,speakButton);
+  }
+  try{await persistCurrentConversation(session)}
+  catch(error){console.warn("EMA conversation post-save failed:",error);toast("پاسخ دریافت شد؛ ذخیرهٔ ابری تاریخچه ناموفق بود.")}
+ }catch(error){
+  const safeMessage=String(error?.message||"خطای ناشناخته").replace(/گیسو|Gisoo|GISOO/gi,"سرویس هوش مصنوعی");
+  console.error("EMA chat send failed:",error);
+  addMsg((userMessageAdded?"پاسخ دریافت نشد: ":"ارسال پیام انجام نشد: ")+safeMessage,"ai");
+ }finally{
+  button.disabled=false;button.textContent="ارسال ↗";
+ }
 }
 $("sendBtn").onclick=send;$("prompt").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send()}})
 function imageModelOptions(caps,keys){for(const key of keys){const value=caps?.[key];if(Array.isArray(value)&&value.length)return value.map(x=>String(x)).filter(Boolean);if(typeof value==="string"&&value.trim())return value.split(/[|,]/).map(x=>x.trim()).filter(Boolean)}return []}
