@@ -3919,11 +3919,6 @@ fun NaeemApp(
                         }
                         Divider(color = SupraGlass.Edge, modifier = Modifier.padding(vertical = 5.dp))
                         Text(if (isEnglish) "Response voice" else "صدای پاسخ‌گو", color = Gold, fontWeight = FontWeight.SemiBold)
-                        Text(
-                            if (isEnglish) "EMA uses paid Gisoo speech by default. Choose a voice below; phone TTS remains an optional fallback."
-                            else "ایما به‌صورت پیش‌فرض از تبدیل متن به گفتار پولی گیسو استفاده می‌کند. صدای دلخواهت را انتخاب کن؛ صدای رایگان گوشی فقط یک گزینهٔ جایگزین است.",
-                            color = Muted, style = MaterialTheme.typography.bodySmall
-                        )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                             FilterChip(
                                 selected = responseVoiceMode == "paid",
@@ -3932,7 +3927,7 @@ fun NaeemApp(
                                     context.getSharedPreferences("ema_voice_preferences", Context.MODE_PRIVATE)
                                         .edit().putString("response_voice_mode", "paid").apply()
                                 },
-                                label = { Text(if (isEnglish) "EMA smooth voice · Paid" else "صدای روان ایما · پولی") }
+                                label = { Text(if (isEnglish) "EMA voice" else "صدای روان ایما") }
                             )
                             FilterChip(
                                 selected = responseVoiceMode == "free",
@@ -3941,10 +3936,10 @@ fun NaeemApp(
                                     context.getSharedPreferences("ema_voice_preferences", Context.MODE_PRIVATE)
                                         .edit().putString("response_voice_mode", "free").apply()
                                 },
-                                label = { Text(if (isEnglish) "Phone voice · Free" else "صدای گوشی · رایگان") }
+                                label = { Text(if (isEnglish) "Phone voice" else "صدای گوشی") }
                             )
                         }
-                        Text(if (isEnglish) "Gisoo voice character" else "شخصیت صدای گیسو", color = Gold, fontWeight = FontWeight.SemiBold)
+                        Text(if (isEnglish) "Voice type" else "نوع صدا", color = Gold, fontWeight = FontWeight.SemiBold)
                         Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                             listOf(
                                 "Aoede" to (if (isEnglish) "Female voice" else "صدای زنانه"),
@@ -3997,16 +3992,6 @@ fun NaeemApp(
                             Text(if (isEnglish) "EMA Agent · Tasks" else "ایجنت هوشمند EMA · مأموریت‌ها")
                         }
                         Divider(color = SupraGlass.Edge, modifier = Modifier.padding(vertical = 5.dp))
-                        Text(if (isEnglish) "Secure AI connection" else "اتصال امن هوش مصنوعی", color = Gold, fontWeight = FontWeight.SemiBold)
-                        Text(
-                            if (isEnglish) "EMA chat uses its secure server gateway. Automatic mode uses only free routes: Experiential Labs, then EMA's internal free engine. You can manually select a free engine; paid engines are shown separately and remain blocked until wallet pricing and reservation are enabled. Provider-native free-tier rate limits may apply. IMA Live, image generation, image analysis, and speech synthesis use separate routes. Provider API keys stay on the secure server."
-                            else "چت ایما از درگاه امن سرور عبور می‌کند. حالت خودکار فقط از مسیرهای رایگان و تأییدشده استفاده می‌کند: ابتدا Experiential Labs و سپس موتور رایگان داخلی ایما. می‌توانی موتور رایگان را دستی انتخاب کنی؛ موتورهای پولی جدا نمایش داده می‌شوند و تا زمان فعال‌شدن تعرفه و رزرو امن کیف پول اجرا نمی‌شوند. محدودیت‌های رایگان خود ارائه‌دهنده ممکن است اعمال شود. گفت‌وگوی زنده، ساخت تصویر، تحلیل تصویر و تبدیل متن به گفتار مسیرهای جداگانه دارند. کلیدهای API فقط روی سرور امن نگهداری می‌شوند.",
-                            color = SupraGlass.Ice, style = MaterialTheme.typography.bodySmall
-                        )
-                        Text(appText("شناسه مدل ساخت تصویر", isEnglish))
-                        OutlinedTextField(imageModel, { imageModel = it }, singleLine = true)
-                        Text(if (isEnglish) "Default: auto-free (Experiential free-only). To explicitly use a paid NetArz backup, enter netarz:<model-id>, e.g. netarz:gpt-image-1-mini. No paid fallback is selected automatically." else "پیش‌فرض auto-free است و فقط مدل رایگان Experiential را فراخوانی می‌کند. برای انتخاب دستی مدل پولی پشتیبان نت‌آرز، شناسه را با پیشوند netarz: وارد کن؛ مثلاً netarz:gpt-image-1-mini. هیچ مدل پولی خودکار انتخاب نمی‌شود.", color = Muted, style = MaterialTheme.typography.bodySmall)
-                        Text(if (isEnglish) "The chat provider, credentials, and paid service routing are managed securely by EMA's server. No API key is required here." else "انتخاب سرویس چت، اعتبارنامه‌ها و مسیر سرویس‌های پولی از سمت سرور ایما مدیریت می‌شود؛ در این قسمت نیازی به واردکردن کلید API نیست.", color = Muted, style = MaterialTheme.typography.bodySmall)
                         Divider(color = SupraGlass.Edge, modifier = Modifier.padding(vertical = 5.dp))
                         Text(appText("پشتیبان‌گیری و بازیابی", isEnglish), color = Gold, fontWeight = FontWeight.SemiBold)
                         Text(if (isEnglish) "Creates an encrypted backup of finance, workouts, trips, memory, conversations, and the image album. Keep the password safe; recovery is impossible without it." else "از اطلاعات مالی، تمرین‌ها، سفرها، حافظه، گفتگوها و آلبوم تصویر، یک فایل رمزگذاری‌شده می‌سازد. رمز را در جای امن نگه دار؛ بدون آن بازیابی ممکن نیست.", color = Muted, style = MaterialTheme.typography.bodySmall)
