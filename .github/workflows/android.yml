@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - "release/ema-107-stable-signing-20261211"
+      - "release/ema-108-stable-signing-20261212"
 
 permissions:
   contents: write
