@@ -181,6 +181,12 @@ private fun isImageGenerationRequest(text: String): Boolean {
         .containsMatchIn(normalized)
 }
 
+private fun isImageEditRequest(text: String): Boolean {
+    val normalized = text.lowercase().replace('ي', 'ی').replace('ك', 'ک')
+    val editTerms = "(?:ادیت|ویرایش|تغییر|اصلاح|بازسازی|بساز|بسازش|درستش کن|تبدیلش کن|تبدیل کن|نور|سافت\\s*لایت|soft\\s*light|edit|retouch|modify|change|transform|restyle|recreate|make it|turn it into|replace|remove|relight|background)"
+    return Regex(editTerms).containsMatchIn(normalized)
+}
+
 data class ChatMessage(val text: String, val fromUser: Boolean, val image: androidx.compose.ui.graphics.ImageBitmap? = null, val dnaSaved: Boolean = false, val provider: String? = null)
 
 class MainActivity : FragmentActivity() {
@@ -803,6 +809,10 @@ fun NaeemApp(
     var showImageCostConfirm by remember { mutableStateOf(false) }
     var pendingImagePrompt by remember { mutableStateOf("") }
     var pendingImageEstimateCredits by remember { mutableLongStateOf(0L) }
+    var showChatImageEditModelPicker by remember { mutableStateOf(false) }
+    var chatImageEditModels by remember { mutableStateOf<List<GisooCatalogModel>>(emptyList()) }
+    var pendingImageEditModelId by remember { mutableStateOf("") }
+    var pendingImageEditModelName by remember { mutableStateOf("") }
     var showPaidCostConfirm by remember { mutableStateOf(false) }
     var pendingPaidPrompt by remember { mutableStateOf("") }
     var pendingPaidFeatureForConfirm by remember { mutableStateOf("") }
@@ -1855,7 +1865,46 @@ fun NaeemApp(
         }
         val fileContext = fileTextToSend?.let { "\n\nمحتوای فایل پیوست «${fileNameToSend ?: "فایل متنی"}»:\n$it" }.orEmpty()
         val finalQuestion = (question.ifBlank { if (imageToSend != null) "این تصویر را با جزئیات بررسی و تحلیل کن." else "این فایل را بررسی کن." } + fileContext).trim()
-        val shouldGenerateImage = imageMode || (fileTextToSend == null && isImageGenerationRequest(finalQuestion))
+        val shouldEditImage = !imageToSend.isNullOrBlank() && fileTextToSend == null && isImageEditRequest(finalQuestion)
+        val shouldGenerateImage = !shouldEditImage && (imageMode || (fileTextToSend == null && isImageGenerationRequest(finalQuestion)))
+        if (shouldEditImage && !imageConfirmed) {
+            busy = true
+            error = ""
+            scope.launch {
+                try {
+                    val token = chatAccessTokenProvider()
+                    val catalog = GisooCatalogClient(BuildConfig.CHAT_GATEWAY_URL, token).models("image")
+                    val compatible = catalog.filter { candidate ->
+                        val caps = runCatching { org.json.JSONObject(candidate.capabilitiesJson) }.getOrDefault(org.json.JSONObject())
+                        val supportsReferences = caps.optBoolean("image_input") || caps.optBoolean("input_image") ||
+                            caps.optBoolean("reference_images") || caps.optBoolean("supports_reference_images") ||
+                            candidate.id in setOf("gemini-3.1-flash-image", "gemini-3-pro-image", "gemini-3.1-flash-lite-image", "gemini-nano-banana-2.1")
+                        val rates = candidate.pricingRates
+                        val hasSupportedPrice = listOf(
+                            "per_image", "image_per_image", "price_per_image", "usd_per_image", "output_per_image",
+                            "image_output_per_image", "per_request", "price_per_request", "usd_per_request",
+                            "output_per_million", "image_output_per_million", "output_usd_per_million",
+                            "usd_output_per_million", "completion_per_million", "output_tokens_per_million",
+                            "image_output_tokens_per_million", "input_per_million", "image_input_per_million",
+                            "input_usd_per_million", "usd_input_per_million", "prompt_per_million",
+                            "input_tokens_per_million", "image_input_tokens_per_million"
+                        ).any { (rates[it] ?: 0.0) > 0.0 }
+                        supportsReferences && hasSupportedPrice
+                    }
+                    if (compatible.isEmpty()) {
+                        throw IllegalStateException("در حال حاضر مدل پولیِ دارای قابلیت ویرایش با عکس مرجع و تعرفه فعال در دسترس نیست؛ هیچ هزینه‌ای کسر نشد.")
+                    }
+                    chatImageEditModels = compatible
+                    pendingImagePrompt = finalQuestion
+                    showChatImageEditModelPicker = true
+                } catch (e: Exception) {
+                    error = e.message ?: "دریافت مدل‌های ویرایش تصویر ناموفق بود."
+                } finally {
+                    busy = false
+                }
+            }
+            return
+        }
         if (shouldGenerateImage && !imageConfirmed) {
             busy = true
             error = ""
@@ -1881,7 +1930,7 @@ fun NaeemApp(
             }
             return
         }
-        if (!shouldGenerateImage && !imageConfirmed && !paidFeatureConfirmed && !pendingPaidFeature.isNullOrBlank()) {
+        if (!shouldGenerateImage && !shouldEditImage && !imageConfirmed && !paidFeatureConfirmed && !pendingPaidFeature.isNullOrBlank()) {
             val feature = pendingPaidFeature.orEmpty()
             busy = true
             error = ""
@@ -1908,16 +1957,32 @@ fun NaeemApp(
         selectedImage = null
         selectedFileText = null
         selectedFileName = null
-        messages.add(ChatMessage(if (shouldGenerateImage) "ساخت تصویر: $question" else question + fileNameToSend?.let { "\n📎 $it" }.orEmpty(), true, imagePreview))
+        messages.add(ChatMessage(if (shouldEditImage) "ویرایش تصویر: $question" else if (shouldGenerateImage) "ساخت تصویر: $question" else question + fileNameToSend?.let { "\n📎 $it" }.orEmpty(), true, imagePreview))
         // Save an explicit first-person preference immediately, before any network request.
-        if (!shouldGenerateImage && twinStore.learnExplicitPreference(finalQuestion) != null) {
+        if (!shouldGenerateImage && !shouldEditImage && twinStore.learnExplicitPreference(finalQuestion) != null) {
             messages[messages.lastIndex] = messages.last().copy(dnaSaved = true)
         }
         busy = true
         error = ""
         scope.launch {
             try {
-                if (shouldGenerateImage) {
+                if (shouldEditImage) {
+                    val selectedEditModel = pendingImageEditModelId.takeIf { it.isNotBlank() }
+                        ?: throw IllegalStateException("مدل ویرایش تصویر انتخاب نشده است؛ دوباره تلاش کن.")
+                    val bitmap = imageClient.generateViaGateway(
+                        gatewayUrl = BuildConfig.CHAT_GATEWAY_URL,
+                        accessToken = chatAccessTokenProvider(),
+                        model = "gisoo:" + selectedEditModel,
+                        prompt = finalQuestion,
+                        outputFormat = "png",
+                        referenceImages = listOf(imageToSend ?: throw IllegalStateException("تصویر مرجع پیدا نشد."))
+                    )
+                    dataStore.saveImage(bitmap, finalQuestion)
+                    albumImages = dataStore.images()
+                    messages.add(ChatMessage("تصویر با مدل «$pendingImageEditModelName» ویرایش شد و در آلبوم ذخیره شد.", false, bitmap.asImageBitmap()))
+                    pendingImageEditModelId = ""
+                    pendingImageEditModelName = ""
+                } else if (shouldGenerateImage) {
                     val bitmap = imageClient.generateViaGateway(
                         BuildConfig.CHAT_GATEWAY_URL,
                         chatAccessTokenProvider(),
@@ -2226,7 +2291,7 @@ fun NaeemApp(
                                     Image(bitmap = selectedImage!!, contentDescription = "تصویر انتخاب‌شده", modifier = Modifier.size(48.dp), contentScale = ContentScale.Crop)
                                 }
                                 Text(
-                                    selectedFileName?.let { "📎 $it" } ?: "تصویر آماده ارسال است",
+                                    selectedFileName?.let { "📎 $it" } ?: "تصویر آماده است؛ متن را بنویس تا ایما تحلیل یا ویرایش را تشخیص دهد",
                                     color = Muted, style = MaterialTheme.typography.labelMedium,
                                     modifier = Modifier.weight(1f), maxLines = 1
                                 )
@@ -2419,17 +2484,74 @@ fun NaeemApp(
                                 }
                             )
                         }
+                        if (showChatImageEditModelPicker) {
+                            AlertDialog(
+                                onDismissRequest = { showChatImageEditModelPicker = false },
+                                containerColor = Panel,
+                                title = { Text("انتخاب مدل ویرایش تصویر", color = Gold) },
+                                text = {
+                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Text("فقط مدل‌هایی نمایش داده می‌شوند که طبق فهرست زنده، عکس مرجع را می‌پذیرند.", color = Muted)
+                                        LazyColumn(Modifier.fillMaxWidth().heightIn(max = 360.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            items(chatImageEditModels) { option ->
+                                                val rates = option.pricingRates
+                                                val perImage = rates["per_image"] ?: rates["image_per_image"] ?: rates["price_per_image"] ?: rates["usd_per_image"] ?: rates["output_per_image"] ?: rates["image_output_per_image"] ?: 0.0
+                                                val perRequest = rates["per_request"] ?: rates["price_per_request"] ?: rates["usd_per_request"] ?: 0.0
+                                                val outputRate = rates["output_per_million"] ?: rates["image_output_per_million"] ?: rates["output_usd_per_million"] ?: rates["usd_output_per_million"] ?: rates["completion_per_million"] ?: rates["output_tokens_per_million"] ?: rates["image_output_tokens_per_million"] ?: 0.0
+                                                val inputRate = rates["input_per_million"] ?: rates["image_input_per_million"] ?: rates["input_usd_per_million"] ?: rates["usd_input_per_million"] ?: rates["prompt_per_million"] ?: rates["input_tokens_per_million"] ?: rates["image_input_tokens_per_million"] ?: 0.0
+                                                val estimate = when {
+                                                    perImage > 0 -> perImage
+                                                    perRequest > 0 -> perRequest
+                                                    outputRate > 0 -> outputRate * 8000.0 / 1_000_000.0 + inputRate * 1200.0 / 1_000_000.0
+                                                    else -> 0.0
+                                                }
+                                                Surface(
+                                                    onClick = {
+                                                        if (estimate <= 0.0) {
+                                                            error = "تعرفه مدل «\${option.name}» قابل برآورد نیست؛ انتخاب متوقف شد."
+                                                        } else {
+                                                            pendingImageEditModelId = option.id
+                                                            pendingImageEditModelName = option.name
+                                                            pendingImageEstimateCredits = kotlin.math.ceil(estimate).toLong().coerceAtLeast(1L)
+                                                            showChatImageEditModelPicker = false
+                                                            showImageCostConfirm = true
+                                                        }
+                                                    },
+                                                    color = SupraGlass.Navy,
+                                                    shape = RoundedCornerShape(12.dp),
+                                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x335E8F99))
+                                                ) {
+                                                    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                                        Text(option.name, color = Color.White, fontWeight = FontWeight.SemiBold)
+                                                        Text("برآورد اولیه: حدود " + java.text.NumberFormat.getNumberInstance(java.util.Locale.US).format(kotlin.math.ceil(estimate).toLong().coerceAtLeast(1L)) + " کردیت", color = Muted, style = MaterialTheme.typography.labelSmall)
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                },
+                                confirmButton = { TextButton(onClick = { showChatImageEditModelPicker = false }) { Text("انصراف", color = Gold) } }
+                            )
+                        }
                         if (showImageCostConfirm) {
                             AlertDialog(
                                 onDismissRequest = { showImageCostConfirm = false },
                                 containerColor = Panel,
-                                title = { Text("تأیید هزینه ساخت تصویر", color = Gold) },
-                                text = { Text("برآورد هزینه این تصویر: حدود " + java.text.NumberFormat.getNumberInstance(java.util.Locale.US).format(pendingImageEstimateCredits) + " کردیت. قبل از شروع رزرو می‌شود و پس از مشخص‌شدن مصرف واقعی تسویه خواهد شد.") },
+                                title = { Text(if (pendingImageEditModelId.isNotBlank()) "تأیید هزینه ویرایش عکس" else "تأیید هزینه ساخت تصویر", color = Gold) },
+                                text = { Text(
+                                    (if (pendingImageEditModelId.isNotBlank()) "مدل ویرایش: $pendingImageEditModelName. " else "") +
+                                        "برآورد اولیه حدود " + java.text.NumberFormat.getNumberInstance(java.util.Locale.US).format(pendingImageEstimateCredits) +
+                                        " کردیت است. مبلغ نهایی براساس تعرفه و مصرف واقعی محاسبه می‌شود؛ پیش از تأیید هیچ هزینه‌ای کسر نمی‌شود."
+                                ) },
                                 confirmButton = { TextButton(onClick = {
                                     showImageCostConfirm = false
                                     sendMessage(questionOverride = pendingImagePrompt, imageConfirmed = true)
-                                }) { Text("تأیید و ساخت", color = Gold) } },
-                                dismissButton = { TextButton(onClick = { showImageCostConfirm = false }) { Text("انصراف") } }
+                                }) { Text(if (pendingImageEditModelId.isNotBlank()) "تأیید و ویرایش" else "تأیید و ساخت", color = Gold) } },
+                                dismissButton = { TextButton(onClick = {
+                                    showImageCostConfirm = false
+                                    pendingImageEditModelId = ""
+                                    pendingImageEditModelName = ""
+                                }) { Text("انصراف") } }
                             )
                         }
                         if (showGiftDialog) {
