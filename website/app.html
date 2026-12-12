@@ -477,7 +477,8 @@ function detectChatTask(value,hasImage=false){
  if(/(?:ویدئو|ویدیو|کلیپ|فیلم|انیمیشن|video|clip|animation)/i.test(q))return {type:"video",label:"ساخت ویدئو"};
  if(/(?:موسیقی|آهنگ|ملودی|موزیک|موسیقی متن|افکت صوتی|soundtrack|music|song|sound effect)/i.test(q))return {type:"music",label:"ساخت موسیقی و صدا"};
  if(/(?:بخون|بخوان|با صدا|صداش کن|تلفظ کن|گویندگی|نریشن|voice.?over|read aloud|speak|text.?to.?speech|tts)/i.test(q))return {type:"tts",label:"تبدیل متن به گفتار"};
- if(hasImage){if(isLikelyImageEditRequest(q))return {type:"image",label:"ویرایش تصویر مرجع",edit:true};return {type:"chat",label:"تحلیل تصویر"};}\n if(/(?:عکس|تصویر|پوستر|لوگو|طرح گرافیکی|image|photo|picture|poster|logo)/i.test(q))return {type:"image",label:"ساخت تصویر",edit:false};
+ if(hasImage){if(isLikelyImageEditRequest(q))return {type:"image",label:"ویرایش تصویر مرجع",edit:true};return {type:"chat",label:"تحلیل تصویر"};}
+ if(/(?:عکس|تصویر|پوستر|لوگو|طرح گرافیکی|image|photo|picture|poster|logo)/i.test(q))return {type:"image",label:"ساخت تصویر",edit:false};
  return {type:"chat",label:"گفت‌وگو و تحلیل"};
 }
 function isLikelyImageEditRequest(value){
@@ -548,7 +549,10 @@ async function send(){
  const text=input.value.trim();
  if(!text&&!attachedImage)return;
  if(button.disabled)return;
- const requestedTask=detectChatTask(text,!!attachedImage);\n if(!pendingVisionSelection&&(requestedTask.type!=="chat"||attachedImage)){openVisionModelChooser(requestedTask);return;}\n const visionChoice=pendingVisionSelection;pendingVisionSelection=null;\n chatBillingMode="free";
+ const requestedTask=detectChatTask(text,!!attachedImage);
+ if(!pendingVisionSelection&&(requestedTask.type!=="chat"||attachedImage)){openVisionModelChooser(requestedTask);return;}
+ const visionChoice=pendingVisionSelection;pendingVisionSelection=null;
+ chatBillingMode="free";
  button.disabled=true;button.textContent="در حال اتصال…";
  let userMessageAdded=false;
  try{
