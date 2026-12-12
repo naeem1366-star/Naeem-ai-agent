@@ -492,7 +492,7 @@ async function loadChatTaskModels(task){
  const type=task.type;
  if(type==="chat"){
   const d=await emaRequest("/v1/gisoo/models?type=chat");
-  return (d.data||[]).filter(catalogHasPrice).map(x=>({...x,provider:"gisoo",model:"gisoo:"+x.id}));
+  return (d.data||[]).filter(catalogHasPrice).map(x=>({...x,provider:"gisoo",model:x.id}));
  }
  if(type==="image"||type==="video"){
   const [media,gisoo]=await Promise.allSettled([
