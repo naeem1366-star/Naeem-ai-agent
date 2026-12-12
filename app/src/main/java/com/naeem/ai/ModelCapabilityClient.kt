@@ -21,17 +21,18 @@ data class VerifiedModelCapabilities(
     val speechToText: Boolean,
     val speechToSpeech: Boolean,
     val tools: Boolean,
-    val reasoning: Boolean
+    val reasoning: Boolean,
+    val executableTypes: List<String>
 ) {
     fun summary(): String = buildList {
         add("چت")
         if (imageInput) add("ورودی تصویر")
-        if (imageGeneration) add("تولید تصویر")
-        if (videoGeneration) add("تولید ویدیو")
-        if (musicGeneration) add("تولید موسیقی")
-        if (textToSpeech) add("تبدیل متن به صدا")
-        if (speechToText) add("تبدیل صدا به متن")
-        if (speechToSpeech) add("تبدیل صدا به صدا")
+        if (imageGeneration) add("تولید تصویر" + if ("image" in executableTypes) " (اجرای متصل)" else " (فقط اعلام قابلیت)")
+        if (videoGeneration) add("تولید ویدیو" + if ("video" in executableTypes) " (اجرای متصل)" else " (فقط اعلام قابلیت)")
+        if (musicGeneration) add("تولید موسیقی" + if ("music" in executableTypes) " (اجرای متصل)" else " (فقط اعلام قابلیت)")
+        if (textToSpeech) add("تبدیل متن به صدا" + if ("audioTts" in executableTypes) " (اجرای متصل)" else " (فقط اعلام قابلیت)")
+        if (speechToText) add("تبدیل صدا به متن" + if ("audioStt" in executableTypes) " (اجرای متصل)" else " (فقط اعلام قابلیت)")
+        if (speechToSpeech) add("تبدیل صدا به صدا" + if ("audioSts" in executableTypes) " (اجرای متصل)" else " (فقط اعلام قابلیت)")
         if (tools) add("فراخوانی ابزار")
         if (reasoning) add("استدلال")
     }.joinToString("، ")
@@ -80,7 +81,16 @@ class ModelCapabilityClient {
                     speechToText = caps.optBoolean("speechToText"),
                     speechToSpeech = caps.optBoolean("speechToSpeech"),
                     tools = caps.optBoolean("tools"),
-                    reasoning = caps.optBoolean("reasoning")
+                    reasoning = caps.optBoolean("reasoning"),
+                    executableTypes = buildList {
+                        val executable = caps.optJSONObject("executable") ?: JSONObject()
+                        if (executable.optBoolean("image")) add("image")
+                        if (executable.optBoolean("video")) add("video")
+                        if (executable.optBoolean("music")) add("music")
+                        if (executable.optBoolean("audioTts")) add("audioTts")
+                        if (executable.optBoolean("audioStt")) add("audioStt")
+                        if (executable.optBoolean("audioSts")) add("audioSts")
+                    }
                 )
             }
         }
