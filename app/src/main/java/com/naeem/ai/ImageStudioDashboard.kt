@@ -150,11 +150,14 @@ fun ImageStudioDashboard(
         selected = model
         onModelSelected("gisoo:" + model.id)
         val caps = runCatching { JSONObject(model.capabilitiesJson) }.getOrDefault(JSONObject())
-        val sizes = imageCapabilityArray(caps, "sizes", "image_sizes")
+        val rawSizes = imageCapabilityArray(caps, "sizes", "image_sizes")
+        val aspectRatios = imageCapabilityArray(caps, "aspect_ratios", "supported_aspect_ratios", "aspect_ratio")
+            .ifEmpty { rawSizes.filter { it.equals("auto", true) || it.matches(Regex("\\d{1,2}:\\d{1,2}")) } }
+        val resolutions = imageCapabilityArray(caps, "resolutions", "image_resolutions", "resolution")
+            .ifEmpty { rawSizes.filter { it.matches(Regex("\\d+(?:\\.\\d+)?[kK]")) } }
+        val sizes = rawSizes.filterNot { it in aspectRatios || it in resolutions }
         val qualities = imageCapabilityArray(caps, "quality", "qualities", "quality_levels", "image_quality")
         val formats = imageCapabilityArray(caps, "output_formats", "output_format", "formats", "image_formats")
-        val aspectRatios = imageCapabilityArray(caps, "aspect_ratios", "supported_aspect_ratios")
-        val resolutions = imageCapabilityArray(caps, "resolutions", "image_resolutions")
         size = sizes.firstOrNull().orEmpty()
         quality = qualities.firstOrNull().orEmpty()
         outputFormat = formats.firstOrNull().orEmpty()
@@ -247,11 +250,14 @@ fun ImageStudioDashboard(
             model.id in setOf("gemini-3.1-flash-image", "gemini-3-pro-image", "gemini-3.1-flash-lite-image")
         )
     val referenceLimit = imageReferenceLimit(caps).takeIf { it > 0 } ?: if (supportsReferences) 4 else 0
-    val sizes = imageCapabilityArray(caps, "sizes", "image_sizes")
+    val rawSizes = imageCapabilityArray(caps, "sizes", "image_sizes")
+    val aspectRatios = imageCapabilityArray(caps, "aspect_ratios", "supported_aspect_ratios", "aspect_ratio")
+        .ifEmpty { rawSizes.filter { it.equals("auto", true) || it.matches(Regex("\\d{1,2}:\\d{1,2}")) } }
+    val resolutions = imageCapabilityArray(caps, "resolutions", "image_resolutions", "resolution")
+        .ifEmpty { rawSizes.filter { it.matches(Regex("\\d+(?:\\.\\d+)?[kK]")) } }
+    val sizes = rawSizes.filterNot { it in aspectRatios || it in resolutions }
     val qualities = imageCapabilityArray(caps, "quality", "qualities", "quality_levels", "image_quality")
     val formats = imageCapabilityArray(caps, "output_formats", "output_format", "formats", "image_formats")
-    val aspectRatios = imageCapabilityArray(caps, "aspect_ratios", "supported_aspect_ratios")
-    val resolutions = imageCapabilityArray(caps, "resolutions", "image_resolutions")
     val supportsTransparent = (
         imageCapabilityFlag(caps, "transparent_background", "supports_transparent_background") ||
             model?.id == "gpt-image-1-mini" || model?.id == "gpt-image-1.5"
