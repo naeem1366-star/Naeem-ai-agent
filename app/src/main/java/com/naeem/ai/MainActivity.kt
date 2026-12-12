@@ -484,6 +484,7 @@ fun NaeemApp(store: SecureConfigStore) {
         val finalQuestion = question.ifBlank { "این تصویر را با جزئیات بررسی و تحلیل کن." }
         val shouldGenerateImage = taskType == "image_generate" || taskType == "image_edit"
         prompt = ""
+        if (shouldGenerateImage) imageMode = false
         selectedImageBase64 = null
         selectedImage = null
         messages.add(ChatMessage(if (shouldGenerateImage) (if (taskType == "image_edit") "ویرایش تصویر: " else "ساخت تصویر: ") + finalQuestion else finalQuestion, true, imagePreview))
@@ -528,7 +529,7 @@ fun NaeemApp(store: SecureConfigStore) {
                         val findings = deepSearchClient.search(finalQuestion, 8)
                         val sourceText = findings.mapIndexed { index, item -> "[$index] ${item.title}\n${item.snippet}\nURL: ${item.url}" }.joinToString("\n\n")
                         val researchPrompt = "برای پرسش زیر یک گزارش پژوهشی دقیق و فارسی بنویس. از منابع زیر استفاده کن، ادعاها را به شماره منبع ارجاع بده، اختلاف اطلاعات را مشخص کن و در پایان فهرست منابع را با URL کامل بیاور. اگر منابع کافی نیستند صادقانه بگو.\n\nپرسش: $finalQuestion\n\nمنابع وب:\n$sourceText$memoryContext"
-                        val report = client.send(baseUrl, model, apiKey, researchPrompt)
+                        val researchSession = authSession ?: authClient.restoreSession()\n                            ?: throw IllegalStateException("برای پژوهش عمیق ابتدا وارد حساب EMA شو.")\n                        authSession = researchSession\n                        val report = client.sendFreeEma(researchSession.accessToken, researchPrompt, provider = chosenModel.provider, model = chosenModel.id, allowPaid = chosenModel.provider == "gisoo")
                         report + "\n\nمنابع بررسی‌شده:\n" + findings.mapIndexed { index, item -> "[${index + 1}] ${item.title} — ${item.url}" }.joinToString("\n")
                     } else {
                         val memoryAwarePrompt = finalQuestion + memoryContext
