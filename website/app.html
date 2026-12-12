@@ -560,7 +560,7 @@ async function send(){
   try{await persistCurrentConversation(session)}
   catch(error){console.warn("EMA conversation pre-save failed:",error);toast("پیام ارسال می‌شود؛ ذخیرهٔ ابری تاریخچه فعلاً انجام نشد.")}
   const systemText="تو ایما هستی؛ دستیار هوشمند زندگی، کار و تصمیم‌گیری. پاسخ را به زبان پیام کاربر بده؛ اگر کاربر فارسی می‌نویسد فقط فارسی طبیعی و صمیمی پاسخ بده. از حافظه فقط با رضایت روشن کاربر استفاده کن."+priorContext;
-  const data=await emaRequest("/v1/chat/completions",{method:"POST",body:JSON.stringify({provider:imageSnapshot?(visionChoice?.provider||"auto"):"auto",model:imageSnapshot?(visionChoice?.model||"auto"):"auto",messages:[{role:"system",content:systemText},...messages.filter(m=>m&&["user","assistant"].includes(m.role)&&m.content!==undefined).slice(-24).map(m=>({role:m.role,content:m.content}))],temperature:.65,max_tokens:1800,app_version:"web-1"})});
+  const data=await emaRequest("/v1/chat/completions",{method:"POST",body:JSON.stringify({provider:imageSnapshot?(visionChoice?.provider||"auto"):"auto",model:imageSnapshot?(visionChoice?.model||"auto"):"auto",allow_paid:imageSnapshot&&visionChoice?.provider==="gisoo",messages:[{role:"system",content:systemText},...messages.filter(m=>m&&["user","assistant"].includes(m.role)&&m.content!==undefined).slice(-24).map(m=>({role:m.role,content:m.content}))],temperature:.65,max_tokens:1800,app_version:"web-1"})});
   let answer=data.choices?.[0]?.message?.content;
   if(Array.isArray(answer))answer=answer.map(x=>x.text||"").join("");
   if(!answer)throw new Error("موتور گفت‌وگو پاسخ خالی برگرداند.");
