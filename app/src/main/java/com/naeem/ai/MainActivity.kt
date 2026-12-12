@@ -478,8 +478,15 @@ fun NaeemApp(store: SecureConfigStore) {
                     }
                     "music" -> {
                         val generated = mediaTaskClient.generateMusic(session.accessToken, modelChoice.id, taskPrompt, seconds)
-                        val detail = generated.url?.let { "\nلینک فایل: $it" } ?: generated.text
-                        messages.add(ChatMessage("🎵 موسیقی: $detail", false))
+                        if (generated.bytes != null) {
+                            val folder = context.getExternalFilesDir(android.os.Environment.DIRECTORY_MUSIC) ?: context.cacheDir
+                            val output = File(folder, "EMA_music_${System.currentTimeMillis()}.mp3")
+                            output.writeBytes(generated.bytes)
+                            messages.add(ChatMessage("🎵 موسیقی ساخته شد و ذخیره شد: ${output.name}", false))
+                        } else {
+                            val detail = generated.url?.let { "\nلینک فایل: $it" } ?: generated.text
+                            messages.add(ChatMessage("🎵 موسیقی: $detail", false))
+                        }
                     }
                     "audio_tts" -> {
                         val bytes = mediaTaskClient.synthesizeSpeech(session.accessToken, modelChoice.id, taskPrompt)
@@ -529,7 +536,7 @@ fun NaeemApp(store: SecureConfigStore) {
             mediaTaskPrompt = question.ifBlank {
                 if (detectedMediaTask == "image") "این تصویر را مطابق توضیحات ویرایش کن." else ""
             }
-            mediaTaskSeconds = Regex("(\\d{1,2})\\s*(?:ثانیه|second|seconds)").find(question)?.groupValues?.get(1) ?: "5"
+            mediaTaskSeconds = Regex("(\\d{1,2})\\s*(?:ثانیه|second|seconds)").find(question)?.groupValues?.get(1) ?: if (detectedMediaTask == "music") "30" else "5"
             scope.launch {
                 loadingMediaModels = true
                 error = ""
