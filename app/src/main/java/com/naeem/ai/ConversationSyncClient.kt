@@ -75,7 +75,7 @@ class ConversationSyncClient {
                     if (id.isBlank()) return@mapNotNull null
                     CloudConversation(
                         id = id,
-                        title = item.optString("title", "گفت‌وگوی تازه"),
+                        title = item.optString("title", "گفت‌وگوی تازه").ifBlank { "گفت‌وگوی تازه" },
                         createdAt = parseTime(item.optString("created_at")),
                         updatedAt = parseTime(item.optString("updated_at")),
                         archivedAt = if (item.isNull("archived_at")) null else parseTime(item.optString("archived_at")),
@@ -101,7 +101,7 @@ class ConversationSyncClient {
                     val id = item.optString("id")
                     if (id.isBlank()) return@mapNotNull null
                     CloudConversation(
-                        id, item.optString("title", "گفت‌وگوی قبلی"),
+                        id, item.optString("title", "گفت‌وگوی قبلی").ifBlank { "گفت‌وگوی قبلی" },
                         parseTime(item.optString("created_at")),
                         parseTime(item.optString("updated_at")),
                         if (item.isNull("archived_at")) null else parseTime(item.optString("archived_at")),
