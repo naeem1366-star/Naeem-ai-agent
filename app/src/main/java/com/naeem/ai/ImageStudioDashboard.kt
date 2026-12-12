@@ -150,13 +150,15 @@ fun ImageStudioDashboard(
         selected = model
         onModelSelected("gisoo:" + model.id)
         val caps = runCatching { JSONObject(model.capabilitiesJson) }.getOrDefault(JSONObject())
+        val isNanoBanana21 = model.id.contains("nano-banana-2.1", true) || model.name.contains("nano banana 2.1", true)
         val rawSizes = imageCapabilityArray(caps, "sizes", "image_sizes")
         val aspectRatios = imageCapabilityArray(caps, "aspect_ratios", "supported_aspect_ratios", "aspect_ratio")
             .ifEmpty { rawSizes.filter { it.equals("auto", true) || it.matches(Regex("\\d{1,2}:\\d{1,2}")) } }
         val resolutions = imageCapabilityArray(caps, "resolutions", "image_resolutions", "resolution")
-            .ifEmpty { rawSizes.filter { it.matches(Regex("\\d+(?:\\.\\d+)?[kK]")) } }
-        val sizes = rawSizes.filterNot { it in aspectRatios || it in resolutions }
+        val sizes = rawSizes.filterNot { it in aspectRatios }
+            .ifEmpty { if (isNanoBanana21) listOf("1024x1024", "1536x1024", "1024x1536", "1792x1024", "1024x1792") else emptyList() }
         val qualities = imageCapabilityArray(caps, "quality", "qualities", "quality_levels", "image_quality")
+            .ifEmpty { if (isNanoBanana21) listOf("1K", "2K", "4K") else emptyList() }
         val formats = imageCapabilityArray(caps, "output_formats", "output_format", "formats", "image_formats")
         size = sizes.firstOrNull().orEmpty()
         quality = qualities.firstOrNull().orEmpty()
@@ -166,7 +168,7 @@ fun ImageStudioDashboard(
         outputCount = 1
         transparentBackground = false
         val supportsImageReference = imageCapabilityFlag(caps, "image_input", "input_image", "reference_images", "supports_reference_images") ||
-            model.id in setOf("gemini-3.1-flash-image", "gemini-3-pro-image", "gemini-3.1-flash-lite-image")
+            isNanoBanana21 || model.id in setOf("gemini-3.1-flash-image", "gemini-3-pro-image", "gemini-3.1-flash-lite-image")
         if (!supportsImageReference) {
             references.forEach { runCatching { it.bitmap.recycle() } }
             references = emptyList()
@@ -247,16 +249,18 @@ fun ImageStudioDashboard(
     }
     val supportsReferences = model != null && (
         imageCapabilityFlag(caps, "image_input", "input_image", "reference_images", "supports_reference_images") ||
-            model.id in setOf("gemini-3.1-flash-image", "gemini-3-pro-image", "gemini-3.1-flash-lite-image")
+            isNanoBanana21 || model.id in setOf("gemini-3.1-flash-image", "gemini-3-pro-image", "gemini-3.1-flash-lite-image")
         )
     val referenceLimit = imageReferenceLimit(caps).takeIf { it > 0 } ?: if (supportsReferences) 4 else 0
+    val isNanoBanana21 = model?.let { it.id.contains("nano-banana-2.1", true) || it.name.contains("nano banana 2.1", true) } == true
     val rawSizes = imageCapabilityArray(caps, "sizes", "image_sizes")
     val aspectRatios = imageCapabilityArray(caps, "aspect_ratios", "supported_aspect_ratios", "aspect_ratio")
         .ifEmpty { rawSizes.filter { it.equals("auto", true) || it.matches(Regex("\\d{1,2}:\\d{1,2}")) } }
     val resolutions = imageCapabilityArray(caps, "resolutions", "image_resolutions", "resolution")
-        .ifEmpty { rawSizes.filter { it.matches(Regex("\\d+(?:\\.\\d+)?[kK]")) } }
-    val sizes = rawSizes.filterNot { it in aspectRatios || it in resolutions }
+    val sizes = rawSizes.filterNot { it in aspectRatios }
+        .ifEmpty { if (isNanoBanana21) listOf("1024x1024", "1536x1024", "1024x1536", "1792x1024", "1024x1792") else emptyList() }
     val qualities = imageCapabilityArray(caps, "quality", "qualities", "quality_levels", "image_quality")
+        .ifEmpty { if (isNanoBanana21) listOf("1K", "2K", "4K") else emptyList() }
     val formats = imageCapabilityArray(caps, "output_formats", "output_format", "formats", "image_formats")
     val supportsTransparent = (
         imageCapabilityFlag(caps, "transparent_background", "supports_transparent_background") ||
