@@ -88,9 +88,11 @@ private fun detectMediaTaskType(text: String, hasReferenceImage: Boolean = false
     val create = Regex("(بساز|تولید\\s*کن|ایجاد\\s*کن|ساخت|generate|create|make|edit|ویرایش|تغییر|عوض)")
     val video = Regex("(ویدیو|ویدئو|کلیپ|video)")
     val music = Regex("(موسیقی|آهنگ|ملودی|موزیک|music|song|soundtrack)")
+    val speech = Regex("(صدا|گفتار|voice|speech|tts)")
     val image = Regex("(تصویر|عکس|image|photo|picture)")
     if (video.containsMatchIn(value) && create.containsMatchIn(value)) return "video"
     if (music.containsMatchIn(value) && create.containsMatchIn(value)) return "music"
+    if (speech.containsMatchIn(value) && create.containsMatchIn(value)) return "audio_tts"
     if (isImageGenerationRequest(value)) return "image"
     if (hasReferenceImage && create.containsMatchIn(value)) return "image"
     return null
@@ -154,6 +156,7 @@ fun NaeemApp(store: SecureConfigStore) {
     var showMediaCostConfirmation by remember { mutableStateOf(false) }
     var loadingMediaModels by remember { mutableStateOf(false) }
     var mediaTaskSeconds by remember { mutableStateOf("5") }
+    var mediaSpeechEstimate by remember { mutableStateOf<Pair<Int, Int>?>(null) }
 
     var selectedImageBase64 by remember { mutableStateOf<String?>(null) }
     var selectedImage by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
@@ -477,6 +480,13 @@ fun NaeemApp(store: SecureConfigStore) {
                         val generated = mediaTaskClient.generateMusic(session.accessToken, modelChoice.id, taskPrompt, seconds)
                         val detail = generated.url?.let { "\nلینک فایل: $it" } ?: generated.text
                         messages.add(ChatMessage("🎵 موسیقی: $detail", false))
+                    }
+                    "audio_tts" -> {
+                        val bytes = mediaTaskClient.synthesizeSpeech(session.accessToken, modelChoice.id, taskPrompt)
+                        val folder = context.getExternalFilesDir(android.os.Environment.DIRECTORY_MUSIC) ?: context.cacheDir
+                        val output = File(folder, "EMA_voice_${System.currentTimeMillis()}.mp3")
+                        output.writeBytes(bytes)
+                        messages.add(ChatMessage("صدای فارسی ساخته شد و ذخیره شد: ${output.name}", false))
                     }
                     "video" -> {
                         val job = mediaTaskClient.createVideo(session.accessToken, modelChoice.id, taskPrompt, seconds, reference)
@@ -1153,9 +1163,24 @@ fun NaeemApp(store: SecureConfigStore) {
                             items(mediaTaskModels) { item ->
                                 Column(
                                     Modifier.fillMaxWidth().clickable {
-                                        selectedMediaTaskModel = item
                                         showMediaModelPicker = false
-                                        showMediaCostConfirmation = true
+                                        selectedMediaTaskModel = item
+                                        if (mediaTaskType == "audio_tts") {
+                                            scope.launch {
+                                                try {
+                                                    val session = authSession ?: authClient.restoreSession()
+                                                        ?: throw IllegalStateException("برای ساخت صدا وارد حساب EMA شو.")
+                                                    authSession = session
+                                                    mediaSpeechEstimate = mediaTaskClient.estimateSpeech(session.accessToken, item.id, mediaTaskPrompt)
+                                                    showMediaCostConfirmation = true
+                                                } catch (e: Exception) {
+                                                    selectedMediaTaskModel = null
+                                                    error = e.message ?: "برآورد هزینه گفتار ناموفق بود."
+                                                }
+                                            }
+                                        } else {
+                                            showMediaCostConfirmation = true
+                                        }
                                     }.padding(vertical = 10.dp)
                                 ) {
                                     Text(item.name, color = Color.White, fontWeight = FontWeight.SemiBold)
@@ -1173,7 +1198,8 @@ fun NaeemApp(store: SecureConfigStore) {
 
         if (showMediaCostConfirmation) {
             val chosen = selectedMediaTaskModel
-            val estimate = chosen?.let { mediaTaskClient.estimateCredits(mediaTaskType, it, mediaTaskSeconds.toIntOrNull() ?: 5) }
+            val estimate = if (mediaTaskType == "audio_tts") mediaSpeechEstimate?.first
+                else chosen?.let { mediaTaskClient.estimateCredits(mediaTaskType, it, mediaTaskSeconds.toIntOrNull() ?: 5) }
             AlertDialog(
                 onDismissRequest = { showMediaCostConfirmation = false; selectedMediaTaskModel = null },
                 containerColor = Panel,
@@ -1183,6 +1209,7 @@ fun NaeemApp(store: SecureConfigStore) {
                         Text(chosen?.name.orEmpty(), color = Color.White, fontWeight = FontWeight.Bold)
                         if (estimate != null) {
                             Text("برآورد هزینه: حدود $estimate کردیت", color = Color(0xFF9BE5C4), fontWeight = FontWeight.Bold)
+                            if (mediaTaskType == "audio_tts") Text("موجودی کیف پول: ${mediaSpeechEstimate?.second ?: 0} کردیت", color = Muted)
                             Text("هزینه نهایی طبق مصرف واقعی سرور محاسبه می‌شود و ممکن است کمی تفاوت داشته باشد.", color = Muted, style = MaterialTheme.typography.bodySmall)
                         } else {
                             Text("تعرفه قابل محاسبه از کاتالوگ دریافت نشد؛ برای جلوگیری از هزینه نامعلوم، اجرا غیرفعال است.", color = Color(0xFFFF9B91))
@@ -1191,8 +1218,9 @@ fun NaeemApp(store: SecureConfigStore) {
                 },
                 confirmButton = {
                     TextButton(
-                        enabled = chosen != null && estimate != null && !busy,
-                        onClick = { chosen?.let { executeMediaTask(it) }; selectedMediaTaskModel = null }
+                        enabled = chosen != null && estimate != null && estimate > 0 &&
+                            (mediaTaskType != "audio_tts" || (mediaSpeechEstimate?.second ?: 0) >= estimate) && !busy,
+                        onClick = { chosen?.let { executeMediaTask(it) }; selectedMediaTaskModel = null; mediaSpeechEstimate = null }
                     ) { Text("تأیید هزینه و اجرا", color = Gold) }
                 },
                 dismissButton = { TextButton(onClick = { showMediaCostConfirmation = false; selectedMediaTaskModel = null }) { Text("انصراف", color = Muted) } }
