@@ -105,8 +105,14 @@ jobs:
           VERSION_NAME: ${{ steps.app_version.outputs.name }}
         run: |
           RELEASE_TAG="ema-android-${VERSION_NAME}-signed"
-          gh release create "${RELEASE_TAG}" --title "EMA Android — ${VERSION_NAME} (stable signing)" --notes "EMA Android version ${VERSION_NAME}, signed with the permanent EMA release key."
-          gh release upload "${RELEASE_TAG}" EMA-Android.apk
+          RELEASE_TITLE="EMA Android — ${VERSION_NAME} (stable signing)"
+          RELEASE_NOTES="EMA Android version ${VERSION_NAME}, signed with the permanent EMA release key."
+          if gh release view "${RELEASE_TAG}" >/dev/null 2>&1; then
+            gh release edit "${RELEASE_TAG}" --title "${RELEASE_TITLE}" --notes "${RELEASE_NOTES}"
+          else
+            gh release create "${RELEASE_TAG}" --title "${RELEASE_TITLE}" --notes "${RELEASE_NOTES}"
+          fi
+          gh release upload "${RELEASE_TAG}" EMA-Android.apk --clobber
 
       - name: Use current website from main
         run: |
