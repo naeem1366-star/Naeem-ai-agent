@@ -131,6 +131,15 @@ fun NaeemApp(store: SecureConfigStore) {
     var busy by remember { mutableStateOf(false) }
     var listening by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
+    var modelPickerOpen by remember { mutableStateOf(false) }
+    var modelPickerLoading by remember { mutableStateOf(false) }
+    var modelPickerError by remember { mutableStateOf("") }
+    var modelPickerTitle by remember { mutableStateOf("انتخاب مدل") }
+    var modelPickerOptions by remember { mutableStateOf<List<EmaModelOption>>(emptyList()) }
+    var modelPickerConfirmed by remember { mutableStateOf(false) }
+    var selectedTaskModel by remember { mutableStateOf<EmaModelOption?>(null) }
+    var paidModelPending by remember { mutableStateOf<EmaModelOption?>(null) }
+    var selectedTaskType by remember { mutableStateOf("chat") }
     var authSession by remember { mutableStateOf<SupabaseSession?>(null) }
     var authDisplayName by remember { mutableStateOf("") }
     var showAuthDialog by remember { mutableStateOf(false) }
@@ -412,26 +421,91 @@ fun NaeemApp(store: SecureConfigStore) {
         val imageToSend = selectedImageBase64
         val imagePreview = selectedImage
         if ((question.isBlank() && imageToSend.isNullOrBlank()) || busy) return
+        val normalizedQuestion = question.lowercase().replace('ي', 'ی').replace('ك', 'ک')
+        val isReferenceEdit = imageToSend != null && Regex("(?:ادیت|ویرایش|تغییر|اصلاح|بازساز|بساز|نور|روشن|تیره|پس.?زمینه|لباس|موها|حذف|اضافه|سافت.?لایت|soft\\s*light|edit|retouch|modify|change|transform|recreate|relight|replace|remove|add)").containsMatchIn(normalizedQuestion)
+        val taskType = when {
+            imageToSend != null && isReferenceEdit -> "image_edit"
+            imageToSend != null -> "image_analysis"
+            imageMode || isImageGenerationRequest(question) -> "image_generate"
+            else -> "chat"
+        }
+        if (!modelPickerConfirmed) {
+            selectedTaskType = taskType
+            modelPickerTitle = when (taskType) {
+                "image_edit" -> "انتخاب مدل ویرایش عکس"
+                "image_analysis" -> "انتخاب مدل تحلیل تصویر"
+                "image_generate" -> "انتخاب مدل ساخت تصویر"
+                else -> "انتخاب مدل گفت‌وگو"
+            }
+            modelPickerOptions = if (taskType == "chat") listOf(EmaModelOption("auto", "چت رایگان ایما", "auto", true)) else emptyList()
+            modelPickerError = ""
+            modelPickerLoading = true
+            modelPickerOpen = true
+            scope.launch {
+                try {
+                    val session = authSession ?: authClient.restoreSession()
+                    if (session == null) {
+                        showAuthDialog = true
+                        throw IllegalStateException("برای دریافت فهرست مدل‌ها ابتدا وارد حساب EMA شو.")
+                    }
+                    authSession = session
+                    val catalogType = if (taskType == "image_analysis") "chat" else if (taskType == "image_edit" || taskType == "image_generate") "image" else "chat"
+                    val fetched = client.loadGisooModels(session.accessToken, catalogType)
+                    val usable = fetched.filter { option ->
+                        val priceExists = option.pricing.length() > 0
+                        val caps = option.capabilities
+                        when (taskType) {
+                            "image_analysis" -> priceExists && (caps.optBoolean("vision") || caps.optBoolean("image_input") || caps.optBoolean("input_image") || caps.optBoolean("image"))
+                            "image_edit" -> priceExists && (caps.optBoolean("image_input") || caps.optBoolean("input_image") || caps.optBoolean("reference_images") || caps.optBoolean("supports_reference_images") ||
+                                option.id in setOf("gemini-3.1-flash-image", "gemini-3-pro-image", "gemini-3.1-flash-lite-image", "gemini-nano-banana-2.1"))
+                            "image_generate" -> priceExists
+                            else -> priceExists
+                        }
+                    }
+                    modelPickerOptions = modelPickerOptions + usable
+                    if (modelPickerOptions.isEmpty()) {
+                        modelPickerError = when (taskType) {
+                            "image_analysis" -> "در حال حاضر هیچ مدل بیناییِ قابل‌استفاده‌ای در فهرست EMA نیست؛ درخواست ارسال نمی‌شود و هزینه‌ای کسر نخواهد شد."
+                            "image_edit" -> "مدل دارای قابلیت دریافت عکس مرجع پیدا نشد؛ برای جلوگیری از خطا و هزینه نامعلوم، تصویر ارسال نشد."
+                            "image_generate" -> "مدل فعال ساخت تصویر در فهرست گیسو پیدا نشد."
+                            else -> "مدل فعالی پیدا نشد."
+                        }
+                    }
+                } catch (e: Exception) {
+                    modelPickerError = e.message ?: "دریافت فهرست مدل‌ها ناموفق بود."
+                } finally {
+                    modelPickerLoading = false
+                }
+            }
+            return
+        }
+        modelPickerConfirmed = false
+        val chosenModel = selectedTaskModel ?: EmaModelOption("auto", "چت رایگان ایما", "auto", true)
         val finalQuestion = question.ifBlank { "این تصویر را با جزئیات بررسی و تحلیل کن." }
-        val shouldGenerateImage = imageMode || isImageGenerationRequest(finalQuestion)
+        val shouldGenerateImage = taskType == "image_generate" || taskType == "image_edit"
         prompt = ""
+        if (shouldGenerateImage) imageMode = false
         selectedImageBase64 = null
         selectedImage = null
-        messages.add(ChatMessage(if (shouldGenerateImage) "ساخت تصویر: $finalQuestion" else finalQuestion, true, imagePreview))
+        messages.add(ChatMessage(if (shouldGenerateImage) (if (taskType == "image_edit") "ویرایش تصویر: " else "ساخت تصویر: ") + finalQuestion else finalQuestion, true, imagePreview))
         busy = true
         error = ""
         scope.launch {
             try {
                 if (shouldGenerateImage) {
-                    val bitmap = imageClient.generate(baseUrl, apiKey, imageModel, finalQuestion)
+                    val imageSession = authSession ?: authClient.restoreSession()
+                        ?: throw IllegalStateException("نشست EMA منقضی شده است؛ دوباره وارد حساب شو.")
+                    authSession = imageSession
+                    val bitmap = imageClient.generateViaEma(
+                        imageSession.accessToken,
+                        "gisoo:" + chosenModel.id.removePrefix("gisoo:"),
+                        finalQuestion,
+                        if (taskType == "image_edit") imageToSend else null
+                    )
                     dataStore.saveImage(bitmap, finalQuestion)
                     albumImages = dataStore.images()
-                    messages.add(ChatMessage("تصویر ساخته شد و در آلبوم ذخیره شد.", false, bitmap.asImageBitmap()))
-                    val imageSession = authSession ?: authClient.restoreSession()
-                    if (imageSession != null) {
-                        authSession = imageSession
-                        conversationSyncClient.save(imageSession.accessToken, imageSession.userId, conversationId, messages.toList())
-                    }
+                    messages.add(ChatMessage(if (taskType == "image_edit") "ویرایش تصویر انجام شد و در آلبوم ذخیره شد." else "تصویر ساخته شد و در آلبوم ذخیره شد.", false, bitmap.asImageBitmap()))
+                    conversationSyncClient.save(imageSession.accessToken, imageSession.userId, conversationId, messages.toList())
                 } else {
                     val financeReply = recordFinanceCommand(finalQuestion)
                     if (financeReply != null) {
@@ -455,7 +529,10 @@ fun NaeemApp(store: SecureConfigStore) {
                         val findings = deepSearchClient.search(finalQuestion, 8)
                         val sourceText = findings.mapIndexed { index, item -> "[$index] ${item.title}\n${item.snippet}\nURL: ${item.url}" }.joinToString("\n\n")
                         val researchPrompt = "برای پرسش زیر یک گزارش پژوهشی دقیق و فارسی بنویس. از منابع زیر استفاده کن، ادعاها را به شماره منبع ارجاع بده، اختلاف اطلاعات را مشخص کن و در پایان فهرست منابع را با URL کامل بیاور. اگر منابع کافی نیستند صادقانه بگو.\n\nپرسش: $finalQuestion\n\nمنابع وب:\n$sourceText$memoryContext"
-                        val report = client.send(baseUrl, model, apiKey, researchPrompt)
+                        val researchSession = authSession ?: authClient.restoreSession()
+                            ?: throw IllegalStateException("برای پژوهش عمیق ابتدا وارد حساب EMA شو.")
+                        authSession = researchSession
+                        val report = client.sendFreeEma(researchSession.accessToken, researchPrompt, provider = chosenModel.provider, model = chosenModel.id, allowPaid = chosenModel.provider == "gisoo")
                         report + "\n\nمنابع بررسی‌شده:\n" + findings.mapIndexed { index, item -> "[${index + 1}] ${item.title} — ${item.url}" }.joinToString("\n")
                     } else {
                         val memoryAwarePrompt = finalQuestion + memoryContext
@@ -470,7 +547,7 @@ fun NaeemApp(store: SecureConfigStore) {
                         }
                         authSession = session
                         conversationSyncClient.save(session.accessToken, session.userId, conversationId, messages.toList())
-                        client.sendFreeEma(session.accessToken, memoryAwarePrompt, imageToSend)
+                        client.sendFreeEma(session.accessToken, memoryAwarePrompt, imageToSend, chosenModel.provider, chosenModel.id, chosenModel.provider == "gisoo")
                     }
                     messages.add(ChatMessage(answer, false))
                     val syncSession = authSession ?: authClient.restoreSession()
@@ -962,6 +1039,97 @@ fun NaeemApp(store: SecureConfigStore) {
                     } else {
                         TextButton(onClick = { showAuthDialog = false }) { Text("بستن", color = Muted) }
                     }
+                }
+            )
+        }
+
+
+        if (modelPickerOpen) {
+            AlertDialog(
+                onDismissRequest = { if (!modelPickerLoading) modelPickerOpen = false },
+                containerColor = Panel,
+                title = { Text(modelPickerTitle, color = Gold) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                        Text(
+                            when (selectedTaskType) {
+                                "image_edit" -> "مدلی انتخاب کن که عکس مرجع را دریافت و بر اساس توضیحت ویرایش کند."
+                                "image_analysis" -> "فقط مدل‌هایی نمایش داده می‌شوند که ورودی تصویر را پشتیبانی می‌کنند."
+                                "image_generate" -> "مدل‌های فعال ساخت تصویر از فهرست زنده EMA دریافت می‌شوند."
+                                else -> "می‌توانی از چت رایگان ایما استفاده کنی یا مدل پولی را خودت انتخاب کنی."
+                            },
+                            color = Muted,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        if (modelPickerLoading) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                CircularProgressIndicator(modifier = Modifier.size(20.dp), color = Gold, strokeWidth = 2.dp)
+                                Text("در حال دریافت مدل‌های سازگار…", color = Muted)
+                            }
+                        }
+                        if (modelPickerOptions.isNotEmpty()) {
+                            LazyColumn(modifier = Modifier.heightIn(max = 340.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                items(modelPickerOptions) { option ->
+                                    Card(
+                                        modifier = Modifier.fillMaxWidth().clickable(enabled = !modelPickerLoading) {
+                                            if (option.free) {
+                                                selectedTaskModel = option
+                                                modelPickerConfirmed = true
+                                                modelPickerOpen = false
+                                                sendMessage(false)
+                                            } else {
+                                                paidModelPending = option
+                                            }
+                                        },
+                                        colors = CardDefaults.cardColors(containerColor = Color(0xFF292C33))
+                                    ) {
+                                        Row(Modifier.fillMaxWidth().padding(11.dp), verticalAlignment = Alignment.CenterVertically) {
+                                            Column(Modifier.weight(1f)) {
+                                                Text(option.name, color = Color.White, fontWeight = FontWeight.SemiBold)
+                                                Text(
+                                                    if (option.free) "رایگان · بدون کسر کردیت" else "مدل پولی · برای ادامه لمس کن و هزینه را تأیید کن",
+                                                    color = if (option.free) Color(0xFF9BE5C4) else Muted,
+                                                    style = MaterialTheme.typography.labelSmall
+                                                )
+                                            }
+                                            Icon(Icons.Default.ChevronRight, null, tint = Gold)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        if (modelPickerError.isNotBlank()) Text(modelPickerError, color = Color(0xFFFF9B91), style = MaterialTheme.typography.bodySmall)
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { modelPickerOpen = false }) { Text("بستن", color = Gold) }
+                }
+            )
+        }
+
+
+        if (paidModelPending != null) {
+            AlertDialog(
+                onDismissRequest = { paidModelPending = null },
+                containerColor = Panel,
+                title = { Text("تأیید مدل پولی", color = Gold) },
+                text = {
+                    Text(
+                        "مدل «" + paidModelPending!!.name + "» رایگان نیست. هزینه بر اساس تعرفه فعال و مصرف واقعی از کیف پول EMA محاسبه می‌شود. هیچ درخواستی تا تأیید تو ارسال نخواهد شد. ادامه می‌دهی؟",
+                        color = Color.White
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        selectedTaskModel = paidModelPending
+                        paidModelPending = null
+                        modelPickerConfirmed = true
+                        modelPickerOpen = false
+                        sendMessage(false)
+                    }) { Text("تأیید و ادامه", color = Gold) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { paidModelPending = null }) { Text("انصراف", color = Muted) }
                 }
             )
         }
