@@ -1,4 +1,4 @@
-name: Android APK
+name: EMA Android signed release
 on:
   workflow_dispatch:
   push:
@@ -33,36 +33,80 @@ jobs:
         with:
           gradle-version: "8.9"
 
+      - name: Validate release signing secrets
+        env:
+          KEYSTORE_B64: ${{ secrets.EMA_RELEASE_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.EMA_RELEASE_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.EMA_RELEASE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.EMA_RELEASE_KEY_PASSWORD }}
+        run: |
+          test -n "$KEYSTORE_B64" || { echo "Missing EMA_RELEASE_KEYSTORE_BASE64"; exit 1; }
+          test -n "$STORE_PASSWORD" || { echo "Missing EMA_RELEASE_STORE_PASSWORD"; exit 1; }
+          test -n "$KEY_ALIAS" || { echo "Missing EMA_RELEASE_KEY_ALIAS"; exit 1; }
+          test -n "$KEY_PASSWORD" || { echo "Missing EMA_RELEASE_KEY_PASSWORD"; exit 1; }
+          echo "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/ema-release.jks"
+          test -s "$RUNNER_TEMP/ema-release.jks"
+          echo "EMA_RELEASE_KEYSTORE_PATH=$RUNNER_TEMP/ema-release.jks" >> "$GITHUB_ENV"
+
       - name: Read app version
         id: app_version
         shell: bash
         run: |
           VERSION_CODE=$(sed -nE "s/.*versionCode[[:space:]]+([0-9]+).*/\1/p" app/build.gradle | head -n1)
           VERSION_NAME=$(sed -nE "s/.*versionName[[:space:]]+'([^']+)'.*/\1/p" app/build.gradle | head -n1)
-          test -n "$VERSION_CODE" && test -n "$VERSION_NAME"
+          test "$VERSION_CODE" -gt 5
+          test -n "$VERSION_NAME"
           echo "code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
           echo "name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
-          echo "APK_VERSION=EMA-$VERSION_NAME" >> "$GITHUB_ENV"
 
-      - name: Build release APK
-        run: gradle assembleDebug
+      - name: Build signed release APK
+        env:
+          EMA_RELEASE_STORE_PASSWORD: ${{ secrets.EMA_RELEASE_STORE_PASSWORD }}
+          EMA_RELEASE_KEY_ALIAS: ${{ secrets.EMA_RELEASE_KEY_ALIAS }}
+          EMA_RELEASE_KEY_PASSWORD: ${{ secrets.EMA_RELEASE_KEY_PASSWORD }}
+        run: gradle --no-daemon clean assembleRelease
 
-      - name: Prepare stable APK
-        run: cp app/build/outputs/apk/debug/app-debug.apk EMA-Android.apk
+      - name: Verify APK package, version, size and signature
+        id: verify
+        shell: bash
+        run: |
+          APK="app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          SIZE=$(stat -c%s "$APK")
+          test "$SIZE" -ge 20000000 || { echo "APK unexpectedly small ($SIZE bytes); refusing release."; exit 1; }
+          BADGING=$(aapt dump badging "$APK")
+          echo "$BADGING" | grep -q "package: name='com.naeem.ai' versionCode='6' versionName='1.5'"
+          NEW_CERT=$(apksigner verify --print-certs "$APK" | sed -n 's/.*Signer #1 certificate SHA-256 digest: //p' | head -n1)
+          test -n "$NEW_CERT"
+          mkdir -p "$RUNNER_TEMP/ema-v111"
+          gh release download ema-android-111-signed --dir "$RUNNER_TEMP/ema-v111" --pattern '*.apk'
+          OLD_APK=$(find "$RUNNER_TEMP/ema-v111" -maxdepth 1 -name '*.apk' | head -n1)
+          test -n "$OLD_APK"
+          OLD_CERT=$(apksigner verify --print-certs "$OLD_APK" | sed -n 's/.*Signer #1 certificate SHA-256 digest: //p' | head -n1)
+          test -n "$OLD_CERT"
+          test "$NEW_CERT" = "$OLD_CERT" || { echo "Signing certificate differs from EMA v111; refusing update."; exit 1; }
+          sha256sum "$APK" | tee EMA-Android.sha256
+          echo "size=$SIZE" >> "$GITHUB_OUTPUT"
+          echo "cert=$NEW_CERT" >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
 
       - name: Publish latest Android release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view ema-android-latest >/dev/null 2>&1 || gh release create ema-android-latest --title "EMA Android — Latest" --notes "Automatically updated with every EMA Android release."
-          gh release upload ema-android-latest EMA-Android.apk --clobber
+          APK="app/build/outputs/apk/release/app-release.apk"
+          gh release view ema-android-latest >/dev/null 2>&1 || gh release create ema-android-latest --title "EMA Android — Latest" --notes "Permanently signed EMA Android release."
+          cp "$APK" EMA-Android.apk
+          gh release upload ema-android-latest EMA-Android.apk EMA-Android.sha256 --clobber
 
-      - name: Write website download version
+      - name: Prepare current website download metadata
         env:
           VERSION_CODE: ${{ steps.app_version.outputs.code }}
           VERSION_NAME: ${{ steps.app_version.outputs.name }}
         run: |
-          mkdir -p website
+          git fetch origin main --depth=1
+          git checkout origin/main -- website
           cat > website/download.json <<EOF
           {
             "version": "$VERSION_NAME",
@@ -71,11 +115,6 @@ jobs:
             "downloadUrl": "https://github.com/${{ github.repository }}/releases/download/ema-android-latest/EMA-Android.apk"
           }
           EOF
-
-      - name: Use current website from main
-        run: |
-          git fetch origin main --depth=1
-          git checkout origin/main -- website
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
@@ -87,6 +126,5 @@ jobs:
         with:
           path: website
 
-      - name: Deploy website with new download version
-        id: deployment
+      - name: Deploy website
         uses: actions/deploy-pages@v4
