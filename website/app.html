@@ -472,52 +472,86 @@ async function loadPriorChatContext(session){if(!sb||!session?.user?.id)return "
 async function newChat(){if($("sendBtn")?.disabled){toast("ابتدا صبر کن پاسخ گفت‌وگوی فعلی کامل شود.");return}if(messages.some(m=>m?.role==="user")){try{await persistCurrentConversation()}catch(e){toast("گفت‌وگوی قبلی ذخیره نشد؛ برای جلوگیری از گم‌شدن تاریخچه، فعلاً چت تازه باز نشد: "+e.message);return}}messages=[];chatId=crypto.randomUUID();write("messages",messages);$("messages").innerHTML="";addMsg(chatGreeting,"ai")}
 
 let pendingVisionSelection=null,visionPickerBusy=false;
-async function openVisionModelChooser(){
+function isLikelyImageEditRequest(value){
+ const q=String(value||"").toLowerCase();
+ return /(?:ادیت|ویرایش|تغییر|اصلاح|بازساز|بساز|درستش کن|تبدیلش کن|رنگش|نورش|پس.?زمینه|لباسش|موهاش|حذف کن|اضافه کن|روشن.?تر|تیره.?تر|سافت.?لایت|soft\s*light|edit|retouch|modify|change|transform|restyle|recreate|make it|turn it into|replace|remove|add to|relight)/i.test(q);
+}
+async function openVisionModelChooser(mode="analysis"){
  if(visionPickerBusy)return;
  visionPickerBusy=true;
- let models=[],catalogNote="فهرست مدل‌های پولی در حال حاضر بارگذاری نشد؛ مسیر رایگان را می‌توانی امتحان کنی.";
+ let models=[],catalogNote="";
+ const isEdit=mode==="edit";
  try{
-  const catalog=await emaRequest("/v1/gisoo/models?type=chat");
+  const catalog=await emaRequest(isEdit?"/v1/gisoo/models?type=image":"/v1/gisoo/models?type=chat");
+  const priceNumber=value=>{
+   if(typeof value==="number")return Number.isFinite(value)&&value>0?value:0;
+   if(typeof value==="string"){const n=Number(value.trim().replace(/,/g,""));return Number.isFinite(n)&&n>0?n:0}
+   if(Array.isArray(value))return Math.max(0,...value.map(priceNumber));
+   if(value&&typeof value==="object")return Math.max(0,...Object.values(value).map(priceNumber));
+   return 0;
+  };
   models=(catalog.data||[]).filter(item=>{
    const c=item.capabilities||{},p=item.pricing||{},ep=item.ema_pricing_credits||{};
-   const vision=c.vision===true||c.image_input===true||c.input_image===true||c.image===true;
-   const rate=v=>typeof v==="number"?v:typeof v==="string"?Number(v)||0:v&&typeof v==="object"?Number(v.per_million||v.usd_per_million||v.price||0):0;
-   const input=rate(p.input_per_million||p.text_input_per_million||p.input_usd_per_million||p.input);
-   const output=rate(p.output_per_million||p.completion_per_million||p.output_usd_per_million||p.output);
-   const ei=rate(ep.input_per_million||ep.text_input_per_million||ep.input),eo=rate(ep.output_per_million||ep.completion_per_million||ep.output);
-   return vision&&(input>0||output>0)&&(ei>0||eo>0);
+   const hasImageInput=isEdit
+    ?(c.image_input===true||c.input_image===true||c.reference_images===true||c.supports_reference_images===true||["gemini-3.1-flash-image","gemini-3-pro-image","gemini-3.1-flash-lite-image","gemini-nano-banana-2.1"].includes(String(item.id)))
+    :(c.vision===true||c.image_input===true||c.input_image===true||c.image===true);
+   const priced=Object.keys(p).some(k=>priceNumber(p[k])>0)&&Object.keys(ep).some(k=>priceNumber(ep[k])>0);
+   return hasImageInput&&priced;
   }).map(item=>{
    const p=item.ema_pricing_credits||{};
-   const rate=v=>typeof v==="number"?v:typeof v==="string"?Number(v)||0:v&&typeof v==="object"?Number(v.per_million||v.usd_per_million||v.price||0):0;
-   const input=rate(p.input_per_million||p.text_input_per_million||p.input),output=rate(p.output_per_million||p.completion_per_million||p.output);
-   return {id:String(item.id),name:String(item.name||item.display_name||item.id),estimate:Math.max(1,Math.ceil((3000*input+700*output)/1000000))};
+   const get=(...keys)=>{for(const key of keys){const v=priceNumber(p[key]);if(v>0)return v}return 0};
+   let estimate=0;
+   if(isEdit){
+    const perImage=get("per_image","image_per_image","price_per_image","usd_per_image","output_per_image","image_output_per_image");
+    const perRequest=get("per_request","price_per_request","usd_per_request");
+    const output=get("output_per_million","image_output_per_million","output_usd_per_million","usd_output_per_million","completion_per_million","output_tokens_per_million","image_output_tokens_per_million");
+    const input=get("input_per_million","image_input_per_million","input_usd_per_million","usd_input_per_million","prompt_per_million","input_tokens_per_million","image_input_tokens_per_million");
+    estimate=perImage||perRequest||((output*8000+input*1200)/1000000);
+   }else{
+    const input=get("input_per_million","text_input_per_million","input_usd_per_million","input","prompt_per_million");
+    const output=get("output_per_million","completion_per_million","output_usd_per_million","output","completion_per_million");
+    estimate=(3000*input+700*output)/1000000;
+   }
+   return {id:String(item.id),name:String(item.name||item.display_name||item.id),estimate:Math.max(1,Math.ceil(estimate))};
   });
-  catalogNote=models.length?"مدل‌های پولی زیر ورودی تصویر دارند؛ هزینه تقریبی قبل از ارسال نمایش داده می‌شود.":"در کاتالوگ فعلی مدل پولیِ دارای ورودی تصویر و تعرفهٔ فعال پیدا نشد.";
- }catch(error){console.warn("EMA vision model catalog unavailable",error);}
+  catalogNote=models.length
+   ?(isEdit?"فقط مدل‌هایی نمایش داده می‌شوند که طبق کاتالوگ، ویرایش با تصویر مرجع را پشتیبانی می‌کنند. هزینه تقریبی قبل از اجرا نمایش داده می‌شود.":"مدل‌های پولی زیر ورودی تصویر دارند؛ هزینه تقریبی قبل از ارسال نمایش داده می‌شود.")
+   :(isEdit?"در کاتالوگ فعلی مدل پولیِ دارای قابلیت ویرایش با تصویر مرجع و تعرفه فعال پیدا نشد؛ هیچ درخواستی ارسال نمی‌شود.":"در کاتالوگ فعلی مدل پولیِ دارای ورودی تصویر و تعرفه فعال پیدا نشد.");
+ }catch(error){
+  console.warn("EMA image model catalog unavailable",error);
+  catalogNote="دریافت فهرست مدل‌ها ناموفق بود؛ برای جلوگیری از خطا و هزینه نامعلوم، درخواست ارسال نمی‌شود.";
+ }
  const overlay=document.createElement("div");
  overlay.id="emaVisionModelPicker";
  Object.assign(overlay.style,{position:"fixed",inset:"0",zIndex:"99999",background:"rgba(4,8,18,.78)",display:"grid",placeItems:"center",padding:"18px"});
  const panel=document.createElement("div");
  Object.assign(panel.style,{width:"min(100%,520px)",background:"var(--card,#171d2d)",color:"var(--text,#fff)",border:"1px solid rgba(255,255,255,.14)",borderRadius:"18px",padding:"20px",boxShadow:"0 20px 70px rgba(0,0,0,.45)"});
- const title=document.createElement("h3");title.textContent="انتخاب مدل تحلیل تصویر";title.style.margin="0 0 8px";
- const desc=document.createElement("p");desc.textContent="برای بررسی این تصویر، موتور تحلیل را انتخاب کن. بدون انتخاب تو هیچ مدل پولی اجرا نمی‌شود.";desc.className="hint";
+ const title=document.createElement("h3");title.textContent=isEdit?"انتخاب مدل ویرایش تصویر":"انتخاب مدل تحلیل تصویر";title.style.margin="0 0 8px";
+ const desc=document.createElement("p");desc.textContent=isEdit?"مدلی را انتخاب کن که بتواند عکس اصلی را دریافت و طبق توضیحت ویرایش کند. هیچ مدل پولی بدون تأیید تو اجرا نمی‌شود.":"برای بررسی تصویر، موتور تحلیل را انتخاب کن. هیچ مدل پولی بدون تأیید تو اجرا نمی‌شود.";desc.className="hint";
  const select=document.createElement("select");select.className="field";select.style.width="100%";
- const free=document.createElement("option");free.value="auto";free.textContent="مسیر رایگان ایما — بدون کسر اعتبار (در صورت دسترسی مدل بینایی)";select.appendChild(free);
- for(const model of models){const opt=document.createElement("option");opt.value="gisoo:"+model.id;opt.textContent=model.name+" — برآورد حدود "+model.estimate.toLocaleString("fa-IR")+" اعتبار";select.appendChild(opt)}
+ if(!isEdit){
+  const free=document.createElement("option");free.value="auto";free.textContent="مسیر رایگان ایما — بدون کسر اعتبار (در صورت دسترسی مدل بینایی)";select.appendChild(free);
+ }
+ for(const model of models){const opt=document.createElement("option");opt.value=model.id;opt.textContent=model.name+" — برآورد حدود "+model.estimate.toLocaleString("fa-IR")+" اعتبار";select.appendChild(opt)}
  const note=document.createElement("p");note.className="hint";note.textContent=catalogNote;note.style.margin="10px 0";
  const actions=document.createElement("div");Object.assign(actions.style,{display:"flex",gap:"8px",justifyContent:"flex-end",marginTop:"16px"});
  const cancel=document.createElement("button");cancel.type="button";cancel.className="btn secondary";cancel.textContent="انصراف";
- const proceed=document.createElement("button");proceed.type="button";proceed.className="btn";proceed.textContent="ادامه با این مدل";
+ const proceed=document.createElement("button");proceed.type="button";proceed.className="btn";proceed.textContent=isEdit?"ویرایش عکس":"ادامه با این مدل";
+ proceed.disabled=models.length===0&&isEdit;
  const close=()=>{overlay.remove();visionPickerBusy=false};
  cancel.onclick=close;
  proceed.onclick=()=>{
   const value=select.value;
-  if(value.startsWith("gisoo:")){
-   const chosen=models.find(x=>"gisoo:"+x.id===value);
-   if(!chosen)return;
-   if(!window.confirm("مدل «"+chosen.name+"» پولی است. برآورد اولیه حدود "+chosen.estimate.toLocaleString("fa-IR")+" اعتبار است و مبلغ نهایی بر اساس مصرف واقعی محاسبه می‌شود. فقط در صورت تأیید، درخواست ارسال و اعتبار رزرو/کسر خواهد شد. ادامه می‌دهی؟"))return;
-   pendingVisionSelection={provider:"gisoo",model:chosen.id};
-  }else pendingVisionSelection={provider:"auto",model:"auto"};
+  if(isEdit){
+   const chosen=models.find(x=>x.id===value);if(!chosen)return;
+   if(!window.confirm("مدل «"+chosen.name+"» برای ویرایش عکس پولی است. برآورد اولیه حدود "+chosen.estimate.toLocaleString("fa-IR")+" اعتبار است؛ مبلغ نهایی به تعرفه و مصرف واقعی بستگی دارد. فقط با تأیید تو درخواست ارسال می‌شود. ادامه می‌دهی؟"))return;
+   pendingVisionSelection={mode:"edit",model:"gisoo:"+chosen.id};
+  }else if(value==="auto")pendingVisionSelection={mode:"analysis",provider:"auto",model:"auto"};
+  else{
+   const chosen=models.find(x=>x.id===value);if(!chosen)return;
+   if(!window.confirm("مدل «"+chosen.name+"» پولی است. برآورد اولیه حدود "+chosen.estimate.toLocaleString("fa-IR")+" اعتبار است و مبلغ نهایی بر اساس مصرف واقعی محاسبه می‌شود. ادامه می‌دهی؟"))return;
+   pendingVisionSelection={mode:"analysis",provider:"gisoo",model:chosen.id};
+  }
   close();send();
  };
  actions.append(cancel,proceed);panel.append(title,desc,select,note,actions);overlay.appendChild(panel);
@@ -530,7 +564,7 @@ async function send(){
  const text=input.value.trim();
  if(!text&&!attachedImage)return;
  if(button.disabled)return;
- if(attachedImage&&!pendingVisionSelection){openVisionModelChooser();return;}
+ if(attachedImage&&!pendingVisionSelection){openVisionModelChooser(isLikelyImageEditRequest(text)?"edit":"analysis");return;}
  const visionChoice=attachedImage?pendingVisionSelection:null;
  chatBillingMode="free";
  button.disabled=true;button.textContent="در حال اتصال…";
@@ -559,6 +593,21 @@ async function send(){
   }
   try{await persistCurrentConversation(session)}
   catch(error){console.warn("EMA conversation pre-save failed:",error);toast("پیام ارسال می‌شود؛ ذخیرهٔ ابری تاریخچه فعلاً انجام نشد.")}
+  if(visionChoice?.mode==="edit"){
+   const edited=await emaRequest("/v1/images/generations",{method:"POST",body:JSON.stringify({model:visionChoice.model,prompt:text||"عکس را با حفظ سوژه اصلی بهبود بده.",image:imageSnapshot,n:1,output_format:"png"})});
+   const item=edited.data?.[0]||{};
+   const imageUrl=item.url||(item.b64_json?"data:image/png;base64,"+item.b64_json:"");
+   if(!imageUrl)throw new Error("موتور ویرایش تصویر خروجی قابل نمایش برنگرداند.");
+   const answerNode=addMsg("ویرایش تصویر انجام شد. تصویر جدید آماده است.","ai");
+   const bodyNode=answerNode.querySelector(".msg-text");
+   const preview=document.createElement("img");preview.src=imageUrl;preview.alt="تصویر ویرایش‌شده با ایما";
+   Object.assign(preview.style,{display:"block",maxWidth:"100%",maxHeight:"620px",objectFit:"contain",borderRadius:"12px",marginTop:"10px"});
+   bodyNode.appendChild(preview);
+   const saveButton=document.createElement("button");saveButton.type="button";saveButton.className="btn secondary small";saveButton.textContent="ذخیره در آلبوم";saveButton.style.marginTop="8px";saveButton.onclick=()=>saveGenerated(imageUrl);answerNode.appendChild(saveButton);
+   messages.push({role:"assistant",content:"ویرایش تصویر انجام شد."});write("messages",messages);
+   try{await persistCurrentConversation(session)}catch(error){console.warn("EMA edited image chat save failed:",error);toast("تصویر آماده شد؛ ذخیره تاریخچه انجام نشد.")}
+   return;
+  }
   const systemText="تو ایما هستی؛ دستیار هوشمند و عامل اجرایی زندگی، کار و خلاقیت. پاسخ را به زبان پیام کاربر بده؛ اگر کاربر فارسی می‌نویسد فقط فارسی طبیعی و صمیمی پاسخ بده. اصل مهم: درخواست را انجام بده، نه اینکه صرفاً دربارهٔ چگونگی انجام آن توضیح بدهی. از پرسش‌نامه و فهرست چندسؤالی استفاده نکن؛ اگر برای شروع واقعاً یک اطلاعات ضروری کم است، فقط همان یک سؤال کوتاه را بپرس. اگر پاسخ یا ترجیحی در همین گفت‌وگو یا پیشینهٔ مجاز موجود است، دوباره نپرس. وقتی کاربر دربارهٔ ساخت ویدیو، تصویر، صدا یا طراحی درخواست می‌دهد، ابتدا مشخص کن آیا ابزار اجرایی مربوطه در قابلیت‌های فعال ایما در دسترس است؛ اگر هست، کار را با اطلاعات موجود شروع کن و فقط ورودی ضروریِ مفقود را بپرس. اگر ابزار در این گفت‌وگو در دسترس نیست، شفاف بگو که فعلاً نمی‌توانی مستقیماً خروجی را تولید کنی و نزدیک‌ترین کمک عملی را ارائه بده؛ هرگز وانمود نکن که ابزار را اجرا کرده‌ای یا کار را ساخته‌ای. نرم‌افزارهای بیرونی مثل Premiere یا Canva را بی‌درخواست کاربر به‌عنوان پیش‌نیاز ردیف نکن. پاسخ‌های کلیشه‌ای مثل «برای اینکه بهتر کمکت کنم چند سؤال دارم» و سؤال‌های متعدد دربارهٔ مدت، سبک، مخاطب و ابزار ممنوع است؛ با یک فرض معقول شروع کن و بعداً جزئیات را اصلاح کن. از حافظه فقط با رضایت روشن کاربر استفاده کن."+priorContext;
   const data=await emaRequest("/v1/chat/completions",{method:"POST",body:JSON.stringify({provider:imageSnapshot?(visionChoice?.provider||"auto"):"auto",model:imageSnapshot?(visionChoice?.model||"auto"):"auto",allow_paid:imageSnapshot&&visionChoice?.provider==="gisoo",messages:[{role:"system",content:systemText},...messages.filter(m=>m&&["user","assistant"].includes(m.role)&&m.content!==undefined).slice(-24).map(m=>({role:m.role,content:m.content}))],temperature:.65,max_tokens:1800,app_version:"web-1"})});
   let answer=data.choices?.[0]?.message?.content;
