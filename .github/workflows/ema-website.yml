@@ -1,4 +1,4 @@
-name: Deploy EMA website
+name: EMA Website
 on:
   push:
     branches: [main]
@@ -37,6 +37,8 @@ jobs:
             if (!fs.existsSync('website/' + asset) || !html.includes(asset)) throw new Error('Missing web asset: ' + asset);
           }
           if (!html.includes('id="view-tool-workspace"')) throw new Error('Missing module workspace view');
+          if (html.includes('\\\\d{1,2}:\\\\d{1,2}')) throw new Error('Image aspect-ratio parser contains an escaped digit-class bug');
+          if (!html.includes('field("پس‌زمینه","background",backgrounds)')) throw new Error('Image settings must be derived from model catalog backgrounds');
           const scripts = [];
           let rest = html;
           while (rest.includes('<script')) {
