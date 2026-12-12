@@ -345,6 +345,7 @@ class MainActivity : FragmentActivity() {
                             onExternalActivityStarted = {},
                             onExternalActivityReturned = {},
                             userEmail = authSession.value?.email.orEmpty(),
+                            chatUserId = authSession.value?.userId.orEmpty(),
                             chatAccessToken = authSession.value?.accessToken.orEmpty(),
                             chatAccessTokenProvider = {
                                 val refreshedSession = auth.restoreSession()
@@ -748,6 +749,7 @@ fun NaeemApp(
     onSignOut: () -> Unit = {},
     onRequestLogin: () -> Unit = {},
     userEmail: String = "",
+    chatUserId: String = "",
     chatAccessToken: String = "",
     chatAccessTokenProvider: suspend () -> String = { chatAccessToken },
     chatAccessTokenRefreshProvider: suspend () -> String = chatAccessTokenProvider,
@@ -854,8 +856,11 @@ fun NaeemApp(
         availableModels = emptyList()
     }
     val conversationStore = remember { ConversationStore(context) }
+    val conversationSyncClient = remember { ConversationSyncClient() }
     var activeConversationId by remember { mutableStateOf(conversationStore.activeId()) }
     var conversationReload by remember { mutableStateOf(0) }
+    var conversationCloudReady by remember(chatUserId) { mutableStateOf(chatUserId.isBlank()) }
+    var conversationCloudSyncStatus by remember { mutableStateOf("") }
     val messages = remember(activeConversationId, conversationReload) {
         mutableStateListOf<ChatMessage>().apply {
             addAll(conversationStore.load(activeConversationId).map { ChatMessage(it.text, it.fromUser) })
@@ -1035,6 +1040,70 @@ fun NaeemApp(
     var speechPaused by remember { mutableStateOf(false) }
     var speechJob by remember { mutableStateOf<Job?>(null) }
     val scope = rememberCoroutineScope()
+
+    suspend fun syncConversationToCloud(conversationId: String) {
+        if (chatUserId.isBlank()) return
+        val token = chatAccessTokenProvider()
+        if (token.isBlank()) throw IllegalStateException("نشست حساب برای همگام‌سازی گفت‌وگو در دسترس نیست.")
+        val thread = conversationStore.list(includeArchived = true).firstOrNull { it.id == conversationId } ?: return
+        conversationSyncClient.save(token, chatUserId, thread)
+    }
+
+    suspend fun deleteConversationFromCloud(conversationId: String) {
+        if (chatUserId.isBlank()) return
+        val token = chatAccessTokenProvider()
+        if (token.isBlank()) throw IllegalStateException("نشست حساب برای حذف گفت‌وگوی ابری در دسترس نیست.")
+        conversationSyncClient.delete(token, conversationId)
+    }
+
+    LaunchedEffect(chatUserId) {
+        conversationCloudReady = chatUserId.isBlank()
+        if (chatUserId.isBlank()) {
+            conversationCloudSyncStatus = ""
+            return@LaunchedEffect
+        }
+        try {
+            val token = chatAccessTokenProvider()
+            check(token.isNotBlank()) { "نشست حساب برای دریافت تاریخچه در دسترس نیست." }
+            val remote = conversationSyncClient.loadAll(token, 100)
+            val local = conversationStore.list(includeArchived = true)
+            val localById = local.associateBy { it.id }
+            val remoteById = remote.associateBy { it.id }
+            val merged = (localById.keys + remoteById.keys).distinct().mapNotNull { id ->
+                val localThread = localById[id]
+                val cloudThread = remoteById[id]
+                when {
+                    localThread == null -> cloudThread?.toStoredConversation()
+                    cloudThread == null -> localThread
+                    localThread.updatedAt > cloudThread.updatedAt -> localThread
+                    else -> cloudThread.toStoredConversation()
+                }
+            }
+            val localActive = localById[activeConversationId]
+            val activeToKeep = if (localActive != null &&
+                (localActive.messages.isNotEmpty() || remoteById.containsKey(activeConversationId))) {
+                activeConversationId
+            } else {
+                remote.filter { it.archivedAt == null }.maxByOrNull { it.updatedAt }?.id ?: activeConversationId
+            }
+            conversationStore.replaceAll(merged, activeToKeep)
+            activeConversationId = conversationStore.activeId()
+            conversationReload++
+            merged.forEach { thread ->
+                val cloudThread = remoteById[thread.id]
+                if (cloudThread == null || thread.updatedAt > cloudThread.updatedAt) {
+                    conversationSyncClient.save(token, chatUserId, thread)
+                }
+            }
+            conversationCloudReady = true
+            conversationCloudSyncStatus = "تاریخچهٔ گفت‌وگوها با حساب ایما همگام شد."
+            conversationRefresh++
+        } catch (failure: Exception) {
+            conversationCloudReady = false
+            conversationCloudSyncStatus = "همگام‌سازی تاریخچه انجام نشد: ${failure.message.orEmpty()}"
+        }
+    }
+
     val backupManager = remember {
         NaeemBackupManager(ledgerStore, SportStore(context), TravelStore(context), dataStore, conversationStore)
     }
@@ -1937,7 +2006,14 @@ fun NaeemApp(
                         if (effectiveAbout.isNotBlank()) append("\nدرباره کاربر: $effectiveAbout.")
                         append("\nلحن ترجیحی پاسخ: $effectiveStyle.")
                     }
-                    val userContext = profileContext + memoryContext + learningContext
+                    val priorConversationContext = if (messages.count { it.fromUser } == 1 && accessTokenForMemory.isNotBlank()) {
+                        runCatching {
+                            conversationSyncClient.buildContext(
+                                conversationSyncClient.loadRecent(accessTokenForMemory, activeConversationId, 5)
+                            )
+                        }.getOrDefault("")
+                    } else ""
+                    val userContext = profileContext + memoryContext + learningContext + priorConversationContext
                     val answer = if (searchMode) {
                         val findings = deepSearchClient.search(finalQuestion, 8, BuildConfig.CHAT_GATEWAY_URL, accessTokenForMemory)
                         val sourceText = findings.mapIndexed { index, item -> "[$index] ${item.title}\n${item.snippet}\nURL: ${item.url}" }.joinToString("\n\n")
@@ -1958,8 +2034,13 @@ fun NaeemApp(
         }
     }
 
-    LaunchedEffect(activeConversationId, messages.size) {
+    LaunchedEffect(activeConversationId, messages.size, conversationReload) {
         conversationStore.save(activeConversationId, messages)
+        if (conversationCloudReady && chatUserId.isNotBlank() && messages.any { it.fromUser }) {
+            runCatching { syncConversationToCloud(activeConversationId) }
+                .onSuccess { conversationCloudSyncStatus = "گفت‌وگو با حساب ایما همگام شد." }
+                .onFailure { conversationCloudSyncStatus = "ذخیرهٔ ابری گفت‌وگو ناموفق بود: ${it.message.orEmpty()}" }
+        }
         if (messages.isNotEmpty()) listState.animateScrollToItem(messages.lastIndex)
     }
 
