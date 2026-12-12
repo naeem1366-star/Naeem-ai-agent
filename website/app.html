@@ -564,7 +564,7 @@ async function send(){
  if(!text&&!attachedImage)return;
  if(button.disabled)return;
  const requestedTask=detectChatTask(text,!!attachedImage);requestedTask.prompt=text;
- if(!pendingVisionSelection&&(requestedTask.type!=="chat"||attachedImage)){openVisionModelChooser(requestedTask);return;}
+ if(!pendingVisionSelection){openVisionModelChooser(requestedTask);return;}
  const visionChoice=pendingVisionSelection;pendingVisionSelection=null;
  chatBillingMode="free";
  button.disabled=true;button.textContent="در حال اتصال…";
