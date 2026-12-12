@@ -3695,6 +3695,9 @@ Deno.serve(async (request: Request) => {
     // Super-admin status is verified server-side and bypasses the public free-chat cap.
     const superAdminChatAccess = await isSuperAdmin();
     if (requestedProvider === "gisoo") {
+      if (body?.allow_paid !== true) {
+        return reply({ error: { code: "EXPLICIT_PAID_MODEL_CONFIRMATION_REQUIRED", message: "برای اجرای مدل پولی تحلیل تصویر، ابتدا هزینه را در سایت بررسی و صریحاً تأیید کن." } }, 409);
+      }
       const requestedModel = String(body?.model || "").trim();
       if (!requestedModel || !/^[a-zA-Z0-9._:/-]{1,180}$/.test(requestedModel)) {
         return reply({ error: { code: "GISOO_MODEL_REQUIRED", message: "ابتدا یک مدل چت از فهرست گیسو انتخاب کن." } }, 400);
