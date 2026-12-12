@@ -82,6 +82,20 @@ private fun isImageGenerationRequest(text: String): Boolean {
         .containsMatchIn(normalized)
 }
 
+
+private fun detectMediaTaskType(text: String, hasReferenceImage: Boolean = false): String? {
+    val value = text.lowercase().replace('ي', 'ی').replace('ك', 'ک')
+    val create = Regex("(بساز|تولید\\s*کن|ایجاد\\s*کن|ساخت|generate|create|make|edit|ویرایش|تغییر|عوض)")
+    val video = Regex("(ویدیو|ویدئو|کلیپ|video)")
+    val music = Regex("(موسیقی|آهنگ|ملودی|موزیک|music|song|soundtrack)")
+    val image = Regex("(تصویر|عکس|image|photo|picture)")
+    if (video.containsMatchIn(value) && (create.containsMatchIn(value) || value.contains("ویدیو") || value.contains("ویدئو"))) return "video"
+    if (music.containsMatchIn(value) && create.containsMatchIn(value)) return "music"
+    if (isImageGenerationRequest(value)) return "image"
+    if (hasReferenceImage && image.containsMatchIn(value) && create.containsMatchIn(value)) return "image"
+    return null
+}
+
 data class ChatMessage(val text: String, val fromUser: Boolean, val image: androidx.compose.ui.graphics.ImageBitmap? = null)
 
 class MainActivity : ComponentActivity() {
@@ -131,6 +145,16 @@ fun NaeemApp(store: SecureConfigStore) {
     var paidChatEstimate by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     var apiKey by remember { mutableStateOf(store.apiKey()) }
     var imageModel by remember { mutableStateOf(store.imageModel()) }
+    val mediaTaskClient = remember { MediaTaskClient() }
+    var mediaTaskType by remember { mutableStateOf("") }
+    var mediaTaskPrompt by remember { mutableStateOf("") }
+    var mediaTaskModels by remember { mutableStateOf<List<EmaMediaModel>>(emptyList()) }
+    var selectedMediaTaskModel by remember { mutableStateOf<EmaMediaModel?>(null) }
+    var showMediaModelPicker by remember { mutableStateOf(false) }
+    var showMediaCostConfirmation by remember { mutableStateOf(false) }
+    var loadingMediaModels by remember { mutableStateOf(false) }
+    var mediaTaskSeconds by remember { mutableStateOf("5") }
+
     var selectedImageBase64 by remember { mutableStateOf<String?>(null) }
     var selectedImage by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
     var showAttachMenu by remember { mutableStateOf(false) }
@@ -416,11 +440,102 @@ fun NaeemApp(store: SecureConfigStore) {
         }
     }
 
+    fun executeMediaTask(modelChoice: EmaMediaModel) {
+        val taskType = mediaTaskType
+        val taskPrompt = mediaTaskPrompt.trim()
+        val reference = selectedImageBase64
+        val seconds = mediaTaskSeconds.toIntOrNull()?.coerceIn(1, 60) ?: 5
+        if (taskPrompt.isBlank()) {
+            error = "توضیح ساخت رسانه را بنویس."
+            return
+        }
+        showMediaCostConfirmation = false
+        showMediaModelPicker = false
+        prompt = ""
+        selectedImageBase64 = null
+        selectedImage = null
+        imageMode = false
+        messages.add(ChatMessage(taskPrompt, true))
+        busy = true
+        error = ""
+        scope.launch {
+            try {
+                val session = authSession ?: authClient.restoreSession()
+                    ?: throw IllegalStateException("نشست EMA منقضی شده است؛ دوباره وارد شو.")
+                authSession = session
+                when (taskType) {
+                    "image" -> {
+                        val generated = mediaTaskClient.generateImage(session.accessToken, modelChoice.id, taskPrompt, reference)
+                        val bytes = generated.bytes ?: throw IllegalStateException("فایل تصویر تولیدشده دریافت نشد.")
+                        val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                            ?: throw IllegalStateException("تصویر تولیدشده قابل نمایش نیست.")
+                        dataStore.saveImage(bitmap, taskPrompt)
+                        albumImages = dataStore.images()
+                        messages.add(ChatMessage("تصویر ساخته شد و در آلبوم EMA ذخیره شد.", false, bitmap.asImageBitmap()))
+                    }
+                    "music" -> {
+                        val generated = mediaTaskClient.generateMusic(session.accessToken, modelChoice.id, taskPrompt, seconds)
+                        val detail = generated.url?.let { "\nلینک فایل: $it" } ?: generated.text
+                        messages.add(ChatMessage("🎵 موسیقی: $detail", false))
+                    }
+                    "video" -> {
+                        val job = mediaTaskClient.createVideo(session.accessToken, modelChoice.id, taskPrompt, seconds, reference)
+                        messages.add(ChatMessage("درخواست ویدئو ثبت شد. شناسه پیگیری: ${job.id}\nوضعیت: ${job.status}", false))
+                        var latest = job
+                        var attempts = 0
+                        while (attempts < 90 && latest.status.lowercase() !in listOf("completed", "succeeded", "success", "failed", "cancelled", "error")) {
+                            kotlinx.coroutines.delay(8000)
+                            latest = mediaTaskClient.checkVideo(session.accessToken, job.id)
+                            attempts++
+                        }
+                        if (latest.status.lowercase() in listOf("completed", "succeeded", "success")) {
+                            val bytes = mediaTaskClient.downloadVideo(session.accessToken, job.id)
+                            val folder = context.getExternalFilesDir(android.os.Environment.DIRECTORY_MOVIES) ?: context.cacheDir
+                            val output = File(folder, "EMA_${System.currentTimeMillis()}.mp4")
+                            output.writeBytes(bytes)
+                            messages.add(ChatMessage("ویدئو آماده شد و در حافظهٔ برنامه ذخیره شد: ${output.name}", false))
+                        } else if (latest.status.lowercase() in listOf("failed", "cancelled", "error")) {
+                            throw IllegalStateException("ساخت ویدئو با وضعیت ${latest.status} متوقف شد.")
+                        } else {
+                            messages.add(ChatMessage("ساخت ویدئو هنوز ادامه دارد. شناسه پیگیری: ${job.id}", false))
+                        }
+                    }
+                }
+                conversationSyncClient.save(session.accessToken, session.userId, conversationId, messages.toList())
+            } catch (e: Exception) {
+                error = e.message ?: "اجرای ابزار رسانه‌ای ناموفق بود."
+            } finally { busy = false }
+        }
+    }
+
     fun sendMessage(speakAnswer: Boolean = false, paidConfirmed: Boolean = false) {
         val question = prompt.trim()
         val imageToSend = selectedImageBase64
         val imagePreview = selectedImage
         if ((question.isBlank() && imageToSend.isNullOrBlank()) || busy) return
+        val detectedMediaTask = detectMediaTaskType(question, imageToSend != null) ?: if (imageMode) "image" else null
+        if (detectedMediaTask != null && !paidConfirmed) {
+            mediaTaskType = detectedMediaTask
+            mediaTaskPrompt = question.ifBlank {
+                if (detectedMediaTask == "image") "این تصویر را مطابق توضیحات ویرایش کن." else ""
+            }
+            mediaTaskSeconds = Regex("(\\d{1,2})\\s*(?:ثانیه|second|seconds)").find(question)?.groupValues?.get(1) ?: "5"
+            scope.launch {
+                loadingMediaModels = true
+                error = ""
+                try {
+                    val session = authSession ?: authClient.restoreSession()
+                        ?: throw IllegalStateException("برای استفاده از ابزارهای ساخت رسانه ابتدا وارد حساب EMA شو.")
+                    authSession = session
+                    mediaTaskModels = mediaTaskClient.listModels(session.accessToken, detectedMediaTask)
+                    if (mediaTaskModels.isEmpty()) throw IllegalStateException("برای این بخش فعلاً مدل قابل‌استفاده‌ای در کاتالوگ زنده پیدا نشد.")
+                    showMediaModelPicker = true
+                } catch (e: Exception) {
+                    error = e.message ?: "دریافت مدل‌های رسانه‌ای ناموفق بود."
+                } finally { loadingMediaModels = false }
+            }
+            return
+        }
         if (useSelectedGisooModel && !paidConfirmed) {
             scope.launch {
                 try {
@@ -1015,6 +1130,72 @@ fun NaeemApp(store: SecureConfigStore) {
                     }
                 },
                 confirmButton = { TextButton(onClick = { showGisooModelPicker = false }) { Text("بستن", color = Gold) } }
+            )
+        }
+
+        if (showMediaModelPicker) {
+            AlertDialog(
+                onDismissRequest = { if (!loadingMediaModels) showMediaModelPicker = false },
+                containerColor = Panel,
+                title = { Text("انتخاب مدل ${when (mediaTaskType) { "image" -> "تصویر"; "video" -> "ویدئو"; "music" -> "موسیقی"; else -> "رسانه" }}", color = Gold) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (mediaTaskType != "image") {
+                            OutlinedTextField(
+                                value = mediaTaskSeconds,
+                                onValueChange = { mediaTaskSeconds = it.filter(Char::isDigit).take(2) },
+                                label = { Text("مدت خروجی به ثانیه") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                        LazyColumn(modifier = Modifier.heightIn(max = 360.dp)) {
+                            items(mediaTaskModels) { item ->
+                                Column(
+                                    Modifier.fillMaxWidth().clickable {
+                                        selectedMediaTaskModel = item
+                                        showMediaModelPicker = false
+                                        showMediaCostConfirmation = true
+                                    }.padding(vertical = 10.dp)
+                                ) {
+                                    Text(item.name, color = Color.White, fontWeight = FontWeight.SemiBold)
+                                    Text(item.id, color = Color(0xFF9BE5C4), style = MaterialTheme.typography.labelSmall)
+                                    if (item.description.isNotBlank()) Text(item.description, color = Muted, style = MaterialTheme.typography.bodySmall, maxLines = 2)
+                                    Divider(color = Color(0xFF383B42))
+                                }
+                            }
+                        }
+                    }
+                },
+                confirmButton = { TextButton(onClick = { showMediaModelPicker = false }) { Text("بستن", color = Gold) } }
+            )
+        }
+
+        if (showMediaCostConfirmation) {
+            val chosen = selectedMediaTaskModel
+            val estimate = chosen?.let { mediaTaskClient.estimateCredits(mediaTaskType, it, mediaTaskSeconds.toIntOrNull() ?: 5) }
+            AlertDialog(
+                onDismissRequest = { showMediaCostConfirmation = false; selectedMediaTaskModel = null },
+                containerColor = Panel,
+                title = { Text("تأیید ساخت رسانه", color = Gold) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(chosen?.name.orEmpty(), color = Color.White, fontWeight = FontWeight.Bold)
+                        if (estimate != null) {
+                            Text("برآورد هزینه: حدود $estimate کردیت", color = Color(0xFF9BE5C4), fontWeight = FontWeight.Bold)
+                            Text("هزینه نهایی طبق مصرف واقعی سرور محاسبه می‌شود و ممکن است کمی تفاوت داشته باشد.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                        } else {
+                            Text("تعرفه قابل محاسبه از کاتالوگ دریافت نشد؛ برای جلوگیری از هزینه نامعلوم، اجرا غیرفعال است.", color = Color(0xFFFF9B91))
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        enabled = chosen != null && estimate != null && !busy,
+                        onClick = { chosen?.let { executeMediaTask(it) }; selectedMediaTaskModel = null }
+                    ) { Text("تأیید هزینه و اجرا", color = Gold) }
+                },
+                dismissButton = { TextButton(onClick = { showMediaCostConfirmation = false; selectedMediaTaskModel = null }) { Text("انصراف", color = Muted) } }
             )
         }
 
