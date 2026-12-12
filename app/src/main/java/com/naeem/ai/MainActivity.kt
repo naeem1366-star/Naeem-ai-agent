@@ -1092,7 +1092,9 @@ fun NaeemApp(
             conversationReload++
             merged.forEach { thread ->
                 val cloudThread = remoteById[thread.id]
-                if (cloudThread == null || thread.updatedAt > cloudThread.updatedAt) {
+                val isLocalOnlyWithMessages = cloudThread == null && thread.messages.isNotEmpty()
+                val isLocalVersionNewer = cloudThread != null && thread.updatedAt > cloudThread.updatedAt
+                if (isLocalOnlyWithMessages || isLocalVersionNewer) {
                     conversationSyncClient.save(token, chatUserId, thread)
                 }
             }
