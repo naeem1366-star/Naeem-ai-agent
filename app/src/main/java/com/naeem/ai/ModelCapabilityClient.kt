@@ -38,7 +38,39 @@ data class VerifiedModelCapabilities(
     }.joinToString("، ")
 }
 
+data class GisooChatModel(val id: String, val name: String, val description: String)
+
 class ModelCapabilityClient {
+    suspend fun listChatModels(accessToken: String): List<GisooChatModel> =
+        withContext(Dispatchers.IO) {
+            require(accessToken.isNotBlank()) { "برای دریافت مدل‌ها ابتدا وارد حساب EMA شو." }
+            val request = Request.Builder()
+                .url(EmaSupabaseConfig.URL + "/functions/v1/smooth-service/v1/gisoo/models?type=chat")
+                .header("apikey", EmaSupabaseConfig.PUBLISHABLE_KEY)
+                .header("Authorization", "Bearer " + accessToken)
+                .header("Accept", "application/json")
+                .get().build()
+            http.newCall(request).execute().use { response ->
+                val raw = response.body?.string().orEmpty()
+                val json = runCatching { JSONObject(raw) }.getOrElse { JSONObject() }
+                if (!response.isSuccessful) {
+                    val message = json.optJSONObject("error")?.optString("message")
+                        ?.takeIf { it.isNotBlank() } ?: "فهرست زنده مدل‌های چت دریافت نشد."
+                    throw IllegalStateException(message + " (HTTP " + response.code + ")")
+                }
+                val data = json.optJSONArray("data") ?: return@use emptyList<GisooChatModel>()
+                buildList {
+                    for (i in 0 until data.length()) {
+                        val item = data.optJSONObject(i) ?: continue
+                        val id = item.optString("id").trim()
+                        if (id.isBlank()) continue
+                        val name = item.optString("name").ifBlank { item.optString("display_name").ifBlank { id } }
+                        val description = item.optString("description")
+                        add(GisooChatModel(id, name, description))
+                    }
+                }
+            }
+        }
     private val http = OkHttpClient.Builder()
         .connectTimeout(20, TimeUnit.SECONDS)
         .readTimeout(45, TimeUnit.SECONDS)
