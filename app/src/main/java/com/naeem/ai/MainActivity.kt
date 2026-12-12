@@ -3870,6 +3870,9 @@ fun NaeemApp(
                 title = { Text(appText("گفت‌وگوهای من", isEnglish), color = Gold) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                        if (conversationCloudSyncStatus.isNotBlank()) {
+                            Text(conversationCloudSyncStatus, color = if (conversationCloudReady) Color(0xFF8FE2B1) else Muted, style = MaterialTheme.typography.labelSmall)
+                        }
                         OutlinedTextField(
                             value = conversationSearch,
                             onValueChange = { conversationSearch = it },
