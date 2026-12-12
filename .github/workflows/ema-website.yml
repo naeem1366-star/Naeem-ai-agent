@@ -1,4 +1,4 @@
-name: EMA Website
+name: EMA Website # single validated deployment workflow
 on:
   push:
     branches: [main]
