@@ -117,6 +117,52 @@ class MediaTaskClient {
         return kotlin.math.ceil(amount).toInt().coerceAtLeast(1)
     }
 
+    suspend fun estimateSpeech(accessToken: String, model: String, input: String): Pair<Int, Int> =
+        withContext(Dispatchers.IO) {
+            val payload = JSONObject()
+                .put("model", model.removePrefix("gisoo:"))
+                .put("input", input.take(4096))
+            val response = http.newCall(
+                request(accessToken, "/v1/audio/speech/estimate")
+                    .post(payload.toString().toRequestBody(JSON))
+                    .build()
+            ).execute()
+            response.use {
+                val json = readJson(it, "برآورد هزینه ساخت صدا")
+                Pair(json.optInt("estimatedCredits", -1), json.optInt("balanceCredits", 0))
+            }
+        }
+
+    suspend fun synthesizeSpeech(accessToken: String, model: String, input: String): ByteArray =
+        withContext(Dispatchers.IO) {
+            val payload = JSONObject()
+                .put("model", model.removePrefix("gisoo:"))
+                .put("input", input.take(4096))
+                .put("gender", "male")
+            val response = http.newCall(
+                request(accessToken, "/v1/audio/speech")
+                    .header("Accept", "audio/mpeg, application/octet-stream")
+                    .post(payload.toString().toRequestBody(JSON))
+                    .build()
+            ).execute()
+            response.use {
+                if (!it.isSuccessful) {
+                    val raw = it.body?.string().orEmpty()
+                    val json = runCatching { JSONObject(raw) }.getOrElse { JSONObject() }
+                    val message = json.optJSONObject("error")?.optString("message")
+                        ?.takeIf { value -> value.isNotBlank() } ?: raw.take(500)
+                    throw IllegalStateException("ساخت صدای فارسی ناموفق بود: $message (HTTP ${it.code})")
+                }
+                val bytes = it.body?.bytes() ?: ByteArray(0)
+                require(bytes.isNotEmpty()) { "فایل صوتی تولیدشده خالی است." }
+                val contentType = it.header("Content-Type").orEmpty()
+                require(!contentType.contains("application/json", true)) {
+                    "سرویس به‌جای فایل صوتی، پاسخ JSON فرستاد."
+                }
+                bytes
+            }
+        }
+
     suspend fun generateImage(
         accessToken: String,
         model: String,
