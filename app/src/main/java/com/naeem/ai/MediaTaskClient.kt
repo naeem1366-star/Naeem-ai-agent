@@ -58,7 +58,7 @@ class MediaTaskClient {
                 "نوع ابزار رسانه‌ای معتبر نیست."
             }
             val merged = linkedMapOf<String, EmaMediaModel>()
-            if (type != "image" && type != "audio_tts") {
+            if (type !in setOf("image", "audio_tts", "audio_stt", "audio_sts")) {
                 try {
                     val publicResponse = http.newCall(request(accessToken, "/v1/media/models?type=$type").get().build()).execute()
                     publicResponse.use { response ->
@@ -66,8 +66,9 @@ class MediaTaskClient {
                         val data = json.optJSONArray("data") ?: JSONArray()
                         for (i in 0 until data.length()) {
                             val item = data.optJSONObject(i) ?: continue
-                            val id = item.optString("id").trim()
-                            if (id.isBlank()) continue
+                            val rawId = item.optString("id").trim()
+                            if (rawId.isBlank()) continue
+                            val id = if (item.optBoolean("free") || rawId.endsWith(":free")) rawId else if (rawId.startsWith("netarz:")) rawId else "netarz:$rawId"
                             merged[id] = EmaMediaModel(
                                 id = id,
                                 name = item.optString("name").ifBlank { item.optString("display_name").ifBlank { id } },
@@ -367,8 +368,11 @@ class MediaTaskClient {
         return json
     }
 
-    private fun normalizeGisooId(model: String): String =
-        if (model.startsWith("gisoo:") || model.startsWith("netarz:") || model.startsWith("groq:") || model.endsWith(":free")) model else "gisoo:$model"
+    private fun normalizeGisooId(model: String): String = when {
+        model.startsWith("netarz:") -> model.removePrefix("netarz:")
+        model.startsWith("gisoo:") || model.startsWith("groq:") || model.endsWith(":free") -> model
+        else -> "gisoo:$model"
+    }
 
     private fun asImageDataUri(value: String): String =
         if (value.startsWith("data:image/")) value else "data:image/jpeg;base64,$value"
