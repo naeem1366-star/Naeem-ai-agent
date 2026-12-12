@@ -2401,8 +2401,8 @@ Deno.serve(async (request: Request) => {
         const flags = chat.capabilities || {};
         const has = (type: string) => matches.some((entry) => entry.type === type);
         const explicit = (...keys: string[]) => keys.some((key) => flags[key] === true);
-        // "availableForExecution" is strict: the exact model ID must exist in the
-        // corresponding live modality catalog because EMA's media executors validate it there.
+        // Catalog presence is reported separately from native capability flags.
+        // It does not claim that an Android task executor is already wired.
         const capabilities = {
           chat: true,
           imageInput: explicit("vision", "image_input", "input_image", "image"),
@@ -2414,7 +2414,7 @@ Deno.serve(async (request: Request) => {
           speechToSpeech: has("audio_sts") || explicit("speech_to_speech", "sts"),
           tools: explicit("tools", "function_calling", "tool_use"),
           reasoning: explicit("reasoning", "reasoning_effort"),
-          executable: {
+          catalogPresence: {
             image: has("image"),
             video: has("video"),
             music: has("music"),
