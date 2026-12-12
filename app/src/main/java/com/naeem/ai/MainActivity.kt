@@ -698,6 +698,37 @@ fun NaeemApp(store: SecureConfigStore) {
         }
     }
 
+    fun executeAppBuild(brief: String) {
+        val requestText = brief.trim()
+        if (requestText.isBlank() || busy) return
+        showAppBuilderPanel = false
+        prompt = ""
+        mediaTaskType = "app_builder"
+        messages.add(ChatMessage("درخواست ساخت پروژه اندروید: $requestText", true))
+        busy = true
+        error = ""
+        scope.launch {
+            try {
+                val session = authSession ?: authClient.restoreSession()
+                    ?: throw IllegalStateException("برای ساخت پروژه ابتدا وارد حساب EMA شو.")
+                authSession = session
+                val zip = appProjectBuilderClient.generateAndroidProject(context, session.accessToken, requestText)
+                messages.add(ChatMessage(
+                    "پروژهٔ سورس آماده شد: ${zip.name}\nاین فایل ZIP پروژهٔ Android Studio است؛ هنوز APK نهاییِ کامپایل و امضاشده نیست.",
+                    false,
+                    filePath = zip.absolutePath,
+                    fileMimeType = "application/zip"
+                ))
+                conversationSyncClient.save(session.accessToken, session.userId, conversationId, messages.toList())
+            } catch (e: Exception) {
+                error = e.message ?: "ساخت پروژهٔ اندروید ناموفق بود."
+            } finally {
+                busy = false
+                mediaTaskType = ""
+            }
+        }
+    }
+
     fun sendMessage(speakAnswer: Boolean = false, paidConfirmed: Boolean = false) {
         val question = prompt.trim()
         val imageToSend = selectedImageBase64
@@ -1094,6 +1125,7 @@ fun NaeemApp(store: SecureConfigStore) {
                                 mediaTaskType == "audio_tts" -> "در حال ساخت صدای فارسی…"
                                 mediaTaskType == "audio_stt" -> "در حال تبدیل گفتار به متن…"
                                 mediaTaskType == "audio_sts" -> "در حال تغییر صدا…"
+                                mediaTaskType == "app_builder" -> "در حال تولید فایل‌های پروژهٔ اندروید…"
                                 else -> "دارم فکر می‌کنم…"
                             },
                             color = Gold,
