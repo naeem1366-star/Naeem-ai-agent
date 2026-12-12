@@ -3,6 +3,7 @@ package com.naeem.ai
 import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.UUID
 
 data class StoredChatMessage(val text: String, val fromUser: Boolean)
 
@@ -27,6 +28,18 @@ class ConversationStore(context: Context) {
             array.put(JSONObject().put("text", message.text).put("fromUser", message.fromUser))
         }
         prefs.edit().putString("history", array.toString()).apply()
+    }
+
+    fun conversationId(): String {
+        val existing = prefs.getString("conversation_id", null)
+        if (!existing.isNullOrBlank()) return existing
+        val created = UUID.randomUUID().toString()
+        prefs.edit().putString("conversation_id", created).apply()
+        return created
+    }
+
+    fun setConversationId(id: String) {
+        prefs.edit().putString("conversation_id", id).apply()
     }
 
     fun clear() = prefs.edit().remove("history").apply()
