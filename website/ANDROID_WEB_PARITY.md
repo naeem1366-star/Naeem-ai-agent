@@ -173,3 +173,19 @@ Existing web views detected in `website/app.html`: Home, Chat, Finance, Health, 
 - Updated the web service-worker cache to v26 and exposed the live, server-allowlisted chat model selector directly in the chat header; it stays synchronized with EMA Settings.
 - The web voice tool remains browser-mediated speech recognition plus server TTS, not a native full-duplex live call. Full Android live voice parity is still not complete.
 - Automated JavaScript validation and Pages deployment for the chat workspace update are pending verification; real-device layout and authenticated voice playback also remain to be tested.
+
+## Source-of-truth audit — 2026-12-12 (Android release 108)
+
+This audit supersedes the older version-83 baseline above for determining what is actually present in the current signed Android release.
+
+- Android comparison source: release tag `ema-android-108-signed`, commit `3d6caa93d55931d20f22a46c4df75fdacf526ccc`.
+- The Android `FeatureHub` in that release exposes **8 cards**: Finance, Smart Memory, Image Album, Health & Nutrition, Games, Cinema/Discover, Music, and Settings. The earlier statement that the current Android hub has 38 tools is not supported by this release's source and must not be used as the current count.
+- Android main workspace also includes chat, image attachment/generation, deep search, voice input/output, conversation persistence, finance, health, games, cinema/music discovery, memory, image album, and connection settings.
+- Website `app.html` currently contains **12 core views**; `ema-modules.js` defines **29 additional dedicated tool workspaces**. This is a larger web catalogue, not proof that all 29 are fully equivalent to Android tools.
+- Website modules whose actions are implemented as AI prompt workflows are not equivalent to a dedicated connected service. The current prompt-driven set is: Think Room, App Builder, Semantic Search, Content Safety, Market Pulse analysis, Instagram Analytics (manual metrics), Future Lab, News analysis, Travel planning, Sports logging/analysis, Journal assistance, EMA Social suggestions, Wrapped, AI Music prompt creation, Professional Video prompt creation, and Free Beginner Video prompt creation.
+- Confirmed code paths exist for music discovery/previews, browser speech recognition, authenticated Persian TTS, product image identification, podcast search/RSS saving, authenticated social profile/discovery/request flows, and workspace record persistence. These still need signed-in, real-device end-to-end tests where noted below.
+- **Not full parity / not connected as a production action:** video generation, AI music generation, multi-clip MP4 export, Desktop Bridge command execution, native full-duplex live voice, voice changing, verified live news feed, live market-price feed, official Meta/Instagram account connection, and background/offline GPS/maps. Browser reminders require browser permission and the page to remain open.
+- Product image identification is implemented; automatic, verified multi-store price comparison is not yet a complete production integration.
+- Social profile/discovery routes exist, but real multi-account consent-based end-to-end testing remains pending.
+- Finance/health/profile/account data and workspace persistence must be tested with a signed-in user and across a second browser/device before declaring full sync parity. Browser-local fallback is not the same as confirmed cloud sync.
+- The previous Android-to-web matrix remains useful as a feature wish-list, but its version-83 labels and counts are historical. Mark a tool complete only after matching the current Android release's behavior and passing the acceptance gates above.
