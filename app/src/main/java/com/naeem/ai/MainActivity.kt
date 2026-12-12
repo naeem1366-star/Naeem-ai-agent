@@ -89,10 +89,10 @@ private fun detectMediaTaskType(text: String, hasReferenceImage: Boolean = false
     val video = Regex("(ویدیو|ویدئو|کلیپ|video)")
     val music = Regex("(موسیقی|آهنگ|ملودی|موزیک|music|song|soundtrack)")
     val image = Regex("(تصویر|عکس|image|photo|picture)")
-    if (video.containsMatchIn(value) && (create.containsMatchIn(value) || value.contains("ویدیو") || value.contains("ویدئو"))) return "video"
+    if (video.containsMatchIn(value) && create.containsMatchIn(value)) return "video"
     if (music.containsMatchIn(value) && create.containsMatchIn(value)) return "music"
     if (isImageGenerationRequest(value)) return "image"
-    if (hasReferenceImage && image.containsMatchIn(value) && create.containsMatchIn(value)) return "image"
+    if (hasReferenceImage && create.containsMatchIn(value)) return "image"
     return null
 }
 
