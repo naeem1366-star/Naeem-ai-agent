@@ -159,6 +159,82 @@ class ChatClient {
             }
         }
 
+    suspend fun estimatePaidGisooChat(accessToken: String, model: String, prompt: String): Pair<Int, Int> =
+        withContext(Dispatchers.IO) {
+            require(accessToken.isNotBlank()) { "برای بررسی هزینه ابتدا وارد حساب EMA شو." }
+            require(model.isNotBlank() && prompt.isNotBlank()) { "مدل و متن درخواست الزامی است." }
+            val payload = JSONObject().put("model", model).put("prompt", prompt)
+            val request = Request.Builder()
+                .url(EmaSupabaseConfig.URL + "/functions/v1/smooth-service/v1/billing/estimate-chat-model")
+                .header("apikey", EmaSupabaseConfig.PUBLISHABLE_KEY)
+                .header("Authorization", "Bearer " + accessToken)
+                .header("Accept", "application/json")
+                .post(payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
+                .build()
+            http.newCall(request).execute().use { response ->
+                val raw = response.body?.string().orEmpty()
+                val json = runCatching { JSONObject(raw) }.getOrElse { JSONObject() }
+                if (!response.isSuccessful) {
+                    val message = json.optJSONObject("error")?.optString("message")
+                        ?.takeIf { it.isNotBlank() } ?: "برآورد هزینه مدل انجام نشد."
+                    throw IllegalStateException(message + " (HTTP " + response.code + ")")
+                }
+                json.optInt("estimatedCredits") to json.optInt("balanceCredits")
+            }
+        }
+
+    suspend fun sendPaidGisooChat(
+        accessToken: String,
+        model: String,
+        prompt: String,
+        imageBase64: String? = null
+    ): String = withContext(Dispatchers.IO) {
+        require(accessToken.isNotBlank()) { "برای گفت‌وگو ابتدا وارد حساب EMA شو." }
+        require(model.isNotBlank()) { "مدل پولی انتخاب نشده است." }
+        val userContent: Any = if (imageBase64.isNullOrBlank()) prompt else JSONArray()
+            .put(JSONObject().put("type", "text").put("text", prompt.ifBlank { "این تصویر را بررسی و تحلیل کن." }))
+            .put(JSONObject().put("type", "image_url").put("image_url",
+                JSONObject().put("url", "data:image/jpeg;base64,$imageBase64").put("detail", "auto")))
+        val messages = JSONArray()
+            .put(JSONObject().put("role", "system").put("content",
+                "تو ایما هستی؛ دستیار هوشمند زندگی، کار و تصمیم‌گیری. به زبان پیام کاربر پاسخ بده و فارسی را طبیعی بنویس."))
+            .put(JSONObject().put("role", "user").put("content", userContent))
+        val payload = JSONObject()
+            .put("provider", "gisoo")
+            .put("model", model)
+            .put("allow_paid", true)
+            .put("messages", messages)
+            .put("temperature", 0.65)
+            .put("max_tokens", 1800)
+            .put("app_version", "android-selected-gisoo-model")
+        val request = Request.Builder()
+            .url(EmaSupabaseConfig.URL + "/functions/v1/smooth-service/v1/chat/completions")
+            .header("apikey", EmaSupabaseConfig.PUBLISHABLE_KEY)
+            .header("Authorization", "Bearer " + accessToken)
+            .header("Accept", "application/json")
+            .post(payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
+            .build()
+        http.newCall(request).execute().use { response ->
+            val raw = response.body?.string().orEmpty()
+            val json = runCatching { JSONObject(raw) }.getOrElse { JSONObject() }
+            if (!response.isSuccessful) {
+                val err = json.optJSONObject("error")
+                val message = err?.optString("message")?.takeIf { it.isNotBlank() }
+                    ?: json.optString("message").ifBlank { "مدل انتخاب‌شده پاسخ نداد." }
+                throw IllegalStateException(message + " (HTTP " + response.code + ")")
+            }
+            val content = json.optJSONArray("choices")?.optJSONObject(0)
+                ?.optJSONObject("message")?.opt("content")
+            when (content) {
+                is String -> content
+                is JSONArray -> buildString {
+                    for (i in 0 until content.length()) append(content.optJSONObject(i)?.optString("text").orEmpty())
+                }.ifBlank { "پاسخی دریافت نشد." }
+                else -> "پاسخی دریافت نشد."
+            }
+        }
+    }
+
     suspend fun loadDisplayName(accessToken: String): String = withContext(Dispatchers.IO) {
         if (accessToken.isBlank()) return@withContext ""
         val request = Request.Builder()
