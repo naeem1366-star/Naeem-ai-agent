@@ -83,6 +83,11 @@ private fun isImageGenerationRequest(text: String): Boolean {
 }
 
 
+private fun isResearchRequest(text: String): Boolean {
+    val value = text.lowercase().replace('ي', 'ی').replace('ك', 'ک')
+    return Regex("(جستجو\\s*کن|جست‌وجو\\s*کن|تحقیق\\s*کن|پژوهش\\s*عمیق|در\\s*اینترنت\\s*بررسی|deep\\s*research|search\\s+the\\s+web|look\\s+up\\s+online)").containsMatchIn(value)
+}
+
 private fun isAppBuildRequest(text: String): Boolean {
     val value = text.lowercase().replace('ي', 'ی').replace('ك', 'ک')
     val app = Regex("(?:^|\\s)(?:اپلیکیشن|اپ|برنامه\\s*اندروید|android\\s*app|mobile\\s*app)(?:$|\\s)")
@@ -740,6 +745,7 @@ fun NaeemApp(store: SecureConfigStore) {
             prompt = ""
             return
         }
+        if (isResearchRequest(question)) searchMode = true
         val detectedMediaTask = detectMediaTaskType(question, imageToSend != null) ?: if (imageMode) "image" else null
         if (detectedMediaTask != null && !paidConfirmed) {
             mediaTaskType = detectedMediaTask
@@ -784,7 +790,7 @@ fun NaeemApp(store: SecureConfigStore) {
             }
             return
         }
-        if (useSelectedGisooModel && !paidConfirmed) {
+        if (useSelectedGisooModel && !paidConfirmed && !searchMode) {
             scope.launch {
                 try {
                     val session = authSession ?: authClient.restoreSession()
@@ -839,7 +845,10 @@ fun NaeemApp(store: SecureConfigStore) {
                         val findings = deepSearchClient.search(finalQuestion, 8)
                         val sourceText = findings.mapIndexed { index, item -> "[$index] ${item.title}\n${item.snippet}\nURL: ${item.url}" }.joinToString("\n\n")
                         val researchPrompt = "برای پرسش زیر یک گزارش پژوهشی دقیق و فارسی بنویس. از منابع زیر استفاده کن، ادعاها را به شماره منبع ارجاع بده، اختلاف اطلاعات را مشخص کن و در پایان فهرست منابع را با URL کامل بیاور. اگر منابع کافی نیستند صادقانه بگو.\n\nپرسش: $finalQuestion\n\nمنابع وب:\n$sourceText$memoryContext"
-                        val report = client.send(baseUrl, model, apiKey, researchPrompt)
+                        val researchSession = authSession ?: authClient.restoreSession()
+                            ?: throw IllegalStateException("برای پژوهش عمیق رایگان ابتدا وارد حساب EMA شو.")
+                        authSession = researchSession
+                        val report = client.sendFreeEma(researchSession.accessToken, researchPrompt)
                         report + "\n\nمنابع بررسی‌شده:\n" + findings.mapIndexed { index, item -> "[${index + 1}] ${item.title} — ${item.url}" }.joinToString("\n")
                     } else {
                         val memoryAwarePrompt = finalQuestion + memoryContext
