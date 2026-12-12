@@ -195,7 +195,11 @@ fun NaeemApp(store: SecureConfigStore) {
     val conversationStore = remember { ConversationStore(context) }
     var conversationId by remember { mutableStateOf(conversationStore.conversationId()) }
     val conversationSyncClient = remember { ConversationSyncClient() }
-    val messages = remember { mutableStateListOf<ChatMessage>().apply { addAll(conversationStore.load().map { ChatMessage(it.text, it.fromUser) }) } }
+    val messages = remember { mutableStateListOf<ChatMessage>().apply {
+        addAll(conversationStore.load().map {
+            ChatMessage(it.text, it.fromUser, filePath = it.filePath, fileMimeType = it.fileMimeType)
+        })
+    } }
     val dataStore = remember { AssistantDataStore(context) }
     val deepSearchClient = remember { DeepSearchClient() }
     var memories by remember { mutableStateOf(dataStore.memories()) }
