@@ -1,0 +1,274 @@
+package com.naeem.ai
+
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.util.Base64
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.concurrent.TimeUnit
+
+data class EmaMediaModel(
+    val id: String,
+    val name: String,
+    val description: String,
+    val provider: String,
+    val free: Boolean,
+    val capabilities: JSONObject
+)
+
+data class EmaMediaJob(
+    val id: String,
+    val status: String,
+    val provider: String,
+    val free: Boolean,
+    val raw: JSONObject
+)
+
+data class EmaGeneratedMedia(
+    val text: String,
+    val bytes: ByteArray? = null,
+    val mimeType: String? = null,
+    val url: String? = null,
+    val job: EmaMediaJob? = null,
+    val raw: JSONObject = JSONObject()
+)
+
+/**
+ * Authenticated Android bridge to EMA's existing media executors.
+ * All paid execution remains behind the server's wallet reservation/settlement.
+ */
+class MediaTaskClient {
+    private val http = OkHttpClient.Builder()
+        .connectTimeout(25, TimeUnit.SECONDS)
+        .readTimeout(240, TimeUnit.SECONDS)
+        .writeTimeout(90, TimeUnit.SECONDS)
+        .build()
+
+    suspend fun listModels(accessToken: String, type: String): List<EmaMediaModel> =
+        withContext(Dispatchers.IO) {
+            require(type in setOf("image", "video", "music", "audio_tts", "audio_stt", "audio_sts")) {
+                "نوع ابزار رسانه‌ای معتبر نیست."
+            }
+            val request = request(accessToken, "/v1/gisoo/models?type=$type").get().build()
+            http.newCall(request).execute().use { response ->
+                val json = readJson(response, "دریافت فهرست مدل‌های $type")
+                val data = json.optJSONArray("data") ?: JSONArray()
+                buildList {
+                    for (i in 0 until data.length()) {
+                        val item = data.optJSONObject(i) ?: continue
+                        val id = item.optString("id").trim()
+                        if (id.isBlank()) continue
+                        val caps = item.optJSONObject("capabilities") ?: JSONObject()
+                        add(EmaMediaModel(
+                            id = if (id.startsWith("gisoo:")) id else "gisoo:$id",
+                            name = item.optString("name").ifBlank { item.optString("display_name").ifBlank { id } },
+                            description = item.optString("description"),
+                            provider = "Gisoo",
+                            free = false,
+                            capabilities = caps
+                        ))
+                    }
+                }
+            }
+        }
+
+    suspend fun generateImage(
+        accessToken: String,
+        model: String,
+        prompt: String,
+        referenceImageBase64: String? = null,
+        size: String = "1024x1024"
+    ): EmaGeneratedMedia = withContext(Dispatchers.IO) {
+        val payload = JSONObject()
+            .put("model", normalizeGisooId(model))
+            .put("prompt", prompt.take(4000))
+            .put("n", 1)
+            .put("size", size)
+            .put("output_format", "png")
+        if (!referenceImageBase64.isNullOrBlank()) {
+            payload.put("image", JSONArray().put(asImageDataUri(referenceImageBase64)))
+        }
+        val response = http.newCall(
+            request(accessToken, "/v1/images/generations")
+                .post(payload.toString().toRequestBody(JSON))
+                .build()
+        ).execute()
+        response.use {
+            val json = readJson(it, "ساخت تصویر")
+            val item = findImageItem(json)
+                ?: throw IllegalStateException("سرویس تصویر پاسخ داد اما فایل تصویر در خروجی پیدا نشد.")
+            val encoded = listOf("b64_json", "image_base64", "base64")
+                .firstNotNullOfOrNull { key -> item.optString(key).takeIf { value -> value.isNotBlank() && value != "null" } }
+            val url = listOf("url", "image_url", "imageUrl")
+                .firstNotNullOfOrNull { key -> item.optString(key).takeIf { value -> value.startsWith("https://") || value.startsWith("http://") } }
+            val bytes = when {
+                !encoded.isNullOrBlank() -> Base64.decode(encoded.substringAfter("base64,", encoded), Base64.DEFAULT)
+                !url.isNullOrBlank() -> download(url)
+                else -> throw IllegalStateException("خروجی مدل تصویر نه فایل Base64 دارد و نه لینک تصویر.")
+            }
+            val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                ?: throw IllegalStateException("فایل برگشتی مدل تصویر قابل نمایش نیست.")
+            EmaGeneratedMedia("تصویر با موفقیت ساخته شد.", bytes, "image/png", url, raw = json)
+        }
+    }
+
+    suspend fun generateMusic(
+        accessToken: String,
+        model: String,
+        prompt: String,
+        seconds: Int? = null
+    ): EmaGeneratedMedia = withContext(Dispatchers.IO) {
+        val payload = JSONObject()
+            .put("model", normalizeGisooId(model))
+            .put("prompt", prompt.take(4000))
+        if (seconds != null) payload.put("seconds", seconds)
+        val response = http.newCall(
+            request(accessToken, "/v1/media/music")
+                .post(payload.toString().toRequestBody(JSON))
+                .build()
+        ).execute()
+        response.use {
+            val json = readJson(it, "ساخت موسیقی")
+            val url = findString(json, listOf("url", "audio_url", "download_url", "output_url"))
+            val b64 = findString(json, listOf("b64_json", "audio_base64", "base64"))
+            val bytes = b64?.let { value -> runCatching { Base64.decode(value.substringAfter("base64,", value), Base64.DEFAULT) }.getOrNull() }
+            EmaGeneratedMedia(
+                text = if (url != null || bytes != null) "موسیقی ساخته شد." else "درخواست موسیقی ثبت شد؛ پاسخ سرویس دریافت شد.",
+                bytes = bytes,
+                mimeType = "audio/mpeg",
+                url = url,
+                raw = json
+            )
+        }
+    }
+
+    suspend fun createVideo(
+        accessToken: String,
+        model: String,
+        prompt: String,
+        seconds: Int,
+        referenceImageBase64: String? = null,
+        size: String = "auto"
+    ): EmaMediaJob = withContext(Dispatchers.IO) {
+        val payload = JSONObject()
+            .put("model", normalizeGisooId(model))
+            .put("prompt", prompt.take(4000))
+            .put("seconds", seconds.coerceIn(1, 60))
+            .put("size", size)
+        if (!referenceImageBase64.isNullOrBlank()) payload.put("image", asImageDataUri(referenceImageBase64))
+        val response = http.newCall(
+            request(accessToken, "/v1/media/videos")
+                .post(payload.toString().toRequestBody(JSON))
+                .build()
+        ).execute()
+        response.use {
+            val json = readJson(it, "شروع ساخت ویدئو")
+            val id = json.optString("id").ifBlank { json.optJSONObject("data")?.optString("id").orEmpty() }
+            require(id.isNotBlank()) { "سرویس ویدئو شناسهٔ پیگیری برنگرداند." }
+            EmaMediaJob(id, json.optString("status", "queued"), json.optString("provider", "EMA"), json.optBoolean("free"), json)
+        }
+    }
+
+    suspend fun checkVideo(accessToken: String, jobId: String): EmaMediaJob =
+        withContext(Dispatchers.IO) {
+            val response = http.newCall(request(accessToken, "/v1/media/videos/${jobId}").get().build()).execute()
+            response.use {
+                val json = readJson(it, "بررسی وضعیت ویدئو")
+                EmaMediaJob(
+                    json.optString("id", jobId),
+                    json.optString("status", "unknown"),
+                    json.optString("provider", "EMA"),
+                    json.optBoolean("free"),
+                    json
+                )
+            }
+        }
+
+    suspend fun downloadVideo(accessToken: String, jobId: String): ByteArray =
+        withContext(Dispatchers.IO) {
+            val response = http.newCall(
+                request(accessToken, "/v1/media/videos/${jobId}/content")
+                    .header("Accept", "video/mp4, application/octet-stream")
+                    .get().build()
+            ).execute()
+            response.use {
+                if (!it.isSuccessful) throw IllegalStateException("دریافت فایل ویدئو ناموفق بود (HTTP ${it.code}).")
+                it.body?.bytes()?.takeIf { bytes -> bytes.isNotEmpty() }
+                    ?: throw IllegalStateException("فایل ویدئوی نهایی خالی است.")
+            }
+        }
+
+    private fun request(token: String, path: String): Request.Builder {
+        require(token.isNotBlank()) { "برای استفاده از ابزارهای رسانه‌ای وارد حساب EMA شو." }
+        return Request.Builder()
+            .url(EmaSupabaseConfig.URL + "/functions/v1/smooth-service" + path)
+            .header("apikey", EmaSupabaseConfig.PUBLISHABLE_KEY)
+            .header("Authorization", "Bearer " + token)
+            .header("Accept", "application/json")
+    }
+
+    private fun readJson(response: okhttp3.Response, action: String): JSONObject {
+        val raw = response.body?.string().orEmpty()
+        val json = runCatching { JSONObject(raw) }.getOrElse { JSONObject() }
+        if (!response.isSuccessful) {
+            val message = json.optJSONObject("error")?.optString("message")
+                ?.takeIf { it.isNotBlank() } ?: raw.take(500).ifBlank { "پاسخ خالی از سرور" }
+            throw IllegalStateException("$action انجام نشد: $message (HTTP ${response.code})")
+        }
+        return json
+    }
+
+    private fun normalizeGisooId(model: String): String =
+        if (model.startsWith("gisoo:")) model else "gisoo:$model"
+
+    private fun asImageDataUri(value: String): String =
+        if (value.startsWith("data:image/")) value else "data:image/jpeg;base64,$value"
+
+    private fun findImageItem(root: JSONObject): JSONObject? {
+        val data = root.optJSONArray("data")
+        if (data != null) {
+            for (i in 0 until data.length()) {
+                val item = data.optJSONObject(i)
+                if (item != null && findString(item, listOf("b64_json", "image_base64", "base64", "url", "image_url")) != null) return item
+            }
+        }
+        return root.optJSONObject("image") ?: root
+    }
+
+    private fun findString(root: JSONObject, keys: List<String>): String? {
+        for (key in keys) {
+            val value = root.optString(key)
+            if (value.isNotBlank() && value != "null") return value
+        }
+        val data = root.optJSONArray("data")
+        if (data != null) {
+            for (i in 0 until data.length()) {
+                val item = data.optJSONObject(i) ?: continue
+                for (key in keys) {
+                    val value = item.optString(key)
+                    if (value.isNotBlank() && value != "null") return value
+                }
+            }
+        }
+        return null
+    }
+
+    private fun download(url: String): ByteArray {
+        val response = http.newCall(Request.Builder().url(url).get().build()).execute()
+        response.use {
+            if (!it.isSuccessful) throw IllegalStateException("دانلود خروجی تصویر ناموفق بود (HTTP ${it.code}).")
+            return it.body?.bytes()?.takeIf { bytes -> bytes.isNotEmpty() }
+                ?: throw IllegalStateException("فایل تصویر خالی است.")
+        }
+    }
+
+    companion object {
+        private val JSON = "application/json; charset=utf-8".toMediaType()
+    }
+}
