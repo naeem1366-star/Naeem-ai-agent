@@ -82,26 +82,31 @@ class MediaTaskClient {
                     // Keep the Gisoo catalog available if NetArz/Experiential is temporarily offline.
                 }
             }
-            val gisooResponse = http.newCall(request(accessToken, "/v1/gisoo/models?type=$type").get().build()).execute()
-            gisooResponse.use { response ->
-                val json = readJson(response, "دریافت فهرست زنده مدل‌های گیسو")
-                val data = json.optJSONArray("data") ?: JSONArray()
-                for (i in 0 until data.length()) {
-                    val item = data.optJSONObject(i) ?: continue
-                    val rawId = item.optString("id").trim()
-                    if (rawId.isBlank()) continue
-                    val id = if (rawId.startsWith("gisoo:")) rawId else "gisoo:$rawId"
-                    merged[id] = EmaMediaModel(
-                        id = id,
-                        name = item.optString("name").ifBlank { item.optString("display_name").ifBlank { rawId } },
-                        description = item.optString("description"),
-                        provider = "Gisoo",
-                        free = false,
-                        capabilities = item.optJSONObject("capabilities") ?: JSONObject(),
-                        pricingCredits = item.optJSONObject("ema_pricing_credits") ?: JSONObject()
-                    )
+            try {
+                val gisooResponse = http.newCall(request(accessToken, "/v1/gisoo/models?type=$type").get().build()).execute()
+                gisooResponse.use { response ->
+                    val json = readJson(response, "دریافت فهرست زنده مدل‌های گیسو")
+                    val data = json.optJSONArray("data") ?: JSONArray()
+                    for (i in 0 until data.length()) {
+                        val item = data.optJSONObject(i) ?: continue
+                        val rawId = item.optString("id").trim()
+                        if (rawId.isBlank()) continue
+                        val id = if (rawId.startsWith("gisoo:")) rawId else "gisoo:$rawId"
+                        merged[id] = EmaMediaModel(
+                            id = id,
+                            name = item.optString("name").ifBlank { item.optString("display_name").ifBlank { rawId } },
+                            description = item.optString("description"),
+                            provider = "Gisoo",
+                            free = false,
+                            capabilities = item.optJSONObject("capabilities") ?: JSONObject(),
+                            pricingCredits = item.optJSONObject("ema_pricing_credits") ?: JSONObject()
+                        )
+                    }
                 }
+            } catch (_: Exception) {
+                // Keep any free/NetArz choices already loaded if Gisoo is unavailable.
             }
+            if (merged.isEmpty()) throw IllegalStateException("هیچ مدل قابل‌استفاده‌ای از کاتالوگ‌های زنده دریافت نشد.")
             merged.values.toList()
         }
 
