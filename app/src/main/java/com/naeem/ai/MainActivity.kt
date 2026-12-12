@@ -1059,7 +1059,21 @@ fun NaeemApp(store: SecureConfigStore) {
                     Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         ThinkingOrb()
                         Spacer(Modifier.height(6.dp))
-                        Text(if (searchMode) "در حال جست‌وجو و بررسی منابع…" else if (imageMode) "در حال ساخت تصویر…" else "دارم فکر می‌کنم…", color = Gold, style = MaterialTheme.typography.labelMedium)
+                        Text(
+                            when {
+                                searchMode -> "در حال جست‌وجو و بررسی منابع…"
+                                imageMode -> "در حال ساخت تصویر…"
+                                mediaTaskType == "image" -> "در حال ساخت یا ویرایش تصویر…"
+                                mediaTaskType == "video" -> "در حال ساخت و دریافت ویدئو…"
+                                mediaTaskType == "music" -> "در حال ساخت موسیقی…"
+                                mediaTaskType == "audio_tts" -> "در حال ساخت صدای فارسی…"
+                                mediaTaskType == "audio_stt" -> "در حال تبدیل گفتار به متن…"
+                                mediaTaskType == "audio_sts" -> "در حال تغییر صدا…"
+                                else -> "دارم فکر می‌کنم…"
+                            },
+                            color = Gold,
+                            style = MaterialTheme.typography.labelMedium
+                        )
                         LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp), color = Gold, trackColor = Panel)
                     }
                 }
