@@ -3690,7 +3690,7 @@ Deno.serve(async (request: Request) => {
 
     const containsImage = JSON.stringify(body.messages).includes("data:image/");
     // Ordinary text chat is always routed through verified free providers. Ignore stale client selections (NetArz/Gisoo paid model IDs) so chat can never reserve EMA wallet credits.
-    const requestedProvider = "auto";
+    const requestedProvider = String(body?.provider || "auto").trim();
     const validProviderChoices = new Set(["auto", "experiential_luna", "experiential_deepseek", "groq", "gemini", "zai", "netarz", "gapgpt", "gisoo"]);
     // Super-admin status is verified server-side and bypasses the public free-chat cap.
     const superAdminChatAccess = await isSuperAdmin();
