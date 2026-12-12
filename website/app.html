@@ -510,7 +510,7 @@ async function loadChatTaskModels(task){
  }
  if(type==="image"){
   const d=await emaRequest("/v1/gisoo/models?type=image");
-  return (d.data||[]).filter(item=>catalogHasPrice(item)&&(!task.edit||(item.capabilities?.image_input===true||item.capabilities?.input_image===true||item.capabilities?.reference_images===true||item.capabilities?.supports_reference_images===true||["gemini-3.1-flash-image","gemini-3-pro-image","gemini-3.1-flash-lite-image","gemini-nano-banana-2.1"].includes(String(item.id)))).map(x=>({...x,id:"gisoo:"+x.id,provider:"gisoo"}));
+  return (d.data||[]).filter(item=>catalogHasPrice(item)&&(!task.edit||(item.capabilities?.image_input===true||item.capabilities?.input_image===true||item.capabilities?.reference_images===true||item.capabilities?.supports_reference_images===true||["gemini-3.1-flash-image","gemini-3-pro-image","gemini-3.1-flash-lite-image","gemini-nano-banana-2.1"].includes(String(item.id))))).map(x=>({...x,id:"gisoo:"+x.id,provider:"gisoo"}));
  }
  if(type==="video"){
   const [media,gisoo]=await Promise.allSettled([emaRequest("/v1/media/models?type=video"),emaRequest("/v1/gisoo/models?type=video")]);
