@@ -64,7 +64,7 @@ class ConversationSyncClient {
                 "اطلاعات حساب برای ذخیرهٔ تاریخچه کامل نیست."
             }
             val stored = JSONArray()
-            messages.filter { it.image == null && it.text.isNotBlank() }.takeLast(300).forEach { message ->
+            messages.filter { it.text.isNotBlank() }.takeLast(300).forEach { message ->
                 stored.put(JSONObject()
                     .put("role", if (message.fromUser) "user" else "assistant")
                     .put("content", message.text.take(12000)))
