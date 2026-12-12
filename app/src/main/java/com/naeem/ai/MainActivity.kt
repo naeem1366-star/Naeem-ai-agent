@@ -183,7 +183,7 @@ private fun isImageGenerationRequest(text: String): Boolean {
 
 private fun isImageEditRequest(text: String): Boolean {
     val normalized = text.lowercase().replace('ي', 'ی').replace('ك', 'ک')
-    val editTerms = "(?:ادیت|ویرایش|تغییر|اصلاح|بازسازی|بساز|بسازش|درستش کن|تبدیلش کن|تبدیل کن|نور|سافت\\s*لایت|soft\\s*light|edit|retouch|modify|change|transform|restyle|recreate|make it|turn it into|replace|remove|relight|background)"
+    val editTerms = "(?:ادیت|ویرایش|تغییر|اصلاح|بازسازی|بساز|بسازش|درستش کن|تبدیلش کن|تبدیل کن|سافت\\s*لایت|soft\\s*light|edit|retouch|modify|change|transform|restyle|recreate|make it|turn it into|replace|remove|relight|background)"
     return Regex(editTerms).containsMatchIn(normalized)
 }
 
@@ -2508,7 +2508,7 @@ fun NaeemApp(
                                                 Surface(
                                                     onClick = {
                                                         if (estimate <= 0.0) {
-                                                            error = "تعرفه مدل «\${option.name}» قابل برآورد نیست؛ انتخاب متوقف شد."
+                                                            error = "تعرفه مدل «${option.name}» قابل برآورد نیست؛ انتخاب متوقف شد."
                                                         } else {
                                                             pendingImageEditModelId = option.id
                                                             pendingImageEditModelName = option.name
