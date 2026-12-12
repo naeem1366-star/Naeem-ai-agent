@@ -122,6 +122,8 @@ fun ImageStudioDashboard(
     var size by remember { mutableStateOf("") }
     var quality by remember { mutableStateOf("") }
     var outputFormat by remember { mutableStateOf("") }
+    var aspectRatio by remember { mutableStateOf("") }
+    var resolution by remember { mutableStateOf("") }
     var outputCount by remember { mutableIntStateOf(1) }
     var transparentBackground by remember { mutableStateOf(false) }
     var references by remember { mutableStateOf<List<ImageStudioReference>>(emptyList()) }
@@ -139,6 +141,8 @@ fun ImageStudioDashboard(
     var pendingSize by remember { mutableStateOf("") }
     var pendingQuality by remember { mutableStateOf("") }
     var pendingFormat by remember { mutableStateOf("") }
+    var pendingAspectRatio by remember { mutableStateOf("") }
+    var pendingResolution by remember { mutableStateOf("") }
     var pendingCount by remember { mutableIntStateOf(1) }
     var pendingTransparent by remember { mutableStateOf(false) }
 
@@ -146,12 +150,16 @@ fun ImageStudioDashboard(
         selected = model
         onModelSelected("gisoo:" + model.id)
         val caps = runCatching { JSONObject(model.capabilitiesJson) }.getOrDefault(JSONObject())
-        val sizes = imageCapabilityArray(caps, "sizes", "image_sizes", "resolutions", "aspect_ratios")
+        val sizes = imageCapabilityArray(caps, "sizes", "image_sizes")
         val qualities = imageCapabilityArray(caps, "quality", "qualities", "quality_levels", "image_quality")
         val formats = imageCapabilityArray(caps, "output_formats", "output_format", "formats", "image_formats")
+        val aspectRatios = imageCapabilityArray(caps, "aspect_ratios", "supported_aspect_ratios")
+        val resolutions = imageCapabilityArray(caps, "resolutions", "image_resolutions")
         size = sizes.firstOrNull().orEmpty()
         quality = qualities.firstOrNull().orEmpty()
         outputFormat = formats.firstOrNull().orEmpty()
+        aspectRatio = aspectRatios.firstOrNull().orEmpty()
+        resolution = resolutions.firstOrNull().orEmpty()
         outputCount = 1
         transparentBackground = false
         val supportsImageReference = imageCapabilityFlag(caps, "image_input", "input_image", "reference_images", "supports_reference_images") ||
@@ -239,9 +247,11 @@ fun ImageStudioDashboard(
             model.id in setOf("gemini-3.1-flash-image", "gemini-3-pro-image", "gemini-3.1-flash-lite-image")
         )
     val referenceLimit = imageReferenceLimit(caps).takeIf { it > 0 } ?: if (supportsReferences) 4 else 0
-    val sizes = imageCapabilityArray(caps, "sizes", "image_sizes", "resolutions", "aspect_ratios")
+    val sizes = imageCapabilityArray(caps, "sizes", "image_sizes")
     val qualities = imageCapabilityArray(caps, "quality", "qualities", "quality_levels", "image_quality")
     val formats = imageCapabilityArray(caps, "output_formats", "output_format", "formats", "image_formats")
+    val aspectRatios = imageCapabilityArray(caps, "aspect_ratios", "supported_aspect_ratios")
+    val resolutions = imageCapabilityArray(caps, "resolutions", "image_resolutions")
     val supportsTransparent = (
         imageCapabilityFlag(caps, "transparent_background", "supports_transparent_background") ||
             model?.id == "gpt-image-1-mini" || model?.id == "gpt-image-1.5"
@@ -334,6 +344,30 @@ fun ImageStudioDashboard(
                 }
             }
 
+            if (aspectRatios.isNotEmpty() || resolutions.isNotEmpty()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (aspectRatios.isNotEmpty()) Column(Modifier.weight(1f)) {
+                        Text("نسبت تصویر", color = SupraGlass.Muted, style = MaterialTheme.typography.labelSmall)
+                        var ratioMenu by remember { mutableStateOf(false) }
+                        Box {
+                            OutlinedButton(onClick = { ratioMenu = true }, modifier = Modifier.fillMaxWidth(), enabled = !generating) { Text(aspectRatio, maxLines = 1) }
+                            DropdownMenu(expanded = ratioMenu, onDismissRequest = { ratioMenu = false }) {
+                                aspectRatios.forEach { option -> DropdownMenuItem(text = { Text(option) }, onClick = { aspectRatio = option; ratioMenu = false }) }
+                            }
+                        }
+                    }
+                    if (resolutions.isNotEmpty()) Column(Modifier.weight(1f)) {
+                        Text("وضوح خروجی", color = SupraGlass.Muted, style = MaterialTheme.typography.labelSmall)
+                        var resolutionMenu by remember { mutableStateOf(false) }
+                        Box {
+                            OutlinedButton(onClick = { resolutionMenu = true }, modifier = Modifier.fillMaxWidth(), enabled = !generating) { Text(resolution, maxLines = 1) }
+                            DropdownMenu(expanded = resolutionMenu, onDismissRequest = { resolutionMenu = false }) {
+                                resolutions.forEach { option -> DropdownMenuItem(text = { Text(option) }, onClick = { resolution = option; resolutionMenu = false }) }
+                            }
+                        }
+                    }
+                }
+            }
             if (sizes.isNotEmpty() || qualities.isNotEmpty()) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (sizes.isNotEmpty()) Column(Modifier.weight(1f)) {
@@ -397,6 +431,8 @@ fun ImageStudioDashboard(
                     pendingModel = model
                     pendingSize = size
                     pendingQuality = quality
+                    pendingAspectRatio = aspectRatio
+                    pendingResolution = resolution
                     pendingFormat = if (transparentBackground) {
                         if (formats.any { it.equals("png", true) }) "png" else "webp"
                     } else outputFormat
@@ -485,6 +521,8 @@ fun ImageStudioDashboard(
                                 size = pendingSize,
                                 quality = pendingQuality,
                                 outputFormat = pendingFormat,
+                                aspectRatio = pendingAspectRatio,
+                                resolution = pendingResolution,
                                 background = if (pendingTransparent) "transparent" else null,
                                 referenceImages = references.map { it.dataUri },
                                 count = pendingCount
