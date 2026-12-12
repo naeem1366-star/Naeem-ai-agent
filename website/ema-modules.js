@@ -52,7 +52,7 @@ musiccreation:"شرح را به پرامپت حرفه‌ای موسیقی تبد
 professionalvideo:"شرح را به پرامپت ویدیویی تبدیل کن: سوژه، حرکت، قاب، لنز، نور، محیط، تداوم، زمان‌بندی و صدا. فایل تولیدشده ادعا نکن.",
 freevideo:"شرح را به پرامپت ویدیویی ساده تبدیل کن؛ فایل تولیدشده ادعا نکن."
 };
-let active="",data={},loaded=false,recognition=null,productMarket="iran",productResults={iran:[],global:[]},productInfo=null,journalEditingId=null;
+let active="",data={},loaded=false,recognition=null,productMarket="iran",productResults={iran:[],global:[]},productInfo=null,journalEditingId=null,mediaModelCache={video:[],music:[],audio_sts:[]};
 const localKey="ema_web_workspace_backup";
 async function load(){if(loaded)return;try{const r=await emaRequest("/v1/workspace/data");data=r.data||{};window.emaWorkspaceSync=r.syncEnabled===false?"همگام‌سازی خاموش است":"از حساب EMA بارگیری شد";}catch(e){try{data=JSON.parse(localStorage.getItem(localKey)||"{}")}catch{data={}}window.emaWorkspaceSync="ذخیره محلی؛ همگام‌سازی ناموفق: "+e.message}loaded=true;}
 async function sync(){try{await emaRequest("/v1/workspace/data",{method:"PUT",body:JSON.stringify({data})});window.emaWorkspaceSync="همگام‌سازی ابری انجام شد";return true}catch(e){try{localStorage.setItem(localKey,JSON.stringify(data))}catch{}window.emaWorkspaceSync="فقط پشتیبان محلی؛ خطای همگام‌سازی: "+e.message;return false}}
@@ -74,13 +74,13 @@ case "future":return select("تمرین","emaExperiment",[["premortem","پیش�
 case "productlens":return '<label class="ema-field"><span>تصویر محصول</span><input id="emaProductImage" type="file" accept="image/*"></label><div id="emaProductPreview" class="ema-preview"></div>';
 case "pccontrol":return input("نشانی Desktop Bridge","emaBridgeUrl","http://192.168.1.x:PORT")+input("نام رایانه","emaPcName","کامپیوتر شخصی");
 case "podcast":return input("جست‌وجوی نام پادکست","emaTitle","نام پادکست یا موضوع")+input("نشانی RSS (اختیاری)","emaRss","https://example.com/feed.xml","url")+'<p class="hint">می‌توانی در کاتالوگ عمومی جست‌وجو کنی یا فید RSS خودت را ذخیره کنی.</p><div id="emaPodcastResults" class="ema-preview"></div>';
-case "professionalvideo":case "freevideo":return area("شرح ویدئو","emaInput","صحنه، حرکت دوربین، نور و سوژه…")+select("نسبت تصویر","emaRatio",[["9:16","عمودی 9:16"],["16:9","افقی 16:9"],["1:1","مربع"]])+select("مدت","emaDuration",[["5","۵ ثانیه"],["8","۸ ثانیه"],["10","۱۰ ثانیه"]]);
+case "professionalvideo":case "freevideo":return select("مدل تولید ویدئو","emaMediaModel",[["","در حال دریافت مدل‌ها…"]])+area("شرح ویدئو","emaInput","صحنه، حرکت دوربین، نور و سوژه…")+select("نسبت تصویر","emaRatio",[["9:16","عمودی 9:16"],["16:9","افقی 16:9"],["1:1","مربع"]])+select("مدت","emaDuration",[["5","۵ ثانیه"],["8","۸ ثانیه"],["10","۱۰ ثانیه"]])+'<label class="ema-field"><span>تصویر آغازین (اختیاری)</span><input id="emaVideoImage" type="file" accept="image/jpeg,image/png,image/webp"></label>';
 case "video":return '<label class="ema-field"><span>فایل‌های ویدئویی</span><input id="emaVideoFiles" type="file" accept="video/*" multiple></label><div id="emaVideoList" class="ema-preview"></div>';
-case "musiccreation":return area("شرح موسیقی","emaInput","سبک، حس، ساز، تمپو و کاربرد…")+select("حال‌وهوا","emaMood",[["cinematic","سینمایی"],["calm","آرام"],["energetic","انرژی‌بخش"],["ambient","امبینت"],["pop","پاپ"]]);
+case "musiccreation":return select("مدل ساخت موسیقی","emaMediaModel",[["","در حال دریافت مدل‌ها…"]])+area("شرح موسیقی","emaInput","سبک، حس، ساز، تمپو و کاربرد…")+select("حال‌وهوا","emaMood",[["cinematic","سینمایی"],["calm","آرام"],["energetic","انرژی‌بخش"],["ambient","امبینت"],["pop","پاپ"]])+select("مدت خروجی","emaMusicSeconds",[["30","۳۰ ثانیه"],["60","۶۰ ثانیه"],["120","۱۲۰ ثانیه"]]);
 case "live":return '<p class="hint">مکالمه صوتی مرورگر با تشخیص گفتار و خواندن پاسخ؛ برای کارکرد باید این صفحه باز بماند.</p><div class="ema-form-actions"><button class="btn" type="button" onclick="emaLiveVoiceStart()">شروع مکالمه صوتی</button><button class="btn secondary" type="button" onclick="emaLiveVoiceStop()">توقف مکالمه</button></div><div id="emaLiveStatus" class="hint">آماده شروع</div>'+area("متن گفتار و پاسخ‌ها","emaInput","گفت‌وگو اینجا نمایش داده می‌شود…");
 case "stt":return '<button class="btn" type="button" onclick="emaStartSpeech()">شروع تشخیص گفتار</button><button class="btn secondary" type="button" onclick="emaStopSpeech()">توقف</button>'+area("متن تشخیص داده‌شده","emaInput","متن…");
 case "tts":return area("متن برای خواندن","emaInput","متن فارسی یا انگلیسی…");
-case "voicechanger":return input("نوع تغییر صدا","emaVoiceStyle","مثلاً گویندگی");
+case "voicechanger":return '<label class="ema-field"><span>فایل صوتی (MP3، WAV یا M4A)</span><input id="emaVoiceFile" type="file" accept="audio/*"></label>'+select("مدل تغییر صدا","emaMediaModel",[["","در حال دریافت مدل‌ها…"]])+select("صدای خروجی","emaVoicePreset",[["george","صدای پیش‌فرض"],["aria","صدای زنانه"],["roger","صدای مردانه"]])+'<label class="ema-field"><span><input id="emaDenoise" type="checkbox"> کاهش نویز پس‌زمینه</span></label>';
 case "medication":return input("نام دارو","emaTitle","نام دارو")+input("مقدار یا دوز","emaDose","طبق نسخه")+input("ساعت","emaTime","08:00","time")+input("تاریخ شروع","emaStartDate","","date")+input("تاریخ پایان","emaEndDate","","date")+area("یادداشت","emaNotes","توضیحات");
 case "sport":return select("فعالیت","emaActivity",[["gym","باشگاه"],["walking","پیاده‌روی"],["running","دویدن"],["cycling","دوچرخه‌سواری"],["swimming","شنا"],["other","سایر"]])+input("مدت (دقیقه)","emaDuration","45","number")+input("مسافت (کیلومتر)","emaDistance","اختیاری","number")+area("شرح تمرین","emaNotes","ست‌ها، تکرارها و توضیحات…");
 case "travel":return input("مقصد","emaDestination","شهر یا کشور")+input("تاریخ رفت","emaStartDate","","date")+input("تاریخ برگشت","emaEndDate","","date")+input("همراهان","emaCompanions","تعداد","number")+input("بودجه (تومان)","emaBudget","اختیاری","number")+area("جزئیات","emaNotes","علایق و خواسته‌ها…");
@@ -99,11 +99,14 @@ html+='<div class="ema-tool-layout"><section class="card ema-tool-form"><div cla
 html+='<section class="card ema-tool-history"><div class="ema-section-title">سوابق ذخیره‌شده</div><div id="emaToolRecords">'+list(active)+'</div></section>';
 root.innerHTML=html;
 if(active==="emasocial")loadSocial();
+if(active==="professionalvideo"||active==="freevideo")loadMediaModels("video");
+if(active==="musiccreation")loadMediaModels("music");
+if(active==="voicechanger")loadMediaModels("audio_sts");
 if(active==="productlens")$("emaProductImage").addEventListener("change",previewProduct);
 if(active==="video")$("emaVideoFiles").addEventListener("change",previewVideos);
 }
-function buttonLabel(id){return ({productlens:"شناسایی محصول",podcast:"ذخیره فید",planner:"ثبت برنامه",medication:"ثبت یادآور",sport:"ثبت تمرین",travel:"ساخت برنامه سفر",trail:"ذخیره مسیر",journal:"ثبت روزنگار",dna:"ذخیره پروفایل",emasocial:"ذخیره پروفایل",wrapped:"ساخت گزارش",pccontrol:"ذخیره تنظیم اتصال",stt:"شروع تشخیص گفتار",tts:"پخش متن",live:"شروع مکالمه صوتی",video:"بررسی کلیپ‌ها"})[id]||"اجرای ابزار"}
-function note(id){if(id==="planner"||id==="medication")return "یادآوری وب فقط وقتی سایت باز و فعال باشد اجرا می‌شود؛ برای اعلان قابل اتکا در پس‌زمینه، نسخه اندروید را استفاده کن.";if(["professionalvideo","freevideo","musiccreation","voicechanger","live","pccontrol","video"].includes(id))return "محدودیت انتقال: این بخش به سرویس یا قابلیت بومی متکی است. تا اتصال معادل وب، فقط کارکردهای مشخص‌شده در این صفحه فعال‌اند.";if(["markets","news","semantic","instagram"].includes(id))return "شفافیت داده: فید زنده یا اتصال رسمی خارجی در این ماژول فعال نیست؛ خروجی مدل جایگزین داده زنده نیست.";return "اطلاعات در فضای شخصی حساب EMA ذخیره می‌شود؛ وضعیت همگام‌سازی بالای صفحه نمایش داده می‌شود."}
+function buttonLabel(id){return ({productlens:"شناسایی محصول",podcast:"ذخیره فید",planner:"ثبت برنامه",medication:"ثبت یادآور",sport:"ثبت تمرین",travel:"ساخت برنامه سفر",trail:"ذخیره مسیر",journal:"ثبت روزنگار",dna:"ذخیره پروفایل",emasocial:"ذخیره پروفایل",wrapped:"ساخت گزارش",pccontrol:"ذخیره تنظیم اتصال",stt:"شروع تشخیص گفتار",tts:"پخش متن",live:"شروع مکالمه صوتی",video:"بررسی کلیپ‌ها",professionalvideo:"ساخت ویدئو",freevideo:"ساخت ویدئو",musiccreation:"ساخت موسیقی",voicechanger:"تغییر صدا"})[id]||"اجرای ابزار"}
+function note(id){if(id==="planner"||id==="medication")return "یادآوری وب فقط وقتی سایت باز و فعال باشد اجرا می‌شود؛ برای اعلان قابل اتکا در پس‌زمینه، نسخه اندروید را استفاده کن.";if(["professionalvideo","freevideo"].includes(id))return "تولید ویدئو از کاتالوگ مدل‌های مجاز؛ مدل رایگان فقط در صورت نمایش در فهرست و سهمیه فعال، و مدل پولی با تأیید هزینه کیف پول اجرا می‌شود.";if(id==="musiccreation")return "مدل‌های ساخت موسیقی از کاتالوگ زنده NetArz دریافت می‌شوند؛ اجرای مدل پولی ممکن است از کیف پول EMA اعتبار کم کند.";if(id==="voicechanger")return "تغییر صدا از مدل‌های مجاز گیسو استفاده می‌کند و پیش از اجرا هزینه از کیف پول EMA بررسی می‌شود.";if(["live","pccontrol","video"].includes(id))return "این قابلیت هنوز محدودیت‌های نسخه وب را دارد.";if(["markets","news","semantic","instagram"].includes(id))return "شفافیت داده: فید زنده یا اتصال رسمی خارجی در این ماژول فعال نیست؛ خروجی مدل جایگزین داده زنده نیست.";return "اطلاعات در فضای شخصی حساب EMA ذخیره می‌شود؛ وضعیت همگام‌سازی بالای صفحه نمایش داده می‌شود."}
 function list(id){const a=records(id);if(!a.length)return '<div class="ema-empty">هنوز موردی ثبت نشده است.</div>';return '<div class="ema-records">'+a.map(r=>'<article class="ema-record"><div><b>'+esc(r.title||r.name||r.text||r.destination||"ثبت جدید")+'</b><small>'+esc(r.detail||r.description||r.due||r.createdAt||"")+'</small><small>'+new Date(r.createdAt||Date.now()).toLocaleString("fa-IR")+'</small></div><button class="btn secondary small" onclick="emaDeleteRecord(\''+id+'\',\''+r.id+'\')">حذف</button></article>').join("")+'</div>'}
 async function add(id,obj){data[id]=[{id:crypto.randomUUID(),createdAt:new Date().toISOString(),...obj},...records(id)].slice(0,500);const ok=await sync();render();if(typeof toast==="function")toast(ok?"در فضای شخصی EMA ذخیره شد.":"پشتیبان محلی ذخیره شد؛ همگام‌سازی ابری ناموفق بود.")}
 async function del(id,rid){data[id]=records(id).filter(x=>x.id!==rid);await sync();render()}
@@ -148,10 +151,105 @@ const read=k=>{try{return JSON.parse(localStorage.getItem(k)||"[]")}catch{return
 const days=val("emaPeriod")==="week"?7:31,from=Date.now()-days*86400000;
 return {days,finance:read("finance").filter(x=>new Date(x.date).getTime()>=from),health:read("health").filter(x=>new Date(x.date).getTime()>=from),planner:records("planner").filter(x=>new Date(x.createdAt).getTime()>=from),sport:records("sport").filter(x=>new Date(x.createdAt).getTime()>=from),journal:records("journal").filter(x=>new Date(x.createdAt).getTime()>=from)};
 }
+async function loadMediaModels(type){
+ const selectEl=$("emaMediaModel");if(!selectEl)return;
+ selectEl.innerHTML='<option value="">در حال دریافت مدل‌ها…</option>';
+ try{
+  let d;
+  if(type==="audio_sts")d=await emaRequest("/v1/gisoo/models?type=audio_sts");
+  else d=await emaRequest("/v1/media/models?type="+encodeURIComponent(type));
+  const rows=Array.isArray(d.data)?d.data:[];
+  mediaModelCache[type]=rows;
+  const usable=rows.filter(x=>x&&x.id);
+  selectEl.innerHTML=usable.map(x=>'<option value="'+esc(type==="audio_sts"?"gisoo:"+x.id:x.id)+'">'+esc(x.name||x.display_name||x.id)+(x.free?' · رایگان':'')+'</option>').join("")||'<option value="">مدلی در دسترس نیست</option>';
+  if(!usable.length)throw new Error("در حال حاضر مدلی برای این ابزار از سرویس دریافت نشد.");
+ }catch(e){selectEl.innerHTML='<option value="">دریافت مدل ناموفق بود</option>';const box=$("emaToolResult");if(box)box.textContent="فهرست مدل‌ها دریافت نشد: "+e.message}
+}
+function fileAsDataUrl(file){
+ return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||""));reader.onerror=()=>reject(new Error("خواندن فایل ناموفق بود."));reader.readAsDataURL(file)});
+}
+function showMediaAudio(data,label){
+ const box=$("emaToolResult");box.innerHTML="";
+ let candidate="";
+ const walk=(value,depth=0)=>{if(depth>5||!value)return"";if(typeof value==="string"&&/^(https:\/\/|data:audio\/)/i.test(value))return value;if(Array.isArray(value)){for(const x of value){const found=walk(x,depth+1);if(found)return found}}else if(typeof value==="object"){for(const k of ["audio_url","url","output_url","download_url","audio","output","data","result"]){const found=walk(value[k],depth+1);if(found)return found}}return""};
+ candidate=walk(data);
+ if(candidate){const audio=document.createElement("audio");audio.controls=true;audio.src=candidate;audio.style.width="100%";box.appendChild(audio);const link=document.createElement("a");link.className="btn secondary";link.textContent="دریافت فایل صوتی";link.href=candidate;link.target="_blank";link.rel="noopener";box.appendChild(link)}
+ else{const p=document.createElement("p");p.textContent=label+" انجام شد؛ پاسخ سرویس دریافت شد، اما نشانی فایل صوتی در پاسخ قابل تشخیص نبود.";box.appendChild(p);const pre=document.createElement("pre");pre.textContent=JSON.stringify(data,null,2).slice(0,5000);box.appendChild(pre)}
+}
+async function generateMusic(){
+ const prompt=buildPrompt("musiccreation");const model=val("emaMediaModel");
+ if(!val("emaInput"))return toast("شرح موسیقی را وارد کن.");
+ if(!model)return toast("یک مدل ساخت موسیقی انتخاب کن.");
+ const box=$("emaToolResult");box.textContent="در حال ساخت موسیقی؛ هزینه احتمالی طبق تعرفه مدل از کیف پول EMA محاسبه می‌شود…";
+ try{
+  const selected=(mediaModelCache.music||[]).find(x=>x.id===model)||{};
+  const body={model,prompt};
+  const pricing=selected.pricing||{},caps=selected.capabilities||{};
+  if(Number(pricing.per_minute||0)>0||Number(pricing.per_second||0)>0||Array.isArray(caps.seconds)&&caps.seconds.length){
+   const wanted=Number(val("emaMusicSeconds")||30);
+   const allowed=Array.isArray(caps.seconds)?caps.seconds.map(Number):[];
+   body.seconds=allowed.length?(allowed.includes(wanted)?wanted:allowed[0]):wanted;
+  }
+  const d=await emaRequest("/v1/media/music",{method:"POST",body:JSON.stringify(body)});
+  showMediaAudio(d,"ساخت موسیقی");
+  await add("musiccreation",{title:"ساخت موسیقی",detail:prompt.slice(0,240),model,provider:d.ema_provider?.name||"NetArz"});
+ }catch(e){box.textContent="ساخت موسیقی انجام نشد: "+e.message}
+}
+async function generateVideo(){
+ const prompt=val("emaInput"),model=val("emaMediaModel");
+ if(!prompt)return toast("شرح ویدئو را وارد کن.");
+ if(!model)return toast("یک مدل تولید ویدئو انتخاب کن.");
+ const box=$("emaToolResult");box.textContent="در حال ارسال درخواست تولید ویدئو…";
+ try{
+  const ratio=val("emaRatio"),size=ratio==="16:9"?"1280x720":ratio==="1:1"?"1024x1024":"720x1280";
+  const body={model,prompt,seconds:Number(val("emaDuration")||5),size};
+  const imageFile=$("emaVideoImage")?.files?.[0];if(imageFile){if(imageFile.size>5*1024*1024)throw new Error("تصویر آغازین باید کمتر از ۵ مگابایت باشد.");body.image=await fileAsDataUrl(imageFile)}
+  const job=await emaRequest("/v1/media/videos",{method:"POST",body:JSON.stringify(body)});
+  const id=String(job.id||job.ema_job_id||"");if(!id)throw new Error("شناسه کار تولید ویدئو از سرور دریافت نشد.");
+  box.textContent="درخواست ثبت شد ("+id+")؛ وضعیت تولید بررسی می‌شود…";
+  let latest=job;
+  for(let attempt=0;attempt<36;attempt++){
+   await new Promise(resolve=>setTimeout(resolve,5000));
+   latest=await emaRequest("/v1/media/videos/"+encodeURIComponent(id));
+   const status=String(latest.status||"").toLowerCase();
+   box.textContent="وضعیت تولید: "+(status||"در صف")+" · لطفاً صفحه را باز نگه دار.";
+   if(["completed","succeeded","success"].includes(status))break;
+   if(["failed","cancelled","canceled","error"].includes(status))throw new Error(latest.error?.message||"سرویس تولید ویدئو با خطا متوقف شد.");
+   if(attempt===35)throw new Error("تولید هنوز تمام نشده است؛ بعداً دوباره همین درخواست را پیگیری کن.");
+  }
+  const response=await fetch(EDGE_BASE+"/v1/media/videos/"+encodeURIComponent(id)+"/content",{headers:{Authorization:"Bearer "+(await sb.auth.getSession()).data.session.access_token,apikey:SUPABASE_KEY}});
+  if(!response.ok){let detail="دریافت فایل ویدئو ناموفق بود.";try{const err=await response.json();detail=err.error?.message||detail}catch{}throw new Error(detail)}
+  const blob=await response.blob(),url=URL.createObjectURL(blob);box.innerHTML="";
+  const video=document.createElement("video");video.controls=true;video.playsInline=true;video.src=url;video.style.width="100%";video.style.borderRadius="14px";
+  const link=document.createElement("a");link.className="btn";link.href=url;link.download="EMA-video.mp4";link.textContent="دریافت ویدئوی ساخته‌شده";
+  box.append(video,link);
+  await add(active,{title:"ویدئوی ساخته‌شده",detail:prompt.slice(0,240),jobId:id,provider:job.provider||"Media provider"});
+ }catch(e){box.textContent="تولید ویدئو انجام نشد: "+e.message}
+}
+async function changeVoice(){
+ const file=$("emaVoiceFile")?.files?.[0],model=val("emaMediaModel");
+ if(!file)return toast("فایل صوتی را انتخاب کن.");
+ if(file.size>24*1024*1024)return toast("حجم فایل صوتی باید کمتر از ۲۴ مگابایت باشد.");
+ if(!model)return toast("یک مدل تغییر صدا انتخاب کن.");
+ const box=$("emaToolResult");box.textContent="در حال پردازش صدا؛ پیش از اجرا تعرفه و اعتبار حساب بررسی می‌شود…";
+ try{
+  const form=new FormData();form.append("file",file,file.name);form.append("model",model);form.append("voice",val("emaVoicePreset")||"george");form.append("remove_background_noise",String(!!$("emaDenoise")?.checked));
+  const session=(await sb.auth.getSession()).data.session;
+  const response=await fetch(EDGE_BASE+"/v1/audio/voice-change",{method:"POST",headers:{Authorization:"Bearer "+session.access_token,apikey:SUPABASE_KEY},body:form});
+  if(!response.ok){let err={};try{err=await response.json()}catch{}throw new Error(err.error?.message||"پردازش صدا ناموفق بود ("+response.status+").")}
+  const blob=await response.blob(),url=URL.createObjectURL(blob);box.innerHTML="";
+  const audio=document.createElement("audio");audio.controls=true;audio.src=url;audio.style.width="100%";
+  const link=document.createElement("a");link.className="btn";link.href=url;link.download="EMA-voice.mp3";link.textContent="دریافت صدای پردازش‌شده";box.append(audio,link);
+  await add("voicechanger",{title:"تغییر صدا",detail:file.name,model});
+ }catch(e){box.textContent="تغییر صدا انجام نشد: "+e.message}
+}
 async function run(){
 const id=active,v=k=>val(k);
 if(id==="emasocial"){await saveSocialProfile();return}
 if(id==="music"){await searchMusic();return}
+if(id==="professionalvideo"||id==="freevideo"){await generateVideo();return}
+if(id==="musiccreation"){await generateMusic();return}
+if(id==="voicechanger"){await changeVoice();return}
 if(id==="stt"){startSpeech();return}
 if(id==="tts"){const t=v("emaInput");if(!t)return toast("متن را وارد کن.");if(typeof window.emaSpeakPersian!=="function")return toast("سرویس صدای فارسی بارگذاری نشده است؛ صفحه را تازه‌سازی کن.");const box=$("emaToolResult");box.innerHTML="";const b=document.createElement("button");b.className="btn";b.textContent="پخش صدای فارسی";b.onclick=async()=>{b.disabled=true;b.textContent="در حال ساخت و پخش صدا…";try{await window.emaSpeakPersian(t);b.textContent="پخش دوباره";}catch(e){b.textContent="تلاش دوباره";toast("صدای فارسی: "+e.message)}finally{b.disabled=false}};box.appendChild(b);await add(id,{title:t.slice(0,60),detail:"آماده‌سازی گفتار فارسی از سرویس امن EMA"});return}
 if(id==="productlens"){
