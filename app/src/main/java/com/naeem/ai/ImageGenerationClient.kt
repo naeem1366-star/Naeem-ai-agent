@@ -27,14 +27,16 @@ class ImageGenerationClient {
         accessToken: String,
         model: String,
         prompt: String,
-        size: String = "1024x1024",
-        quality: String = "medium",
-        outputFormat: String = "png",
+        size: String = "",
+        quality: String = "",
+        outputFormat: String = "",
+        aspectRatio: String = "",
+        resolution: String = "",
         background: String? = null,
         referenceImages: List<String> = emptyList(),
         count: Int = 1
     ): Bitmap = generateViaGatewayBatch(
-        gatewayUrl, accessToken, model, prompt, size, quality, outputFormat, background, referenceImages, count
+        gatewayUrl, accessToken, model, prompt, size, quality, outputFormat, aspectRatio, resolution, background, referenceImages, count
     ).firstOrNull() ?: throw IllegalStateException("سرویس تصویر خروجی قابل‌نمایش برنگرداند.")
 
     suspend fun generateViaGatewayBatch(
@@ -62,6 +64,8 @@ class ImageGenerationClient {
         if (size.isNotBlank()) payload.put("size", size)
         if (quality.isNotBlank()) payload.put("quality", quality)
         if (outputFormat.isNotBlank()) payload.put("output_format", outputFormat)
+        if (aspectRatio.isNotBlank()) payload.put("aspect_ratio", aspectRatio)
+        if (resolution.isNotBlank()) payload.put("resolution", resolution)
         if (!background.isNullOrBlank()) payload.put("background", background)
         if (referenceImages.isNotEmpty()) payload.put("image", JSONArray().apply {
             referenceImages.forEach { encoded ->
