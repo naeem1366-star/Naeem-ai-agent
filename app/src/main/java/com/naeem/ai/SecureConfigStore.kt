@@ -42,6 +42,12 @@ class SecureConfigStore(context: Context) {
 
     fun apiKey(): String = prefs.getString("api_key", "") ?: ""
 
+    fun useSelectedGisooModel(): Boolean = prefs.getBoolean("use_selected_gisoo_model", false)
+
+    fun saveUseSelectedGisooModel(enabled: Boolean) {
+        prefs.edit().putBoolean("use_selected_gisoo_model", enabled).apply()
+    }
+
     fun imageModel(): String = prefs.getString("image_model", "gpt-image-2") ?: "gpt-image-2"
 
     fun saveImageModel(model: String) {
