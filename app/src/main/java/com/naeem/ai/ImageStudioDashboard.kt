@@ -247,12 +247,12 @@ fun ImageStudioDashboard(
     val caps = remember(model?.id, model?.capabilitiesJson) {
         model?.let { runCatching { JSONObject(it.capabilitiesJson) }.getOrDefault(JSONObject()) } ?: JSONObject()
     }
+    val isNanoBanana21 = model?.let { it.id.contains("nano-banana-2.1", true) || it.name.contains("nano banana 2.1", true) } == true
     val supportsReferences = model != null && (
         imageCapabilityFlag(caps, "image_input", "input_image", "reference_images", "supports_reference_images") ||
             isNanoBanana21 || model.id in setOf("gemini-3.1-flash-image", "gemini-3-pro-image", "gemini-3.1-flash-lite-image")
         )
     val referenceLimit = imageReferenceLimit(caps).takeIf { it > 0 } ?: if (supportsReferences) 4 else 0
-    val isNanoBanana21 = model?.let { it.id.contains("nano-banana-2.1", true) || it.name.contains("nano banana 2.1", true) } == true
     val rawSizes = imageCapabilityArray(caps, "sizes", "image_sizes")
     val aspectRatios = imageCapabilityArray(caps, "aspect_ratios", "supported_aspect_ratios", "aspect_ratio")
         .ifEmpty { rawSizes.filter { it.equals("auto", true) || it.matches(Regex("\\d{1,2}:\\d{1,2}")) } }
