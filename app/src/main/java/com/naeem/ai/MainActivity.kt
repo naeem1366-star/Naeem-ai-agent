@@ -348,21 +348,26 @@ fun NaeemApp(store: SecureConfigStore) {
         speechPaused = false
     }
 
-    fun playGeneratedMedia(path: String) {
-        stopSpeech()
+    fun playGeneratedMedia(path: String, mimeType: String?) {
         val file = File(path)
         if (!file.exists()) {
             error = "فایل خروجی دیگر در حافظهٔ برنامه وجود ندارد."
             return
         }
+        if (mimeType?.startsWith("video/") == true) {
+            runCatching {
+                val uri = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+                context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, mimeType).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+            }.onFailure { error = "برای پخش ویدئو، یک پخش‌کنندهٔ ویدئو روی گوشی لازم است." }
+            return
+        }
+        stopSpeech()
         try {
             val player = MediaPlayer()
             mediaPlayer = player
             speechPlaying = true
             player.setDataSource(file.absolutePath)
-            player.setOnPreparedListener { prepared ->
-                if (mediaPlayer === prepared) prepared.start()
-            }
+            player.setOnPreparedListener { prepared -> if (mediaPlayer === prepared) prepared.start() }
             player.setOnCompletionListener { completed ->
                 if (mediaPlayer === completed) mediaPlayer = null
                 completed.release()
@@ -384,6 +389,21 @@ fun NaeemApp(store: SecureConfigStore) {
             speechPlaying = false
             error = e.message ?: "پخش فایل خروجی ناموفق بود."
         }
+    }
+
+    fun shareGeneratedMedia(path: String, mimeType: String?) {
+        val file = File(path)
+        if (!file.exists()) {
+            error = "فایل خروجی دیگر در حافظهٔ برنامه وجود ندارد."
+            return
+        }
+        runCatching {
+            val uri = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+            val intent = Intent(Intent.ACTION_SEND).setType(mimeType ?: "*/*")
+                .putExtra(Intent.EXTRA_STREAM, uri)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            context.startActivity(Intent.createChooser(intent, "اشتراک‌گذاری خروجی EMA"))
+        }.onFailure { error = it.message ?: "اشتراک‌گذاری فایل ناموفق بود." }
     }
 
     fun playAnswer(text: String, continueListening: Boolean = false) {
@@ -1045,10 +1065,14 @@ fun NaeemApp(store: SecureConfigStore) {
                                     msg.filePath?.let { path ->
                                         Spacer(Modifier.height(6.dp))
                                         Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Icon(Icons.Default.AudioFile, contentDescription = null, tint = Gold)
-                                            TextButton(onClick = { playGeneratedMedia(path) }) {
+                                            Icon(if (msg.fileMimeType?.startsWith("video/") == true) Icons.Default.Movie else Icons.Default.AudioFile, contentDescription = null, tint = Gold)
+                                            TextButton(onClick = { playGeneratedMedia(path, msg.fileMimeType) }) {
                                                 Icon(Icons.Default.PlayArrow, contentDescription = null, tint = Gold)
-                                                Text("پخش فایل خروجی", color = Gold)
+                                                Text(if (msg.fileMimeType?.startsWith("video/") == true) "پخش ویدئو" else "پخش فایل صوتی", color = Gold)
+                                            }
+                                            TextButton(onClick = { shareGeneratedMedia(path, msg.fileMimeType) }) {
+                                                Icon(Icons.Default.Share, contentDescription = null, tint = Gold)
+                                                Text("اشتراک‌گذاری", color = Gold)
                                             }
                                         }
                                     }
