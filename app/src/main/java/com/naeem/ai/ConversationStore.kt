@@ -53,7 +53,7 @@ class ConversationStore(context: Context) {
         val all = readAll().toMutableList()
         val index = all.indexOfFirst { it.id == conversationId }
         if (index < 0) return
-        val stored = messages.filter { it.image == null }.map { StoredChatMessage(it.text, it.fromUser) }
+        val stored = messages.filter { it.text.isNotBlank() }.map { StoredChatMessage(it.text, it.fromUser) }
         val current = all[index]
         val firstUser = stored.firstOrNull { it.fromUser }?.text?.trim().orEmpty()
         val title = if (current.title == "گفت‌وگوی تازه" && firstUser.isNotBlank()) firstUser.take(38) else current.title
