@@ -119,9 +119,9 @@ fun ImageStudioDashboard(
     var models by remember { mutableStateOf<List<GisooCatalogModel>>(emptyList()) }
     var selected by remember { mutableStateOf<GisooCatalogModel?>(null) }
     var prompt by remember { mutableStateOf("") }
-    var size by remember { mutableStateOf("1024x1024") }
-    var quality by remember { mutableStateOf("medium") }
-    var outputFormat by remember { mutableStateOf("png") }
+    var size by remember { mutableStateOf("") }
+    var quality by remember { mutableStateOf("") }
+    var outputFormat by remember { mutableStateOf("") }
     var outputCount by remember { mutableIntStateOf(1) }
     var transparentBackground by remember { mutableStateOf(false) }
     var references by remember { mutableStateOf<List<ImageStudioReference>>(emptyList()) }
@@ -136,9 +136,9 @@ fun ImageStudioDashboard(
     var pendingCredits by remember { mutableLongStateOf(0L) }
     var pendingPrompt by remember { mutableStateOf("") }
     var pendingModel by remember { mutableStateOf<GisooCatalogModel?>(null) }
-    var pendingSize by remember { mutableStateOf("1024x1024") }
-    var pendingQuality by remember { mutableStateOf("medium") }
-    var pendingFormat by remember { mutableStateOf("png") }
+    var pendingSize by remember { mutableStateOf("") }
+    var pendingQuality by remember { mutableStateOf("") }
+    var pendingFormat by remember { mutableStateOf("") }
     var pendingCount by remember { mutableIntStateOf(1) }
     var pendingTransparent by remember { mutableStateOf(false) }
 
@@ -146,11 +146,12 @@ fun ImageStudioDashboard(
         selected = model
         onModelSelected("gisoo:" + model.id)
         val caps = runCatching { JSONObject(model.capabilitiesJson) }.getOrDefault(JSONObject())
-        val sizes = imageCapabilityArray(caps, "sizes")
-        val qualities = imageCapabilityArray(caps, "quality", "qualities")
-        size = sizes.firstOrNull() ?: "1024x1024"
-        quality = qualities.firstOrNull() ?: if (model.id.startsWith("gemini-3")) "1K" else "medium"
-        outputFormat = imageCapabilityArray(caps, "output_formats", "output_format").firstOrNull() ?: "png"
+        val sizes = imageCapabilityArray(caps, "sizes", "image_sizes", "resolutions", "aspect_ratios")
+        val qualities = imageCapabilityArray(caps, "quality", "qualities", "quality_levels", "image_quality")
+        val formats = imageCapabilityArray(caps, "output_formats", "output_format", "formats", "image_formats")
+        size = sizes.firstOrNull().orEmpty()
+        quality = qualities.firstOrNull().orEmpty()
+        outputFormat = formats.firstOrNull().orEmpty()
         outputCount = 1
         transparentBackground = false
         val supportsImageReference = imageCapabilityFlag(caps, "image_input", "input_image", "reference_images", "supports_reference_images") ||
@@ -238,20 +239,14 @@ fun ImageStudioDashboard(
             model.id in setOf("gemini-3.1-flash-image", "gemini-3-pro-image", "gemini-3.1-flash-lite-image")
         )
     val referenceLimit = imageReferenceLimit(caps).takeIf { it > 0 } ?: if (supportsReferences) 4 else 0
-    val sizes = imageCapabilityArray(caps, "sizes").ifEmpty { listOf("1024x1024") }
-    val qualities = imageCapabilityArray(caps, "quality", "qualities").ifEmpty {
-        when {
-            model?.id?.startsWith("gemini-3") == true -> listOf("1K")
-            model?.id?.startsWith("gpt-image") == true -> listOf("low", "medium", "high")
-            else -> listOf("medium")
-        }
-    }
-    val formats = imageCapabilityArray(caps, "output_formats", "output_format").ifEmpty { listOf("png") }
+    val sizes = imageCapabilityArray(caps, "sizes", "image_sizes", "resolutions", "aspect_ratios")
+    val qualities = imageCapabilityArray(caps, "quality", "qualities", "quality_levels", "image_quality")
+    val formats = imageCapabilityArray(caps, "output_formats", "output_format", "formats", "image_formats")
     val supportsTransparent = (
         imageCapabilityFlag(caps, "transparent_background", "supports_transparent_background") ||
             model?.id == "gpt-image-1-mini" || model?.id == "gpt-image-1.5"
         ) && formats.any { it.lowercase() in setOf("png", "webp") }
-    val maxOutputs = caps.optInt("max_outputs", 10).coerceIn(1, 10)
+    val maxOutputs = if (caps.has("max_outputs")) caps.optInt("max_outputs", 1).coerceIn(1, 10) else 1
     val perImage = model?.pricingRates?.get("per_image") ?: model?.pricingRates?.get("image_per_image") ?: 0.0
     val perRequest = model?.pricingRates?.get("per_request") ?: 0.0
     val outputRate = model?.pricingRates?.get("output_per_million") ?: model?.pricingRates?.get("image_output_per_million") ?: 0.0
@@ -339,24 +334,26 @@ fun ImageStudioDashboard(
                 }
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Column(Modifier.weight(1f)) {
-                    Text("ابعاد", color = SupraGlass.Muted, style = MaterialTheme.typography.labelSmall)
-                    var sizeMenu by remember { mutableStateOf(false) }
-                    Box {
-                        OutlinedButton(onClick = { sizeMenu = true }, modifier = Modifier.fillMaxWidth(), enabled = !generating) { Text(size, maxLines = 1) }
-                        DropdownMenu(expanded = sizeMenu, onDismissRequest = { sizeMenu = false }) {
-                            sizes.forEach { option -> DropdownMenuItem(text = { Text(option) }, onClick = { size = option; sizeMenu = false }) }
+            if (sizes.isNotEmpty() || qualities.isNotEmpty()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (sizes.isNotEmpty()) Column(Modifier.weight(1f)) {
+                        Text("ابعاد / نسبت تصویر", color = SupraGlass.Muted, style = MaterialTheme.typography.labelSmall)
+                        var sizeMenu by remember { mutableStateOf(false) }
+                        Box {
+                            OutlinedButton(onClick = { sizeMenu = true }, modifier = Modifier.fillMaxWidth(), enabled = !generating) { Text(size, maxLines = 1) }
+                            DropdownMenu(expanded = sizeMenu, onDismissRequest = { sizeMenu = false }) {
+                                sizes.forEach { option -> DropdownMenuItem(text = { Text(option) }, onClick = { size = option; sizeMenu = false }) }
+                            }
                         }
                     }
-                }
-                Column(Modifier.weight(1f)) {
-                    Text("کیفیت", color = SupraGlass.Muted, style = MaterialTheme.typography.labelSmall)
-                    var qualityMenu by remember { mutableStateOf(false) }
-                    Box {
-                        OutlinedButton(onClick = { qualityMenu = true }, modifier = Modifier.fillMaxWidth(), enabled = !generating) { Text(quality, maxLines = 1) }
-                        DropdownMenu(expanded = qualityMenu, onDismissRequest = { qualityMenu = false }) {
-                            qualities.forEach { option -> DropdownMenuItem(text = { Text(option) }, onClick = { quality = option; qualityMenu = false }) }
+                    if (qualities.isNotEmpty()) Column(Modifier.weight(1f)) {
+                        Text("کیفیت / وضوح", color = SupraGlass.Muted, style = MaterialTheme.typography.labelSmall)
+                        var qualityMenu by remember { mutableStateOf(false) }
+                        Box {
+                            OutlinedButton(onClick = { qualityMenu = true }, modifier = Modifier.fillMaxWidth(), enabled = !generating) { Text(quality, maxLines = 1) }
+                            DropdownMenu(expanded = qualityMenu, onDismissRequest = { qualityMenu = false }) {
+                                qualities.forEach { option -> DropdownMenuItem(text = { Text(option) }, onClick = { quality = option; qualityMenu = false }) }
+                            }
                         }
                     }
                 }
