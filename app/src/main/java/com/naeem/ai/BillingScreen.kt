@@ -93,7 +93,10 @@ fun BillingScreen(accessToken:String,gatewayUrl:String,isEnglish:Boolean,onClose
         mutableStateOf(prefs.getStringSet("hidden_payment_orders", prefs.getStringSet("hidden_rejected_orders", emptySet()))?.toSet().orEmpty())
     }
     var selectedOrderId by remember { mutableStateOf("") }
-    var knownPaidOrderIds by remember { mutableStateOf<Set<String>?>(null) }
+    var knownPaidOrderIds by remember {
+        val saved = context.getSharedPreferences("ema_wallet_ui", 0).getStringSet("seen_paid_orders", null)
+        mutableStateOf(saved?.toSet())
+    }
     var snapshot by remember { mutableStateOf<BillingSnapshot?>(null) }
     var activeAccessToken by remember(accessToken) { mutableStateOf(accessToken) }
     var liveImagePricing by remember { mutableStateOf<JSONObject?>(null) }
@@ -158,11 +161,13 @@ fun BillingScreen(accessToken:String,gatewayUrl:String,isEnglish:Boolean,onClose
         val previous = knownPaidOrderIds
         if (previous == null) {
             knownPaidOrderIds = paidNow
+            context.getSharedPreferences("ema_wallet_ui", 0).edit().putStringSet("seen_paid_orders", paidNow).apply()
         } else {
             if (paidNow.any { it !in previous }) {
                 Toast.makeText(context, if (isEnglish) "Your EMA account has been topped up successfully." else "حساب شما با موفقیت شارژ شد.", Toast.LENGTH_LONG).show()
             }
             knownPaidOrderIds = paidNow
+            context.getSharedPreferences("ema_wallet_ui", 0).edit().putStringSet("seen_paid_orders", paidNow).apply()
         }
     }
     fun createOrder(purpose:String,amount:Long=0,planId:String?=null) {
