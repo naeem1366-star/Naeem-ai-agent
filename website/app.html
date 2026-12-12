@@ -444,7 +444,7 @@ async function emaRequest(route,options={}){
  headers.set("apikey",SUPABASE_KEY);
  if(!(options.body instanceof FormData))headers.set("Content-Type","application/json");
  const controller=new AbortController();
- const timeoutMs=route==="/v1/chat/completions"?65000:30000;
+ const timeoutMs=route==="/v1/chat/completions"?65000:route==="/v1/media/music"?260000:route==="/v1/media/videos"?140000:30000;
  const timer=setTimeout(()=>controller.abort(new DOMException("مهلت پاسخ سرویس تمام شد.","TimeoutError")),timeoutMs);
  try{
   const response=await fetch(EDGE_BASE+route,{...options,headers,signal:options.signal||controller.signal});
