@@ -2034,6 +2034,37 @@ fun NaeemApp(
         }
     }
 
+    fun createNewChat() {
+        if (busy) {
+            error = if (isEnglish) "Wait for the current reply to finish before starting a new chat." else "ابتدا صبر کن پاسخ گفت‌وگوی فعلی کامل شود."
+            return
+        }
+        val previousId = activeConversationId
+        val previousMessages = messages.toList()
+        scope.launch {
+            conversationStore.save(previousId, previousMessages)
+            if (chatUserId.isNotBlank() && previousMessages.any { it.fromUser }) {
+                runCatching { syncConversationToCloud(previousId) }
+                    .onFailure { conversationCloudSyncStatus = "گفت‌وگوی قبلی روی گوشی حفظ شد؛ همگام‌سازی ابری ناموفق بود: ${it.message.orEmpty()}" }
+            }
+            activeConversationId = conversationStore.create()
+            conversationReload++
+            pendingAssistantAction = null
+            pendingJournalDetail = null
+            error = ""
+            prompt = ""
+            selectedImage = null
+            selectedImageBase64 = null
+            selectedFileText = null
+            selectedFileName = null
+            imageMode = false
+            conversationMode = false
+            listening = false
+            stopSpeech()
+            showConversationManager = false
+        }
+    }
+
     LaunchedEffect(activeConversationId, messages.size, conversationReload) {
         conversationStore.save(activeConversationId, messages)
         if (conversationCloudReady && chatUserId.isNotBlank() && messages.any { it.fromUser }) {
@@ -2162,23 +2193,7 @@ fun NaeemApp(
                                         IconButton(onClick = { showSettings = true }) {
                             Icon(Icons.Default.Settings, contentDescription = if (isEnglish) "Settings" else "تنظیمات", tint = Gold)
                         }
-                        IconButton(onClick = {
-                            conversationStore.save(activeConversationId, messages)
-                            activeConversationId = conversationStore.create()
-                            conversationReload++
-                            pendingAssistantAction = null
-                            pendingJournalDetail = null
-                            error = ""
-                            prompt = ""
-                            selectedImage = null
-                            selectedImageBase64 = null
-                            selectedFileText = null
-                            selectedFileName = null
-                            imageMode = false
-                            conversationMode = false
-                            listening = false
-                            stopSpeech()
-                        }) {
+                        IconButton(onClick = { createNewChat() }) {
                             Icon(Icons.Default.AddComment, contentDescription = "گفت‌وگوی تازه", tint = Gold)
                         }
                     },
@@ -3864,11 +3879,7 @@ fun NaeemApp(
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                             Button(
-                                onClick = {
-                                    activeConversationId = conversationStore.create()
-                                    showConversationManager = false
-                                    pendingAssistantAction = null
-                                },
+                                onClick = { createNewChat() },
                                 colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Ink)
                             ) { Text(appText("＋ گفت‌وگوی تازه", isEnglish)) }
                             TextButton(onClick = { showArchivedConversations = !showArchivedConversations; conversationRefresh++ }) {
@@ -3903,11 +3914,19 @@ fun NaeemApp(
                                                         conversationStore.archive(thread.id, true)
                                                         activeConversationId = conversationStore.activeId()
                                                         conversationRefresh++
+                                                        scope.launch {
+                                                            runCatching { syncConversationToCloud(thread.id) }
+                                                                .onFailure { conversationCloudSyncStatus = "بایگانی روی گوشی انجام شد؛ همگام‌سازی ابری ناموفق بود." }
+                                                        }
                                                     }) { Text(appText("بایگانی", isEnglish), color = Muted) }
                                                 } else {
                                                     TextButton(onClick = {
                                                         conversationStore.archive(thread.id, false)
                                                         conversationRefresh++
+                                                        scope.launch {
+                                                            runCatching { syncConversationToCloud(thread.id) }
+                                                                .onFailure { conversationCloudSyncStatus = "بازگردانی روی گوشی انجام شد؛ همگام‌سازی ابری ناموفق بود." }
+                                                        }
                                                     }) { Text(appText("بازگردانی", isEnglish), color = Gold) }
                                                 }
                                                 TextButton(onClick = { deleteConversationTarget = thread }) { Text(appText("حذف", isEnglish), color = Color(0xFFFF8B80)) }
@@ -3934,6 +3953,10 @@ fun NaeemApp(
                         conversationStore.delete(target.id)
                         if (target.id == activeConversationId) activeConversationId = conversationStore.activeId()
                         conversationRefresh++
+                        scope.launch {
+                            runCatching { deleteConversationFromCloud(target.id) }
+                                .onFailure { conversationCloudSyncStatus = "حذف روی گوشی انجام شد؛ حذف نسخهٔ ابری ناموفق بود." }
+                        }
                         deleteConversationTarget = null
                     }) { Text(appText("حذف", isEnglish), color = Color(0xFFFF8B80)) }
                 },
@@ -3956,7 +3979,13 @@ fun NaeemApp(
                 },
                 confirmButton = {
                     TextButton(onClick = {
-                        renameConversationId?.let { conversationStore.rename(it, renameConversationDraft) }
+                        renameConversationId?.let { id ->
+                            conversationStore.rename(id, renameConversationDraft)
+                            scope.launch {
+                                runCatching { syncConversationToCloud(id) }
+                                    .onFailure { conversationCloudSyncStatus = "تغییر نام روی گوشی انجام شد؛ همگام‌سازی ابری ناموفق بود." }
+                            }
+                        }
                         renameConversationId = null
                         conversationRefresh++
                     }) { Text(appText("ذخیره", isEnglish), color = Gold) }
