@@ -993,8 +993,12 @@ fun NaeemApp(store: SecureConfigStore) {
                                     authSession = session
                                     gisooChatModels = modelCapabilityClient.listChatModels(session.accessToken)
                                     showGisooModelPicker = true
-                                } catch (e: Exception) { error = e.message ?: "دریافت فهرست مدل‌ها ناموفق بود." }
-                                finally { loadingGisooModels = false }
+                                } catch (e: Exception) {
+                                    error = e.message ?: "دریافت فهرست مدل‌ها ناموفق بود."
+                                    // Keep the picker available so EMA Free remains selectable
+                                    // even before sign-in or when the paid catalog is unavailable.
+                                    showGisooModelPicker = true
+                                } finally { loadingGisooModels = false }
                             }
                         }, enabled = !loadingGisooModels) {
                             Icon(Icons.Default.Tune, contentDescription = "انتخاب مدل گفتگو", tint = Gold)
