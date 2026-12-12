@@ -1199,12 +1199,16 @@ Deno.serve(async (request: Request) => {
       const size = String(body?.size || "").trim();
       const quality = String(body?.quality || "").trim();
       const outputFormat = String(body?.output_format || "").trim().toLowerCase();
+      const aspectRatio = String(body?.aspect_ratio || "").trim();
+      const resolution = String(body?.resolution || "").trim();
       const background = String(body?.background || "").trim().toLowerCase();
       const inputImages = typeof body?.image === "string" ? [body.image] :
         Array.isArray(body?.image) ? body.image.filter((value: unknown) => typeof value === "string" && String(value).trim()) as string[] : [];
       if (!prompt || prompt.length > 4000 || requestedModel.length > 120 ||
           !Number.isInteger(count) || count < 1 || count > 10 ||
-          (size && !/^(\d{3,4})x(\d{3,4})$/.test(size)) ||
+          (size && (size.length > 24 || !/^[a-zA-Z0-9:._-]+$/.test(size))) ||
+          (aspectRatio && (aspectRatio.length > 16 || !/^(auto|\d{1,2}:\d{1,2})$/i.test(aspectRatio))) ||
+          (resolution && (resolution.length > 8 || !/^[a-zA-Z0-9.]+$/.test(resolution))) ||
           (outputFormat && !["png", "jpeg", "webp"].includes(outputFormat)) ||
           (background && background !== "transparent")) {
         return reply({ error: { code: "INVALID_IMAGE_REQUEST", message: "مدل، توضیح یا تنظیمات تصویر معتبر نیست." } }, 400);
@@ -1233,9 +1237,13 @@ Deno.serve(async (request: Request) => {
           const allowedSizes = options(caps.sizes);
           const allowedQualities = options(caps.quality || caps.qualities);
           const allowedFormats = options(caps.output_formats || caps.output_format);
+          const allowedAspectRatios = options(caps.aspect_ratios || caps.supported_aspect_ratios);
+          const allowedResolutions = options(caps.resolutions || caps.image_resolutions);
           if ((size && allowedSizes.length && !allowedSizes.includes(size)) ||
               (quality && allowedQualities.length && !allowedQualities.includes(quality)) ||
-              (outputFormat && allowedFormats.length && !allowedFormats.includes(outputFormat))) {
+              (outputFormat && allowedFormats.length && !allowedFormats.includes(outputFormat)) ||
+              (aspectRatio && allowedAspectRatios.length && !allowedAspectRatios.includes(aspectRatio)) ||
+              (resolution && allowedResolutions.length && !allowedResolutions.includes(resolution))) {
             return reply({ error: { code: "IMAGE_OPTION_UNSUPPORTED", message: "یکی از تنظیمات انتخاب‌شده برای این مدل پشتیبانی نمی‌شود." } }, 400);
           }
           if (background === "transparent" && !["png", "webp"].includes(outputFormat)) {
@@ -1267,6 +1275,8 @@ Deno.serve(async (request: Request) => {
           if (size) upstreamPayload.size = size;
           if (quality) upstreamPayload.quality = quality;
           if (outputFormat) upstreamPayload.output_format = outputFormat;
+          if (aspectRatio) upstreamPayload.aspect_ratio = aspectRatio;
+          if (resolution) upstreamPayload.resolution = resolution;
           if (background) upstreamPayload.background = background;
           if (inputImages.length) upstreamPayload.image = inputImages;
           const upstream = await fetch(gisooBase + "/images/generations", {
