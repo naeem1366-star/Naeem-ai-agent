@@ -19,7 +19,8 @@ data class EmaMediaModel(
     val description: String,
     val provider: String,
     val free: Boolean,
-    val capabilities: JSONObject
+    val capabilities: JSONObject,
+    val pricingCredits: JSONObject
 )
 
 data class EmaMediaJob(
@@ -71,12 +72,28 @@ class MediaTaskClient {
                             description = item.optString("description"),
                             provider = "Gisoo",
                             free = false,
-                            capabilities = caps
+                            capabilities = caps,
+                            pricingCredits = item.optJSONObject("ema_pricing_credits") ?: item.optJSONObject("pricing") ?: JSONObject()
                         ))
                     }
                 }
             }
         }
+
+    fun estimateCredits(type: String, model: EmaMediaModel, seconds: Int = 5): Int? {
+        val p = model.pricingCredits
+        val candidates = when (type) {
+            "image" -> listOf(p.optDouble("per_image", 0.0), p.optDouble("per_request", 0.0), p.optDouble("price", 0.0))
+            "video", "music" -> listOf(
+                p.optDouble("per_second", 0.0) * seconds,
+                p.optDouble("per_minute", 0.0) * seconds / 60.0,
+                p.optDouble("per_request", 0.0)
+            )
+            else -> emptyList()
+        }
+        val amount = candidates.firstOrNull { it.isFinite() && it > 0.0 } ?: return null
+        return kotlin.math.ceil(amount).toInt().coerceAtLeast(1)
+    }
 
     suspend fun generateImage(
         accessToken: String,
