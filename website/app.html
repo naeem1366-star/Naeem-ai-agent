@@ -291,7 +291,7 @@ body.tools-collapsed .side{width:0;padding-left:0;padding-right:0;border:0;overf
 <script>
 const SUPABASE_URL="https://ifloyzpvgjgmneqgcggu.supabase.co";
 const SUPABASE_KEY="sb_publishable_Vq7VJtBwR8azcEKsIOmc-Q_aqO-fzSh";
-let sb=null,authBootstrap=null;
+let sb=null,authBootstrap=null,authBootstrapError="";
 const $=id=>document.getElementById(id);
 let deferredInstallPrompt=null;window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredInstallPrompt=e;if($("installBtn"))$("installBtn").style.display="inline-flex"});async function installEMA(){if(!deferredInstallPrompt){const ios=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);toast(ios?"برای نصب روی iPhone یا iPad، صفحه را در Safari باز کن، دکمهٔ Share را بزن و گزینهٔ Add to Home Screen را انتخاب کن.":"از منوی مرورگر گزینهٔ نصب برنامه یا Add to Home Screen را انتخاب کن.");return}deferredInstallPrompt.prompt();await deferredInstallPrompt.userChoice;deferredInstallPrompt=null;$("installBtn").style.display="none"}
 const read=(k,d=[])=>{try{return JSON.parse(localStorage.getItem("ema_"+k))??d}catch{return d}};
@@ -479,7 +479,7 @@ async function send(){
  button.disabled=true;button.textContent="در حال اتصال…";
  let userMessageAdded=false;
  try{
-  if(!sb)throw new Error("کتابخانهٔ ورود ایما بارگذاری نشده؛ صفحه را تازه‌سازی کن.");
+  if(!sb){const authReady=await ensureAuthReady();if(!authReady)throw new Error(authBootstrapError||"اتصال سرویس ورود برقرار نشد؛ دوباره تلاش کن.");}
   let authResult;
   try{authResult=await sb.auth.getSession()}catch(error){throw new Error("بررسی نشست ورود ناموفق بود: "+(error?.message||"خطای اتصال"))}
   const session=authResult?.data?.session;
@@ -599,7 +599,27 @@ async function voiceInput(){
   toast(msg);
  }
 }function withAuthTimeout(promise,ms,message){let timer;return Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(message)),ms)})]).finally(()=>clearTimeout(timer))}
-async function ensureAuthReady(){if(sb)return true;if(!authBootstrap){authBootstrap=(async()=>{if(!window.supabase?.createClient){const loaded=await loadSupabaseClient();if(!loaded)throw new Error("کتابخانهٔ ورود بارگذاری نشد؛ اتصال اینترنت یا دسترسی به سرویس را بررسی کن.")}sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});initAuth().catch(e=>console.warn("EMA auth initialization:",e));return true})().catch(e=>{console.error("EMA auth bootstrap:",e);authBootstrap=null;return false})}return await authBootstrap}
+async function ensureAuthReady(){
+ if(sb)return true;
+ if(!authBootstrap){
+  authBootstrap=(async()=>{
+   if(!window.supabase?.createClient){
+    const loaded=await loadSupabaseClient();
+    if(!loaded)throw new Error("کتابخانهٔ Supabase از CDNهای جایگزین بارگذاری نشد. ممکن است مرورگر یا شبکه دسترسی به CDN را مسدود کرده باشد.");
+   }
+   sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+   initAuth().catch(e=>console.warn("EMA auth initialization:",e));
+   authBootstrapError="";
+   return true;
+  })().catch(error=>{
+   authBootstrapError=String(error?.message||error||"خطای ناشناخته در راه‌اندازی ورود");
+   console.error("EMA auth bootstrap:",error);
+   authBootstrap=null;
+   return false;
+  });
+ }
+ return await authBootstrap;
+}
 async function openAuth(){$("authModal").classList.add("show");$("authEmail").disabled=false;$("authPassword").disabled=false;$("authError").textContent="در حال اتصال به سرویس ورود…";const ready=await ensureAuthReady();if(!ready){$("authError").textContent="اتصال سرویس ورود برقرار نشد. چند لحظه بعد دوباره تلاش کن؛ فرم قفل نشده و می‌توانی اطلاعاتت را وارد کنی.";return}$("authError").textContent="";$("authEmail").focus()}
 function closeAuth(){$("authModal").classList.remove("show")}
 function toggleAuthPassword(){const p=$("authPassword"),b=$("togglePasswordBtn");const show=p.type==="password";p.type=show?"text":"password";b.textContent=show?"مخفی‌کردن":"نمایش"}
@@ -619,7 +639,42 @@ window.emaResumeConversation=async function(id){try{const {data:{session}}=await
 async function loadCloudJournal(){try{const {data:{session}}=await sb.auth.getSession();if(!session)return;const d=await emaRequest("/v1/memory/profile");const p=d.profile?.preferences||{};const hasFinance=Array.isArray(p.web_finance),hasHealth=Array.isArray(p.web_health);if(hasFinance){finance=p.web_finance;write("finance",finance)}if(hasHealth){health=p.web_health;write("health",health)}if(p.web_health_profile&&typeof p.web_health_profile==="object"){healthProfile=p.web_health_profile;write("healthProfile",healthProfile)}if(Number.isFinite(p.web_health_water)){healthWater=p.web_health_water;write("healthWater",healthWater)}if(!hasFinance||!hasHealth)await syncCloudJournal();renderFinance();renderHealth();renderStats();}catch(e){if($("syncStatus"))$("syncStatus").textContent=e.message}}
 async function syncCloudJournal(){const {data:{session}}=await sb.auth.getSession();if(!session)return;const d=await emaRequest("/v1/memory/profile");const p=d.profile?.preferences||{};p.web_finance=finance;p.web_health=health;p.web_health_profile=healthProfile;p.web_health_water=healthWater;await emaRequest("/v1/memory/profile",{method:"PATCH",body:JSON.stringify({preferences:p})});if($("syncStatus"))$("syncStatus").textContent="دفتر مالی و سلامت با حساب ایما همگام شد."}
 async function loadCloudMemory(){try{const d=await emaRequest("/v1/memory/items");memories=(d.items||[]).map(x=>({id:x.id,text:x.content,date:x.updated_at,type:x.memory_type}));write("memories",memories);renderMemory();renderStats();if($("syncStatus"))$("syncStatus").textContent="حافظه با حساب ایما همگام شد."}catch(e){if($("syncStatus"))$("syncStatus").textContent=e.message}}
-async function loadSupabaseClient(){if(window.supabase?.createClient)return true;const sources=["https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js","https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.js"];for(const src of sources){const ok=await new Promise(resolve=>{const s=document.createElement("script");let settled=false;const finish=value=>{if(settled)return;settled=true;clearTimeout(timer);if(!value)s.remove();resolve(value)};const timer=setTimeout(()=>finish(false),9000);s.src=src;s.async=true;s.onload=()=>finish(!!window.supabase?.createClient);s.onerror=()=>finish(false);document.head.appendChild(s)});if(ok)return true}return !!window.supabase?.createClient}
+async function loadSupabaseClient(){
+ if(window.supabase?.createClient)return true;
+ // Use the documented package entry points first; the old hard-coded dist path
+ // is not guaranteed to be present in every Supabase JS v2 CDN release.
+ const sources=[
+  "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0",
+  "https://unpkg.com/@supabase/supabase-js@2.120.0",
+  "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
+ ];
+ const failures=[];
+ for(const src of sources){
+  const result=await new Promise(resolve=>{
+   const script=document.createElement("script");
+   let settled=false;
+   const finish=(ok,reason="")=>{
+    if(settled)return;
+    settled=true;
+    clearTimeout(timer);
+    if(!ok)script.remove();
+    resolve({ok,reason});
+   };
+   const timer=setTimeout(()=>finish(false,"timeout"),12000);
+   script.src=src;
+   script.async=true;
+   script.crossOrigin="anonymous";
+   script.onload=()=>finish(!!window.supabase?.createClient,window.supabase?.createClient?"":"loaded without createClient");
+   script.onerror=()=>finish(false,"network/CSP/CDN error");
+   document.head.appendChild(script);
+  });
+  if(result.ok)return true;
+  failures.push(src+" ("+result.reason+")");
+  console.warn("EMA Supabase CDN failed:",src,result.reason);
+ }
+ authBootstrapError="کتابخانهٔ ورود بارگذاری نشد. مسیرهای جایگزین هم ناموفق بودند: "+failures.join("؛ ");
+ return !!window.supabase?.createClient;
+}
 async function init(){if(/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1))$("installBtn").style.display="inline-flex";settings();parityRender();renderStats();renderFinance();renderHealth();renderMemory();renderAlbum();const ready=await ensureAuthReady();if(!ready){$("connection").textContent="● سرویس ورود در دسترس نیست";$("engineStatus").textContent="کتابخانهٔ ورود از دو مسیر بارگذاری نشد؛ اتصال اینترنت را بررسی کن."}else{loadImageModels().catch(()=>{});}if(messages.length){$("messages").innerHTML="";messages.slice(-30).forEach(m=>addMsg(m.content,m.role==="user"?"user":"ai"))}else{$("messages").innerHTML="";addMsg(chatGreeting,"ai")}newMath();if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{})}
 
 
