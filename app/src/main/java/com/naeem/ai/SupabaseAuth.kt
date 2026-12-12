@@ -106,6 +106,43 @@ class SupabaseAuthClient(context: Context) {
         SupabaseAuthResult(session = session, needsEmailConfirmation = session == null)
     }
 
+    suspend fun profileName(accessToken: String): String = withContext(Dispatchers.IO) {
+        if (accessToken.isBlank()) return@withContext ""
+        val request = Request.Builder().url(EmaSupabaseConfig.URL + "/auth/v1/user")
+            .header("apikey", EmaSupabaseConfig.PUBLISHABLE_KEY)
+            .header("Authorization", "Bearer " + accessToken)
+            .header("Accept", "application/json").get().build()
+        http.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) return@withContext ""
+            val user = runCatching { JSONObject(response.body?.string().orEmpty()) }.getOrDefault(JSONObject())
+            val metadata = user.optJSONObject("user_metadata") ?: JSONObject()
+            val first = metadata.optString("first_name").trim()
+            val last = metadata.optString("last_name").trim()
+            listOf(first, last).filter { it.isNotBlank() }.joinToString(" ")
+                .ifBlank { metadata.optString("full_name").trim() }
+        }
+    }
+
+    suspend fun updateProfileName(accessToken: String, firstName: String, lastName: String) = withContext(Dispatchers.IO) {
+        if (accessToken.isBlank() || firstName.isBlank()) return@withContext
+        val fullName = listOf(firstName.trim(), lastName.trim()).filter { it.isNotBlank() }.joinToString(" ")
+        val body = JSONObject().put("data", JSONObject()
+            .put("first_name", firstName.trim())
+            .put("last_name", lastName.trim())
+            .put("full_name", fullName))
+        val request = Request.Builder().url(EmaSupabaseConfig.URL + "/auth/v1/user")
+            .header("apikey", EmaSupabaseConfig.PUBLISHABLE_KEY)
+            .header("Authorization", "Bearer " + accessToken)
+            .header("Accept", "application/json")
+            .patch(body.toString().toRequestBody(jsonType)).build()
+        http.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) {
+                val detail = response.body?.string().orEmpty().take(180)
+                throw IOException(if (detail.isBlank()) "ذخیره نام در حساب انجام نشد." else "ذخیره نام در حساب انجام نشد: " + detail)
+            }
+        }
+    }
+
     suspend fun sendPasswordReset(email: String) = withContext(Dispatchers.IO) {
         post("/auth/v1/recover", JSONObject().put("email", email.trim()))
     }
