@@ -33,6 +33,14 @@ jobs:
         with:
           gradle-version: "8.9"
 
+      - name: Decode permanent release keystore
+        env:
+          EMA_RELEASE_KEYSTORE_BASE64: ${{ secrets.EMA_RELEASE_KEYSTORE_BASE64 }}
+        run: |
+          test -n "$EMA_RELEASE_KEYSTORE_BASE64"
+          echo "$EMA_RELEASE_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/ema-release.jks"
+          test -s "$RUNNER_TEMP/ema-release.jks"
+
       - name: Read app version
         id: app_version
         shell: bash
@@ -44,18 +52,42 @@ jobs:
           echo "name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
           echo "APK_VERSION=EMA-$VERSION_NAME" >> "$GITHUB_ENV"
 
-      - name: Build release APK
-        run: gradle assembleDebug
+      - name: Build permanently signed release APK
+        env:
+          EMA_RELEASE_KEYSTORE_PATH: ${{ runner.temp }}/ema-release.jks
+          EMA_RELEASE_STORE_PASSWORD: ${{ secrets.EMA_RELEASE_STORE_PASSWORD }}
+          EMA_RELEASE_KEY_ALIAS: ${{ secrets.EMA_RELEASE_KEY_ALIAS }}
+          EMA_RELEASE_KEY_PASSWORD: ${{ secrets.EMA_RELEASE_KEY_PASSWORD }}
+        run: gradle assembleRelease
 
-      - name: Prepare stable APK
-        run: cp app/build/outputs/apk/debug/app-debug.apk EMA-Android.apk
+      - name: Prepare and verify signed APK
+        shell: bash
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk EMA-Android.apk
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n1)"
+          test -x "$APKSIGNER"
+          "$APKSIGNER" verify --verbose --print-certs EMA-Android.apk
 
-      - name: Publish latest Android release
+      - name: Publish versioned and latest Android releases
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION_CODE: ${{ steps.app_version.outputs.code }}
+          VERSION_NAME: ${{ steps.app_version.outputs.name }}
         run: |
+          TAG="ema-android-${VERSION_CODE}-signed"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" EMA-Android.apk --clobber
+          else
+            gh release create "$TAG" EMA-Android.apk --title "EMA Android — ${VERSION_CODE} (stable signing)" --notes "EMA Android ${VERSION_NAME}, signed with the permanent EMA release key."
+          fi
           gh release view ema-android-latest >/dev/null 2>&1 || gh release create ema-android-latest --title "EMA Android — Latest" --notes "Automatically updated with every EMA Android release."
           gh release upload ema-android-latest EMA-Android.apk --clobber
+
+      - name: Use current website from main
+        run: |
+          git fetch origin main --depth=1
+          git checkout origin/main -- website
+
 
       - name: Write website download version
         env:
@@ -71,11 +103,6 @@ jobs:
             "downloadUrl": "https://github.com/${{ github.repository }}/releases/download/ema-android-latest/EMA-Android.apk"
           }
           EOF
-
-      - name: Use current website from main
-        run: |
-          git fetch origin main --depth=1
-          git checkout origin/main -- website
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
