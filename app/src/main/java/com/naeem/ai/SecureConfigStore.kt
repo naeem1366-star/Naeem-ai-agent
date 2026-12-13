@@ -48,13 +48,14 @@ class SecureConfigStore(context: Context) {
         if (clean.isNotBlank()) prefs.edit().putString(keyFor(baseUrl), clean).apply()
     }
 
-    fun modelFor(type: String): String = prefs.getString("model_$type", null)?.takeIf { it.isNotBlank() } ?: if (type == "audio_stt") "groq:whisper-large-v3" else ""
+    fun modelFor(type: String): String = prefs.getString("model_$type", null)?.takeIf { it.isNotBlank() } ?: if (type == "audio_stt") "groq:whisper-large-v3-turbo" else ""
 
     fun saveModelFor(type: String, model: String) {
-        if (type.isNotBlank() && model.isNotBlank()) prefs.edit().putString("model_$type", model.trim()).apply()
+        val normalized = if (type == "audio_tts") model.trim().removePrefix("gisoo:") else model.trim()
+        if (type.isNotBlank() && normalized.isNotBlank()) prefs.edit().putString("model_$type", normalized).apply()
     }
 
-    fun speechModel(): String = modelFor("audio_tts").ifBlank { "gemini-3.8-flash-tts" }
+    fun speechModel(): String = modelFor("audio_tts").removePrefix("gisoo:").ifBlank { "gemini-3.8-flash-tts" }
 
     fun baseUrl(): String {
         val saved = prefs.getString("base_url", null)?.trim()?.trimEnd('/')
