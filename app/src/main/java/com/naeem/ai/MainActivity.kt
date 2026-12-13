@@ -1851,13 +1851,14 @@ fun NaeemApp(
                                 val perSecond = rates["per_second"] ?: 0.0
                                 val perRequest = rates["per_request"] ?: 0.0
                                 val perMillion = rates["input_per_million"] ?: rates["output_per_million"] ?: 0.0
-                                val estimate = when {
+                                val baseEstimate = when {
                                     perMinute > 0 -> kotlin.math.ceil(perMinute * minutes).toLong()
                                     perSecond > 0 -> kotlin.math.ceil(perSecond * minutes * 60).toLong()
                                     perRequest > 0 -> kotlin.math.ceil(perRequest).toLong()
                                     perMillion > 0 -> kotlin.math.ceil(perMillion * 500 * minutes / 1_000_000.0).toLong()
                                     else -> 0L
                                 }.coerceAtLeast(0L)
+                                val estimate = kotlin.math.ceil(baseEstimate * 1.15).toLong()
                                 if (estimate <= 0L) throw IllegalStateException("تعرفهٔ این مدل گفتار به متن قابل برآورد نیست؛ اجرا متوقف شد.")
                                 pendingSttFile = recordedFile
                                 pendingSttModel = selectedSttModel
@@ -2776,7 +2777,7 @@ fun NaeemApp(
                                                             pendingImageEditModelName = option.name
                                                             imageModel = "gisoo:" + option.id
                                                             store.saveImageModel(imageModel)
-                                                            pendingImageEstimateCredits = kotlin.math.ceil(estimate).toLong().coerceAtLeast(1L)
+                                                            pendingImageEstimateCredits = kotlin.math.ceil(estimate * 1.15).toLong().coerceAtLeast(1L)
                                                             showChatImageEditModelPicker = false
                                                             showImageCostConfirm = true
                                                         }
@@ -2790,7 +2791,7 @@ fun NaeemApp(
                                                         if (option.description.isNotBlank()) {
                                                             Text(option.description, color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 2)
                                                         }
-                                                        Text("برآورد اولیه: حدود " + java.text.NumberFormat.getNumberInstance(java.util.Locale.US).format(kotlin.math.ceil(estimate).toLong().coerceAtLeast(1L)) + " کردیت", color = Muted, style = MaterialTheme.typography.labelSmall)
+                                                        Text("برآورد اولیه: حدود " + java.text.NumberFormat.getNumberInstance(java.util.Locale.US).format(kotlin.math.ceil(estimate * 1.15).toLong().coerceAtLeast(1L)) + " کردیت", color = Muted, style = MaterialTheme.typography.labelSmall)
                                                     }
                                                 }
                                             }
