@@ -2674,6 +2674,7 @@ Deno.serve(async (request: Request) => {
       if (model.startsWith("gisoo:")) {
         const gisooModel = model.substring("gisoo:".length);
         let access: any = null;
+        let createdUpstreamId = "";
         try {
           const catalog = await fetchGisooCatalog("video");
           const item = (catalog.data || []).find((entry: any) => entry.id === gisooModel);
@@ -2797,10 +2798,23 @@ Deno.serve(async (request: Request) => {
           createdUpstreamId = "";
           return reply({ ...job, id: providerJobId, model: gisooModel, usd: estimateUsd, provider: "Gisoo", ema_job_id: providerJobId }, 202);
         } catch (error) {
+          // If Gisoo accepted the render but EMA could not save the job, cancel it so Gisoo refunds the orphaned render.
+          if (createdUpstreamId) {
+            await fetch(gisooBase + "/videos/" + encodeURIComponent(createdUpstreamId), {
+              method: "DELETE",
+              headers: { Authorization: "Bearer " + gisooKey, Accept: "application/json" },
+              signal: AbortSignal.timeout(20000),
+            }).then((response) => {
+              if (!response.ok) console.warn("EMA could not cancel orphaned Gisoo video job", { status: response.status });
+              else console.info("EMA cancelled orphaned Gisoo video job after persistence failure");
+            }).catch((cancelError) => console.warn("EMA orphaned Gisoo video cancellation failed", cancelError instanceof Error ? cancelError.message : "unknown"));
+          }
+
           if (access?.reservationId) await serviceFetch("rpc/ema_release_credits", {
             method: "POST", body: JSON.stringify({ p_reservation_id: access.reservationId, p_reason: "gisoo_video_create_failed" }),
           }).catch(() => null);
           const code = error instanceof Error ? error.message : "GISOO_VIDEO_FAILED";
+          console.error("EMA Gisoo video creation failed", { code: code.slice(0, 180), model: gisooModel, user_id: userId, orphaned_job_id_present: !!createdUpstreamId });
           const status = code === "PAID_ACCESS_REQUIRED" || code === "INSUFFICIENT_AI_CREDIT" ? 402 :
             code === "ACCOUNT_NOT_ACTIVE" ? 403 : 503;
           return reply({ error: { code, message: code === "PAID_ACCESS_REQUIRED" ? "برای ساخت ویدیو ابتدا کیف پول EMA را شارژ کن." :
