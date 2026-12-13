@@ -518,13 +518,15 @@ fun NaeemApp(store: SecureConfigStore) {
         }
     }
 
-    LaunchedEffect(messages.size) {
-        conversationStore.save(messages)
-        if (messages.any { it.fromUser }) {
-            historyStore.upsert(conversationId, messages.toList())
-            historyItems = historyStore.list()
+    LaunchedEffect(messages.size, conversationId) {
+        if (messages.isNotEmpty()) {
+            conversationStore.save(messages)
+            if (messages.any { it.fromUser }) {
+                historyStore.upsert(conversationId, messages.toList())
+                historyItems = historyStore.list()
+            }
+            listState.animateScrollToItem(messages.lastIndex)
         }
-        if (messages.isNotEmpty()) listState.animateScrollToItem(messages.lastIndex)
     }
 
     MaterialTheme(
