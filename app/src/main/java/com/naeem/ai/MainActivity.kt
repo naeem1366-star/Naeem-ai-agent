@@ -1980,7 +1980,7 @@ fun NaeemApp(
                     throw IllegalStateException("برای دریافت مدل‌های زنده ابتدا وارد حساب EMA شو.")
                 }
                 val catalog = GisooCatalogClient(BuildConfig.CHAT_GATEWAY_URL, token)
-                var available = catalog.models(type.catalogType).filter { it.price.isNotBlank() }
+                var available = catalog.models(type.catalogType).filter { !it.isFree && it.price.isNotBlank() }
                 if (!referenceBase64.isNullOrBlank() && (type == ChatToolIntentType.IMAGE || type == ChatToolIntentType.VIDEO)) {
                     available = available.filter { item ->
                         val caps = item.capabilitiesJson
