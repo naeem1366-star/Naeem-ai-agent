@@ -40,6 +40,7 @@ fun GisooVoiceChangerScreen(
     var voice by remember { mutableStateOf("george") }
     var removeNoise by remember { mutableStateOf(false) }
     var voicePriceRates by remember { mutableStateOf<Map<String, Double>>(emptyMap()) }
+    var voiceModelName by remember { mutableStateOf("") }
     var estimatedVoiceCredits by remember { mutableLongStateOf(0L) }
     var showVoiceCostConfirm by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(false) }
@@ -53,7 +54,9 @@ fun GisooVoiceChangerScreen(
             runCatching { GisooCatalogClient(gatewayUrl, accessToken).models("audio_sts") }
                 .onSuccess { catalog ->
                     val modelId = selectedModel.removePrefix("gisoo:")
-                    voicePriceRates = catalog.firstOrNull { it.id == modelId || it.id == selectedModel }?.pricingRates.orEmpty()
+                    val selected = catalog.firstOrNull { it.id == modelId || it.id == selectedModel }
+                    voiceModelName = selected?.name ?: modelId
+                    voicePriceRates = selected?.pricingRates.orEmpty()
                     val minutes = maxOf(1, kotlin.math.ceil((audioBytes?.size ?: 360000).toDouble() * 4.0 / 3.0 / 480000.0).toInt())
                     val rates = voicePriceRates
                     val estimate = when {
