@@ -25,7 +25,8 @@ class GisooVoiceChangeClient {
         fileName: String,
         mimeType: String,
         audioBytes: ByteArray,
-        removeBackgroundNoise: Boolean
+        removeBackgroundNoise: Boolean,
+        approvedMaxCredits: Long = 0L
     ): ByteArray = withContext(Dispatchers.IO) {
         val root = gatewayUrl.trim().trimEnd('/')
         require(root.startsWith("https://", true)) { "درگاه امن EMA تنظیم نشده است." }
