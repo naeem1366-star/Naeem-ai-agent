@@ -3302,8 +3302,8 @@ Deno.serve(async (request: Request) => {
         }
         const maxTokens = Math.max(1, Math.min(4096, Number(body?.max_tokens) || 2400));
         const serializedMessages = JSON.stringify(messages);
-        const normalizedMessages = serializedMessages.replace(/data:image\\/[^;]+;base64,[A-Za-z0-9+/=_-]+/g, "[image]");
-        const imageCount = (serializedMessages.match(/data:image\\//g) || []).length;
+        const normalizedMessages = serializedMessages.replace(/data:image\/[^;]+;base64,[A-Za-z0-9+/=_-]+/g, "[image]");
+        const imageCount = (serializedMessages.match(/data:image\//g) || []).length;
         const estimatedInputTokens = Math.max(1, Math.ceil((normalizedMessages.length + 6000 + imageCount * 4800) / 3) + 64);
         const estimateUsd = ((estimatedInputTokens * inputRate) + (maxTokens * outputRate)) / 1_000_000;
         const estimatedCredits = Math.max(1, Math.ceil(estimateUsd * usdToToman * (1 + markupBps / 10000) * creditsPerToman));
@@ -3689,8 +3689,8 @@ Deno.serve(async (request: Request) => {
         }
         const maxTokens = Math.max(1, Math.min(4096, Number(body?.max_tokens) || 2400));
         const messageJson = JSON.stringify(body.messages);
-        const normalizedMessageJson = messageJson.replace(/data:image\\/[^;]+;base64,[A-Za-z0-9+/=_-]+/g, "[image]");
-        const imageCount = (messageJson.match(/data:image\\//g) || []).length;
+        const normalizedMessageJson = messageJson.replace(/data:image\/[^;]+;base64,[A-Za-z0-9+/=_-]+/g, "[image]");
+        const imageCount = (messageJson.match(/data:image\//g) || []).length;
         const estimatedInputTokens = Math.max(1, Math.ceil((normalizedMessageJson.length + 6000 + imageCount * 4800) / 3) + 64);
         const estimateUsd = ((estimatedInputTokens * inputRate) + (maxTokens * outputRate)) / 1_000_000;
         {
