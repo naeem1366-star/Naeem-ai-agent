@@ -4162,7 +4162,19 @@ fun NaeemApp(
             Dialog(onDismissRequest = { showProfessionalVideo = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
                 Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = SupraGlass.Night) {
                     ModuleScreenBackdrop("music") {
-                        ProfessionalVideoDashboard(onClose = { showProfessionalVideo = false }, gatewayUrl = BuildConfig.CHAT_GATEWAY_URL, accessToken = chatAccessToken, freeOnly = false, initialModelId = selectedProfessionalVideoModel)
+                        ProfessionalVideoDashboard(
+                            onClose = {
+                                showProfessionalVideo = false
+                                professionalVideoInitialPrompt = ""
+                                professionalVideoInitialReferenceBase64 = null
+                            },
+                            gatewayUrl = BuildConfig.CHAT_GATEWAY_URL,
+                            accessToken = chatAccessToken,
+                            freeOnly = false,
+                            initialModelId = selectedProfessionalVideoModel,
+                            initialPrompt = professionalVideoInitialPrompt,
+                            initialReferenceImageBase64 = professionalVideoInitialReferenceBase64
+                        )
                     }
                 }
             }
@@ -4184,7 +4196,19 @@ fun NaeemApp(
             Dialog(onDismissRequest = { showMusicStudio = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
                 Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = SupraGlass.Night) {
                     ModuleScreenBackdrop("music") {
-                        MusicStudioDashboard(onClose = { showMusicStudio = false }, onAskAi = { question -> showMusicStudio = false; prompt = question }, initialTab = "ساخت موسیقی", gatewayUrl = BuildConfig.CHAT_GATEWAY_URL, accessToken = chatAccessToken)
+                        MusicStudioDashboard(
+                            onClose = {
+                                showMusicStudio = false
+                                musicStudioInitialPrompt = ""
+                                musicStudioInitialModelId = ""
+                            },
+                            onAskAi = { question -> showMusicStudio = false; prompt = question },
+                            initialTab = "ساخت موسیقی",
+                            gatewayUrl = BuildConfig.CHAT_GATEWAY_URL,
+                            accessToken = chatAccessToken,
+                            initialPrompt = musicStudioInitialPrompt,
+                            initialModelId = musicStudioInitialModelId
+                        )
                     }
                 }
             }
