@@ -1836,30 +1836,58 @@ fun NaeemApp(
                     null
                 }
                 if (recordedFile != null) {
-                    busy = true
+                    val selectedSttModel = store.modelFor("audio_stt").ifBlank { "groq:whisper-large-v3-turbo" }
                     error = ""
-                    scope.launch {
-                        try {
-                            val question = try {
-                                groqSpeechClient.transcribeViaGateway(
-                                    BuildConfig.CHAT_GATEWAY_URL, chatAccessTokenProvider(), recordedFile, store.modelFor("audio_stt")
-                                ).trim()
-                            } catch (first: Exception) {
-                                if (!first.message.orEmpty().contains("HTTP 401")) throw first
-                                val refreshedToken = chatAccessTokenRefreshProvider()
-                                check(refreshedToken.isNotBlank()) { "نشست ورود منقضی شده؛ دوباره وارد حساب شو." }
-                                groqSpeechClient.transcribeViaGateway(
-                                    BuildConfig.CHAT_GATEWAY_URL, refreshedToken, recordedFile, store.modelFor("audio_stt")
-                                ).trim()
+                    if (selectedSttModel.startsWith("gisoo:")) {
+                        busy = true
+                        scope.launch {
+                            try {
+                                val token = chatAccessTokenProvider()
+                                val modelId = selectedSttModel.removePrefix("gisoo:")
+                                val option = GisooCatalogClient(BuildConfig.CHAT_GATEWAY_URL, token)
+                                    .models("audio_stt").firstOrNull { it.id == modelId }
+                                    ?: throw IllegalStateException("مدل انتخاب‌شده دیگر در فهرست زنده فعال نیست.")
+                                val minutes = kotlin.math.ceil(recordedFile.length() / 480000.0).toInt().coerceAtLeast(1)
+                                val rates = option.pricingRates
+                                val perMinute = rates["per_minute"] ?: rates["per_minute_credits"] ?: rates["usd_per_minute"] ?: 0.0
+                                val perSecond = rates["per_second"] ?: 0.0
+                                val perRequest = rates["per_request"] ?: 0.0
+                                val perMillion = rates["input_per_million"] ?: rates["output_per_million"] ?: 0.0
+                                val estimate = when {
+                                    perMinute > 0 -> kotlin.math.ceil(perMinute * minutes).toLong()
+                                    perSecond > 0 -> kotlin.math.ceil(perSecond * minutes * 60).toLong()
+                                    perRequest > 0 -> kotlin.math.ceil(perRequest).toLong()
+                                    perMillion > 0 -> kotlin.math.ceil(perMillion * 500 * minutes / 1_000_000.0).toLong()
+                                    else -> 0L
+                                }.coerceAtLeast(0L)
+                                if (estimate <= 0L) throw IllegalStateException("تعرفهٔ این مدل گفتار به متن قابل برآورد نیست؛ اجرا متوقف شد.")
+                                pendingSttFile = recordedFile
+                                pendingSttModel = selectedSttModel
+                                pendingSttModelName = option.name
+                                pendingSttEstimateCredits = estimate
+                                pendingSttMinutes = minutes
+                                showSttCostConfirm = true
+                            } catch (e: Exception) {
+                                recordedFile.delete()
+                                error = e.message ?: "برآورد هزینهٔ تبدیل گفتار ناموفق بود."
+                            } finally {
+                                busy = false
                             }
-                            if (question.isBlank()) throw IllegalStateException("صدایی برای تبدیل به متن پیدا نشد.")
-                            prompt = question
-                            error = ""
-                        } catch (e: Exception) {
-                            error = e.message ?: "تشخیص گفتار فارسی ناموفق بود."
-                        } finally {
-                            recordedFile.delete()
-                            busy = false
+                        }
+                    } else {
+                        busy = true
+                        scope.launch {
+                            try {
+                                val question = transcribeRecordedAudio(recordedFile, selectedSttModel)
+                                if (question.isBlank()) throw IllegalStateException("صدایی برای تبدیل به متن پیدا نشد.")
+                                prompt = question
+                                error = ""
+                            } catch (e: Exception) {
+                                error = e.message ?: "تشخیص گفتار فارسی ناموفق بود."
+                            } finally {
+                                recordedFile.delete()
+                                busy = false
+                            }
                         }
                     }
                 }
