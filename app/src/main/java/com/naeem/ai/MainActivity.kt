@@ -825,6 +825,7 @@ fun NaeemApp(
     var pendingSpeechText by remember { mutableStateOf("") }
     var pendingSpeechContinueListening by remember { mutableStateOf(false) }
     var pendingSpeechEstimateCredits by remember { mutableLongStateOf(0L) }
+    var pendingSpeechChunkBudgets by remember { mutableStateOf<List<Long>>(emptyList()) }
     var pendingSpeechCanAfford by remember { mutableStateOf(false) }
     var speechEstimateLoading by remember { mutableStateOf(false) }
     var prompt by remember { mutableStateOf("") }
