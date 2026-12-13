@@ -4444,22 +4444,31 @@ fun NaeemApp(
             }
         }
         if (showProfessionalVideo) {
-            Dialog(onDismissRequest = { showProfessionalVideo = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = SupraGlass.Night) {
-                    ModuleScreenBackdrop("music") {
-                        ProfessionalVideoDashboard(
-                            onClose = {
-                                showProfessionalVideo = false
-                                professionalVideoInitialPrompt = ""
-                                professionalVideoInitialReferenceBase64 = null
-                            },
-                            gatewayUrl = BuildConfig.CHAT_GATEWAY_URL,
-                            accessToken = chatAccessToken,
-                            freeOnly = false,
-                            initialModelId = selectedProfessionalVideoModel,
-                            initialPrompt = professionalVideoInitialPrompt,
-                            initialReferenceImageBase64 = professionalVideoInitialReferenceBase64
-                        )
+            Dialog(onDismissRequest = { showProfessionalVideo = false }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+                Box(
+                    modifier = Modifier.fillMaxSize().safeDrawingPadding(),
+                    contentAlignment = Alignment.BottomCenter
+                ) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth().fillMaxHeight(0.88f),
+                        shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp),
+                        color = SupraGlass.Night
+                    ) {
+                        ModuleScreenBackdrop("music") {
+                            ProfessionalVideoDashboard(
+                                onClose = {
+                                    showProfessionalVideo = false
+                                    professionalVideoInitialPrompt = ""
+                                    professionalVideoInitialReferenceBase64 = null
+                                },
+                                gatewayUrl = BuildConfig.CHAT_GATEWAY_URL,
+                                accessToken = chatAccessToken,
+                                freeOnly = false,
+                                initialModelId = selectedProfessionalVideoModel,
+                                initialPrompt = professionalVideoInitialPrompt,
+                                initialReferenceImageBase64 = professionalVideoInitialReferenceBase64
+                            )
+                        }
                     }
                 }
             }
