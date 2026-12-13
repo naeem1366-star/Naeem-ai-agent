@@ -1424,7 +1424,7 @@ Deno.serve(async (request: Request) => {
           const actualUsd = reportedUsd > 0 ? reportedUsd : estimateUsd;
           await settleGisooReservation(access, "gisoo_stt", gisooModel, actualUsd, 0, 0, { audio_bytes: audio.size });
           console.log("EMA Persian speech transcribed", { provider: "Gisoo", model: gisooModel, user_id: userId, audio_bytes: audio.size });
-          return reply({ text: transcript, ema_provider: { name: "Gisoo", model: gisooModel },
+          return reply({ text: transcript, ema_provider: { name: "EMA", model: gisooModel },
             ema_billing: { provider_cost_usd: actualUsd, charged_by_ema_wallet: true } });
         } catch (error) {
           if (access?.reservationId) await serviceFetch("rpc/ema_release_credits", {
@@ -2550,7 +2550,7 @@ Deno.serve(async (request: Request) => {
           (!/^(\d{3,4})x(\d{3,4})$/.test(size) && size !== "auto")) {
         return reply({ error: { code: "INVALID_VIDEO_REQUEST", message: "مدل، توضیح یا ابعاد ویدیو معتبر نیست." } }, 400);
       }
-      if (!model.startsWith("gisoo:")) return reply({ error: { code: "GISOO_VIDEO_MODEL_REQUIRED", message: "برای ساخت ویدیو باید یک مدل از فهرست گیسو انتخاب کنی." } }, 403);
+      if (!model.startsWith("gisoo:")) return reply({ error: { code: "GISOO_VIDEO_MODEL_REQUIRED", message: "مدل ویدیو معتبر انتخاب نشده است." } }, 403);
       if (model.endsWith(":free")) {
         try {
           const freeModels = await getExperientialFreeMediaModels("video");
@@ -2599,12 +2599,16 @@ Deno.serve(async (request: Request) => {
         }
       }
       if (model.startsWith("gisoo:")) {
+        const approvedMaxCredits = Number(body?.approved_max_credits || 0);
+        if (body?.allow_paid !== true || !Number.isSafeInteger(approvedMaxCredits) || approvedMaxCredits <= 0) {
+          return reply({ error: { code: "PAID_CONFIRMATION_REQUIRED", message: "برای ساخت ویدئو، ابتدا سقف هزینه را در برنامه تأیید کن." } }, 402);
+        }
         const gisooModel = model.substring("gisoo:".length);
         let access: any = null;
         try {
           const catalog = await fetchGisooCatalog("video");
           const item = (catalog.data || []).find((entry: any) => entry.id === gisooModel);
-          if (!item) return reply({ error: { code: "GISOO_VIDEO_MODEL_NOT_ALLOWED", message: "مدل ویدیو در فهرست مجاز کلید گیسو نیست." } }, 403);
+          if (!item) return reply({ error: { code: "GISOO_VIDEO_MODEL_NOT_ALLOWED", message: "مدل ویدیو در فهرست فعال وجود ندارد." } }, 403);
           const pricing = item.pricing || {};
           const caps = item.capabilities || {};
           const isSeedanceReferenceModel = gisooModel.toLowerCase().includes("seedance-2");
@@ -2623,8 +2627,21 @@ Deno.serve(async (request: Request) => {
           const perRequest = Number(pricing.per_request || 0);
           const estimateUsd = (perSecond > 0 ? perSecond * seconds :
             perMinute > 0 ? perMinute * seconds / 60 : perRequest) * multiplier;
-          if (!(estimateUsd > 0)) return reply({ error: { code: "GISOO_VIDEO_PRICE_MISSING", message: "قیمت مدل ویدیو از گیسو دریافت نشد؛ تولید متوقف شد." } }, 503);
+          if (!(estimateUsd > 0)) return reply({ error: { code: "GISOO_VIDEO_PRICE_MISSING", message: "تعرفه مدل ویدیو دریافت نشد؛ تولید متوقف شد." } }, 503);
           access = await getGisooMediaAccess("gisoo_video", gisooModel, estimateUsd);
+          if (Number(access.reserveCredits || 0) > approvedMaxCredits) {
+            if (access.reservationId) await serviceFetch("rpc/ema_release_credits", {
+              method: "POST",
+              body: JSON.stringify({ p_reservation_id: access.reservationId, p_reason: "video_estimate_exceeded_approval" }),
+            }).catch(() => null);
+            access.reservationId = null;
+            return reply({ error: {
+              code: "PAID_ESTIMATE_CHANGED",
+              message: "هزینهٔ ویدئو از سقفی که تأیید کردی بیشتر شده است؛ لطفاً مبلغ جدید را دوباره بررسی کن.",
+              estimated_credits: access.reserveCredits,
+              approved_max_credits: approvedMaxCredits,
+            } }, 409);
+          }
           const rejectVideoInput = async (code: string, message: string, status = 400) => {
             if (access?.reservationId) await serviceFetch("rpc/ema_release_credits", {
               method: "POST", body: JSON.stringify({ p_reservation_id: access.reservationId, p_reason: "gisoo_video_invalid_reference" }),
