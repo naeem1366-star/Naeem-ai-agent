@@ -88,7 +88,7 @@ class ImageGenerationClient {
                     val json = JSONObject(raw)
                     json.optJSONObject("error")?.optString("message")
                         ?.takeIf { it.isNotBlank() } ?: json.optString("message").ifBlank { raw.take(600) }
-                }.getOrDefault(raw.take(600))
+                }.getOrDefault(raw.take(600)).replace(Regex("(?i)\\b(?:gisoo|گیسو)\\b"), "سرویس مدل")
                 throw IllegalStateException("خطای ساخت تصویر از درگاه امن ایما (HTTP ${response.code}): $detail")
             }
             val responseJson = runCatching { JSONObject(raw) }.getOrElse {
