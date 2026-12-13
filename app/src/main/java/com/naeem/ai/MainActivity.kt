@@ -2204,6 +2204,64 @@ fun NaeemApp(
                             Text(appText("فضای شخصی هوشمند", isEnglish), color = Muted, style = MaterialTheme.typography.labelSmall)
                         }
                         HorizontalDivider(color = Color(0x334F6B8C), modifier = Modifier.padding(vertical = 10.dp))
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(if (isEnglish) "Chat history" else "تاریخچهٔ گفتگوها", color = Gold, fontWeight = FontWeight.Bold)
+                            TextButton(onClick = { scope.launch { drawerState.close(); showConversationManager = true } }) {
+                                Text(if (isEnglish) "All" else "همه", color = SupraGlass.Ice)
+                            }
+                        }
+                        val recentDrawerThreads = conversationStore.list(includeArchived = false)
+                            .filter { thread -> thread.messages.any { it.fromUser } }
+                            .take(8)
+                        if (recentDrawerThreads.isEmpty()) {
+                            Text(if (isEnglish) "No previous chats yet." else "هنوز گفتگوی قبلی‌ای ثبت نشده است.", color = Muted, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
+                        } else {
+                            LazyColumn(
+                                modifier = Modifier.fillMaxWidth().heightIn(max = 235.dp),
+                                verticalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                items(recentDrawerThreads, key = { it.id }) { thread ->
+                                    NavigationDrawerItem(
+                                        label = {
+                                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                Text(thread.title, maxLines = 1, color = Color.White, fontWeight = FontWeight.Medium)
+                                                Text(thread.messages.lastOrNull()?.text.orEmpty().take(62), maxLines = 1, color = Muted, style = MaterialTheme.typography.labelSmall)
+                                            }
+                                        },
+                                        selected = thread.id == activeConversationId,
+                                        icon = { Icon(Icons.Default.ChatBubbleOutline, contentDescription = null, tint = if (thread.id == activeConversationId) Gold else Muted) },
+                                        onClick = {
+                                            if (!busy) {
+                                                val previousId = activeConversationId
+                                                scope.launch {
+                                                    conversationStore.save(previousId, messages)
+                                                    if (conversationCloudReady && chatUserId.isNotBlank() && messages.any { it.fromUser }) {
+                                                        runCatching { syncConversationToCloud(previousId) }
+                                                    }
+                                                    if (conversationStore.switchTo(thread.id)) {
+                                                        activeConversationId = thread.id
+                                                        conversationReload++
+                                                        conversationRefresh++
+                                                        drawerState.close()
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                        NavigationDrawerItem(
+                            label = { Text(if (isEnglish) "Manage all conversations" else "مدیریت کامل تاریخچه") },
+                            selected = false,
+                            icon = { Icon(Icons.Default.History, contentDescription = null, tint = SupraGlass.Ice) },
+                            onClick = { scope.launch { drawerState.close(); showConversationManager = true } }
+                        )
+                        HorizontalDivider(color = Color(0x334F6B8C), modifier = Modifier.padding(vertical = 10.dp))
                         NavigationDrawerItem(label = { Text(appText("فضاهای من و ابزارها", isEnglish)) }, selected = false,
                             icon = { Icon(Icons.Default.Apps, contentDescription = null) },
                             onClick = { scope.launch { drawerState.close(); showHub = true } })
