@@ -1320,7 +1320,7 @@ Deno.serve(async (request: Request) => {
               size, quality, output_format: outputFormat, transparent_background: background === "transparent",
             });
           console.log("EMA Gisoo image generated", { user_id: userId, model: gisooModel, provider: "Gisoo", output_count: count, reference_image_count: inputImages.length, cost_usd: actualUsd });
-          return reply({ ...result, ema_provider: { name: "Gisoo", model: gisooModel }, ema_billing: { provider_cost_usd: actualUsd, charged_by_ema_wallet: true } });
+          return reply({ ...result, ema_provider: { name: "EMA", model: gisooModel }, ema_billing: { provider_cost_usd: actualUsd, charged_by_ema_wallet: true } });
         } catch (error) {
           if (access?.reservationId) await serviceFetch("rpc/ema_release_credits", {
             method: "POST", body: JSON.stringify({ p_reservation_id: access.reservationId, p_reason: "gisoo_image_failed" }),
@@ -2407,14 +2407,18 @@ Deno.serve(async (request: Request) => {
       if (!model || model.length > 180 || !prompt || prompt.length > 4000) {
         return reply({ error: { code: "INVALID_MUSIC_REQUEST", message: "مدل یا توضیح موسیقی معتبر نیست." } }, 400);
       }
-      if (!model.startsWith("gisoo:")) return reply({ error: { code: "GISOO_MUSIC_MODEL_REQUIRED", message: "برای ساخت موسیقی باید یک مدل از فهرست گیسو انتخاب کنی." } }, 403);
+      if (!model.startsWith("gisoo:")) return reply({ error: { code: "GISOO_MUSIC_MODEL_REQUIRED", message: "مدل موسیقی معتبر انتخاب نشده است." } }, 403);
       if (model.startsWith("gisoo:")) {
+        const approvedMaxCredits = Number(body?.approved_max_credits || 0);
+        if (body?.allow_paid !== true || !Number.isSafeInteger(approvedMaxCredits) || approvedMaxCredits <= 0) {
+          return reply({ error: { code: "PAID_CONFIRMATION_REQUIRED", message: "برای ساخت موسیقی، ابتدا سقف هزینه را در برنامه تأیید کن." } }, 402);
+        }
         const gisooModel = model.substring("gisoo:".length);
         let access: any = null;
         try {
           const catalog = await fetchGisooCatalog("music");
           const item = (catalog.data || []).find((entry: any) => entry.id === gisooModel);
-          if (!item) return reply({ error: { code: "GISOO_MUSIC_MODEL_NOT_ALLOWED", message: "مدل موسیقی در فهرست مجاز کلید گیسو نیست." } }, 403);
+          if (!item) return reply({ error: { code: "GISOO_MUSIC_MODEL_NOT_ALLOWED", message: "مدل موسیقی در فهرست فعال وجود ندارد." } }, 403);
           const pricing = item.pricing || {};
           const caps = item.capabilities || {};
           const seconds = Number(body?.seconds || 0);
@@ -2435,8 +2439,21 @@ Deno.serve(async (request: Request) => {
           const perSecond = Number(pricing.per_second || 0);
           const estimateUsd = perSecond > 0 && seconds > 0 ? perSecond * seconds :
             perMinute > 0 && seconds > 0 ? perMinute * seconds / 60 : perRequest;
-          if (!(estimateUsd > 0)) return reply({ error: { code: "GISOO_MUSIC_PRICE_MISSING", message: "قیمت مدل موسیقی از گیسو دریافت نشد؛ اجرا متوقف شد." } }, 503);
+          if (!(estimateUsd > 0)) return reply({ error: { code: "GISOO_MUSIC_PRICE_MISSING", message: "تعرفهٔ مدل موسیقی دریافت نشد؛ اجرا متوقف شد." } }, 503);
           access = await getGisooMediaAccess("gisoo_music", gisooModel, estimateUsd);
+          if (Number(access.reserveCredits || 0) > approvedMaxCredits) {
+            if (access.reservationId) await serviceFetch("rpc/ema_release_credits", {
+              method: "POST",
+              body: JSON.stringify({ p_reservation_id: access.reservationId, p_reason: "music_estimate_exceeded_approval" }),
+            }).catch(() => null);
+            access.reservationId = null;
+            return reply({ error: {
+              code: "PAID_ESTIMATE_CHANGED",
+              message: "هزینهٔ موسیقی از سقفی که تأیید کردی بیشتر شده است؛ لطفاً مبلغ جدید را دوباره بررسی کن.",
+              estimated_credits: access.reserveCredits,
+              approved_max_credits: approvedMaxCredits,
+            } }, 409);
+          }
           const payload: Record<string, unknown> = { model: gisooModel, prompt };
           if (body?.seconds != null) payload.seconds = seconds;
           if (!isElevenModel && body?.temperature != null) payload.temperature = Math.min(1, Math.max(0, Number(body.temperature)));
@@ -2452,7 +2469,7 @@ Deno.serve(async (request: Request) => {
               method: "POST", body: JSON.stringify({ p_reservation_id: access.reservationId, p_reason: "gisoo_music_http_" + upstream.status }),
             }).catch(() => null);
             access.reservationId = null;
-            return reply({ error: { code: "GISOO_MUSIC_FAILED", message: "ساخت موسیقی با گیسو ناموفق بود.", upstream_status: upstream.status } }, upstream.status === 402 ? 402 : 502);
+            return reply({ error: { code: "GISOO_MUSIC_FAILED", message: "ساخت موسیقی ناموفق بود.", upstream_status: upstream.status } }, upstream.status === 402 ? 402 : 502);
           }
           const result = JSON.parse(raw);
           const reportedUsd = Number(result?.usd || result?.usage?.cost_usd || 0);
@@ -2469,7 +2486,7 @@ Deno.serve(async (request: Request) => {
             code === "ACCOUNT_NOT_ACTIVE" ? 403 : 503;
           return reply({ error: { code, message: code === "PAID_ACCESS_REQUIRED" ? "برای ساخت موسیقی ابتدا کیف پول EMA را شارژ کن." :
             code === "INSUFFICIENT_AI_CREDIT" ? "اعتبار کیف پول برای ساخت موسیقی کافی نیست." :
-            "ساخت موسیقی با گیسو ناموفق بود؛ قیمت و دسترسی مدل را بررسی کن." } }, status);
+            "ساخت موسیقی ناموفق بود؛ تعرفه و دسترسی مدل را بررسی کن." } }, status);
         }
       }
 
