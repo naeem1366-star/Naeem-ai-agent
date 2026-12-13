@@ -2744,10 +2744,14 @@ fun NaeemApp(
                             AlertDialog(
                                 onDismissRequest = { showChatImageEditModelPicker = false },
                                 containerColor = Panel,
-                                title = { Text("انتخاب مدل ویرایش تصویر", color = Gold) },
+                                title = { Text(if (pendingImageIsEdit) "انتخاب مدل ویرایش تصویر" else "انتخاب مدل ساخت تصویر", color = Gold) },
                                 text = {
                                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        Text("فقط مدل‌هایی نمایش داده می‌شوند که طبق فهرست زنده، عکس مرجع را می‌پذیرند.", color = Muted)
+                                        Text(
+                                            if (pendingImageIsEdit) "فقط مدل‌های فعال دارای ورودی عکس مرجع و تعرفه مشخص نمایش داده می‌شوند."
+                                            else "فقط مدل‌های فعال ساخت تصویر با تعرفه مشخص نمایش داده می‌شوند. اگر مدل چت انتخابی‌ات هم قابلیت تصویر داشته باشد، در ابتدای فهرست قرار می‌گیرد.",
+                                            color = Muted
+                                        )
                                         LazyColumn(Modifier.fillMaxWidth().heightIn(max = 360.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                             items(chatImageEditModels) { option ->
                                                 val rates = option.pricingRates
@@ -2766,8 +2770,10 @@ fun NaeemApp(
                                                         if (estimate <= 0.0) {
                                                             error = "تعرفه مدل «${option.name}» قابل برآورد نیست؛ انتخاب متوقف شد."
                                                         } else {
-                                                            pendingImageEditModelId = option.id
+                                                            pendingImageEditModelId = if (pendingImageIsEdit) option.id else ""
                                                             pendingImageEditModelName = option.name
+                                                            imageModel = "gisoo:" + option.id
+                                                            store.saveImageModel(imageModel)
                                                             pendingImageEstimateCredits = kotlin.math.ceil(estimate).toLong().coerceAtLeast(1L)
                                                             showChatImageEditModelPicker = false
                                                             showImageCostConfirm = true
@@ -2793,20 +2799,21 @@ fun NaeemApp(
                             AlertDialog(
                                 onDismissRequest = { showImageCostConfirm = false },
                                 containerColor = Panel,
-                                title = { Text(if (pendingImageEditModelId.isNotBlank()) "تأیید هزینه ویرایش عکس" else "تأیید هزینه ساخت تصویر", color = Gold) },
+                                title = { Text(if (pendingImageIsEdit) "تأیید هزینه ویرایش عکس" else "تأیید هزینه ساخت تصویر", color = Gold) },
                                 text = { Text(
-                                    (if (pendingImageEditModelId.isNotBlank()) "مدل ویرایش: $pendingImageEditModelName. " else "") +
+                                    "مدل انتخابی: $pendingImageEditModelName. " +
                                         "برآورد اولیه حدود " + java.text.NumberFormat.getNumberInstance(java.util.Locale.US).format(pendingImageEstimateCredits) +
                                         " کردیت است. مبلغ نهایی براساس تعرفه و مصرف واقعی محاسبه می‌شود؛ پیش از تأیید هیچ هزینه‌ای کسر نمی‌شود."
                                 ) },
                                 confirmButton = { TextButton(onClick = {
                                     showImageCostConfirm = false
                                     sendMessage(questionOverride = pendingImagePrompt, imageConfirmed = true)
-                                }) { Text(if (pendingImageEditModelId.isNotBlank()) "تأیید و ویرایش" else "تأیید و ساخت", color = Gold) } },
+                                }) { Text(if (pendingImageIsEdit) "تأیید و ویرایش" else "تأیید و ساخت", color = Gold) } },
                                 dismissButton = { TextButton(onClick = {
                                     showImageCostConfirm = false
                                     pendingImageEditModelId = ""
                                     pendingImageEditModelName = ""
+                                    pendingImageIsEdit = false
                                 }) { Text("انصراف") } }
                             )
                         }
