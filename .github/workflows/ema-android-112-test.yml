@@ -69,14 +69,18 @@ jobs:
           BADGING=$("$AAPT" dump badging "$APK")
           echo "$BADGING" | grep -q "package: name='com.naeem.ai' versionCode='112' versionName='112'"
           "$APKSIGNER" verify --verbose "$APK"
-          NEW_CERT=$("$APKSIGNER" verify --print-certs "$APK" | sed -n 's/.*Signer #1 certificate SHA-256 digest: //p' | head -n1)
-          test -n "$NEW_CERT"
+          NEW_CERT_OUTPUT=$("$APKSIGNER" verify --print-certs "$APK")
+          echo "$NEW_CERT_OUTPUT"
+          NEW_CERT=$(printf '%s\n' "$NEW_CERT_OUTPUT" | awk -F': ' '/certificate SHA-256 digest:/ {print $2; exit}')
+          test -n "$NEW_CERT" || { echo "Could not read candidate signing certificate."; exit 1; }
           mkdir -p "$RUNNER_TEMP/ema-v111"
           gh release download ema-android-111-signed --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/ema-v111" --pattern '*.apk'
-          OLD_APK=$(find "$RUNNER_TEMP/ema-v111" -maxdepth 1 -name '*.apk' | head -n1)
-          test -n "$OLD_APK"
-          OLD_CERT=$("$APKSIGNER" verify --print-certs "$OLD_APK" | sed -n 's/.*Signer #1 certificate SHA-256 digest: //p' | head -n1)
-          test -n "$OLD_CERT"
+          OLD_APK=$(find "$RUNNER_TEMP/ema-v111" -maxdepth 1 -name '*.apk' -print -quit)
+          test -n "$OLD_APK" || { echo "Could not download the official EMA v111 APK."; exit 1; }
+          OLD_CERT_OUTPUT=$("$APKSIGNER" verify --print-certs "$OLD_APK")
+          echo "$OLD_CERT_OUTPUT"
+          OLD_CERT=$(printf '%s\n' "$OLD_CERT_OUTPUT" | awk -F': ' '/certificate SHA-256 digest:/ {print $2; exit}')
+          test -n "$OLD_CERT" || { echo "Could not read EMA v111 signing certificate."; exit 1; }
           test "$NEW_CERT" = "$OLD_CERT" || { echo "Signing certificate differs from EMA v111; refusing candidate."; exit 1; }
           sha256sum "$APK" | tee EMA-Android-112-test.sha256
           stat -c "Verified candidate size: %s bytes" "$APK"
