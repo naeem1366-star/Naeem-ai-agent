@@ -194,7 +194,7 @@ fun ImageStudioDashboard(
                     val wanted = initialModelId.removePrefix("gisoo:")
                     val chosen = found.firstOrNull { it.id == wanted } ?: selected?.let { old -> found.firstOrNull { it.id == old.id } } ?: found.firstOrNull()
                     if (chosen != null) selectModel(chosen)
-                    if (found.isEmpty()) error = "مدل تصویر فعالی از گیسو دریافت نشد."
+                    if (found.isEmpty()) error = "مدل تصویر فعالی در فهرست زندهٔ EMA دریافت نشد."
                 }
                 .onFailure { error = it.message ?: "دریافت فهرست مدل‌های تصویر ناموفق بود." }
             loading = false
@@ -289,7 +289,7 @@ fun ImageStudioDashboard(
             IconButton(onClick = onClose, enabled = !generating) { Icon(Icons.Default.ArrowBack, "بازگشت", tint = SupraGlass.Silver) }
             Column(Modifier.weight(1f)) {
                 Text("استودیوی تصویر EMA", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
-                Text(model?.name ?: "انتخاب مدل از فهرست زنده گیسو", color = SupraGlass.Muted, style = MaterialTheme.typography.bodySmall)
+                Text(model?.name ?: "انتخاب مدل از فهرست زنده", color = SupraGlass.Muted, style = MaterialTheme.typography.bodySmall)
                 model?.description?.takeIf { it.isNotBlank() }?.let {
                     Text(it, color = SupraGlass.Muted, maxLines = 2, style = MaterialTheme.typography.labelSmall)
                 }
@@ -306,7 +306,7 @@ fun ImageStudioDashboard(
         }
 
         if (model == null) {
-            Text("برای شروع، یک مدل تصویر از فهرست زنده گیسو انتخاب کن.", color = SupraGlass.Muted)
+            Text("برای شروع، یک مدل تصویر فعال انتخاب کن.", color = SupraGlass.Muted)
         } else {
             OutlinedTextField(
                 value = prompt, onValueChange = { prompt = it.take(4000) },
@@ -435,7 +435,7 @@ fun ImageStudioDashboard(
                 onClick = {
                     if (prompt.isBlank()) { error = "توضیح تصویر را بنویس."; return@Button }
                     if (references.isNotEmpty() && !supportsReferences) { error = "این مدل ورودی تصویر را پشتیبانی نمی‌کند."; return@Button }
-                    if (estimatedCredits <= 0L) { error = "تعرفه مدل از گیسو دریافت نشد؛ برای جلوگیری از هزینه نامعلوم، اجرا متوقف شد."; return@Button }
+                    if (estimatedCredits <= 0L) { error = "تعرفه مدل دریافت نشد؛ برای جلوگیری از هزینه نامعلوم، اجرا متوقف شد."; return@Button }
                     pendingCredits = estimatedCredits
                     pendingPrompt = prompt
                     pendingModel = model
@@ -485,7 +485,7 @@ fun ImageStudioDashboard(
         AlertDialog(
             onDismissRequest = { modelPicker = false },
             containerColor = Color(0xFF17283B),
-            title = { Text("مدل‌های تصویر گیسو", color = Color.White) },
+            title = { Text("مدل‌های تصویر", color = Color.White) },
             text = {
                 LazyColumn(Modifier.heightIn(max = 440.dp)) {
                     items(models, key = { it.id }) { item ->
@@ -509,7 +509,7 @@ fun ImageStudioDashboard(
             title = { Text("تأیید هزینه ساخت تصویر", color = Color.White) },
             text = {
                 Text(
-                    "برآورد هزینه: حدود ${pendingCredits} کردیت. مبلغ نهایی براساس مصرف واقعی گیسو تسویه می‌شود." +
+                    "برآورد هزینه: حدود ${pendingCredits} کردیت. مبلغ نهایی براساس مصرف واقعی تسویه می‌شود." +
                         if (references.isNotEmpty()) " هزینه ورودی تصاویر مرجع ممکن است مبلغ نهایی را تغییر دهد." else "",
                     color = SupraGlass.Silver
                 )
@@ -520,7 +520,7 @@ fun ImageStudioDashboard(
                     val chosen = pendingModel ?: return@TextButton
                     generating = true
                     error = ""
-                    status = "در حال ارسال درخواست به گیسو…"
+                    status = "در حال ارسال درخواست…"
                     scope.launch {
                         runCatching {
                             imageClient.generateViaGatewayBatch(
