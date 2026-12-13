@@ -54,31 +54,72 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
-          set -euo pipefail
+          set -Eeuo pipefail
           APK="app/build/outputs/apk/release/app-release.apk"
-          test -s "$APK"
+          if [[ ! -s "$APK" ]]; then echo "::error::New release APK is missing or empty."; exit 1; fi
           SIZE=$(stat -c%s "$APK")
-          test "$SIZE" -ge 8000000 || { echo "APK unexpectedly small ($SIZE bytes); refusing candidate."; exit 1; }
-          SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          if (( SIZE < 8000000 )); then echo "::error::New APK is unexpectedly small ($SIZE bytes)."; exit 1; fi
+
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          if [[ -z "$SDK_ROOT" ]]; then echo "::error::Android SDK path is unavailable."; exit 1; fi
           BUILD_TOOLS=$(find "$SDK_ROOT/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n1)
           AAPT="$BUILD_TOOLS/aapt"
           APKSIGNER="$BUILD_TOOLS/apksigner"
-          test -x "$AAPT" && test -x "$APKSIGNER"
+          if [[ ! -x "$AAPT" || ! -x "$APKSIGNER" ]]; then echo "::error::Android build tools are incomplete."; exit 1; fi
+
           BADGING=$("$AAPT" dump badging "$APK")
-          echo "$BADGING" | grep -q "package: name='com.naeem.ai' versionCode='6' versionName='1.5'"
-          NEW_CERT=$("$APKSIGNER" verify --print-certs "$APK" | sed -n 's/.*Signer #1 certificate SHA-256 digest: //p' | head -n1)
-          test -n "$NEW_CERT"
+          if ! grep -q "package: name='com.naeem.ai' versionCode='6' versionName='1.5'" <<< "$BADGING"; then
+            echo "::error::Unexpected package name or version in candidate APK."; exit 1
+          fi
+
+          echo "Checking the newly built APK signature..."
+          NEW_CERT=$("$APKSIGNER" verify --print-certs "$APK" 2>&1) || { echo "::error::New APK signature verification failed."; echo "$NEW_CERT"; exit 1; }
+          NEW_CERT=$(sed -n 's/.*Signer #1 certificate SHA-256 digest: //p' <<< "$NEW_CERT" | head -n1)
+          if [[ -z "$NEW_CERT" ]]; then echo "::error::Could not extract new APK certificate fingerprint."; exit 1; fi
+          echo "New APK certificate SHA-256: $NEW_CERT"
+
           mkdir -p "$RUNNER_TEMP/ema-v111"
           OLD_APK="$RUNNER_TEMP/ema-v111/EMA-Android.apk"
-          curl --fail --location --silent --show-error \\
-            "https://github.com/$GITHUB_REPOSITORY/releases/download/ema-android-111-signed/EMA-Android.apk" \\
-            --output "$OLD_APK"
-          test -s "$OLD_APK"
-          OLD_CERT=$("$APKSIGNER" verify --print-certs "$OLD_APK" | sed -n 's/.*Signer #1 certificate SHA-256 digest: //p' | head -n1)
-          test -n "$OLD_CERT"
-          test "$NEW_CERT" = "$OLD_CERT" || { echo "Signing certificate differs from EMA v111; refusing candidate."; exit 1; }
+          OLD_URL="https://github.com/$GITHUB_REPOSITORY/releases/download/ema-android-111-signed/EMA-Android.apk"
+          echo "Downloading the published v111 APK for certificate comparison..."
+          HTTP_CODE=$(curl --location --silent --show-error --output "$OLD_APK" --write-out "%{http_code}" "$OLD_URL") || {
+            echo "::error::Network error while downloading the v111 release asset."; exit 1;
+          }
+          echo "v111 asset HTTP status: $HTTP_CODE"
+          if [[ "$HTTP_CODE" != "200" || ! -s "$OLD_APK" ]]; then
+            echo "::error::Could not download the v111 APK (HTTP $HTTP_CODE; downloaded bytes: $(stat -c%s "$OLD_APK" 2>/dev/null || echo 0))."
+            exit 1
+          fi
+          OLD_SIZE=$(stat -c%s "$OLD_APK")
+          echo "Downloaded v111 asset size: $OLD_SIZE bytes"
+          if [[ "$(head -c 2 "$OLD_APK")" != "PK" ]]; then
+            echo "::error::The v111 release asset is not an APK/ZIP file; refusing comparison."
+            file "$OLD_APK" || true
+            exit 1
+          fi
+
+          echo "Checking the published v111 APK signature..."
+          OLD_CERT_OUTPUT=$("$APKSIGNER" verify --print-certs "$OLD_APK" 2>&1) || {
+            echo "::error::The downloaded v111 APK failed signature verification."
+            echo "$OLD_CERT_OUTPUT"
+            file "$OLD_APK" || true
+            exit 1
+          }
+          OLD_CERT=$(sed -n 's/.*Signer #1 certificate SHA-256 digest: //p' <<< "$OLD_CERT_OUTPUT" | head -n1)
+          if [[ -z "$OLD_CERT" ]]; then
+            echo "::error::Could not extract v111 APK certificate fingerprint."
+            echo "$OLD_CERT_OUTPUT"
+            exit 1
+          fi
+          echo "v111 APK certificate SHA-256: $OLD_CERT"
+
+          if [[ "$NEW_CERT" != "$OLD_CERT" ]]; then
+            echo "::error::Signing certificate mismatch. Candidate will not be published."
+            exit 1
+          fi
+
           sha256sum "$APK" | tee EMA-Android-candidate.sha256
-          echo "Verified package com.naeem.ai, version 1.5 (6), size $SIZE bytes, v111 certificate $NEW_CERT"
+          echo "Verified package com.naeem.ai, version 1.5 (6), size $SIZE bytes. Candidate uses the same signing certificate as v111."
 
       - name: Upload signed candidate (no public release)
         uses: actions/upload-artifact@v4
