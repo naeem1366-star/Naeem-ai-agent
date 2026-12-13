@@ -146,7 +146,8 @@ class ChatClient {
         imageBase64: String? = null,
         history: List<Pair<Boolean, String>> = emptyList(),
         providerId: String = "auto",
-        allowPaid: Boolean = false
+        allowPaid: Boolean = false,
+        approvedMaxCredits: Long = 0L
     ): String = withContext(Dispatchers.IO) {
         lastProviderLabel = ""
         val root = gatewayUrl.trim().trimEnd('/')
@@ -181,6 +182,7 @@ class ChatClient {
             .put("model", if (providerId == "gisoo") model else "default")
             .put("provider", providerId)
             .put("allow_paid", providerId == "gisoo" && allowPaid)
+            .put("approved_max_credits", if (providerId == "gisoo" && allowPaid) approvedMaxCredits else 0L)
             .put("app_version", BuildConfig.VERSION_NAME)
             .put("messages", conversation)
             .put("max_tokens", 2400)
