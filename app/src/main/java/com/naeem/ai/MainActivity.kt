@@ -1934,12 +1934,13 @@ fun NaeemApp(
                 try {
                     val token = chatAccessTokenProvider()
                     val estimate = client.estimateChatModel(BuildConfig.CHAT_GATEWAY_URL, token, model.removePrefix("gisoo:"), finalQuestion)
+                    val estimatedCredits = estimate.optLong("estimatedCredits", 0L)
+                    if (estimatedCredits <= 0L) throw IllegalStateException("هزینه این مدل قابل برآورد نیست؛ اجرا متوقف شد.")
                     pendingPaidPrompt = finalQuestion
                     pendingPaidChatModelId = model.removePrefix("gisoo:")
                     pendingPaidFeatureForConfirm = ""
-                    pendingPaidEstimateCredits = estimate.optLong("estimatedCredits", 0L)
+                    pendingPaidEstimateCredits = estimatedCredits
                     pendingPaidCanAfford = estimate.optBoolean("canAfford", false)
-                    if (pendingPaidEstimateCredits <= 0L) throw IllegalStateException("هزینه این مدل قابل برآورد نیست؛ اجرا متوقف شد.")
                     showPaidCostConfirm = true
                 } catch (e: Exception) {
                     error = e.message ?: "برآورد هزینه مدل ناموفق بود."
@@ -2678,7 +2679,7 @@ fun NaeemApp(
                         }
                         if (showPaidCostConfirm) {
                             AlertDialog(
-                                onDismissRequest = { showPaidCostConfirm = false; pendingPaidFeature = null },
+                                onDismissRequest = { showPaidCostConfirm = false; pendingPaidFeature = null; pendingPaidChatModelId = "" },
                                 containerColor = Panel,
                                 title = { Text("تأیید هزینه اجرای مدل", color = Gold) },
                                 text = { Text("برآورد هزینه این اجرا: حدود " + java.text.NumberFormat.getNumberInstance(java.util.Locale.US).format(pendingPaidEstimateCredits) + " کردیت. هزینه نهایی بر اساس مصرف واقعی محاسبه و از کیف پول ایما کسر می‌شود." + if (pendingPaidCanAfford) "" else "\n\nموجودی کیف پول برای این اجرا کافی نیست؛ ابتدا کیف پول را شارژ کن.") },
