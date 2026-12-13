@@ -2321,16 +2321,30 @@ Deno.serve(async (request: Request) => {
             [item?.id, item?.type, item?.name, item?.description].map((value) => String(value || "")).join(" ")
           ))
         : allRows;
+      const freeFlags = (item: any): boolean => {
+        const pricing = item?.pricing && typeof item.pricing === "object" ? item.pricing : {};
+        const inputKeys = ["input_per_million", "input_usd_per_million", "prompt_per_million", "input"];
+        const outputKeys = ["output_per_million", "output_usd_per_million", "completion_per_million", "output"];
+        const hasInput = inputKeys.some((key) => Object.prototype.hasOwnProperty.call(pricing, key));
+        const hasOutput = outputKeys.some((key) => Object.prototype.hasOwnProperty.call(pricing, key));
+        const numeric = (value: any): number => typeof value === "number" ? value : typeof value === "string" ? Number(value) || 0 : Number.NaN;
+        const inputRate = numeric(inputKeys.map((key) => pricing[key]).find((value) => value !== undefined));
+        const outputRate = numeric(outputKeys.map((key) => pricing[key]).find((value) => value !== undefined));
+        return item?.free === true || item?.is_free === true || String(item?.tier || "").toLowerCase() === "free" ||
+          pricing?.free === true || (hasInput && hasOutput && inputRate === 0 && outputRate === 0);
+      };
       return {
-        object: "list", provider: "Gisoo", type,
+        object: "list", provider: "EMA", type,
         data: rows.filter((item: any) => typeof item?.id === "string" && item.id.trim()).map((item: any) => ({
           id: String(item.id), name: String(item.name || item.display_name || item.id),
-          owned_by: String(item.owned_by || item.provider || "Gisoo"),
+          owned_by: "EMA",
           description: String(item.description || ""), type: String(item.type || type),
           pricing: item.pricing && typeof item.pricing === "object" ? item.pricing : {},
           pricing_unit: String(item.pricing_unit || ""),
           capabilities: item.capabilities && typeof item.capabilities === "object" ? item.capabilities : {},
           context_length: Number(item.context_length || item.context_window || 0),
+          free: freeFlags(item),
+          is_free: freeFlags(item),
         })),
         refreshedAt: new Date().toISOString(),
       };
