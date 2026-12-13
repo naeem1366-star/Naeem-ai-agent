@@ -87,7 +87,8 @@ internal class GisooCatalogClient(private val gatewayUrl: String, private val to
                                 else -> 0.0
                             }
                             val priceRates = pricing.keys().asSequence().associateWith { key -> maxPrice(pricing.opt(key)) }
-                            val priceText = priceRates.entries.take(3).joinToString(" · ") { (key, value) -> "$key: ${String.format(java.util.Locale.US, "%.0f", value)} کردیت" }
+                            val isFree = item.optBoolean("free") || item.optBoolean("is_free")
+                            val priceText = if (isFree) "رایگان" else priceRates.entries.take(3).joinToString(" · ") { (key, value) -> "$key: ${String.format(java.util.Locale.US, "%.0f", value)} کردیت" }
                             val capText = caps.keys().asSequence().filter { key -> caps.opt(key) !is JSONObject }.take(6)
                                 .map { key -> "$key: ${caps.optString(key)}" }.joinToString(" · ")
                             fun publicText(value: String): String = value
