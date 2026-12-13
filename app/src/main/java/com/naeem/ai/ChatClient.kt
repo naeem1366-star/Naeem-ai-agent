@@ -138,6 +138,23 @@ class ChatClient {
         }
     }
 
+    private fun boundedHistory(
+        history: List<Pair<Boolean, String>>,
+        maxChars: Int = 5000
+    ): List<Pair<Boolean, String>> {
+        var remaining = maxChars
+        val newestFirst = mutableListOf<Pair<Boolean, String>>()
+        for ((fromUser, raw) in history.asReversed()) {
+            if (remaining <= 0) break
+            val clean = raw.trim()
+            if (clean.isBlank()) continue
+            val clipped = clean.take(remaining)
+            newestFirst += fromUser to clipped
+            remaining -= clipped.length
+        }
+        return newestFirst.asReversed()
+    }
+
     suspend fun sendViaGateway(
         gatewayUrl: String,
         accessToken: String,
@@ -169,12 +186,12 @@ class ChatClient {
         }
         val conversation = JSONArray()
         conversation.put(JSONObject().put("role", "system").put("content",
-            "You are EMA, an AI assistant powered by a multi-provider engine. Do not claim to be a single underlying model or to have every AI model in the world. The server dynamically supplies the verified provider/model inventory when the user asks about EMA's version or capabilities. Automatic chat uses only verified free routes (Experiential Labs free-core/:free, then Groq). Manual paid providers must use a separate wallet-authorized route and must never be selected or charged silently. Never describe all chat usage as unlimited or free; provider free quotas and paid routes have different limits. Do not claim which provider handled this exact reply unless the server explicitly supplies it."))
-        history.takeLast(16).forEach { (fromUser, text) ->
+            "You are EMA, an AI assistant powered by a multi-provider engine. Do not claim to be a single underlying model or to have every AI model in the world. The server dynamically supplies the verified provider/model inventory when the user asks about EMA's version or capabilities. Automatic chat prefers verified free Gisoo models, then Groq, then Experiential Labs free-core/:free. Manual paid providers must use a separate wallet-authorized route and must never be selected or charged silently. Never describe all chat usage as unlimited or free; provider free quotas and paid routes have different limits. Do not claim which provider handled this exact reply unless the server explicitly supplies it."))
+        boundedHistory(history).forEach { (fromUser, text) ->
             if (text.isNotBlank()) {
                 conversation.put(JSONObject()
                     .put("role", if (fromUser) "user" else "assistant")
-                    .put("content", text.take(12000)))
+                    .put("content", text))
             }
         }
         conversation.put(JSONObject().put("role", "user").put("content", userContent))
@@ -185,7 +202,7 @@ class ChatClient {
             .put("approved_max_credits", if (providerId == "gisoo" && allowPaid) approvedMaxCredits else 0L)
             .put("app_version", BuildConfig.VERSION_NAME)
             .put("messages", conversation)
-            .put("max_tokens", 2400)
+            .put("max_tokens", 1600)
             .put("stream", false)
         val request = Request.Builder()
             .url("$root/v1/chat/completions")
@@ -309,12 +326,12 @@ class ChatClient {
         require(accessToken.isNotBlank()) { "برای برآورد هزینه وارد حساب ایما شو." }
         val messages = JSONArray().put(JSONObject().put("role", "system").put(
             "content",
-            "You are EMA, an AI assistant powered by a multi-provider engine. Do not claim to be a single underlying model or to have every AI model in the world. The server dynamically supplies the verified provider/model inventory when the user asks about EMA's version or capabilities. Automatic chat uses only verified free routes (Experiential Labs free-core/:free, then Groq). Manual paid providers must use a separate wallet-authorized route and must never be selected or charged silently. Never describe all chat usage as unlimited or free; provider free quotas and paid routes have different limits. Do not claim which provider handled this exact reply unless the server explicitly supplies it."
+            "You are EMA, an AI assistant powered by a multi-provider engine. Do not claim to be a single underlying model or to have every AI model in the world. The server dynamically supplies the verified provider/model inventory when the user asks about EMA's version or capabilities. Automatic chat prefers verified free Gisoo models, then Groq, then Experiential Labs free-core/:free. Manual paid providers must use a separate wallet-authorized route and must never be selected or charged silently. Never describe all chat usage as unlimited or free; provider free quotas and paid routes have different limits. Do not claim which provider handled this exact reply unless the server explicitly supplies it."
         ))
-        history.takeLast(16).forEach { (fromUser, text) ->
+        boundedHistory(history).forEach { (fromUser, text) ->
             if (text.isNotBlank()) messages.put(JSONObject()
                 .put("role", if (fromUser) "user" else "assistant")
-                .put("content", text.take(12000)))
+                .put("content", text))
         }
         val userContent: Any = if (hasImage) JSONArray()
             .put(JSONObject().put("type", "text").put("text", prompt))
@@ -325,8 +342,9 @@ class ChatClient {
         messages.put(JSONObject().put("role", "user").put("content", userContent))
         val payload = JSONObject()
             .put("model", model)
+            .put("prompt", prompt)
             .put("messages", messages)
-            .put("max_tokens", 2400)
+            .put("max_tokens", 1600)
         val request = Request.Builder()
             .url("$root/v1/billing/estimate-chat-model")
             .header("apikey", EmaSupabaseConfig.PUBLISHABLE_KEY)
