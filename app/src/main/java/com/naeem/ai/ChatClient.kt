@@ -159,6 +159,68 @@ class ChatClient {
             }
         }
 
+    // Paid chat is routed through EMA's authenticated billing gateway.
+    // The UI must show the live catalog estimate and obtain confirmation before calling this method.
+    suspend fun sendPaidEma(
+        accessToken: String,
+        prompt: String,
+        modelId: String,
+        imageBase64: String? = null
+    ): String = withContext(Dispatchers.IO) {
+        require(accessToken.isNotBlank()) { "برای گفت‌وگو ابتدا وارد حساب EMA شو." }
+        require(modelId.isNotBlank()) { "مدل پولی انتخاب نشده است." }
+        val userContent: Any = if (imageBase64.isNullOrBlank()) {
+            prompt
+        } else {
+            JSONArray()
+                .put(JSONObject().put("type", "text").put("text", prompt.ifBlank { "این تصویر را بررسی و تحلیل کن." }))
+                .put(JSONObject().put("type", "image_url").put(
+                    "image_url",
+                    JSONObject().put("url", "data:image/jpeg;base64,$imageBase64").put("detail", "auto")
+                ))
+        }
+        val messages = JSONArray()
+            .put(JSONObject().put("role", "system").put(
+                "content",
+                "تو ایما هستی؛ دستیار هوشمند زندگی، کار و تصمیم‌گیری. به زبان پیام کاربر پاسخ بده و اگر فارسی می‌نویسد، فارسی طبیعی و صمیمی استفاده کن."
+            ))
+            .put(JSONObject().put("role", "user").put("content", userContent))
+        val payload = JSONObject()
+            .put("provider", "gisoo")
+            .put("model", modelId)
+            .put("allow_paid", true)
+            .put("messages", messages)
+            .put("temperature", 0.65)
+            .put("max_tokens", 1800)
+            .put("app_version", "android-paid-chat")
+        val request = Request.Builder()
+            .url(EmaSupabaseConfig.URL + "/functions/v1/smooth-service/v1/chat/completions")
+            .header("apikey", EmaSupabaseConfig.PUBLISHABLE_KEY)
+            .header("Authorization", "Bearer " + accessToken)
+            .header("Accept", "application/json")
+            .post(payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
+            .build()
+        http.newCall(request).execute().use { response ->
+            val raw = response.body?.string().orEmpty()
+            val json = runCatching { JSONObject(raw) }.getOrElse { JSONObject() }
+            if (!response.isSuccessful) {
+                val err = json.optJSONObject("error")
+                val message = err?.optString("message")?.takeIf { it.isNotBlank() }
+                    ?: json.optString("message").ifBlank { "اجرای مدل انتخاب‌شده ناموفق بود." }
+                throw IllegalStateException(message + " (HTTP " + response.code + ")")
+            }
+            val content = json.optJSONArray("choices")?.optJSONObject(0)
+                ?.optJSONObject("message")?.opt("content")
+            when (content) {
+                is String -> content
+                is JSONArray -> buildString {
+                    for (i in 0 until content.length()) append(content.optJSONObject(i)?.optString("text").orEmpty())
+                }.ifBlank { "پاسخی دریافت نشد." }
+                else -> "پاسخی دریافت نشد."
+            }
+        }
+    }
+
     suspend fun loadDisplayName(accessToken: String): String = withContext(Dispatchers.IO) {
         if (accessToken.isBlank()) return@withContext ""
         val request = Request.Builder()
