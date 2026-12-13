@@ -2902,12 +2902,50 @@ fun NaeemApp(
                                         }
                                         if (pendingChatToolLoading) {
                                             LinearProgressIndicator(Modifier.fillMaxWidth(), color = Gold)
-                                        } else if (pendingChatToolError.isNotBlank()) {
-                                            Text(pendingChatToolError, color = Color(0xFFFFB8B8), style = MaterialTheme.typography.bodySmall)
                                         } else if (tool == ChatToolIntentType.RESEARCH) {
                                             Text("EMA جست‌وجوی عمیق را فعال می‌کند، منابع را بررسی می‌کند و سپس گزارش را در همین گفتگو ارائه می‌دهد.", color = Color.White, style = MaterialTheme.typography.bodySmall)
                                         } else if (tool == ChatToolIntentType.SPEECH_TO_TEXT) {
-                                            Text("مسیر پیش‌فرض رایگان: Groq Whisper. پس از شروع ضبط، گفتار به متن تبدیل می‌شود؛ هیچ مدل پولی خودکار انتخاب نمی‌شود.", color = Color.White, style = MaterialTheme.typography.bodySmall)
+                                            Text("مسیر رایگان به‌صورت پیش‌فرض انتخاب شده است. اگر مدل پولی انتخاب کنی، بعد از ضبط و پیش از ارسال فایل، هزینه نمایش داده می‌شود.", color = Color.White, style = MaterialTheme.typography.bodySmall)
+                                            Surface(
+                                                onClick = { pendingChatToolSelectedModel = null },
+                                                color = if (pendingChatToolSelectedModel == null) Color(0xFF34424D) else Color(0xFF242B35),
+                                                shape = RoundedCornerShape(12.dp),
+                                                border = androidx.compose.foundation.BorderStroke(1.dp, if (pendingChatToolSelectedModel == null) Gold else Color(0x334F6B8C))
+                                            ) {
+                                                Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                    Icon(if (pendingChatToolSelectedModel == null) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked, contentDescription = null, tint = if (pendingChatToolSelectedModel == null) Gold else Muted)
+                                                    Spacer(Modifier.width(9.dp))
+                                                    Column {
+                                                        Text("Groq Whisper — رایگان", color = Color.White, fontWeight = FontWeight.SemiBold)
+                                                        Text("پیش‌فرض امن برای تبدیل گفتار به متن", color = Muted, style = MaterialTheme.typography.labelSmall)
+                                                    }
+                                                }
+                                            }
+                                            if (pendingChatToolError.isNotBlank()) {
+                                                Text(pendingChatToolError, color = Color(0xFFFFB8B8), style = MaterialTheme.typography.labelSmall)
+                                            }
+                                            if (pendingChatToolModels.isNotEmpty()) {
+                                                Text("یا یکی از مدل‌های پولی را انتخاب کن", color = Muted, style = MaterialTheme.typography.labelSmall)
+                                                LazyColumn(Modifier.fillMaxWidth().heightIn(max = 190.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                    items(pendingChatToolModels, key = { it.id }) { option ->
+                                                        val isSelected = pendingChatToolSelectedModel?.id == option.id
+                                                        Surface(
+                                                            onClick = { pendingChatToolSelectedModel = option },
+                                                            color = if (isSelected) Color(0xFF34424D) else Color(0xFF242B35),
+                                                            shape = RoundedCornerShape(12.dp),
+                                                            border = androidx.compose.foundation.BorderStroke(1.dp, if (isSelected) Gold else Color(0x334F6B8C))
+                                                        ) {
+                                                            Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                                                Text(option.name, color = Color.White, fontWeight = FontWeight.SemiBold)
+                                                                if (option.description.isNotBlank()) Text(option.description, color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 2)
+                                                                Text(option.price, color = SupraGlass.Ice, style = MaterialTheme.typography.labelSmall)
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        } else if (pendingChatToolError.isNotBlank()) {
+                                            Text(pendingChatToolError, color = Color(0xFFFFB8B8), style = MaterialTheme.typography.bodySmall)
                                         } else {
                                             if (pendingChatToolModels.isNotEmpty()) {
                                                 Text("مدل‌های فعال و دارای تعرفه از فهرست زنده", color = Muted, style = MaterialTheme.typography.labelSmall)
@@ -2972,7 +3010,7 @@ fun NaeemApp(
                                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                                 TextButton(onClick = { showChatToolChooser = false }) { Text("انصراف", color = Muted) }
                                                 Button(
-                                                    enabled = !pendingChatToolLoading && pendingChatToolError.isBlank() &&
+                                                    enabled = !pendingChatToolLoading && (pendingChatToolError.isBlank() || tool == ChatToolIntentType.SPEECH_TO_TEXT) &&
                                                         (tool == ChatToolIntentType.RESEARCH || tool == ChatToolIntentType.SPEECH_TO_TEXT || pendingChatToolSelectedModel != null),
                                                     onClick = {
                                                         val selectedTool = tool
@@ -2988,7 +3026,8 @@ fun NaeemApp(
                                                                 sendMessage(toolIntentConfirmed = true)
                                                             }
                                                             ChatToolIntentType.SPEECH_TO_TEXT -> {
-                                                                store.saveModelFor("audio_stt", "groq:whisper-large-v3-turbo")
+                                                                val sttModel = selectedModel?.let { "gisoo:" + it.id } ?: "groq:whisper-large-v3-turbo"
+                                                                store.saveModelFor("audio_stt", sttModel)
                                                                 prompt = ""
                                                                 startVoiceCapture?.invoke()
                                                             }
@@ -3063,7 +3102,7 @@ fun NaeemApp(
                                                     Text(
                                                         when (tool) {
                                                             ChatToolIntentType.RESEARCH -> "شروع تحقیق"
-                                                            ChatToolIntentType.SPEECH_TO_TEXT -> "شروع ضبط رایگان"
+                                                            ChatToolIntentType.SPEECH_TO_TEXT -> if (pendingChatToolSelectedModel == null) "شروع ضبط رایگان" else "ضبط و برآورد هزینه"
                                                             else -> "ادامه در ابزار"
                                                         }
                                                     )
