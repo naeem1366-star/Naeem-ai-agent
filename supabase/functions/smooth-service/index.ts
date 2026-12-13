@@ -3277,7 +3277,9 @@ Deno.serve(async (request: Request) => {
         const body = await jsonBody(request);
         const model = String(body?.model || "").trim();
         const prompt = String(body?.prompt || "");
-        if (!model || model.length > 180 || !prompt.trim() || prompt.length > 12000) {
+        const messages = Array.isArray(body?.messages) ? body.messages : [{ role: "user", content: prompt }];
+        if (!model || model.length > 180 || !Array.isArray(messages) || messages.length < 1 || messages.length > 30 ||
+            (!prompt.trim() && !Array.isArray(body?.messages))) {
           return reply({ error: { code: "INVALID_REQUEST", message: "مدل یا متن درخواست برای برآورد معتبر نیست." } }, 400);
         }
         const catalog = await fetchGisooCatalog("chat");
@@ -3298,8 +3300,11 @@ Deno.serve(async (request: Request) => {
         if (billing.ai_billing_enabled !== true || !(usdToToman > 0) || !(creditsPerToman > 0)) {
           return reply({ error: { code: "AI_BILLING_NOT_ENABLED", message: "تعرفه و نرخ تبدیل کردیت هنوز آماده نیست." } }, 503);
         }
-        const maxTokens = 2400;
-        const estimatedInputTokens = Math.max(1, Math.ceil((prompt.length + 6000) / 3) + 64);
+        const maxTokens = Math.max(1, Math.min(4096, Number(body?.max_tokens) || 2400));
+        const serializedMessages = JSON.stringify(messages);
+        const normalizedMessages = serializedMessages.replace(/data:image\\/[^;]+;base64,[A-Za-z0-9+/=_-]+/g, "[image]");
+        const imageCount = (serializedMessages.match(/data:image\\//g) || []).length;
+        const estimatedInputTokens = Math.max(1, Math.ceil((normalizedMessages.length + 6000 + imageCount * 4800) / 3) + 64);
         const estimateUsd = ((estimatedInputTokens * inputRate) + (maxTokens * outputRate)) / 1_000_000;
         const estimatedCredits = Math.max(1, Math.ceil(estimateUsd * usdToToman * (1 + markupBps / 10000) * creditsPerToman));
         const balanceCredits = Number(walletRows?.[0]?.balance_credits || 0);
@@ -3684,7 +3689,9 @@ Deno.serve(async (request: Request) => {
         }
         const maxTokens = Math.max(1, Math.min(4096, Number(body?.max_tokens) || 2400));
         const messageJson = JSON.stringify(body.messages);
-        const estimatedInputTokens = Math.max(1, Math.ceil(messageJson.length / 3) + 64);
+        const normalizedMessageJson = messageJson.replace(/data:image\\/[^;]+;base64,[A-Za-z0-9+/=_-]+/g, "[image]");
+        const imageCount = (messageJson.match(/data:image\\//g) || []).length;
+        const estimatedInputTokens = Math.max(1, Math.ceil((normalizedMessageJson.length + 6000 + imageCount * 4800) / 3) + 64);
         const estimateUsd = ((estimatedInputTokens * inputRate) + (maxTokens * outputRate)) / 1_000_000;
         {
           reserveCredits = Math.max(1, Math.ceil(estimateUsd * usdToToman * (1 + markupBps / 10000) * creditsPerToman));
