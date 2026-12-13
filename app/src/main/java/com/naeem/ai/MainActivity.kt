@@ -1923,7 +1923,7 @@ fun NaeemApp(
         }
     }
 
-    fun sendMessage(speakAnswer: Boolean = false, questionOverride: String? = null, imageConfirmed: Boolean = false, paidFeatureConfirmed: Boolean = false, chatModelConfirmed: Boolean = false, approvedPaidCredits: Long = 0L) {
+    fun sendMessage(speakAnswer: Boolean = false, questionOverride: String? = null, imageConfirmed: Boolean = false, paidFeatureConfirmed: Boolean = false, chatModelConfirmed: Boolean = false, approvedPaidCredits: Long = 0L, toolIntentConfirmed: Boolean = false) {
         val question = (questionOverride ?: prompt).trim()
         val imageToSend = selectedImageBase64
         val imagePreview = selectedImage
@@ -1942,6 +1942,19 @@ fun NaeemApp(
         val finalQuestion = (question.ifBlank { if (imageToSend != null) "این تصویر را با جزئیات بررسی و تحلیل کن." else "این فایل را بررسی کن." } + fileContext).trim()
         val shouldEditImage = !imageToSend.isNullOrBlank() && fileTextToSend == null && isImageEditRequest(finalQuestion)
         val shouldGenerateImage = !shouldEditImage && (imageMode || (fileTextToSend == null && isImageGenerationRequest(finalQuestion)))
+        if (!toolIntentConfirmed) {
+            val toolIntent = ChatToolIntentRouter.detect(
+                finalQuestion,
+                imageMode = imageMode,
+                imageGeneration = shouldGenerateImage,
+                imageEdit = shouldEditImage,
+                searchMode = searchMode
+            )
+            if (toolIntent != null && toolIntent != ChatToolIntentType.IMAGE) {
+                openChatToolChooser(toolIntent, finalQuestion, imageToSend)
+                return
+            }
+        }
         if (shouldEditImage && !imageConfirmed) {
             busy = true
             error = ""
