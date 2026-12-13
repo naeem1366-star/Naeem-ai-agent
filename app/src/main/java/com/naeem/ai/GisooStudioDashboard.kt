@@ -99,7 +99,7 @@ internal class GisooCatalogClient(private val gatewayUrl: String, private val to
                             val publicDescription = publicText(item.optString("description"))
                             val publicCapabilities = publicText(caps.toString())
                             GisooCatalogModel(id, publicName, publicOwner, publicDescription,
-                                priceText, priceRates, publicText(item.optString("pricing_unit")), publicText(capText), publicCapabilities)
+                                priceText, priceRates, publicText(item.optString("pricing_unit")), publicText(capText), publicCapabilities, isFree)
                         }
                     }
                 }.getOrElse { failure ->
