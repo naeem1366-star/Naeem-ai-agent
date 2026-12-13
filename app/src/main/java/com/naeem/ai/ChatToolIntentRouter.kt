@@ -32,7 +32,7 @@ object ChatToolIntentRouter {
             .replace("‌", " ")
         fun has(vararg terms: String) = terms.any { q.contains(it) }
         val wantsCreate = has(
-            "بساز", "بسازم", "بسازید", "بسازیم", "تولید", "ایجاد", "درست کن",
+            "بساز", "بسازم", "بسازید", "بسازیم", "ساخت", "تولید", "ایجاد", "درست کن",
             "میخوام", "می خوام", "می‌خوام", "میخواهم", "می خواهم", "می‌خواهم",
             "create", "generate", "make", "build", "produce"
         )
@@ -43,10 +43,10 @@ object ChatToolIntentRouter {
         if (has("تحقیق عمیق", "تحقیق کن", "جستجو کن", "جست‌وجو کن", "بررسی منابع", "deep research", "research this")) {
             return ChatToolIntentType.RESEARCH
         }
-        if (has("تبدیل گفتار به متن", "گفتار به متن", "صوت به متن", "پیاده سازی صدا", "پیاده‌سازی صدا", "transcribe", "speech to text")) {
+        if (has("تبدیل گفتار به متن", "گفتار به متن", "تبدیل صدا به متن", "صدا رو متن کن", "صدا را متن کن", "صوت به متن", "پیاده سازی صدا", "پیاده‌سازی صدا", "transcribe", "speech to text")) {
             return ChatToolIntentType.SPEECH_TO_TEXT
         }
-        if (has("تغییر صدا", "عوض کردن صدا", "تبدیل صدای", "voice changer", "voice conversion")) {
+        if (has("تغییر صدا", "تغییر صدای", "صدای من رو تغییر", "صدای من را تغییر", "عوض کردن صدا", "تبدیل صدای", "voice changer", "voice conversion")) {
             return ChatToolIntentType.VOICE_CHANGE
         }
         if (has("متن به گفتار", "تبدیل متن به صدا", "متن رو بخون", "متن را بخوان", "با صدا بخون", "با صدا بخوان", "text to speech", "speak this")) {
