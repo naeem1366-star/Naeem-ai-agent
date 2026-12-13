@@ -2343,6 +2343,7 @@ Deno.serve(async (request: Request) => {
           pricing_unit: String(item.pricing_unit || ""),
           capabilities: item.capabilities && typeof item.capabilities === "object" ? item.capabilities : {},
           context_length: Number(item.context_length || item.context_window || 0),
+          active: item.active !== false,
           free: freeFlags(item),
           is_free: freeFlags(item),
         })),
