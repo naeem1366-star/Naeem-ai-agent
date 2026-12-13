@@ -1,0 +1,89 @@
+name: EMA Android signed candidate
+
+on:
+  push:
+    branches:
+      - "feature/ema-inline-tools-v111-20261212"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  signed-candidate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Validate release signing secrets
+        env:
+          KEYSTORE_B64: ${{ secrets.EMA_RELEASE_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.EMA_RELEASE_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.EMA_RELEASE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.EMA_RELEASE_KEY_PASSWORD }}
+        run: |
+          test -n "$KEYSTORE_B64" || { echo "Missing EMA_RELEASE_KEYSTORE_BASE64"; exit 1; }
+          test -n "$STORE_PASSWORD" || { echo "Missing EMA_RELEASE_STORE_PASSWORD"; exit 1; }
+          test -n "$KEY_ALIAS" || { echo "Missing EMA_RELEASE_KEY_ALIAS"; exit 1; }
+          test -n "$KEY_PASSWORD" || { echo "Missing EMA_RELEASE_KEY_PASSWORD"; exit 1; }
+          echo "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/ema-release.jks"
+          test -s "$RUNNER_TEMP/ema-release.jks"
+          echo "EMA_RELEASE_KEYSTORE_PATH=$RUNNER_TEMP/ema-release.jks" >> "$GITHUB_ENV"
+
+      - name: Build signed release APK
+        env:
+          EMA_RELEASE_STORE_PASSWORD: ${{ secrets.EMA_RELEASE_STORE_PASSWORD }}
+          EMA_RELEASE_KEY_ALIAS: ${{ secrets.EMA_RELEASE_KEY_ALIAS }}
+          EMA_RELEASE_KEY_PASSWORD: ${{ secrets.EMA_RELEASE_KEY_PASSWORD }}
+        run: gradle --no-daemon clean assembleRelease
+
+      - name: Verify package, version, size and v111 signing certificate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          SIZE=$(stat -c%s "$APK")
+          test "$SIZE" -ge 20000000 || { echo "APK unexpectedly small ($SIZE bytes); refusing candidate."; exit 1; }
+          SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          BUILD_TOOLS=$(find "$SDK_ROOT/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n1)
+          AAPT="$BUILD_TOOLS/aapt"
+          APKSIGNER="$BUILD_TOOLS/apksigner"
+          test -x "$AAPT" && test -x "$APKSIGNER"
+          BADGING=$("$AAPT" dump badging "$APK")
+          echo "$BADGING" | grep -q "package: name='com.naeem.ai' versionCode='6' versionName='1.5'"
+          NEW_CERT=$("$APKSIGNER" verify --print-certs "$APK" | sed -n 's/.*Signer #1 certificate SHA-256 digest: //p' | head -n1)
+          test -n "$NEW_CERT"
+          mkdir -p "$RUNNER_TEMP/ema-v111"
+          gh release download ema-android-111-signed --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/ema-v111" --pattern '*.apk'
+          OLD_APK=$(find "$RUNNER_TEMP/ema-v111" -maxdepth 1 -name '*.apk' | head -n1)
+          test -n "$OLD_APK"
+          OLD_CERT=$("$APKSIGNER" verify --print-certs "$OLD_APK" | sed -n 's/.*Signer #1 certificate SHA-256 digest: //p' | head -n1)
+          test -n "$OLD_CERT"
+          test "$NEW_CERT" = "$OLD_CERT" || { echo "Signing certificate differs from EMA v111; refusing candidate."; exit 1; }
+          sha256sum "$APK" | tee EMA-Android-candidate.sha256
+          echo "Verified package com.naeem.ai, version 1.5 (6), size $SIZE bytes, v111 certificate $NEW_CERT"
+
+      - name: Upload signed candidate (no public release)
+        uses: actions/upload-artifact@v4
+        with:
+          name: ema-android-signed-candidate
+          path: |
+            app/build/outputs/apk/release/app-release.apk
+            EMA-Android-candidate.sha256
+          if-no-files-found: error
+          retention-days: 7
