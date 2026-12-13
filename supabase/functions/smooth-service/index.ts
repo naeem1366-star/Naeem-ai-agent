@@ -3748,6 +3748,78 @@ Deno.serve(async (request: Request) => {
     const validProviderChoices = new Set(["auto", "experiential_luna", "experiential_deepseek", "groq", "gemini", "zai", "netarz", "gapgpt", "gisoo"]);
     // Super-admin status is verified server-side and bypasses the public free-chat cap.
     const superAdminChatAccess = await isSuperAdmin();
+    let freeChatQuotaReserved = false;
+
+    // EMA's default route first checks the live catalogue for an explicitly free chat model.
+    // Paid catalogue entries are never used here; if no free model is available, the
+    // existing free Experiential/Groq routes remain the safe fallback.
+    if (requestedProvider === "auto" && gisooKey && gisooBaseAllowed) {
+      try {
+        const catalog = await fetchGisooCatalog("chat");
+        const rows: any[] = Array.isArray(catalog?.data) ? catalog.data : [];
+        const freeModels = rows.filter((item: any) => item?.active !== false &&
+          (item?.free === true || item?.is_free === true));
+        const requestedFreeId = String(body?.model || "").trim();
+        const supportsVision = (item: any) => {
+          const caps = item?.capabilities || {};
+          return caps.vision === true || caps.image_input === true || caps.input_image === true || caps.image === true;
+        };
+        const freeModel = freeModels.find((item: any) => String(item?.id || "") === requestedFreeId &&
+          (!containsImage || supportsVision(item))) ||
+          freeModels.find((item: any) => item?.id && (!containsImage || supportsVision(item)));
+        if (freeModel?.id) {
+          if (!containsImage && !superAdminChatAccess) {
+            const quota = await serviceFetch("rpc/ema_consume_free_chat_quota", {
+              method: "POST",
+              body: JSON.stringify({ p_user_id: userId, p_daily_limit: 5 }),
+            });
+            if (quota !== true) {
+              return reply({
+                error: {
+                  code: "FREE_CHAT_DAILY_LIMIT",
+                  message: "سهمیه رایگان امروزت تمام شده است. برای ادامه، مدل‌های پولی را فقط پس از تأیید هزینه انتخاب کن.",
+                  daily_limit: 5,
+                },
+              }, 402);
+            }
+            freeChatQuotaReserved = true;
+          }
+          const upstream = await fetch(gisooBase + "/chat/completions", {
+            method: "POST",
+            headers: { Authorization: "Bearer " + gisooKey, "Content-Type": "application/json", Accept: "application/json" },
+            body: JSON.stringify({
+              model: String(freeModel.id),
+              messages: body.messages,
+              stream: false,
+              max_tokens: Math.min(4096, Math.max(1, Number(body.max_tokens) || 2400)),
+              temperature: typeof body.temperature === "number" ? Math.min(1, Math.max(0, body.temperature)) : 0.65,
+            }),
+            signal: AbortSignal.timeout(45000),
+          });
+          const raw = await upstream.text();
+          if (upstream.ok) {
+            const result = JSON.parse(raw);
+            if (Array.isArray(result?.choices) && result.choices.length) {
+              return reply({
+                ...result,
+                model: String(freeModel.id),
+                provider: "EMA",
+                ema_provider: { name: "EMA", model: String(freeModel.id) },
+                ema_billing: { free: true },
+              }, 200);
+            }
+          }
+          console.warn("EMA default free model was unavailable; falling back to other free routes.", {
+            status: upstream.status,
+            detail: raw.slice(0, 180),
+          });
+        }
+      } catch (freeCatalogError) {
+        console.warn("EMA default free catalogue route unavailable; falling back to other free routes.", 
+          freeCatalogError instanceof Error ? freeCatalogError.message : "unknown");
+      }
+    }
+
     if (requestedProvider === "gisoo") {
       const approvedMaxCredits = Number(body?.approved_max_credits || 0);
       if (body?.allow_paid !== true || !Number.isSafeInteger(approvedMaxCredits) || approvedMaxCredits <= 0) {
@@ -3907,8 +3979,7 @@ Deno.serve(async (request: Request) => {
 
     // Free text chat is limited to five successful-attempt slots per UTC day.
     // Paid model routes are handled above and do not consume this free allowance.
-    let freeChatQuotaReserved = false;
-    if (!containsImage && !superAdminChatAccess) {
+    if (!containsImage && !superAdminChatAccess && !freeChatQuotaReserved) {
       const quota = await serviceFetch("rpc/ema_consume_free_chat_quota", {
         method: "POST",
         body: JSON.stringify({ p_user_id: userId, p_daily_limit: 5 }),
