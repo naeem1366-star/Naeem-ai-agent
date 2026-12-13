@@ -831,6 +831,12 @@ fun NaeemApp(
     var selectedFileName by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var listening by remember { mutableStateOf(false) }
+    var showSttCostConfirm by remember { mutableStateOf(false) }
+    var pendingSttFile by remember { mutableStateOf<java.io.File?>(null) }
+    var pendingSttModel by remember { mutableStateOf("") }
+    var pendingSttModelName by remember { mutableStateOf("") }
+    var pendingSttEstimateCredits by remember { mutableStateOf(0L) }
+    var pendingSttMinutes by remember { mutableStateOf(0) }
     var error by remember { mutableStateOf("") }
     var providerTestStatus by remember { mutableStateOf("") }
     var selectedChatProvider by remember {
