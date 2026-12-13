@@ -35,7 +35,7 @@ class ConversationSyncClient {
     suspend fun loadRecent(accessToken: String, excludeId: String? = null, limit: Int = 5): List<CloudConversation> =
         withContext(Dispatchers.IO) {
             require(accessToken.isNotBlank()) { "برای همگام‌سازی گفت‌وگو وارد حساب EMA شو." }
-            val safeLimit = limit.coerceIn(1, 10)
+            val safeLimit = limit.coerceIn(1, 50)
             val query = StringBuilder("/rest/v1/ema_conversations?select=id,title,messages")
                 .append("&archived_at=is.null")
                 .append("&order=updated_at.desc")
