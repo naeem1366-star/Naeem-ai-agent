@@ -847,6 +847,15 @@ fun NaeemApp(
     var emaChatModelsError by remember { mutableStateOf("") }
     var emaChatModelSearch by remember { mutableStateOf("") }
     var emaChatModelsLoaded by remember { mutableStateOf(false) }
+    var showChatToolChooser by remember { mutableStateOf(false) }
+    var pendingChatToolType by remember { mutableStateOf<ChatToolIntentType?>(null) }
+    var pendingChatToolPrompt by remember { mutableStateOf("") }
+    var pendingChatToolReference by remember { mutableStateOf<String?>(null) }
+    var pendingChatToolModels by remember { mutableStateOf<List<GisooCatalogModel>>(emptyList()) }
+    var pendingChatToolSelectedModel by remember { mutableStateOf<GisooCatalogModel?>(null) }
+    var pendingChatToolLoading by remember { mutableStateOf(false) }
+    var pendingChatToolError by remember { mutableStateOf("") }
+    var pendingChatToolShowDetails by remember { mutableStateOf(false) }
     val emaChatCatalog = remember { GisooCatalogClient(BuildConfig.CHAT_GATEWAY_URL, chatAccessToken) }
     var showExperientialModelsDialog by remember { mutableStateOf(false) }
     var experientialModels by remember { mutableStateOf<List<ChatModelOption>>(emptyList()) }
@@ -983,6 +992,13 @@ fun NaeemApp(
     var showProfessionalVideo by remember { mutableStateOf(false) }
     var showImageStudio by remember { mutableStateOf(false) }
     var selectedProfessionalVideoModel by remember { mutableStateOf("") }
+    var imageStudioInitialPrompt by remember { mutableStateOf("") }
+    var imageStudioInitialReferenceBase64 by remember { mutableStateOf<String?>(null) }
+    var imageStudioInitialReferenceName by remember { mutableStateOf("تصویر پیوست‌شده از چت") }
+    var professionalVideoInitialPrompt by remember { mutableStateOf("") }
+    var professionalVideoInitialReferenceBase64 by remember { mutableStateOf<String?>(null) }
+    var musicStudioInitialPrompt by remember { mutableStateOf("") }
+    var musicStudioInitialModelId by remember { mutableStateOf("") }
     var showTravel by remember { mutableStateOf(false) }
     var showSports by remember { mutableStateOf(false) }
     var showTrail by remember { mutableStateOf(false) }
