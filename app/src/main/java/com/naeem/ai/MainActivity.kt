@@ -142,7 +142,7 @@ fun NaeemApp(store: SecureConfigStore) {
     val historyStore = remember { ConversationHistoryStore(context) }
     var conversationId by remember { mutableStateOf(java.util.UUID.randomUUID().toString()) }
     var historyItems by remember { mutableStateOf(historyStore.list()) }
-    var showHistory by remember { mutableStateOf(false) }
+    val historyDrawerState = rememberDrawerState(DrawerValue.Closed)
     val conversationSyncClient = remember { ConversationSyncClient() }
     // A fresh, empty chat is shown on every launch. Previous conversations live in History.
     val messages = remember { mutableStateListOf<ChatMessage>() }
@@ -434,7 +434,7 @@ fun NaeemApp(store: SecureConfigStore) {
             conversationStore.save(messages)
             historyStore.upsert(item.id, selectedMessages)
             historyItems = historyStore.list()
-            showHistory = false
+            historyDrawerState.close()
             error = ""
         }
     }
@@ -536,6 +536,44 @@ fun NaeemApp(store: SecureConfigStore) {
             onSurfaceVariant = Color(0xFFE0DED8), secondary = Color(0xFFB7A17C)
         )
     ) {
+        ModalNavigationDrawer(
+            drawerState = historyDrawerState,
+            drawerContent = {
+                ModalDrawerSheet(drawerContainerColor = Panel, drawerContentColor = Color.White) {
+                    Text("تاریخچهٔ گفتگوها", color = Gold, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge, modifier = Modifier.fillMaxWidth().padding(18.dp))
+                    HorizontalDivider(color = Color(0xFF41444C))
+                    if (historyItems.isEmpty()) {
+                        Text("هنوز گفتگویی در تاریخچه ذخیره نشده است.", color = Muted, modifier = Modifier.padding(18.dp))
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxWidth().weight(1f).padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(7.dp)
+                        ) {
+                            items(historyItems, key = { it.id }) { item ->
+                                Card(
+                                    modifier = Modifier.fillMaxWidth().clickable { openHistoryConversation(item) },
+                                    colors = CardDefaults.cardColors(containerColor = Color(0xFF292C33)),
+                                    shape = RoundedCornerShape(13.dp)
+                                ) {
+                                    Column(Modifier.fillMaxWidth().padding(12.dp)) {
+                                        Text(item.title, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                        if (item.preview.isNotBlank()) {
+                                            Spacer(Modifier.height(3.dp))
+                                            Text(item.preview, color = Muted, style = MaterialTheme.typography.bodySmall, maxLines = 2)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    TextButton(onClick = { startNewChat(); scope.launch { historyDrawerState.close() } }, modifier = Modifier.fillMaxWidth()) {
+                        Icon(Icons.Default.AddComment, contentDescription = null, tint = Gold)
+                        Spacer(Modifier.width(8.dp))
+                        Text("گفت‌وگوی تازه", color = Gold)
+                    }
+                }
+            }
+        ) {
         Scaffold(
             containerColor = Ink,
             topBar = {
@@ -550,7 +588,7 @@ fun NaeemApp(store: SecureConfigStore) {
                         IconButton(onClick = { showHub = true }) { Icon(Icons.Default.Menu, contentDescription = "همه قابلیت‌ها", tint = Gold) }
                     },
                     actions = {
-                        IconButton(onClick = { showHistory = true; historyItems = historyStore.list() }) {
+                        IconButton(onClick = { historyItems = historyStore.list(); scope.launch { historyDrawerState.open() } }) {
                             Icon(Icons.Default.History, contentDescription = "تاریخچهٔ گفتگوها", tint = Gold)
                         }
                         IconButton(onClick = { startNewChat() }, enabled = !busy) {
@@ -804,40 +842,6 @@ fun NaeemApp(store: SecureConfigStore) {
                 }
             }
         }
-
-        if (showHistory) {
-            AlertDialog(
-                onDismissRequest = { showHistory = false },
-                containerColor = Panel,
-                title = { Text("تاریخچهٔ گفتگوها", color = Gold) },
-                text = {
-                    if (historyItems.isEmpty()) {
-                        Text("هنوز گفتگویی در تاریخچه ذخیره نشده است.", color = Muted)
-                    } else {
-                        LazyColumn(
-                            modifier = Modifier.fillMaxWidth().heightIn(max = 480.dp),
-                            verticalArrangement = Arrangement.spacedBy(7.dp)
-                        ) {
-                            items(historyItems, key = { it.id }) { item ->
-                                Card(
-                                    modifier = Modifier.fillMaxWidth().clickable { openHistoryConversation(item) },
-                                    colors = CardDefaults.cardColors(containerColor = Color(0xFF292C33)),
-                                    shape = RoundedCornerShape(13.dp)
-                                ) {
-                                    Column(Modifier.fillMaxWidth().padding(12.dp)) {
-                                        Text(item.title, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                                        if (item.preview.isNotBlank()) {
-                                            Spacer(Modifier.height(3.dp))
-                                            Text(item.preview, color = Muted, style = MaterialTheme.typography.bodySmall, maxLines = 2)
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                },
-                confirmButton = { TextButton(onClick = { showHistory = false }) { Text("بستن", color = Gold) } }
-            )
         }
 
         if (showHub) {
