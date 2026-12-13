@@ -1862,6 +1862,67 @@ fun NaeemApp(
         // The post-login particle screen owns the one-time welcome soundtrack.
     }
 
+    fun openChatToolChooser(type: ChatToolIntentType, requestPrompt: String, referenceBase64: String?) {
+        pendingChatToolType = type
+        pendingChatToolPrompt = requestPrompt
+        pendingChatToolReference = referenceBase64
+        pendingChatToolModels = emptyList()
+        pendingChatToolSelectedModel = null
+        pendingChatToolError = ""
+        pendingChatToolShowDetails = false
+        showChatToolChooser = true
+
+        if (type == ChatToolIntentType.RESEARCH || type == ChatToolIntentType.SPEECH_TO_TEXT) return
+
+        scope.launch {
+            pendingChatToolLoading = true
+            busy = true
+            try {
+                val token = chatAccessTokenProvider()
+                if (token.isBlank()) {
+                    showAuthDialog = true
+                    throw IllegalStateException("برای دریافت مدل‌های زنده ابتدا وارد حساب EMA شو.")
+                }
+                val catalog = GisooCatalogClient(BuildConfig.CHAT_GATEWAY_URL, token)
+                var available = catalog.models(type.catalogType).filter { it.price.isNotBlank() }
+                if (!referenceBase64.isNullOrBlank() && (type == ChatToolIntentType.IMAGE || type == ChatToolIntentType.VIDEO)) {
+                    available = available.filter { item ->
+                        val caps = item.capabilitiesJson
+                        val supportsReference = Regex(
+                            "\\\"(?:image_input|input_image|reference_images|supports_reference_images|start_image|reference_image)\\\"\\s*:\\s*(true|\\[)",
+                            RegexOption.IGNORE_CASE
+                        ).containsMatchIn(caps) ||
+                            item.id.contains("nano-banana", true) ||
+                            item.id in setOf("gemini-3.1-flash-image", "gemini-3-pro-image", "gemini-3.1-flash-lite-image")
+                        supportsReference
+                    }
+                }
+                pendingChatToolModels = available
+                val preferredId = when (type) {
+                    ChatToolIntentType.IMAGE -> imageModel.removePrefix("gisoo:")
+                    ChatToolIntentType.VIDEO -> selectedProfessionalVideoModel.removePrefix("gisoo:")
+                    ChatToolIntentType.MUSIC -> musicStudioInitialModelId.removePrefix("gisoo:")
+                    ChatToolIntentType.VOICE_CHANGE -> selectedVoiceChangerModel.removePrefix("gisoo:")
+                    ChatToolIntentType.APP -> model.removePrefix("gisoo:")
+                    else -> ""
+                }
+                pendingChatToolSelectedModel = available.firstOrNull { it.id == preferredId } ?: available.firstOrNull()
+                if (available.isEmpty()) {
+                    pendingChatToolError = if (!referenceBase64.isNullOrBlank()) {
+                        "مدل فعالی که هم این کار را انجام دهد و هم تصویر مرجع را بپذیرد، در فهرست زنده پیدا نشد."
+                    } else {
+                        "مدل فعال و دارای تعرفهٔ مشخص برای این ابزار در فهرست زنده پیدا نشد."
+                    }
+                }
+            } catch (e: Exception) {
+                pendingChatToolError = e.message ?: "دریافت مدل‌های سازگار ناموفق بود."
+            } finally {
+                pendingChatToolLoading = false
+                busy = false
+            }
+        }
+    }
+
     fun sendMessage(speakAnswer: Boolean = false, questionOverride: String? = null, imageConfirmed: Boolean = false, paidFeatureConfirmed: Boolean = false, chatModelConfirmed: Boolean = false, approvedPaidCredits: Long = 0L) {
         val question = (questionOverride ?: prompt).trim()
         val imageToSend = selectedImageBase64
