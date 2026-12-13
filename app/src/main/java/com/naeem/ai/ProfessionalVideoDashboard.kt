@@ -266,7 +266,7 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
     val muted = SupraGlass.Muted
     val silver = SupraGlass.Silver
 
-    Column(Modifier.fillMaxSize().background(bg).verticalScroll(rememberScrollState()).imePadding().navigationBarsPadding().padding(18.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+    Column(Modifier.fillMaxSize().background(bg).imePadding().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = {
                 if (selected != null && !running) { selected = null; imageUri = null; imageData = null; error = "" }
@@ -279,6 +279,7 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
             Icon(Icons.Default.AutoAwesome, null, tint = SupraGlass.Ice)
         }
 
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(13.dp)) {
         if (accessToken.isBlank()) Text(if (freeOnly) "برای استفاده از ویدیوساز رایگان ابتدا وارد حساب ایما شو." else "برای استفاده از تولید ویدیوی حرفه‌ای ابتدا وارد حساب ایما شو.", color = Color(0xFFFFB2A8), style = MaterialTheme.typography.bodySmall)
 
         if (selected == null) {
@@ -419,13 +420,10 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
             Text("در حال تولید: $progress٪", color = Color.White)
         }
         if (status.isNotBlank()) Text(status, color = muted, style = MaterialTheme.typography.bodySmall)
-        TextButton(onClick = {
-            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://app.pixverse.ai/"))) }
-                .onFailure { error = "بازکردن معرفی PixVerse ممکن نشد." }
-        }) { Text("معرفی PixVerse (سرویس خارجی؛ ساخت داخل EMA نیست)") }
         if (error.isNotBlank()) Text(error, color = Color(0xFFFFB2A8), style = MaterialTheme.typography.bodySmall)
         if (resultBytes != null) Button(onClick = { savePicker.launch("Supra-Video-${System.currentTimeMillis()}.mp4") }, modifier = Modifier.fillMaxWidth()) {
             Icon(Icons.Default.CloudDownload, null); Spacer(Modifier.width(7.dp)); Text("ذخیره ویدیوی نهایی")
+        }
         }
     }
 
