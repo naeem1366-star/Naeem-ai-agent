@@ -27,6 +27,11 @@ class NetArzMediaGatewayClient(
         .writeTimeout(120, TimeUnit.SECONDS)
         .build()
 
+    private fun publicText(value: String): String = value
+        .replace(Regex("(?i)\\b(?:gisoo|گیسو)\\b"), "")
+        .replace(Regex("\\s{2,}"), " ")
+        .trim(' ', '·', '-', '—')
+
     private fun request(path: String): Request.Builder {
         require(root.startsWith("https://", true)) { "درگاه امن EMA تنظیم نشده است." }
         require(accessToken.isNotBlank()) { "برای استفاده از ابزار پولی ابتدا وارد حساب ایما شو." }
@@ -43,7 +48,7 @@ class NetArzMediaGatewayClient(
             error?.optString("message")?.takeIf { it.isNotBlank() }
                 ?: json.optString("message").ifBlank { body.take(400) }
         }.getOrDefault(body.take(400))
-        return "درخواست رسانه‌ای ناموفق بود (HTTP $code): $detail"
+        return "درخواست رسانه‌ای ناموفق بود (HTTP $code): ${publicText(detail)}"
     }
 
     private fun parseJob(json: JSONObject) = NetArzVideoJob(
@@ -52,8 +57,8 @@ class NetArzMediaGatewayClient(
         progress = json.optInt("progress", 0).coerceIn(0, 100),
         model = json.optString("model"),
         estimatedUsd = json.optString("usd", ""),
-        error = json.optJSONObject("error")?.optString("message")
-            ?: json.optString("error").takeIf { it.isNotBlank() && it != "null" }
+        error = publicText(json.optJSONObject("error")?.optString("message")
+            ?: json.optString("error").takeIf { it.isNotBlank() && it != "null" }.orEmpty())
     )
 
     suspend fun videoModelCatalog(): List<NetArzVideoModel> = withContext(Dispatchers.IO) {
@@ -92,8 +97,8 @@ class NetArzMediaGatewayClient(
                 val supportsReferenceAudio = capabilityFlag("reference_audio", "referenceAudio", "supports_reference_audio", fallback = seedanceReferenceFallback)
                 NetArzVideoModel(
                     id = "gisoo:" + id,
-                    name = item.optString("name").ifBlank { id.substringAfterLast('/') },
-                    description = item.optString("description"),
+                    name = publicText(item.optString("name")).ifBlank { id.substringAfterLast('/') },
+                    description = publicText(item.optString("description")),
                     seconds = strings("seconds").mapNotNull { it.toIntOrNull() },
                     sizes = strings("sizes"),
                     imageInput = capabilityFlag("image_input", "imageInput", "input_image", fallback = id.contains("veo", true)),
