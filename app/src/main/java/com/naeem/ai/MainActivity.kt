@@ -857,6 +857,7 @@ fun NaeemApp(
     var emaChatModelsLoaded by remember { mutableStateOf(false) }
     var showChatToolChooser by remember { mutableStateOf(false) }
     var pendingChatToolType by remember { mutableStateOf<ChatToolIntentType?>(null) }
+    var pendingChatToolTypes by remember { mutableStateOf<List<ChatToolIntentType>>(emptyList()) }
     var pendingChatToolPrompt by remember { mutableStateOf("") }
     var pendingChatToolReference by remember { mutableStateOf<String?>(null) }
     var pendingChatToolModels by remember { mutableStateOf<List<GisooCatalogModel>>(emptyList()) }
@@ -1958,7 +1959,21 @@ fun NaeemApp(
         // The post-login particle screen owns the one-time welcome soundtrack.
     }
 
+    fun openChatToolChoices(types: List<ChatToolIntentType>, requestPrompt: String, referenceBase64: String?) {
+        pendingChatToolTypes = types.distinct()
+        pendingChatToolType = null
+        pendingChatToolPrompt = requestPrompt
+        pendingChatToolReference = referenceBase64
+        pendingChatToolModels = emptyList()
+        pendingChatToolSelectedModel = null
+        pendingChatToolError = ""
+        pendingChatToolShowDetails = false
+        pendingChatToolLoading = false
+        showChatToolChooser = true
+    }
+
     fun openChatToolChooser(type: ChatToolIntentType, requestPrompt: String, referenceBase64: String?) {
+        pendingChatToolTypes = emptyList()
         pendingChatToolType = type
         pendingChatToolPrompt = requestPrompt
         pendingChatToolReference = referenceBase64
@@ -2042,15 +2057,19 @@ fun NaeemApp(
         val shouldEditImage = !imageToSend.isNullOrBlank() && fileTextToSend == null && (isImageEditRequest(finalQuestion) || imageMode)
         val shouldGenerateImage = !shouldEditImage && (imageMode || (fileTextToSend == null && isImageGenerationRequest(finalQuestion)))
         if (!toolIntentConfirmed) {
-            val toolIntent = ChatToolIntentRouter.detect(
+            val toolIntents = ChatToolIntentRouter.detectAll(
                 finalQuestion,
                 imageMode = imageMode,
                 imageGeneration = shouldGenerateImage,
                 imageEdit = shouldEditImage,
                 searchMode = searchMode
-            )
-            if (toolIntent != null && toolIntent != ChatToolIntentType.IMAGE) {
-                openChatToolChooser(toolIntent, finalQuestion, imageToSend)
+            ).filter { it != ChatToolIntentType.IMAGE }
+            if (toolIntents.isNotEmpty()) {
+                if (toolIntents.size > 1) {
+                    openChatToolChoices(toolIntents, finalQuestion, imageToSend)
+                } else {
+                    openChatToolChooser(toolIntents.first(), finalQuestion, imageToSend)
+                }
                 return
             }
         }
@@ -2938,12 +2957,16 @@ fun NaeemApp(
                         }
                         if (showChatToolChooser) {
                             val tool = pendingChatToolType
-                            Dialog(
-                                onDismissRequest = { showChatToolChooser = false },
-                                properties = DialogProperties(usePlatformDefaultWidth = false)
+                            Box(
+                                modifier = Modifier.fillMaxSize()
+                                    .background(Color.Black.copy(alpha = 0.54f))
+                                    .clickable { showChatToolChooser = false },
+                                contentAlignment = Alignment.BottomCenter
                             ) {
                                 Surface(
-                                    modifier = Modifier.fillMaxWidth(0.94f).widthIn(max = 430.dp).padding(12.dp),
+                                    modifier = Modifier.fillMaxWidth(0.94f).widthIn(max = 430.dp)
+                                        .padding(12.dp).clickable { },
+
                                     shape = RoundedCornerShape(22.dp),
                                     color = Panel,
                                     border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x335E8F99))
@@ -2961,6 +2984,27 @@ fun NaeemApp(
                                                 Icon(Icons.Default.Close, contentDescription = "بستن", tint = Muted)
                                             }
                                         }
+                                        if (tool == null && pendingChatToolTypes.isNotEmpty()) {
+                                            Text("درخواستت چند بخش دارد؛ یکی از ابزارها را انتخاب کن تا محیط اختصاصی آن باز شود.", color = Color.White, style = MaterialTheme.typography.bodySmall)
+                                            pendingChatToolTypes.forEach { choice ->
+                                                Surface(
+                                                    onClick = { openChatToolChooser(choice, pendingChatToolPrompt, pendingChatToolReference) },
+                                                    color = Color(0xFF242B35),
+                                                    shape = RoundedCornerShape(13.dp),
+                                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x665E8F99))
+                                                ) {
+                                                    Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                        Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = Gold)
+                                                        Spacer(Modifier.width(10.dp))
+                                                        Column(Modifier.weight(1f)) {
+                                                            Text(choice.titleFa, color = Color.White, fontWeight = FontWeight.SemiBold)
+                                                            Text(choice.hintFa, color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 2)
+                                                        }
+                                                        Icon(Icons.Default.ChevronRight, contentDescription = null, tint = SupraGlass.Ice)
+                                                    }
+                                                }
+                                            }
+                                        } else {
                                         Text(tool?.hintFa.orEmpty(), color = Color.White, style = MaterialTheme.typography.bodySmall)
                                         if (tool == ChatToolIntentType.VIDEO) {
                                             Text(
@@ -3074,6 +3118,7 @@ fun NaeemApp(
                                             }
                                             Text("تعرفه: " + details.price, color = Gold, style = MaterialTheme.typography.labelSmall)
                                         }
+                                        }
                                         Row(
                                             Modifier.fillMaxWidth(),
                                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -3158,17 +3203,15 @@ fun NaeemApp(
                                                                 playAnswer(requestText)
                                                             }
                                                             ChatToolIntentType.APP -> {
-                                                                val item = selectedModel ?: return@Button
-                                                                model = item.id
-                                                                selectedChatProvider = "gisoo"
-                                                                context.getSharedPreferences("ema_provider_preferences", Context.MODE_PRIVATE)
-                                                                    .edit().putString("chat_provider", "gisoo").apply()
+                                                                // Open the app-building model workspace instead of routing the request back into chat.
+                                                                gisooInitialCategory = "app"
+                                                                showGisooStudio = true
                                                                 prompt = requestText
-                                                                sendMessage(toolIntentConfirmed = true)
                                                             }
                                                             null -> Unit
                                                         }
                                                         pendingChatToolType = null
+                                                        pendingChatToolTypes = emptyList()
                                                         pendingChatToolModels = emptyList()
                                                         pendingChatToolSelectedModel = null
                                                         pendingChatToolReference = null
