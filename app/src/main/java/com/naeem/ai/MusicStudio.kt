@@ -555,7 +555,7 @@ private fun MusicCreationPanel(modifier:Modifier=Modifier,gatewayUrl:String,acce
                 OutlinedTextField(value=seedText,onValueChange={seedText=it.filter{ch->ch.isDigit()||ch=='-'}.take(18)},modifier=Modifier.fillMaxWidth(),label={Text("Seed (اختیاری برای خروجی نزدیک‌تر)")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number))
             }else Text("پارامترهای تنوع و Seed فقط برای مدل‌های OpenRouter اعمال می‌شوند.",color=Color(0xFFA8ADB8),style=MaterialTheme.typography.bodySmall)
         }
-        Text(if (estimatedMusicCredits > 0) "برآورد هزینه این اجرا: حدود " + String.format(java.util.Locale.US, "%.0f", kotlin.math.ceil(estimatedMusicCredits)) + " کردیت" else "تعرفه این مدل در دسترس نیست؛ تا مشخص‌شدن هزینه امکان تولید وجود ندارد.",color=if(estimatedMusicCredits>0) Color(0xFFFFD28A) else Color(0xFFFFB4A9),style=MaterialTheme.typography.bodySmall)
+        Text(if (estimatedMusicCredits > 0) "سقف هزینهٔ قابل تأیید: حدود " + String.format(java.util.Locale.US, "%.0f", kotlin.math.ceil(estimatedMusicCredits * 1.15)) + " کردیت" else "تعرفه این مدل در دسترس نیست؛ تا مشخص‌شدن هزینه امکان تولید وجود ندارد.",color=if(estimatedMusicCredits>0) Color(0xFFFFD28A) else Color(0xFFFFB4A9),style=MaterialTheme.typography.bodySmall)
         Button(
             onClick={
                 val duration=secondsText.toDoubleOrNull()
@@ -618,13 +618,13 @@ private fun MusicCreationPanel(modifier:Modifier=Modifier,gatewayUrl:String,acce
         AlertDialog(
             onDismissRequest={showCostConfirm=false},
             title={Text("تأیید هزینه ساخت موسیقی")},
-            text={Text("مدل: " + model.substringAfter("gisoo:") + "\nبرآورد هزینه: حدود " + String.format(java.util.Locale.US,"%.0f",kotlin.math.ceil(estimatedMusicCredits)) + " کردیت\nهزینه نهایی بر اساس مصرف واقعی محاسبه و از کیف پول ایما کسر می‌شود.")},
+            text={Text("مدل: " + model.substringAfter("gisoo:") + "\nحداکثر هزینه‌ای که تأیید می‌کنی: حدود " + String.format(java.util.Locale.US,"%.0f",kotlin.math.ceil(estimatedMusicCredits * 1.15)) + " کردیت\nهزینه واقعی نباید از این سقف بیشتر شود؛ در غیر این صورت درخواست متوقف می‌شود.")},
             confirmButton={TextButton(onClick={
                 showCostConfirm=false
                 generating=true;status="در حال ارسال درخواست ساخت موسیقی…";generated=null;stopPreview()
                 scope.launch{
                     try{
-                        val result=api.generateMusic(model=model,prompt=pendingPrompt,seconds=pendingDuration,temperature=if(!isElevenModel)temperature.toDouble() else null,seed=if(!isElevenModel)seedText.toLongOrNull() else null)
+                        val result=api.generateMusic(model=model,prompt=pendingPrompt,seconds=pendingDuration,temperature=if(!isElevenModel)temperature.toDouble() else null,seed=if(!isElevenModel)seedText.toLongOrNull() else null,approvedMaxCredits=kotlin.math.ceil(estimatedMusicCredits * 1.15).toLong().coerceAtLeast(1L))
                         generated=result
                         val file=java.io.File(context.cacheDir,"ima_music_"+System.currentTimeMillis()+"."+result.format)
                         withContext(Dispatchers.IO){file.writeBytes(result.bytes)}
