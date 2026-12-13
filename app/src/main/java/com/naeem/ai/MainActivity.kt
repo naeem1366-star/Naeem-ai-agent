@@ -999,9 +999,6 @@ fun NaeemApp(
     var showProfessionalVideo by remember { mutableStateOf(false) }
     var showImageStudio by remember { mutableStateOf(false) }
     var selectedProfessionalVideoModel by remember { mutableStateOf("") }
-    var imageStudioInitialPrompt by remember { mutableStateOf("") }
-    var imageStudioInitialReferenceBase64 by remember { mutableStateOf<String?>(null) }
-    var imageStudioInitialReferenceName by remember { mutableStateOf("تصویر پیوست‌شده از چت") }
     var professionalVideoInitialPrompt by remember { mutableStateOf("") }
     var professionalVideoInitialReferenceBase64 by remember { mutableStateOf<String?>(null) }
     var musicStudioInitialPrompt by remember { mutableStateOf("") }
@@ -2788,6 +2785,9 @@ fun NaeemApp(
                                                 ) {
                                                     Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                                         Text(option.name, color = Color.White, fontWeight = FontWeight.SemiBold)
+                                                        if (option.description.isNotBlank()) {
+                                                            Text(option.description, color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 2)
+                                                        }
                                                         Text("برآورد اولیه: حدود " + java.text.NumberFormat.getNumberInstance(java.util.Locale.US).format(kotlin.math.ceil(estimate).toLong().coerceAtLeast(1L)) + " کردیت", color = Muted, style = MaterialTheme.typography.labelSmall)
                                                     }
                                                 }
