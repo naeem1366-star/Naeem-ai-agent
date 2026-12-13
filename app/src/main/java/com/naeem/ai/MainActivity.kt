@@ -287,6 +287,8 @@ fun NaeemApp(store: SecureConfigStore) {
     }
 
     LaunchedEffect(Unit) {
+        // Persist the fresh launch conversation ID without restoring the previous chat.
+        conversationStore.setConversationId(conversationId)
         val restored = authClient.restoreSession()
         authSession = restored
         if (restored != null) {
@@ -613,9 +615,19 @@ fun NaeemApp(store: SecureConfigStore) {
 
     fun executeMediaTask(modelChoice: EmaMediaModel) {
         val taskType = mediaTaskType
-        val taskPrompt = mediaTaskPrompt.trim()
+        val taskPrompt = mediaTaskPrompt.trim().ifBlank {
+            when (taskType) {
+                "audio_stt" -> "تبدیل فایل صوتی $selectedAudioName به متن"
+                "audio_sts" -> "تغییر صدای فایل $selectedAudioName"
+                else -> ""
+            }
+        }
         val reference = selectedImageBase64
         val seconds = if (taskType == "audio_stt" || taskType == "audio_sts") selectedAudioSeconds.coerceIn(1, 3600) else mediaTaskSeconds.toIntOrNull()?.coerceIn(1, 60) ?: 5
+        if (taskType in setOf("audio_stt", "audio_sts") && selectedAudioBytes == null) {
+            error = "ابتدا فایل صوتی را انتخاب کن."
+            return
+        }
         if (taskPrompt.isBlank()) {
             error = "توضیح ساخت رسانه را بنویس."
             return
