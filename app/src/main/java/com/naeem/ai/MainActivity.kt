@@ -21,6 +21,7 @@ import androidx.fragment.app.FragmentActivity
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.activity.compose.setContent
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -80,6 +81,7 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.Font
@@ -999,6 +1001,7 @@ fun NaeemApp(
     var showVideoCreator by remember { mutableStateOf(false) }
     var showBeginnerVideo by remember { mutableStateOf(false) }
     var showProfessionalVideo by remember { mutableStateOf(false) }
+    var chatToolbarHeightPx by remember { mutableIntStateOf(0) }
     var showImageStudio by remember { mutableStateOf(false) }
     var selectedProfessionalVideoModel by remember { mutableStateOf("") }
     var professionalVideoInitialPrompt by remember { mutableStateOf("") }
@@ -2543,6 +2546,7 @@ fun NaeemApp(
             }
         ) {
         CompositionLocalProvider(LocalLayoutDirection provides if (isEnglish) LayoutDirection.Ltr else LayoutDirection.Rtl) {
+        Box(Modifier.fillMaxSize()) {
         Scaffold(
             containerColor = Color.Transparent,
             topBar = {
@@ -2597,6 +2601,7 @@ fun NaeemApp(
                     shape = RoundedCornerShape(25.dp),
                     border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = 0.18f)),
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 5.dp)
+                        .onGloballyPositioned { chatToolbarHeightPx = it.size.height }
                 ) {
                     Column(
                         Modifier.fillMaxWidth().navigationBarsPadding().imePadding()
@@ -3828,6 +3833,50 @@ fun NaeemApp(
             }
         }
         }
+        if (showProfessionalVideo) {
+            BackHandler(enabled = true) {
+                showProfessionalVideo = false
+                professionalVideoInitialPrompt = ""
+                professionalVideoInitialReferenceBase64 = null
+            }
+            val overlayDensity = LocalDensity.current
+            val toolbarInset = with(overlayDensity) {
+                (chatToolbarHeightPx.takeIf { it > 0 } ?: 88.dp.roundToPx()).toDp()
+            }
+            Box(Modifier.fillMaxSize()) {
+                // Dim only the chat canvas. Keep the app header and chat composer fixed and visible.
+                Box(
+                    Modifier.fillMaxSize()
+                        .padding(top = 64.dp, bottom = toolbarInset)
+                        .background(Color(0x66000812))
+                )
+                Surface(
+                    modifier = Modifier.fillMaxWidth()
+                        .fillMaxHeight(0.96f)
+                        .padding(top = 64.dp, bottom = toolbarInset)
+                        .align(Alignment.BottomCenter),
+                    shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp),
+                    color = SupraGlass.Night
+                ) {
+                    ModuleScreenBackdrop("music") {
+                        ProfessionalVideoDashboard(
+                            onClose = {
+                                showProfessionalVideo = false
+                                professionalVideoInitialPrompt = ""
+                                professionalVideoInitialReferenceBase64 = null
+                            },
+                            gatewayUrl = BuildConfig.CHAT_GATEWAY_URL,
+                            accessToken = chatAccessToken,
+                            freeOnly = false,
+                            initialModelId = selectedProfessionalVideoModel,
+                            initialPrompt = professionalVideoInitialPrompt,
+                            initialReferenceImageBase64 = professionalVideoInitialReferenceBase64
+                        )
+                    }
+                }
+            }
+        }
+        }
         }
         }
         if (showProfileDetails) {
@@ -4439,36 +4488,6 @@ fun NaeemApp(
                                 albumImages = dataStore.images()
                             }
                         )
-                    }
-                }
-            }
-        }
-        if (showProfessionalVideo) {
-            Dialog(onDismissRequest = { showProfessionalVideo = false }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-                Box(
-                    modifier = Modifier.fillMaxSize().safeDrawingPadding(),
-                    contentAlignment = Alignment.BottomCenter
-                ) {
-                    Surface(
-                        modifier = Modifier.fillMaxWidth().fillMaxHeight(0.88f),
-                        shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp),
-                        color = SupraGlass.Night
-                    ) {
-                        ModuleScreenBackdrop("music") {
-                            ProfessionalVideoDashboard(
-                                onClose = {
-                                    showProfessionalVideo = false
-                                    professionalVideoInitialPrompt = ""
-                                    professionalVideoInitialReferenceBase64 = null
-                                },
-                                gatewayUrl = BuildConfig.CHAT_GATEWAY_URL,
-                                accessToken = chatAccessToken,
-                                freeOnly = false,
-                                initialModelId = selectedProfessionalVideoModel,
-                                initialPrompt = professionalVideoInitialPrompt,
-                                initialReferenceImageBase64 = professionalVideoInitialReferenceBase64
-                            )
-                        }
                     }
                 }
             }
