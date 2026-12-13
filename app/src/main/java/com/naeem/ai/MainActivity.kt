@@ -1976,7 +1976,7 @@ fun NaeemApp(
             try {
                 val token = chatAccessTokenProvider()
                 if (token.isBlank()) {
-                    showAuthDialog = true
+                    onRequestLogin()
                     throw IllegalStateException("برای دریافت مدل‌های زنده ابتدا وارد حساب EMA شو.")
                 }
                 val catalog = GisooCatalogClient(BuildConfig.CHAT_GATEWAY_URL, token)
