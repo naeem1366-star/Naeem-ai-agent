@@ -169,6 +169,13 @@ fun NaeemApp(store: SecureConfigStore) {
     val client = remember { ChatClient() }
     val authClient = remember { SupabaseAuthClient(context) }
     val imageClient = remember { ImageGenerationClient() }
+    val chatModelCatalogClient = remember { ChatModelCatalogClient() }
+    var paidChatModels by remember { mutableStateOf<List<PaidChatModel>>(emptyList()) }
+    var selectedPaidChatModel by remember { mutableStateOf<PaidChatModel?>(null) }
+    var showChatModelPicker by remember { mutableStateOf(false) }
+    var chatModelCatalogBusy by remember { mutableStateOf(false) }
+    var chatModelCatalogError by remember { mutableStateOf("") }
+    var pendingPaidChatModel by remember { mutableStateOf<PaidChatModel?>(null) }
     LaunchedEffect(Unit) {
         // Migrate the single-thread local history from older installations without losing it.
         val legacyId = conversationStore.conversationId()
@@ -439,13 +446,42 @@ fun NaeemApp(store: SecureConfigStore) {
         }
     }
 
-    fun sendMessage(speakAnswer: Boolean = false) {
+    fun openChatModelPicker() {
+        scope.launch {
+            chatModelCatalogBusy = true
+            chatModelCatalogError = ""
+            try {
+                val session = authSession ?: authClient.restoreSession()
+                if (session == null) {
+                    showAuthDialog = true
+                    throw IllegalStateException("برای دریافت مدل‌های چت ابتدا وارد حساب EMA شو.")
+                }
+                authSession = session
+                paidChatModels = chatModelCatalogClient.loadPaidModels(session.accessToken)
+                showChatModelPicker = true
+                if (paidChatModels.isEmpty()) chatModelCatalogError = "در کاتالوگ زنده، مدلی با تعرفهٔ کامل و قابل‌برآورد پیدا نشد؛ هیچ مدلی برای جلوگیری از هزینهٔ نامشخص نمایش داده نمی‌شود."
+            } catch (e: Exception) {
+                chatModelCatalogError = e.message ?: "دریافت فهرست مدل‌ها ناموفق بود."
+                showChatModelPicker = true
+            } finally {
+                chatModelCatalogBusy = false
+            }
+        }
+    }
+
+    fun sendMessage(speakAnswer: Boolean = false, paidConfirmedModel: PaidChatModel? = null) {
         val question = prompt.trim()
         val imageToSend = selectedImageBase64
         val imagePreview = selectedImage
         if ((question.isBlank() && imageToSend.isNullOrBlank()) || busy) return
         val finalQuestion = question.ifBlank { "این تصویر را با جزئیات بررسی و تحلیل کن." }
         val shouldGenerateImage = imageMode || isImageGenerationRequest(finalQuestion)
+        val requestedPaidModel = paidConfirmedModel ?: selectedPaidChatModel
+        if (!shouldGenerateImage && requestedPaidModel != null && paidConfirmedModel == null) {
+            pendingPaidChatModel = requestedPaidModel
+            return
+        }
+        val modelForThisRequest = paidConfirmedModel
         prompt = ""
         selectedImageBase64 = null
         selectedImage = null
@@ -502,7 +538,11 @@ fun NaeemApp(store: SecureConfigStore) {
                         }
                         authSession = session
                         conversationSyncClient.save(session.accessToken, session.userId, conversationId, messages.toList())
-                        client.sendFreeEma(session.accessToken, memoryAwarePrompt, imageToSend)
+                        if (modelForThisRequest != null) {
+                            client.sendPaidEma(session.accessToken, memoryAwarePrompt, modelForThisRequest.id, imageToSend)
+                        } else {
+                            client.sendFreeEma(session.accessToken, memoryAwarePrompt, imageToSend)
+                        }
                     }
                     messages.add(ChatMessage(answer, false))
                     val syncSession = authSession ?: authClient.restoreSession()
@@ -625,6 +665,20 @@ fun NaeemApp(store: SecureConfigStore) {
                                 Image(bitmap = selectedImage!!, contentDescription = "تصویر انتخاب‌شده", modifier = Modifier.size(58.dp).background(Panel, RoundedCornerShape(12.dp)), contentScale = ContentScale.Crop)
                                 Text("تصویر برای تحلیل آماده است", color = Muted, style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
                                 TextButton(onClick = { selectedImage = null; selectedImageBase64 = null }) { Text("حذف", color = Gold) }
+                            }
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            TextButton(onClick = { openChatModelPicker() }, enabled = !busy && !chatModelCatalogBusy) {
+                                Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = Gold)
+                                Spacer(Modifier.width(5.dp))
+                                Text(selectedPaidChatModel?.name ?: if (chatModelCatalogBusy) "دریافت مدل‌ها…" else "مدل چت: رایگان", color = Gold, maxLines = 1)
+                            }
+                            if (selectedPaidChatModel != null) {
+                                TextButton(onClick = { selectedPaidChatModel = null }) { Text("بازگشت به چت رایگان", color = Muted) }
                             }
                         }
                         Row(
@@ -842,6 +896,79 @@ fun NaeemApp(store: SecureConfigStore) {
                 }
             }
         }
+        }
+
+        if (showChatModelPicker) {
+            AlertDialog(
+                onDismissRequest = { showChatModelPicker = false },
+                containerColor = Panel,
+                title = { Text("انتخاب مدل گفتگو", color = Gold) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("چت رایگان، حالت پیش‌فرض است. فقط مدل‌هایی نمایش داده می‌شوند که از کاتالوگ زنده، تعرفهٔ ورودی و خروجی قابل‌محاسبه داشته باشند.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                        if (chatModelCatalogBusy) {
+                            LinearProgressIndicator(Modifier.fillMaxWidth(), color = Gold)
+                        }
+                        if (chatModelCatalogError.isNotBlank()) {
+                            Text(chatModelCatalogError, color = Color(0xFFFFC4C4), style = MaterialTheme.typography.bodySmall)
+                        }
+                        val compatibleModels = paidChatModels.filter { selectedImageBase64.isNullOrBlank() || it.supportsVision }
+                        if (compatibleModels.isNotEmpty()) {
+                            LazyColumn(
+                                modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp),
+                                verticalArrangement = Arrangement.spacedBy(7.dp)
+                            ) {
+                                items(compatibleModels, key = { it.id }) { item ->
+                                    Card(
+                                        modifier = Modifier.fillMaxWidth().clickable {
+                                            selectedPaidChatModel = item
+                                            showChatModelPicker = false
+                                            chatModelCatalogError = ""
+                                        },
+                                        colors = CardDefaults.cardColors(containerColor = Color(0xFF292C33)),
+                                        shape = RoundedCornerShape(13.dp)
+                                    ) {
+                                        Column(Modifier.fillMaxWidth().padding(12.dp)) {
+                                            Text(item.name, color = Color.White, fontWeight = FontWeight.SemiBold)
+                                            if (item.description.isNotBlank()) {
+                                                Spacer(Modifier.height(3.dp))
+                                                Text(item.description, color = Muted, style = MaterialTheme.typography.bodySmall, maxLines = 3)
+                                            }
+                                            Text("هزینه بر اساس مصرف واقعی محاسبه می‌شود؛ پیش از هر ارسال تأیید جداگانه می‌گیری.", color = Color(0xFF9BE5C4), style = MaterialTheme.typography.labelSmall)
+                                        }
+                                    }
+                                }
+                            }
+                        } else if (!chatModelCatalogBusy && chatModelCatalogError.isBlank()) {
+                            Text(if (selectedImageBase64.isNullOrBlank()) "مدل پولی سازگار و قابل‌قیمت‌گذاری در دسترس نیست." else "برای تصویر مرجع، مدل بینایی با تعرفهٔ کامل در دسترس نیست.", color = Muted)
+                        }
+                    }
+                },
+                confirmButton = { TextButton(onClick = { showChatModelPicker = false }) { Text("بستن", color = Gold) } }
+            )
+        }
+
+        pendingPaidChatModel?.let { paidModel ->
+            val estimate = paidModel.estimateCredits(prompt, !selectedImageBase64.isNullOrBlank())
+            AlertDialog(
+                onDismissRequest = { pendingPaidChatModel = null },
+                containerColor = Panel,
+                title = { Text("تأیید هزینهٔ مدل", color = Gold) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("مدل انتخاب‌شده: ${paidModel.name}", color = Color.White, fontWeight = FontWeight.SemiBold)
+                        Text("برآورد اولیه: حدود ${java.text.NumberFormat.getIntegerInstance(java.util.Locale("fa", "IR")).format(estimate)} اعتبار EMA", color = Gold)
+                        Text("این برآورد با طول پیام و سقف ۱۸۰۰ توکن خروجی محاسبه شده است. مبلغ نهایی طبق مصرف واقعی اعلام‌شده از سرویس محاسبه می‌شود. بدون زدن دکمهٔ تأیید، هیچ درخواست پولی ارسال نمی‌شود.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        pendingPaidChatModel = null
+                        sendMessage(paidConfirmedModel = paidModel)
+                    }) { Text("تأیید و اجرا", color = Gold) }
+                },
+                dismissButton = { TextButton(onClick = { pendingPaidChatModel = null }) { Text("انصراف", color = Muted) } }
+            )
         }
 
         if (showHub) {
