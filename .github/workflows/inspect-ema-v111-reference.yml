@@ -1,0 +1,57 @@
+name: Inspect published EMA v111 APK contents
+
+on:
+  push:
+    branches:
+      - "feature/ema-v111-chat-agent-upgrade-20261213"
+
+permissions:
+  contents: read
+
+jobs:
+  inspect-reference:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download exact published v111 APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          mkdir -p "$RUNNER_TEMP/ema-v111"
+          gh release download ema-android-111-signed --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/ema-v111" --pattern '*.apk'
+          APK=$(find "$RUNNER_TEMP/ema-v111" -maxdepth 1 -name '*.apk' | head -n1)
+          test -s "$APK"
+          echo "REFERENCE_APK=$APK" >> "$GITHUB_ENV"
+          echo "Reference size: $(stat -c%s "$APK") bytes"
+          sha256sum "$APK"
+
+      - name: Inspect package and embedded media
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          python3 - "$REFERENCE_APK" <<'PY'
+          import hashlib, sys, zipfile
+          path = sys.argv[1]
+          with zipfile.ZipFile(path) as z:
+              infos = [i for i in z.infolist() if not i.is_dir()]
+              print("APK entries:", len(infos))
+              print("Largest embedded files (uncompressed bytes):")
+              for item in sorted(infos, key=lambda x: x.file_size, reverse=True)[:40]:
+                  print(f"{item.file_size:>12} bytes | {item.compress_size:>12} compressed | {item.filename}")
+              media = [i for i in infos if i.filename.lower().endswith((".mp4",".m4v",".mov",".webm",".mp3",".wav",".m4a",".ogg"))]
+              print("Embedded media:")
+              if not media:
+                  print("NONE")
+              for item in media:
+                  digest = hashlib.sha256(z.read(item)).hexdigest()
+                  print(f"{item.file_size} bytes | sha256={digest} | {item.filename}")
+          PY
+
+      - name: Verify package signature
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          BUILD_TOOLS=$(find "$SDK_ROOT/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n1)
+          "$BUILD_TOOLS/apksigner" verify --print-certs "$REFERENCE_APK"
+          "$BUILD_TOOLS/aapt" dump badging "$REFERENCE_APK" | head -n 2
