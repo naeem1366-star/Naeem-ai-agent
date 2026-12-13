@@ -494,7 +494,7 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
                         else -> model.pricePerRequestCredits
                     }
                     val estimate = unitEstimate * (model.sizeMultipliers[size] ?: 1.0)
-                    if (estimate > 0) "برآورد هزینه این ویدیو: حدود ${String.format(java.util.Locale.US, "%.0f", kotlin.math.ceil(estimate))} کردیت. قبل از شروع رزرو می‌شود و پس از مشخص‌شدن مصرف واقعی تسویه خواهد شد."
+                    if (estimate > 0) "حداکثر هزینه‌ای که تأیید می‌کنی: حدود ${String.format(java.util.Locale.US, "%.0f", kotlin.math.ceil(estimate * 1.15))} کردیت. اگر هزینه واقعی از این سقف بیشتر باشد، درخواست متوقف می‌شود."
                     else "تعرفه این مدل مشخص نیست؛ برای جلوگیری از هزینه نامعلوم، امکان شروع تولید غیرفعال است."
                 }
                 Text("مدل: ${model.name}\nمدت: $seconds ثانیه\nاندازه: $size\n\n$charge")
@@ -510,9 +510,18 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
                                 referenceAudioData.indices.forEach { index -> add("Use [Audio ${index + 1}] as an audio reference; follow its intended role described in the prompt.") }
                             }.joinToString(" ")
                             val finalPrompt = if (referenceInstructions.isBlank()) prompt else prompt.trim() + "\n\n" + referenceInstructions
+                            val unitEstimate = when {
+                                model.pricePerSecondCredits > 0 -> model.pricePerSecondCredits * seconds
+                                model.pricePerMinuteCredits > 0 -> model.pricePerMinuteCredits * seconds / 60.0
+                                else -> model.pricePerRequestCredits
+                            }
+                            val estimate = unitEstimate * (model.sizeMultipliers[size] ?: 1.0)
+                            val approvedMaxCredits = if (model.id.endsWith(":free")) 0L
+                                else kotlin.math.ceil(estimate * 1.15).toLong().coerceAtLeast(1L)
                             val job = api.createVideo(
                                 model.id, finalPrompt, seconds, size, imageData,
-                                referenceImagesData, referenceVideoUrl, referenceAudioData, negativePrompt
+                                referenceImagesData, referenceVideoUrl, referenceAudioData, negativePrompt,
+                                approvedMaxCredits = approvedMaxCredits
                             )
                             status = if (model.id.endsWith(":free")) "درخواست رایگان Experiential پذیرفته شد؛ در حال ساخت ویدیو…" else "درخواست پذیرفته شد؛ اعتبار لازم رزرو شد و پس از محاسبه مصرف واقعی تسویه می‌شود."
                             val bytes = api.waitForVideo(job.id) { update ->
