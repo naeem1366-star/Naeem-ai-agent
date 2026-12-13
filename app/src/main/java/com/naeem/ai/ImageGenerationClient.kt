@@ -34,9 +34,10 @@ class ImageGenerationClient {
         resolution: String = "",
         background: String? = null,
         referenceImages: List<String> = emptyList(),
-        count: Int = 1
+        count: Int = 1,
+        approvedMaxCredits: Long = 0L
     ): Bitmap = generateViaGatewayBatch(
-        gatewayUrl, accessToken, model, prompt, size, quality, outputFormat, aspectRatio, resolution, background, referenceImages, count
+        gatewayUrl, accessToken, model, prompt, size, quality, outputFormat, aspectRatio, resolution, background, referenceImages, count, approvedMaxCredits
     ).firstOrNull() ?: throw IllegalStateException("سرویس تصویر خروجی قابل‌نمایش برنگرداند.")
 
     suspend fun generateViaGatewayBatch(
@@ -51,7 +52,8 @@ class ImageGenerationClient {
         resolution: String = "",
         background: String? = null,
         referenceImages: List<String> = emptyList(),
-        count: Int = 1
+        count: Int = 1,
+        approvedMaxCredits: Long = 0L
     ): List<Bitmap> = withContext(Dispatchers.IO) {
         val root = gatewayUrl.trim().trimEnd('/')
         require(root.startsWith("https://", ignoreCase = true)) { "نشانی درگاه امن ساخت تصویر تنظیم نشده است." }
@@ -63,6 +65,8 @@ class ImageGenerationClient {
             .put("model", model.trim().ifBlank { "gpt-image-1-mini" })
             .put("prompt", prompt.trim())
             .put("n", count)
+            .put("allow_paid", approvedMaxCredits > 0L)
+            .put("approved_max_credits", approvedMaxCredits)
         if (size.isNotBlank()) payload.put("size", size)
         if (quality.isNotBlank()) payload.put("quality", quality)
         if (outputFormat.isNotBlank()) payload.put("output_format", outputFormat)
