@@ -50,9 +50,7 @@ class ChatModelCatalogClient {
             val raw = response.body?.string().orEmpty()
             val json = runCatching { JSONObject(raw) }.getOrElse { JSONObject() }
             if (!response.isSuccessful) {
-                val message = json.optJSONObject("error")?.optString("message")
-                    ?.takeIf { it.isNotBlank() } ?: "دریافت فهرست مدل‌ها ناموفق بود (HTTP ${response.code})."
-                throw IllegalStateException(message)
+                throw IllegalStateException("دریافت فهرست زندهٔ مدل‌های گفتگو ناموفق بود (HTTP ${response.code}). اتصال سرویس را بررسی کن.")
             }
             val rows = json.optJSONArray("data") ?: org.json.JSONArray()
             (0 until rows.length()).mapNotNull { index ->
@@ -70,8 +68,8 @@ class ChatModelCatalogClient {
                     capabilities.optBoolean("image")
                 PaidChatModel(
                     id = item.optString("id"),
-                    name = item.optString("name").ifBlank { item.optString("id") },
-                    description = item.optString("description"),
+                    name = hideProviderName(item.optString("name").ifBlank { item.optString("id") }),
+                    description = hideProviderName(item.optString("description")),
                     inputCreditsPerMillion = input,
                     outputCreditsPerMillion = output,
                     supportsVision = vision,
@@ -80,6 +78,11 @@ class ChatModelCatalogClient {
             }
         }
     }
+
+    private fun hideProviderName(value: String): String =
+        value.replace(Regex("(?i)\\b(?:gisoo|گیسو)\\b"), "")
+            .replace(Regex("\\s{2,}"), " ")
+            .trim(' ', '•', '-', '—')
 
     private fun firstPositive(json: JSONObject, vararg keys: String): Double {
         for (key in keys) {
