@@ -2168,6 +2168,7 @@ fun NaeemApp(
                     messages.add(ChatMessage("تصویر با مدل «$pendingImageEditModelName» ویرایش شد و در آلبوم ذخیره شد.", false, bitmap.asImageBitmap()))
                     pendingImageEditModelId = ""
                     pendingImageEditModelName = ""
+                    pendingImageIsEdit = false
                 } else if (shouldGenerateImage) {
                     val bitmap = imageClient.generateViaGateway(
                         BuildConfig.CHAT_GATEWAY_URL,
@@ -2177,7 +2178,9 @@ fun NaeemApp(
                     )
                     dataStore.saveImage(bitmap, finalQuestion)
                     albumImages = dataStore.images()
-                    messages.add(ChatMessage("تصویر ساخته شد و در آلبوم ذخیره شد.", false, bitmap.asImageBitmap()))
+                    messages.add(ChatMessage("تصویر با مدل «$pendingImageEditModelName» ساخته شد و در آلبوم ذخیره شد.", false, bitmap.asImageBitmap()))
+                    pendingImageEditModelName = ""
+                    pendingImageIsEdit = false
                 } else {
                     val featureForThisMessage = pendingPaidFeature?.takeIf { it.isNotBlank() }
                     pendingPaidFeature = null
@@ -2797,7 +2800,12 @@ fun NaeemApp(
                         }
                         if (showImageCostConfirm) {
                             AlertDialog(
-                                onDismissRequest = { showImageCostConfirm = false },
+                                onDismissRequest = {
+                                    showImageCostConfirm = false
+                                    pendingImageEditModelId = ""
+                                    pendingImageEditModelName = ""
+                                    pendingImageIsEdit = false
+                                },
                                 containerColor = Panel,
                                 title = { Text(if (pendingImageIsEdit) "تأیید هزینه ویرایش عکس" else "تأیید هزینه ساخت تصویر", color = Gold) },
                                 text = { Text(
