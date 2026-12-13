@@ -1,0 +1,195 @@
+name: EMA Android 112 candidate from exact v111 source
+
+on:
+  push:
+    branches:
+      - "feature/ema-v111-true-source-upgrade-20261213"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ema-v111-true-source-candidate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  signed-candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout exact v111 source plus approved changes
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Read candidate version
+        id: app_version
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          VERSION_CODE=$(sed -nE "s/.*versionCode[[:space:]]+([0-9]+).*/\1/p" app/build.gradle | head -n1)
+          VERSION_NAME=$(sed -nE "s/.*versionName[[:space:]]+'([^']+)'.*/\1/p" app/build.gradle | head -n1)
+          test "$VERSION_CODE" = "112"
+          test "$VERSION_NAME" = "112"
+          echo "code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
+          echo "name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
+
+      - name: Fetch exact shared intro video from main
+        run: |
+          set -Eeuo pipefail
+          git fetch origin main --depth=1
+          git checkout origin/main -- preview60fps.mp4
+          test -s preview60fps.mp4
+          echo "Source intro video bytes: $(stat -c%s preview60fps.mp4)"
+          sha256sum preview60fps.mp4
+
+      - name: Validate bundled animation scripts
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const vm = require('node:vm');
+          const html = fs.readFileSync('app/src/main/assets/ema_particle_orb.html', 'utf8');
+          const start = html.indexOf('<script>');
+          const end = html.indexOf('</script>', start);
+          if (start < 0 || end < 0) throw new Error('EMA particle orb script is missing.');
+          new vm.Script(html.slice(start + 8, end), { filename: 'ema_particle_orb.html' });
+          const amin = fs.readFileSync('app/src/main/assets/amin-avatar.js', 'utf8');
+          new vm.Script(amin, { filename: 'amin-avatar.js' });
+          console.log('Bundled animation scripts validated.');
+          NODE
+
+      - name: Decode permanent release signing key
+        env:
+          EMA_RELEASE_KEYSTORE_BASE64: ${{ secrets.EMA_RELEASE_KEYSTORE_BASE64 }}
+          EMA_RELEASE_STORE_PASSWORD: ${{ secrets.EMA_RELEASE_STORE_PASSWORD }}
+          EMA_RELEASE_KEY_ALIAS: ${{ secrets.EMA_RELEASE_KEY_ALIAS }}
+          EMA_RELEASE_KEY_PASSWORD: ${{ secrets.EMA_RELEASE_KEY_PASSWORD }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          test -n "$EMA_RELEASE_KEYSTORE_BASE64"
+          test -n "$EMA_RELEASE_STORE_PASSWORD"
+          test -n "$EMA_RELEASE_KEY_ALIAS"
+          test -n "$EMA_RELEASE_KEY_PASSWORD"
+          KEYSTORE_PATH="$RUNNER_TEMP/ema-release.jks"
+          printf '%s' "$EMA_RELEASE_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > "$KEYSTORE_PATH"
+          test -s "$KEYSTORE_PATH"
+          chmod 600 "$KEYSTORE_PATH"
+          echo "EMA_RELEASE_STORE_FILE=$KEYSTORE_PATH" >> "$GITHUB_ENV"
+          echo "EMA_RELEASE_STORE_PASSWORD=$EMA_RELEASE_STORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "EMA_RELEASE_KEY_ALIAS=$EMA_RELEASE_KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "EMA_RELEASE_KEY_PASSWORD=$EMA_RELEASE_KEY_PASSWORD" >> "$GITHUB_ENV"
+          keytool -list -keystore "$KEYSTORE_PATH" -storepass "$EMA_RELEASE_STORE_PASSWORD" -alias "$EMA_RELEASE_KEY_ALIAS" >/dev/null
+
+      - name: Build signed release APK
+        run: gradle --no-daemon --stacktrace --console=plain assembleRelease
+
+      - name: Verify size, version, original video, audio and v111 certificate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          APK="app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          SIZE=$(stat -c%s "$APK")
+          echo "Candidate APK bytes: $SIZE"
+          (( SIZE > 40000000 )) || {
+            echo "::error::APK must be greater than 40,000,000 bytes. Current size: $SIZE"
+            exit 1
+          }
+
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          test -n "$SDK_ROOT"
+          BUILD_TOOLS=$(find "$SDK_ROOT/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n1)
+          AAPT="$BUILD_TOOLS/aapt"
+          APKSIGNER="$BUILD_TOOLS/apksigner"
+          test -x "$AAPT" && test -x "$APKSIGNER"
+
+          BADGING=$("$AAPT" dump badging "$APK")
+          grep -q "package: name='com.naeem.ai' versionCode='112' versionName='112'" <<< "$BADGING" || {
+            echo "::error::Package identity/version does not match EMA 112."
+            exit 1
+          }
+
+          VIDEO_ENTRY="assets/preview60fps.mp4"
+          unzip -Z1 "$APK" | grep -Fxq "$VIDEO_ENTRY" || {
+            echo "::error::The original intro video is not embedded in the APK."
+            exit 1
+          }
+          SOURCE_VIDEO_SHA=$(sha256sum preview60fps.mp4 | awk '{print $1}')
+          APK_VIDEO_SHA=$(unzip -p "$APK" "$VIDEO_ENTRY" | sha256sum | awk '{print $1}')
+          test "$SOURCE_VIDEO_SHA" = "$APK_VIDEO_SHA" || {
+            echo "::error::The embedded intro video differs from the original v111 video."
+            exit 1
+          }
+
+          unzip -Z1 "$APK" | grep -Eiq '(^|/)E5\.ogg$' || {
+            echo "::error::The v111 intro audio resource is missing."
+            exit 1
+          }
+
+          NEW_CERT_OUTPUT=$("$APKSIGNER" verify --print-certs "$APK" 2>&1) || {
+            echo "::error::Candidate signature verification failed."
+            echo "$NEW_CERT_OUTPUT"
+            exit 1
+          }
+          NEW_CERT=$(grep -Eio '([0-9a-f]{2}:){31}[0-9a-f]{2}|[0-9a-f]{64}' <<< "$NEW_CERT_OUTPUT" | head -n1 | tr -d ':' | tr '[:upper:]' '[:lower:]' || true)
+          [[ "$NEW_CERT" =~ ^[0-9a-f]{64}$ ]]
+
+          mkdir -p "$RUNNER_TEMP/ema-v111"
+          gh release download ema-android-111-signed --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/ema-v111" --pattern '*.apk'
+          OLD_APK=$(find "$RUNNER_TEMP/ema-v111" -maxdepth 1 -name '*.apk' | head -n1)
+          test -s "$OLD_APK"
+          OLD_SIZE=$(stat -c%s "$OLD_APK")
+          (( OLD_SIZE > 40000000 )) || { echo "::error::Reference v111 APK is not above 40 MB."; exit 1; }
+
+          OLD_CERT_OUTPUT=$("$APKSIGNER" verify --print-certs "$OLD_APK" 2>&1) || {
+            echo "::error::Reference v111 signature verification failed."
+            echo "$OLD_CERT_OUTPUT"
+            exit 1
+          }
+          OLD_CERT=$(grep -Eio '([0-9a-f]{2}:){31}[0-9a-f]{2}|[0-9a-f]{64}' <<< "$OLD_CERT_OUTPUT" | head -n1 | tr -d ':' | tr '[:upper:]' '[:lower:]' || true)
+          [[ "$OLD_CERT" =~ ^[0-9a-f]{64}$ ]]
+          test "$NEW_CERT" = "$OLD_CERT" || {
+            echo "::error::Candidate signing certificate differs from v111."
+            exit 1
+          }
+
+          OLD_VIDEO_MATCH=0
+          while IFS= read -r entry; do
+            [[ -n "$entry" ]] || continue
+            VIDEO_SHA=$(unzip -p "$OLD_APK" "$entry" | sha256sum | awk '{print $1}')
+            if [[ "$VIDEO_SHA" = "$SOURCE_VIDEO_SHA" ]]; then
+              OLD_VIDEO_MATCH=1
+              echo "Exact v111 video verified at: $entry"
+              break
+            fi
+          done < <(unzip -Z1 "$OLD_APK" | grep -Ei '\.(mp4|m4v|mov|webm)$' || true)
+          (( OLD_VIDEO_MATCH == 1 )) || {
+            echo "::error::The exact source video is not present in the published v111 APK."
+            exit 1
+          }
+
+          sha256sum "$APK" | tee EMA-Android-112-candidate.sha256
+          echo "All candidate checks passed: >40MB, version 112, exact v111 intro video and audio present, same permanent signing certificate."
+
+      - name: Upload candidate artifact without publishing a release
+        uses: actions/upload-artifact@v4
+        with:
+          name: ema-android-112-v111-based-candidate
+          path: |
+            app/build/outputs/apk/release/app-release.apk
+            EMA-Android-112-candidate.sha256
+          if-no-files-found: error
+          retention-days: 7
