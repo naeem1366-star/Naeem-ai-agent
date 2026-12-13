@@ -2794,6 +2794,69 @@ fun NaeemApp(
                                 }) { Text("انصراف") } }
                             )
                         }
+                        if (showSttCostConfirm) {
+                            AlertDialog(
+                                onDismissRequest = {
+                                    showSttCostConfirm = false
+                                    pendingSttFile?.delete()
+                                    pendingSttFile = null
+                                    pendingSttModel = ""
+                                    pendingSttModelName = ""
+                                    pendingSttEstimateCredits = 0L
+                                    pendingSttMinutes = 0
+                                },
+                                title = { Text("تأیید هزینهٔ تبدیل گفتار") },
+                                text = {
+                                    Text(
+                                        "مدل: ${pendingSttModelName.ifBlank { pendingSttModel.removePrefix("gisoo:") }}\n" +
+                                            "مدت تخمینی: ${pendingSttMinutes} دقیقه\n" +
+                                            "هزینهٔ برآوردی: ${NumberFormat.getNumberInstance(Locale.US).format(pendingSttEstimateCredits)} اعتبار\n\n" +
+                                            "فایل صوتی تا زمان تأیید تو ارسال نمی‌شود."
+                                    )
+                                },
+                                confirmButton = {
+                                    TextButton(
+                                        enabled = pendingSttFile != null && pendingSttEstimateCredits > 0L,
+                                        onClick = {
+                                            val file = pendingSttFile ?: return@TextButton
+                                            val modelId = pendingSttModel
+                                            val approvedCredits = pendingSttEstimateCredits
+                                            showSttCostConfirm = false
+                                            pendingSttFile = null
+                                            busy = true
+                                            scope.launch {
+                                                try {
+                                                    val transcript = transcribeRecordedAudio(file, modelId, allowPaid = true, approvedMaxCredits = approvedCredits)
+                                                    if (transcript.isBlank()) throw IllegalStateException("صدایی برای تبدیل به متن پیدا نشد.")
+                                                    prompt = transcript
+                                                    error = ""
+                                                } catch (e: Exception) {
+                                                    error = e.message ?: "تبدیل گفتار ناموفق بود."
+                                                } finally {
+                                                    file.delete()
+                                                    pendingSttModel = ""
+                                                    pendingSttModelName = ""
+                                                    pendingSttEstimateCredits = 0L
+                                                    pendingSttMinutes = 0
+                                                    busy = false
+                                                }
+                                            }
+                                        }
+                                    ) { Text("تأیید و تبدیل", color = Gold) }
+                                },
+                                dismissButton = {
+                                    TextButton(onClick = {
+                                        showSttCostConfirm = false
+                                        pendingSttFile?.delete()
+                                        pendingSttFile = null
+                                        pendingSttModel = ""
+                                        pendingSttModelName = ""
+                                        pendingSttEstimateCredits = 0L
+                                        pendingSttMinutes = 0
+                                    }) { Text("انصراف") }
+                                }
+                            )
+                        }
                         if (showChatToolChooser) {
                             val tool = pendingChatToolType
                             Dialog(
