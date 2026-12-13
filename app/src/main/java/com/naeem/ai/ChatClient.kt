@@ -183,7 +183,7 @@ class ChatClient {
             .put("allow_paid", providerId == "gisoo" && allowPaid)
             .put("app_version", BuildConfig.VERSION_NAME)
             .put("messages", conversation)
-            .put("max_tokens", 3000)
+            .put("max_tokens", 2400)
             .put("stream", false)
         val request = Request.Builder()
             .url("$root/v1/chat/completions")
@@ -295,12 +295,36 @@ class ChatClient {
     }
 
     suspend fun estimateChatModel(
-        gatewayUrl: String, accessToken: String, model: String, prompt: String
+        gatewayUrl: String,
+        accessToken: String,
+        model: String,
+        prompt: String,
+        history: List<Pair<Boolean, String>> = emptyList(),
+        hasImage: Boolean = false
     ): JSONObject = withContext(Dispatchers.IO) {
         val root = gatewayUrl.trim().trimEnd('/')
         require(root.startsWith("https://", ignoreCase = true)) { "نشانی درگاه امن هوش مصنوعی تنظیم نشده است." }
         require(accessToken.isNotBlank()) { "برای برآورد هزینه وارد حساب ایما شو." }
-        val payload = JSONObject().put("model", model).put("prompt", prompt)
+        val messages = JSONArray().put(JSONObject().put("role", "system").put(
+            "content",
+            "You are EMA, an AI assistant powered by a multi-provider engine. Do not claim to be a single underlying model or to have every AI model in the world. The server dynamically supplies the verified provider/model inventory when the user asks about EMA's version or capabilities. Automatic chat uses only verified free routes (Experiential Labs free-core/:free, then Groq). Manual paid providers must use a separate wallet-authorized route and must never be selected or charged silently. Never describe all chat usage as unlimited or free; provider free quotas and paid routes have different limits. Do not claim which provider handled this exact reply unless the server explicitly supplies it."
+        ))
+        history.takeLast(16).forEach { (fromUser, text) ->
+            if (text.isNotBlank()) messages.put(JSONObject()
+                .put("role", if (fromUser) "user" else "assistant")
+                .put("content", text.take(12000)))
+        }
+        val userContent: Any = if (hasImage) JSONArray()
+            .put(JSONObject().put("type", "text").put("text", prompt))
+            .put(JSONObject().put("type", "image_url").put(
+                "image_url", JSONObject().put("url", "data:image/jpeg;base64,ESTIMATE_IMAGE").put("detail", "auto")
+            ))
+        else prompt
+        messages.put(JSONObject().put("role", "user").put("content", userContent))
+        val payload = JSONObject()
+            .put("model", model)
+            .put("messages", messages)
+            .put("max_tokens", 2400)
         val request = Request.Builder()
             .url("$root/v1/billing/estimate-chat-model")
             .header("apikey", EmaSupabaseConfig.PUBLISHABLE_KEY)
