@@ -1924,7 +1924,7 @@ fun NaeemApp(
         pendingChatToolShowDetails = false
         showChatToolChooser = true
 
-        if (type == ChatToolIntentType.RESEARCH || type == ChatToolIntentType.SPEECH_TO_TEXT) return
+        if (type == ChatToolIntentType.RESEARCH) return
 
         scope.launch {
             pendingChatToolLoading = true
@@ -1958,8 +1958,9 @@ fun NaeemApp(
                     ChatToolIntentType.APP -> model.removePrefix("gisoo:")
                     else -> ""
                 }
-                pendingChatToolSelectedModel = available.firstOrNull { it.id == preferredId } ?: available.firstOrNull()
-                if (available.isEmpty()) {
+                pendingChatToolSelectedModel = if (type == ChatToolIntentType.SPEECH_TO_TEXT) null
+                    else available.firstOrNull { it.id == preferredId } ?: available.firstOrNull()
+                if (available.isEmpty() && type != ChatToolIntentType.SPEECH_TO_TEXT) {
                     pendingChatToolError = if (!referenceBase64.isNullOrBlank()) {
                         "مدل فعالی که هم این کار را انجام دهد و هم تصویر مرجع را بپذیرد، در فهرست زنده پیدا نشد."
                     } else {
@@ -1967,7 +1968,9 @@ fun NaeemApp(
                     }
                 }
             } catch (e: Exception) {
-                pendingChatToolError = e.message ?: "دریافت مدل‌های سازگار ناموفق بود."
+                pendingChatToolError = if (type == ChatToolIntentType.SPEECH_TO_TEXT) {
+                    "فهرست مدل‌های پولی فعلاً دریافت نشد؛ مسیر رایگان همچنان قابل استفاده است."
+                } else e.message ?: "دریافت مدل‌های سازگار ناموفق بود."
             } finally {
                 pendingChatToolLoading = false
                 busy = false
