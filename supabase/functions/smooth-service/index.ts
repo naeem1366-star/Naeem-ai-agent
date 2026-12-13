@@ -1589,13 +1589,17 @@ Deno.serve(async (request: Request) => {
       if (!input || input.length > 4096) {
         return reply({ error: { code: "INVALID_SPEECH_INPUT", message: "متن گفتار خالی یا بیش از حد طولانی است." } }, 400);
       }
+      const approvedMaxCredits = Number(body?.approved_max_credits || 0);
+      if (body?.allow_paid !== true || !Number.isSafeInteger(approvedMaxCredits) || approvedMaxCredits <= 0) {
+        return reply({ error: { code: "PAID_CONFIRMATION_REQUIRED", message: "برای ساخت صدای فارسی، ابتدا سقف هزینه را در برنامه تأیید کن." } }, 402);
+      }
 
-      // Dedicated Gisoo credentials only. Never borrow or forward a NetArz key.
+      // Dedicated provider credentials remain server-side.
       const gisooTtsKey = Deno.env.get("GISOO_LIVE_API_KEY") || Deno.env.get("GISOO_API_KEY") || "";
       const requestedTtsModel = String(body?.model || "").trim();
       const requestedGender = String(body?.gender || "male").trim().toLowerCase() === "female" ? "female" : "male";
       if (!gisooTtsKey || !gisooBaseAllowed) {
-        return reply({ error: { code: "GISOO_TTS_NOT_CONFIGURED", message: "کلید اختصاصی گیسو روی سرور EMA تنظیم نشده است." } }, 503);
+        return reply({ error: { code: "GISOO_TTS_NOT_CONFIGURED", message: "سرویس صدای EMA روی سرور تنظیم نشده است." } }, 503);
       }
 
       const gisooHeaders = { Authorization: "Bearer " + gisooTtsKey, Accept: "application/json" };
@@ -1617,12 +1621,12 @@ Deno.serve(async (request: Request) => {
         if (!modelsResponse.ok) {
           const detail = await modelsResponse.text();
           console.warn("EMA Gisoo TTS catalog request failed", { status: modelsResponse.status, detail: detail.slice(0, 180) });
-          return reply({ error: { code: "GISOO_TTS_CATALOG_FAILED", message: "دریافت فهرست مدل‌های گفتار گیسو ناموفق بود؛ دسترسی کلید API را بررسی کن." } }, 502);
+          return reply({ error: { code: "GISOO_TTS_CATALOG_FAILED", message: "دریافت فهرست مدل‌های گفتار ناموفق بود؛ دسترسی سرویس را بررسی کن." } }, 502);
         }
         const modelCatalog: any = await modelsResponse.json();
         const modelItems: any[] = Array.isArray(modelCatalog?.data) ? modelCatalog.data : [];
         if (!modelItems.length) {
-          return reply({ error: { code: "GISOO_TTS_NO_MODELS", message: "در فهرست گیسو هیچ مدل تبدیل متن به گفتاری فعال نیست." } }, 503);
+          return reply({ error: { code: "GISOO_TTS_NO_MODELS", message: "در فهرست فعال هیچ مدل تبدیل متن به گفتاری وجود ندارد." } }, 503);
         }
 
         let voiceCatalog: any = {};
@@ -1646,7 +1650,7 @@ Deno.serve(async (request: Request) => {
         ].filter((item: any, index: number, all: any[]) => all.findIndex((other: any) => other.id === item.id) === index);
 
         if (!orderedModels.length) {
-          return reply({ error: { code: "GISOO_TTS_MODEL_NOT_ALLOWED", message: "مدل گفتار انتخاب‌شده در فهرست مجاز کلید گیسو نیست." } }, 403);
+          return reply({ error: { code: "GISOO_TTS_MODEL_NOT_ALLOWED", message: "مدل گفتار انتخاب‌شده در فهرست فعال وجود ندارد." } }, 403);
         }
         gisooBillingModel = String(orderedModels[0].id);
         const ttsPricing = orderedModels[0].pricing || {};
@@ -1659,9 +1663,22 @@ Deno.serve(async (request: Request) => {
           ? (input.length * ttsCharacterRate) / 1_000_000
           : ((Math.ceil(input.length / 4) * ttsInputRate) + (Math.ceil(input.length / 3) * ttsOutputRate)) / 1_000_000;
         if (!(gisooEstimatedUsd > 0)) {
-          return reply({ error: { code: "GISOO_TTS_PRICE_MISSING", message: "قیمت مدل گفتار از کاتالوگ گیسو دریافت نشد؛ برای جلوگیری از هزینه ناخواسته اجرا متوقف شد." } }, 503);
+          return reply({ error: { code: "GISOO_TTS_PRICE_MISSING", message: "تعرفه مدل گفتار دریافت نشد؛ برای جلوگیری از هزینه ناخواسته اجرا متوقف شد." } }, 503);
         }
         gisooBilling = await getGisooMediaAccess("gisoo_tts", gisooBillingModel, gisooEstimatedUsd);
+        if (Number(gisooBilling.reserveCredits || 0) > approvedMaxCredits) {
+          if (gisooBilling.reservationId) await serviceFetch("rpc/ema_release_credits", {
+            method: "POST",
+            body: JSON.stringify({ p_reservation_id: gisooBilling.reservationId, p_reason: "tts_estimate_exceeded_approval" }),
+          }).catch(() => null);
+          gisooBilling.reservationId = null;
+          return reply({ error: {
+            code: "PAID_ESTIMATE_CHANGED",
+            message: "هزینهٔ ساخت صدا از سقفی که تأیید کردی بیشتر شده است؛ لطفاً مبلغ جدید را دوباره بررسی کن.",
+            estimated_credits: gisooBilling.reserveCredits,
+            approved_max_credits: approvedMaxCredits,
+          } }, 409);
+        }
 
         const voiceData: any[] = Array.isArray(voiceCatalog?.data) ? voiceCatalog.data : [];
         const malePersianNames = ["arash", "arash-clear", "mr-o", "arman", "mahdi", "mammo", "danesh"];
