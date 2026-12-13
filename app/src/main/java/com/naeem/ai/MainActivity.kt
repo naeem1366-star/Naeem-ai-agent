@@ -5093,14 +5093,28 @@ private fun PostLoginOrbWelcome(onFinished: () -> Unit) {
     val context = LocalContext.current
     val finishCallback by rememberUpdatedState(onFinished)
     val player = remember(context) {
-        androidx.media3.exoplayer.ExoPlayer.Builder(context).build().apply {
-            setAudioAttributes(androidx.media3.common.AudioAttributes.DEFAULT, true)
-            volume = 1f
-            repeatMode = androidx.media3.common.Player.REPEAT_MODE_OFF
-            setMediaItem(androidx.media3.common.MediaItem.fromUri("asset:///preview60fps.mp4"))
-            prepare()
-            playWhenReady = true
-        }
+        val exo = androidx.media3.exoplayer.ExoPlayer.Builder(context).build()
+        // Keep the original video picture from frame one, but suppress the noisy air-like
+        // opening of its soundtrack. Audio fades in after the first 2.2 seconds of playback.
+        exo.volume = 0f
+        exo.addListener(object : androidx.media3.common.Player.Listener {
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                if (isPlaying) {
+                    Handler(Looper.getMainLooper()).postDelayed({
+                        if (exo.playbackState != androidx.media3.common.Player.STATE_ENDED) {
+                            exo.volume = 1f
+                        }
+                    }, 2200L)
+                    exo.removeListener(this)
+                }
+            }
+        })
+        exo.setAudioAttributes(androidx.media3.common.AudioAttributes.DEFAULT, true)
+        exo.repeatMode = androidx.media3.common.Player.REPEAT_MODE_OFF
+        exo.setMediaItem(androidx.media3.common.MediaItem.fromUri("asset:///preview60fps.mp4"))
+        exo.prepare()
+        exo.playWhenReady = true
+        exo
     }
     val finishOnce = remember(player) { java.util.concurrent.atomic.AtomicBoolean(false) }
     val playerListener = remember(player) {
