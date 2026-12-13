@@ -535,7 +535,8 @@ fun ImageStudioDashboard(
                                 resolution = pendingResolution,
                                 background = if (pendingTransparent) "transparent" else null,
                                 referenceImages = references.map { it.dataUri },
-                                count = pendingCount
+                                count = pendingCount,
+                                approvedMaxCredits = pendingImageCostEstimate
                             )
                         }.onSuccess { bitmaps ->
                             results.forEach { runCatching { it.recycle() } }
