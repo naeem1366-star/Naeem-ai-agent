@@ -90,9 +90,16 @@ internal class GisooCatalogClient(private val gatewayUrl: String, private val to
                             val priceText = priceRates.entries.take(3).joinToString(" · ") { (key, value) -> "$key: ${String.format(java.util.Locale.US, "%.0f", value)} کردیت" }
                             val capText = caps.keys().asSequence().filter { key -> caps.opt(key) !is JSONObject }.take(6)
                                 .map { key -> "$key: ${caps.optString(key)}" }.joinToString(" · ")
-                            GisooCatalogModel(id, item.optString("name").ifBlank { id.substringAfterLast('/') },
-                                item.optString("owned_by").ifBlank { "EMA AI" }, item.optString("description"),
-                                priceText, priceRates, item.optString("pricing_unit"), capText, caps.toString())
+                            fun publicText(value: String): String = value
+                                .replace(Regex("(?i)\\\\b(?:gisoo|گیسو)\\\\b"), "")
+                                .replace(Regex("\\\\s{2,}"), " ")
+                                .trim(' ', '·', '-', '—')
+                            val publicName = publicText(item.optString("name")).ifBlank { id.substringAfterLast('/') }
+                            val publicOwner = publicText(item.optString("owned_by")).ifBlank { "EMA AI" }
+                            val publicDescription = publicText(item.optString("description"))
+                            val publicCapabilities = publicText(caps.toString())
+                            GisooCatalogModel(id, publicName, publicOwner, publicDescription,
+                                priceText, priceRates, publicText(item.optString("pricing_unit")), publicText(capText), publicCapabilities)
                         }
                     }
                 }.getOrElse { failure ->
