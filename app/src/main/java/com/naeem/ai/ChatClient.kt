@@ -145,7 +145,8 @@ class ChatClient {
         prompt: String,
         imageBase64: String? = null,
         history: List<Pair<Boolean, String>> = emptyList(),
-        providerId: String = "auto"
+        providerId: String = "auto",
+        allowPaid: Boolean = false
     ): String = withContext(Dispatchers.IO) {
         lastProviderLabel = ""
         val root = gatewayUrl.trim().trimEnd('/')
@@ -179,6 +180,7 @@ class ChatClient {
         val payload = JSONObject()
             .put("model", if (providerId == "gisoo") model else "default")
             .put("provider", providerId)
+            .put("allow_paid", providerId == "gisoo" && allowPaid)
             .put("app_version", BuildConfig.VERSION_NAME)
             .put("messages", conversation)
             .put("max_tokens", 3000)
@@ -196,10 +198,10 @@ class ChatClient {
             if (!response.isSuccessful) {
                 val parsedError = runCatching { JSONObject(raw) }.getOrNull()
                 val errorObj = parsedError?.optJSONObject("error")
-                val detail = errorObj?.optString("message")?.takeIf { it.isNotBlank() }
+                val detail = (errorObj?.optString("message")?.takeIf { it.isNotBlank() }
                     ?: parsedError?.optString("message")?.takeIf { it.isNotBlank() }
                     ?: parsedError?.toString()
-                    ?: raw.take(500)
+                    ?: raw.take(500)).replace(Regex("(?i)\\b(?:gisoo|گیسو)\\b"), "سرویس مدل")
                 val errorCode = errorObj?.optString("code").orEmpty()
                 val hint = when (response.code) {
                     401 -> "برای ادامه دوباره وارد حساب شو."
@@ -219,7 +221,7 @@ class ChatClient {
             val providerInfo = responseJson.optJSONObject("ema_provider")
             val providerName = providerInfo?.optString("name").orEmpty()
             val providerModel = providerInfo?.optString("model").orEmpty()
-            lastProviderLabel = if (providerName.isNotBlank()) {
+            lastProviderLabel = if (providerName.isNotBlank() && !providerName.equals("Gisoo", ignoreCase = true)) {
                 if (providerModel.isNotBlank()) "$providerName · $providerModel" else providerName
             } else ""
             val content = responseJson.getJSONArray("choices").getJSONObject(0)
