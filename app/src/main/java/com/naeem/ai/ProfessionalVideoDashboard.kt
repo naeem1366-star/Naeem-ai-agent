@@ -73,7 +73,7 @@ private fun referenceMediaDurationMs(context: android.content.Context, uri: Uri)
 }
 
 @Composable
-fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessToken: String, initialPrompt: String = "", freeOnly: Boolean = false, initialModelId: String = "") {
+fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessToken: String, initialPrompt: String = "", freeOnly: Boolean = false, initialModelId: String = "", initialReferenceImageBase64: String? = null) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val api = remember(gatewayUrl, accessToken) { NetArzMediaGatewayClient(gatewayUrl, accessToken) }
@@ -84,7 +84,9 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
     var size by remember { mutableStateOf("720x1280") }
     var ratio by remember { mutableStateOf("9:16") }
     var imageUri by remember { mutableStateOf<Uri?>(null) }
-    var imageData by remember { mutableStateOf<String?>(null) }
+    var imageData by remember(initialReferenceImageBase64) {
+        mutableStateOf(initialReferenceImageBase64?.substringAfter("base64,", initialReferenceImageBase64))
+    }
     var referenceImageUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
     var referenceImagesData by remember { mutableStateOf<List<String>>(emptyList()) }
     var videoUri by remember { mutableStateOf<Uri?>(null) }
@@ -96,7 +98,9 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
     var loading by remember { mutableStateOf(false) }
     var running by remember { mutableStateOf(false) }
     var progress by remember { mutableIntStateOf(0) }
-    var status by remember { mutableStateOf("یک مدل را انتخاب کن.") }
+    var status by remember(initialReferenceImageBase64) {
+        mutableStateOf(if (initialReferenceImageBase64.isNullOrBlank()) "یک مدل را انتخاب کن." else "تصویر پیوست‌شده از چت به‌عنوان فریم آغازین منتقل شد.")
+    }
     var error by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf(false) }
     var showModelPicker by remember { mutableStateOf(false) }
