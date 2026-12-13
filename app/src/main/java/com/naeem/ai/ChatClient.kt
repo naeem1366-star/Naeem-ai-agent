@@ -145,7 +145,8 @@ class ChatClient {
                     val err = json.optJSONObject("error")
                     val message = err?.optString("message")?.takeIf { it.isNotBlank() }
                         ?: json.optString("message").ifBlank { "سرویس چت رایگان EMA پاسخ نداد." }
-                    throw IllegalStateException(message + " (HTTP " + response.code + ")")
+                    val publicMessage = message.replace(Regex("(?i)\\b(?:gisoo|گیسو)\\b"), "سرویس مدل")
+                    throw IllegalStateException(publicMessage + " (HTTP " + response.code + ")")
                 }
                 val content = json.optJSONArray("choices")?.optJSONObject(0)
                     ?.optJSONObject("message")?.opt("content")
@@ -207,7 +208,8 @@ class ChatClient {
                 val err = json.optJSONObject("error")
                 val message = err?.optString("message")?.takeIf { it.isNotBlank() }
                     ?: json.optString("message").ifBlank { "اجرای مدل انتخاب‌شده ناموفق بود." }
-                throw IllegalStateException(message + " (HTTP " + response.code + ")")
+                val publicMessage = message.replace(Regex("(?i)\\b(?:gisoo|گیسو)\\b"), "سرویس مدل")
+                throw IllegalStateException(publicMessage + " (HTTP " + response.code + ")")
             }
             val content = json.optJSONArray("choices")?.optJSONObject(0)
                 ?.optJSONObject("message")?.opt("content")
