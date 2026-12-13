@@ -278,7 +278,7 @@ fun ImageStudioDashboard(
             inputRate * 1200.0 * references.size / 1_000_000.0
         else -> 0.0
     }
-    val estimatedCredits = kotlin.math.ceil(estimate).toLong().coerceAtLeast(if (estimate > 0) 1L else 0L)
+    val estimatedCredits = kotlin.math.ceil(estimate * 1.15).toLong().coerceAtLeast(if (estimate > 0) 1L else 0L)
 
     Column(
         Modifier.fillMaxSize().background(Color.Transparent).verticalScroll(rememberScrollState())
@@ -536,7 +536,7 @@ fun ImageStudioDashboard(
                                 background = if (pendingTransparent) "transparent" else null,
                                 referenceImages = references.map { it.dataUri },
                                 count = pendingCount,
-                                approvedMaxCredits = pendingImageCostEstimate
+                                approvedMaxCredits = pendingCredits
                             )
                         }.onSuccess { bitmaps ->
                             results.forEach { runCatching { it.recycle() } }
