@@ -54,7 +54,8 @@ class AudioSpeechClient {
         accessToken: String,
         text: String,
         model: String = "gpt-4o-mini-tts",
-        voice: String = "Charon"
+        voice: String = "Charon",
+        approvedMaxCredits: Long = 0L
     ): ByteArray = withContext(Dispatchers.IO) {
         val root = gatewayUrl.trim().trimEnd('/')
         require(root.startsWith("https://", ignoreCase = true)) { "نشانی درگاه امن گفتار تنظیم نشده است." }
@@ -66,6 +67,8 @@ class AudioSpeechClient {
             .put("input", text.take(4096))
             .put("instructions", "Speak in fluent, natural Iranian Persian (fa-IR), like a friendly person having a relaxed live conversation. Connect words and phrases smoothly; do not read word by word, do not insert pauses between words, and do not sound like a text reader. Use accurate Persian pronunciation, natural sentence rhythm, expressive but subtle intonation, and short pauses only at commas and sentence boundaries. Keep a steady, comfortable conversational pace. Read numbers and common Persian expressions naturally.")
             .put("response_format", "mp3")
+            .put("allow_paid", approvedMaxCredits > 0L)
+            .put("approved_max_credits", approvedMaxCredits)
         val request = Request.Builder()
             .url("$root/v1/audio/speech")
             .header("apikey", EmaSupabaseConfig.PUBLISHABLE_KEY)
@@ -81,7 +84,7 @@ class AudioSpeechClient {
                     val json = JSONObject(raw)
                     json.optJSONObject("error")?.optString("message")
                         ?.takeIf { it.isNotBlank() } ?: json.optString("message").ifBlank { raw }
-                }.getOrDefault(raw).take(600)
+                }.getOrDefault(raw).replace(Regex("(?i)\\b(?:gisoo|گیسو)\\b"), "سرویس مدل").take(600)
                 throw IllegalStateException("خطای ساخت صدای فارسی (HTTP ${response.code}): $detail")
             }
             require(bytes.isNotEmpty()) { "درگاه گفتار فایل صوتی خالی برگرداند." }
