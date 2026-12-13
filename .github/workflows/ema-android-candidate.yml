@@ -69,9 +69,11 @@ jobs:
           NEW_CERT=$("$APKSIGNER" verify --print-certs "$APK" | sed -n 's/.*Signer #1 certificate SHA-256 digest: //p' | head -n1)
           test -n "$NEW_CERT"
           mkdir -p "$RUNNER_TEMP/ema-v111"
-          gh release download ema-android-111-signed --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/ema-v111" --pattern '*.apk'
-          OLD_APK=$(find "$RUNNER_TEMP/ema-v111" -maxdepth 1 -name '*.apk' | head -n1)
-          test -n "$OLD_APK"
+          OLD_APK="$RUNNER_TEMP/ema-v111/EMA-Android.apk"
+          curl --fail --location --silent --show-error \\
+            "https://github.com/$GITHUB_REPOSITORY/releases/download/ema-android-111-signed/EMA-Android.apk" \\
+            --output "$OLD_APK"
+          test -s "$OLD_APK"
           OLD_CERT=$("$APKSIGNER" verify --print-certs "$OLD_APK" | sed -n 's/.*Signer #1 certificate SHA-256 digest: //p' | head -n1)
           test -n "$OLD_CERT"
           test "$NEW_CERT" = "$OLD_CERT" || { echo "Signing certificate differs from EMA v111; refusing candidate."; exit 1; }
