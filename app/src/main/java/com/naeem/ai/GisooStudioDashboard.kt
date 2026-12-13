@@ -49,7 +49,8 @@ internal data class GisooCatalogModel(
     val pricingRates: Map<String, Double>,
     val pricingUnit: String,
     val capabilities: String,
-    val capabilitiesJson: String = "{}"
+    val capabilitiesJson: String = "{}",
+    val isFree: Boolean = false
 )
 
 internal class GisooCatalogClient(private val gatewayUrl: String, private val token: String) {
