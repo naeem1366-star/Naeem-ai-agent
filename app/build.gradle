@@ -23,8 +23,8 @@ android {
         applicationId 'com.naeem.ai'
         minSdk 26
         targetSdk 35
-        versionCode 112
-        versionName '112'
+        versionCode 113
+        versionName '113-N'
         buildConfigField 'String', 'CHAT_GATEWAY_URL', '"' + chatGatewayUrl.replace('\\', '\\\\').replace('"', '\\"') + '"'
     }
 
@@ -182,7 +182,12 @@ tasks.register("copyEmaIntroVideo", Copy) {
     rename { "preview60fps.mp4" }
     doFirst {
         if (!sourceVideo.exists() || sourceVideo.length() < 1000000L) {
-            throw new GradleException("The shared EMA intro video preview60fps.mp4 is missing or incomplete.")
+            if (sourceVideo.exists()) sourceVideo.delete()
+            // The original MP4 is stored on the repository main branch; restore it into this release workspace.
+            downloadWithTimeout("https://raw.githubusercontent.com/naeem1366-star/Naeem-ai-agent/main/preview60fps.mp4", sourceVideo)
+        }
+        if (!sourceVideo.exists() || sourceVideo.length() < 1000000L) {
+            throw new GradleException("The shared EMA intro video preview60fps.mp4 could not be restored or is incomplete.")
         }
     }
 }
