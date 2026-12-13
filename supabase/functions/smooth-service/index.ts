@@ -1330,27 +1330,24 @@ Deno.serve(async (request: Request) => {
         return reply({ error: { code: "INVALID_AUDIO_FILE", message: "فایل صوتی خالی یا بیش از حد بزرگ است." } }, 400);
       }
       let requestedSttModel = String(form.get("model") || "").trim();
-      // If the app has not persisted a speech model yet, choose the first live,
-      // priced transcription model from the authenticated catalog. This prevents
-      // the microphone from failing with a misleading 403 on a fresh install.
+      // Never silently fall back to a paid transcription model. Fresh installs use Groq only.
       if (!requestedSttModel.startsWith("gisoo:") && !requestedSttModel.startsWith("groq:")) {
-        try {
-          const catalog = await fetchGisooCatalog("audio_stt");
-          const fallback = (catalog.data || []).find((entry: any) => {
-            const price = entry?.pricing || {};
-            return Number(price.per_minute || price.per_minute_usd || price.usd_per_minute || 0) > 0 ||
-              Number(price.per_second || 0) > 0 ||
-              Number(price.input_per_million || price.output_per_million || 0) > 0;
-          });
-          if (fallback?.id) requestedSttModel = "gisoo:" + String(fallback.id);
-        } catch (catalogError) {
-          console.warn("EMA speech model auto-selection failed", catalogError instanceof Error ? catalogError.message : "unknown");
+        if (!groqKey) {
+          return reply({ error: {
+            code: "FREE_STT_NOT_CONFIGURED",
+            message: "مدل رایگان گفتار به متن در دسترس نیست؛ یک مدل پولی را دستی انتخاب و هزینه را تأیید کن.",
+          } }, 503);
         }
+        requestedSttModel = "groq:whisper-large-v3-turbo";
       }
       if (!requestedSttModel.startsWith("gisoo:") && !requestedSttModel.startsWith("groq:")) {
         return reply({ error: { code: "EMA_STT_MODEL_UNAVAILABLE", message: "در حال حاضر مدل تشخیص گفتار فعالی در حساب EMA پیدا نشد. کمی بعد دوباره تلاش کن." } }, 503);
       }
       if (requestedSttModel.startsWith("gisoo:")) {
+        const approvedMaxCredits = Number(form.get("approved_max_credits") || 0);
+        if (form.get("allow_paid") !== "true" || !Number.isSafeInteger(approvedMaxCredits) || approvedMaxCredits <= 0) {
+          return reply({ error: { code: "PAID_CONFIRMATION_REQUIRED", message: "برای تبدیل گفتار با این مدل پولی، ابتدا هزینه را در برنامه تأیید کن." } }, 402);
+        }
         const gisooModel = requestedSttModel.substring("gisoo:".length);
         let access: any = null;
         try {
@@ -1365,6 +1362,18 @@ Deno.serve(async (request: Request) => {
           const estimateUsd = perMinute > 0 ? perMinute * estimatedMinutes : perSecond > 0 ? perSecond * estimatedMinutes * 60 : perMillion > 0 ? perMillion * 500 * estimatedMinutes / 1_000_000 : 0;
           if (!(estimateUsd > 0)) return reply({ error: { code: "GISOO_STT_PRICE_MISSING", message: "قیمت مدل تشخیص گفتار از گیسو دریافت نشد؛ اجرا متوقف شد." } }, 503);
           access = await getGisooMediaAccess("gisoo_stt", gisooModel, estimateUsd);
+          if (Number(access.reserveCredits || 0) > approvedMaxCredits) {
+            if (access.reservationId) await serviceFetch("rpc/ema_release_credits", {
+              method: "POST",
+              body: JSON.stringify({ p_reservation_id: access.reservationId, p_reason: "stt_estimate_exceeded_approval" }),
+            });
+            return reply({ error: {
+              code: "PAID_ESTIMATE_CHANGED",
+              message: "هزینهٔ تبدیل گفتار از سقفی که تأیید کردی بیشتر شده است؛ لطفاً مبلغ جدید را دوباره بررسی کن.",
+              estimated_credits: access.reserveCredits,
+              approved_max_credits: approvedMaxCredits,
+            } }, 409);
+          }
           const upstreamForm = new FormData();
           upstreamForm.set("file", audio, audio.name || "ema-voice.m4a");
           upstreamForm.set("model", gisooModel);
