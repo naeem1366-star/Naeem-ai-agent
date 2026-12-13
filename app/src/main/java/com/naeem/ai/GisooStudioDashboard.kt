@@ -71,7 +71,8 @@ internal class GisooCatalogClient(private val gatewayUrl: String, private val to
                         val raw = response.body?.string().orEmpty()
                         if (!response.isSuccessful) {
                             val detail = runCatching { JSONObject(raw).optJSONObject("error")?.optString("message") }.getOrNull()
-                            throw IllegalStateException(detail?.takeIf { it.isNotBlank() } ?: "دریافت مدل‌ها ناموفق بود (HTTP ${response.code}).")
+                            val publicDetail = detail.orEmpty().replace(Regex("(?i)\\b(?:gisoo|گیسو)\\b"), "سرویس مدل")
+                            throw IllegalStateException(publicDetail.takeIf { it.isNotBlank() } ?: "دریافت مدل‌ها ناموفق بود (HTTP ${response.code}).")
                         }
                         val array = JSONObject(raw).optJSONArray("data") ?: return@use emptyList()
                         (0 until array.length()).mapNotNull { i ->
