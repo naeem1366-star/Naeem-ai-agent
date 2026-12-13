@@ -53,7 +53,8 @@ class GisooVoiceChangeClient {
                 val detail = runCatching {
                     JSONObject(bytes.toString(Charsets.UTF_8)).optJSONObject("error")?.optString("message")
                 }.getOrNull().orEmpty()
-                throw IllegalStateException(detail.ifBlank { "تبدیل صدا ناموفق بود (HTTP ${response.code})." })
+                val publicDetail = detail.replace(Regex("(?i)\\b(?:gisoo|گیسو)\\b"), "سرویس مدل")
+                throw IllegalStateException(publicDetail.ifBlank { "تبدیل صدا ناموفق بود (HTTP ${response.code})." })
             }
             require(bytes.isNotEmpty()) { "فایل صوتی تبدیل‌شده خالی است." }
             bytes
