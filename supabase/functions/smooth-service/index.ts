@@ -1489,7 +1489,11 @@ Deno.serve(async (request: Request) => {
       }
       const requestedModel = String(form.get("model") || "").trim();
       if (!requestedModel.startsWith("gisoo:")) {
-        return reply({ error: { code: "GISOO_VOICE_MODEL_REQUIRED", message: "برای تغییر صدا یک مدل گیسو را از کتابخانه انتخاب کن." } }, 403);
+        return reply({ error: { code: "GISOO_VOICE_MODEL_REQUIRED", message: "برای تغییر صدا یک مدل معتبر انتخاب کن." } }, 403);
+      }
+      const approvedMaxCredits = Number(form.get("approved_max_credits") || 0);
+      if (form.get("allow_paid") !== "true" || !Number.isSafeInteger(approvedMaxCredits) || approvedMaxCredits <= 0) {
+        return reply({ error: { code: "PAID_CONFIRMATION_REQUIRED", message: "برای تغییر صدا، ابتدا سقف هزینه را در برنامه تأیید کن." } }, 402);
       }
       const model = requestedModel.substring("gisoo:".length);
       let access: any = null;
@@ -1506,6 +1510,19 @@ Deno.serve(async (request: Request) => {
           perSecond > 0 ? perSecond * minutes * 60 : perMillion > 0 ? perMillion * 500 * minutes / 1_000_000 : 0;
         if (!(estimateUsd > 0)) return reply({ error: { code: "GISOO_VOICE_PRICE_MISSING", message: "قیمت مدل تغییر صدا از گیسو دریافت نشد؛ اجرا متوقف شد." } }, 503);
         access = await getGisooMediaAccess("gisoo_voice_change", model, estimateUsd);
+        if (Number(access.reserveCredits || 0) > approvedMaxCredits) {
+          if (access.reservationId) await serviceFetch("rpc/ema_release_credits", {
+            method: "POST",
+            body: JSON.stringify({ p_reservation_id: access.reservationId, p_reason: "voice_change_estimate_exceeded_approval" }),
+          }).catch(() => null);
+          access.reservationId = null;
+          return reply({ error: {
+            code: "PAID_ESTIMATE_CHANGED",
+            message: "هزینهٔ تغییر صدا از سقفی که تأیید کردی بیشتر شده است؛ لطفاً مبلغ جدید را دوباره بررسی کن.",
+            estimated_credits: access.reserveCredits,
+            approved_max_credits: approvedMaxCredits,
+          } }, 409);
+        }
         const upstreamForm = new FormData();
         upstreamForm.set("file", audio, audio.name || "ema-voice-input.mp3");
         upstreamForm.set("model", model);
@@ -1522,7 +1539,7 @@ Deno.serve(async (request: Request) => {
             method: "POST", body: JSON.stringify({ p_reservation_id: access.reservationId, p_reason: "gisoo_voice_change_http_" + upstream.status }),
           }).catch(() => null);
           access.reservationId = null;
-          return reply({ error: { code: "GISOO_VOICE_CHANGE_FAILED", message: "تبدیل صدا با گیسو ناموفق بود؛ مدل و اعتبار را بررسی کن.", upstream_status: upstream.status } }, upstream.status === 402 ? 402 : 502);
+          return reply({ error: { code: "GISOO_VOICE_CHANGE_FAILED", message: "تبدیل صدا ناموفق بود؛ مدل و اعتبار را بررسی کن.", upstream_status: upstream.status } }, upstream.status === 402 ? 402 : 502);
         }
         const audioBytes = await upstream.arrayBuffer();
         if (!audioBytes.byteLength) throw new Error("GISOO_VOICE_CHANGE_EMPTY");
@@ -1543,7 +1560,7 @@ Deno.serve(async (request: Request) => {
           code === "ACCOUNT_NOT_ACTIVE" ? 403 : 503;
         return reply({ error: { code, message: code === "PAID_ACCESS_REQUIRED" ? "برای تغییر صدا ابتدا کیف پول EMA را شارژ کن." :
           code === "INSUFFICIENT_AI_CREDIT" ? "اعتبار کیف پول برای تغییر صدا کافی نیست." :
-          "تبدیل صدا با گیسو ناموفق بود؛ قیمت و دسترسی مدل را بررسی کن." } }, status);
+          "تبدیل صدا ناموفق بود؛ تعرفه و دسترسی مدل را بررسی کن." } }, status);
       }
     }
 
