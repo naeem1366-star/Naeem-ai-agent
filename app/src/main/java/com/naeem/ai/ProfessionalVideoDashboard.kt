@@ -105,6 +105,7 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
     var error by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf(false) }
     var showModelPicker by remember { mutableStateOf(false) }
+    var wizardStep by remember { mutableIntStateOf(0) }
     var resultBytes by remember { mutableStateOf<ByteArray?>(null) }
 
     fun refreshModels() {
@@ -311,105 +312,106 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
                     Text(model.description.ifBlank { "تنظیمات این صفحه بر اساس قابلیت‌های اعلام‌شده برای این مدل نمایش داده می‌شود." }, color = Color(0xFFD2DBD4), style = MaterialTheme.typography.bodySmall)
                 }
             }
-            Text("توضیح ویدیو", color = Color.White, fontWeight = FontWeight.Bold)
-            OutlinedTextField(prompt, { prompt = it.take(4000) }, modifier = Modifier.fillMaxWidth(), minLines = 4, placeholder = { Text("صحنه، سوژه، حرکت دوربین، نور و سبک ویدیو را توضیح بده…") }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedBorderColor = silver, unfocusedBorderColor = Color(0xFF46515F)))
-            Text("${prompt.length}/4000 نویسه", color = muted, style = MaterialTheme.typography.labelSmall)
-            if (imageData != null) {
-                Text("حالت فریم آغازین فعاله؛ برای استفاده از تصاویر یا ویدیوی مرجع، اول تصویر آغازین رو حذف کن.", color = Color(0xFFFFD28A), style = MaterialTheme.typography.labelSmall)
-            } else if (referenceImagesData.isNotEmpty() || !referenceVideoUrl.isNullOrBlank()) {
-                Text("حالت فایل مرجع فعاله؛ برای استفاده از فریم آغازین، اول فایل‌های مرجع رو حذف کن.", color = Color(0xFFFFD28A), style = MaterialTheme.typography.labelSmall)
-            }
-
-            if (model.imageInput) {
-                Text("تصویر آغازین ویدئو", color = Color.White, fontWeight = FontWeight.Bold)
-                OutlinedButton(onClick = { imagePicker.launch("image/*") }, enabled = !running && referenceImagesData.isEmpty() && referenceVideoUrl.isNullOrBlank() && videoUri == null && referenceAudioData.isEmpty(), modifier = Modifier.fillMaxWidth()) {
-                    Icon(Icons.Default.ImageIcon, null); Spacer(Modifier.width(7.dp)); Text(if (imageUri == null) "انتخاب تصویر آغازین" else "تعویض تصویر آغازین")
+            when (wizardStep) {
+                0 -> {
+                    Text("مرحله ۱ از ۴ · ایده ویدیو", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text("اول بگو چه ویدیویی در ذهن داری؛ EMA بعدش سؤال‌های مخصوص همین مدل را می‌پرسد.", color = muted, style = MaterialTheme.typography.bodySmall)
+                    OutlinedTextField(prompt, { prompt = it.take(4000) }, modifier = Modifier.fillMaxWidth(), minLines = 4, placeholder = { Text("موضوع، سوژه، اتفاق و حال‌وهوای ویدیو را توضیح بده…") }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedBorderColor = silver, unfocusedBorderColor = Color(0xFF46515F)))
+                    Text("${prompt.length}/4000 نویسه", color = muted, style = MaterialTheme.typography.labelSmall)
+                    Button(onClick = { wizardStep = 1 }, enabled = prompt.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("ادامه · انتخاب فایل مرجع") }
                 }
-                if (imageUri != null) TextButton(onClick = { imageUri = null; imageData = null }) { Text("حذف تصویر") }
-                Text("برای مدل‌های سازگار مثل Veo، این تصویر فریم اول ویدئو می‌شود.", color = muted, style = MaterialTheme.typography.labelSmall)
-            }
-            if (model.referenceImages) {
-                Text("تصاویر مرجع (حداکثر ${model.maxReferenceImages})", color = Color.White, fontWeight = FontWeight.Bold)
-                OutlinedButton(onClick = { referenceImagesPicker.launch("image/*") }, enabled = !running && imageData == null, modifier = Modifier.fillMaxWidth()) {
-                    Icon(Icons.Default.ImageIcon, null); Spacer(Modifier.width(7.dp)); Text(if (referenceImageUris.isEmpty()) "انتخاب تصاویر مرجع" else "تعویض تصاویر مرجع")
-                }
-                if (referenceImageUris.isNotEmpty()) {
-                    Text("${referenceImageUris.size} تصویر انتخاب شده", color = Color(0xFF9BD2A9), style = MaterialTheme.typography.labelSmall)
-                    TextButton(onClick = { referenceImageUris = emptyList(); referenceImagesData = emptyList() }) { Text("حذف تصاویر") }
-                }
-            }
-            if (model.referenceVideo) {
-                Text("ویدیوی مرجع (یک فایل)", color = Color.White, fontWeight = FontWeight.Bold)
-                OutlinedButton(onClick = { videoPicker.launch(arrayOf("video/mp4", "video/quicktime", "video/*")) }, enabled = !running && !videoUploading && imageData == null, modifier = Modifier.fillMaxWidth()) {
-                    Icon(Icons.Default.CloudDownload, null); Spacer(Modifier.width(7.dp))
-                    Text(if (videoUri == null) "انتخاب ویدیوی مرجع" else "تعویض ویدیوی مرجع")
-                }
-                if (videoUploading) LinearProgressIndicator(Modifier.fillMaxWidth())
-                if (videoUri != null) {
-                    Text("ویدیو بارگذاری و آماده ارسال است.", color = Color(0xFF9BD2A9), style = MaterialTheme.typography.labelSmall)
-                    TextButton(onClick = { videoUri = null; referenceVideoUrl = null }) { Text("حذف ویدیو") }
-                }
-                Text("برای این مدل: یک ویدیوی مرجع MP4/MOV، مدت ۲ تا ۱۵ ثانیه و حداکثر ۵۰ مگابایت.", color = muted, style = MaterialTheme.typography.labelSmall)
-            }
-            if (model.referenceAudio) {
-                Text("صدای مرجع (حداکثر ${model.maxReferenceAudio} فایل)", color = Color.White, fontWeight = FontWeight.Bold)
-                if (referenceImagesData.isEmpty() && referenceVideoUrl.isNullOrBlank()) {
-                    Text("برای فعال‌شدن انتخاب صدا، ابتدا حداقل یک تصویر یا ویدیوی مرجع اضافه کن.", color = muted, style = MaterialTheme.typography.labelSmall)
-                }
-                OutlinedButton(onClick = { referenceAudioPicker.launch("audio/*") }, enabled = !running && (referenceImagesData.isNotEmpty() || !referenceVideoUrl.isNullOrBlank()), modifier = Modifier.fillMaxWidth()) {
-                    Icon(Icons.Default.CloudDownload, null); Spacer(Modifier.width(7.dp)); Text("انتخاب فایل‌های صوتی MP3/WAV")
-                }
-                if (referenceAudioUris.isNotEmpty()) {
-                    Text("${referenceAudioUris.size} فایل صوتی انتخاب شده", color = Color(0xFF9BD2A9), style = MaterialTheme.typography.labelSmall)
-                    TextButton(onClick = { referenceAudioUris = emptyList(); referenceAudioData = emptyList() }) { Text("حذف فایل‌های صوتی") }
-                }
-                Text("تا سه فایل صوتی مرجع؛ هرکدام ۲ تا ۱۵ ثانیه و حداکثر ۱۵ مگابایت. همراه صدا باید تصویر یا ویدیوی مرجع هم ارسال شود.", color = muted, style = MaterialTheme.typography.labelSmall)
-            }
-            if (referenceVideoUrl != null || referenceImagesData.isNotEmpty() || referenceAudioData.isNotEmpty()) {
-                Text("برچسب فایل‌های مرجع مثل [Video 1] و [Image 1] و [Audio 1] به‌صورت خودکار به توضیح اضافه می‌شوند تا مدل بداند هر فایل چه نقشی دارد.", color = Color(0xFF9BD2A9), style = MaterialTheme.typography.labelSmall)
-                Text("فایل‌ها در فضای خصوصی EMA ذخیره می‌شوند و فقط لینک HTTPS زمان‌دار برای پردازش دریافت می‌کنند.", color = muted, style = MaterialTheme.typography.labelSmall)
-            }
-            if (model.supportsNegativePrompt) {
-                Text("پرامپت منفی (اختیاری)", color = Color.White, fontWeight = FontWeight.Bold)
-                OutlinedTextField(negativePrompt, { negativePrompt = it.take(2000) }, modifier = Modifier.fillMaxWidth(), minLines = 2, placeholder = { Text("مواردی که نباید در خروجی دیده شوند؛ مثلاً متن، واترمارک…") }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedBorderColor = silver, unfocusedBorderColor = Color(0xFF46515F)))
-            }
-
-            Text("تنظیمات خروجی", color = Color.White, fontWeight = FontWeight.Bold)
-            Surface(color = panel, shape = RoundedCornerShape(13.dp)) {
-                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (model.seconds.isNotEmpty()) {
-                        Text("مدت", color = muted)
-                        Row(
-                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
-                        ) {
-                            model.seconds.forEach { v -> FilterChip(selected = seconds == v, onClick = { seconds = v }, enabled = !running, label = { Text("${v} ثانیه") }) }
+                1 -> {
+                    Text("مرحله ۲ از ۴ · فایل مرجع", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text("فقط ورودی‌هایی نمایش داده می‌شوند که مدل ${model.name} پشتیبانی می‌کند. اگر مرجع نداری، مستقیم ادامه بده.", color = muted, style = MaterialTheme.typography.bodySmall)
+                    if (imageData != null) {
+                        Text("تصویر پیوست‌شده از چت به‌عنوان فریم آغازین استفاده می‌شود.", color = Color(0xFF9BD2A9), style = MaterialTheme.typography.labelSmall)
+                        TextButton(onClick = { imageUri = null; imageData = null }) { Text("حذف تصویر آغازین") }
+                    }
+                    if (model.imageInput && imageData == null) {
+                        OutlinedButton(onClick = { imagePicker.launch("image/*") }, enabled = !running && referenceImagesData.isEmpty() && referenceVideoUrl.isNullOrBlank() && videoUri == null && referenceAudioData.isEmpty(), modifier = Modifier.fillMaxWidth()) {
+                            Icon(Icons.Default.ImageIcon, null); Spacer(Modifier.width(7.dp)); Text(if (imageUri == null) "افزودن تصویر آغازین" else "تعویض تصویر آغازین")
                         }
                     }
-                    if (model.sizes.isNotEmpty()) {
-                        Text("اندازه", color = muted)
-                        model.sizes.chunked(3).forEach { group ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(5.dp)
-                            ) {
-                                group.forEach { v -> FilterChip(selected = size == v, onClick = { size = v }, enabled = !running, label = { Text(v) }) }
+                    if (model.referenceImages) {
+                        Text("تصاویر مرجع (حداکثر ${model.maxReferenceImages})", color = Color.White, fontWeight = FontWeight.Bold)
+                        OutlinedButton(onClick = { referenceImagesPicker.launch("image/*") }, enabled = !running && imageData == null, modifier = Modifier.fillMaxWidth()) { Text("انتخاب تصاویر مرجع") }
+                        if (referenceImageUris.isNotEmpty()) {
+                            Text("${referenceImageUris.size} تصویر انتخاب شده", color = Color(0xFF9BD2A9))
+                            TextButton(onClick = { referenceImageUris = emptyList(); referenceImagesData = emptyList() }) { Text("حذف تصاویر") }
+                        }
+                    }
+                    if (model.referenceVideo) {
+                        Text("ویدیوی مرجع", color = Color.White, fontWeight = FontWeight.Bold)
+                        OutlinedButton(onClick = { videoPicker.launch(arrayOf("video/mp4", "video/quicktime", "video/*")) }, enabled = !running && !videoUploading && imageData == null, modifier = Modifier.fillMaxWidth()) { Text(if (videoUri == null) "افزودن ویدیوی مرجع" else "تعویض ویدیوی مرجع") }
+                        if (videoUploading) LinearProgressIndicator(Modifier.fillMaxWidth())
+                        if (videoUri != null) {
+                            Text("ویدیوی مرجع بارگذاری شد.", color = Color(0xFF9BD2A9))
+                            TextButton(onClick = { videoUri = null; referenceVideoUrl = null }) { Text("حذف ویدیو") }
+                        }
+                        Text("محدودیت این ابزار: MP4/MOV، مدت ۲ تا ۱۵ ثانیه، حداکثر ۵۰ مگابایت.", color = muted, style = MaterialTheme.typography.labelSmall)
+                    }
+                    if (model.referenceAudio) {
+                        Text("صدای مرجع", color = Color.White, fontWeight = FontWeight.Bold)
+                        OutlinedButton(onClick = { referenceAudioPicker.launch("audio/*") }, enabled = !running && (referenceImagesData.isNotEmpty() || !referenceVideoUrl.isNullOrBlank()), modifier = Modifier.fillMaxWidth()) { Text("انتخاب فایل صوتی MP3/WAV") }
+                        if (referenceAudioUris.isNotEmpty()) {
+                            Text("${referenceAudioUris.size} فایل صوتی انتخاب شده", color = Color(0xFF9BD2A9))
+                            TextButton(onClick = { referenceAudioUris = emptyList(); referenceAudioData = emptyList() }) { Text("حذف صدا") }
+                        }
+                    }
+                    if (referenceVideoUrl != null || referenceImagesData.isNotEmpty() || referenceAudioData.isNotEmpty()) {
+                        Text("فایل‌های مرجع در فضای خصوصی EMA بارگذاری می‌شوند.", color = muted, style = MaterialTheme.typography.labelSmall)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { wizardStep = 0 }, modifier = Modifier.weight(1f)) { Text("قبلی") }
+                        Button(onClick = { wizardStep = 2 }, enabled = !videoUploading, modifier = Modifier.weight(1f)) { Text("ادامه") }
+                    }
+                }
+                2 -> {
+                    Text("مرحله ۳ از ۴ · تنظیمات خروجی", color = Color.White, fontWeight = FontWeight.Bold)
+                    Surface(color = panel, shape = RoundedCornerShape(13.dp)) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (model.seconds.isNotEmpty()) {
+                                Text("مدت ویدیو", color = muted)
+                                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    model.seconds.forEach { v -> FilterChip(selected = seconds == v, onClick = { seconds = v }, enabled = !running, label = { Text("${v} ثانیه") }) }
+                                }
                             }
+                            if (model.sizes.isNotEmpty()) {
+                                Text("کیفیت و ابعاد", color = muted)
+                                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    model.sizes.forEach { v -> FilterChip(selected = size == v, onClick = { size = v }, enabled = !running, label = { Text(v) }) }
+                                }
+                            }
+                            if (model.audio) Text("این مدل خروجی همراه صدا تولید می‌کند.", color = Color(0xFF9BD2A9), style = MaterialTheme.typography.labelSmall)
                         }
                     }
-                    if (model.audio) Text("خروجی این مدل همراه صداست.", color = Color(0xFF9BD2A9), style = MaterialTheme.typography.labelSmall)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { wizardStep = 1 }, modifier = Modifier.weight(1f)) { Text("قبلی") }
+                        Button(onClick = { wizardStep = 3 }, modifier = Modifier.weight(1f)) { Text("ادامه · بررسی نهایی") }
+                    }
+                }
+                else -> {
+                    Text("مرحله ۴ از ۴ · بررسی و تولید", color = Color.White, fontWeight = FontWeight.Bold)
+                    if (model.supportsNegativePrompt) {
+                        Text("چه چیزی در ویدیو نباشد؟ (اختیاری)", color = Color.White, fontWeight = FontWeight.SemiBold)
+                        OutlinedTextField(negativePrompt, { negativePrompt = it.take(2000) }, modifier = Modifier.fillMaxWidth(), minLines = 2, placeholder = { Text("مثلاً نوشته، واترمارک یا اشیای ناخواسته…") }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedBorderColor = silver, unfocusedBorderColor = Color(0xFF46515F)))
+                    }
+                    Text("مدل: ${model.name}\nمدت: ${seconds} ثانیه\nابعاد: ${size}\nتعداد خروجی: یک ویدیو", color = Color.White, style = MaterialTheme.typography.bodyMedium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { wizardStep = 2 }, modifier = Modifier.weight(1f)) { Text("قبلی") }
+                        Button(
+                            onClick = { confirm = true },
+                            enabled = !running && accessToken.isNotBlank() && prompt.isNotBlank() &&
+                                (!model.id.startsWith("gisoo:") || (model.pricePerSecondCredits > 0 || model.pricePerMinuteCredits > 0 || model.pricePerRequestCredits > 0)) &&
+                                (model.seconds.isEmpty() || seconds in model.seconds) &&
+                                (model.sizes.isEmpty() || size in model.sizes) &&
+                                (referenceAudioData.isEmpty() || imageData != null || referenceImagesData.isNotEmpty() || referenceVideoUrl != null) && !videoUploading,
+                            modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.buttonColors(containerColor = silver, contentColor = Color(0xFF111722))
+                        ) { Text("آماده تولید") }
+                    }
                 }
             }
-            Button(
-                onClick = { confirm = true },
-                enabled = !running && accessToken.isNotBlank() && prompt.isNotBlank() &&
-                    (!model.id.startsWith("gisoo:") || (model.pricePerSecondCredits > 0 || model.pricePerMinuteCredits > 0 || model.pricePerRequestCredits > 0)) &&
-                    (model.seconds.isEmpty() || seconds in model.seconds) &&
-                    (model.sizes.isEmpty() || size in model.sizes) &&
-                    (referenceAudioData.isEmpty() || imageData != null || referenceImagesData.isNotEmpty() || referenceVideoUrl != null) && !videoUploading,
-                modifier = Modifier.fillMaxWidth().height(51.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = silver, contentColor = Color(0xFF111722))
-            ) { Text("بررسی نهایی و شروع تولید") }
         }
 
         if (running) {
@@ -440,6 +442,7 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
                         Surface(
                             onClick = {
                                 selected = item
+                                wizardStep = 0
                                 seconds = item.seconds.firstOrNull() ?: 8
                                 size = item.sizes.firstOrNull() ?: "720x1280"
                                 prompt = ""
