@@ -9,6 +9,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ema-v111-candidate-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   signed-candidate:
     runs-on: ubuntu-latest
