@@ -3150,7 +3150,7 @@ fun NaeemApp(
                                                             }
                                                             ChatToolIntentType.TEXT_TO_SPEECH -> {
                                                                 val item = selectedModel ?: return@Button
-                                                                store.saveModelFor("audio_tts", "gisoo:" + item.id)
+                                                                store.saveModelFor("audio_tts", item.id)
                                                                 messages.add(ChatMessage(requestText, true))
                                                                 conversationStore.save(activeConversationId, messages)
                                                                 conversationRefresh++
@@ -3215,15 +3215,23 @@ fun NaeemApp(
                         }
                         if (showSpeechCostConfirm) {
                             AlertDialog(
-                                onDismissRequest = { showSpeechCostConfirm = false },
+                                onDismissRequest = {
+                                    showSpeechCostConfirm = false
+                                    pendingSpeechChunkBudgets = emptyList()
+                                    pendingSpeechEstimateCredits = 0L
+                                },
                                 containerColor = Panel,
                                 title = { Text("تأیید هزینه صدای فارسی", color = Gold) },
-                                text = { Text("برآورد هزینه خواندن این پاسخ: حدود " + java.text.NumberFormat.getNumberInstance(java.util.Locale.US).format(pendingSpeechEstimateCredits) + " کردیت. قبل از ساخت صدا رزرو می‌شود و پس از مصرف واقعی تسویه خواهد شد." + if (pendingSpeechCanAfford) "" else "\n\nموجودی کیف پول کافی نیست؛ ابتدا آن را شارژ کن.") },
+                                text = { Text("مدل: " + store.speechModel() + "\nحداکثر هزینه‌ای که تأیید می‌کنی: " + java.text.NumberFormat.getNumberInstance(java.util.Locale.US).format(pendingSpeechEstimateCredits) + " کردیت. اگر هزینه واقعی از این سقف بیشتر شود، ساخت صدا متوقف خواهد شد." + if (pendingSpeechCanAfford) "" else "\n\nموجودی کیف پول برای این سقف کافی نیست؛ ابتدا آن را شارژ کن.") },
                                 confirmButton = { TextButton(enabled = pendingSpeechCanAfford, onClick = {
                                     showSpeechCostConfirm = false
                                     playAnswer(pendingSpeechText, pendingSpeechContinueListening, costConfirmed = true)
                                 }) { Text("تأیید و پخش", color = if (pendingSpeechCanAfford) Gold else Muted) } },
-                                dismissButton = { TextButton(onClick = { showSpeechCostConfirm = false }) { Text("انصراف") } }
+                                dismissButton = { TextButton(onClick = {
+                                    showSpeechCostConfirm = false
+                                    pendingSpeechChunkBudgets = emptyList()
+                                    pendingSpeechEstimateCredits = 0L
+                                }) { Text("انصراف") } }
                             )
                         }
                         if (showPaidCostConfirm) {
