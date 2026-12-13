@@ -2253,6 +2253,10 @@ fun NaeemApp(
                                                     }
                                                     if (conversationStore.switchTo(thread.id)) {
                                                         activeConversationId = thread.id
+                                                        selectedChatProvider = "auto"
+                                                        model = store.model()
+                                                        context.getSharedPreferences("ema_provider_preferences", Context.MODE_PRIVATE)
+                                                            .edit().putString("chat_provider", "auto").apply()
                                                         conversationReload++
                                                         conversationRefresh++
                                                         drawerState.close()
@@ -4134,7 +4138,13 @@ fun NaeemApp(
                                                     TextButton(onClick = {
                                                         conversationStore.switchTo(thread.id)
                                                         activeConversationId = thread.id
+                                                        selectedChatProvider = "auto"
+                                                        model = store.model()
+                                                        context.getSharedPreferences("ema_provider_preferences", Context.MODE_PRIVATE)
+                                                            .edit().putString("chat_provider", "auto").apply()
                                                         showConversationManager = false
+                                                        conversationReload++
+                                                        conversationRefresh++
                                                         pendingAssistantAction = null
                                                     }) { Text(appText("بازکردن", isEnglish), color = Gold) }
                                                     TextButton(onClick = {
