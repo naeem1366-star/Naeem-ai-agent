@@ -1779,14 +1779,11 @@ fun NaeemApp(
 
     val beginListening = remember {
         {
+            // Never auto-select a paid transcription model. Fresh installs use the free Groq route.
             if (store.modelFor("audio_stt").isBlank()) {
-                // Guide the user to choose a speech-to-text model without showing a blocking error.
-                // The selected model will start microphone capture automatically.
-                gisooInitialCategory = "audio_stt"
-                error = ""
-                providerTestStatus = "برای استفاده از میکروفون، یک مدل گفتار به متن انتخاب کن."
-                showGisooStudio = true
-            } else if (context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                store.saveModelFor("audio_stt", "groq:whisper-large-v3-turbo")
+            }
+            if (context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
                 microphonePermissionLauncher.launch(android.Manifest.permission.RECORD_AUDIO)
             } else {
                 try {
