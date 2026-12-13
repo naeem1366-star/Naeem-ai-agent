@@ -122,7 +122,7 @@ private suspend fun prepareMixPlayer(url:String):MediaPlayer=suspendCancellableC
 }
 
 @Composable
-fun MusicStudioDashboard(onClose:()->Unit,onAskAi:(String)->Unit,initialTab:String="کشف آهنگ",gatewayUrl:String="",accessToken:String=""){
+fun MusicStudioDashboard(onClose:()->Unit,onAskAi:(String)->Unit,initialTab:String="کشف آهنگ",gatewayUrl:String="",accessToken:String="",initialPrompt:String="",initialModelId:String=""){
     val context= LocalContext.current
     val store=remember(context){MusicStudioStore(context)}
     val search=remember{MultiMusicSearch()}
@@ -268,7 +268,7 @@ fun MusicStudioDashboard(onClose:()->Unit,onAskAi:(String)->Unit,initialTab:Stri
         if(message.isNotBlank()) Text(message,color=Color(0xFFD4D9E0),style=MaterialTheme.typography.bodySmall)
         when(tab){
             "ساخت موسیقی"-> if(hasPaidAccess) {
-                MusicCreationPanel(modifier=Modifier.weight(1f).fillMaxWidth(),gatewayUrl=gatewayUrl,accessToken=accessToken,onMessage={message=it})
+                MusicCreationPanel(modifier=Modifier.weight(1f).fillMaxWidth(),gatewayUrl=gatewayUrl,accessToken=accessToken,onMessage={message=it},initialPrompt=initialPrompt,initialModelId=initialModelId)
             } else {
                 Column(
                     Modifier.weight(1f).fillMaxWidth().background(Color(0xFF202A37),RoundedCornerShape(18.dp)).padding(20.dp),
@@ -383,13 +383,13 @@ fun MusicStudioDashboard(onClose:()->Unit,onAskAi:(String)->Unit,initialTab:Stri
 
 
 @Composable
-private fun MusicCreationPanel(modifier:Modifier=Modifier,gatewayUrl:String,accessToken:String,onMessage:(String)->Unit){
+private fun MusicCreationPanel(modifier:Modifier=Modifier,gatewayUrl:String,accessToken:String,onMessage:(String)->Unit,initialPrompt:String="",initialModelId:String=""){
     val context=LocalContext.current
     val api=remember(gatewayUrl,accessToken){NetArzMediaGatewayClient(gatewayUrl,accessToken)}
     val catalog=remember(gatewayUrl,accessToken){GisooCatalogClient(gatewayUrl,accessToken)}
     val scope=rememberCoroutineScope()
     var musicCatalogModels by remember{mutableStateOf<List<GisooCatalogModel>>(emptyList())}
-    var model by remember{mutableStateOf("gisoo:lyria-3.5")}
+    var model by remember(initialModelId){mutableStateOf(initialModelId.ifBlank{"gisoo:lyria-3.5"})}
     var models by remember{mutableStateOf(listOf("gisoo:lyria-3.5","gisoo:lyria-3-pro-preview","gisoo:lyria-3-clip-preview","gisoo:openrouter/google/lyria-3-pro-preview","gisoo:openrouter/google/lyria-3-clip-preview","gisoo:eleven-music-v1","gisoo:eleven-sound-effects-v3","gisoo:eleven-sound-effects-v2"))}
     var modelsLoading by remember{mutableStateOf(false)}
     var musicPrices by remember{mutableStateOf<Map<String,NetArzMusicPrice>>(emptyMap())}
@@ -401,7 +401,7 @@ private fun MusicCreationPanel(modifier:Modifier=Modifier,gatewayUrl:String,acce
     var vocal by remember{mutableStateOf("بی‌کلام")}
     var voiceStyle by remember{mutableStateOf("صدای زنانه، گرم و طبیعی")}
     var lyrics by remember{mutableStateOf("")}
-    var extraPrompt by remember{mutableStateOf("")}
+    var extraPrompt by remember(initialPrompt){mutableStateOf(initialPrompt)}
     var secondsText by remember{mutableStateOf("60")}
     var temperature by remember{mutableFloatStateOf(0.7f)}
     var seedText by remember{mutableStateOf("")}
