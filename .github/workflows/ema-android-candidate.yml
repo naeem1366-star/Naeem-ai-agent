@@ -73,9 +73,15 @@ jobs:
           fi
 
           echo "Checking the newly built APK signature..."
-          NEW_CERT=$("$APKSIGNER" verify --print-certs "$APK" 2>&1) || { echo "::error::New APK signature verification failed."; echo "$NEW_CERT"; exit 1; }
-          NEW_CERT=$(sed -n 's/.*Signer #1 certificate SHA-256 digest: //p' <<< "$NEW_CERT" | head -n1)
-          if [[ -z "$NEW_CERT" ]]; then echo "::error::Could not extract new APK certificate fingerprint."; exit 1; fi
+          NEW_CERT_OUTPUT=$("$APKSIGNER" verify --print-certs "$APK" 2>&1) || {
+            echo "::error::New APK signature verification failed."
+            echo "$NEW_CERT_OUTPUT"
+            exit 1
+          }
+          echo "New APK certificate details:"
+          echo "$NEW_CERT_OUTPUT"
+          NEW_CERT=$(grep -Eio '([0-9a-f]{2}:){31}[0-9a-f]{2}|[0-9a-f]{64}' <<< "$NEW_CERT_OUTPUT" | head -n1 | tr -d ':' | tr '[:upper:]' '[:lower:]' || true)
+          if [[ ! "$NEW_CERT" =~ ^[0-9a-f]{64}$ ]]; then echo "::error::Could not extract a 64-character SHA-256 fingerprint from apksigner output."; exit 1; fi
           echo "New APK certificate SHA-256: $NEW_CERT"
 
           mkdir -p "$RUNNER_TEMP/ema-v111"
@@ -105,9 +111,9 @@ jobs:
             file "$OLD_APK" || true
             exit 1
           }
-          OLD_CERT=$(sed -n 's/.*Signer #1 certificate SHA-256 digest: //p' <<< "$OLD_CERT_OUTPUT" | head -n1)
-          if [[ -z "$OLD_CERT" ]]; then
-            echo "::error::Could not extract v111 APK certificate fingerprint."
+          OLD_CERT=$(grep -Eio '([0-9a-f]{2}:){31}[0-9a-f]{2}|[0-9a-f]{64}' <<< "$OLD_CERT_OUTPUT" | head -n1 | tr -d ':' | tr '[:upper:]' '[:lower:]' || true)
+          if [[ ! "$OLD_CERT" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "::error::Could not extract a 64-character SHA-256 fingerprint from the v111 apksigner output."
             echo "$OLD_CERT_OUTPUT"
             exit 1
           fi
