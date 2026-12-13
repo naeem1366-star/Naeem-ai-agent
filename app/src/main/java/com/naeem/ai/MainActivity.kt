@@ -139,9 +139,13 @@ fun NaeemApp(store: SecureConfigStore) {
     var authBusy by remember { mutableStateOf(false) }
     var authMessage by remember { mutableStateOf("") }
     val conversationStore = remember { ConversationStore(context) }
-    var conversationId by remember { mutableStateOf(conversationStore.conversationId()) }
+    val historyStore = remember { ConversationHistoryStore(context) }
+    var conversationId by remember { mutableStateOf(java.util.UUID.randomUUID().toString()) }
+    var historyItems by remember { mutableStateOf(historyStore.list()) }
+    var showHistory by remember { mutableStateOf(false) }
     val conversationSyncClient = remember { ConversationSyncClient() }
-    val messages = remember { mutableStateListOf<ChatMessage>().apply { addAll(conversationStore.load().map { ChatMessage(it.text, it.fromUser) }) } }
+    // A fresh, empty chat is shown on every launch. Previous conversations live in History.
+    val messages = remember { mutableStateListOf<ChatMessage>() }
     val dataStore = remember { AssistantDataStore(context) }
     val deepSearchClient = remember { DeepSearchClient() }
     var memories by remember { mutableStateOf(dataStore.memories()) }
@@ -166,32 +170,29 @@ fun NaeemApp(store: SecureConfigStore) {
     val authClient = remember { SupabaseAuthClient(context) }
     val imageClient = remember { ImageGenerationClient() }
     LaunchedEffect(Unit) {
+        // Migrate the single-thread local history from older installations without losing it.
+        val legacyId = conversationStore.conversationId()
+        val legacyMessages = conversationStore.load().map { ChatMessage(it.text, it.fromUser) }
+        if (legacyMessages.any { it.fromUser } && historyStore.messages(legacyId).isEmpty()) {
+            historyStore.upsert(legacyId, legacyMessages)
+        }
+        conversationId = java.util.UUID.randomUUID().toString()
+        conversationStore.setConversationId(conversationId)
+        conversationStore.clear()
+        historyItems = historyStore.list()
+
         val restored = authClient.restoreSession()
         authSession = restored
         if (restored != null) {
             authDisplayName = client.loadDisplayName(restored.accessToken)
             runCatching {
-                val cloud = conversationSyncClient.loadRecent(restored.accessToken, limit = 5)
-                val matching = cloud.firstOrNull { it.id == conversationId }
-                if (messages.any { it.fromUser }) {
-                    if (matching != null) {
-                        val cloudMessages = conversationSyncClient.restoreMessages(matching)
-                        if (cloudMessages.size > messages.size) {
-                            messages.clear()
-                            messages.addAll(cloudMessages)
-                        } else {
-                            conversationSyncClient.save(restored.accessToken, restored.userId, conversationId, messages.toList())
-                        }
-                    } else {
-                        conversationSyncClient.save(restored.accessToken, restored.userId, conversationId, messages.toList())
-                    }
-                } else if (cloud.isNotEmpty()) {
-                    val latest = cloud.first()
-                    conversationId = latest.id
-                    conversationStore.setConversationId(latest.id)
-                    messages.clear()
-                    messages.addAll(conversationSyncClient.restoreMessages(latest))
+                // Sync history metadata and messages, but never reopen the last chat automatically.
+                val cloud = conversationSyncClient.loadRecent(restored.accessToken, limit = 50)
+                cloud.asReversed().forEach { item ->
+                    val restoredMessages = conversationSyncClient.restoreMessages(item)
+                    if (restoredMessages.isNotEmpty()) historyStore.upsert(item.id, restoredMessages)
                 }
+                historyItems = historyStore.list()
             }.onFailure { error = "همگام‌سازی تاریخچه انجام نشد: ${it.message}" }
         }
     }
@@ -385,17 +386,15 @@ fun NaeemApp(store: SecureConfigStore) {
         val previousId = conversationId
         scope.launch {
             if (previousMessages.any { it.fromUser }) {
+                // Save locally first so a temporary network failure cannot erase the conversation.
+                historyStore.upsert(previousId, previousMessages)
+                historyItems = historyStore.list()
                 val session = authSession ?: authClient.restoreSession()
-                if (session == null) {
-                    error = "برای حفظ گفت‌وگوی قبلی، ابتدا وارد حساب EMA شو و دوباره گفت‌وگوی تازه را بزن."
-                    return@launch
-                }
-                val saved = runCatching {
-                    conversationSyncClient.save(session.accessToken, session.userId, previousId, previousMessages)
-                }
-                if (saved.isFailure) {
-                    error = "گفت‌وگوی قبلی ذخیره نشد؛ برای جلوگیری از گم‌شدن تاریخچه، چت تازه باز نشد: ${saved.exceptionOrNull()?.message}"
-                    return@launch
+                if (session != null) {
+                    authSession = session
+                    runCatching {
+                        conversationSyncClient.save(session.accessToken, session.userId, previousId, previousMessages)
+                    }.onFailure { error = "نسخهٔ محلی تاریخچه حفظ شد؛ همگام‌سازی ابری انجام نشد: ${it.message}" }
                 }
             }
             val nextId = java.util.UUID.randomUUID().toString()
@@ -403,6 +402,39 @@ fun NaeemApp(store: SecureConfigStore) {
             conversationStore.setConversationId(nextId)
             messages.clear()
             conversationStore.clear()
+            if (error.startsWith("نسخهٔ محلی")) Unit else error = ""
+        }
+    }
+
+    fun openHistoryConversation(item: ConversationHistoryItem) {
+        if (busy) return
+        val previousMessages = messages.toList()
+        val previousId = conversationId
+        scope.launch {
+            if (previousMessages.any { it.fromUser }) {
+                historyStore.upsert(previousId, previousMessages)
+                val session = authSession ?: authClient.restoreSession()
+                if (session != null) {
+                    authSession = session
+                    runCatching {
+                        conversationSyncClient.save(session.accessToken, session.userId, previousId, previousMessages)
+                    }.onFailure { error = "گفت‌وگوی فعلی محلی ذخیره شد؛ همگام‌سازی ناموفق بود: ${it.message}" }
+                }
+            }
+            val selectedMessages = historyStore.messages(item.id).map { ChatMessage(it.text, it.fromUser) }
+            if (selectedMessages.isEmpty()) {
+                error = "پیام‌های این گفتگو در حافظهٔ محلی پیدا نشدند."
+                historyItems = historyStore.list()
+                return@launch
+            }
+            conversationId = item.id
+            conversationStore.setConversationId(item.id)
+            messages.clear()
+            messages.addAll(selectedMessages)
+            conversationStore.save(messages)
+            historyStore.upsert(item.id, selectedMessages)
+            historyItems = historyStore.list()
+            showHistory = false
             error = ""
         }
     }
@@ -488,6 +520,10 @@ fun NaeemApp(store: SecureConfigStore) {
 
     LaunchedEffect(messages.size) {
         conversationStore.save(messages)
+        if (messages.any { it.fromUser }) {
+            historyStore.upsert(conversationId, messages.toList())
+            historyItems = historyStore.list()
+        }
         if (messages.isNotEmpty()) listState.animateScrollToItem(messages.lastIndex)
     }
 
@@ -512,6 +548,9 @@ fun NaeemApp(store: SecureConfigStore) {
                         IconButton(onClick = { showHub = true }) { Icon(Icons.Default.Menu, contentDescription = "همه قابلیت‌ها", tint = Gold) }
                     },
                     actions = {
+                        IconButton(onClick = { showHistory = true; historyItems = historyStore.list() }) {
+                            Icon(Icons.Default.History, contentDescription = "تاریخچهٔ گفتگوها", tint = Gold)
+                        }
                         IconButton(onClick = { startNewChat() }, enabled = !busy) {
                             Icon(Icons.Default.AddComment, contentDescription = "گفت‌وگوی تازه", tint = Gold)
                         }
@@ -762,6 +801,41 @@ fun NaeemApp(store: SecureConfigStore) {
                     }
                 }
             }
+        }
+
+        if (showHistory) {
+            AlertDialog(
+                onDismissRequest = { showHistory = false },
+                containerColor = Panel,
+                title = { Text("تاریخچهٔ گفتگوها", color = Gold) },
+                text = {
+                    if (historyItems.isEmpty()) {
+                        Text("هنوز گفتگویی در تاریخچه ذخیره نشده است.", color = Muted)
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxWidth().heightIn(max = 480.dp),
+                            verticalArrangement = Arrangement.spacedBy(7.dp)
+                        ) {
+                            items(historyItems, key = { it.id }) { item ->
+                                Card(
+                                    modifier = Modifier.fillMaxWidth().clickable { openHistoryConversation(item) },
+                                    colors = CardDefaults.cardColors(containerColor = Color(0xFF292C33)),
+                                    shape = RoundedCornerShape(13.dp)
+                                ) {
+                                    Column(Modifier.fillMaxWidth().padding(12.dp)) {
+                                        Text(item.title, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                        if (item.preview.isNotBlank()) {
+                                            Spacer(Modifier.height(3.dp))
+                                            Text(item.preview, color = Muted, style = MaterialTheme.typography.bodySmall, maxLines = 2)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                confirmButton = { TextButton(onClick = { showHistory = false }) { Text("بستن", color = Gold) } }
+            )
         }
 
         if (showHub) {
