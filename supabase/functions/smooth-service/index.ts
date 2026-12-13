@@ -1218,6 +1218,10 @@ Deno.serve(async (request: Request) => {
         return reply({ error: { code: "INVALID_IMAGE_REFERENCES", message: "حداکثر چهار تصویر مرجع با فرمت JPEG، PNG یا WebP و حجم مناسب مجاز است." } }, 400);
       }
       if (requestedModel.startsWith("gisoo:")) {
+        const approvedMaxCredits = Number(body?.approved_max_credits || 0);
+        if (body?.allow_paid !== true || !Number.isSafeInteger(approvedMaxCredits) || approvedMaxCredits <= 0) {
+          return reply({ error: { code: "PAID_CONFIRMATION_REQUIRED", message: "برای ساخت یا ویرایش تصویر، ابتدا سقف هزینه را در برنامه تأیید کن." } }, 402);
+        }
         const gisooModel = requestedModel.substring("gisoo:".length);
         let access: any = null;
         try {
@@ -1271,6 +1275,19 @@ Deno.serve(async (request: Request) => {
               (inputRate > 0 ? inputRate * 1200 * inputImages.length / 1_000_000 : 0) : 0;
           if (!(estimateUsd > 0)) return reply({ error: { code: "GISOO_IMAGE_PRICE_MISSING", message: "قیمت مدل تصویر از گیسو دریافت نشد؛ برای جلوگیری از هزینه ناخواسته اجرا متوقف شد." } }, 503);
           access = await getGisooMediaAccess("gisoo_image", gisooModel, estimateUsd);
+          if (Number(access.reserveCredits || 0) > approvedMaxCredits) {
+            if (access.reservationId) await serviceFetch("rpc/ema_release_credits", {
+              method: "POST",
+              body: JSON.stringify({ p_reservation_id: access.reservationId, p_reason: "image_estimate_exceeded_approval" }),
+            }).catch(() => null);
+            access.reservationId = null;
+            return reply({ error: {
+              code: "PAID_ESTIMATE_CHANGED",
+              message: "هزینهٔ تصویر از سقفی که تأیید کردی بیشتر شده است؛ لطفاً مبلغ جدید را دوباره بررسی کن.",
+              estimated_credits: access.reserveCredits,
+              approved_max_credits: approvedMaxCredits,
+            } }, 409);
+          }
           const upstreamPayload: Record<string, unknown> = { model: gisooModel, prompt, n: count };
           if (size) upstreamPayload.size = size;
           if (quality) upstreamPayload.quality = quality;
