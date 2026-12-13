@@ -145,7 +145,8 @@ class ChatClient {
         prompt: String,
         imageBase64: String? = null,
         history: List<Pair<Boolean, String>> = emptyList(),
-        providerId: String = "auto"
+        providerId: String = "auto",
+        allowPaid: Boolean = false
     ): String = withContext(Dispatchers.IO) {
         lastProviderLabel = ""
         val root = gatewayUrl.trim().trimEnd('/')
@@ -183,6 +184,9 @@ class ChatClient {
             .put("messages", conversation)
             .put("max_tokens", 3000)
             .put("stream", false)
+        if (providerId == "gisoo" && allowPaid) {
+            payload.put("allow_paid", true)
+        }
         val request = Request.Builder()
             .url("$root/v1/chat/completions")
             .header("apikey", EmaSupabaseConfig.PUBLISHABLE_KEY)
