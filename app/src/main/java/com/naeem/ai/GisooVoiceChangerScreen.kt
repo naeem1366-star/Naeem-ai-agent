@@ -65,7 +65,7 @@ fun GisooVoiceChangerScreen(
                         (rates["input_per_million"] ?: rates["output_per_million"] ?: 0.0) > 0 -> (rates["input_per_million"] ?: rates["output_per_million"] ?: 0.0) * 500 * minutes / 1_000_000.0
                         else -> 0.0
                     }
-                    estimatedVoiceCredits = kotlin.math.ceil(estimate).toLong().coerceAtLeast(0L)
+                    estimatedVoiceCredits = kotlin.math.ceil(estimate * 1.15).toLong().coerceAtLeast(0L)
                 }
         }
     }
@@ -147,7 +147,7 @@ fun GisooVoiceChangerScreen(
             if (loading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
             else Text(if (isEnglish) "Convert voice" else "تغییر صدا", fontWeight = FontWeight.Bold)
         }
-        if (audioBytes != null) Text(if (estimatedVoiceCredits > 0) "برآورد هزینه: حدود " + java.text.NumberFormat.getNumberInstance(java.util.Locale.US).format(estimatedVoiceCredits) + " کردیت" else "تعرفه این مدل دریافت نشده؛ امکان اجرا وجود ندارد.", color = if (estimatedVoiceCredits > 0) Color(0xFFFFD28A) else Color(0xFFFFB4A9), style = MaterialTheme.typography.bodySmall)
+        if (audioBytes != null) Text(if (estimatedVoiceCredits > 0) "حداکثر هزینهٔ قابل تأیید: حدود " + java.text.NumberFormat.getNumberInstance(java.util.Locale.US).format(estimatedVoiceCredits) + " کردیت" else "تعرفه این مدل دریافت نشده؛ امکان اجرا وجود ندارد.", color = if (estimatedVoiceCredits > 0) Color(0xFFFFD28A) else Color(0xFFFFB4A9), style = MaterialTheme.typography.bodySmall)
         if (loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Color(0xFF8DE6C3))
         if (status.isNotBlank()) Text(status, color = Color(0xFFB9E5C9), style = MaterialTheme.typography.bodySmall)
         if (error.isNotBlank()) Text(error, color = Color(0xFFFFB4AB), style = MaterialTheme.typography.bodySmall)
@@ -176,7 +176,7 @@ fun GisooVoiceChangerScreen(
         AlertDialog(
             onDismissRequest = { showVoiceCostConfirm = false },
             title = { Text("تأیید هزینه تغییر صدا") },
-            text = { Text("برآورد هزینه این فایل: حدود " + java.text.NumberFormat.getNumberInstance(java.util.Locale.US).format(estimatedVoiceCredits) + " کردیت. قبل از ارسال فایل رزرو می‌شود و پس از مشخص‌شدن مصرف واقعی تسویه خواهد شد.") },
+            text = { Text("مدل: " + voiceModelName + "\nحداکثر هزینه‌ای که تأیید می‌کنی: " + java.text.NumberFormat.getNumberInstance(java.util.Locale.US).format(estimatedVoiceCredits) + " کردیت. اگر هزینه واقعی از این سقف بیشتر شود، درخواست متوقف خواهد شد.") },
             confirmButton = { TextButton(onClick = {
                 showVoiceCostConfirm = false
                 val bytes = audioBytes ?: return@TextButton
@@ -185,7 +185,7 @@ fun GisooVoiceChangerScreen(
                     error = ""
                     status = if (isEnglish) "Sending audio to EMA…" else "در حال پردازش فایل صوتی…"
                     runCatching {
-                        val output = client.convert(gatewayUrl, accessToken, selectedModel, voice, fileName, mimeType, bytes, removeNoise)
+                        val output = client.convert(gatewayUrl, accessToken, selectedModel, voice, fileName, mimeType, bytes, removeNoise, approvedMaxCredits = estimatedVoiceCredits)
                         val file = File(context.cacheDir, "ema_voice_changed_" + System.currentTimeMillis() + ".mp3")
                         withContext(Dispatchers.IO) { file.writeBytes(output) }
                         resultFile = file
