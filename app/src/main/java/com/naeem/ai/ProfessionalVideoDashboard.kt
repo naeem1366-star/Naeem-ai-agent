@@ -11,6 +11,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -378,14 +379,20 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (model.seconds.isNotEmpty()) {
                         Text("مدت", color = muted)
-                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
                             model.seconds.forEach { v -> FilterChip(selected = seconds == v, onClick = { seconds = v }, enabled = !running, label = { Text("${v} ثانیه") }) }
                         }
                     }
                     if (model.sizes.isNotEmpty()) {
                         Text("اندازه", color = muted)
                         model.sizes.chunked(3).forEach { group ->
-                            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
                                 group.forEach { v -> FilterChip(selected = size == v, onClick = { size = v }, enabled = !running, label = { Text(v) }) }
                             }
                         }
