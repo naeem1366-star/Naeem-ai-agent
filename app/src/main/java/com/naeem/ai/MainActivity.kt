@@ -814,6 +814,7 @@ fun NaeemApp(
     var pendingImageEditModelId by remember { mutableStateOf("") }
     var pendingImageEditModelName by remember { mutableStateOf("") }
     var showPaidCostConfirm by remember { mutableStateOf(false) }
+    var pendingPaidChatModelConfirm by remember { mutableStateOf(false) }
     var pendingPaidPrompt by remember { mutableStateOf("") }
     var pendingPaidFeatureForConfirm by remember { mutableStateOf("") }
     var pendingPaidEstimateCredits by remember { mutableLongStateOf(0L) }
@@ -834,8 +835,9 @@ fun NaeemApp(
     var selectedChatProvider by remember {
         val prefs = context.getSharedPreferences("ema_provider_preferences", Context.MODE_PRIVATE)
         val savedProvider = prefs.getString("chat_provider", null)
-        // Keep a previously selected paid Gisoo model selected after app restart.
-        val initialProvider = if (savedProvider.isNullOrBlank() || savedProvider == "auto") "auto" else savedProvider
+        // A legacy Gisoo selection must never silently become the default after upgrade.
+        // Ordinary chat starts on EMA's free automatic route; paid models require a fresh in-chat confirmation.
+        val initialProvider = if (savedProvider.isNullOrBlank() || savedProvider == "gisoo") "auto" else savedProvider
         prefs.edit().putString("chat_provider", initialProvider)
             .putBoolean("chat_provider_auto_default_v1", true).apply()
         mutableStateOf(initialProvider)
@@ -1199,7 +1201,7 @@ fun NaeemApp(
             if (index >= 0) messages[index] = messages[index].copy(dnaSaved = true)
         }
     }
-    suspend fun sendChat(text: String, image: String? = null, paidFeature: String? = null): String {
+    suspend fun sendChat(text: String, image: String? = null, paidFeature: String? = null, allowPaidGisoo: Boolean = false): String {
         val gateway = BuildConfig.CHAT_GATEWAY_URL.trim()
         check(gateway.isNotBlank()) {
             if (isEnglish) "EMA secure chat service is not configured. Please try again later."
@@ -1211,7 +1213,10 @@ fun NaeemApp(
             client.sendViaGateway(
                 gateway, token, model, text, image,
                 history = messages.dropLast(1).takeLast(16).map { it.fromUser to it.text },
-                providerId = selectedChatProvider
+                // Image analysis from ordinary chat always uses the free EMA route.
+                // A paid Gisoo chat route is allowed only after the user confirms its estimate.
+                providerId = if (!image.isNullOrBlank()) "auto" else selectedChatProvider,
+                allowPaid = allowPaidGisoo && image.isNullOrBlank()
             )
         }
         val currentAccessToken = chatAccessTokenProvider()
@@ -1930,6 +1935,34 @@ fun NaeemApp(
             }
             return
         }
+        if (!shouldGenerateImage && !shouldEditImage && imageToSend.isNullOrBlank() &&
+            !imageConfirmed && !paidFeatureConfirmed && pendingPaidFeature.isNullOrBlank() &&
+            selectedChatProvider == "gisoo") {
+            busy = true
+            error = ""
+            scope.launch {
+                try {
+                    val token = chatAccessTokenProvider()
+                    val estimate = client.estimateChatModel(
+                        BuildConfig.CHAT_GATEWAY_URL, token, model.removePrefix("gisoo:"), finalQuestion
+                    )
+                    pendingPaidPrompt = finalQuestion
+                    pendingPaidFeatureForConfirm = ""
+                    pendingPaidEstimateCredits = estimate.optLong("estimatedCredits", 0L)
+                    pendingPaidCanAfford = estimate.optBoolean("canAfford", false)
+                    if (pendingPaidEstimateCredits <= 0L) {
+                        throw IllegalStateException("هزینه این مدل قابل برآورد نیست؛ برای جلوگیری از هزینه نامشخص، درخواست اجرا نشد.")
+                    }
+                    pendingPaidChatModelConfirm = true
+                    showPaidCostConfirm = true
+                } catch (e: Exception) {
+                    error = e.message ?: "برآورد هزینه مدل چت گیسو ناموفق بود."
+                } finally {
+                    busy = false
+                }
+            }
+            return
+        }
         if (!shouldGenerateImage && !shouldEditImage && !imageConfirmed && !paidFeatureConfirmed && !pendingPaidFeature.isNullOrBlank()) {
             val feature = pendingPaidFeature.orEmpty()
             busy = true
@@ -2086,11 +2119,11 @@ fun NaeemApp(
                         val findings = deepSearchClient.search(finalQuestion, 8, BuildConfig.CHAT_GATEWAY_URL, accessTokenForMemory)
                         val sourceText = findings.mapIndexed { index, item -> "[$index] ${item.title}\n${item.snippet}\nURL: ${item.url}" }.joinToString("\n\n")
                         val researchPrompt = "برای پرسش زیر یک گزارش پژوهشی دقیق و فارسی بنویس. از منابع زیر استفاده کن، ادعاها را به شماره منبع ارجاع بده، اختلاف اطلاعات را مشخص کن و در پایان فهرست منابع را با URL کامل بیاور. اگر منابع کافی نیستند صادقانه بگو.\n\nپرسش: $finalQuestion\n\nمنابع وب:\n$sourceText$userContext"
-                        val report = sendChat(researchPrompt, image = imageToSend, paidFeature = featureForThisMessage)
+                        val report = sendChat(researchPrompt, image = imageToSend, paidFeature = featureForThisMessage, allowPaidGisoo = paidFeatureConfirmed)
                         report + "\n\nمنابع بررسی‌شده:\n" + findings.mapIndexed { index, item -> "[${index + 1}] ${item.title} — ${item.url}" }.joinToString("\n")
                     } else {
                         val memoryAwarePrompt = "زمینه کاربر:\n$userContext${twinStore.conversationContext(finalQuestion)}\n\nدرخواست کاربر:\n$finalQuestion"
-                        sendChat(memoryAwarePrompt, imageToSend, featureForThisMessage)
+                        sendChat(memoryAwarePrompt, imageToSend, featureForThisMessage, allowPaidGisoo = paidFeatureConfirmed)
                     }
                     learnDna(finalQuestion, answer)
                     messages.add(ChatMessage(answer, false, provider = client.lastProviderLabel.takeIf { it.isNotBlank() }))
@@ -2593,16 +2626,22 @@ fun NaeemApp(
                         }
                         if (showPaidCostConfirm) {
                             AlertDialog(
-                                onDismissRequest = { showPaidCostConfirm = false; pendingPaidFeature = null },
+                                onDismissRequest = { showPaidCostConfirm = false; pendingPaidFeature = null; pendingPaidChatModelConfirm = false },
                                 containerColor = Panel,
-                                title = { Text("تأیید هزینه اجرای مدل", color = Gold) },
-                                text = { Text("برآورد هزینه این اجرا: حدود " + java.text.NumberFormat.getNumberInstance(java.util.Locale.US).format(pendingPaidEstimateCredits) + " کردیت. هزینه نهایی بر اساس مصرف واقعی محاسبه و از کیف پول ایما کسر می‌شود." + if (pendingPaidCanAfford) "" else "\n\nموجودی کیف پول برای این اجرا کافی نیست؛ ابتدا کیف پول را شارژ کن.") },
+                                title = { Text(if (pendingPaidChatModelConfirm) "تأیید هزینه مدل چت گیسو" else "تأیید هزینه اجرای مدل", color = Gold) },
+                                text = { Text(
+                                    (if (pendingPaidChatModelConfirm) "این پیام با مدل پولی گیسو اجرا می‌شود. " else "") +
+                                        "برآورد هزینه این اجرا: حدود " + java.text.NumberFormat.getNumberInstance(java.util.Locale.US).format(pendingPaidEstimateCredits) +
+                                        " کردیت. هزینه نهایی بر اساس مصرف واقعی محاسبه و از کیف پول ایما کسر می‌شود." +
+                                        if (pendingPaidCanAfford) "" else "\n\nموجودی کیف پول برای این اجرا کافی نیست؛ ابتدا کیف پول را شارژ کن."
+                                ) },
                                 confirmButton = { TextButton(enabled = pendingPaidCanAfford, onClick = {
                                     showPaidCostConfirm = false
-                                    pendingPaidFeature = pendingPaidFeatureForConfirm
+                                    pendingPaidChatModelConfirm = false
+                                    pendingPaidFeature = pendingPaidFeatureForConfirm.takeIf { it.isNotBlank() }
                                     sendMessage(questionOverride = pendingPaidPrompt, paidFeatureConfirmed = true)
                                 }) { Text("تأیید و ادامه", color = if (pendingPaidCanAfford) Gold else Muted) } },
-                                dismissButton = { TextButton(onClick = { showPaidCostConfirm = false; pendingPaidFeature = null }) { Text("انصراف") } }
+                                dismissButton = { TextButton(onClick = { showPaidCostConfirm = false; pendingPaidFeature = null; pendingPaidChatModelConfirm = false }) { Text("انصراف") } }
                             )
                         }
                         if (showExperientialModelsDialog) {
