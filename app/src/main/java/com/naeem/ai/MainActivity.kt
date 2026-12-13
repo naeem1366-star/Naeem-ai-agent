@@ -813,6 +813,7 @@ fun NaeemApp(
     var showChatImageEditModelPicker by remember { mutableStateOf(false) }
     var chatImageEditModels by remember { mutableStateOf<List<GisooCatalogModel>>(emptyList()) }
     var pendingImageEditModelId by remember { mutableStateOf("") }
+    var pendingImageIsEdit by remember { mutableStateOf(false) }
     var pendingImageEditModelName by remember { mutableStateOf("") }
     var showPaidCostConfirm by remember { mutableStateOf(false) }
     var pendingPaidPrompt by remember { mutableStateOf("") }
