@@ -19,7 +19,14 @@ class GroqSpeechClient {
         .writeTimeout(45, TimeUnit.SECONDS)
         .build()
 
-    suspend fun transcribeViaGateway(gatewayUrl: String, accessToken: String, audioFile: File, model: String = ""): String =
+    suspend fun transcribeViaGateway(
+        gatewayUrl: String,
+        accessToken: String,
+        audioFile: File,
+        model: String = "",
+        allowPaid: Boolean = false,
+        approvedMaxCredits: Long = 0L
+    ): String =
         withContext(Dispatchers.IO) {
             val root = gatewayUrl.trim().trimEnd('/')
             require(root.startsWith("https://", ignoreCase = true)) { "نشانی درگاه امن تشخیص گفتار تنظیم نشده است." }
@@ -30,7 +37,13 @@ class GroqSpeechClient {
             val body = MultipartBody.Builder()
                 .setType(MultipartBody.FORM)
                 .addFormDataPart("file", audioFile.name, audioFile.asRequestBody("audio/mp4".toMediaType()))
-                .apply { if (model.isNotBlank()) addFormDataPart("model", model.trim()) }
+                .apply {
+                    if (model.isNotBlank()) addFormDataPart("model", model.trim())
+                    if (model.startsWith("gisoo:") && allowPaid && approvedMaxCredits > 0L) {
+                        addFormDataPart("allow_paid", "true")
+                        addFormDataPart("approved_max_credits", approvedMaxCredits.toString())
+                    }
+                }
                 .build()
             val request = Request.Builder()
                 .url("$root/v1/audio/transcriptions")
@@ -45,7 +58,7 @@ class GroqSpeechClient {
                         val json = JSONObject(raw)
                         json.optJSONObject("error")?.optString("message")
                             ?.takeIf { it.isNotBlank() } ?: json.optString("message").ifBlank { raw }
-                    }.getOrDefault(raw).take(500)
+                    }.getOrDefault(raw).replace(Regex("(?i)\\b(?:gisoo|گیسو)\\b"), "سرویس مدل").take(500)
                     throw IllegalStateException("خطای تشخیص گفتار فارسی (HTTP ${response.code}): ${detail.ifBlank { "سرویس موقتاً در دسترس نیست." }}")
                 }
                 val transcript = runCatching { JSONObject(raw).optString("text").trim() }.getOrDefault("")
