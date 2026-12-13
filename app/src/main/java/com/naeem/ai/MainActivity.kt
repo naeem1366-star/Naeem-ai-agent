@@ -2158,7 +2158,8 @@ fun NaeemApp(
                         model = "gisoo:" + selectedEditModel,
                         prompt = finalQuestion,
                         outputFormat = "png",
-                        referenceImages = listOf(imageToSend ?: throw IllegalStateException("تصویر مرجع پیدا نشد."))
+                        referenceImages = listOf(imageToSend ?: throw IllegalStateException("تصویر مرجع پیدا نشد.")),
+                        approvedMaxCredits = pendingImageEstimateCredits
                     )
                     dataStore.saveImage(bitmap, finalQuestion)
                     albumImages = dataStore.images()
@@ -2171,7 +2172,8 @@ fun NaeemApp(
                         BuildConfig.CHAT_GATEWAY_URL,
                         chatAccessTokenProvider(),
                         if (imageModel.startsWith("gisoo:")) imageModel else "gisoo:" + imageModel,
-                        finalQuestion
+                        finalQuestion,
+                        approvedMaxCredits = pendingImageEstimateCredits
                     )
                     dataStore.saveImage(bitmap, finalQuestion)
                     albumImages = dataStore.images()
