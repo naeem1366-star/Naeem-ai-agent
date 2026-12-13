@@ -2655,7 +2655,8 @@ fun NaeemApp(
                             Surface(
                                 onClick = {
                                     showEmaChatModelPicker = true
-                                    if (!emaChatModelsLoaded && !emaChatModelsLoading) {
+                                    // Refresh the live Gisoo catalogue every time the picker opens so newly added models appear without an app update.
+                                    if (!emaChatModelsLoading) {
                                         emaChatModelsLoading = true
                                         emaChatModelsError = ""
                                         scope.launch {
