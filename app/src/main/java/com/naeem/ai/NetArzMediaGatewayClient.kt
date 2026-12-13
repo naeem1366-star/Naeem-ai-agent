@@ -244,7 +244,8 @@ class NetArzMediaGatewayClient(
         referenceImages: List<String> = emptyList(),
         referenceVideoUrl: String? = null,
         referenceAudio: List<String> = emptyList(),
-        negativePrompt: String = ""
+        negativePrompt: String = "",
+        approvedMaxCredits: Long = 0L
     ): NetArzVideoJob = withContext(Dispatchers.IO) {
         require(prompt.isNotBlank()) { "توضیح ویدیو را بنویس." }
         require(prompt.length <= 4000) { "توضیح ویدیو نباید بیشتر از ۴۰۰۰ نویسه باشد." }
@@ -259,6 +260,8 @@ class NetArzMediaGatewayClient(
         }
         val payload = JSONObject().put("model", model).put("prompt", prompt.trim())
             .put("seconds", seconds.toString()).put("size", size)
+            .put("allow_paid", approvedMaxCredits > 0L)
+            .put("approved_max_credits", approvedMaxCredits)
         if (!imageBase64.isNullOrBlank()) payload.put("image", "data:image/jpeg;base64,$imageBase64")
         if (referenceImages.isNotEmpty()) payload.put("reference_images", JSONArray().apply {
             referenceImages.forEach { put(if (it.startsWith("https://") || it.startsWith("data:image/")) it else "data:image/jpeg;base64,$it") }
