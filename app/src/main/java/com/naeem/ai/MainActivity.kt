@@ -1996,7 +1996,7 @@ fun NaeemApp(
         }
         val fileContext = fileTextToSend?.let { "\n\nمحتوای فایل پیوست «${fileNameToSend ?: "فایل متنی"}»:\n$it" }.orEmpty()
         val finalQuestion = (question.ifBlank { if (imageToSend != null) "این تصویر را با جزئیات بررسی و تحلیل کن." else "این فایل را بررسی کن." } + fileContext).trim()
-        val shouldEditImage = !imageToSend.isNullOrBlank() && fileTextToSend == null && isImageEditRequest(finalQuestion)
+        val shouldEditImage = !imageToSend.isNullOrBlank() && fileTextToSend == null && (isImageEditRequest(finalQuestion) || imageMode)
         val shouldGenerateImage = !shouldEditImage && (imageMode || (fileTextToSend == null && isImageGenerationRequest(finalQuestion)))
         if (!toolIntentConfirmed) {
             val toolIntent = ChatToolIntentRouter.detect(
@@ -2018,6 +2018,7 @@ fun NaeemApp(
                 try {
                     val token = chatAccessTokenProvider()
                     val catalog = GisooCatalogClient(BuildConfig.CHAT_GATEWAY_URL, token).models("image")
+                    val preferredId = if (selectedChatProvider == "gisoo") model.removePrefix("gisoo:") else imageModel.removePrefix("gisoo:")
                     val compatible = catalog.filter { candidate ->
                         val caps = runCatching { org.json.JSONObject(candidate.capabilitiesJson) }.getOrDefault(org.json.JSONObject())
                         val supportsReferences = caps.optBoolean("image_input") || caps.optBoolean("input_image") ||
@@ -2034,10 +2035,11 @@ fun NaeemApp(
                             "input_tokens_per_million", "image_input_tokens_per_million"
                         ).any { (rates[it] ?: 0.0) > 0.0 }
                         supportsReferences && hasSupportedPrice
-                    }
+                    }.sortedBy { if (it.id == preferredId) 0 else 1 }
                     if (compatible.isEmpty()) {
-                        throw IllegalStateException("در حال حاضر مدل پولیِ دارای قابلیت ویرایش با عکس مرجع و تعرفه فعال در دسترس نیست؛ هیچ هزینه‌ای کسر نشد.")
+                        throw IllegalStateException("مدل فعالِ دارای قابلیت ویرایش با عکس مرجع و تعرفه مشخص پیدا نشد؛ هیچ هزینه‌ای کسر نشد.")
                     }
+                    pendingImageIsEdit = true
                     chatImageEditModels = compatible
                     pendingImagePrompt = finalQuestion
                     showChatImageEditModelPicker = true
@@ -2056,18 +2058,28 @@ fun NaeemApp(
                 try {
                     val token = chatAccessTokenProvider()
                     val catalog = GisooCatalogClient(BuildConfig.CHAT_GATEWAY_URL, token).models("image")
-                    val modelId = imageModel.removePrefix("gisoo:")
-                    val selected = catalog.firstOrNull { it.id == modelId || it.id == imageModel }
-                        ?: throw IllegalStateException("مدل انتخاب‌شده در فهرست مدل‌های تصویر پیدا نشد.")
-                    val rates = selected.pricingRates
-                    val estimate = rates["per_image"] ?: rates["image_per_image"] ?: rates["per_request"]
-                        ?: ((rates["output_per_million"] ?: rates["image_output_per_million"] ?: 0.0) * 1200.0 / 1_000_000.0)
-                    if (!(estimate > 0.0)) throw IllegalStateException("تعرفه این مدل دریافت نشد؛ برای جلوگیری از هزینه نامعلوم، تصویر ساخته نشد.")
+                    val preferredId = if (selectedChatProvider == "gisoo") model.removePrefix("gisoo:") else imageModel.removePrefix("gisoo:")
+                    val compatible = catalog.filter { candidate ->
+                        val rates = candidate.pricingRates
+                        listOf(
+                            "per_image", "image_per_image", "price_per_image", "usd_per_image", "output_per_image",
+                            "image_output_per_image", "per_request", "price_per_request", "usd_per_request",
+                            "output_per_million", "image_output_per_million", "output_usd_per_million",
+                            "usd_output_per_million", "completion_per_million", "output_tokens_per_million",
+                            "image_output_tokens_per_million", "input_per_million", "image_input_per_million",
+                            "input_usd_per_million", "usd_input_per_million", "prompt_per_million",
+                            "input_tokens_per_million", "image_input_tokens_per_million"
+                        ).any { (rates[it] ?: 0.0) > 0.0 }
+                    }.sortedBy { if (it.id == preferredId) 0 else 1 }
+                    if (compatible.isEmpty()) {
+                        throw IllegalStateException("مدل فعال ساخت تصویر با تعرفهٔ مشخص در فهرست زنده پیدا نشد؛ هیچ هزینه‌ای کسر نشد.")
+                    }
+                    pendingImageIsEdit = false
+                    chatImageEditModels = compatible
                     pendingImagePrompt = finalQuestion
-                    pendingImageEstimateCredits = kotlin.math.ceil(estimate).toLong().coerceAtLeast(1L)
-                    showImageCostConfirm = true
+                    showChatImageEditModelPicker = true
                 } catch (e: Exception) {
-                    error = e.message ?: "برآورد هزینه ساخت تصویر ناموفق بود."
+                    error = e.message ?: "دریافت مدل‌های ساخت تصویر ناموفق بود."
                 } finally {
                     busy = false
                 }
