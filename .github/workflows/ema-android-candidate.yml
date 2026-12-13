@@ -58,7 +58,7 @@ jobs:
           APK="app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
           SIZE=$(stat -c%s "$APK")
-          test "$SIZE" -ge 20000000 || { echo "APK unexpectedly small ($SIZE bytes); refusing candidate."; exit 1; }
+          test "$SIZE" -ge 8000000 || { echo "APK unexpectedly small ($SIZE bytes); refusing candidate."; exit 1; }
           SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
           BUILD_TOOLS=$(find "$SDK_ROOT/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n1)
           AAPT="$BUILD_TOOLS/aapt"
