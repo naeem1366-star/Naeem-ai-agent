@@ -1806,13 +1806,13 @@ Deno.serve(async (request: Request) => {
             method: "POST", body: JSON.stringify({ p_reservation_id: gisooBilling.reservationId, p_reason: "gisoo_tts_invalid_audio" }),
           }).catch(() => null);
           console.error("EMA Gisoo TTS returned non-audio payload", { content_type: audioType, bytes: audio.byteLength });
-          return reply({ error: { code: "GISOO_TTS_INVALID_AUDIO", message: "گیسو به‌جای فایل صوتی، پاسخ نامعتبر برگرداند." } }, 502);
+          return reply({ error: { code: "GISOO_TTS_INVALID_AUDIO", message: "سرویس گفتار به‌جای فایل صوتی، پاسخ نامعتبر برگرداند." } }, 502);
         }
         if (!audio.byteLength) {
           if (gisooBilling?.reservationId) await serviceFetch("rpc/ema_release_credits", {
             method: "POST", body: JSON.stringify({ p_reservation_id: gisooBilling.reservationId, p_reason: "gisoo_tts_empty_response" }),
           }).catch(() => null);
-          return reply({ error: { code: "GISOO_TTS_EMPTY_RESPONSE", message: "گیسو فایل صوتی خالی برگرداند." } }, 502);
+          return reply({ error: { code: "GISOO_TTS_EMPTY_RESPONSE", message: "سرویس گفتار فایل صوتی خالی برگرداند." } }, 502);
         }
         const reportedUsd = Number(speechResponse.headers.get("x-gisoo-cost-usd") || speechResponse.headers.get("x-request-cost-usd") || 0);
         const actualTtsUsd = reportedUsd > 0 ? reportedUsd : gisooEstimatedUsd;
@@ -1839,7 +1839,7 @@ Deno.serve(async (request: Request) => {
           ? "برای ساخت صدا ابتدا کیف پول EMA را شارژ کن."
           : detail === "INSUFFICIENT_AI_CREDIT"
             ? "اعتبار کیف پول برای ساخت صدا کافی نیست."
-            : "ساخت صدای گیسو ناموفق بود؛ اعتبار و تنظیمات مدل را بررسی کن." } }, status);
+            : "ساخت صدای فارسی ناموفق بود؛ اعتبار و تنظیمات مدل را بررسی کن." } }, status);
       }
     }
 
