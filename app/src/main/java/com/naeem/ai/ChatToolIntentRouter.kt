@@ -22,9 +22,19 @@ object ChatToolIntentRouter {
         imageGeneration: Boolean = false,
         imageEdit: Boolean = false,
         searchMode: Boolean = false
-    ): ChatToolIntentType? {
-        if (searchMode) return null
-        if (imageMode || imageGeneration || imageEdit) return ChatToolIntentType.IMAGE
+    ): ChatToolIntentType? = detectAll(
+        text, imageMode, imageGeneration, imageEdit, searchMode
+    ).firstOrNull()
+
+    fun detectAll(
+        text: String,
+        imageMode: Boolean = false,
+        imageGeneration: Boolean = false,
+        imageEdit: Boolean = false,
+        searchMode: Boolean = false
+    ): List<ChatToolIntentType> {
+        if (searchMode) return emptyList()
+        if (imageMode || imageGeneration || imageEdit) return listOf(ChatToolIntentType.IMAGE)
 
         val q = text.lowercase()
             .replace('ي', 'ی')
@@ -36,31 +46,29 @@ object ChatToolIntentRouter {
             "میخوام", "می خوام", "می‌خوام", "میخواهم", "می خواهم", "می‌خواهم",
             "create", "generate", "make", "build", "produce"
         )
+        val found = mutableListOf<ChatToolIntentType>()
 
-        if (has("اپلیکیشن", "اپ اندروید", "اپلیکیشن اندروید", "برنامه اندروید", "ساخت اپ", "app builder") && wantsCreate) {
-            return ChatToolIntentType.APP
-        }
+        if (wantsCreate && has(
+            "اپلیکیشن", "اپ اندروید", "اپلیکیشن اندروید", "برنامه اندروید",
+            "ساخت اپ", "ساخت برنامه", "نرم افزار", "نرم‌افزار", "app builder"
+        )) found += ChatToolIntentType.APP
+
         if (has("تحقیق عمیق", "تحقیق کن", "جستجو کن", "جست‌وجو کن", "بررسی منابع", "deep research", "research this")) {
-            return ChatToolIntentType.RESEARCH
+            found += ChatToolIntentType.RESEARCH
         }
         if (has("تبدیل گفتار به متن", "گفتار به متن", "تبدیل صدا به متن", "صدا رو متن کن", "صدا را متن کن", "صوت به متن", "پیاده سازی صدا", "پیاده‌سازی صدا", "transcribe", "speech to text")) {
-            return ChatToolIntentType.SPEECH_TO_TEXT
+            found += ChatToolIntentType.SPEECH_TO_TEXT
         }
         if (has("تغییر صدا", "تغییر صدای", "صدای من رو تغییر", "صدای من را تغییر", "عوض کردن صدا", "تبدیل صدای", "voice changer", "voice conversion")) {
-            return ChatToolIntentType.VOICE_CHANGE
+            found += ChatToolIntentType.VOICE_CHANGE
         }
         if (has("متن به گفتار", "تبدیل متن به صدا", "متن رو بخون", "متن را بخوان", "با صدا بخون", "با صدا بخوان", "text to speech", "speak this")) {
-            return ChatToolIntentType.TEXT_TO_SPEECH
+            found += ChatToolIntentType.TEXT_TO_SPEECH
         }
-        if (wantsCreate && has("ویدیو", "ویدئو", "کلیپ", "video", "clip")) {
-            return ChatToolIntentType.VIDEO
-        }
-        if (wantsCreate && has("موسیقی", "موزیک", "آهنگ", "ترانه", "music", "song")) {
-            return ChatToolIntentType.MUSIC
-        }
-        if (wantsCreate && has("عکس", "تصویر", "پوستر", "illustration", "image", "picture")) {
-            return ChatToolIntentType.IMAGE
-        }
-        return null
+        if (wantsCreate && has("ویدیو", "ویدئو", "کلیپ", "video", "clip")) found += ChatToolIntentType.VIDEO
+        if (wantsCreate && has("موسیقی", "موزیک", "آهنگ", "ترانه", "music", "song")) found += ChatToolIntentType.MUSIC
+        if (wantsCreate && has("عکس", "تصویر", "پوستر", "illustration", "image", "picture")) found += ChatToolIntentType.IMAGE
+
+        return found.distinct()
     }
 }
