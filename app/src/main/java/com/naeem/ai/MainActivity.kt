@@ -1933,7 +1933,14 @@ fun NaeemApp(
             scope.launch {
                 try {
                     val token = chatAccessTokenProvider()
-                    val estimate = client.estimateChatModel(BuildConfig.CHAT_GATEWAY_URL, token, model.removePrefix("gisoo:"), finalQuestion)
+                    val estimate = client.estimateChatModel(
+                        BuildConfig.CHAT_GATEWAY_URL,
+                        token,
+                        model.removePrefix("gisoo:"),
+                        finalQuestion,
+                        history = messages.takeLast(16).map { it.fromUser to it.text },
+                        hasImage = !imageToSend.isNullOrBlank()
+                    )
                     val estimatedCredits = estimate.optLong("estimatedCredits", 0L)
                     if (estimatedCredits <= 0L) throw IllegalStateException("هزینه این مدل قابل برآورد نیست؛ اجرا متوقف شد.")
                     pendingPaidPrompt = finalQuestion
