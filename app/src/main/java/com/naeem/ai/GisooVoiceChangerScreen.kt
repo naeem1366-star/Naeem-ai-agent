@@ -112,7 +112,7 @@ fun GisooVoiceChangerScreen(
             Column(Modifier.weight(1f)) {
                 Text("EMA · VOICE LAB", color = Color(0xFF8DE6C3), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                 Text(if (isEnglish) "Voice changer" else "استودیوی تغییر صدا", color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                Text(selectedModel, color = Color(0xFFB7C7D8), style = MaterialTheme.typography.labelSmall)
+                Text(voiceModelName.ifBlank { selectedModel.removePrefix("gisoo:") }, color = Color(0xFFB7C7D8), style = MaterialTheme.typography.labelSmall)
             }
             IconButton(onClick = onClose) { Icon(Icons.Default.Close, null, tint = Color.White) }
         }
