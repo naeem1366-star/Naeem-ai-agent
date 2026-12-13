@@ -91,8 +91,8 @@ internal class GisooCatalogClient(private val gatewayUrl: String, private val to
                             val capText = caps.keys().asSequence().filter { key -> caps.opt(key) !is JSONObject }.take(6)
                                 .map { key -> "$key: ${caps.optString(key)}" }.joinToString(" · ")
                             fun publicText(value: String): String = value
-                                .replace(Regex("(?i)\\\\b(?:gisoo|گیسو)\\\\b"), "")
-                                .replace(Regex("\\\\s{2,}"), " ")
+                                .replace(Regex("(?i)\\b(?:gisoo|گیسو)\\b"), "")
+                                .replace(Regex("\\s{2,}"), " ")
                                 .trim(' ', '·', '-', '—')
                             val publicName = publicText(item.optString("name")).ifBlank { id.substringAfterLast('/') }
                             val publicOwner = publicText(item.optString("owned_by")).ifBlank { "EMA AI" }
