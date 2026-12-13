@@ -3641,10 +3641,11 @@ Deno.serve(async (request: Request) => {
     // Super-admin status is verified server-side and bypasses the public free-chat cap.
     const superAdminChatAccess = await isSuperAdmin();
     if (requestedProvider === "gisoo") {
-      if (body?.allow_paid !== true) {
+      const approvedMaxCredits = Number(body?.approved_max_credits || 0);
+      if (body?.allow_paid !== true || !Number.isSafeInteger(approvedMaxCredits) || approvedMaxCredits <= 0) {
         return reply({ error: {
           code: "PAID_CONFIRMATION_REQUIRED",
-          message: "برای اجرای این مدل پولی، ابتدا هزینه را در برنامه تأیید کن.",
+          message: "برای اجرای این مدل پولی، ابتدا برآورد هزینه را در برنامه تأیید کن.",
         } }, 402);
       }
       const requestedModel = String(body?.model || "").trim();
@@ -3695,6 +3696,14 @@ Deno.serve(async (request: Request) => {
         const estimateUsd = ((estimatedInputTokens * inputRate) + (maxTokens * outputRate)) / 1_000_000;
         {
           reserveCredits = Math.max(1, Math.ceil(estimateUsd * usdToToman * (1 + markupBps / 10000) * creditsPerToman));
+          if (reserveCredits > approvedMaxCredits) {
+            return reply({ error: {
+              code: "PAID_ESTIMATE_CHANGED",
+              message: "هزینهٔ نهایی برآوردشده از سقفی که تأیید کردی بیشتر شده است؛ لطفاً مبلغ جدید را دوباره بررسی و تأیید کن.",
+              estimated_credits: reserveCredits,
+              approved_max_credits: approvedMaxCredits,
+            } }, 409);
+          }
           if (walletBalance < reserveCredits) {
             return reply({ error: { code: "INSUFFICIENT_AI_CREDIT", message: "اعتبار کیف پول برای اجرای این مدل کافی نیست.", balance_credits: walletBalance, required_credits: reserveCredits } }, 402);
           }
