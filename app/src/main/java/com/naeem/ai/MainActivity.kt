@@ -2476,7 +2476,8 @@ fun NaeemApp(
                             }
                         }
                         if (showEmaChatModelPicker) {
-                            val filteredChatModels = emaChatModels.filter {
+                            // Hide models whose live catalog entry has no usable price; a paid model must be estimable before selection.
+                            val filteredChatModels = emaChatModels.filter { it.price.isNotBlank() }.filter {
                                 val q = emaChatModelSearch.trim()
                                 q.isBlank() || it.name.contains(q, true) || it.id.contains(q, true) || it.provider.contains(q, true)
                             }
