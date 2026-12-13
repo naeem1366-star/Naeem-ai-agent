@@ -5143,10 +5143,18 @@ private fun PostLoginOrbWelcome(onFinished: () -> Unit) {
         exo.addListener(object : androidx.media3.common.Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 if (isPlaying) {
-                    Handler(Looper.getMainLooper()).postDelayed({
-                        if (exo.playbackState != androidx.media3.common.Player.STATE_ENDED) {
-                            exo.volume = 1f
+                    val audioHandler = Handler(Looper.getMainLooper())
+                    audioHandler.postDelayed({
+                        var step = 0
+                        val fadeIn = object : Runnable {
+                            override fun run() {
+                                if (exo.playbackState == androidx.media3.common.Player.STATE_ENDED) return
+                                step += 1
+                                exo.volume = (step / 4f).coerceIn(0f, 1f)
+                                if (step < 4) audioHandler.postDelayed(this, 100L)
+                            }
                         }
+                        fadeIn.run()
                     }, 2200L)
                     exo.removeListener(this)
                 }
