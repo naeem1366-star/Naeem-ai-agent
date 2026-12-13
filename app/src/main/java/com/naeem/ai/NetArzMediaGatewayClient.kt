@@ -206,7 +206,8 @@ class NetArzMediaGatewayClient(
         prompt: String,
         seconds: Double? = null,
         temperature: Double? = null,
-        seed: Long? = null
+        seed: Long? = null,
+        approvedMaxCredits: Long = 0L
     ): NetArzMusicResult = withContext(Dispatchers.IO) {
         require(prompt.isNotBlank()) { "توضیح موسیقی را بنویس." }
         require(prompt.length <= 4000) { "توضیح موسیقی نباید بیشتر از ۴۰۰۰ نویسه باشد." }
@@ -214,6 +215,8 @@ class NetArzMediaGatewayClient(
         if (seconds != null) payload.put("seconds", seconds)
         if (temperature != null) payload.put("temperature", temperature)
         if (seed != null) payload.put("seed", seed)
+        payload.put("allow_paid", approvedMaxCredits > 0L)
+            .put("approved_max_credits", approvedMaxCredits)
         val req = request("/v1/media/music").header("Content-Type", "application/json")
             .post(payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType())).build()
         http.newCall(req).execute().use { response ->
