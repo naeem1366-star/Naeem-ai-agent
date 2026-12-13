@@ -1805,6 +1805,27 @@ fun NaeemApp(
         }
     }
 
+    suspend fun transcribeRecordedAudio(
+        audioFile: java.io.File,
+        modelId: String,
+        allowPaid: Boolean = false,
+        approvedMaxCredits: Long = 0L
+    ): String {
+        val token = chatAccessTokenProvider()
+        return try {
+            groqSpeechClient.transcribeViaGateway(
+                BuildConfig.CHAT_GATEWAY_URL, token, audioFile, modelId, allowPaid, approvedMaxCredits
+            ).trim()
+        } catch (first: Exception) {
+            if (!first.message.orEmpty().contains("HTTP 401")) throw first
+            val refreshedToken = chatAccessTokenRefreshProvider()
+            check(refreshedToken.isNotBlank()) { "نشست ورود منقضی شده؛ دوباره وارد حساب شو." }
+            groqSpeechClient.transcribeViaGateway(
+                BuildConfig.CHAT_GATEWAY_URL, refreshedToken, audioFile, modelId, allowPaid, approvedMaxCredits
+            ).trim()
+        }
+    }
+
     val endListening = remember {
         {
             if (listening) {
