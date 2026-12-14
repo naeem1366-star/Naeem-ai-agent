@@ -152,7 +152,7 @@ class AssistantDataStore(context: Context) {
         (0 until array.length()).mapNotNull { index ->
             val item = array.optJSONObject(index) ?: return@mapNotNull null
             val name = item.optString("file")
-            if (name.isBlank() || name.contains('/') || name.contains('\\\\')) return@mapNotNull null
+            if (!name.matches(Regex("ema_video_[0-9]+\\.mp4"))) return@mapNotNull null
             val file = File(videoAlbumDir, name)
             if (!file.isFile || file.length() <= 0L) return@mapNotNull null
             SavedVideo(file, item.optString("prompt"), item.optString("model"), item.optLong("createdAt"))
