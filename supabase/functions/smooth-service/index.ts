@@ -3826,12 +3826,19 @@ Deno.serve(async (request: Request) => {
             body: JSON.stringify({
               model: String(freeModel.id),
               messages: body.messages,
-              stream: false,
+              stream: body.stream === true,
               max_tokens: Math.min(4096, Math.max(1, Number(body.max_tokens) || 2400)),
               temperature: typeof body.temperature === "number" ? Math.min(1, Math.max(0, body.temperature)) : 0.65,
             }),
             signal: AbortSignal.timeout(45000),
           });
+          if (upstream.ok && body.stream === true &&
+              (upstream.headers.get("content-type") || "").toLowerCase().includes("text/event-stream") && upstream.body) {
+            return new Response(upstream.body, {
+              status: 200,
+              headers: { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-cache", "X-Accel-Buffering": "no" },
+            });
+          }
           const raw = await upstream.text();
           if (upstream.ok) {
             const result = JSON.parse(raw);
@@ -4040,7 +4047,7 @@ Deno.serve(async (request: Request) => {
               : String(body.model).trim())
           : provider.model,
       messages: body.messages,
-      stream: false,
+      stream: body.stream === true,
       max_tokens: Math.min(4096, Math.max(1, Number(body.max_tokens) || 2400)),
       temperature: typeof body.temperature === "number" ? Math.min(1, Math.max(0, body.temperature)) : 0.65,
     });
@@ -4157,6 +4164,14 @@ Deno.serve(async (request: Request) => {
         for (const modelCandidate of modelCandidates) {
           providerPayload.model = modelCandidate;
           const upstream = await callChatProvider(provider, providerPayload, 45000);
+          if (body.stream === true && upstream.ok &&
+              (upstream.headers.get("content-type") || "").toLowerCase().includes("text/event-stream") && upstream.body) {
+            console.log("EMA free chat streaming started", { provider: provider.name, model: modelCandidate, user_id: userId });
+            return new Response(upstream.body, {
+              status: 200,
+              headers: { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-cache", "X-Accel-Buffering": "no" },
+            });
+          }
           const providerText = await upstream.text();
           if (!upstream.ok) {
             const providerDetail = providerText.slice(0, 240);
