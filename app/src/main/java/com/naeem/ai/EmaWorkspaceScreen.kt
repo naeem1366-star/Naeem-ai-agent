@@ -773,70 +773,53 @@ private fun OfficeFloor(team: List<WorkspaceAgent>, onAgentClick: (WorkspaceAgen
 
 @Composable
 private fun AgentDeskCard(agent: WorkspaceAgent, modifier: Modifier = Modifier, isWorking: Boolean = false, onClick: () -> Unit) {
-    val glow by animateFloatAsState(targetValue = if (isWorking) 1f else 0.08f, animationSpec = tween(500), label = "agent-monitor-glow")
-    val idleMotion = rememberInfiniteTransition(label = "office-character-motion")
-    val characterBob by idleMotion.animateFloat(
-        initialValue = -1.5f, targetValue = 1.5f,
-        animationSpec = infiniteRepeatable(tween(1500, easing = LinearEasing), repeatMode = RepeatMode.Reverse),
-        label = "office-character-bob"
-    )
-    val typingPulse by idleMotion.animateFloat(
-        initialValue = 0.35f, targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(650), repeatMode = RepeatMode.Reverse),
-        label = "office-typing-pulse"
-    )
-    Card(
-        modifier = modifier.fillMaxHeight().clickable(onClick = onClick),
-        colors = CardDefaults.cardColors(containerColor = WorkspacePanelAlt.copy(alpha = 0.96f)),
-        shape = RoundedCornerShape(14.dp),
-        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x445D6673))
-    ) {
-        Column(
-            Modifier.fillMaxSize().padding(horizontal = 5.dp, vertical = 6.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            Surface(color = Color(0xFF39334F), shape = RoundedCornerShape(6.dp)) {
-                Row(Modifier.padding(horizontal = 5.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(agent.modelMark, color = WorkspacePurple, fontSize = 8.sp, fontWeight = FontWeight.ExtraBold)
-                }
+    val glow by animateFloatAsState(if (isWorking) 1f else 0.10f, tween(650), label = "monitor-glow")
+    val idle = rememberInfiniteTransition(label = "office-idle")
+    val bob by idle.animateFloat(-1.5f, 1.5f, infiniteRepeatable(tween(1900), RepeatMode.Reverse), label = "avatar-idle")
+    val pulse by idle.animateFloat(0.35f, 1f, infiniteRepeatable(tween(720), RepeatMode.Reverse), label = "screen-pulse")
+    Card(modifier = modifier.fillMaxHeight().clickable(onClick = onClick),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF293236)),
+        shape = RoundedCornerShape(15.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF63716F).copy(alpha = 0.65f))) {
+        Column(Modifier.fillMaxSize().padding(horizontal = 5.dp, vertical = 5.dp),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text(agent.modelMark, color = Color(0xFFD4D9D0), fontSize = 7.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                Box(Modifier.size(6.dp).clip(CircleShape).background(if (isWorking) Color(0xFFC9E2CC) else Color(0xFF82968B)))
             }
-            Box(contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Box(
-                        Modifier.width(48.dp).height(25.dp).clip(RoundedCornerShape(5.dp))
-                            .background(Color(0xFF090E16))
-                            .border(1.dp, if (isWorking) WorkspacePurple.copy(alpha = 0.9f) else Color(0x665D6673), RoundedCornerShape(5.dp)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Box(
-                            Modifier.fillMaxSize().padding(3.dp).clip(RoundedCornerShape(3.dp))
-                                .background(Brush.radialGradient(listOf(
-                                    WorkspacePurple.copy(alpha = 0.16f + 0.72f * glow),
-                                    Color(0xFF17223A),
-                                    Color(0xFF0C111A)
-                                )))
-                        )
-                        if (isWorking) Text("●  ●  ●", color = Color.White.copy(alpha = typingPulse), fontSize = 6.sp)
-                    }
-                    Box(
-                        Modifier.width(58.dp).height(7.dp).clip(RoundedCornerShape(bottomStart = 5.dp, bottomEnd = 5.dp))
-                            .background(Brush.radialGradient(listOf(
-                                WorkspacePurple.copy(alpha = 0.08f + 0.34f * glow),
-                                Color(0xFF4A5360),
-                                Color(0xFF252D37)
-                            )))
-                    )
+            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                Canvas(Modifier.fillMaxSize()) {
+                    val w = size.width
+                    val h = size.height
+                    val cx = w / 2f
+                    drawOval(Color(0x660A1011), androidx.compose.ui.geometry.Offset(w*.12f,h*.70f), androidx.compose.ui.geometry.Size(w*.76f,h*.22f))
+                    val chair = Path().apply { moveTo(cx-w*.13f,h*.48f); lineTo(cx,h*.40f); lineTo(cx+w*.14f,h*.48f); lineTo(cx,h*.57f); close() }
+                    drawPath(chair, Brush.linearGradient(listOf(Color(0xFF89958D),Color(0xFF4D5C57))))
+                    drawLine(Color(0xFF89958D), androidx.compose.ui.geometry.Offset(cx,h*.55f), androidx.compose.ui.geometry.Offset(cx,h*.78f), 2.dp.toPx())
+                    val top = Path().apply { moveTo(cx-w*.40f,h*.55f); lineTo(cx,h*.34f); lineTo(cx+w*.40f,h*.55f); lineTo(cx,h*.76f); close() }
+                    drawPath(top, Brush.linearGradient(listOf(Color(0xFFB4B9AE),Color(0xFF737F78),Color(0xFF9AA59B))))
+                    val front = Path().apply { moveTo(cx-w*.40f,h*.55f); lineTo(cx,h*.76f); lineTo(cx,h*.84f); lineTo(cx-w*.40f,h*.63f); close() }
+                    drawPath(front,Color(0xFF56645E))
+                    val side = Path().apply { moveTo(cx,h*.76f); lineTo(cx+w*.40f,h*.55f); lineTo(cx+w*.40f,h*.63f); lineTo(cx,h*.84f); close() }
+                    drawPath(side,Color(0xFF3D4A45))
+                    val screen = Path().apply { moveTo(cx-w*.20f,h*.25f); lineTo(cx,h*.15f); lineTo(cx+w*.20f,h*.25f); lineTo(cx,h*.36f); close() }
+                    drawPath(screen,Color(0xFF10191B))
+                    val display = Path().apply { moveTo(cx-w*.17f,h*.25f); lineTo(cx,h*.17f); lineTo(cx+w*.17f,h*.25f); lineTo(cx,h*.33f); close() }
+                    drawPath(display,Brush.linearGradient(listOf(Color(0xFFB9C9BE).copy(alpha=.18f+glow*.78f),Color(0xFF38514A),Color(0xFF172321))))
+                    drawLine(Color(0xFFADB8AF), androidx.compose.ui.geometry.Offset(cx,h*.36f), androidx.compose.ui.geometry.Offset(cx,h*.43f), 2.dp.toPx())
+                    drawLine(Color(0xFFADB8AF), androidx.compose.ui.geometry.Offset(cx-w*.07f,h*.44f), androidx.compose.ui.geometry.Offset(cx+w*.07f,h*.44f), 2.dp.toPx())
+                    drawLine(Color(0xFFBAC2B8), androidx.compose.ui.geometry.Offset(cx+w*.29f,h*.49f), androidx.compose.ui.geometry.Offset(cx+w*.29f,h*.34f), 2.dp.toPx())
+                    drawLine(Color(0xFFBAC2B8), androidx.compose.ui.geometry.Offset(cx+w*.29f,h*.34f), androidx.compose.ui.geometry.Offset(cx+w*.36f,h*.30f), 2.dp.toPx())
+                    drawCircle(Color(0xFF9EAD9E), 3.dp.toPx(), androidx.compose.ui.geometry.Offset(cx-w*.29f,h*.49f))
+                    drawLine(Color(0xFF9EAD9E), androidx.compose.ui.geometry.Offset(cx-w*.29f,h*.49f), androidx.compose.ui.geometry.Offset(cx-w*.29f,h*.40f), 1.5.dp.toPx())
                 }
-                Box(Modifier.size(43.dp).clip(CircleShape).background(Color(0xFF343B46)).border(1.dp, WorkspaceGold.copy(alpha = 0.6f), CircleShape), contentAlignment = Alignment.Center) {
-                    Text(agent.emoji, modifier = Modifier.offset(y = characterBob.dp), fontSize = 24.sp)
-                }
-                Box(Modifier.align(Alignment.BottomEnd).size(10.dp).clip(CircleShape).background(WorkspaceGreen).border(1.dp, WorkspacePanelAlt, CircleShape))
+                Text(agent.emoji, modifier = Modifier.align(Alignment.BottomCenter).offset(y=bob.dp), fontSize = 25.sp)
+                if (isWorking) Text("● ● ●", modifier = Modifier.align(Alignment.TopCenter).padding(top=2.dp), color = Color.White.copy(alpha=pulse), fontSize = 8.sp)
             }
-            Text(agent.name, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-            Text(agent.role, color = WorkspaceMuted, fontSize = 8.sp, maxLines = 1, textAlign = TextAlign.Center)
-            Text(agent.modelLabel, color = WorkspacePurple, fontSize = 7.sp, maxLines = 1, textAlign = TextAlign.Center)
-            Text(if (isWorking) "در حال کار · نمایشگر روشن" else "آماده‌به‌کار", color = if (isWorking) WorkspaceGreen else WorkspaceGold, fontSize = 8.sp, maxLines = 1)
+            Text(agent.name, color = Color(0xFFF0F1EB), fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text(agent.role, color = Color(0xFFB9C2BE), fontSize = 8.sp, maxLines = 1, textAlign = TextAlign.Center)
+            Text(agent.modelLabel, color = Color(0xFFD0D8D0), fontSize = 7.sp, maxLines = 1, textAlign = TextAlign.Center)
+            Text(if (isWorking) "در حال اجرا" else "آماده‌به‌کار", color = if (isWorking) Color(0xFFC7E0CA) else Color(0xFFBAC5BD), fontSize = 8.sp)
         }
     }
 }
