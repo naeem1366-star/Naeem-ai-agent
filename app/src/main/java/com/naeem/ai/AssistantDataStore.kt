@@ -7,12 +7,14 @@ import android.util.Base64
 import java.io.File
 
 data class SavedImage(val file: File, val prompt: String, val createdAt: Long)
+data class SavedVideo(val file: File, val prompt: String, val model: String, val createdAt: Long)
 
 data class NotebookNote(val id: String, val code: String, val title: String, val body: String, val createdAt: Long)
 
 class AssistantDataStore(context: Context) {
     private val prefs = context.getSharedPreferences("naeem_ai_assistant_data", Context.MODE_PRIVATE)
     private val albumDir = File(context.filesDir, "image_album").apply { mkdirs() }
+    private val videoAlbumDir = File(context.filesDir, "media_gallery/videos").apply { mkdirs() }
 
     fun memories(): List<String> = prefs.getStringSet("memories", emptySet())?.toList()?.sorted() ?: emptyList()
 
@@ -122,5 +124,49 @@ class AssistantDataStore(context: Context) {
         val updated = (prefs.getStringSet("album_items", emptySet()) ?: emptySet())
             .filterNot { it.startsWith("${item.createdAt}|") }.toSet()
         prefs.edit().putStringSet("album_items", updated).apply()
+    }
+
+    @Synchronized
+    fun saveVideo(bytes: ByteArray, prompt: String, model: String): SavedVideo {
+        require(bytes.isNotEmpty()) { "فایل ویدیوی تولیدشده خالی است." }
+        val timestamp = System.currentTimeMillis()
+        val file = File(videoAlbumDir, "ema_video_$timestamp.mp4")
+        file.outputStream().buffered().use { it.write(bytes) }
+        val array = org.json.JSONArray()
+        videos().forEach { item ->
+            array.put(org.json.JSONObject().put("file", item.file.name).put("prompt", item.prompt)
+                .put("model", item.model).put("createdAt", item.createdAt))
+        }
+        array.put(org.json.JSONObject().put("file", file.name).put("prompt", prompt)
+            .put("model", model).put("createdAt", timestamp))
+        check(prefs.edit().putString("album_videos_v1", array.toString()).commit()) {
+            file.delete()
+            "ثبت ویدیو در گالری EMA ناموفق بود."
+        }
+        return SavedVideo(file, prompt, model, timestamp)
+    }
+
+    @Synchronized
+    fun videos(): List<SavedVideo> = runCatching {
+        val array = org.json.JSONArray(prefs.getString("album_videos_v1", "[]") ?: "[]")
+        (0 until array.length()).mapNotNull { index ->
+            val item = array.optJSONObject(index) ?: return@mapNotNull null
+            val name = item.optString("file")
+            if (name.isBlank() || name.contains('/') || name.contains('\\\\')) return@mapNotNull null
+            val file = File(videoAlbumDir, name)
+            if (!file.isFile || file.length() <= 0L) return@mapNotNull null
+            SavedVideo(file, item.optString("prompt"), item.optString("model"), item.optLong("createdAt"))
+        }.sortedByDescending { it.createdAt }
+    }.getOrDefault(emptyList())
+
+    @Synchronized
+    fun deleteVideo(item: SavedVideo) {
+        item.file.delete()
+        val array = org.json.JSONArray()
+        videos().filterNot { it.createdAt == item.createdAt }.forEach { video ->
+            array.put(org.json.JSONObject().put("file", video.file.name).put("prompt", video.prompt)
+                .put("model", video.model).put("createdAt", video.createdAt))
+        }
+        prefs.edit().putString("album_videos_v1", array.toString()).apply()
     }
 }
