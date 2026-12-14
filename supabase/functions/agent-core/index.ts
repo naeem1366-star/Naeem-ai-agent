@@ -498,7 +498,7 @@ Deno.serve(async (request: Request) => {
     if (!task?.id) return reply({ error: { code: "TASK_CREATE_FAILED" } }, 502);
     await event(task.id, "task_queued", "مأموریت در صف اجرای واقعی تیم قرار گرفت.");
     EdgeRuntime.waitUntil(runTask(task.id, title, goal, agentModels));
-    return reply({ task, engine: { version: "0.3.0", stage: "execution_started", research_requested: researchIntent } }, 202);
+    return reply({ task, engine: { version: "0.3.0", stage: "execution_started", search_pipeline: "auto" } }, 202);
   } catch (error) {
     const status = Number((error as any)?.status) || 500;
     return reply({
