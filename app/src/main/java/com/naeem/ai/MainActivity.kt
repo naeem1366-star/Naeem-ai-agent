@@ -2809,7 +2809,7 @@ fun NaeemApp(
                         .onGloballyPositioned { chatToolbarHeightPx = it.size.height }
                 ) {
                     Column(
-                        Modifier.fillMaxWidth().navigationBarsPadding().imePadding()
+                        Modifier.fillMaxWidth().navigationBarsPadding()
                             .padding(horizontal = 7.dp, vertical = 5.dp),
                         verticalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
