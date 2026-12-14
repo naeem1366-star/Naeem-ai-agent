@@ -74,7 +74,16 @@ private fun referenceMediaDurationMs(context: android.content.Context, uri: Uri)
 }
 
 @Composable
-fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessToken: String, initialPrompt: String = "", freeOnly: Boolean = false, initialModelId: String = "", initialReferenceImageBase64: String? = null) {
+fun ProfessionalVideoDashboard(
+    onClose: () -> Unit,
+    gatewayUrl: String,
+    accessToken: String,
+    initialPrompt: String = "",
+    freeOnly: Boolean = false,
+    initialModelId: String = "",
+    initialReferenceImageBase64: String? = null,
+    onVideoCreated: (ByteArray, String, String) -> Unit = { _, _, _ -> }
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val api = remember(gatewayUrl, accessToken) { NetArzMediaGatewayClient(gatewayUrl, accessToken) }
@@ -545,7 +554,10 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
                                     }
                                 }
                             }
-                            resultBytes = bytes; progress = 100; status = "ویدیو آماده است؛ آن را ذخیره کن."
+                            resultBytes = bytes
+                            onVideoCreated(bytes, prompt.trim(), model.name)
+                            progress = 100
+                            status = "ویدیو آماده شد و در گالری EMA و همین گفتگو ذخیره شد."
                         } catch (e: Exception) {
                             error = e.message ?: "تولید ویدیو ناموفق بود."; status = "فرآیند تولید کامل نشد."
                         } finally { running = false }
