@@ -2434,7 +2434,7 @@ fun NaeemApp(
                     drawerContainerColor = SupraGlass.Deep,
                     drawerContentColor = SupraGlass.Silver
                 ) {
-                    Column(Modifier.fillMaxHeight().padding(horizontal = 14.dp, vertical = 18.dp)) {
+                    Column(Modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 18.dp)) {
                         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Image(painter = painterResource(R.drawable.ic_brain_mark), contentDescription = "EMA", modifier = Modifier.size(76.dp))
@@ -3766,7 +3766,7 @@ fun NaeemApp(
                                     Text(if (msg.fromUser) "شما" else "ایما", color = Gold, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                                     Spacer(Modifier.height(5.dp))
                                     SelectionContainer {
-                                        Text(msg.text, color = SupraGlass.Silver, style = MaterialTheme.typography.bodyLarge)
+                                        Text(msg.text, color = SupraGlass.Silver, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 22.sp))
                                     }
                                     if (msg.fromUser && msg.dnaSaved) {
                                         var showDnaBadge by remember(msg.text) { mutableStateOf(true) }
@@ -3851,10 +3851,8 @@ fun NaeemApp(
                         .background(Color(0x66000812))
                 )
                 Surface(
-                    modifier = Modifier.fillMaxWidth()
-                        .fillMaxHeight(0.96f)
-                        .padding(top = 64.dp, bottom = toolbarInset)
-                        .align(Alignment.BottomCenter),
+                    modifier = Modifier.fillMaxSize()
+                        .padding(top = 64.dp, bottom = toolbarInset),
                     shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp),
                     color = SupraGlass.Night
                 ) {
