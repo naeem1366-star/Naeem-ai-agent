@@ -347,8 +347,12 @@ function startTrailRecording(){
  trailStatus("در حال دریافت موقعیت؛ اجازه GPS را تأیید کن…");
  trailWatchId=navigator.geolocation.watchPosition(position=>{
   const c=position.coords;
-  trailCurrentPoints.push({lat:c.latitude,lon:c.longitude,accuracy:c.accuracy,altitude:c.altitude,time:new Date(position.timestamp).toISOString()});
-  trailStatus("ضبط مسیر فعال است · "+trailCurrentPoints.length+" نقطه ثبت شد · دقت آخرین نقطه "+Math.round(c.accuracy)+" متر");
+  const last=trailCurrentPoints[trailCurrentPoints.length-1];
+  const moved=last?trailDistanceKm([last,{lat:c.latitude,lon:c.longitude}])*1000:Infinity;
+  if((!last||position.timestamp-Date.parse(last.time)>=5000||moved>=5)&&trailCurrentPoints.length<5000){
+   trailCurrentPoints.push({lat:c.latitude,lon:c.longitude,accuracy:c.accuracy,altitude:c.altitude,time:new Date(position.timestamp).toISOString()});
+  }
+  trailStatus("ضبط مسیر فعال است · "+trailCurrentPoints.length+" نقطه ذخیره شد · دقت آخرین موقعیت "+Math.round(c.accuracy)+" متر");
  },error=>trailStatus("خطای GPS: "+error.message),{enableHighAccuracy:true,maximumAge:1000,timeout:15000});
 }
 function trailDistanceKm(points){
