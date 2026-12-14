@@ -336,9 +336,10 @@ fun EmaWorkspaceScreen(
                     debateSession?.let { session ->
                         Text("وضعیت: " + when (session.status) { "queued" -> "در صف"; "running" -> "در حال مناظره"; "completed" -> "تکمیل‌شده"; "failed" -> "ناموفق"; else -> session.status }, color = if (session.status == "completed") WorkspaceGreen else WorkspaceGold, fontSize = 12.sp)
                         debateDetail?.turns?.forEach { turn ->
+                            val displayModel = availableModels.firstOrNull { it.modelId == turn.model }?.name ?: turn.model
                             Card(colors = CardDefaults.cardColors(containerColor = if (turn.speaker == "model_a") WorkspacePanel else WorkspacePanelAlt), shape = RoundedCornerShape(14.dp)) {
                                 Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                    Text((if (turn.speaker == "moderator") "داور EMA" else if (turn.speaker == "model_a") "مدل اول" else "مدل دوم") + " · " + turn.model + " · دور " + turn.round, color = WorkspaceGold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                    Text((if (turn.speaker == "moderator") "داور EMA" else if (turn.speaker == "model_a") "مدل اول" else "مدل دوم") + " · " + displayModel + " · دور " + turn.round, color = WorkspaceGold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                     Text(turn.content, color = Color.White, fontSize = 12.sp)
                                 }
                             }
@@ -477,7 +478,11 @@ fun EmaWorkspaceScreen(
                                                 taskDetail = null
                                                 taskSaved = false
                                                 notice = "مأموریت ثبت شد؛ اجرای سه مرحله‌ای تیم آغاز شد. شناسه: ${result.task.id.take(8)}"
-                                                memoryItems = memoryStore.add("پروژه: $title — هدف: $projectGoal")
+                                                val projectMemory = "پروژه: $title — هدف: $projectGoal"
+                                                memoryItems = memoryStore.add(projectMemory)
+                                                scope.launch {
+                                                    runCatching { memoryClient.saveMemory(BuildConfig.CHAT_GATEWAY_URL, token, projectMemory, type = "project") }
+                                                }
                                                 selectedTab = "office"
                                             } catch (failure: Exception) {
                                                 error = failure.message ?: "ثبت پروژه ناموفق بود."
@@ -512,7 +517,12 @@ fun EmaWorkspaceScreen(
                                 Spacer(Modifier.width(7.dp))
                                 Text("وضعیت کار", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                                 Spacer(Modifier.weight(1f))
-                                Text(if (taskSaved) "ثبت‌شده" else "در حال آماده‌سازی", color = if (taskSaved) WorkspaceGreen else WorkspaceGold, fontSize = 10.sp)
+                                val taskStatus = taskDetail?.task?.status.orEmpty()
+                                Text(
+                                    when { taskStatus == "running" -> "در حال اجرا"; taskStatus == "completed" -> "تکمیل‌شده"; taskStatus == "failed" -> "دارای خطا"; busy -> "در حال ثبت"; else -> "آماده‌سازی" },
+                                    color = if (taskStatus == "completed") WorkspaceGreen else if (taskStatus == "failed") Color(0xFFFFA5A0) else WorkspaceGold,
+                                    fontSize = 10.sp
+                                )
                             }
                             Text(
                                 when {
@@ -533,7 +543,7 @@ fun EmaWorkspaceScreen(
                                         Text(step.title, color = Color.White, fontSize = 11.sp)
                                         Text(listOf(step.provider, step.model).filter { it.isNotBlank() }.joinToString(" · "), color = WorkspaceMuted, fontSize = 9.sp)
                                     }
-                                    Text(step.status, color = WorkspaceMuted, fontSize = 9.sp)
+                                    Text(when (step.status) { "completed" -> "تمام شد"; "running" -> "در حال اجرا"; "failed" -> "خطا"; else -> "در صف" }, color = WorkspaceMuted, fontSize = 9.sp)
                                 }
                             }
                             taskDetail?.finalOutput?.takeIf { it.isNotBlank() }?.let { output ->
@@ -571,8 +581,8 @@ fun EmaWorkspaceScreen(
                     Text("قابلیت‌های این متخصص", color = WorkspaceGold, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     agent.capabilities.forEach { Text("• $it", color = Color.White, fontSize = 12.sp) }
                     HorizontalDivider(color = Color(0x334A5663))
-                    Text("مدل: ${agent.modelLabel}", color = WorkspaceMuted, fontSize = 11.sp)
-                    Text("نشان مدل: ${agent.modelMark} · انتخاب نهایی موتور در مرحلهٔ اجرای واقعی انجام می‌شود.", color = WorkspaceMuted, fontSize = 10.sp)
+                    Text("مدل واقعی: ${agent.modelLabel}", color = WorkspaceMuted, fontSize = 11.sp)
+                    Text("ارائه‌دهنده: ${agent.provider.ifBlank { agent.modelMark }}", color = WorkspaceMuted, fontSize = 10.sp)
                 }
             },
             confirmButton = { TextButton(onClick = { selectedAgent = null }) { Text("بستن", color = WorkspaceGold) } }
