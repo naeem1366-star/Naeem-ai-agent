@@ -159,7 +159,7 @@ fun EmaWorkspaceScreen(
     var selectedAgent by remember { mutableStateOf<WorkspaceAgent?>(null) }
     val manualAgentModels = remember { mutableStateMapOf<String, String>() }
     var agentModelExpanded by remember { mutableStateOf(false) }
-    var selectedTab by remember { mutableStateOf("office") }
+    var selectedTab by remember { mutableStateOf("setup") }
     var memoryItems by remember { mutableStateOf(memoryStore.read()) }
     var memoryDraft by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
@@ -299,11 +299,13 @@ fun EmaWorkspaceScreen(
             )
         }
 
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            WorkspaceTab("میز کار", selectedTab == "office", Modifier.weight(1f)) { selectedTab = "office" }
-            WorkspaceTab("حافظه", selectedTab == "memory", Modifier.weight(1f)) { selectedTab = "memory" }
-            WorkspaceTab("اعضا", selectedTab == "team", Modifier.weight(1f)) { selectedTab = "team" }
-            WorkspaceTab("مناظره", selectedTab == "debate", Modifier.weight(1f)) { selectedTab = "debate" }
+        if (team.isNotEmpty()) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                WorkspaceTab("میز کار", selectedTab == "office", Modifier.weight(1f)) { selectedTab = "office" }
+                WorkspaceTab("حافظه", selectedTab == "memory", Modifier.weight(1f)) { selectedTab = "memory" }
+                WorkspaceTab("اعضا", selectedTab == "team", Modifier.weight(1f)) { selectedTab = "team" }
+                WorkspaceTab("مناظره", selectedTab == "debate", Modifier.weight(1f)) { selectedTab = "debate" }
+            }
         }
 
         when (selectedTab) {
@@ -446,7 +448,7 @@ fun EmaWorkspaceScreen(
             }
             else -> {
                 if (team.isEmpty()) {
-                    WorkspaceSectionTitle("چه کاری می‌خواهی انجام بدهیم؟", "هدف را بگو؛ EMA تیم مناسب را برایت می‌چیند.")
+                    WorkspaceSectionTitle("شروع مأموریت جدید", "سه مرحلهٔ کوتاه را کامل کن؛ سپس وارد دفتر زندهٔ ایجنت‌ها می‌شوی.")
                     if (wizardStep == 0) {
                         Text("۱. نوع پروژه را انتخاب کن", color = WorkspaceGold, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         listOf("ساخت ویدیوی تبلیغاتی", "تحقیق و آماده‌سازی مقاله", "طراحی و تولید تصویر", "ساخت وب‌سایت یا اپلیکیشن", "پروژه اختصاصی دیگر").forEach { option ->
@@ -510,12 +512,13 @@ fun EmaWorkspaceScreen(
                                                 activeTaskId = result.task.id
                                                 taskDetail = null
                                                 taskSaved = false
-                                                notice = "مأموریت ثبت شد؛ اجرای سه مرحله‌ای تیم آغاز شد. شناسه: ${result.task.id.take(8)}"
+                                                notice = "مأموریت ثبت شد؛ گردش‌کار تخصصی تیم آغاز شد. شناسه: ${result.task.id.take(8)}"
                                                 val projectMemory = "پروژه: $title — هدف: $projectGoal"
                                                 memoryItems = memoryStore.add(projectMemory)
                                                 scope.launch {
                                                     runCatching { memoryClient.saveMemory(BuildConfig.CHAT_GATEWAY_URL, token, projectMemory, type = "project") }
                                                 }
+                                                wizardStep = 0
                                                 selectedTab = "office"
                                             } catch (failure: Exception) {
                                                 error = failure.message ?: "ثبت پروژه ناموفق بود."
@@ -534,7 +537,7 @@ fun EmaWorkspaceScreen(
                             else {
                                 Icon(if (wizardStep == 2) Icons.Default.Groups else Icons.Default.PlayArrow, null)
                                 Spacer(Modifier.width(6.dp))
-                                Text(if (wizardStep == 2) "تشکیل تیم و دفتر کار" else "ادامه")
+                                Text(if (wizardStep == 2) "ساخت تیم و ورود به دفتر" else "مرحله بعد")
                             }
                         }
                     }
