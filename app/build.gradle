@@ -23,8 +23,8 @@ android {
         applicationId 'com.naeem.ai'
         minSdk 26
         targetSdk 35
-        versionCode 120
-        versionName '120-N'
+        versionCode 121
+        versionName '121-N'
         buildConfigField 'String', 'CHAT_GATEWAY_URL', '"' + chatGatewayUrl.replace('\\', '\\\\').replace('"', '\\"') + '"'
     }
 
@@ -173,7 +173,7 @@ tasks.named("preBuild").configure { dependsOn("downloadModuleBackdropImages") }
 
 // Publish EMA 96 as the latest website and Android package.
 // EMA-119: compact navigation, clean model labels, gallery export actions.
-// EMA-120: compact chat text, live responses, and a redesigned first-chat welcome.
+// EMA-121: remove chat welcome shortcuts and repeat tutorials; retain launch intro video.
 
  
 // Bundle the exact website intro MP4 so video and soundtrack stay in sync in the Android app.
