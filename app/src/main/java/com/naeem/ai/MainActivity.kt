@@ -5265,6 +5265,9 @@ private fun PostLoginOrbWelcome(onFinished: () -> Unit) {
         exo.playWhenReady = true
         exo
     }
+    var videoProgress by remember(player) { mutableFloatStateOf(0f) }
+    var elapsedSeconds by remember(player) { mutableIntStateOf(0) }
+    var totalSeconds by remember(player) { mutableIntStateOf(0) }
     val finishOnce = remember(player) { java.util.concurrent.atomic.AtomicBoolean(false) }
     val playerListener = remember(player) {
         object : androidx.media3.common.Player.Listener {
@@ -5280,6 +5283,19 @@ private fun PostLoginOrbWelcome(onFinished: () -> Unit) {
         }
     }
 
+    LaunchedEffect(player) {
+        while (isActive) {
+            val duration = player.duration
+            if (duration > 0L && duration != androidx.media3.common.C.TIME_UNSET) {
+                val position = player.currentPosition.coerceIn(0L, duration)
+                videoProgress = (position.toFloat() / duration.toFloat()).coerceIn(0f, 1f)
+                elapsedSeconds = (position / 1000L).toInt()
+                totalSeconds = (duration / 1000L).toInt()
+            }
+            delay(50L)
+        }
+    }
+
     DisposableEffect(player, playerListener) {
         player.addListener(playerListener)
         onDispose {
@@ -5288,20 +5304,85 @@ private fun PostLoginOrbWelcome(onFinished: () -> Unit) {
         }
     }
 
-    AndroidView(
-        modifier = Modifier.fillMaxSize(),
-        factory = { viewContext ->
-            androidx.media3.ui.PlayerView(viewContext).apply {
-                useController = false
-                // Fill the available screen area; zoom avoids letterbox bars on different aspect ratios.
-                resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-                setShutterBackgroundColor(android.graphics.Color.TRANSPARENT)
-                setBackgroundColor(android.graphics.Color.TRANSPARENT)
-                this.player = player
-            }
-        },
-        update = { view -> if (view.player !== player) view.player = player }
+    val pulse = rememberInfiniteTransition(label = "emaIntroPulse")
+    val logoScale by pulse.animateFloat(
+        initialValue = 0.94f,
+        targetValue = 1.06f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1050, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "emaLogoScale"
     )
+    val logoAlpha by pulse.animateFloat(
+        initialValue = 0.72f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1050, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "emaLogoAlpha"
+    )
+
+    Box(Modifier.fillMaxSize()) {
+        AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = { viewContext ->
+                androidx.media3.ui.PlayerView(viewContext).apply {
+                    useController = false
+                    // Fill the available screen area; zoom avoids letterbox bars on different aspect ratios.
+                    resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                    setShutterBackgroundColor(android.graphics.Color.TRANSPARENT)
+                    setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                    this.player = player
+                }
+            },
+            update = { view -> if (view.player !== player) view.player = player }
+        )
+
+        // The EMA identity and progress stay visible over the intro, and the bar follows
+        // the actual ExoPlayer timeline rather than an independent guessed timer.
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 28.dp, vertical = 22.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Image(
+                painter = painterResource(R.drawable.ic_brain_mark),
+                contentDescription = "EMA",
+                modifier = Modifier.size(42.dp).graphicsLayer {
+                    scaleX = logoScale
+                    scaleY = logoScale
+                    alpha = logoAlpha
+                },
+                contentScale = ContentScale.Fit
+            )
+            Text(
+                "EMA",
+                color = Color.White,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 3.sp
+            )
+            LinearProgressIndicator(
+                progress = { videoProgress },
+                modifier = Modifier.fillMaxWidth(0.78f).height(3.dp),
+                color = Gold,
+                trackColor = Color.White.copy(alpha = 0.24f)
+            )
+            Text(
+                String.format(Locale.US, "%02d:%02d  /  %02d:%02d",
+                    elapsedSeconds / 60, elapsedSeconds % 60,
+                    totalSeconds / 60, totalSeconds % 60),
+                color = Color.White.copy(alpha = 0.78f),
+                style = MaterialTheme.typography.labelSmall
+            )
+        }
+    }
 }
 
 private fun assistantActionPreview(action: AssistantAction): String {
