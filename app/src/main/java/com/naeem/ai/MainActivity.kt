@@ -3894,7 +3894,7 @@ fun NaeemApp(
                 )
                 Surface(
                     modifier = Modifier.fillMaxSize()
-                        .padding(top = 64.dp, bottom = toolbarInset),
+                        .padding(top = 64.dp, bottom = contentBottomInset),
                     shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp),
                     color = SupraGlass.Night
                 ) {
