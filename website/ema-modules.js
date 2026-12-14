@@ -274,6 +274,15 @@ async function changeVoice(){
  }catch(e){box.textContent="تغییر صدا انجام نشد: "+e.message}
 }
 
+
+async function addQuietRecord(id,obj){
+ data[id]=[{id:crypto.randomUUID(),createdAt:new Date().toISOString(),...obj},...records(id)].slice(0,500);
+ const ok=await sync();
+ const history=$("emaToolRecords");if(history&&active===id)history.innerHTML=list(id);
+ const status=$("emaSyncStatus");if(status)status.textContent=window.emaWorkspaceSync||"";
+ if(typeof toast==="function")toast(ok?"در فضای شخصی EMA ذخیره شد.":"پشتیبان محلی ذخیره شد؛ همگام‌سازی ابری ناموفق بود.");
+}
+
 async function loadMarketPulse(){
  const box=$("emaToolResult");if(!box)return;
  const entered=val("emaAsset").toUpperCase().replace(/[^A-Z0-9]/g,"");
@@ -305,7 +314,7 @@ async function loadMarketPulse(){
  const analyze=document.createElement("button");analyze.className="btn secondary";analyze.textContent="تحلیل این داده‌ها با EMA";
  analyze.onclick=()=>runAI("داده‌های عمومی زیر را با ذکر زمان و منبع تحلیل کن. تغییرات گذشته را پیش‌بینی قطعی تلقی نکن و توصیه قطعی خرید/فروش نده:\n"+JSON.stringify(good)+"\nافق موردنظر: "+val("emaHorizon"));
  box.appendChild(analyze);
- await add("markets",{title:"گزارش قیمت بازار",detail:good.map(q=>q.symbol+" "+q.price+" USDT ("+q.change+"%)").join(" · "),source:"Binance public API",capturedAt:new Date().toISOString()});
+ await addQuietRecord("markets",{title:"گزارش قیمت بازار",detail:good.map(q=>q.symbol+" "+q.price+" USDT ("+q.change+"%)").join(" · "),source:"Binance public API",capturedAt:new Date().toISOString()});
 }
 async function searchNews(){
  const topic=val("emaTopic")||val("emaInput");if(!topic)return toast("موضوع خبر را وارد کن.");
@@ -327,7 +336,7 @@ async function searchNews(){
   const summarize=document.createElement("button");summarize.className="btn secondary";summarize.textContent="خلاصه و مقایسه منابع با EMA";
   summarize.onclick=()=>runAI("خبرهای زیر را با تفکیک واقعیت، ادعا و ابهام خلاصه کن. فقط بر اساس همین منابع بنویس و زمان انتشار را اگر موجود نیست حدس نزن:\n"+JSON.stringify(rows.slice(0,8)));
   box.appendChild(summarize);
-  await add("news",{title:"جست‌وجوی خبر: "+topic,detail:rows.slice(0,5).map(x=>x.title||x.url).join(" · "),sources:rows.map(x=>x.url),searchedAt:new Date().toISOString()});
+  await addQuietRecord("news",{title:"جست‌وجوی خبر: "+topic,detail:rows.slice(0,5).map(x=>x.title||x.url).join(" · "),sources:rows.map(x=>x.url),searchedAt:new Date().toISOString()});
  }catch(e){box.textContent="جست‌وجوی خبر ناموفق بود: "+e.message}
 }
 function trailStatus(message){const box=$("emaTrailStatus");if(box)box.textContent=message}
