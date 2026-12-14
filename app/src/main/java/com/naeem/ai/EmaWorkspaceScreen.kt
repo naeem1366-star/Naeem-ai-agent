@@ -990,6 +990,26 @@ private fun AgentThinkingPanel(
                             }
                         }
                     }
+                    events.filter { it.type in setOf("task_started", "plan_ready", "research_started", "tool_result", "tool_unavailable", "model_fallback", "task_completed", "task_failed") }.forEach { event ->
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp)).background(Color(0xFF252C36)).padding(horizontal = 9.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                when (event.type) {
+                                    "research_started", "tool_result" -> Icons.Default.Search
+                                    "model_fallback", "tool_unavailable", "task_failed" -> Icons.Default.Warning
+                                    "task_completed" -> Icons.Default.CheckCircle
+                                    else -> Icons.Default.AutoAwesome
+                                },
+                                null,
+                                tint = if (event.type == "task_completed") WorkspaceGreen else WorkspaceGold,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(event.message, color = Color(0xFFC8D0DB), fontSize = 9.sp, lineHeight = 14.sp, modifier = Modifier.weight(1f))
+                        }
+                    }
                     events.filter { it.type == "agent_message_sent" }.forEach { event ->
                         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
