@@ -253,6 +253,7 @@ async function generateVideo(){
   const video=document.createElement("video");video.controls=true;video.playsInline=true;video.src=url;video.style.width="100%";video.style.borderRadius="14px";
   const link=document.createElement("a");link.className="btn";link.href=url;link.download="EMA-video.mp4";link.textContent="دریافت ویدئوی ساخته‌شده";
   box.append(video,link);
+  if(window.emaSaveGalleryMedia)await window.emaSaveGalleryMedia({kind:"video",blob,name:"ویدئوی ساخته‌شده",detail:prompt.slice(0,240)});
   await addQuietRecord(active,{title:"ویدئوی ساخته‌شده",detail:prompt.slice(0,240),jobId:id,provider:job.provider||"Media provider"});
  }catch(e){showToolError(box,"تولید ویدئو انجام نشد: "+(e?.message||"خطای نامشخص"))}
 }
