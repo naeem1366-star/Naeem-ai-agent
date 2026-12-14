@@ -51,12 +51,12 @@ import kotlinx.coroutines.launch
 import org.json.JSONArray
 
 private val WorkspaceBg = Color(0xFF101317)
-private val WorkspacePanel = Color(0xFF1A2027)
-private val WorkspacePanelAlt = Color(0xFF222A33)
-private val WorkspaceGold = Color(0xFFD8B77A)
-private val WorkspacePurple = Color(0xFF9B8CFF)
-private val WorkspaceMuted = Color(0xFFAAB4C0)
-private val WorkspaceGreen = Color(0xFF79D6A4)
+private val WorkspacePanel = Color(0xFF20252B)
+private val WorkspacePanelAlt = Color(0xFF2A3037)
+private val WorkspaceGold = Color(0xFFC9C2B5)
+private val WorkspacePurple = Color(0xFF9AA9A0)
+private val WorkspaceMuted = Color(0xFFADB4B8)
+private val WorkspaceGreen = Color(0xFF9BC4AD)
 
 private data class WorkspaceAgent(
     val key: String,
@@ -260,13 +260,15 @@ fun EmaWorkspaceScreen(
             }
         }
 
-        WorkspaceSectionTitle("دفتر زنده EMA", "فضای کار همیشه جلوی چشم می‌ماند؛ پنل‌های حافظه و اعضا در همین صفحه باز می‌شوند.")
-        OfficeFloor(
+        if (selectedTab == "office") {
+            WorkspaceSectionTitle("دفتر زنده EMA", "نمای سه‌بعدی دفتر؛ برای دیدن جزئیات هر میز، روی آن بزن.")
+            OfficeFloor(
             team = team.ifEmpty { assignedTeam },
             onAgentClick = { selectedAgent = it },
             communicationActive = taskDetail?.task?.status == "running" && taskDetail?.events?.lastOrNull()?.type == "agent_handoff",
             workingAgentKey = activeAgentKey
-        )
+            )
+        }
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             WorkspaceTab("میز کار", selectedTab == "office", Modifier.weight(1f)) { selectedTab = "office" }
@@ -672,7 +674,7 @@ private fun OfficeFloor(team: List<WorkspaceAgent>, onAgentClick: (WorkspaceAgen
         animationSpec = infiniteRepeatable(tween(900, easing = LinearEasing), repeatMode = RepeatMode.Restart)
     )
     val rows = (team.size + 1) / 2
-    val officeHeight = (rows * 126).dp
+    val officeHeight = (rows * 158).dp
     Card(
         modifier = Modifier.fillMaxWidth().border(1.dp, WorkspacePurple.copy(alpha = 0.30f), RoundedCornerShape(20.dp)),
         colors = CardDefaults.cardColors(containerColor = Color(0xFF151B22)),
@@ -680,7 +682,7 @@ private fun OfficeFloor(team: List<WorkspaceAgent>, onAgentClick: (WorkspaceAgen
     ) {
         Column(
             Modifier.fillMaxWidth()
-                .background(Brush.linearGradient(listOf(Color(0xFF202B38), Color(0xFF111820), Color(0xFF252036))), RoundedCornerShape(20.dp))
+                .background(Brush.linearGradient(listOf(Color(0xFF354044), Color(0xFF20292C), Color(0xFF303A3C))), RoundedCornerShape(20.dp))
                 .padding(9.dp),
             verticalArrangement = Arrangement.spacedBy(7.dp)
         ) {
@@ -701,7 +703,7 @@ private fun OfficeFloor(team: List<WorkspaceAgent>, onAgentClick: (WorkspaceAgen
                         radius = size.width * 0.75f
                     )
                     drawRect(floorGlow)
-                    val gridStep = 28.dp.toPx()
+                    val gridStep = 34.dp.toPx()
                     var gx = -size.height
                     while (gx < size.width + size.height) {
                         drawLine(Color(0x224F5B70), androidx.compose.ui.geometry.Offset(gx, 0f), androidx.compose.ui.geometry.Offset(gx + size.height * 0.55f, size.height), 1.dp.toPx())
