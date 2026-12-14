@@ -147,6 +147,8 @@ fun EmaWorkspaceScreen(
     var autonomy by remember { mutableStateOf("با تأیید من در مراحل حساس") }
     var team by remember { mutableStateOf<List<WorkspaceAgent>>(emptyList()) }
     var selectedAgent by remember { mutableStateOf<WorkspaceAgent?>(null) }
+    val manualAgentModels = remember { mutableStateMapOf<String, String>() }
+    var agentModelExpanded by remember { mutableStateOf(false) }
     var selectedTab by remember { mutableStateOf("office") }
     var memoryItems by remember { mutableStateOf(memoryStore.read()) }
     var memoryDraft by remember { mutableStateOf("") }
@@ -171,7 +173,7 @@ fun EmaWorkspaceScreen(
     var debateError by remember { mutableStateOf("") }
 
     val suggestedTeam = remember(projectGoal, projectType) { buildWorkspaceTeam("$projectType $projectGoal") }
-    val assignedTeam = remember(suggestedTeam, availableModels) {
+    val assignedTeam = remember(suggestedTeam, availableModels, manualAgentModels.toMap()) {
         if (availableModels.isEmpty()) suggestedTeam else suggestedTeam.mapIndexed { index, agent ->
             val preferredIndex = when (agent.key) {
                 "manager", "script", "researcher" -> 0
@@ -179,7 +181,7 @@ fun EmaWorkspaceScreen(
                 "editor", "quality" -> 2
                 else -> index % availableModels.size
             }
-            val model = availableModels[preferredIndex.coerceAtMost(availableModels.lastIndex)]
+            val model = availableModels.firstOrNull { it.id == manualAgentModels[agent.key] } ?: availableModels[preferredIndex.coerceAtMost(availableModels.lastIndex)]
             agent.copy(
                 modelMark = (model.maker.ifBlank { model.provider }).take(12),
                 modelLabel = model.name,
@@ -591,8 +593,25 @@ fun EmaWorkspaceScreen(
                     Text("قابلیت‌های این متخصص", color = WorkspaceGold, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     agent.capabilities.forEach { Text("• $it", color = Color.White, fontSize = 12.sp) }
                     HorizontalDivider(color = Color(0x334A5663))
-                    Text("مدل واقعی: ${agent.modelLabel}", color = WorkspaceMuted, fontSize = 11.sp)
+                    Text("مدل فعلی: ${agent.modelLabel}", color = WorkspaceMuted, fontSize = 11.sp)
                     Text("ارائه‌دهنده: ${agent.provider.ifBlank { agent.modelMark }}", color = WorkspaceMuted, fontSize = 10.sp)
+                    if (availableModels.isNotEmpty()) {
+                        OutlinedButton(onClick = { agentModelExpanded = true }, modifier = Modifier.fillMaxWidth()) { Text("تغییر مدل این متخصص") }
+                        DropdownMenu(expanded = agentModelExpanded, onDismissRequest = { agentModelExpanded = false }) {
+                            DropdownMenuItem(text = { Text("انتخاب هوشمند EMA · پیش‌فرض") }, onClick = {
+                                manualAgentModels.remove(agent.key)
+                                selectedAgent = null
+                                agentModelExpanded = false
+                            })
+                            availableModels.forEach { model ->
+                                DropdownMenuItem(text = { Text(model.name + " · " + model.provider, maxLines = 1) }, onClick = {
+                                    manualAgentModels[agent.key] = model.id
+                                    selectedAgent = null
+                                    agentModelExpanded = false
+                                })
+                            }
+                        }
+                    }
                 }
             },
             confirmButton = { TextButton(onClick = { selectedAgent = null }) { Text("بستن", color = WorkspaceGold) } }
