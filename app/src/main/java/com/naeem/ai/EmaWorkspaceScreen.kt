@@ -535,6 +535,12 @@ fun EmaWorkspaceScreen(
                                 },
                                 color = WorkspaceMuted, fontSize = 12.sp
                             )
+                            taskDetail?.events?.takeLast(5)?.forEach { event ->
+                                Text(
+                                    "• " + event.message + listOf(event.provider, event.model).filter { it.isNotBlank() }.joinToString(" · ", prefix = if (event.provider.isNotBlank() || event.model.isNotBlank()) " — " else ""),
+                                    color = WorkspaceMuted, fontSize = 9.sp
+                                )
+                            }
                             taskDetail?.steps?.forEach { step ->
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                     Icon(if (step.status == "completed") Icons.Default.CheckCircle else Icons.Default.SmartToy, null, tint = if (step.status == "completed") WorkspaceGreen else WorkspaceGold, modifier = Modifier.size(15.dp))
