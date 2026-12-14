@@ -161,6 +161,7 @@ class ChatClient {
         model: String,
         prompt: String,
         imageBase64: String? = null,
+        imageBase64List: List<String> = emptyList(),
         history: List<Pair<Boolean, String>> = emptyList(),
         providerId: String = "auto",
         allowPaid: Boolean = false,
@@ -173,17 +174,20 @@ class ChatClient {
         require(accessToken.isNotBlank() && accessToken.count { it == '.' } == 2 && accessToken.none { it.isWhitespace() }) {
             "نشست ورود معتبر نیست؛ دوباره وارد حساب شو."
         }
-        require(prompt.isNotBlank() || !imageBase64.isNullOrBlank()) { "متن یا تصویر برای ارسال وجود ندارد." }
+        val imageParts = imageBase64List.filter { it.isNotBlank() }.ifEmpty { listOfNotNull(imageBase64?.takeIf { it.isNotBlank() }) }
+        require(prompt.isNotBlank() || imageParts.isNotEmpty()) { "متن یا تصویر برای ارسال وجود ندارد." }
 
-        val userContent: Any = if (imageBase64.isNullOrBlank()) {
+        val userContent: Any = if (imageParts.isEmpty()) {
             prompt
         } else {
-            JSONArray()
-                .put(JSONObject().put("type", "text").put("text", prompt.ifBlank { "این تصویر را بررسی و تحلیل کن." }))
-                .put(JSONObject().put("type", "image_url").put(
-                    "image_url",
-                    JSONObject().put("url", "data:image/jpeg;base64,$imageBase64").put("detail", "auto")
-                ))
+            JSONArray().put(JSONObject().put("type", "text").put("text", prompt.ifBlank { "همه فایل‌های پیوست‌شده را به‌عنوان یک مجموعه مرتبط بررسی و تحلیل کن." })).apply {
+                imageParts.forEach { image ->
+                    put(JSONObject().put("type", "image_url").put(
+                        "image_url",
+                        JSONObject().put("url", "data:image/jpeg;base64,$image").put("detail", "auto")
+                    ))
+                }
+            }
         }
         val conversation = JSONArray()
         conversation.put(JSONObject().put("role", "system").put("content",
