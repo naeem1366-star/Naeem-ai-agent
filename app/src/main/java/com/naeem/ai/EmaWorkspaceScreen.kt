@@ -55,13 +55,13 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 
-private val WorkspaceBg = Color(0xFF101317)
-private val WorkspacePanel = Color(0xFF20252B)
-private val WorkspacePanelAlt = Color(0xFF2A3037)
-private val WorkspaceGold = Color(0xFFC9C2B5)
-private val WorkspacePurple = Color(0xFF9AA9A0)
-private val WorkspaceMuted = Color(0xFFADB4B8)
-private val WorkspaceGreen = Color(0xFF9BC4AD)
+private val WorkspaceBg = Color(0xFF0C1018)
+private val WorkspacePanel = Color(0xFF1A2030)
+private val WorkspacePanelAlt = Color(0xFF252D40)
+private val WorkspaceGold = Color(0xFFD6B77A)
+private val WorkspacePurple = Color(0xFFA98BFF)
+private val WorkspaceMuted = Color(0xFFA7B0C2)
+private val WorkspaceGreen = Color(0xFF8AD5AE)
 
 private data class WorkspaceAgent(
     val key: String,
