@@ -239,7 +239,7 @@ Deno.serve(async (request: Request) => {
       const roles: any[] = [
         { key: "manager", title: "مدیر پروژه", task: "هدف را به معیار موفقیت، برنامه و تقسیم کار روشن تبدیل کن. خروجی مراحل قبلی را بخوان." },
       ];
-      if (researchIntent || !video) {
+      if (!video) {
         roles.push({ key: "researcher", title: "پژوهشگر", task: "شواهد، منابع و داده‌های لازم را بررسی کن. URL و تاریخ منابع را حفظ کن؛ منبع یا واقعیت بررسی‌نشده نساز." });
       }
       if (video) {
