@@ -42,7 +42,6 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
@@ -545,7 +544,7 @@ fun EmaWorkspaceScreen(
                                 Spacer(Modifier.weight(1f))
                                 val taskStatus = taskDetail?.task?.status.orEmpty()
                                 Text(
-                                    when { taskStatus == "running" -> "در حال اجرا"; taskStatus == "succeeded" || taskStatus == "succeeded" || taskStatus == "completed" -> "تکمیل‌شده"; taskStatus == "failed" -> "دارای خطا"; busy -> "در حال ثبت"; else -> "آماده‌سازی" },
+                                    when { taskStatus == "running" -> "در حال اجرا"; taskStatus == "succeeded" || taskStatus == "completed" -> "تکمیل‌شده"; taskStatus == "failed" -> "دارای خطا"; busy -> "در حال ثبت"; else -> "آماده‌سازی" },
                                     color = if (taskStatus == "succeeded" || taskStatus == "completed") WorkspaceGreen else if (taskStatus == "failed") Color(0xFFFFA5A0) else WorkspaceGold,
                                     fontSize = 10.sp
                                 )
@@ -575,26 +574,13 @@ fun EmaWorkspaceScreen(
                                         Text(step.title, color = Color.White, fontSize = 11.sp)
                                         Text(listOf(step.provider, step.model).filter { it.isNotBlank() }.joinToString(" · "), color = WorkspaceMuted, fontSize = 9.sp)
                                     }
-                                    Text(when (step.status) { "succeeded", "succeeded", "completed" -> "تمام شد"; "running" -> "در حال اجرا"; "failed" -> "خطا"; else -> "در صف" }, color = WorkspaceMuted, fontSize = 9.sp)
+                                    Text(when (step.status) { "succeeded", "completed" -> "تمام شد"; "running" -> "در حال اجرا"; "failed" -> "خطا"; else -> "در صف" }, color = WorkspaceMuted, fontSize = 9.sp)
                                 }
                             }
                             taskDetail?.finalOutput?.takeIf { it.isNotBlank() }?.let { output ->
                                 HorizontalDivider(color = Color(0x334A5663))
                                 Text("خروجی نهایی", color = WorkspaceGold, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                 Text(output, color = Color.White, fontSize = 12.sp)
-                            }
-                            taskDetail?.sources?.takeIf { it.isNotEmpty() }?.let { sources ->
-                                HorizontalDivider(color = Color(0x334A5663))
-                                Text("منابع بررسی‌شده وب", color = WorkspaceGold, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                                sources.forEachIndexed { index, source ->
-                                    Column(
-                                        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { runCatching { uriHandler.openUri(source.url) } }.padding(vertical = 5.dp),
-                                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                                    ) {
-                                        Text("[${index + 1}] ${source.title}", color = Color(0xFFB8D5F2), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                                        Text(source.url, color = WorkspaceMuted, fontSize = 9.sp, maxLines = 1)
-                                    }
-                                }
                             }
                             taskDetail?.sources?.takeIf { it.isNotEmpty() }?.let { sources ->
                                 HorizontalDivider(color = Color(0x334A5663))
