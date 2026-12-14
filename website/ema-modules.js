@@ -322,8 +322,13 @@ async function loadMarketPulse(){
  }));
  const good=rows.filter(x=>x.status==="fulfilled").map(x=>x.value);
  const failed=rows.filter(x=>x.status==="rejected");
+ let fxRates=null;
+ try{
+  const fxResponse=await fetch("https://api.frankfurter.dev/v1/latest?base=USD&symbols=EUR,GBP,CHF,JPY");
+  if(fxResponse.ok){const fx=await fxResponse.json();fxRates={date:fx.date,rates:fx.rates||{}}}
+ }catch{}
  box.replaceChildren();
- const stamp=document.createElement("p");stamp.className="hint";stamp.textContent="منبع: Binance public market API · دریافت: "+new Date().toLocaleString("fa-IR");box.appendChild(stamp);
+ const stamp=document.createElement("p");stamp.className="hint";stamp.textContent="منابع: Binance public market API و Frankfurter / ECB · دریافت: "+new Date().toLocaleString("fa-IR");box.appendChild(stamp);
  if(!good.length){const p=document.createElement("p");p.className="ema-tool-error";p.textContent="دریافت قیمت‌ها ناموفق بود. اتصال اینترنت یا دسترسی به منبع عمومی بازار را بررسی کن.";box.appendChild(p);return}
  good.forEach(q=>{
   const card=document.createElement("article");card.className="ema-record";
@@ -334,11 +339,22 @@ async function loadMarketPulse(){
   const vol=document.createElement("small");vol.textContent="حجم معاملات ۲۴ساعته: "+q.volume.toLocaleString("en-US",{maximumFractionDigits:0})+" USDT";
   info.append(title,price,meta,vol);card.appendChild(info);box.appendChild(card);
  });
+ if(fxRates&&fxRates.rates){
+  const fxTitle=document.createElement("h4");fxTitle.textContent="نرخ ارز مرجع (USD)";box.appendChild(fxTitle);
+  Object.entries(fxRates.rates).forEach(([currency,value])=>{
+   const card=document.createElement("article");card.className="ema-record";
+   const info=document.createElement("div"),title=document.createElement("b"),price=document.createElement("small");
+   title.textContent="۱ دلار آمریکا به "+currency;price.textContent=Number(value).toLocaleString("en-US",{maximumFractionDigits:4})+" "+currency;
+   info.append(title,price);card.appendChild(info);box.appendChild(card);
+  });
+  const fxNote=document.createElement("p");fxNote.className="hint";fxNote.textContent="تاریخ مرجع نرخ ارز: "+(fxRates.date||"نامشخص")+" · منبع Frankfurter / ECB";box.appendChild(fxNote);
+ }
  if(failed.length){const p=document.createElement("p");p.className="hint";p.textContent="برخی نمادها دریافت نشدند: "+failed.length;box.appendChild(p)}
+ const analysisData={crypto:good,fx:fxRates};
  const analyze=document.createElement("button");analyze.className="btn secondary";analyze.textContent="تحلیل این داده‌ها با EMA";
- analyze.onclick=()=>runAI("داده‌های عمومی زیر را با ذکر زمان و منبع تحلیل کن. تغییرات گذشته را پیش‌بینی قطعی تلقی نکن و توصیه قطعی خرید/فروش نده:\n"+JSON.stringify(good)+"\nافق موردنظر: "+val("emaHorizon"));
+ analyze.onclick=()=>runAI("داده‌های عمومی زیر را با ذکر منبع و تاریخ تحلیل کن. نرخ ارز Frankfurter نرخ مرجع است نه نرخ بازار آزاد ایران. تغییرات گذشته را پیش‌بینی قطعی تلقی نکن و توصیه قطعی خرید/فروش نده:\n"+JSON.stringify(analysisData)+"\nافق موردنظر: "+val("emaHorizon"));
  box.appendChild(analyze);
- await addQuietRecord("markets",{title:"گزارش قیمت بازار",detail:good.map(q=>q.symbol+" "+q.price+" USDT ("+q.change+"%)").join(" · "),source:"Binance public API",capturedAt:new Date().toISOString()});
+ await addQuietRecord("markets",{title:"گزارش قیمت بازار",detail:good.map(q=>q.symbol+" "+q.price+" USDT ("+q.change+"%)").join(" · "),source:"Binance + Frankfurter / ECB",fxDate:fxRates?.date||null,capturedAt:new Date().toISOString()});
 }
 async function searchNews(){
  const topic=val("emaTopic")||val("emaInput");if(!topic)return toast("موضوع خبر را وارد کن.");
