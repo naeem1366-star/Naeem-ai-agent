@@ -753,9 +753,6 @@ private fun WorkspaceEngineSettings(
     }
 }
 
-
-}
-
 @Composable
 private fun WorkspaceTab(label: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Surface(
