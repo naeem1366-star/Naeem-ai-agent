@@ -164,6 +164,8 @@ fun EmaWorkspaceScreen(
     var notice by remember { mutableStateOf("") }
     var taskSaved by remember { mutableStateOf(false) }
     var availableModels by remember { mutableStateOf<List<EmaAgentModel>>(emptyList()) }
+    var modelsLoading by remember { mutableStateOf(false) }
+    var modelsError by remember { mutableStateOf("") }
     var activeTaskId by remember { mutableStateOf("") }
     var taskDetail by remember { mutableStateOf<EmaAgentTaskDetail?>(null) }
     var activeAgentKey by remember { mutableStateOf<String?>(null) }
@@ -208,10 +210,26 @@ fun EmaWorkspaceScreen(
         }
     }
 
+    suspend fun refreshWorkspaceModels() {
+        modelsLoading = true
+        modelsError = ""
+        try {
+            val token = accessTokenProvider().ifBlank { accessToken }
+            if (token.isBlank()) throw IllegalStateException("برای دریافت مدل‌ها ابتدا وارد حساب شو.")
+            val loaded = client.loadModels(token)
+            if (loaded.isEmpty()) throw IllegalStateException("فهرست مدل‌های ایجنت خالی است؛ سرویس مدل‌ها پاسخی نداد.")
+            availableModels = loaded
+        } catch (failure: Exception) {
+            modelsError = failure.message ?: "دریافت مدل‌های ایجنت ناموفق بود."
+        } finally {
+            modelsLoading = false
+        }
+    }
+
     LaunchedEffect(accessToken) {
+        refreshWorkspaceModels()
         val token = runCatching { accessTokenProvider().ifBlank { accessToken } }.getOrDefault(accessToken)
         if (token.isNotBlank()) {
-            runCatching { availableModels = client.loadModels(token) }
             runCatching {
                 val cloud = memoryClient.listMemories(BuildConfig.CHAT_GATEWAY_URL, token)
                 val merged = (memoryStore.read() + cloud.map { it.content }).distinct().takeLast(100)
@@ -689,20 +707,31 @@ fun EmaWorkspaceScreen(
                     Text("مدل فعلی: ${agent.modelLabel}", color = WorkspaceMuted, fontSize = 11.sp)
                     Text("ارائه‌دهنده: ${agent.provider.ifBlank { agent.modelMark }}", color = WorkspaceMuted, fontSize = 10.sp)
                     if (availableModels.isNotEmpty()) {
-                        OutlinedButton(onClick = { agentModelExpanded = true }, modifier = Modifier.fillMaxWidth()) { Text("تغییر مدل این متخصص") }
+                        OutlinedButton(onClick = { agentModelExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                            Text("انتخاب مدل برای این ایجنت")
+                        }
                         DropdownMenu(expanded = agentModelExpanded, onDismissRequest = { agentModelExpanded = false }) {
-                            DropdownMenuItem(text = { Text("انتخاب هوشمند EMA · پیش‌فرض") }, onClick = {
+                            DropdownMenuItem(text = { Text("انتخاب خودکار ایما") }, onClick = {
                                 manualAgentModels.remove(agent.key)
-                                selectedAgent = null
                                 agentModelExpanded = false
+                                selectedAgent = null
                             })
                             availableModels.forEach { model ->
                                 DropdownMenuItem(text = { Text(model.name + " · " + model.provider, maxLines = 1) }, onClick = {
                                     manualAgentModels[agent.key] = model.id
-                                    selectedAgent = null
                                     agentModelExpanded = false
+                                    selectedAgent = null
                                 })
                             }
+                        }
+                    } else {
+                        Text(
+                            if (modelsLoading) "در حال بارگذاری مدل‌ها…" else modelsError.ifBlank { "مدل‌ها بارگذاری نشده‌اند." },
+                            color = if (modelsLoading) WorkspaceMuted else Color(0xFFFFA5A0),
+                            fontSize = 11.sp
+                        )
+                        TextButton(onClick = { scope.launch { refreshWorkspaceModels() } }, enabled = !modelsLoading) {
+                            Text("بارگذاری دوباره مدل‌ها", color = WorkspaceGold)
                         }
                     }
                 }
@@ -720,37 +749,42 @@ private fun WorkspaceEngineSettings(
     onModelSelected: (String) -> Unit,
     modelExpanded: Boolean,
     onModelExpanded: (Boolean) -> Unit,
-    communicationMode: String,
-    onCommunicationModeChanged: (String) -> Unit
+    modelsLoading: Boolean,
+    modelsError: String,
+    onRetryModels: () -> Unit
 ) {
     Card(colors = CardDefaults.cardColors(containerColor = WorkspacePanel), shape = RoundedCornerShape(14.dp)) {
-        Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("مدل پایهٔ تیم", color = WorkspaceGold, fontWeight = FontWeight.Bold, fontSize = 11.sp)
-            Box {
-                OutlinedButton(onClick = { onModelExpanded(true) }, modifier = Modifier.fillMaxWidth(), enabled = models.isNotEmpty()) {
-                    Text(models.firstOrNull { it.id == selectedModelId }?.let { it.name + " · " + it.provider } ?: "بارگذاری فهرست مدل‌ها…", maxLines = 1)
-                    Spacer(Modifier.weight(1f))
-                    Icon(Icons.Default.ExpandMore, null)
-                }
-                DropdownMenu(expanded = modelExpanded, onDismissRequest = { onModelExpanded(false) }) {
-                    models.forEach { model ->
-                        DropdownMenuItem(
-                            text = { Text(model.name + " · " + model.provider, maxLines = 1) },
-                            onClick = { onModelSelected(model.id); onModelExpanded(false) }
-                        )
+        Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Text("مدل اجرای ایما", color = WorkspaceGold, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            if (models.isNotEmpty()) {
+                Box {
+                    OutlinedButton(onClick = { onModelExpanded(true) }, modifier = Modifier.fillMaxWidth()) {
+                        Text(models.firstOrNull { it.id == selectedModelId }?.let { it.name } ?: "انتخاب مدل اصلی", maxLines = 1)
+                        Spacer(Modifier.weight(1f))
+                        Icon(Icons.Default.ExpandMore, null)
+                    }
+                    DropdownMenu(expanded = modelExpanded, onDismissRequest = { onModelExpanded(false) }) {
+                        models.forEach { model ->
+                            DropdownMenuItem(
+                                text = { Text(model.name + " · " + model.provider, maxLines = 1) },
+                                onClick = { onModelSelected(model.id); onModelExpanded(false) }
+                            )
+                        }
                     }
                 }
+            } else {
+                Text(
+                    if (modelsLoading) "در حال دریافت فهرست مدل‌ها…" else modelsError.ifBlank { "فهرست مدل‌ها در دسترس نیست." },
+                    color = if (modelsLoading) WorkspaceMuted else Color(0xFFFFA5A0),
+                    fontSize = 11.sp
+                )
+                OutlinedButton(onClick = onRetryModels, enabled = !modelsLoading, modifier = Modifier.fillMaxWidth()) {
+                    if (modelsLoading) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                    else Icon(Icons.Default.Refresh, null)
+                    Spacer(Modifier.width(6.dp))
+                    Text(if (modelsLoading) "در حال بارگذاری" else "تلاش دوباره برای بارگذاری مدل‌ها")
+                }
             }
-            Text("شیوهٔ ارتباط ایجنت‌ها", color = WorkspaceGold, fontWeight = FontWeight.Bold, fontSize = 11.sp)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                WorkspaceTab("تحویل مرحله‌ای", communicationMode == "sequential", Modifier.weight(1f)) { onCommunicationModeChanged("sequential") }
-                WorkspaceTab("میزگرد و نقد متقابل", communicationMode == "roundtable", Modifier.weight(1f)) { onCommunicationModeChanged("roundtable") }
-            }
-            Text(
-                if (communicationMode == "roundtable") "هر متخصص خروجی همکاران قبلی را می‌بیند و در مرحلهٔ نقد و اصلاح به آن پاسخ می‌دهد."
-                else "هر متخصص پس از دریافت خروجی مرحلهٔ قبل، وظیفهٔ خودش را انجام می‌دهد.",
-                color = WorkspaceMuted, fontSize = 9.sp
-            )
         }
     }
 }
