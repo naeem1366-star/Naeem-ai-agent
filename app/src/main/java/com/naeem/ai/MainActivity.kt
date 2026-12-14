@@ -3790,7 +3790,7 @@ fun NaeemApp(
                             if (isEnglish) "What would you like to do? Talk, create an image or video, explore health and fitness, or plan your work?"
                             else "دوست داری چیکار کنیم؟ حرف بزنیم، عکس یا ویدیو بسازی، بریم بخش سلامت و رژیم و باشگاه، یا برنامه‌ریزی پلن‌های کاریتو کنیم؟",
                             color = SupraGlass.Silver.copy(alpha = 0.82f),
-                            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 20.sp),
+                            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp, lineHeight = 18.sp),
                             fontWeight = FontWeight.Normal,
                             textAlign = TextAlign.Center
                         )
