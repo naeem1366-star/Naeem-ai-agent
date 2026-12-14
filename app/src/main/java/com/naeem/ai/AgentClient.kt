@@ -62,10 +62,10 @@ class AgentClient {
         }
         return EmaAgentTaskDetail(parseTask(task),steps,events,result.optString("summary"),task.optString("error_message"),sources)
     }
-    suspend fun createTask(token:String,title:String,goal:String,supervised:Boolean,agentModels:Map<String,String> = emptyMap()):EmaAgentSubmitResult{
+    suspend fun createTask(token:String,title:String,goal:String,supervised:Boolean,agentModels:Map<String,String> = emptyMap(),defaultModelId:String = "",communicationMode:String = "sequential"):EmaAgentSubmitResult{
         val overrides = JSONObject()
         agentModels.forEach { (key, value) -> if (key.isNotBlank() && value.isNotBlank()) overrides.put(key, value) }
-        val payload = JSONObject().put("title",title.trim()).put("goal",goal.trim()).put("autonomy_mode",if(supervised)"supervised" else "autonomous").put("scope","all").put("agent_models", overrides)
+        val payload = JSONObject().put("title",title.trim()).put("goal",goal.trim()).put("autonomy_mode",if(supervised)"supervised" else "autonomous").put("scope","all").put("agent_models", overrides).put("default_model_id",defaultModelId).put("communication_mode",communicationMode)
         val r=call(token,"","POST",payload)
         val task=r.optJSONObject("task")?:throw IllegalStateException("وظیفه در پاسخ سرور وجود ندارد.")
         return EmaAgentSubmitResult(parseTask(task),r.optJSONObject("engine")?.optString("stage").orEmpty())
