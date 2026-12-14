@@ -122,7 +122,6 @@ internal fun cleanEmaModelName(rawName: String): String {
     ).find(rawName)?.range?.first
     val beforePricing = if (pricingStart != null) rawName.substring(0, pricingStart) else rawName
     val cleaned = beforePricing
-        .replace(Regex("""[\s|·,:;؛-]*[0-9۰-۹]+(?:[.,][0-9۰-۹]+)?[\p{L}\p{N}_-]*\s*$"""), "")
         .trim()
         .trimEnd('-', ':', '|', '·', ',', '.', '؛')
     return cleaned.ifBlank { "مدل" }
@@ -138,28 +137,7 @@ private fun ModuleScreenBackdrop(
     module: String,
     content: @Composable () -> Unit
 ) {
-    Box(Modifier.fillMaxSize().background(
-        Brush.verticalGradient(listOf(Color(0xFF252A30), SupraGlass.Deep, Color(0xFF15191E), SupraGlass.Night))
-    )) {
-        Canvas(Modifier.fillMaxSize()) {
-            val radius = size.maxDimension * 0.78f
-            val cyanCenter = Offset(size.width * 0.82f, size.height * 0.16f)
-            drawCircle(
-                Brush.radialGradient(
-                    listOf(Color(0xFF9AA3AD).copy(alpha = 0.10f), SupraGlass.Blue.copy(alpha = 0.035f), Color.Transparent),
-                    cyanCenter, radius
-                ), radius, cyanCenter
-            )
-            val violetCenter = Offset(size.width * 0.12f, size.height * 0.84f)
-            drawCircle(
-                Brush.radialGradient(
-                    listOf(SupraGlass.Violet.copy(alpha = 0.045f), Color(0xFF8A929B).copy(alpha = 0.035f), Color.Transparent),
-                    violetCenter, radius * 0.72f
-                ), radius * 0.72f, violetCenter
-            )
-        }
-        content()
-    }
+    SupraGlassBackdrop { content() }
 }
 
 private val NaeemPersianFont = FontFamily(
@@ -237,6 +215,25 @@ private fun naeemTypography(isEnglish: Boolean = false): Typography {
         labelMedium = persian(base.labelMedium),
         labelSmall = persian(base.labelSmall)
     )
+}
+
+private fun isRecommendedFlagshipChatModel(provider: String, name: String, id: String): Boolean {
+    val key = (provider + " " + name + " " + id).lowercase()
+        .replace('_', '-').replace(' ', '-')
+    return when {
+        "openai" in key || "gpt" in key ->
+            "gpt-6.3-astra" in key || "gpt-6.2-astra" in key || "gpt-6-astra" in key
+        "anthropic" in key || "claude" in key ->
+            "fable-5.2" in key || "opus-5.5" in key
+        "google" in key || "gemini" in key -> "gemini-4-carbon" in key
+        "xai" in key || "grok" in key -> "grok-4.7" in key
+        "deepseek" in key -> "v4.1-pro" in key || "v4.1-flash" in key
+        "qwen" in key || "alibaba" in key -> "qwen4-max" in key || "qwen-4-max" in key
+        "mistral" in key -> "large-4" in key
+        "kimi" in key || "moonshot" in key -> "k3.1-pro" in key || "k3-1-pro" in key
+        "glm" in key || "z.ai" in key || "zhipu" in key -> "glm-5.4" in key || "glm-5-4" in key
+        else -> false
+    }
 }
 
 private fun isImageGenerationRequest(text: String): Boolean {
@@ -2963,7 +2960,8 @@ fun NaeemApp(
                                                         }
                                                     }
                                                 }
-                                                items(filteredChatModels, key = { it.id }) { option ->
+                                                items(filteredChatModels.sortedByDescending { isRecommendedFlagshipChatModel(it.provider, it.name, it.id) }, key = { it.id }) { option ->
+                                                    val recommendedFlagship = isRecommendedFlagshipChatModel(option.provider, option.name, option.id)
                                                     Surface(
                                                         onClick = {
                                                             model = option.id
@@ -2976,21 +2974,15 @@ fun NaeemApp(
                                                         color = if (model == option.id) SupraGlass.Navy else SupraGlass.Deep,
                                                         shape = RoundedCornerShape(10.dp)
                                                     ) {
-                                                        Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                        Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                                                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                                                Text(cleanEmaModelName(option.name), color = Color.White, fontWeight = FontWeight.SemiBold)
-                                                                Text(if (option.price.isNotBlank()) "پولی · کسر اعتبار طبق تعرفه مدل" else "تعرفه این مدل مشخص نیست", color = if (option.price.isNotBlank()) Color(0xFFFFCC80) else Color(0xFFFF8A80), style = MaterialTheme.typography.labelSmall)
-                                                                val modelCaps = option.capabilitiesJson.lowercase()
-                                                                val canReadImages = listOf("vision", "image_input", "input_image", "image").any { key ->
-                                                                    Regex("\\\"$key\\\"\\s*:\\s*(true|\\[)", RegexOption.IGNORE_CASE).containsMatchIn(modelCaps)
+                                                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                                    Text(cleanEmaModelName(option.name), color = Color.White, fontWeight = FontWeight.Medium, fontSize = 12.sp, maxLines = 1)
+                                                                    if (recommendedFlagship) Text("پیشنهادی", color = Color(0xFFFFD54F), fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
                                                                 }
-                                                                Text(
-                                                                    if (canReadImages) "ورودی: متن + تصویر · مناسب تحلیل عکس" else "ورودی: متن · تحلیل تصویر در این مدل تأیید نشده",
-                                                                    color = if (canReadImages) SupraGlass.Ice else Muted,
-                                                                    style = MaterialTheme.typography.labelSmall
-                                                                )
                                                             }
-                                                            if (model == option.id) Icon(Icons.Default.CheckCircle, null, tint = SupraGlass.Ice)
+                                                            if (option.price.isNotBlank()) Text("$", color = Color(0xFFFFD54F), fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                                            if (model == option.id) Icon(Icons.Default.CheckCircle, null, tint = SupraGlass.Ice, modifier = Modifier.size(17.dp))
                                                         }
                                                     }
                                                 }
@@ -3274,7 +3266,7 @@ fun NaeemApp(
                                                         if (recommended.description.isNotBlank()) Text(cleanEmaModelName(recommended.description), color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 2)
                                                     }
                                                 }
-                                            }} else if (!pendingChatToolLoading && pendingChatToolError.isBlank()) {
+                                            } else if (!pendingChatToolLoading && pendingChatToolError.isBlank()) {
                                                 Text("مدل سازگار در دسترس نیست.", color = Muted, style = MaterialTheme.typography.bodySmall)
                                             }
                                         }
@@ -3785,9 +3777,9 @@ fun NaeemApp(
                             IconButton(
                                 onClick = { sendMessage(false) },
                                 enabled = !busy && (prompt.isNotBlank() || !selectedImageBase64.isNullOrBlank() || !selectedFileText.isNullOrBlank() || selectedChatImageBase64s.isNotEmpty()),
-                                modifier = Modifier.size(36.dp).background(if (!busy && (prompt.isNotBlank() || !selectedImageBase64.isNullOrBlank() || !selectedFileText.isNullOrBlank() || selectedChatImageBase64s.isNotEmpty())) Gold else Panel, CircleShape).onGloballyPositioned { sendTargetBounds = it.boundsInWindow(); toolbarSendBounds = it.boundsInWindow() }
+                                modifier = Modifier.size(40.dp).background(if (!busy && (prompt.isNotBlank() || !selectedImageBase64.isNullOrBlank() || !selectedFileText.isNullOrBlank() || selectedChatImageBase64s.isNotEmpty())) Gold else Panel, RoundedCornerShape(13.dp)).onGloballyPositioned { sendTargetBounds = it.boundsInWindow(); toolbarSendBounds = it.boundsInWindow() }
                             ) {
-                                Icon(Icons.Default.Send, contentDescription = if (imageMode) "ساخت تصویر" else "ارسال", tint = if (!busy && (prompt.isNotBlank() || !selectedImageBase64.isNullOrBlank() || !selectedFileText.isNullOrBlank() || selectedChatImageBase64s.isNotEmpty())) Ink else Muted)
+                                Icon(Icons.Default.ArrowUpward, contentDescription = if (imageMode) "ساخت تصویر" else "ارسال", tint = if (!busy && (prompt.isNotBlank() || !selectedImageBase64.isNullOrBlank() || !selectedFileText.isNullOrBlank() || selectedChatImageBase64s.isNotEmpty())) Ink else Muted)
                             }
                         }
                         }
@@ -5003,23 +4995,27 @@ fun NaeemApp(
                                 onClick = { createNewChat() },
                                 colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Ink)
                             ) { Text(appText("＋ گفت‌وگوی تازه", isEnglish)) }
-                            TextButton(onClick = { showArchivedConversations = !showArchivedConversations; conversationRefresh++ }) {
-                                Text(if (showArchivedConversations) "نمایش فعال‌ها" else "بایگانی‌شده‌ها", color = Gold)
+                            TextButton(
+                                onClick = { showArchivedConversations = !showArchivedConversations; conversationRefresh++ },
+                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+                                modifier = Modifier.height(30.dp)
+                            ) {
+                                Text(if (showArchivedConversations) "نمایش فعال‌ها" else "بایگانی‌شده‌ها", color = Gold, fontSize = 11.sp)
                             }
                         }
                         if (visibleThreads.isEmpty()) {
                             Text(appText("گفت‌وگویی پیدا نشد.", isEnglish), color = Muted)
                         } else {
                             LazyColumn(
-                                modifier = Modifier.heightIn(max = 340.dp),
-                                verticalArrangement = Arrangement.spacedBy(7.dp)
+                                modifier = Modifier.heightIn(max = 360.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 items(visibleThreads, key = { it.id }) { thread ->
                                     Card(colors = CardDefaults.cardColors(containerColor = SupraGlass.Glass)) {
-                                        Column(Modifier.fillMaxWidth().padding(9.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                            Text(thread.title, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 2)
-                                            Text(thread.messages.size.toString() + " پیام" + if (thread.id == activeConversationId) " • گفت‌وگوی فعلی" else "", color = Muted, style = MaterialTheme.typography.labelSmall)
-                                            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Column(Modifier.fillMaxWidth().padding(horizontal = 7.dp, vertical = 5.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                            Text(thread.title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1)
+                                            Text(thread.messages.size.toString() + " پیام" + if (thread.id == activeConversationId) " • گفت‌وگوی فعلی" else "", color = Muted, fontSize = 10.sp)
+                                            Row(horizontalArrangement = Arrangement.spacedBy(1.dp), verticalAlignment = Alignment.CenterVertically) {
                                                 if (thread.archivedAt == null) {
                                                     TextButton(onClick = {
                                                         conversationStore.switchTo(thread.id)
@@ -5032,11 +5028,11 @@ fun NaeemApp(
                                                         conversationReload++
                                                         conversationRefresh++
                                                         pendingAssistantAction = null
-                                                    }) { Text(appText("بازکردن", isEnglish), color = Gold) }
+                                                    }, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp), modifier = Modifier.height(28.dp)) { Text(appText("بازکردن", isEnglish), color = Gold, fontSize = 11.sp) }
                                                     TextButton(onClick = {
                                                         renameConversationId = thread.id
                                                         renameConversationDraft = thread.title
-                                                    }) { Text(appText("تغییر نام", isEnglish), color = Color.White) }
+                                                    }, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp), modifier = Modifier.height(28.dp)) { Text(appText("تغییر نام", isEnglish), color = Color.White, fontSize = 11.sp) }
                                                     TextButton(onClick = {
                                                         conversationStore.archive(thread.id, true)
                                                         activeConversationId = conversationStore.activeId()
@@ -5045,7 +5041,7 @@ fun NaeemApp(
                                                             runCatching { syncConversationToCloud(thread.id) }
                                                                 .onFailure { conversationCloudSyncStatus = "بایگانی روی گوشی انجام شد؛ همگام‌سازی ابری ناموفق بود." }
                                                         }
-                                                    }) { Text(appText("بایگانی", isEnglish), color = Muted) }
+                                                    }, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp), modifier = Modifier.height(28.dp)) { Text(appText("بایگانی", isEnglish), color = Muted, fontSize = 11.sp) }
                                                 } else {
                                                     TextButton(onClick = {
                                                         conversationStore.archive(thread.id, false)
@@ -5054,15 +5050,20 @@ fun NaeemApp(
                                                             runCatching { syncConversationToCloud(thread.id) }
                                                                 .onFailure { conversationCloudSyncStatus = "بازگردانی روی گوشی انجام شد؛ همگام‌سازی ابری ناموفق بود." }
                                                         }
-                                                    }) { Text(appText("بازگردانی", isEnglish), color = Gold) }
+                                                    }, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp), modifier = Modifier.height(28.dp)) { Text(appText("بازگردانی", isEnglish), color = Gold, fontSize = 11.sp) }
                                                 }
-                                                TextButton(onClick = {
-                            if (chatUserId.isNotBlank() && !conversationCloudReady) {
-                                conversationCloudSyncStatus = "تا پایان همگام‌سازی، حذف گفت‌وگو را کمی صبر کن."
-                            } else {
-                                deleteConversationTarget = thread
-                            }
-                        }) { Text(appText("حذف", isEnglish), color = Color(0xFFFF8B80)) }
+                                                IconButton(
+                                                    onClick = {
+                                                        if (chatUserId.isNotBlank() && !conversationCloudReady) {
+                                                            conversationCloudSyncStatus = "تا پایان همگام‌سازی، حذف گفت‌وگو را کمی صبر کن."
+                                                        } else {
+                                                            deleteConversationTarget = thread
+                                                        }
+                                                    },
+                                                    modifier = Modifier.size(30.dp)
+                                                ) {
+                                                    Icon(Icons.Default.Delete, contentDescription = appText("حذف", isEnglish), tint = Color(0xFFFF8B80), modifier = Modifier.size(18.dp))
+                                                }
                                             }
                                         }
                                     }
