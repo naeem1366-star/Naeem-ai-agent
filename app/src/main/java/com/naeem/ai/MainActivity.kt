@@ -5317,7 +5317,9 @@ fun NaeemApp(
                                 showSettings = false
                                 if (chatAccessToken.isBlank()) onRequestLogin() else showAgent = true
                             },
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF63E6A5)),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF63E6A5))
                         ) {
                             Icon(Icons.Default.AutoAwesome, contentDescription = null)
                             Spacer(Modifier.width(8.dp))
