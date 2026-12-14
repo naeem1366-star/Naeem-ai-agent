@@ -2530,6 +2530,7 @@ fun NaeemApp(
             prompt = ""
             selectedImage = null
             selectedImageBase64 = null
+            selectedChatImageBase64s = emptyList()
             selectedFileText = null
             selectedFileName = null
             imageMode = false
@@ -2789,7 +2790,7 @@ fun NaeemApp(
                         }
                         if (imageMode) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                                TextButton(onClick = { if (!busy) { imageMode = false; selectedImage = null; selectedImageBase64 = null } }, enabled = !busy, contentPadding = PaddingValues(horizontal = 6.dp)) {
+                                TextButton(onClick = { if (!busy) { imageMode = false; selectedImage = null; selectedImageBase64 = null; selectedChatImageBase64s = emptyList() } }, enabled = !busy, contentPadding = PaddingValues(horizontal = 6.dp)) {
                                     Text("×", color = Color(0xFFFF9B9B), style = MaterialTheme.typography.titleMedium)
                                 }
                                 TextButton(onClick = {
@@ -4476,6 +4477,7 @@ fun NaeemApp(
                                 Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP) to resized
                             }
                             selectedImageBase64 = prepared.first
+                            selectedChatImageBase64s = listOf(prepared.first)
                             selectedImage = prepared.second.asImageBitmap()
                             imageMode = false
                             error = ""
