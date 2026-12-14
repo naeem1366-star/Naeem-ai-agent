@@ -1,4 +1,7 @@
-// EMA Agent Core v0.2 — authenticated task execution and model debate.
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+declare const EdgeRuntime: { waitUntil(promise: Promise<unknown>): void };
+
+// EMA Agent Core v0.3 — authenticated multi-agent execution, research and review.
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, idempotency-key",
@@ -62,7 +65,7 @@ Deno.serve(async (request: Request) => {
         "Content-Type": "application/json", Accept: "application/json",
         ...(init.headers || {}),
       },
-      signal: AbortSignal.timeout(path === "/v1/ai/capabilities" ? 60000 : 25000),
+      signal: AbortSignal.timeout(path === "/v1/ai/capabilities" ? 15000 : path === "/v1/search/web" ? 18000 : 12000),
     });
     const raw = await response.text();
     const data = json(raw);
@@ -128,6 +131,23 @@ Deno.serve(async (request: Request) => {
     };
   };
 
+  const invokeWithFallback = async (primary: any, messages: any[], maxTokens = 1800, alternates: any[] = [], deadlineAt = Number.MAX_SAFE_INTEGER) => {
+    const candidates = [primary, ...alternates.filter((item) => item?.id && item.id !== primary?.id)].slice(0, 2);
+    let lastError: unknown = null;
+    for (let index = 0; index < candidates.length; index++) {
+      if (Date.now() > deadlineAt - 5000) throw new Error("AGENT_TASK_DEADLINE_EXCEEDED");
+      try {
+        const result = await invokeModel(candidates[index], messages, maxTokens);
+        return { ...result, fallback_used: index > 0 };
+      } catch (error) {
+        lastError = error;
+        console.warn("EMA agent model attempt failed", candidates[index]?.provider, candidates[index]?.modelId,
+          error instanceof Error ? error.message.slice(0, 120) : "MODEL_ERROR");
+      }
+    }
+    throw lastError instanceof Error ? lastError : new Error("ALL_AGENT_MODELS_FAILED");
+  };
+
   const event = async (taskId: string, type: string, message: string, metadata: Record<string, unknown> = {}) => {
     await db("agent_events", {
       method: "POST", headers: { Prefer: "return=minimal" },
@@ -142,7 +162,8 @@ Deno.serve(async (request: Request) => {
     });
   };
 
-  const runTask = async (taskId: string, title: string, goal: string) => {
+  const runTask = async (taskId: string, title: string, goal: string, modelOverrides: Record<string, string> = {}) => {
+    const deadlineAt = Date.now() + 140000;
     try {
       await updateTask(taskId, { status: "running", started_at: new Date().toISOString(), attempt_count: 1 });
       await event(taskId, "task_started", "مدیر پروژه اجرای واقعی مأموریت را آغاز کرد.");
@@ -152,44 +173,99 @@ Deno.serve(async (request: Request) => {
         const rank = (m: any) => /luna|gpt-6/i.test(m.modelId) ? 0 : /deepseek/i.test(m.modelId) ? 1 : /groq/i.test(m.provider) ? 3 : 2;
         return rank(a) - rank(b);
       });
-      const chosen = Array.from({ length: 8 }, (_, index) => preferred[index % preferred.length]);
       const video = /ویدیو|ویدئو|فیلم|کلیپ|video|reel/i.test(goal);
       const design = /طراحی|تصویر|لوگو|گرافیک|design|image/i.test(goal);
-      const research = /تحقیق|پژوهش|مقاله|منبع|research|article/i.test(goal);
+      const researchIntent = /تحقیق|پژوهش|مقاله|منبع|اطلاعات|بررسی|جست.?وجو|پیدا کن|به.?روز|آخرین|قیمت|مقایسه|رقبا|بازار|آمار|اخبار|خبر|راهنما|مستندات|research|article|source|search|latest|current|price|compare|competitor|market|statistics|news|guide|documentation|review/i.test(title + " " + goal);
       let researchContext = "";
-      if (research) {
-        try {
-          const search = await gatewayFetch("/v1/search/web", {
+      let researchSources: any[] = [];
+      if (researchIntent) {
+        await event(taskId, "research_started", "مدیر پروژه تشخیص داد که برای این مأموریت باید شواهد وب گردآوری شود.", {
+          strategy: "multi_query", max_queries: 3, max_results_per_query: 5,
+        });
+        const cleanSearchUrl = (value: unknown) => {
+          if (typeof value !== "string") return "";
+          try {
+            const parsed = new URL(value.trim());
+            if (parsed.protocol !== "https:" || parsed.username || parsed.password) return "";
+            const host = parsed.hostname.toLowerCase();
+            if (host === "localhost" || host.endsWith(".localhost") || host === "127.0.0.1" || host === "::1" ||
+                /^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[0-1])\.)/.test(host)) return "";
+            parsed.hash = "";
+            return parsed.toString().slice(0, 1200);
+          } catch { return ""; }
+        };
+        const normalizedGoal = goal.replace(/\s+/g, " ").trim();
+        const baseQuery = (title + " " + normalizedGoal).replace(/\s+/g, " ").trim().slice(0, 420);
+        const searchQueries = [...new Set([
+          normalizedGoal.slice(0, 420),
+          baseQuery,
+          (normalizedGoal + " منابع معتبر شواهد و مستندات").slice(0, 420),
+        ])].filter(Boolean).slice(0, 3);
+        const searchRuns = await Promise.allSettled(searchQueries.map(async (query) => {
+          const result = await gatewayFetch("/v1/search/web", {
             method: "POST",
-            body: JSON.stringify({ query: goal.slice(0, 500), count: 6 }),
+            body: JSON.stringify({ query, count: 5 }),
           });
-          const results = Array.isArray(search?.results) ? search.results : [];
-          researchContext = results.map((item: any, index: number) =>
-            "[" + (index + 1) + "] " + String(item.title || "") + "\nURL: " + String(item.url || "") + "\nخلاصه: " + String(item.snippet || "")
-          ).join("\n\n");
-          await event(taskId, "tool_result", results.length
-            ? "جست‌وجوی وب انجام شد و منابع به پژوهشگر تحویل داده شد."
-            : "جست‌وجوی وب نتیجه قابل استفاده‌ای برنگرداند.", {
-            tool: "brave_web_search", results_count: results.length,
-          });
-        } catch (searchError) {
-          researchContext = "جست‌وجوی وب در این اجرا در دسترس نبود؛ ادعای بررسی منبع نکن.";
-          await event(taskId, "tool_unavailable", "جست‌وجوی وب پیکربندی یا پاسخ‌گو نبود؛ تیم بدون جعل منبع ادامه می‌دهد.", {
-            tool: "brave_web_search",
-            code: searchError instanceof Error ? searchError.message.slice(0, 100) : "SEARCH_UNAVAILABLE",
-          });
+          return { query, results: Array.isArray(result?.results) ? result.results : [] };
+        }));
+        for (const run of searchRuns) {
+          if (run.status !== "fulfilled") continue;
+          for (const item of run.value.results) {
+            const url = cleanSearchUrl(item?.url);
+            const titleText = cleanText(item?.title, 240);
+            const snippet = cleanText(item?.snippet, 2200);
+            if (!url || !titleText || !snippet || researchSources.some((source) => source.url === url)) continue;
+            researchSources.push({
+              title: titleText, url, snippet, published: cleanText(item?.published, 80), query: run.value.query,
+            });
+          }
         }
+        researchSources = researchSources.slice(0, 10).map((source, index) => ({ ...source, citation: "[" + (index + 1) + "]" }));
+        researchContext = researchSources.map((source) =>
+          source.citation + " " + source.title + "\nURL: " + source.url +
+          (source.published ? "\nتاریخ انتشار: " + source.published : "") +
+          "\nخلاصه موتور جست‌وجو: " + source.snippet
+        ).join("\n\n");
+        await event(taskId, "tool_result", researchSources.length
+          ? "جست‌وجوی چندعبارتی انجام شد؛ منابع تکراری و نشانی‌های نامعتبر حذف شدند."
+          : "جست‌وجو منبع قابل استنادی برنگرداند؛ تیم باید محدودیت را در پاسخ نهایی اعلام کند.", {
+          tool: "web_search", provider: "brave", query_count: searchQueries.length, results_count: researchSources.length,
+          sources: researchSources.map((source) => ({ citation: source.citation, title: source.title, url: source.url, published: source.published })),
+        });
       }
-      const roles = [
-        { key: "manager", title: "مدیر پروژه", task: "هدف کاربر را به معیار موفقیت و برنامه روشن تبدیل کن. خروجی متخصص قبلی را بخوان و اگر ابهامی مهم است آن را صریح برای متخصص بعدی مطرح کن." },
-        { key: "researcher", title: "پژوهشگر", task: "اطلاعات لازم، منابع و فرض‌ها را بررسی کن. داده ناموجود یا منبع بررسی‌نشده را جعل نکن. به پیام مدیر پروژه پاسخ بده و یافته‌ها را برای تحلیل‌گر بفرست." },
-        { key: "analyst", title: "تحلیل‌گر", task: "یافته‌ها را ارزیابی کن، تناقض‌ها و ریسک‌ها را جدا کن و به پیام پژوهشگر پاسخ مستدل بده. نتیجه را به معمار راه‌حل تحویل بده." },
-        { key: "architect", title: "معمار راه‌حل", task: "راه‌حل و ساختار پیشنهادی را طراحی کن؛ وابستگی‌ها، تجربه کاربر و محدودیت‌های اجرا را مشخص کن و به تحلیل‌گر پاسخ بده." },
-        { key: "executor", title: "متخصص اجرا", task: "طرح را به مراحل و خروجی قابل اجرا تبدیل کن. مشخص کن چه چیزی واقعاً قابل انجام است و چه چیزی به ابزار یا دسترسی نیاز دارد." },
-        { key: "critic", title: "منتقد مستقل", task: "خروجی اجرایی را از دید مخالف نقد کن؛ نقص‌ها، فرض‌های نادرست و راه‌های شکست را مشخص کن و به متخصص اجرا پاسخ بده." },
-        { key: "security", title: "بازبین امنیت و ریسک", task: "حریم خصوصی، امنیت، ایمنی، هزینه و ریسک‌های حقوقی را بررسی کن. موارد بحرانی را با راهکار کاهش ریسک به تیم اعلام کن." },
-        { key: "quality", title: "کنترل کیفیت و تحویل", task: "تمام پیام‌ها و خروجی‌های قبلی را جمع‌بندی کن، ایرادهای مهم را اصلاح کن و نتیجه نهایی قابل تحویل، محدودیت‌ها و کارهای باقی‌مانده را روشن بنویس." },
+      const roles: any[] = [
+        { key: "manager", title: "مدیر پروژه", task: "هدف را به معیار موفقیت، برنامه و تقسیم کار روشن تبدیل کن. خروجی مراحل قبلی را بخوان." },
       ];
+      if (researchIntent || !video) {
+        roles.push({ key: "researcher", title: "پژوهشگر", task: "شواهد، منابع و داده‌های لازم را بررسی کن. URL و تاریخ منابع را حفظ کن؛ منبع یا واقعیت بررسی‌نشده نساز." });
+      }
+      if (video) {
+        roles.push(
+          { key: "script", title: "سناریونویس", task: "پیام ویدیو را به سناریو، صحنه‌ها و روایت اجرایی تبدیل کن." },
+          { key: "voice", title: "متخصص صدا", task: "گویندگی، لحن، موسیقی و طراحی صدا را با سناریو هماهنگ کن." },
+          { key: "director", title: "کارگردان ویدیو", task: "سناریو را به دستور تولید، نماها، حرکت دوربین و مشخصات خروجی تبدیل کن." },
+        );
+      } else if (design) {
+        roles.push(
+          { key: "designer", title: "طراح تخصصی", task: "راه‌حل بصری، ترکیب‌بندی، رنگ، مواد، ابعاد و جزئیات اجرایی را طراحی کن." },
+          { key: "editor", title: "ویراستار طراحی", task: "مشخصات و خروجی طراحی را از نظر انسجام، امکان اجرا و جزئیات اصلاح کن." },
+        );
+      } else {
+        roles.push(
+          { key: "writer", title: "متخصص اجرا و نگارش", task: "بر اساس تحلیل و منابع، بخش اصلی درخواست را با جزئیات و خروجی قابل استفاده انجام بده." },
+          { key: "editor", title: "ویراستار", task: "خروجی را از نظر انسجام، دقت، لحن و کامل بودن یکپارچه و اصلاح کن." },
+        );
+      }
+      roles.push(
+        { key: "critic", title: "منتقد مستقل", task: "خروجی را از دید مخالف نقد کن؛ نقص‌ها، تناقض‌ها و راه‌های شکست را دقیق و اولویت‌بندی‌شده بنویس." },
+        { key: "revision", title: "متخصص اصلاح و بازنگری", task: "نقد را بخوان و نسخه اصلاح‌شده بساز. برای هر ایراد مهم تغییر انجام‌شده و موارد حل‌نشده را مشخص کن." },
+        { key: "security", title: "بازبین امنیت و ریسک", task: "حریم خصوصی، امنیت، ایمنی، هزینه و ریسک‌های حقوقی را بررسی کن و اصلاح‌های لازم را پیشنهاد بده." },
+        { key: "quality", title: "کنترل کیفیت و تحویل", task: "همه خروجی‌ها، نقد، اصلاح و ریسک‌ها را جمع‌بندی کن و نسخه نهایی قابل تحویل را همراه منابع، محدودیت‌ها و کارهای انجام‌نشده ارائه بده." },
+      );
+      const chosen = roles.map((role, index) => {
+        const requestedId = cleanText(modelOverrides[role.key], 220);
+        return preferred.find((item: any) => item.id === requestedId) || preferred[index] || preferred[0];
+      });
       const plan = roles.map((role, index) => ({
         step_order: index + 1, agent_key: role.key, title: role.title,
         model_id: chosen[index].modelId, model_label: chosen[index].name,
@@ -197,7 +273,7 @@ Deno.serve(async (request: Request) => {
         instruction: role.task,
       }));
       await updateTask(taskId, { plan, status: "running" });
-      await event(taskId, "plan_ready", "برنامه سه‌مرحله‌ای با مدل‌های قابل‌فراخوانی آماده شد.", {
+      await event(taskId, "plan_ready", "برنامه تخصصی " + plan.length + " مرحله‌ای با مدل‌های قابل‌فراخوانی آماده شد.", {
         steps: plan.map((item) => ({ agent_key: item.agent_key, title: item.title, model: item.model_label, provider: item.provider })),
       });
 
@@ -219,26 +295,31 @@ Deno.serve(async (request: Request) => {
         await event(taskId, "agent_started", step.title + " کار را شروع کرد.", {
           agent_key: step.agent_key, model: model.name, provider: model.provider,
         });
+        if (Date.now() > deadlineAt - 5000) throw new Error("AGENT_TASK_DEADLINE_EXCEEDED");
         if (index > 0) await event(taskId, "agent_handoff", "خروجی به متخصص بعدی تحویل شد.", {
           from: plan[index - 1].agent_key, to: step.agent_key,
         });
-        const response = await invokeModel(model, [
+        const response = await invokeWithFallback(model, [
           { role: "system", content: "تو یکی از متخصصان اجرایی دفتر EMA هستی. فقط خروجی واقعی و قابل استفاده تولید کن. اگر اطلاعاتی نداری شفاف بگو. هیچ منبع، فایل، آزمایش یا اقدام بیرونی را جعل نکن. زنجیره فکر پنهان را ارائه نکن؛ فقط نتیجه، دلایل کوتاه و محدودیت‌ها را بنویس." },
           { role: "user", content:
             "عنوان پروژه: " + title + "\nهدف اصلی: " + goal + "\nنقش تو: " + step.title +
             "\nوظیفه تخصصی: " + step.instruction +
-            (researchContext ? "\nنتایج جست‌وجوی وب (در صورت استفاده، URL هر منبع را کنار ادعا بیاور):\n" + researchContext.slice(0, 7000) : "") +
-            (previous ? "\nخروجی مرحله قبل برای ادامه کار:\n" + previous.slice(0, 9000) : "") +
+            (researchContext ? "\nمنابع وب گردآوری‌شده (فقط از این منابع به‌عنوان منبع بررسی‌شده یاد کن؛ ارجاع [n] را حفظ کن و URL دقیق را کنار ادعا بیاور):\n" + researchContext.slice(0, 10000) : "\nمنبع وب گردآوری نشده؛ ادعای جست‌وجو یا استناد نکن.") +
+            (completed.length ? "\nگزارش خروجی همه متخصصان قبلی:\n" +
+              completed.map((item, itemIndex) => (itemIndex + 1) + ". " + item.agent_title + "\n" + item.content).join("\n\n").slice(0, 14000) : "") +
             "\nخروجی را فارسی، ساختارمند و قابل تحویل بنویس."
           },
-        ], index === 2 ? 2600 : 1800);
+        ], index === plan.length - 1 ? 2600 : 1800, preferred, deadlineAt);
+        if (response.fallback_used) await event(taskId, "model_fallback", "مدل اصلی پاسخ نداد؛ ایما به مدل جایگزین قابل‌دسترسی منتقل شد.", {
+          agent_key: step.agent_key, provider: response.provider, model: response.model,
+        });
         const output = {
           content: response.content, provider: response.provider, model: response.model,
           agent_key: step.agent_key, agent_title: step.title,
         };
         if (stepId) await db("agent_steps?id=eq." + encodeURIComponent(stepId) + "&user_id=eq." + encodeURIComponent(userId), {
           method: "PATCH", headers: { Prefer: "return=minimal" },
-          body: JSON.stringify({ status: "completed", output, completed_at: new Date().toISOString() }),
+          body: JSON.stringify({ status: "succeeded", output, completed_at: new Date().toISOString() }),
         });
         completed.push(output);
         previous = response.content;
@@ -246,24 +327,23 @@ Deno.serve(async (request: Request) => {
           agent_key: step.agent_key, provider: response.provider, model: response.model, output_preview: response.content.slice(0, 1200),
         });
         const nextStep = plan[index + 1];
-        if (nextStep) {
-          await event(taskId, "agent_message_sent",
-            step.title + "  ⇢  " + nextStep.title + ": " + response.content.slice(0, 900),
-            {
-              from: step.agent_key, to: nextStep.agent_key,
-              content_preview: response.content.slice(0, 900),
-              provider: response.provider, model: response.model,
-              message_kind: "agent_handoff",
-            });
-        }
+        if (nextStep) await event(taskId, "agent_message_sent",
+          step.title + " ⇢ " + nextStep.title + ": " + response.content.slice(0, 900),
+          { from: step.agent_key, to: nextStep.agent_key, content_preview: response.content.slice(0, 900),
+            provider: response.provider, model: response.model, message_kind: "agent_handoff" });
       }
       const result = {
         summary: previous, steps: completed,
+        sources: researchSources.map((source) => ({ citation: source.citation, title: source.title, url: source.url, snippet: source.snippet, published: source.published })),
+        research_performed: researchIntent,
         models_used: completed.map((item) => ({ agent: item.agent_title, provider: item.provider, model: item.model })),
         completed_at: new Date().toISOString(),
       };
-      await updateTask(taskId, { status: "completed", result, completed_at: new Date().toISOString(), error_code: null, error_message: null });
-      await event(taskId, "task_completed", "مأموریت با خروجی نهایی تکمیل شد.", { models_used: result.models_used });
+      await updateTask(taskId, { status: "succeeded", result, completed_at: new Date().toISOString(), error_code: null, error_message: null });
+      await event(taskId, "task_completed", "مأموریت با خروجی نهایی تکمیل شد.", {
+        models_used: result.models_used, sources_count: researchSources.length,
+        revision_stage: completed.some((item) => item.agent_key === "revision"),
+      });
     } catch (error) {
       const detail = error instanceof Error ? error.message : "AGENT_EXECUTION_FAILED";
       await updateTask(taskId, { status: "failed", error_code: detail.slice(0, 100), error_message: detail.slice(0, 500), completed_at: new Date().toISOString() }).catch(() => null);
@@ -336,7 +416,9 @@ Deno.serve(async (request: Request) => {
   try {
     if (request.method === "GET" && route === "/models") {
       const models = await getModels();
-      return reply({ models, refreshed_at: new Date().toISOString(), source: "live_provider_catalog", free_only: true });
+      return reply({ models, refreshed_at: new Date().toISOString(), source: "live_provider_catalog", free_only: true,
+        engine: { version: "0.3.0", agent_roles: 8, bounded_model_fallback: true, review_revision: true, execution_budget_ms: 140000 },
+        web_search: { configured: !!Deno.env.get("EMA_SEARCH_API_KEY"), provider: Deno.env.get("EMA_SEARCH_PROVIDER") || "brave" } });
     }
 
     if (request.method === "GET" && route === "/debates") {
@@ -397,7 +479,15 @@ Deno.serve(async (request: Request) => {
     const idempotencyKey = cleanText(request.headers.get("Idempotency-Key") || body?.idempotency_key, 120);
     if (idempotencyKey) {
       const existing = await db("agent_tasks?select=id,title,goal,status,autonomy_mode,scope,created_at,updated_at&user_id=eq." + encodeURIComponent(userId) + "&idempotency_key=eq." + encodeURIComponent(idempotencyKey) + "&limit=1");
-      if (existing?.[0]) return reply({ task: existing[0], engine: { version: "0.2.0", stage: existing[0].status } }, 200);
+      if (existing?.[0]) return reply({ task: existing[0], engine: { version: "0.3.0", stage: existing[0].status } }, 200);
+    }
+    const rawAgentModels = body?.agent_models && typeof body.agent_models === "object" && !Array.isArray(body.agent_models) ? body.agent_models : {};
+    const agentModels: Record<string, string> = {};
+    const callableModels = await getModels();
+    for (const [agentKey, requestedModel] of Object.entries(rawAgentModels)) {
+      const modelId = cleanText(requestedModel, 220);
+      if (modelId && callableModels.some((item: any) => item.id === modelId)) agentModels[cleanText(agentKey, 80)] = modelId;
+      else if (modelId) return reply({ error: { code: "MODEL_NOT_CALLABLE", message: "مدل انتخاب‌شده دیگر در فهرست مدل‌های قابل‌فراخوانی نیست؛ فهرست را تازه‌سازی کن." } }, 400);
     }
     const payload = {
       user_id: userId, title, goal, status: "queued",
@@ -411,8 +501,8 @@ Deno.serve(async (request: Request) => {
     const task = rows?.[0];
     if (!task?.id) return reply({ error: { code: "TASK_CREATE_FAILED" } }, 502);
     await event(task.id, "task_queued", "مأموریت در صف اجرای واقعی تیم قرار گرفت.");
-    EdgeRuntime.waitUntil(runTask(task.id, title, goal));
-    return reply({ task, engine: { version: "0.2.0", stage: "execution_started" } }, 202);
+    EdgeRuntime.waitUntil(runTask(task.id, title, goal, agentModels));
+    return reply({ task, engine: { version: "0.3.0", stage: "execution_started", search_pipeline: "auto" } }, 202);
   } catch (error) {
     const status = Number((error as any)?.status) || 500;
     return reply({

@@ -15,7 +15,7 @@ data class EmaAgentTask(val id:String,val title:String,val goal:String,val statu
 data class EmaAgentModel(val id:String,val modelId:String,val name:String,val maker:String,val provider:String,val description:String,val free:Boolean,val supportsReasoning:Boolean)
 data class EmaAgentEvent(val id:String,val type:String,val message:String,val agentKey:String,val provider:String,val model:String,val createdAt:String,val fromAgentKey:String = "",val toAgentKey:String = "")
 data class EmaAgentStep(val id:String,val order:Int,val agentKey:String,val title:String,val status:String,val model:String,val provider:String,val output:String)
-data class EmaAgentTaskDetail(val task:EmaAgentTask,val steps:List<EmaAgentStep>,val events:List<EmaAgentEvent>,val finalOutput:String,val errorMessage:String)
+data class EmaAgentTaskDetail(val task:EmaAgentTask,val steps:List<EmaAgentStep>,val events:List<EmaAgentEvent>,val finalOutput:String,val errorMessage:String,val sources:List<WebFinding> = emptyList())
 data class EmaAgentSubmitResult(val task:EmaAgentTask,val stage:String)
 data class EmaDebateSession(val id:String,val prompt:String,val modelA:String,val modelB:String,val rounds:Int,val status:String,val summary:String,val errorMessage:String)
 data class EmaDebateTurn(val id:String,val round:Int,val speaker:String,val model:String,val provider:String,val type:String,val content:String)
@@ -52,7 +52,15 @@ class AgentClient {
         val ea=r.optJSONArray("events")?:JSONArray()
         val events=(0 until ea.length()).mapNotNull{i->val x=ea.optJSONObject(i)?:return@mapNotNull null;val m=x.optJSONObject("metadata")?:JSONObject();EmaAgentEvent(x.optString("id"),x.optString("event_type"),x.optString("message"),m.optString("agent_key",m.optString("to")),m.optString("provider"),m.optString("model"),x.optString("created_at"),m.optString("from"),m.optString("to"))}
         val result=task.optJSONObject("result")?:JSONObject()
-        return EmaAgentTaskDetail(parseTask(task),steps,events,result.optString("summary"),task.optString("error_message"))
+        val sourceArray=result.optJSONArray("sources")?:JSONArray()
+        val sources=(0 until sourceArray.length()).mapNotNull { index ->
+            val item=sourceArray.optJSONObject(index)?:return@mapNotNull null
+            val url=item.optString("url").trim()
+            val title=item.optString("title").trim()
+            if(title.isBlank() || !url.startsWith("https://")) null
+            else WebFinding(title,url,item.optString("snippet"))
+        }
+        return EmaAgentTaskDetail(parseTask(task),steps,events,result.optString("summary"),task.optString("error_message"),sources)
     }
     suspend fun createTask(token:String,title:String,goal:String,supervised:Boolean,agentModels:Map<String,String> = emptyMap()):EmaAgentSubmitResult{
         val overrides = JSONObject()

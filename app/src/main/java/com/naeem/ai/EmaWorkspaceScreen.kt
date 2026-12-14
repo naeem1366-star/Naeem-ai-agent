@@ -41,6 +41,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
@@ -72,14 +73,19 @@ private data class WorkspaceAgent(
 
 private fun buildWorkspaceTeam(goal: String): List<WorkspaceAgent> {
     val video = listOf("ویدیو", "ویدئو", "فیلم", "تبلیغ", "کلیپ", "video", "reel").any { goal.contains(it, true) }
-    val article = listOf("مقاله", "تحقیق", "پژوهش", "منبع", "article", "research").any { goal.contains(it, true) }
+    val article = listOf("مقاله", "تحقیق", "پژوهش", "منبع", "اطلاعات", "بررسی", "جستجو", "جست‌وجو", "پیدا کن", "به‌روز", "آخرین", "قیمت", "مقایسه", "رقبا", "بازار", "آمار", "اخبار", "خبر", "راهنما", "مستندات", "article", "research", "source", "search", "latest", "current", "price", "compare", "competitor", "market", "statistics", "news", "guide", "documentation", "review").any { goal.contains(it, true) }
     val design = listOf("طراحی", "تصویر", "لوگو", "گرافیک", "design", "image").any { goal.contains(it, true) }
     val base = mutableListOf(
         WorkspaceAgent("manager", "مدیر پروژه", "هماهنگی و تقسیم وظایف", "🧑🏻‍💼", listOf("برنامه‌ریزی پروژه", "تقسیم کار", "پیگیری پیشرفت", "جمع‌بندی خروجی")),
     )
-    if (article || !video) {
+    if (article && video) {
+        base += WorkspaceAgent("researcher", "پژوهشگر", "جست‌وجو و گردآوری اطلاعات", "🧑🏽‍🔬", listOf("جست‌وجوی وب", "یافتن منابع", "استخراج اطلاعات"))
+    }
+    if (article && !video) {
         base += WorkspaceAgent("researcher", "پژوهشگر", "جست‌وجو و گردآوری اطلاعات", "🧑🏽‍🔬", listOf("جست‌وجوی وب", "یافتن مقاله و منابع", "استخراج اطلاعات"))
         base += WorkspaceAgent("reviewer", "ارزیاب منابع", "بررسی اعتبار و صحت", "🧑🏼‍⚖️", listOf("اعتبارسنجی منابع", "مقایسه ادعاها", "تشخیص اطلاعات ضعیف"))
+    }
+    if (!video) {
         base += WorkspaceAgent("writer", "نویسنده", "نگارش و آماده‌سازی محتوا", "🧑🏻‍💻", listOf("نگارش فارسی", "خلاصه‌سازی", "ساختاردهی محتوا"))
         base += WorkspaceAgent("editor", "ویراستار", "بازبینی و اصلاح نهایی", "👩🏻‍💻", listOf("ویرایش متن", "اصلاح لحن", "کنترل انسجام"))
     }
@@ -92,9 +98,12 @@ private fun buildWorkspaceTeam(goal: String): List<WorkspaceAgent> {
     if (design && !video) {
         base += WorkspaceAgent("designer", "طراح خلاق", "طراحی بصری و ایده‌پردازی", "👩🏽‍🎨", listOf("طراحی گرافیک", "ایده بصری", "تولید تصویر"), "IMAGE", "موتور تصویر متناسب با پروژه")
     }
+    base += WorkspaceAgent("critic", "منتقد مستقل", "نقد مستقل و یافتن نقص‌ها", "🧑🏼‍🔬", listOf("یافتن تناقض", "نقد خروجی", "اولویت‌بندی ایرادها"))
+    base += WorkspaceAgent("revision", "متخصص اصلاح", "اصلاح خروجی پس از نقد", "🧑🏻‍🔧", listOf("رفع ایرادها", "بازنگری", "ثبت موارد حل‌نشده"))
+    base += WorkspaceAgent("security", "بازبین امنیت و ریسک", "بررسی امنیت، حریم خصوصی و هزینه", "🛡️", listOf("امنیت", "حریم خصوصی", "ارزیابی ریسک"))
     base += WorkspaceAgent("quality", "کنترل کیفیت", "بازبینی خروجی نهایی", "🧑🏼‍🔍", listOf("بررسی کیفیت", "کنترل کامل بودن خروجی", "گزارش ایرادها"))
     base += WorkspaceAgent("delivery", "مسئول تحویل", "آماده‌سازی و تحویل پروژه", "🧑🏻‍💼", listOf("بسته‌بندی فایل‌ها", "تهیه گزارش", "آماده‌سازی انتشار"))
-    return base.distinctBy { it.key }.take(10)
+    return base.distinctBy { it.key }.take(11)
 }
 
 private class WorkspaceMemoryStore(context: Context) {
@@ -134,6 +143,7 @@ fun EmaWorkspaceScreen(
     onRequestLogin: () -> Unit
 ) {
     val context = LocalContext.current
+    val uriHandler = LocalUriHandler.current
     val memoryStore = remember(context) { WorkspaceMemoryStore(context) }
     val client = remember { AgentClient() }
     val memoryClient = remember { EmaMemoryClient() }
@@ -224,8 +234,8 @@ fun EmaWorkspaceScreen(
                 activeAgentKey = if (detail.task.status == "running" && (detail.events.lastOrNull()?.type == "agent_started" || detail.events.lastOrNull()?.type == "agent_handoff")) {
                     detail.events.lastOrNull()?.agentKey
                 } else null
-                if (detail.task.status == "completed" || detail.task.status == "failed") {
-                    taskSaved = detail.task.status == "completed"
+                if (detail.task.status == "succeeded" || detail.task.status == "completed" || detail.task.status == "failed") {
+                    taskSaved = detail.task.status == "succeeded" || detail.task.status == "completed"
                     break
                 }
             }
@@ -542,8 +552,8 @@ fun EmaWorkspaceScreen(
                                 Spacer(Modifier.weight(1f))
                                 val taskStatus = taskDetail?.task?.status.orEmpty()
                                 Text(
-                                    when { taskStatus == "running" -> "در حال اجرا"; taskStatus == "completed" -> "تکمیل‌شده"; taskStatus == "failed" -> "دارای خطا"; busy -> "در حال ثبت"; else -> "آماده‌سازی" },
-                                    color = if (taskStatus == "completed") WorkspaceGreen else if (taskStatus == "failed") Color(0xFFFFA5A0) else WorkspaceGold,
+                                    when { taskStatus == "running" -> "در حال اجرا"; taskStatus == "succeeded" || taskStatus == "completed" -> "تکمیل‌شده"; taskStatus == "failed" -> "دارای خطا"; busy -> "در حال ثبت"; else -> "آماده‌سازی" },
+                                    color = if (taskStatus == "succeeded" || taskStatus == "completed") WorkspaceGreen else if (taskStatus == "failed") Color(0xFFFFA5A0) else WorkspaceGold,
                                     fontSize = 10.sp
                                 )
                             }
@@ -551,7 +561,7 @@ fun EmaWorkspaceScreen(
                                 when {
                                     busy -> "در حال ثبت مأموریت در سرور؛ هنوز اجرای مدل شروع نشده است."
                                     taskDetail?.task?.status == "running" -> "تیم در حال اجرای واقعی مراحل مأموریت است."
-                                    taskDetail?.task?.status == "completed" -> "مأموریت با خروجی نهایی تکمیل شد."
+                                    (taskDetail?.task?.status == "succeeded" || taskDetail?.task?.status == "completed") -> "مأموریت با خروجی نهایی تکمیل شد."
                                     taskDetail?.task?.status == "failed" -> "اجرای مأموریت با خطا متوقف شد."
                                     taskSaved -> "مأموریت تکمیل شده است."
                                     else -> "در انتظار تعریف پروژه…"
@@ -566,19 +576,32 @@ fun EmaWorkspaceScreen(
                             }
                             taskDetail?.steps?.forEach { step ->
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(if (step.status == "completed") Icons.Default.CheckCircle else Icons.Default.SmartToy, null, tint = if (step.status == "completed") WorkspaceGreen else WorkspaceGold, modifier = Modifier.size(15.dp))
+                                    Icon(if (step.status == "succeeded" || step.status == "completed") Icons.Default.CheckCircle else Icons.Default.SmartToy, null, tint = if (step.status == "succeeded" || step.status == "completed") WorkspaceGreen else WorkspaceGold, modifier = Modifier.size(15.dp))
                                     Spacer(Modifier.width(6.dp))
                                     Column(Modifier.weight(1f)) {
                                         Text(step.title, color = Color.White, fontSize = 11.sp)
                                         Text(listOf(step.provider, step.model).filter { it.isNotBlank() }.joinToString(" · "), color = WorkspaceMuted, fontSize = 9.sp)
                                     }
-                                    Text(when (step.status) { "completed" -> "تمام شد"; "running" -> "در حال اجرا"; "failed" -> "خطا"; else -> "در صف" }, color = WorkspaceMuted, fontSize = 9.sp)
+                                    Text(when (step.status) { "succeeded", "completed" -> "تمام شد"; "running" -> "در حال اجرا"; "failed" -> "خطا"; else -> "در صف" }, color = WorkspaceMuted, fontSize = 9.sp)
                                 }
                             }
                             taskDetail?.finalOutput?.takeIf { it.isNotBlank() }?.let { output ->
                                 HorizontalDivider(color = Color(0x334A5663))
                                 Text("خروجی نهایی", color = WorkspaceGold, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                 Text(output, color = Color.White, fontSize = 12.sp)
+                            }
+                            taskDetail?.sources?.takeIf { it.isNotEmpty() }?.let { sources ->
+                                HorizontalDivider(color = Color(0x334A5663))
+                                Text("منابع بررسی‌شده وب", color = WorkspaceGold, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                sources.forEachIndexed { index, source ->
+                                    Column(
+                                        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { runCatching { uriHandler.openUri(source.url) } }.padding(vertical = 5.dp),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
+                                        Text("[${index + 1}] ${source.title}", color = Color(0xFFB8D5F2), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                        Text(source.url, color = WorkspaceMuted, fontSize = 9.sp, maxLines = 1)
+                                    }
+                                }
                             }
                             taskDetail?.errorMessage?.takeIf { it.isNotBlank() }?.let { Text(it, color = Color(0xFFFFA5A0), fontSize = 10.sp) }
                         }
@@ -842,8 +865,8 @@ private fun AgentThinkingPanel(
                                     Text(sender,Modifier.padding(horizontal=8.dp,vertical=5.dp),color=Color(0xFFE3D4F8),fontSize=10.sp,fontWeight=FontWeight.Bold)
                                 }
                                 Spacer(Modifier.width(6.dp))
-                                Text(if(step.status=="completed") "پاسخ ثبت شد" else if(step.status=="running") "در حال نوشتن…" else step.status,
-                                    color=if(step.status=="completed") Color(0xFF9ED7B4) else Color(0xFFE4C68D),fontSize=9.sp)
+                                Text(if(step.status=="succeeded" || step.status=="completed") "پاسخ ثبت شد" else if(step.status=="running") "در حال نوشتن…" else step.status,
+                                    color=if(step.status=="succeeded" || step.status=="completed") Color(0xFF9ED7B4) else Color(0xFFE4C68D),fontSize=9.sp)
                                 Spacer(Modifier.weight(1f))
                                 Text(step.model.ifBlank{step.provider},color=Color(0xFF929BAA),fontSize=8.sp,maxLines=1)
                             }

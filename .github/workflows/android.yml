@@ -122,8 +122,13 @@ jobs:
           if gh release view "${RELEASE_TAG}" >/dev/null 2>&1; then
             gh release edit "${RELEASE_TAG}" --title "${RELEASE_TITLE}" --notes "${RELEASE_NOTES}"
           else
-            gh release create "${RELEASE_TAG}" --title "${RELEASE_TITLE}" --notes "${RELEASE_NOTES}"
+            gh release create "${RELEASE_TAG}" --title "${RELEASE_TITLE}" --notes "${RELEASE_NOTES}" --target "$GITHUB_SHA"
           fi
+          TAG_COMMIT=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${RELEASE_TAG}" --jq .sha)
+          test "$TAG_COMMIT" = "$GITHUB_SHA" || {
+            echo "Release tag ${RELEASE_TAG} points to ${TAG_COMMIT}, not build commit $GITHUB_SHA." >&2
+            exit 1
+          }
           gh release upload "${RELEASE_TAG}" EMA-Android.apk --clobber
 
       - name: Use current website from main
