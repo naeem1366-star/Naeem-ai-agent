@@ -443,9 +443,8 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
                                 wizardStep = 0
                                 seconds = item.seconds.firstOrNull() ?: 8
                                 size = item.sizes.firstOrNull() ?: "720x1280"
-                                prompt = ""
-                                imageUri = null
-                                imageData = null
+                                // Keep the request and its chat-attached reference image when switching models.
+                                // Clearing these here silently discarded the user's instructions and source image.
                                 referenceImageUris = emptyList()
                                 referenceImagesData = emptyList()
                                 videoUri = null
@@ -517,7 +516,11 @@ fun ProfessionalVideoDashboard(onClose: () -> Unit, gatewayUrl: String, accessTo
                                 referenceImagesData.indices.forEach { index -> add("Use [Image ${index + 1}] as a visual reference.") }
                                 referenceAudioData.indices.forEach { index -> add("Use [Audio ${index + 1}] as an audio reference; follow its intended role described in the prompt.") }
                             }.joinToString(" ")
-                            val finalPrompt = if (referenceInstructions.isBlank()) prompt else prompt.trim() + "\n\n" + referenceInstructions
+                            val visualSourceInstructions = if (!imageData.isNullOrBlank()) {
+                                "\n\nUse the supplied image as the actual visual source for this video. Follow the user's requested scene, subject movement, and camera direction. Preserve the source subject's distinctive design, colors, texture, proportions, and important details. Do not replace the request with a generic zoom-only effect unless the user explicitly asks for zoom."
+                            } else ""
+                            val finalPrompt = prompt.trim() + visualSourceInstructions +
+                                if (referenceInstructions.isBlank()) "" else "\n\n" + referenceInstructions
                             val unitEstimate = when {
                                 model.pricePerSecondCredits > 0 -> model.pricePerSecondCredits * seconds
                                 model.pricePerMinuteCredits > 0 -> model.pricePerMinuteCredits * seconds / 60.0
