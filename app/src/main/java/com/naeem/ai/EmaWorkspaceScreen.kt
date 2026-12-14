@@ -1008,3 +1008,4 @@ private fun workspaceFieldColors() = OutlinedTextFieldDefaults.colors(
     unfocusedLabelColor = WorkspaceMuted,
     cursorColor = WorkspaceGold
 )
+}
