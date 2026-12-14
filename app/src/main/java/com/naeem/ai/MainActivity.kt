@@ -246,7 +246,9 @@ private fun isImageGenerationRequest(text: String): Boolean {
 
 private fun isImageEditRequest(text: String): Boolean {
     val normalized = text.lowercase().replace('ي', 'ی').replace('ك', 'ک')
-    val editTerms = "(?:ادیت|ویرایش|تغییر|اصلاح|بازسازی|بساز|بسازش|درستش کن|تبدیلش کن|تبدیل کن|سافت\\s*لایت|soft\\s*light|edit|retouch|modify|change|transform|restyle|recreate|make it|turn it into|replace|remove|relight|background)"
+    // Only explicit edit language may route a reference image to image editing.
+    // Generic creation/conversion verbs (e.g. «ویدیو بساز») must not trigger this path.
+    val editTerms = "(?:ادیت|ویرایش|تغییر بده|تغییرش بده|اصلاح|بازسازی تصویر|رتوش|رنگ\\s*و\\s*رو|حذف کن|جایگزین کن|پس\\s*زمینه|سافت\\s*لایت|soft\\s*light|edit|retouch|modify|restyle|recreate|replace|remove|relight|background)"
     return Regex(editTerms).containsMatchIn(normalized)
 }
 
@@ -2185,12 +2187,15 @@ fun NaeemApp(
         }
         val fileContext = fileTextToSend?.let { "\n\nمحتوای فایل پیوست «${fileNameToSend ?: "فایل متنی"}»:\n$it" }.orEmpty()
         val finalQuestion = (question.ifBlank { if (imageAttachmentsToSend.isNotEmpty()) "همه تصاویر پیوست‌شده را با هم بررسی و تحلیل کن." else "این فایل‌ها را بررسی کن." } + fileContext).trim()
-        val shouldEditImage = imageAttachmentsToSend.isNotEmpty() && (isImageEditRequest(finalQuestion) || imageMode)
-        val shouldGenerateImage = !shouldEditImage && (imageMode || isImageGenerationRequest(finalQuestion))
+        val explicitVideoRequest = Regex(
+            "(?:video|clip|ویدیو|ویدئو|کلیپ|فیلم).{0,55}(?:بساز|تولید|ایجاد|ساخت|generate|create|make)|(?:بساز|تولید|ایجاد|ساخت|generate|create|make).{0,55}(?:video|clip|ویدیو|ویدئو|کلیپ|فیلم)"
+        ).containsMatchIn(finalQuestion.lowercase())
+        val shouldEditImage = !explicitVideoRequest && imageAttachmentsToSend.isNotEmpty() && (isImageEditRequest(finalQuestion) || imageMode)
+        val shouldGenerateImage = !explicitVideoRequest && !shouldEditImage && (imageMode || isImageGenerationRequest(finalQuestion))
         if (!toolIntentConfirmed) {
             val toolIntents = ChatToolIntentRouter.detectAll(
                 finalQuestion,
-                imageMode = imageMode,
+                imageMode = imageMode && !explicitVideoRequest,
                 imageGeneration = shouldGenerateImage,
                 imageEdit = shouldEditImage,
                 searchMode = searchMode
@@ -2798,13 +2803,19 @@ fun NaeemApp(
                                 horizontalArrangement = Arrangement.spacedBy(9.dp)
                             ) {
                                 if (selectedImage != null) {
-                                    Image(bitmap = selectedImage!!, contentDescription = "تصویر انتخاب‌شده", modifier = Modifier.size(48.dp), contentScale = ContentScale.Crop)
+                                    Image(bitmap = selectedImage!!, contentDescription = "پیش‌نمایش فایل تصویری", modifier = Modifier.size(58.dp), contentScale = ContentScale.Crop)
                                 }
-                                Text(
-                                    selectedFileName?.let { "📎 $it" } ?: "تصویر آماده است؛ متن را بنویس تا ایما تحلیل یا ویرایش را تشخیص دهد",
-                                    color = Muted, style = MaterialTheme.typography.labelMedium,
-                                    modifier = Modifier.weight(1f), maxLines = 1
-                                )
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        if (selectedChatImageBase64s.size > 1) "${selectedChatImageBase64s.size} تصویر پیوست‌شده" else if (selectedFileName.isNullOrBlank()) "فایل پیوست‌شده" else "فایل‌های پیوست‌شده",
+                                        color = SupraGlass.Ice, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold
+                                    )
+                                    Text(
+                                        selectedFileName ?: "تصویر آماده ارسال است",
+                                        color = Muted, style = MaterialTheme.typography.labelSmall,
+                                        maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                    )
+                                }
                                 TextButton(onClick = {
                                     selectedImage = null; selectedImageBase64 = null; selectedChatImageBase64s = emptyList()
                                     selectedFileText = null; selectedFileName = null
@@ -2910,6 +2921,7 @@ fun NaeemApp(
                             }
                             AlertDialog(
                                 onDismissRequest = { showEmaChatModelPicker = false },
+                                modifier = Modifier.fillMaxWidth(0.94f),
                                 containerColor = Panel,
                                 title = { Text("انتخاب مدل گفت‌وگوی EMA", color = Gold) },
                                 text = {
@@ -2979,13 +2991,19 @@ fun NaeemApp(
                                                         shape = RoundedCornerShape(10.dp)
                                                     ) {
                                                         Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                                                    Text(cleanEmaModelName(option.name), color = Color.White, fontWeight = FontWeight.Medium, fontSize = 12.sp, maxLines = 1)
-                                                                    if (recommendedFlagship) Text("پیشنهادی", color = Color(0xFFFFD54F), fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
-                                                                }
+                                                            Column(Modifier.weight(1f).padding(end = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                                Text(
+                                                                    cleanEmaModelName(option.name),
+                                                                    color = Color.White,
+                                                                    fontWeight = FontWeight.Medium,
+                                                                    fontSize = 12.sp,
+                                                                    maxLines = 1,
+                                                                    softWrap = false,
+                                                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                                                )
+                                                                if (recommendedFlagship) Text("پیشنهادی", color = Color(0xFFFFD54F), fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
                                                             }
-                                                            if (option.price.isNotBlank()) Text("$", color = Color(0xFFFFD54F), fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                                            if (option.price.isNotBlank()) Text("$", color = Color(0xFFFFD54F), fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 3.dp))
                                                             if (model == option.id) Icon(Icons.Default.CheckCircle, null, tint = SupraGlass.Ice, modifier = Modifier.size(17.dp))
                                                         }
                                                     }
