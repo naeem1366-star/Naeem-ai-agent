@@ -873,6 +873,7 @@ fun NaeemApp(
     var pendingApiConfig by remember { mutableStateOf<ParsedApiConfig?>(null) }
     var imageModel by remember { mutableStateOf(store.imageModel()) }
     var selectedImageBase64 by remember { mutableStateOf<String?>(null) }
+    var selectedChatImageBase64s by remember { mutableStateOf<List<String>>(emptyList()) }
     var selectedImage by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
     var imageMode by remember { mutableStateOf(false) }
     var showImageCostConfirm by remember { mutableStateOf(false) }
@@ -1288,6 +1289,7 @@ fun NaeemApp(
     suspend fun sendChat(
         text: String,
         image: String? = null,
+        imageAttachments: List<String> = emptyList(),
         paidFeature: String? = null,
         paidModelConfirmed: Boolean = false,
         approvedPaidCredits: Long = 0L,
@@ -1303,6 +1305,7 @@ fun NaeemApp(
         } else {
             client.sendViaGateway(
                 gateway, token, model, text, image,
+                imageBase64List = imageAttachments,
                 history = messages.dropLast(2).takeLast(16).map { it.fromUser to it.text },
                 providerId = selectedChatProvider,
                 allowPaid = paidModelConfirmed,
@@ -1334,21 +1337,44 @@ fun NaeemApp(
         if (uris.isNotEmpty()) {
             scope.launch {
                 try {
-                    if (uris.size > 5) throw IllegalStateException("در هر پیام حداکثر ۵ فایل می‌توانی پیوست کنی.")
-                    val extracted = withContext(Dispatchers.IO) {
-                        uris.map { uri -> DocumentTextExtractor.extract(context, uri) }
+                    val alreadySelected = selectedChatImageBase64s.size + (selectedFileName?.split(" · ")?.size ?: 0)
+                    if (uris.size + alreadySelected > 5) throw IllegalStateException("در هر پیام حداکثر ۵ فایل می‌توانی پیوست کنی.")
+                    val preparedImages = mutableListOf<String>()
+                    val imageNames = mutableListOf<String>()
+                    val documentParts = mutableListOf<String>()
+                    val documentNames = mutableListOf<String>()
+                    var firstPreview: androidx.compose.ui.graphics.ImageBitmap? = null
+                    withContext(Dispatchers.IO) {
+                        uris.forEach { uri ->
+                            val mime = context.contentResolver.getType(uri).orEmpty().lowercase()
+                            if (mime.startsWith("image/")) {
+                                val source = decodeSampledImage(context, uri, 1600)
+                                    ?: throw IllegalStateException("خواندن یکی از تصاویر انتخاب‌شده ممکن نشد.")
+                                val scale = minOf(1f, 1280f / maxOf(source.width, source.height).toFloat())
+                                val resized = if (scale < 1f) Bitmap.createScaledBitmap(source, (source.width * scale).toInt().coerceAtLeast(1), (source.height * scale).toInt().coerceAtLeast(1), true) else source
+                                val output = ByteArrayOutputStream()
+                                if (!resized.compress(Bitmap.CompressFormat.JPEG, 82, output)) throw IllegalStateException("آماده‌سازی تصویر ناموفق بود.")
+                                preparedImages += Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP)
+                                imageNames += uri.lastPathSegment?.substringAfterLast('/') ?: "تصویر"
+                                if (firstPreview == null) firstPreview = resized.asImageBitmap()
+                            } else {
+                                val item = DocumentTextExtractor.extract(context, uri)
+                                documentParts += "===== ${item.fileName} (${item.format}) =====\n${item.text}"
+                                documentNames += item.fileName
+                            }
+                        }
                     }
-                    val combined = extracted.joinToString("\n\n") { item ->
-                        "===== ${item.fileName} (${item.format}) =====\n${item.text}"
-                    }
-                    if (combined.isBlank()) throw IllegalStateException("از فایل‌ها متن قابل‌خواندنی استخراج نشد.")
-                    if (combined.length > 120_000) throw IllegalStateException("مجموع متن فایل‌ها بیش از ۱۲۰ هزار نویسه است؛ لطفاً فایل‌های کوچک‌تری انتخاب کن.")
-                    selectedFileText = combined
-                    selectedFileName = extracted.joinToString(", ") { it.fileName }.take(160)
+                    val combined = documentParts.joinToString("\n\n")
+                    val allText = listOfNotNull(selectedFileText, combined.takeIf { it.isNotBlank() }).joinToString("\n\n")
+                    if (allText.length > 120_000) throw IllegalStateException("مجموع متن فایل‌ها بیش از ۱۲۰ هزار نویسه است؛ لطفاً فایل‌های کوچک‌تری انتخاب کن.")
+                    selectedChatImageBase64s = (selectedChatImageBase64s + preparedImages).take(5)
+                    if (selectedChatImageBase64s.isNotEmpty()) selectedImageBase64 = selectedChatImageBase64s.first()
+                    if (selectedImage == null) selectedImage = firstPreview
+                    selectedFileText = allText.takeIf { it.isNotBlank() }
+                    val previousNames = selectedFileName?.split(" · ")?.filter { it.isNotBlank() }.orEmpty()
+                    selectedFileName = (previousNames + imageNames + documentNames).distinct().joinToString(" · ").take(240)
                     error = ""
                 } catch (e: Exception) {
-                    selectedFileText = null
-                    selectedFileName = null
                     error = e.message ?: "خواندن فایل ناموفق بود."
                 }
             }
@@ -1397,6 +1423,7 @@ fun NaeemApp(
                     val output = ByteArrayOutputStream()
                     if (!resized.compress(Bitmap.CompressFormat.JPEG, 82, output)) throw IllegalStateException("آماده‌سازی تصویر ناموفق بود.")
                     selectedImageBase64 = Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP)
+                    selectedChatImageBase64s = listOfNotNull(selectedImageBase64)
                     selectedImage = resized.asImageBitmap()
                     imageMode = false
                     error = ""
@@ -2145,6 +2172,7 @@ fun NaeemApp(
     fun sendMessage(speakAnswer: Boolean = false, questionOverride: String? = null, imageConfirmed: Boolean = false, paidFeatureConfirmed: Boolean = false, chatModelConfirmed: Boolean = false, approvedPaidCredits: Long = 0L, toolIntentConfirmed: Boolean = false) {
         val question = (questionOverride ?: prompt).trim()
         val imageToSend = selectedImageBase64
+        val imageAttachmentsToSend = selectedChatImageBase64s.ifEmpty { listOfNotNull(imageToSend) }
         val imagePreview = selectedImage
         val fileTextToSend = selectedFileText
         val fileNameToSend = selectedFileName
@@ -2307,6 +2335,7 @@ fun NaeemApp(
         }
         prompt = ""
         selectedImageBase64 = null
+        selectedChatImageBase64s = emptyList()
         selectedImage = null
         selectedFileText = null
         selectedFileName = null
@@ -2455,11 +2484,11 @@ fun NaeemApp(
                         val findings = deepSearchClient.search(finalQuestion, 8, BuildConfig.CHAT_GATEWAY_URL, accessTokenForMemory)
                         val sourceText = findings.mapIndexed { index, item -> "[$index] ${item.title}\n${item.snippet}\nURL: ${item.url}" }.joinToString("\n\n")
                         val researchPrompt = "برای پرسش زیر یک گزارش پژوهشی دقیق و فارسی بنویس. از منابع زیر استفاده کن، ادعاها را به شماره منبع ارجاع بده، اختلاف اطلاعات را مشخص کن و در پایان فهرست منابع را با URL کامل بیاور. اگر منابع کافی نیستند صادقانه بگو.\n\nپرسش: $finalQuestion\n\nمنابع وب:\n$sourceText$userContext"
-                        val report = sendChat(researchPrompt, image = imageToSend, paidFeature = featureForThisMessage, paidModelConfirmed = chatModelConfirmed, approvedPaidCredits = approvedPaidCredits, onTextDelta = onTextDelta)
+                        val report = sendChat(researchPrompt, image = imageToSend, imageAttachments = imageAttachmentsToSend, paidFeature = featureForThisMessage, paidModelConfirmed = chatModelConfirmed, approvedPaidCredits = approvedPaidCredits, onTextDelta = onTextDelta)
                         report + "\n\nمنابع بررسی‌شده:\n" + findings.mapIndexed { index, item -> "[${index + 1}] ${item.title} — ${item.url}" }.joinToString("\n")
                     } else {
                         val memoryAwarePrompt = "زمینه کاربر:\n$userContext${twinStore.conversationContext(finalQuestion)}\n\nدرخواست کاربر:\n$finalQuestion"
-                        sendChat(memoryAwarePrompt, imageToSend, featureForThisMessage, paidModelConfirmed = chatModelConfirmed, approvedPaidCredits = approvedPaidCredits, onTextDelta = onTextDelta)
+                        sendChat(memoryAwarePrompt, imageToSend, imageAttachments = imageAttachmentsToSend, paidFeature = featureForThisMessage, paidModelConfirmed = chatModelConfirmed, approvedPaidCredits = approvedPaidCredits, onTextDelta = onTextDelta)
                     }
                     learnDna(finalQuestion, answer)
                     messages[assistantMessageIndex] = ChatMessage(answer, false, provider = client.lastProviderLabel.takeIf { it.isNotBlank() })
@@ -2744,7 +2773,7 @@ fun NaeemApp(
                                     modifier = Modifier.weight(1f), maxLines = 1
                                 )
                                 TextButton(onClick = {
-                                    selectedImage = null; selectedImageBase64 = null
+                                    selectedImage = null; selectedImageBase64 = null; selectedChatImageBase64s = emptyList()
                                     selectedFileText = null; selectedFileName = null
                                 }, contentPadding = PaddingValues(horizontal = 5.dp)) {
                                     Text("حذف", color = Gold)
@@ -3671,9 +3700,9 @@ fun NaeemApp(
                                     containerColor = Panel
                                     ) {
                                     DropdownMenuItem(
-                                    text = { Text(if (isEnglish) "Choose photo" else "انتخاب عکس") },
-                                    leadingIcon = { Icon(Icons.Default.Image, contentDescription = null) },
-                                    onClick = { showComposerMenu = false; imagePicker.launch("image/*") }
+                                    text = { Text(if (isEnglish) "Add files (up to 5)" else "افزودن فایل‌ها (حداکثر ۵ مورد)") },
+                                    leadingIcon = { Icon(Icons.Default.AttachFile, contentDescription = null) },
+                                    onClick = { showComposerMenu = false; textFilePicker.launch(arrayOf("image/*", "application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/vnd.openxmlformats-officedocument.presentationml.presentation", "text/*", "application/json", "application/xml")) }
                                     )
                                     DropdownMenuItem(
                                     text = { Text(if (isEnglish) "Take a photo" else "گرفتن عکس با دوربین") },
@@ -3681,15 +3710,9 @@ fun NaeemApp(
                                     onClick = { showComposerMenu = false; showCameraCapture = true }
                                     )
                                     DropdownMenuItem(
-                                    text = { Text("PDF · Excel · Word") },
-                                    leadingIcon = { Icon(Icons.Default.AttachFile, contentDescription = null) },
-                                    onClick = { showComposerMenu = false; textFilePicker.launch(arrayOf(
-                                    "application/pdf",
-                                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-                                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                                    "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-                                    "text/*", "application/json", "application/xml"
-                                    )) }
+                                    text = { Text(if (isEnglish) "Choose chat model" else "انتخاب مدل چت") },
+                                    leadingIcon = { Icon(Icons.Default.Psychology, contentDescription = null) },
+                                    onClick = { showComposerMenu = false; showEmaChatModelPicker = true }
                                     )
                                     DropdownMenuItem(
                                     text = { Text("استودیوی ساخت تصویر") },
@@ -3733,10 +3756,10 @@ fun NaeemApp(
                             )
                             IconButton(
                                 onClick = { sendMessage(false) },
-                                enabled = !busy && (prompt.isNotBlank() || !selectedImageBase64.isNullOrBlank() || !selectedFileText.isNullOrBlank()),
-                                modifier = Modifier.size(36.dp).background(if (!busy && (prompt.isNotBlank() || !selectedImageBase64.isNullOrBlank() || !selectedFileText.isNullOrBlank())) Gold else Panel, CircleShape).onGloballyPositioned { sendTargetBounds = it.boundsInWindow(); toolbarSendBounds = it.boundsInWindow() }
+                                enabled = !busy && (prompt.isNotBlank() || !selectedImageBase64.isNullOrBlank() || !selectedFileText.isNullOrBlank() || selectedChatImageBase64s.isNotEmpty()),
+                                modifier = Modifier.size(36.dp).background(if (!busy && (prompt.isNotBlank() || !selectedImageBase64.isNullOrBlank() || !selectedFileText.isNullOrBlank() || selectedChatImageBase64s.isNotEmpty())) Gold else Panel, CircleShape).onGloballyPositioned { sendTargetBounds = it.boundsInWindow(); toolbarSendBounds = it.boundsInWindow() }
                             ) {
-                                Icon(Icons.Default.Send, contentDescription = if (imageMode) "ساخت تصویر" else "ارسال", tint = if (!busy && (prompt.isNotBlank() || !selectedImageBase64.isNullOrBlank() || !selectedFileText.isNullOrBlank())) Ink else Muted)
+                                Icon(Icons.Default.Send, contentDescription = if (imageMode) "ساخت تصویر" else "ارسال", tint = if (!busy && (prompt.isNotBlank() || !selectedImageBase64.isNullOrBlank() || !selectedFileText.isNullOrBlank() || selectedChatImageBase64s.isNotEmpty())) Ink else Muted)
                             }
                         }
                         }
