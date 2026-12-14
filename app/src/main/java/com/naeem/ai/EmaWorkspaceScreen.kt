@@ -265,7 +265,7 @@ fun EmaWorkspaceScreen(
             team = team.ifEmpty { assignedTeam },
             onAgentClick = { selectedAgent = it },
             communicationActive = taskDetail?.task?.status == "running" && taskDetail?.events?.lastOrNull()?.type == "agent_handoff",
-            workingAgentKey = activeAgentKey ?: if (busy) "manager" else null
+            workingAgentKey = activeAgentKey
         )
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
