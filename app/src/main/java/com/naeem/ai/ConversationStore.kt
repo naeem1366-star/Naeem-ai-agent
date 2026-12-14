@@ -5,7 +5,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
 
-data class StoredChatMessage(val text: String, val fromUser: Boolean)
+data class StoredChatMessage(val text: String, val fromUser: Boolean, val mediaPath: String? = null, val mediaKind: String? = null)
 data class StoredConversation(
     val id: String,
     val title: String,
@@ -75,7 +75,7 @@ class ConversationStore(context: Context, accountId: String? = null) {
         val all = readAll().toMutableList()
         val index = all.indexOfFirst { it.id == conversationId }
         if (index < 0) return
-        val stored = messages.filter { it.text.isNotBlank() }.map { StoredChatMessage(it.text, it.fromUser) }
+        val stored = messages.filter { it.text.isNotBlank() }.map { StoredChatMessage(it.text, it.fromUser, it.mediaPath, it.mediaKind) }
         val current = all[index]
         val firstUser = stored.firstOrNull { it.fromUser }?.text?.trim().orEmpty()
         val title = if (current.title == "گفت‌وگوی تازه" && firstUser.isNotBlank()) firstUser.take(38) else current.title
@@ -189,7 +189,11 @@ class ConversationStore(context: Context, accountId: String? = null) {
             val messages = (0 until messagesJson.length()).mapNotNull { j ->
                 val m = messagesJson.optJSONObject(j) ?: return@mapNotNull null
                 val text = m.optString("text")
-                if (text.isBlank()) null else StoredChatMessage(text, m.optBoolean("fromUser"))
+                if (text.isBlank()) null else StoredChatMessage(
+                    text, m.optBoolean("fromUser"),
+                    m.optString("mediaPath").takeIf { it.isNotBlank() && it != "null" },
+                    m.optString("mediaKind").takeIf { it.isNotBlank() && it != "null" }
+                )
             }
             StoredConversation(
                 o.optString("id"), o.optString("title", "گفت‌وگوی تازه"),
@@ -203,7 +207,8 @@ class ConversationStore(context: Context, accountId: String? = null) {
         val array = JSONArray()
         items.forEach { thread ->
             val messages = JSONArray()
-            thread.messages.forEach { messages.put(JSONObject().put("text", it.text).put("fromUser", it.fromUser)) }
+            thread.messages.forEach { messages.put(JSONObject().put("text", it.text).put("fromUser", it.fromUser)
+                .put("mediaPath", it.mediaPath ?: JSONObject.NULL).put("mediaKind", it.mediaKind ?: JSONObject.NULL)) }
             array.put(JSONObject().put("id", thread.id).put("title", thread.title)
                 .put("createdAt", thread.createdAt).put("updatedAt", thread.updatedAt)
                 .put("archivedAt", thread.archivedAt ?: JSONObject.NULL).put("messages", messages))
