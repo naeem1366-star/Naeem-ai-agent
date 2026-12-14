@@ -1119,43 +1119,99 @@ private fun AgentTopDownDesk(
     isTalking: Boolean = false,
     onClick: () -> Unit
 ) {
-    val pulse=rememberInfiniteTransition(label="robot-status")
-    val glow by pulse.animateFloat(.35f,1f,infiniteRepeatable(tween(750),RepeatMode.Reverse),label="robot-glow")
-    val activeColor=if(isTalking) Color(0xFFD9B5FF) else Color(0xFF8FE2B2)
+    val pulse = rememberInfiniteTransition(label = "agent-scene-status")
+    val glow by pulse.animateFloat(.35f, 1f,
+        infiniteRepeatable(tween(850), RepeatMode.Reverse), label = "agent-scene-glow")
+    val active = if (isTalking) Color(0xFFD8B5FF) else Color(0xFF91E5B5)
     Card(
-        modifier=modifier.clickable(onClick=onClick),
-        colors=CardDefaults.cardColors(containerColor=Color(0xFF202832)),
-        shape=RoundedCornerShape(13.dp),
-        border=androidx.compose.foundation.BorderStroke(if(isTalking||isWorking) 1.5.dp else .7.dp,if(isTalking) Color(0xFFD2A6FF) else if(isWorking) Color(0xFF8FE2B2) else Color(0xFF596574))
+        modifier = modifier.clickable(onClick = onClick),
+        colors = CardDefaults.cardColors(containerColor = Color(0xE9232D3B)),
+        shape = RoundedCornerShape(15.dp),
+        border = androidx.compose.foundation.BorderStroke(
+            if (isTalking || isWorking) 1.5.dp else .8.dp,
+            if (isTalking) Color(0xFFD8B5FF) else if (isWorking) Color(0xFF91E5B5) else Color(0xFF596879)
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 7.dp)
     ) {
-        Column(Modifier.fillMaxSize().padding(horizontal=5.dp,vertical=4.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(1.dp)) {
-            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                Text(agent.name,color=Color.White,fontSize=9.sp,fontWeight=FontWeight.Bold,maxLines=1)
+        Column(
+            Modifier.fillMaxSize().padding(horizontal = 7.dp, vertical = 5.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(1.dp)
+        ) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(agent.name, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 Spacer(Modifier.weight(1f))
-                Box(Modifier.size(6.dp).clip(CircleShape).background(if(isWorking||isTalking) activeColor.copy(alpha=glow) else Color(0xFF7FAF91)))
+                Box(Modifier.size(6.dp).clip(CircleShape).background(
+                    if (isWorking || isTalking) active.copy(alpha = glow) else Color(0xFF8DAE9A)
+                ))
             }
             Canvas(Modifier.fillMaxWidth().weight(1f)) {
-                val w=size.width; val h=size.height; val cx=w/2f
-                drawRoundRect(Brush.linearGradient(listOf(Color(0xFFB39A82),Color(0xFF79695E),Color(0xFF66574F))),
-                    androidx.compose.ui.geometry.Offset(w*.12f,h*.04f),androidx.compose.ui.geometry.Size(w*.76f,h*.36f),androidx.compose.ui.geometry.CornerRadius(7.dp.toPx()))
-                drawRoundRect(Color(0xFF101923),androidx.compose.ui.geometry.Offset(w*.35f,h*.08f),androidx.compose.ui.geometry.Size(w*.30f,h*.19f),androidx.compose.ui.geometry.CornerRadius(4.dp.toPx()))
-                drawRoundRect(Brush.linearGradient(listOf(Color(0xFF263D55),if(isWorking||isTalking) activeColor else Color(0xFF344A58))),
-                    androidx.compose.ui.geometry.Offset(w*.37f,h*.10f),androidx.compose.ui.geometry.Size(w*.26f,h*.15f),androidx.compose.ui.geometry.CornerRadius(3.dp.toPx()))
-                drawRoundRect(Color(0xFF303A46),androidx.compose.ui.geometry.Offset(w*.38f,h*.30f),androidx.compose.ui.geometry.Size(w*.24f,h*.045f),androidx.compose.ui.geometry.CornerRadius(3.dp.toPx()))
-                drawCircle(Color(0xFFB9C1C9),2.dp.toPx(),androidx.compose.ui.geometry.Offset(w*.68f,h*.32f))
-                drawRoundRect(Color(0xFF343F4D),androidx.compose.ui.geometry.Offset(cx-w*.20f,h*.69f),androidx.compose.ui.geometry.Size(w*.40f,h*.25f),androidx.compose.ui.geometry.CornerRadius(9.dp.toPx()))
-                drawRoundRect(Color(0xFF566575),androidx.compose.ui.geometry.Offset(cx-w*.16f,h*.72f),androidx.compose.ui.geometry.Size(w*.32f,h*.18f),androidx.compose.ui.geometry.CornerRadius(7.dp.toPx()))
-                drawOval(Color(0xFF8F9DA9),androidx.compose.ui.geometry.Offset(cx-w*.16f,h*.47f),androidx.compose.ui.geometry.Size(w*.32f,h*.25f))
-                drawLine(Color(0xFFB8C6D0),androidx.compose.ui.geometry.Offset(cx-w*.12f,h*.53f),androidx.compose.ui.geometry.Offset(w*.31f,h*.37f),4.dp.toPx(),cap=androidx.compose.ui.graphics.StrokeCap.Round)
-                drawLine(Color(0xFFB8C6D0),androidx.compose.ui.geometry.Offset(cx+w*.12f,h*.53f),androidx.compose.ui.geometry.Offset(w*.69f,h*.37f),4.dp.toPx(),cap=androidx.compose.ui.graphics.StrokeCap.Round)
-                drawCircle(Color(0xFFCED8DF),w*.105f,androidx.compose.ui.geometry.Offset(cx,h*.49f))
-                drawCircle(Color(0xFF263746),w*.074f,androidx.compose.ui.geometry.Offset(cx,h*.49f))
-                drawCircle(activeColor.copy(alpha=if(isWorking||isTalking) glow else .65f),2.4.dp.toPx(),androidx.compose.ui.geometry.Offset(cx-w*.035f,h*.49f))
-                drawCircle(activeColor.copy(alpha=if(isWorking||isTalking) glow else .65f),2.4.dp.toPx(),androidx.compose.ui.geometry.Offset(cx+w*.035f,h*.49f))
-                drawCircle(Color(0xFFFFE6A8).copy(alpha=if(isWorking||isTalking) glow else .38f),4.dp.toPx(),androidx.compose.ui.geometry.Offset(w*.82f,h*.12f))
+                val w = size.width
+                val h = size.height
+                val cx = w * .50f
+                // Isometric workstation: angled monitor, desk surface and front fascia.
+                val desk = Path().apply {
+                    moveTo(w * .08f, h * .53f); lineTo(w * .88f, h * .43f)
+                    lineTo(w * .98f, h * .72f); lineTo(w * .18f, h * .84f); close()
+                }
+                drawPath(desk, Brush.linearGradient(listOf(Color(0xFFB99A78), Color(0xFF675342))))
+                val fascia = Path().apply {
+                    moveTo(w * .18f, h * .84f); lineTo(w * .98f, h * .72f)
+                    lineTo(w * .96f, h * .91f); lineTo(w * .20f, h * .99f); close()
+                }
+                drawPath(fascia, Brush.verticalGradient(listOf(Color(0xFF594638), Color(0xFF292D37))))
+                // Monitor angled toward the seated teammate.
+                val screen = Path().apply {
+                    moveTo(w * .30f, h * .10f); lineTo(w * .69f, h * .06f)
+                    lineTo(w * .73f, h * .39f); lineTo(w * .32f, h * .43f); close()
+                }
+                drawPath(screen, Color(0xFF0D1722))
+                val glass = Path().apply {
+                    moveTo(w * .335f, h * .14f); lineTo(w * .655f, h * .11f)
+                    lineTo(w * .685f, h * .34f); lineTo(w * .35f, h * .38f); close()
+                }
+                drawPath(glass, Brush.linearGradient(listOf(
+                    if (isWorking || isTalking) active.copy(alpha = .92f) else Color(0xFF52718C),
+                    Color(0xFF26394D)
+                )))
+                drawLine(Color(0xFF9EB6C9).copy(alpha = .65f),
+                    androidx.compose.ui.geometry.Offset(w * .50f, h * .40f),
+                    androidx.compose.ui.geometry.Offset(w * .50f, h * .50f), 3.dp.toPx())
+                // Seated person in three-quarter view: shoulders, neck, head and hair.
+                drawRoundRect(Color(0xFF26394C),
+                    androidx.compose.ui.geometry.Offset(cx - w * .22f, h * .48f),
+                    androidx.compose.ui.geometry.Size(w * .44f, h * .34f),
+                    androidx.compose.ui.geometry.CornerRadius(w * .12f))
+                drawRoundRect(Color(0xFF526C83),
+                    androidx.compose.ui.geometry.Offset(cx - w * .16f, h * .51f),
+                    androidx.compose.ui.geometry.Size(w * .32f, h * .25f),
+                    androidx.compose.ui.geometry.CornerRadius(w * .10f))
+                drawRoundRect(Color(0xFFB88968),
+                    androidx.compose.ui.geometry.Offset(cx - w * .055f, h * .40f),
+                    androidx.compose.ui.geometry.Size(w * .11f, h * .12f),
+                    androidx.compose.ui.geometry.CornerRadius(4.dp.toPx()))
+                drawCircle(Color(0xFFC99776), w * .105f,
+                    androidx.compose.ui.geometry.Offset(cx + w * .015f, h * .35f))
+                drawArc(Color(0xFF2A2528), 185f, 175f, false,
+                    androidx.compose.ui.geometry.Offset(cx - w * .09f, h * .245f),
+                    androidx.compose.ui.geometry.Size(w * .22f, h * .18f), style = Stroke(5.dp.toPx()))
+                drawLine(Color(0xFFCA9877),
+                    androidx.compose.ui.geometry.Offset(cx - w * .16f, h * .58f),
+                    androidx.compose.ui.geometry.Offset(w * .20f, h * .62f), 5.dp.toPx(),
+                    cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                drawLine(Color(0xFFCA9877),
+                    androidx.compose.ui.geometry.Offset(cx + w * .16f, h * .58f),
+                    androidx.compose.ui.geometry.Offset(w * .78f, h * .58f), 5.dp.toPx(),
+                    cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                drawCircle(active.copy(alpha = if (isWorking || isTalking) glow else .55f),
+                    3.dp.toPx(), androidx.compose.ui.geometry.Offset(w * .83f, h * .18f))
             }
-            Text(agent.role,color=Color(0xFFB9C3D0),fontSize=7.sp,maxLines=1,textAlign=TextAlign.Center)
-            Text(if(isTalking) "در ارتباط" else if(isWorking) "در حال کار" else "آماده",color=if(isTalking||isWorking) activeColor else Color(0xFF9FB5A8),fontSize=7.sp,maxLines=1)
+            Text(agent.role, color = Color(0xFFD1D9E4), fontSize = 7.sp, maxLines = 1, textAlign = TextAlign.Center)
+            Text(
+                if (isTalking) "در حال گفت‌وگو" else if (isWorking) "در حال انجام کار" else "آماده",
+                color = if (isTalking || isWorking) active else Color(0xFF9FB5A8),
+                fontSize = 7.sp, maxLines = 1
+            )
         }
     }
 }
