@@ -152,7 +152,7 @@ Deno.serve(async (request: Request) => {
         const rank = (m: any) => /luna|gpt-6/i.test(m.modelId) ? 0 : /deepseek/i.test(m.modelId) ? 1 : /groq/i.test(m.provider) ? 3 : 2;
         return rank(a) - rank(b);
       });
-      const chosen = [preferred[0], preferred[1] || preferred[0], preferred[2] || preferred[0]];
+      const chosen = Array.from({ length: 8 }, (_, index) => preferred[index % preferred.length]);
       const video = /ویدیو|ویدئو|فیلم|کلیپ|video|reel/i.test(goal);
       const design = /طراحی|تصویر|لوگو|گرافیک|design|image/i.test(goal);
       const research = /تحقیق|پژوهش|مقاله|منبع|research|article/i.test(goal);
@@ -180,23 +180,16 @@ Deno.serve(async (request: Request) => {
           });
         }
       }
-      const roles = video
-        ? [
-            { key: "script", title: "طراح سناریو", task: "نیاز را به سناریوی اجرایی، صحنه‌ها، پیام و ساختار روایت تبدیل کن." },
-            { key: "director", title: "کارگردان و متخصص تولید", task: "سناریو را به دستور تولید دقیق، نماها، صدا، سبک بصری و مشخصات خروجی تبدیل کن." },
-            { key: "editor", title: "تدوینگر و مسئول تحویل", task: "خروجی‌های قبلی را نقد کن، نقص‌ها را اصلاح کن و نسخه نهایی قابل اجرا و فهرست تحویل را بساز." },
-          ]
-        : design
-          ? [
-              { key: "manager", title: "مدیر پروژه", task: "نیاز را تحلیل کن و مشخصات دقیق خروجی بصری را تعریف کن." },
-              { key: "designer", title: "طراح تخصصی", task: "راه‌حل طراحی کامل، ترکیب‌بندی، مواد، رنگ، ابعاد و جزئیات اجرایی را ارائه کن." },
-              { key: "quality", title: "بازبین کیفیت", task: "طرح را از نظر انسجام، قابلیت اجرا و جزئیات بررسی و نسخه نهایی را اصلاح کن." },
-            ]
-          : [
-              { key: research ? "researcher" : "manager", title: research ? "پژوهشگر" : "مدیر پروژه", task: "مسئله را تحلیل کن، فرض‌ها را جدا کن و اطلاعات یا الزامات لازم را منظم کن. ادعای منبع ساختگی نکن." },
-              { key: "writer", title: "متخصص اجرا", task: "بر اساس تحلیل قبلی، بخش اصلی کار را با جزئیات و خروجی قابل استفاده انجام بده." },
-              { key: "quality", title: "ارزیاب و مسئول تحویل", task: "خروجی را نقد کن، خطاها و شکاف‌ها را اصلاح کن و نتیجه نهایی منسجم تحویل بده." },
-            ];
+      const roles = [
+        { key: "manager", title: "مدیر پروژه", task: "هدف کاربر را به معیار موفقیت و برنامه روشن تبدیل کن. خروجی متخصص قبلی را بخوان و اگر ابهامی مهم است آن را صریح برای متخصص بعدی مطرح کن." },
+        { key: "researcher", title: "پژوهشگر", task: "اطلاعات لازم، منابع و فرض‌ها را بررسی کن. داده ناموجود یا منبع بررسی‌نشده را جعل نکن. به پیام مدیر پروژه پاسخ بده و یافته‌ها را برای تحلیل‌گر بفرست." },
+        { key: "analyst", title: "تحلیل‌گر", task: "یافته‌ها را ارزیابی کن، تناقض‌ها و ریسک‌ها را جدا کن و به پیام پژوهشگر پاسخ مستدل بده. نتیجه را به معمار راه‌حل تحویل بده." },
+        { key: "architect", title: "معمار راه‌حل", task: "راه‌حل و ساختار پیشنهادی را طراحی کن؛ وابستگی‌ها، تجربه کاربر و محدودیت‌های اجرا را مشخص کن و به تحلیل‌گر پاسخ بده." },
+        { key: "executor", title: "متخصص اجرا", task: "طرح را به مراحل و خروجی قابل اجرا تبدیل کن. مشخص کن چه چیزی واقعاً قابل انجام است و چه چیزی به ابزار یا دسترسی نیاز دارد." },
+        { key: "critic", title: "منتقد مستقل", task: "خروجی اجرایی را از دید مخالف نقد کن؛ نقص‌ها، فرض‌های نادرست و راه‌های شکست را مشخص کن و به متخصص اجرا پاسخ بده." },
+        { key: "security", title: "بازبین امنیت و ریسک", task: "حریم خصوصی، امنیت، ایمنی، هزینه و ریسک‌های حقوقی را بررسی کن. موارد بحرانی را با راهکار کاهش ریسک به تیم اعلام کن." },
+        { key: "quality", title: "کنترل کیفیت و تحویل", task: "تمام پیام‌ها و خروجی‌های قبلی را جمع‌بندی کن، ایرادهای مهم را اصلاح کن و نتیجه نهایی قابل تحویل، محدودیت‌ها و کارهای باقی‌مانده را روشن بنویس." },
+      ];
       const plan = roles.map((role, index) => ({
         step_order: index + 1, agent_key: role.key, title: role.title,
         model_id: chosen[index].modelId, model_label: chosen[index].name,
@@ -252,6 +245,17 @@ Deno.serve(async (request: Request) => {
         await event(taskId, "agent_message", step.title + " پاسخ خود را ثبت کرد.", {
           agent_key: step.agent_key, provider: response.provider, model: response.model, output_preview: response.content.slice(0, 1200),
         });
+        const nextStep = plan[index + 1];
+        if (nextStep) {
+          await event(taskId, "agent_message_sent",
+            step.title + "  ⇢  " + nextStep.title + ": " + response.content.slice(0, 900),
+            {
+              from: step.agent_key, to: nextStep.agent_key,
+              content_preview: response.content.slice(0, 900),
+              provider: response.provider, model: response.model,
+              message_kind: "agent_handoff",
+            });
+        }
       }
       const result = {
         summary: previous, steps: completed,
