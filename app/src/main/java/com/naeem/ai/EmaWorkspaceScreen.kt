@@ -76,37 +76,28 @@ private data class WorkspaceAgent(
 
 private fun buildWorkspaceTeam(goal: String): List<WorkspaceAgent> {
     val video = listOf("ویدیو", "ویدئو", "فیلم", "تبلیغ", "کلیپ", "video", "reel").any { goal.contains(it, true) }
-    val article = listOf("مقاله", "تحقیق", "پژوهش", "منبع", "اطلاعات", "بررسی", "جستجو", "جست‌وجو", "پیدا کن", "به‌روز", "آخرین", "قیمت", "مقایسه", "رقبا", "بازار", "آمار", "اخبار", "خبر", "راهنما", "مستندات", "article", "research", "source", "search", "latest", "current", "price", "compare", "competitor", "market", "statistics", "news", "guide", "documentation", "review").any { goal.contains(it, true) }
     val design = listOf("طراحی", "تصویر", "لوگو", "گرافیک", "design", "image").any { goal.contains(it, true) }
-    val base = mutableListOf(
-        WorkspaceAgent("manager", "مدیر پروژه", "هماهنگی و تقسیم وظایف", "🧑🏻‍💼", listOf("برنامه‌ریزی پروژه", "تقسیم کار", "پیگیری پیشرفت", "جمع‌بندی خروجی")),
+    val team = mutableListOf(
+        WorkspaceAgent("manager", "مدیر پروژه", "هماهنگی و تقسیم وظایف", "🧑🏻‍💼", listOf("برنامه‌ریزی پروژه", "تقسیم کار", "پیگیری پیشرفت", "جمع‌بندی خروجی"))
     )
-    if (article && video) {
-        base += WorkspaceAgent("researcher", "پژوهشگر", "جست‌وجو و گردآوری اطلاعات", "🧑🏽‍🔬", listOf("جست‌وجوی وب", "یافتن منابع", "استخراج اطلاعات"))
-    }
-    if (article && !video) {
-        base += WorkspaceAgent("researcher", "پژوهشگر", "جست‌وجو و گردآوری اطلاعات", "🧑🏽‍🔬", listOf("جست‌وجوی وب", "یافتن مقاله و منابع", "استخراج اطلاعات"))
-        base += WorkspaceAgent("reviewer", "ارزیاب منابع", "بررسی اعتبار و صحت", "🧑🏼‍⚖️", listOf("اعتبارسنجی منابع", "مقایسه ادعاها", "تشخیص اطلاعات ضعیف"))
-    }
-    if (!video) {
-        base += WorkspaceAgent("writer", "نویسنده", "نگارش و آماده‌سازی محتوا", "🧑🏻‍💻", listOf("نگارش فارسی", "خلاصه‌سازی", "ساختاردهی محتوا"))
-        base += WorkspaceAgent("editor", "ویراستار", "بازبینی و اصلاح نهایی", "👩🏻‍💻", listOf("ویرایش متن", "اصلاح لحن", "کنترل انسجام"))
-    }
     if (video) {
-        base += WorkspaceAgent("script", "سناریونویس", "متن و روایت ویدیو", "🧑🏻‍🎨", listOf("ایده‌پردازی", "سناریو", "تقسیم‌بندی صحنه‌ها"))
-        base += WorkspaceAgent("voice", "متخصص صدا", "گویندگی و طراحی صدا", "🎙️", listOf("آماده‌سازی متن گویندگی", "انتخاب صدای مناسب", "تولید یا پردازش صدا"), "VOICE", "موتور صوتی متناسب با پروژه")
-        base += WorkspaceAgent("director", "کارگردان ویدیو", "طراحی نماها و دستور تولید", "🎬", listOf("استوری‌بورد", "پرامپت ویدیو", "هماهنگی صحنه‌ها"), "VIDEO", "موتور ویدیویی متناسب با پروژه")
-        base += WorkspaceAgent("editor", "تدوینگر", "ترکیب و آماده‌سازی خروجی", "🧑🏽‍💻", listOf("تدوین", "هماهنگی صدا و تصویر", "زیرنویس و خروجی"))
+        team += WorkspaceAgent("script", "سناریونویس", "متن و روایت ویدیو", "🧑🏻‍🎨", listOf("ایده‌پردازی", "سناریو", "تقسیم‌بندی صحنه‌ها"))
+        team += WorkspaceAgent("voice", "متخصص صدا", "گویندگی و طراحی صدا", "🎙️", listOf("آماده‌سازی متن گویندگی", "انتخاب صدای مناسب", "طراحی صدا"), "VOICE", "موتور صوتی متناسب با پروژه")
+        team += WorkspaceAgent("director", "کارگردان ویدیو", "طراحی نماها و دستور تولید", "🎬", listOf("استوری‌بورد", "پرامپت ویدیو", "هماهنگی صحنه‌ها"), "VIDEO", "موتور ویدیویی متناسب با پروژه")
+    } else {
+        team += WorkspaceAgent("researcher", "پژوهشگر", "جست‌وجو و گردآوری اطلاعات", "🧑🏽‍🔬", listOf("جست‌وجوی وب", "یافتن منابع", "استخراج اطلاعات"))
+        if (design) {
+            team += WorkspaceAgent("designer", "طراح تخصصی", "طراحی بصری و ایده‌پردازی", "👩🏽‍🎨", listOf("ترکیب‌بندی", "رنگ و متریال", "جزئیات اجرایی"), "IMAGE", "موتور تصویر متناسب با پروژه")
+        } else {
+            team += WorkspaceAgent("writer", "متخصص اجرا و نگارش", "تولید محتوای اصلی", "🧑🏻‍💻", listOf("نگارش فارسی", "تحلیل", "ساختاردهی خروجی"))
+        }
+        team += WorkspaceAgent("editor", if (design) "ویراستار طراحی" else "ویراستار", "بازبینی و اصلاح خروجی", "🧑🏻‍💻", listOf("انسجام", "دقت", "اصلاح جزئیات"))
     }
-    if (design && !video) {
-        base += WorkspaceAgent("designer", "طراح خلاق", "طراحی بصری و ایده‌پردازی", "👩🏽‍🎨", listOf("طراحی گرافیک", "ایده بصری", "تولید تصویر"), "IMAGE", "موتور تصویر متناسب با پروژه")
-    }
-    base += WorkspaceAgent("critic", "منتقد مستقل", "نقد مستقل و یافتن نقص‌ها", "🧑🏼‍🔬", listOf("یافتن تناقض", "نقد خروجی", "اولویت‌بندی ایرادها"))
-    base += WorkspaceAgent("revision", "متخصص اصلاح", "اصلاح خروجی پس از نقد", "🧑🏻‍🔧", listOf("رفع ایرادها", "بازنگری", "ثبت موارد حل‌نشده"))
-    base += WorkspaceAgent("security", "بازبین امنیت و ریسک", "بررسی امنیت، حریم خصوصی و هزینه", "🛡️", listOf("امنیت", "حریم خصوصی", "ارزیابی ریسک"))
-    base += WorkspaceAgent("quality", "کنترل کیفیت", "بازبینی خروجی نهایی", "🧑🏼‍🔍", listOf("بررسی کیفیت", "کنترل کامل بودن خروجی", "گزارش ایرادها"))
-    base += WorkspaceAgent("delivery", "مسئول تحویل", "آماده‌سازی و تحویل پروژه", "🧑🏻‍💼", listOf("بسته‌بندی فایل‌ها", "تهیه گزارش", "آماده‌سازی انتشار"))
-    return base.distinctBy { it.key }.take(11)
+    team += WorkspaceAgent("critic", "منتقد مستقل", "نقد و یافتن نقص‌ها", "🧑🏼‍🔬", listOf("یافتن تناقض", "نقد خروجی", "اولویت‌بندی ایرادها"))
+    team += WorkspaceAgent("revision", "متخصص اصلاح", "اصلاح خروجی پس از نقد", "🧑🏻‍🔧", listOf("رفع ایرادها", "بازنگری", "ثبت موارد حل‌نشده"))
+    team += WorkspaceAgent("security", "بازبین امنیت و ریسک", "بررسی امنیت، حریم خصوصی و هزینه", "🛡️", listOf("امنیت", "حریم خصوصی", "ارزیابی ریسک"))
+    team += WorkspaceAgent("quality", "کنترل کیفیت", "بازبینی خروجی نهایی", "🧑🏼‍🔍", listOf("بررسی کیفیت", "کنترل کامل بودن", "گزارش ایرادها"))
+    return team.take(8)
 }
 
 private class WorkspaceMemoryStore(context: Context) {
