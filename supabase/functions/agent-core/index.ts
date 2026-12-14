@@ -156,6 +156,30 @@ Deno.serve(async (request: Request) => {
       const video = /ویدیو|ویدئو|فیلم|کلیپ|video|reel/i.test(goal);
       const design = /طراحی|تصویر|لوگو|گرافیک|design|image/i.test(goal);
       const research = /تحقیق|پژوهش|مقاله|منبع|research|article/i.test(goal);
+      let researchContext = "";
+      if (research) {
+        try {
+          const search = await gatewayFetch("/v1/search/web", {
+            method: "POST",
+            body: JSON.stringify({ query: goal, count: 6 }),
+          });
+          const results = Array.isArray(search?.results) ? search.results : [];
+          researchContext = results.map((item: any, index: number) =>
+            "[" + (index + 1) + "] " + String(item.title || "") + "\nURL: " + String(item.url || "") + "\nخلاصه: " + String(item.snippet || "")
+          ).join("\n\n");
+          await event(taskId, "tool_result", results.length
+            ? "جست‌وجوی وب انجام شد و منابع به پژوهشگر تحویل داده شد."
+            : "جست‌وجوی وب نتیجه قابل استفاده‌ای برنگرداند.", {
+            tool: "brave_web_search", results_count: results.length,
+          });
+        } catch (searchError) {
+          researchContext = "جست‌وجوی وب در این اجرا در دسترس نبود؛ ادعای بررسی منبع نکن.";
+          await event(taskId, "tool_unavailable", "جست‌وجوی وب پیکربندی یا پاسخ‌گو نبود؛ تیم بدون جعل منبع ادامه می‌دهد.", {
+            tool: "brave_web_search",
+            code: searchError instanceof Error ? searchError.message.slice(0, 100) : "SEARCH_UNAVAILABLE",
+          });
+        }
+      }
       const roles = video
         ? [
             { key: "script", title: "طراح سناریو", task: "نیاز را به سناریوی اجرایی، صحنه‌ها، پیام و ساختار روایت تبدیل کن." },
@@ -210,6 +234,7 @@ Deno.serve(async (request: Request) => {
           { role: "user", content:
             "عنوان پروژه: " + title + "\nهدف اصلی: " + goal + "\nنقش تو: " + step.title +
             "\nوظیفه تخصصی: " + step.instruction +
+            (researchContext ? "\nنتایج جست‌وجوی وب (در صورت استفاده، URL هر منبع را کنار ادعا بیاور):\n" + researchContext.slice(0, 7000) : "") +
             (previous ? "\nخروجی مرحله قبل برای ادامه کار:\n" + previous.slice(0, 9000) : "") +
             "\nخروجی را فارسی، ساختارمند و قابل تحویل بنویس."
           },
