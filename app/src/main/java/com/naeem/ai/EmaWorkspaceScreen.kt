@@ -202,8 +202,8 @@ fun EmaWorkspaceScreen(
         while (true) {
             val token = runCatching { accessTokenProvider().ifBlank { accessToken } }.getOrDefault(accessToken)
             if (token.isBlank()) break
-            runCatching {
-                val detail = client.loadTaskDetail(token, activeTaskId)
+            val detail = runCatching { client.loadTaskDetail(token, activeTaskId) }.getOrNull()
+            if (detail != null) {
                 taskDetail = detail
                 activeAgentKey = if (detail.task.status == "running" && detail.events.lastOrNull()?.type == "agent_started") {
                     detail.events.lastOrNull()?.agentKey
@@ -222,8 +222,8 @@ fun EmaWorkspaceScreen(
         while (true) {
             val token = runCatching { accessTokenProvider().ifBlank { accessToken } }.getOrDefault(accessToken)
             if (token.isBlank()) break
-            runCatching {
-                val detail = client.loadDebate(token, sessionId)
+            val detail = runCatching { client.loadDebate(token, sessionId) }.getOrNull()
+            if (detail != null) {
                 debateDetail = detail
                 debateSession = detail.session
                 if (detail.session.status == "completed" || detail.session.status == "failed") break
