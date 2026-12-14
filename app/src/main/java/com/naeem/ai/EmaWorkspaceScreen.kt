@@ -693,7 +693,7 @@ private fun OfficeFloor(team: List<WorkspaceAgent>, onAgentClick: (WorkspaceAgen
         animationSpec = infiniteRepeatable(tween(900, easing = LinearEasing), repeatMode = RepeatMode.Restart)
     )
     val rows = (team.size + 1) / 2
-    val officeHeight = (rows * 158).dp
+    val officeHeight = (rows * 180).dp
     Card(
         modifier = Modifier.fillMaxWidth().border(1.dp, WorkspacePurple.copy(alpha = 0.30f), RoundedCornerShape(20.dp)),
         colors = CardDefaults.cardColors(containerColor = Color(0xFF151B22)),
@@ -716,44 +716,56 @@ private fun OfficeFloor(team: List<WorkspaceAgent>, onAgentClick: (WorkspaceAgen
             }
             Box(Modifier.fillMaxWidth().height(officeHeight)) {
                 Canvas(Modifier.fillMaxSize()) {
-                    val floorGlow = Brush.radialGradient(
-                        colors = listOf(WorkspacePurple.copy(alpha = 0.17f), Color.Transparent),
-                        center = androidx.compose.ui.geometry.Offset(size.width * 0.5f, size.height * 0.48f),
-                        radius = size.width * 0.75f
-                    )
-                    drawRect(floorGlow)
-                    val gridStep = 34.dp.toPx()
-                    var gx = -size.height
-                    while (gx < size.width + size.height) {
-                        drawLine(Color(0x224F5B70), androidx.compose.ui.geometry.Offset(gx, 0f), androidx.compose.ui.geometry.Offset(gx + size.height * 0.55f, size.height), 1.dp.toPx())
-                        gx += gridStep
+                    val w = size.width
+                    val h = size.height
+                    val horizon = h * 0.19f
+                    val center = w * 0.5f
+                    // Back wall, side walls and a broad perspective floor plane.
+                    val backWall = Path().apply {
+                        moveTo(w*.07f,h*.05f); lineTo(w*.93f,h*.05f); lineTo(w*.93f,horizon); lineTo(w*.07f,horizon); close()
                     }
-                    var gy = 0f
-                    while (gy < size.height) {
-                        drawLine(Color(0x1C8790A8), androidx.compose.ui.geometry.Offset(0f, gy), androidx.compose.ui.geometry.Offset(size.width, gy), 1.dp.toPx())
-                        gy += gridStep
+                    drawPath(backWall, Brush.verticalGradient(listOf(Color(0xFF66716E),Color(0xFF394542))))
+                    val leftWall = Path().apply {
+                        moveTo(w*.07f,h*.05f); lineTo(center,h*.22f); lineTo(center,h*.38f); lineTo(w*.07f,horizon); close()
                     }
-                    val cellW = size.width / 2f
-                    val rowH = size.height / rows.coerceAtLeast(1)
+                    drawPath(leftWall, Color(0xFF303B38))
+                    val rightWall = Path().apply {
+                        moveTo(w*.93f,h*.05f); lineTo(center,h*.22f); lineTo(center,h*.38f); lineTo(w*.93f,horizon); close()
+                    }
+                    drawPath(rightWall, Color(0xFF46524E))
+                    val floor = Path().apply {
+                        moveTo(w*.07f,horizon); lineTo(center,h*.29f); lineTo(w*.97f,horizon); lineTo(w*.97f,h*.96f); lineTo(center,h); lineTo(w*.03f,h*.96f); close()
+                    }
+                    drawPath(floor, Brush.linearGradient(listOf(Color(0xFF68736C),Color(0xFF35413D),Color(0xFF202A28))))
+                    val grid = Color(0x447F8C82)
+                    for (i in 1..11) {
+                        val t = i / 12f
+                        val y = horizon + (h - horizon) * t * t
+                        drawLine(grid, androidx.compose.ui.geometry.Offset(w*.03f,y), androidx.compose.ui.geometry.Offset(w*.97f,y), 1.dp.toPx())
+                    }
+                    for (i in 0..12) {
+                        val xBottom = w*.03f + w*.94f*i/12f
+                        drawLine(grid, androidx.compose.ui.geometry.Offset(center,h*.29f), androidx.compose.ui.geometry.Offset(xBottom,h*.96f), 1.dp.toPx())
+                    }
+                    // Window panels and a muted architectural light strip.
+                    for (i in 0..2) {
+                        val x = w * (0.18f + i * .24f)
+                        drawRoundRect(Color(0xFF9BAAA0).copy(alpha=.20f), androidx.compose.ui.geometry.Offset(x,h*.075f), androidx.compose.ui.geometry.Size(w*.15f,h*.075f), androidx.compose.ui.geometry.CornerRadius(5.dp.toPx()))
+                    }
+                    drawLine(Color(0xFFB7C0B5).copy(alpha=.65f), androidx.compose.ui.geometry.Offset(w*.12f,h*.055f), androidx.compose.ui.geometry.Offset(w*.88f,h*.055f), 2.dp.toPx())
+                    val cellW = w / 2f
+                    val rowH = h / rows.coerceAtLeast(1)
                     val edges = listOf(0 to 1, 0 to 2, 1 to 3, 2 to 3, 3 to 4, 4 to 5).filter { it.first < team.size && it.second < team.size }
                     edges.forEachIndexed { index, edge ->
                         val fromRow = edge.first / 2
                         val fromCol = edge.first % 2
                         val toRow = edge.second / 2
                         val toCol = edge.second % 2
-                        val start = androidx.compose.ui.geometry.Offset(cellW * (fromCol + 0.5f), rowH * (fromRow + 0.5f))
-                        val end = androidx.compose.ui.geometry.Offset(cellW * (toCol + 0.5f), rowH * (toRow + 0.5f))
-                        val path = Path().apply {
-                            moveTo(start.x, start.y)
-                            cubicTo(start.x, start.y + rowH * 0.35f, end.x, end.y - rowH * 0.35f, end.x, end.y)
-                        }
-                        drawPath(path, WorkspacePurple.copy(alpha = 0.28f), style = Stroke(width = 2.dp.toPx()))
-                        if (communicationActive) {
-                            drawPath(
-                                path, if (index % 2 == 0) WorkspacePurple.copy(alpha = 0.9f) else WorkspaceGold.copy(alpha = 0.8f),
-                                style = Stroke(width = 2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(9.dp.toPx(), 12.dp.toPx()), dashPhase))
-                            )
-                        }
+                        val start = androidx.compose.ui.geometry.Offset(cellW * (fromCol + .5f), rowH * (fromRow + .5f))
+                        val end = androidx.compose.ui.geometry.Offset(cellW * (toCol + .5f), rowH * (toRow + .5f))
+                        val path = Path().apply { moveTo(start.x,start.y); cubicTo(start.x,start.y+rowH*.35f,end.x,end.y-rowH*.35f,end.x,end.y) }
+                        drawPath(path, Color(0x558E9F93), style=Stroke(width=1.5.dp.toPx()))
+                        if (communicationActive) drawPath(path, Color(0xFFD8E1D2), style=Stroke(width=2.dp.toPx(),pathEffect=PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(),10.dp.toPx()),dashPhase)))
                     }
                 }
                 Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
