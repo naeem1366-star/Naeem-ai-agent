@@ -257,7 +257,16 @@ fun EmaWorkspaceScreen(
                     if (wizardStep == 0) {
                         Text("۱. نوع پروژه را انتخاب کن", color = WorkspaceGold, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         listOf("ساخت ویدیوی تبلیغاتی", "تحقیق و آماده‌سازی مقاله", "طراحی و تولید تصویر", "ساخت وب‌سایت یا اپلیکیشن", "پروژه اختصاصی دیگر").forEach { option ->
-                            WorkspaceChoice(option, projectType == option) { projectType = option }
+                            WorkspaceChoice(option, projectType == option) {
+                                projectType = option
+                                projectGoal = when (option) {
+                                    "ساخت ویدیوی تبلیغاتی" -> "یک ویدیوی حرفه‌ای با متن، گویندگی فارسی، تصویر و تدوین نهایی آماده کن."
+                                    "تحقیق و آماده‌سازی مقاله" -> "یک موضوع معتبر پیدا کن، منابع را بررسی کن، مقاله را بنویس و برای انتشار آماده کن."
+                                    "طراحی و تولید تصویر" -> "برای موضوع موردنظر یک طرح بصری حرفه‌ای بساز و فایل خروجی را آماده کن."
+                                    "ساخت وب‌سایت یا اپلیکیشن" -> "نیازمندی‌ها را تحلیل کن، طراحی و پیاده‌سازی را برنامه‌ریزی کن و خروجی قابل اجرا تحویل بده."
+                                    else -> ""
+                                }
+                            }
                         }
                     } else if (wizardStep == 1) {
                         Text("۲. دقیقاً چه نتیجه‌ای می‌خواهی؟", color = WorkspaceGold, fontWeight = FontWeight.Bold, fontSize = 13.sp)
@@ -337,7 +346,7 @@ fun EmaWorkspaceScreen(
                     if (notice.isNotBlank()) {
                         Text(notice, color = WorkspaceGreen, fontSize = 11.sp)
                     }
-                    OfficeFloor(team = team, onAgentClick = { selectedAgent = it })
+                    OfficeFloor(team = team, onAgentClick = { selectedAgent = it }, communicationActive = false)
                     Card(colors = CardDefaults.cardColors(containerColor = WorkspacePanelAlt), shape = RoundedCornerShape(16.dp)) {
                         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -458,7 +467,7 @@ private fun AgentDetailRow(agent: WorkspaceAgent, onClick: () -> Unit) {
 }
 
 @Composable
-private fun OfficeFloor(team: List<WorkspaceAgent>, onAgentClick: (WorkspaceAgent) -> Unit) {
+private fun OfficeFloor(team: List<WorkspaceAgent>, onAgentClick: (WorkspaceAgent) -> Unit, communicationActive: Boolean) {
     val transition = rememberInfiniteTransition()
     val dashPhase by transition.animateFloat(
         initialValue = 0f, targetValue = 24f,
@@ -474,7 +483,7 @@ private fun OfficeFloor(team: List<WorkspaceAgent>, onAgentClick: (WorkspaceAgen
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("دفتر مجازی EMA", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                    Text("خط متحرک = تبادل وظیفه و اطلاعات بین اعضا", color = WorkspaceMuted, fontSize = 9.sp)
+                    Text(if (communicationActive) "اعضا در حال تبادل اطلاعات هستند" else "مسیرهای ارتباطی تیم؛ هنگام گفت‌وگوی واقعی خط‌ها متحرک می‌شوند", color = WorkspaceMuted, fontSize = 9.sp)
                 }
                 Surface(color = Color(0xFF25352E), shape = RoundedCornerShape(9.dp)) {
                     Text("${team.size}/10", modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp), color = WorkspaceGreen, fontWeight = FontWeight.Bold, fontSize = 10.sp)
@@ -497,10 +506,12 @@ private fun OfficeFloor(team: List<WorkspaceAgent>, onAgentClick: (WorkspaceAgen
                             cubicTo(start.x, start.y + rowH * 0.35f, end.x, end.y - rowH * 0.35f, end.x, end.y)
                         }
                         drawPath(path, WorkspacePurple.copy(alpha = 0.28f), style = Stroke(width = 2.dp.toPx()))
-                        drawPath(
-                            path, if (index % 2 == 0) WorkspacePurple.copy(alpha = 0.9f) else WorkspaceGold.copy(alpha = 0.8f),
-                            style = Stroke(width = 2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(9.dp.toPx(), 12.dp.toPx()), dashPhase))
-                        )
+                        if (communicationActive) {
+                            drawPath(
+                                path, if (index % 2 == 0) WorkspacePurple.copy(alpha = 0.9f) else WorkspaceGold.copy(alpha = 0.8f),
+                                style = Stroke(width = 2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(9.dp.toPx(), 12.dp.toPx()), dashPhase))
+                            )
+                        }
                     }
                 }
                 Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
