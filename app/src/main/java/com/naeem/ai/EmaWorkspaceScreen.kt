@@ -762,6 +762,8 @@ private fun WorkspaceEngineSettings(
     }
 }
 
+}
+
 @Composable
 private fun WorkspaceTab(label: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Surface(
@@ -1109,4 +1111,3 @@ private fun workspaceFieldColors() = OutlinedTextFieldDefaults.colors(
     unfocusedLabelColor = WorkspaceMuted,
     cursorColor = WorkspaceGold
 )
-}
