@@ -345,7 +345,7 @@ fun EmaPlusUnifiedHub(isEnglish:Boolean,onClose:()->Unit,onWallet:()->Unit,acces
                                             Text(if(isEnglish) domain.en else domain.fa,color=accent,fontSize=9.sp)
                                         }
                                     }
-                                    if(locked) Text(if(isEnglish) "PAID" else "پولی",color=Color(0xFFFFC875),fontSize=9.sp,fontWeight=FontWeight.Bold)
+                                    if(locked) Text(if(isEnglish) "PAID" else "پولی",color=SupraGlass.Violet,fontSize=9.sp,fontWeight=FontWeight.Bold)
                                     Icon(Icons.Default.ChevronLeft,null,tint=accent,modifier=Modifier.size(20.dp))
                                 }
                             }
@@ -369,12 +369,12 @@ private fun ToolRow(tool:EmaPlusTool,isEnglish:Boolean,detail:String,locked:Bool
             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                 Surface(shape=RoundedCornerShape(8.dp),color=accent.copy(alpha=.13f)) { Icon(toolIcon(tool.id),null,tint=accent,modifier=Modifier.padding(6.dp).size(17.dp)) }
                 Text(if(isEnglish) tool.en else tool.fa,color=Color.White,fontSize=12.sp,fontWeight=FontWeight.SemiBold,modifier=Modifier.weight(1f))
-                if(tool.paid) Text(if(isEnglish) "PAID" else "پولی",color=Color(0xFFFFC875),fontSize=9.sp,fontWeight=FontWeight.Bold)
+                if(tool.paid) Text(if(isEnglish) "PAID" else "پولی",color=SupraGlass.Violet,fontSize=9.sp,fontWeight=FontWeight.Bold)
                 Icon(if(selected) Icons.Default.ExpandLess else Icons.Default.ExpandMore,null,tint=SupraGlass.Blue,modifier=Modifier.size(19.dp))
             }
             if(selected) {
                 Text(detail,color=SupraGlass.Ice,fontSize=10.sp,lineHeight=14.sp)
-                if(locked) Text(if(isEnglish) "Wallet or active subscription required" else "برای استفاده، اعتبار یا اشتراک لازم است",color=Color(0xFFFFC875),fontSize=9.sp)
+                if(locked) Text(if(isEnglish) "Wallet or active subscription required" else "برای استفاده، اعتبار یا اشتراک لازم است",color=SupraGlass.Violet,fontSize=9.sp)
                 Button(onClick=onOpen,modifier=Modifier.align(Alignment.End),contentPadding=PaddingValues(horizontal=13.dp,vertical=5.dp),shape=RoundedCornerShape(9.dp),colors=ButtonDefaults.buttonColors(containerColor=accent.copy(alpha=.2f),contentColor=Color.White)) {
                     Text(if(locked) { if(isEnglish) "Open wallet" else "رفتن به کیف پول" } else { if(isEnglish) "Open tool" else "ورود به ابزار" },fontSize=10.sp)
                 }
