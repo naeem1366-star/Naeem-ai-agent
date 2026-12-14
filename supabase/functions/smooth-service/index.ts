@@ -1066,7 +1066,7 @@ Deno.serve(async (request: Request) => {
             groqFailure = "GROQ_VISION_HTTP_" + upstream.status;
             console.warn("EMA Groq product vision failed", {
               status: upstream.status, model: groqModel,
-              detail: raw.replace(/Bearer\\s+\\S+/gi, "[redacted]").slice(0, 360)
+              detail: raw.replace(/Bearer\s+\\S+/gi, "[redacted]").slice(0, 360)
                 .replace(/(?:gsk_[A-Za-z0-9_-]{12,}|sk-[A-Za-z0-9_-]{12,})/g, "[redacted]"),
             });
           } else {
@@ -2344,7 +2344,7 @@ Deno.serve(async (request: Request) => {
             const rawPrice = item.pricing ?? item.price ?? item.usd_price ?? item.price_per_image ?? item.usd_per_image;
             if (typeof rawPrice !== "string" && typeof rawPrice !== "number") return {};
             const unit = String(item.pricing_unit || "").toLowerCase();
-            const key = /per[_\\s-]?request/.test(unit) ? "per_request"
+            const key = /per[_\s-]?request/.test(unit) ? "per_request"
               : /token/.test(unit) ? "output_per_million"
               : type === "image" ? "per_image" : "per_request";
             return { [key]: rawPrice };
@@ -2382,8 +2382,8 @@ Deno.serve(async (request: Request) => {
             ? value
             : typeof value === "string"
               ? (() => {
-                  const cleaned = value.trim().replace(/,/g, "").replace(/(?:USD|US\\$|[$€£])/gi, "");
-                  const match = cleaned.match(/[-+]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:e[-+]?\\d+)?/i);
+                  const cleaned = value.trim().replace(/,/g, "").replace(/(?:USD|US\$|[$€£])/gi, "");
+                  const match = cleaned.match(/[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[-+]?\d+)?/i);
                   return match ? Number(match[0]) : Number.NaN;
                 })()
               : Number.NaN;
@@ -2448,7 +2448,7 @@ Deno.serve(async (request: Request) => {
       try { return reply(await getMediaCatalog(type as "chat" | "image" | "video" | "music" | "embedding" | "audio_stt" | "audio_tts" | "moderation")); }
       catch (error) {
         const detail = error instanceof Error ? error.message : "unknown";
-        const upstreamStatus = detail.match(/NETARZ_MODEL_CATALOG_HTTP_(\\d{3})/)?.[1] || "";
+        const upstreamStatus = detail.match(/NETARZ_MODEL_CATALOG_HTTP_(\d{3})/)?.[1] || "";
         console.error("EMA NetArz media catalog failed", detail.slice(0, 320));
         return reply({
           error: {
@@ -3589,7 +3589,7 @@ Deno.serve(async (request: Request) => {
       if (request.method === "POST" && receiptMatch) {
         const body = await jsonBody(request);
         const receiptImagePath = String(body?.receiptImagePath || "").trim();
-        const imagePathPattern = new RegExp("^" + receiptMatch[1] + "\\/receipt-[0-9a-f-]{36}\\.(jpg|png|webp)$", "i");
+        const imagePathPattern = new RegExp("^" + receiptMatch[1] + "\\/receipt-[0-9a-f-]{36}\.(jpg|png|webp)$", "i");
         if (!imagePathPattern.test(receiptImagePath)) {
           return reply({ error: { code: "RECEIPT_IMAGE_REQUIRED", message: "تصویر رسید معتبر ارسال نشده است." } }, 400);
         }
