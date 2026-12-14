@@ -4,7 +4,7 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const defs={
 music:["گوش دادن به موسیقی","جست‌وجوی آهنگ و هنرمند و شنیدن پیش‌نمایش‌های مجاز از کاتالوگ iTunes.","نام آهنگ، هنرمند یا آلبوم","نتایج جست‌وجو و پیش‌نمایش"],
-thinkroom:["اتاق فکر","ایده‌پردازی چندجانبه، نقد فرض‌ها و تبدیل ایده به برنامه اجرایی","ایده یا مسئله","بررسی از منظر فرصت، ریسک، کاربر، اجرا و هزینه"],
+thinkroom:["اتاق فکر","جست‌وجوی منابع وب، تحلیل چندجانبه، نقد فرض‌ها و تبدیل ایده به برنامه اجرایی","ایده یا مسئله","تحلیل، برنامه اجرایی و منابع مرتبط"],
 appbuilder:["ساخت اپلیکیشن","طراحی نیازمندی، نقشه صفحات، مدل داده و معماری اولیه اپلیکیشن","شرح اپلیکیشن و کاربران هدف","سند محصول و فنی؛ نه انتشار خودکار اپ"],
 semantic:["جست‌وجوی معنایی","تحلیل مفهومی پرسش و استخراج مفاهیم مرتبط؛ بدون ادعای اتصال به ایندکس اختصاصی","عبارت یا پرسش معنایی","پاسخ مفهومی و مفاهیم مرتبط"],
 safety:["بررسی ایمنی محتوا","بررسی ریسک، حریم خصوصی، فریب، امنیت و پیشنهاد اصلاح","متن مورد بررسی","گزارش ریسک"],
@@ -283,6 +283,30 @@ async function addQuietRecord(id,obj){
  if(typeof toast==="function")toast(ok?"در فضای شخصی EMA ذخیره شد.":"پشتیبان محلی ذخیره شد؛ همگام‌سازی ابری ناموفق بود.");
 }
 
+
+async function runThinkRoom(){
+ const question=val("emaInput"),box=$("emaToolResult");
+ if(!question)return toast("ایده یا مسئله را وارد کن.");
+ box.textContent="در حال جست‌وجوی منابع و آماده‌سازی میز تحلیل…";
+ let sources=[];
+ try{
+  const d=await emaRequest("/v1/search/web",{method:"POST",body:JSON.stringify({query:question,count:8})});
+  sources=(Array.isArray(d.results)?d.results:[]).filter(x=>x.url).slice(0,8);
+ }catch(e){sources=[]}
+ const research=sources.length?sources.map((x,i)=>(i+1)+". "+(x.title||"منبع")+"\nURL: "+x.url+"\nخلاصه: "+(x.snippet||"")).join("\n\n"):"جست‌وجوی وب در دسترس نبود؛ فقط تحلیل ورودی کاربر را انجام بده و هیچ منبعی جعل نکن.";
+ try{
+  const answer=await ask("تو اتاق فکر EMA هستی. مسئله را از منظر فرصت، کاربر، اجرا، هزینه، ریسک و دیدگاه مخالف بررسی کن. فرض‌ها را از واقعیت جدا کن و در پایان تصمیم پیشنهادی، جایگزین و برنامه ۵ مرحله‌ای بده. اگر از منابع استفاده می‌کنی، شماره منبع را در متن مشخص کن و ادعای بدون منبع نساز.\n\nموضوع:\n"+question+"\n\nیافته‌های وب:\n"+research);
+  box.replaceChildren();
+  const heading=document.createElement("h4");heading.textContent="نتیجه میز تحلیل";box.appendChild(heading);
+  const output=document.createElement("p");output.style.whiteSpace="pre-wrap";output.textContent=answer;box.appendChild(output);
+  if(sources.length){
+   const sourceTitle=document.createElement("h4");sourceTitle.textContent="منابع بررسی‌شده";box.appendChild(sourceTitle);
+   sources.forEach((x,i)=>{const a=document.createElement("a");a.className="ema-record";a.href=x.url;a.target="_blank";a.rel="noopener noreferrer";const info=document.createElement("div"),title=document.createElement("b"),snippet=document.createElement("small");title.textContent=(i+1)+". "+(x.title||"منبع");snippet.textContent=x.snippet||x.url;info.append(title,snippet);a.appendChild(info);box.appendChild(a)});
+  }else{const p=document.createElement("p");p.className="hint";p.textContent="این پاسخ بدون منبع وب و صرفاً بر پایه ورودی تو تهیه شده است.";box.appendChild(p)}
+  await addQuietRecord("thinkroom",{title:question.slice(0,100),detail:"تحلیل چندجانبه و جست‌وجوی منابع",output,sources:sources.map(x=>({title:x.title,url:x.url})),createdAt:new Date().toISOString()});
+ }catch(e){box.textContent="تحلیل اتاق فکر انجام نشد: "+e.message}
+}
+
 async function loadMarketPulse(){
  const box=$("emaToolResult");if(!box)return;
  const entered=val("emaAsset").toUpperCase().replace(/[^A-Z0-9]/g,"");
@@ -375,6 +399,7 @@ if(id==="music"){await searchMusic();return}
 if(id==="professionalvideo"||id==="freevideo"){await generateVideo();return}
 if(id==="musiccreation"){await generateMusic();return}
 if(id==="voicechanger"){await changeVoice();return}
+if(id==="thinkroom"){await runThinkRoom();return}
 if(id==="markets"){await loadMarketPulse();return}
 if(id==="news"){await searchNews();return}
 if(id==="stt"){startSpeech();return}
