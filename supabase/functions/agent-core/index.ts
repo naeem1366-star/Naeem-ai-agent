@@ -14,6 +14,9 @@ const cleanText = (value: unknown, max: number) =>
   typeof value === "string" ? value.trim().slice(0, max) : "";
 const json = (value: string) => { try { return value ? JSON.parse(value) : null; } catch { return null; } };
 
+// Per-user catalog cache shared by requests handled by the same edge isolate.
+const modelCatalogCache = new Map<string, { models: any[]; fetchedAt: number }>();
+
 Deno.serve(async (request: Request) => {
   if (request.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (request.method !== "GET" && request.method !== "POST") return reply({ error: { code: "METHOD_NOT_ALLOWED" } }, 405);
@@ -79,7 +82,6 @@ Deno.serve(async (request: Request) => {
 
   // Reuse the live provider catalog briefly: task creation and background execution
   // otherwise call the same slow capabilities endpoint twice in immediate succession.
-  const modelCatalogCache = new Map<string, { models: any[]; fetchedAt: number }>();
   const getModels = async () => {
     const cached = modelCatalogCache.get(userId);
     const now = Date.now();
