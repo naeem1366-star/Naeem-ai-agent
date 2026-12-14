@@ -297,8 +297,9 @@ fun EmaWorkspaceScreen(
                 onModelSelected = { defaultAgentModelId = it },
                 modelExpanded = defaultModelExpanded,
                 onModelExpanded = { defaultModelExpanded = it },
-                communicationMode = communicationMode,
-                onCommunicationModeChanged = { communicationMode = it }
+                modelsLoading = modelsLoading,
+                modelsError = modelsError,
+                onRetryModels = { scope.launch { refreshWorkspaceModels() } }
             )
             OfficeFloor(
             team = team.ifEmpty { assignedTeam },
@@ -511,9 +512,10 @@ fun EmaWorkspaceScreen(
                             selectedModelId = defaultAgentModelId,
                             onModelSelected = { defaultAgentModelId = it },
                             modelExpanded = defaultModelExpanded,
-                            onModelExpanded = { defaultModelExpanded = it },
-                            communicationMode = communicationMode,
-                            onCommunicationModeChanged = { communicationMode = it }
+                onModelExpanded = { defaultModelExpanded = it },
+                modelsLoading = modelsLoading,
+                modelsError = modelsError,
+                onRetryModels = { scope.launch { refreshWorkspaceModels() } }
                         )
                         Text("نحوهٔ تحویل و میزان اختیار", color = WorkspaceGold, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         listOf("فایل نهایی و قابل دریافت", "فایل‌ها و گزارش کامل", "خروجی قابل ویرایش").forEach { option ->
