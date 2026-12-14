@@ -73,7 +73,7 @@ private data class WorkspaceAgent(
 
 private fun buildWorkspaceTeam(goal: String): List<WorkspaceAgent> {
     val video = listOf("ویدیو", "ویدئو", "فیلم", "تبلیغ", "کلیپ", "video", "reel").any { goal.contains(it, true) }
-    val article = listOf("مقاله", "تحقیق", "پژوهش", "منبع", "article", "research").any { goal.contains(it, true) }
+    val article = listOf("مقاله", "تحقیق", "پژوهش", "منبع", "اطلاعات", "بررسی", "جستجو", "جست‌وجو", "پیدا کن", "به‌روز", "آخرین", "قیمت", "مقایسه", "رقبا", "بازار", "آمار", "اخبار", "خبر", "راهنما", "مستندات", "article", "research", "source", "search", "latest", "current", "price", "compare", "competitor", "market", "statistics", "news", "guide", "documentation", "review").any { goal.contains(it, true) }
     val design = listOf("طراحی", "تصویر", "لوگو", "گرافیک", "design", "image").any { goal.contains(it, true) }
     val base = mutableListOf(
         WorkspaceAgent("manager", "مدیر پروژه", "هماهنگی و تقسیم وظایف", "🧑🏻‍💼", listOf("برنامه‌ریزی پروژه", "تقسیم کار", "پیگیری پیشرفت", "جمع‌بندی خروجی")),
