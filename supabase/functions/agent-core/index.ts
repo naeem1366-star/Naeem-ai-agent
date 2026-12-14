@@ -1,65 +1,51 @@
-// EMA Agent Core v0.1 — authenticated durable task intake.
-// This first slice persists tasks only. Planning/execution are deliberately added
-// in later phases; never report a task as completed merely because it was queued.
+// EMA Agent Core v0.2 — authenticated task execution and model debate.
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, idempotency-key",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
   "Content-Type": "application/json; charset=utf-8",
 };
-
 const reply = (data: unknown, status = 200) =>
   new Response(JSON.stringify(data), { status, headers: corsHeaders });
-
 const cleanText = (value: unknown, max: number) =>
   typeof value === "string" ? value.trim().slice(0, max) : "";
+const json = (value: string) => { try { return value ? JSON.parse(value) : null; } catch { return null; } };
 
 Deno.serve(async (request: Request) => {
   if (request.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
-  if (request.method !== "GET" && request.method !== "POST") {
-    return reply({ error: { code: "METHOD_NOT_ALLOWED" } }, 405);
-  }
+  if (request.method !== "GET" && request.method !== "POST") return reply({ error: { code: "METHOD_NOT_ALLOWED" } }, 405);
 
   const authorization = request.headers.get("Authorization") || "";
-  if (!authorization.startsWith("Bearer ")) {
-    return reply({ error: { code: "UNAUTHORIZED", message: "برای استفاده از ایجنت وارد حساب شو." } }, 401);
-  }
+  if (!authorization.startsWith("Bearer ")) return reply({ error: { code: "UNAUTHORIZED", message: "برای استفاده از ایجنت ابتدا وارد حساب شو." } }, 401);
 
   const supabaseUrl = (Deno.env.get("SUPABASE_URL") || "").replace(/\/+$/, "");
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_PUBLISHABLE_KEY") || "";
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
-  if (!supabaseUrl || !anonKey || !serviceKey) {
-    return reply({ error: { code: "SERVER_CONFIG_MISSING" } }, 503);
-  }
+  if (!supabaseUrl || !anonKey || !serviceKey) return reply({ error: { code: "SERVER_CONFIG_MISSING" } }, 503);
 
-  const identityResponse = await fetch(`${supabaseUrl}/auth/v1/user`, {
+  const identityResponse = await fetch(supabaseUrl + "/auth/v1/user", {
     headers: { apikey: anonKey, Authorization: authorization },
     signal: AbortSignal.timeout(10000),
   }).catch(() => null);
-  if (!identityResponse?.ok) {
-    return reply({ error: { code: "UNAUTHORIZED", message: "نشست معتبر نیست؛ دوباره وارد حساب شو." } }, 401);
-  }
+  if (!identityResponse?.ok) return reply({ error: { code: "UNAUTHORIZED", message: "نشست معتبر نیست؛ دوباره وارد حساب شو." } }, 401);
   const identity = await identityResponse.json().catch(() => ({}));
   if (typeof identity?.id !== "string") return reply({ error: { code: "UNAUTHORIZED" } }, 401);
   const userId = identity.id as string;
 
   const db = async (path: string, init: RequestInit = {}) => {
-    const response = await fetch(`${supabaseUrl}/rest/v1/${path}`, {
+    const response = await fetch(supabaseUrl + "/rest/v1/" + path, {
       ...init,
       headers: {
-        apikey: serviceKey,
-        Authorization: `Bearer ${serviceKey}`,
-        "Content-Type": "application/json",
-        Accept: "application/json",
+        apikey: serviceKey, Authorization: "Bearer " + serviceKey,
+        "Content-Type": "application/json", Accept: "application/json",
         ...(init.headers || {}),
       },
-      signal: AbortSignal.timeout(12000),
+      signal: AbortSignal.timeout(15000),
     });
     const raw = await response.text();
-    let data: any = null;
-    try { data = raw ? JSON.parse(raw) : null; } catch { data = raw; }
+    const data = json(raw);
     if (!response.ok) {
-      console.error("EMA agent database request failed", response.status, String(raw).slice(0, 300));
+      console.error("EMA agent database request failed", response.status, raw.slice(0, 240));
       const error = new Error(data?.message || "AGENT_DATABASE_ERROR");
       (error as any).status = response.status;
       throw error;
@@ -67,61 +53,343 @@ Deno.serve(async (request: Request) => {
     return data;
   };
 
+  const gateway = supabaseUrl + "/functions/v1/smooth-service";
+  const gatewayFetch = async (path: string, init: RequestInit = {}) => {
+    const response = await fetch(gateway + path, {
+      ...init,
+      headers: {
+        apikey: anonKey, Authorization: authorization,
+        "Content-Type": "application/json", Accept: "application/json",
+        ...(init.headers || {}),
+      },
+      signal: AbortSignal.timeout(60000),
+    });
+    const raw = await response.text();
+    const data = json(raw);
+    if (!response.ok) {
+      const error = new Error(data?.error?.message || data?.error?.code || "AI_PROVIDER_REQUEST_FAILED");
+      (error as any).status = response.status;
+      throw error;
+    }
+    return data;
+  };
+
+  const getModels = async () => {
+    const inventory = await gatewayFetch("/v1/ai/capabilities", { method: "GET" });
+    const models: any[] = [];
+    for (const item of (Array.isArray(inventory?.experiential?.models) ? inventory.experiential.models : [])) {
+      if (item?.freeOnly === true && typeof item.id === "string" && item.id.trim()) {
+        models.push({
+          id: "exp:" + item.id,
+          modelId: item.id,
+          name: String(item.name || item.id),
+          maker: String(item.maker || "Experiential Labs"),
+          provider: "Experiential Labs",
+          description: String(item.description || ""),
+          free: true,
+          supportsReasoning: item.supportsReasoning === true,
+          contextWindow: Number(item.contextWindow || 0),
+        });
+      }
+    }
+    const groq = (Array.isArray(inventory?.chatPriority) ? inventory.chatPriority : [])
+      .find((item: any) => String(item?.name || "").toLowerCase() === "groq");
+    if (groq?.defaultModel || groq?.model) {
+      const id = String(groq.defaultModel || groq.model);
+      models.push({
+        id: "groq:" + id, modelId: id, name: id, maker: "Groq",
+        provider: "Groq", description: "مسیر رایگان گفت‌وگوی ایما", free: true,
+        supportsReasoning: false, contextWindow: 0,
+      });
+    }
+    const seen = new Set<string>();
+    return models.filter((item) => !seen.has(item.id) && seen.add(item.id));
+  };
+
+  const invokeModel = async (model: any, messages: any[], maxTokens = 1800) => {
+    const provider = String(model.id).startsWith("groq:") ? "groq" : "experiential_model:" + model.modelId;
+    const data = await gatewayFetch("/chat/completions", {
+      method: "POST",
+      body: JSON.stringify({
+        provider, model: model.modelId, messages, stream: false,
+        max_tokens: Math.max(256, Math.min(3000, maxTokens)), temperature: 0.35,
+        app_version: "127",
+      }),
+    });
+    const content = data?.choices?.[0]?.message?.content;
+    const text = typeof content === "string"
+      ? content.trim()
+      : Array.isArray(content) ? content.map((part: any) => String(part?.text || "")).join("\n").trim() : "";
+    if (!text) throw new Error("EMPTY_MODEL_RESPONSE");
+    return {
+      content: text,
+      provider: String(data?.ema_provider?.name || model.provider),
+      model: String(data?.ema_provider?.model || model.modelId),
+    };
+  };
+
+  const event = async (taskId: string, type: string, message: string, metadata: Record<string, unknown> = {}) => {
+    await db("agent_events", {
+      method: "POST", headers: { Prefer: "return=minimal" },
+      body: JSON.stringify({ task_id: taskId, user_id: userId, event_type: type, message, metadata }),
+    });
+  };
+
+  const updateTask = async (taskId: string, patch: Record<string, unknown>) => {
+    await db("agent_tasks?id=eq." + encodeURIComponent(taskId) + "&user_id=eq." + encodeURIComponent(userId), {
+      method: "PATCH", headers: { Prefer: "return=minimal" },
+      body: JSON.stringify({ ...patch, updated_at: new Date().toISOString() }),
+    });
+  };
+
+  const runTask = async (taskId: string, title: string, goal: string) => {
+    try {
+      await updateTask(taskId, { status: "running", started_at: new Date().toISOString(), attempt_count: 1 });
+      await event(taskId, "task_started", "مدیر پروژه اجرای واقعی مأموریت را آغاز کرد.");
+      const models = await getModels();
+      if (!models.length) throw new Error("NO_CALLABLE_FREE_MODELS");
+      const preferred = [...models].sort((a, b) => {
+        const rank = (m: any) => /luna|gpt-6/i.test(m.modelId) ? 0 : /deepseek/i.test(m.modelId) ? 1 : /groq/i.test(m.provider) ? 3 : 2;
+        return rank(a) - rank(b);
+      });
+      const chosen = [preferred[0], preferred[1] || preferred[0], preferred[2] || preferred[0]];
+      const video = /ویدیو|ویدئو|فیلم|کلیپ|video|reel/i.test(goal);
+      const design = /طراحی|تصویر|لوگو|گرافیک|design|image/i.test(goal);
+      const research = /تحقیق|پژوهش|مقاله|منبع|research|article/i.test(goal);
+      const roles = video
+        ? [
+            { key: "script", title: "طراح سناریو", task: "نیاز را به سناریوی اجرایی، صحنه‌ها، پیام و ساختار روایت تبدیل کن." },
+            { key: "director", title: "کارگردان و متخصص تولید", task: "سناریو را به دستور تولید دقیق، نماها، صدا، سبک بصری و مشخصات خروجی تبدیل کن." },
+            { key: "reviewer", title: "بازبین و مسئول تحویل", task: "خروجی‌های قبلی را نقد کن، نقص‌ها را اصلاح کن و نسخه نهایی قابل اجرا و فهرست تحویل را بساز." },
+          ]
+        : design
+          ? [
+              { key: "analyst", title: "تحلیلگر نیاز", task: "نیاز را تحلیل کن و مشخصات دقیق خروجی بصری را تعریف کن." },
+              { key: "designer", title: "طراح تخصصی", task: "راه‌حل طراحی کامل، ترکیب‌بندی، مواد، رنگ، ابعاد و جزئیات اجرایی را ارائه کن." },
+              { key: "reviewer", title: "بازبین کیفیت", task: "طرح را از نظر انسجام، قابلیت اجرا و جزئیات بررسی و نسخه نهایی را اصلاح کن." },
+            ]
+          : [
+              { key: research ? "researcher" : "analyst", title: research ? "پژوهشگر" : "تحلیلگر", task: "مسئله را تحلیل کن، فرض‌ها را جدا کن و اطلاعات یا الزامات لازم را منظم کن. ادعای منبع ساختگی نکن." },
+              { key: "specialist", title: "متخصص اجرا", task: "بر اساس تحلیل قبلی، بخش اصلی کار را با جزئیات و خروجی قابل استفاده انجام بده." },
+              { key: "reviewer", title: "ارزیاب و مسئول تحویل", task: "خروجی را نقد کن، خطاها و شکاف‌ها را اصلاح کن و نتیجه نهایی منسجم تحویل بده." },
+            ];
+      const plan = roles.map((role, index) => ({
+        step_order: index + 1, agent_key: role.key, title: role.title,
+        model_id: chosen[index].modelId, model_label: chosen[index].name,
+        provider: chosen[index].provider, action_key: "llm_" + role.key,
+        instruction: role.task,
+      }));
+      await updateTask(taskId, { plan, status: "running" });
+      await event(taskId, "plan_ready", "برنامه سه‌مرحله‌ای با مدل‌های قابل‌فراخوانی آماده شد.", {
+        steps: plan.map((item) => ({ agent_key: item.agent_key, title: item.title, model: item.model_label, provider: item.provider })),
+      });
+
+      let previous = "";
+      const completed: any[] = [];
+      for (let index = 0; index < plan.length; index++) {
+        const step = plan[index];
+        const model = chosen[index];
+        const inserted = await db("agent_steps?select=id", {
+          method: "POST", headers: { Prefer: "return=representation" },
+          body: JSON.stringify({
+            task_id: taskId, user_id: userId, step_order: step.step_order,
+            agent_key: step.agent_key, action_key: step.action_key, title: step.title,
+            input: { goal, instruction: step.instruction, model_id: model.modelId, provider: model.provider },
+            status: "running", started_at: new Date().toISOString(),
+          }),
+        });
+        const stepId = inserted?.[0]?.id;
+        await event(taskId, "agent_started", step.title + " کار را شروع کرد.", {
+          agent_key: step.agent_key, model: model.name, provider: model.provider,
+        });
+        if (index > 0) await event(taskId, "agent_handoff", "خروجی به متخصص بعدی تحویل شد.", {
+          from: plan[index - 1].agent_key, to: step.agent_key,
+        });
+        const response = await invokeModel(model, [
+          { role: "system", content: "تو یکی از متخصصان اجرایی دفتر EMA هستی. فقط خروجی واقعی و قابل استفاده تولید کن. اگر اطلاعاتی نداری شفاف بگو. هیچ منبع، فایل، آزمایش یا اقدام بیرونی را جعل نکن. زنجیره فکر پنهان را ارائه نکن؛ فقط نتیجه، دلایل کوتاه و محدودیت‌ها را بنویس." },
+          { role: "user", content:
+            "عنوان پروژه: " + title + "\nهدف اصلی: " + goal + "\nنقش تو: " + step.title +
+            "\nوظیفه تخصصی: " + step.instruction +
+            (previous ? "\nخروجی مرحله قبل برای ادامه کار:\n" + previous.slice(0, 9000) : "") +
+            "\nخروجی را فارسی، ساختارمند و قابل تحویل بنویس."
+          },
+        ], index === 2 ? 2600 : 1800);
+        const output = {
+          content: response.content, provider: response.provider, model: response.model,
+          agent_key: step.agent_key, agent_title: step.title,
+        };
+        if (stepId) await db("agent_steps?id=eq." + encodeURIComponent(stepId) + "&user_id=eq." + encodeURIComponent(userId), {
+          method: "PATCH", headers: { Prefer: "return=minimal" },
+          body: JSON.stringify({ status: "completed", output, completed_at: new Date().toISOString() }),
+        });
+        completed.push(output);
+        previous = response.content;
+        await event(taskId, "agent_message", step.title + " پاسخ خود را ثبت کرد.", {
+          agent_key: step.agent_key, provider: response.provider, model: response.model, output_preview: response.content.slice(0, 1200),
+        });
+      }
+      const result = {
+        summary: previous, steps: completed,
+        models_used: completed.map((item) => ({ agent: item.agent_title, provider: item.provider, model: item.model })),
+        completed_at: new Date().toISOString(),
+      };
+      await updateTask(taskId, { status: "completed", result, completed_at: new Date().toISOString(), error_code: null, error_message: null });
+      await event(taskId, "task_completed", "مأموریت با خروجی نهایی تکمیل شد.", { models_used: result.models_used });
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : "AGENT_EXECUTION_FAILED";
+      await updateTask(taskId, { status: "failed", error_code: detail.slice(0, 100), error_message: detail.slice(0, 500), completed_at: new Date().toISOString() }).catch(() => null);
+      await event(taskId, "task_failed", "اجرای مأموریت متوقف شد؛ جزئیات خطا ثبت شد.", { code: detail.slice(0, 120) }).catch(() => null);
+      console.error("EMA task execution failed", taskId, detail.slice(0, 200));
+    }
+  };
+
+  const runDebate = async (sessionId: string, prompt: string, modelA: any, modelB: any, rounds: number) => {
+    try {
+      await db("agent_debate_sessions?id=eq." + encodeURIComponent(sessionId) + "&user_id=eq." + encodeURIComponent(userId), {
+        method: "PATCH", body: JSON.stringify({ status: "running", updated_at: new Date().toISOString() }),
+      });
+      const transcript: any[] = [];
+      let previousA = "";
+      let previousB = "";
+      const addTurn = async (round: number, speaker: string, model: any, type: string, content: string, actual: any) => {
+        const row = {
+          session_id: sessionId, user_id: userId, round_no: round, speaker_key: speaker,
+          model_id: actual.model, provider: actual.provider, turn_type: type, content,
+        };
+        await db("agent_debate_turns", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify(row) });
+        transcript.push({ round, speaker, model: model.name, provider: actual.provider, type, content });
+      };
+      for (let round = 1; round <= rounds; round++) {
+        const messagesA = [
+          { role: "system", content: "در اتاق مناظره EMA یک متخصص مستقل هستی. استدلال روشن، شواهد قابل بررسی و محدودیت‌ها را بیان کن. به متن قابل مشاهده رقیب پاسخ بده، نه به زنجیره فکر پنهان. اگر منبعی را بررسی نکرده‌ای ادعای بررسی نکن." },
+          { role: "user", content: "موضوع مناظره:\n" + prompt + (previousB ? "\nپاسخ قابل مشاهده مدل مقابل:\n" + previousB + "\nنقد منصفانه و پاسخ مستدل بده." : "\nموضع اولیه، دلایل و نقاط عدم قطعیت خود را بیان کن.") },
+        ];
+        const responseA = await invokeModel(modelA, messagesA, 1800);
+        await addTurn(round, "model_a", modelA, round === 1 ? "opening" : "response", responseA.content, responseA);
+        previousA = responseA.content;
+
+        const messagesB = [
+          { role: "system", content: "در اتاق مناظره EMA متخصص مستقل دوم هستی. پاسخ قابل مشاهده رقیب را منصفانه ارزیابی کن، نقاط قوت و ضعف را جدا کن و موضع خود را با استدلال روشن بیان کن. زنجیره فکر پنهان را ارائه نکن." },
+          { role: "user", content: "موضوع مناظره:\n" + prompt + "\nپاسخ قابل مشاهده مدل مقابل:\n" + previousA +
+            (previousB ? "\nپاسخ قبلی خودت:\n" + previousB : "") +
+            (round === 1 ? "\nموضع مستقل خود را ارائه کن." : "\nنقد و پاسخ نهایی خود را ارائه کن.") },
+        ];
+        const responseB = await invokeModel(modelB, messagesB, 1800);
+        await addTurn(round, "model_b", modelB, round === 1 ? "opening" : "critique", responseB.content, responseB);
+        previousB = responseB.content;
+      }
+      const moderator = await invokeModel(modelA, [
+        { role: "system", content: "تو داور بی‌طرف مناظره هستی. خلاصه نهایی را با بخش‌های توافق، اختلاف، شواهد/استدلال‌های قوی، محدودیت‌ها و پرسش‌های حل‌نشده بنویس. ادعای منبع خارجی بررسی‌نشده نکن. زنجیره فکر پنهان را ارائه نکن." },
+        { role: "user", content: "موضوع: " + prompt + "\n\nمتن مناظره:\n" + transcript.map((t) => t.model + " / دور " + t.round + ":\n" + t.content).join("\n\n").slice(0, 16000) },
+      ], 2200);
+      await addTurn(rounds, "moderator", modelA, "summary", moderator.content, moderator);
+      await db("agent_debate_sessions?id=eq." + encodeURIComponent(sessionId) + "&user_id=eq." + encodeURIComponent(userId), {
+        method: "PATCH", body: JSON.stringify({
+          status: "completed", moderator_summary: { content: moderator.content },
+          updated_at: new Date().toISOString(), completed_at: new Date().toISOString(),
+        }),
+      });
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : "DEBATE_FAILED";
+      await db("agent_debate_sessions?id=eq." + encodeURIComponent(sessionId) + "&user_id=eq." + encodeURIComponent(userId), {
+        method: "PATCH", body: JSON.stringify({ status: "failed", error_message: detail.slice(0, 500), updated_at: new Date().toISOString(), completed_at: new Date().toISOString() }),
+      }).catch(() => null);
+      console.error("EMA debate failed", sessionId, detail.slice(0, 200));
+    }
+  };
+
+  const url = new URL(request.url);
+  const pathname = url.pathname.replace(/\/+$/, "");
+  const marker = "/agent-core";
+  const markerIndex = pathname.indexOf(marker);
+  const route = (markerIndex >= 0 ? pathname.slice(markerIndex + marker.length) : pathname) || "/";
+
   try {
-    if (request.method === "GET") {
-      const url = new URL(request.url);
+    if (request.method === "GET" && route === "/models") {
+      const models = await getModels();
+      return reply({ models, refreshed_at: new Date().toISOString(), source: "live_provider_catalog", free_only: true });
+    }
+
+    if (request.method === "GET" && route === "/debates") {
+      const id = cleanText(url.searchParams.get("id"), 80);
+      if (!id) return reply({ error: { code: "DEBATE_ID_REQUIRED" } }, 400);
+      const sessions = await db("agent_debate_sessions?select=*&id=eq." + encodeURIComponent(id) + "&user_id=eq." + encodeURIComponent(userId) + "&limit=1");
+      const session = sessions?.[0];
+      if (!session) return reply({ error: { code: "DEBATE_NOT_FOUND" } }, 404);
+      const turns = await db("agent_debate_turns?select=id,round_no,speaker_key,model_id,provider,turn_type,content,created_at&session_id=eq." + encodeURIComponent(id) + "&user_id=eq." + encodeURIComponent(userId) + "&order=created_at.asc&limit=100");
+      return reply({ session, turns: turns || [] });
+    }
+
+    if (request.method === "GET" && route === "/") {
+      const taskId = cleanText(url.searchParams.get("task_id"), 80);
+      if (taskId) {
+        const tasks = await db("agent_tasks?select=id,title,goal,status,autonomy_mode,scope,plan,result,error_code,error_message,created_at,updated_at,completed_at&id=eq." + encodeURIComponent(taskId) + "&user_id=eq." + encodeURIComponent(userId) + "&limit=1");
+        const task = tasks?.[0];
+        if (!task) return reply({ error: { code: "TASK_NOT_FOUND", message: "مأموریت پیدا نشد." } }, 404);
+        const [steps, events] = await Promise.all([
+          db("agent_steps?select=id,step_order,agent_key,action_key,title,input,output,status,error_code,started_at,completed_at&task_id=eq." + encodeURIComponent(taskId) + "&user_id=eq." + encodeURIComponent(userId) + "&order=step_order.asc&limit=20"),
+          db("agent_events?select=id,event_type,message,metadata,created_at&task_id=eq." + encodeURIComponent(taskId) + "&user_id=eq." + encodeURIComponent(userId) + "&order=created_at.asc&limit=100"),
+        ]);
+        return reply({ task, steps: steps || [], events: events || [] });
+      }
       const limit = Math.min(50, Math.max(1, Number(url.searchParams.get("limit")) || 20));
-      const rows = await db(
-        `agent_tasks?select=id,title,goal,status,autonomy_mode,scope,created_at,updated_at,completed_at&user_id=eq.${encodeURIComponent(userId)}&order=created_at.desc&limit=${limit}`,
-      );
+      const rows = await db("agent_tasks?select=id,title,goal,status,autonomy_mode,scope,created_at,updated_at,completed_at&user_id=eq." + encodeURIComponent(userId) + "&order=created_at.desc&limit=" + limit);
       return reply({ tasks: rows || [] });
     }
 
-    let body: any;
-    try { body = await request.json(); } catch { return reply({ error: { code: "INVALID_JSON" } }, 400); }
+    if (request.method === "POST" && route === "/debates") {
+      const body = await request.json().catch(() => null);
+      const prompt = cleanText(body?.prompt, 8000);
+      const modelAId = cleanText(body?.model_a, 220);
+      const modelBId = cleanText(body?.model_b, 220);
+      const rounds = Math.max(1, Math.min(4, Number(body?.rounds) || 2));
+      if (!prompt || !modelAId || !modelBId || modelAId === modelBId) {
+        return reply({ error: { code: "INVALID_DEBATE", message: "موضوع و دو مدل متفاوت را انتخاب کن." } }, 400);
+      }
+      const models = await getModels();
+      const modelA = models.find((item: any) => item.id === modelAId);
+      const modelB = models.find((item: any) => item.id === modelBId);
+      if (!modelA || !modelB) return reply({ error: { code: "MODEL_NOT_CALLABLE", message: "یکی از مدل‌ها در کاتالوگ رایگان و قابل‌فراخوانی فعلی نیست." } }, 400);
+      const rows = await db("agent_debate_sessions?select=id,status,created_at", {
+        method: "POST", headers: { Prefer: "return=representation" },
+        body: JSON.stringify({ user_id: userId, prompt, model_a: modelAId, model_b: modelBId, rounds, status: "queued" }),
+      });
+      const session = rows?.[0];
+      if (!session?.id) return reply({ error: { code: "DEBATE_CREATE_FAILED" } }, 502);
+      EdgeRuntime.waitUntil(runDebate(session.id, prompt, modelA, modelB, rounds));
+      return reply({ session, models: { model_a: modelA, model_b: modelB } }, 202);
+    }
+
+    if (request.method !== "POST" || route !== "/") return reply({ error: { code: "NOT_FOUND" } }, 404);
+    const body = await request.json().catch(() => null);
     const title = cleanText(body?.title, 180);
     const goal = cleanText(body?.goal, 8000);
-    if (!title || !goal) {
-      return reply({ error: { code: "VALIDATION_ERROR", message: "عنوان و هدف وظیفه الزامی است." } }, 400);
+    if (!title || !goal) return reply({ error: { code: "VALIDATION_ERROR", message: "عنوان و هدف وظیفه الزامی است." } }, 400);
+    const idempotencyKey = cleanText(request.headers.get("Idempotency-Key") || body?.idempotency_key, 120);
+    if (idempotencyKey) {
+      const existing = await db("agent_tasks?select=id,title,goal,status,autonomy_mode,scope,created_at,updated_at&user_id=eq." + encodeURIComponent(userId) + "&idempotency_key=eq." + encodeURIComponent(idempotencyKey) + "&limit=1");
+      if (existing?.[0]) return reply({ task: existing[0], engine: { version: "0.2.0", stage: existing[0].status } }, 200);
     }
-    const idempotencyKey = cleanText(
-      request.headers.get("Idempotency-Key") || body?.idempotency_key,
-      120,
-    ) || null;
     const payload = {
-      user_id: userId,
-      title,
-      goal,
-      status: "queued",
+      user_id: userId, title, goal, status: "queued",
       autonomy_mode: body?.autonomy_mode === "supervised" ? "supervised" : "autonomous",
       scope: cleanText(body?.scope, 80) || "all",
-      idempotency_key: idempotencyKey,
+      idempotency_key: idempotencyKey || null,
     };
-    const rows = await db("agent_tasks?select=id,title,goal,status,autonomy_mode,scope,created_at", {
-      method: "POST",
-      headers: { Prefer: "return=representation" },
-      body: JSON.stringify(payload),
+    const rows = await db("agent_tasks?select=id,title,goal,status,autonomy_mode,scope,created_at,updated_at", {
+      method: "POST", headers: { Prefer: "return=representation" }, body: JSON.stringify(payload),
     });
-    const task = Array.isArray(rows) ? rows[0] : null;
+    const task = rows?.[0];
     if (!task?.id) return reply({ error: { code: "TASK_CREATE_FAILED" } }, 502);
-    await db("agent_events", {
-      method: "POST",
-      headers: { Prefer: "return=minimal" },
-      body: JSON.stringify({
-        task_id: task.id,
-        user_id: userId,
-        event_type: "task_queued",
-        message: "وظیفه در صف ایجنت ثبت شد.",
-        metadata: { engine_version: "0.1.0" },
-      }),
-    });
-    return reply({ task, engine: { version: "0.1.0", stage: "intake_only" } }, 202);
+    await event(task.id, "task_queued", "مأموریت در صف اجرای واقعی تیم قرار گرفت.");
+    EdgeRuntime.waitUntil(runTask(task.id, title, goal));
+    return reply({ task, engine: { version: "0.2.0", stage: "execution_started" } }, 202);
   } catch (error) {
     const status = Number((error as any)?.status) || 500;
     return reply({
       error: {
         code: status === 409 ? "IDEMPOTENCY_CONFLICT" : "AGENT_CORE_ERROR",
-        message: status >= 500 ? "ثبت وظیفه در ایجنت ناموفق بود." : (error instanceof Error ? error.message : "خطای نامشخص"),
+        message: status >= 500 ? "اجرای درخواست ایجنت ناموفق بود؛ دوباره تلاش کن." : (error instanceof Error ? error.message : "خطای نامشخص"),
       },
     }, status);
   }
