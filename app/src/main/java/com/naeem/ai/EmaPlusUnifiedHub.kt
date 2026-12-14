@@ -196,7 +196,7 @@ fun EmaPlusUnifiedHub(isEnglish:Boolean,onClose:()->Unit,onWallet:()->Unit,acces
 
     Box(
         Modifier.fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color(0xFF0B1728),Color(0xFF07101D),Color(0xFF090D19))))
+            .background(Brush.verticalGradient(listOf(SupraGlass.Night,SupraGlass.Deep,SupraGlass.Night)))
             .padding(horizontal=16.dp,vertical=12.dp)
     ) {
         Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(12.dp)) {
@@ -206,13 +206,13 @@ fun EmaPlusUnifiedHub(isEnglish:Boolean,onClose:()->Unit,onWallet:()->Unit,acces
                         Icon(Icons.Default.ArrowBack,null,tint=Color.White)
                     }
                 } else {
-                    Surface(shape=RoundedCornerShape(13.dp),color=Color(0xFF17464A),
-                        border=androidx.compose.foundation.BorderStroke(1.dp,Color(0xFF65CFC4))) {
-                        Icon(Icons.Default.AutoAwesome,null,tint=Color(0xFF83E5D0),modifier=Modifier.padding(9.dp).size(23.dp))
+                    Surface(shape=RoundedCornerShape(13.dp),color=SupraGlass.GlassStrong,
+                        border=androidx.compose.foundation.BorderStroke(1.dp,SupraGlass.Blue)) {
+                        Icon(Icons.Default.AutoAwesome,null,tint=SupraGlass.Ice,modifier=Modifier.padding(9.dp).size(23.dp))
                     }
                 }
                 Column(Modifier.weight(1f).padding(start=8.dp),verticalArrangement=Arrangement.spacedBy(2.dp)) {
-                    Text("EMA",color=Color(0xFF83E5D0),fontSize=10.sp,fontWeight=FontWeight.Bold,letterSpacing=1.8.sp)
+                    Text("EMA",color=SupraGlass.Ice,fontSize=10.sp,fontWeight=FontWeight.Bold,letterSpacing=1.8.sp)
                     Text(
                         if(selectedDomain==null) { if(isEnglish) "What do you need today?" else "امروز چه کاری داری؟" }
                         else if(isEnglish) selectedDomain.en else selectedDomain.fa,
@@ -221,10 +221,10 @@ fun EmaPlusUnifiedHub(isEnglish:Boolean,onClose:()->Unit,onWallet:()->Unit,acces
                     Text(
                         if(selectedDomain==null) { if(isEnglish) "Choose a category to see its tools" else "یک دسته را انتخاب کن تا ابزارهایش را ببینی" }
                         else if(isEnglish) selectedDomain.hintEn else "برای جابه‌جایی، کارت را چند لحظه نگه دار و بکش",
-                        color=Color(0xFF9FB5C8),fontSize=10.sp,maxLines=1
+                        color=SupraGlass.Muted,fontSize=10.sp,maxLines=1
                     )
                 }
-                TextButton(onClick=onWallet) { Text(if(isEnglish) "Wallet" else "کیف پول",color=Color(0xFF83E5D0)) }
+                TextButton(onClick=onWallet) { Text(if(isEnglish) "Wallet" else "کیف پول",color=SupraGlass.Ice) }
                 IconButton(onClick=onClose) { Icon(Icons.Default.Close,null,tint=Color.White) }
             }
             OutlinedTextField(
@@ -234,9 +234,9 @@ fun EmaPlusUnifiedHub(isEnglish:Boolean,onClose:()->Unit,onWallet:()->Unit,acces
                 trailingIcon={ if(query.isNotBlank()) IconButton(onClick={query=""}) { Icon(Icons.Default.Close,null) } },
                 shape=RoundedCornerShape(15.dp),
                 colors=OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor=Color(0xFF65CFC4),unfocusedBorderColor=Color(0x334E7891),
+                    focusedBorderColor=SupraGlass.Blue,unfocusedBorderColor=SupraGlass.Edge,
                     focusedTextColor=Color.White,unfocusedTextColor=Color.White,
-                    focusedPlaceholderColor=Color(0xFF8297AA),unfocusedPlaceholderColor=Color(0xFF8297AA)
+                    focusedPlaceholderColor=SupraGlass.Muted,unfocusedPlaceholderColor=SupraGlass.Muted
                 )
             )
             if(selectedDomain==null && q.isBlank()) {
@@ -293,7 +293,7 @@ fun EmaPlusUnifiedHub(isEnglish:Boolean,onClose:()->Unit,onWallet:()->Unit,acces
                                         }
                                     )
                                 },
-                            color=if(isDragging) Color(0xEE203B55) else Color(0xAA17283D),shape=RoundedCornerShape(20.dp),
+                            color=if(isDragging) SupraGlass.GlassStrong else SupraGlass.Glass,shape=RoundedCornerShape(20.dp),
                             border=androidx.compose.foundation.BorderStroke(if(isDragging) 2.dp else 1.dp,accent.copy(alpha=if(isDragging) .85f else .42f)),
                             shadowElevation=if(isDragging) 18.dp else 2.dp
                         ) {
@@ -304,7 +304,7 @@ fun EmaPlusUnifiedHub(isEnglish:Boolean,onClose:()->Unit,onWallet:()->Unit,acces
                                 }
                                 Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                                     Text(if(isEnglish) domain.en else domain.fa,color=Color.White,fontSize=14.sp,fontWeight=FontWeight.Bold)
-                                    Text(if(isEnglish) domain.hintEn else domain.hintFa,color=Color(0xFFB4C4D3),fontSize=10.sp,maxLines=2)
+                                    Text(if(isEnglish) domain.hintEn else domain.hintFa,color=SupraGlass.Ice,fontSize=10.sp,maxLines=2)
                                     Text(domain.tools.size.toString()+" "+(if(isEnglish) "tools" else "ابزار"),
                                         color=accent,fontSize=10.sp,fontWeight=FontWeight.Bold)
                                 }
@@ -319,7 +319,7 @@ fun EmaPlusUnifiedHub(isEnglish:Boolean,onClose:()->Unit,onWallet:()->Unit,acces
                     contentPadding=PaddingValues(bottom=10.dp)) {
                     if(visible.isEmpty()) {
                         item { Text(if(isEnglish) "No matching tools" else "ابزاری پیدا نشد",
-                            color=Color(0xFF9FB5C8),modifier=Modifier.padding(16.dp)) }
+                            color=SupraGlass.Muted,modifier=Modifier.padding(16.dp)) }
                     } else {
                         items(visible,key={it.second.id}) { (domain,tool) ->
                             val accent=domainColor(domain.id)
@@ -327,7 +327,7 @@ fun EmaPlusUnifiedHub(isEnglish:Boolean,onClose:()->Unit,onWallet:()->Unit,acces
                             Surface(
                                 onClick={ if(locked) onWallet() else onOpenTool(tool.id) },
                                 modifier=Modifier.fillMaxWidth(),
-                                color=Color(0xAA17283D),shape=RoundedCornerShape(15.dp),
+                                color=SupraGlass.Glass,shape=RoundedCornerShape(15.dp),
                                 border=androidx.compose.foundation.BorderStroke(1.dp,accent.copy(alpha=.24f))
                             ) {
                                 Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=11.dp),
@@ -339,7 +339,7 @@ fun EmaPlusUnifiedHub(isEnglish:Boolean,onClose:()->Unit,onWallet:()->Unit,acces
                                         Text(if(isEnglish) tool.en else tool.fa,color=Color.White,fontSize=13.sp,fontWeight=FontWeight.SemiBold)
                                         Text(
                                             if(isEnglish) tool.hintEn else (detailsFa[tool.id] ?: tool.hintFa),
-                                            color=Color(0xFF9FB5C8),fontSize=10.sp,maxLines=2
+                                            color=SupraGlass.Muted,fontSize=10.sp,maxLines=2
                                         )
                                         if(q.isNotBlank() && selectedDomain==null) {
                                             Text(if(isEnglish) domain.en else domain.fa,color=accent,fontSize=9.sp)
@@ -356,7 +356,7 @@ fun EmaPlusUnifiedHub(isEnglish:Boolean,onClose:()->Unit,onWallet:()->Unit,acces
             Text(
                 if(isEnglish) "Tap a category, then tap a tool to open it."
                 else "یک‌بار روی دسته و بعد روی ابزار بزن تا مستقیم باز شود.",
-                color=Color(0xFF7593A8),style=MaterialTheme.typography.labelSmall
+                color=SupraGlass.Muted,style=MaterialTheme.typography.labelSmall
             )
         }
     }
@@ -364,16 +364,16 @@ fun EmaPlusUnifiedHub(isEnglish:Boolean,onClose:()->Unit,onWallet:()->Unit,acces
 
 @Composable
 private fun ToolRow(tool:EmaPlusTool,isEnglish:Boolean,detail:String,locked:Boolean,accent:Color,selected:Boolean,onToggle:()->Unit,onOpen:()->Unit) {
-    Surface(onClick=onToggle,modifier=Modifier.fillMaxWidth(),color=if(selected) Color(0xDD20364A) else Color(0x99172538),shape=RoundedCornerShape(11.dp),border=androidx.compose.foundation.BorderStroke(1.dp,accent.copy(alpha=if(selected).42f else .18f))) {
+    Surface(onClick=onToggle,modifier=Modifier.fillMaxWidth(),color=if(selected) SupraGlass.GlassStrong else SupraGlass.Glass,shape=RoundedCornerShape(11.dp),border=androidx.compose.foundation.BorderStroke(1.dp,accent.copy(alpha=if(selected).42f else .18f))) {
         Column(Modifier.fillMaxWidth().padding(horizontal=9.dp,vertical=7.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                 Surface(shape=RoundedCornerShape(8.dp),color=accent.copy(alpha=.13f)) { Icon(toolIcon(tool.id),null,tint=accent,modifier=Modifier.padding(6.dp).size(17.dp)) }
                 Text(if(isEnglish) tool.en else tool.fa,color=Color.White,fontSize=12.sp,fontWeight=FontWeight.SemiBold,modifier=Modifier.weight(1f))
                 if(tool.paid) Text(if(isEnglish) "PAID" else "پولی",color=Color(0xFFFFC875),fontSize=9.sp,fontWeight=FontWeight.Bold)
-                Icon(if(selected) Icons.Default.ExpandLess else Icons.Default.ExpandMore,null,tint=Color(0xFF8DAABD),modifier=Modifier.size(19.dp))
+                Icon(if(selected) Icons.Default.ExpandLess else Icons.Default.ExpandMore,null,tint=SupraGlass.Blue,modifier=Modifier.size(19.dp))
             }
             if(selected) {
-                Text(detail,color=Color(0xFFB3C3D0),fontSize=10.sp,lineHeight=14.sp)
+                Text(detail,color=SupraGlass.Ice,fontSize=10.sp,lineHeight=14.sp)
                 if(locked) Text(if(isEnglish) "Wallet or active subscription required" else "برای استفاده، اعتبار یا اشتراک لازم است",color=Color(0xFFFFC875),fontSize=9.sp)
                 Button(onClick=onOpen,modifier=Modifier.align(Alignment.End),contentPadding=PaddingValues(horizontal=13.dp,vertical=5.dp),shape=RoundedCornerShape(9.dp),colors=ButtonDefaults.buttonColors(containerColor=accent.copy(alpha=.2f),contentColor=Color.White)) {
                     Text(if(locked) { if(isEnglish) "Open wallet" else "رفتن به کیف پول" } else { if(isEnglish) "Open tool" else "ورود به ابزار" },fontSize=10.sp)
