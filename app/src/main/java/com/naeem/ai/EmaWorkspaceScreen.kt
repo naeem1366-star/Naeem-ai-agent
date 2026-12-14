@@ -287,7 +287,7 @@ fun EmaWorkspaceScreen(
     Column(Modifier.fillMaxSize().background(WorkspaceBg).imePadding()) {
         Column(
             Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
-                .navigationBarsPadding().padding(horizontal = 14.dp, vertical = 10.dp),
+                .padding(horizontal = 14.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -339,9 +339,7 @@ fun EmaWorkspaceScreen(
         if (team.isNotEmpty()) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 WorkspaceTab("میز کار", selectedTab == "office", Modifier.weight(1f)) { selectedTab = "office" }
-                WorkspaceTab("حافظه", selectedTab == "memory", Modifier.weight(1f)) { selectedTab = "memory" }
                 WorkspaceTab("اعضا", selectedTab == "team", Modifier.weight(1f)) { selectedTab = "team" }
-                WorkspaceTab("مناظره", selectedTab == "debate", Modifier.weight(1f)) { selectedTab = "debate" }
             }
         }
 
@@ -488,9 +486,9 @@ fun EmaWorkspaceScreen(
                     WorkspaceSectionTitle("شروع مأموریت جدید", "سه مرحلهٔ کوتاه را کامل کن؛ سپس وارد دفتر زندهٔ ایجنت‌ها می‌شوی.")
                     Card(colors = CardDefaults.cardColors(containerColor = WorkspacePanelAlt), shape = RoundedCornerShape(14.dp)) {
                         Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                            Text("مرحله ${wizardStep + 1} از ۳", color = WorkspaceGold, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            Text("مرحله ${wizardStep + 1} از ۲", color = WorkspaceGold, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                             LinearProgressIndicator(
-                                progress = { (wizardStep + 1) / 3f },
+                                progress = { (wizardStep + 1) / 2f },
                                 modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(8.dp)),
                                 color = WorkspaceGold,
                                 trackColor = Color(0xFF3B414A)
@@ -523,27 +521,6 @@ fun EmaWorkspaceScreen(
                             modifier = Modifier.fillMaxWidth(), minLines = 4, maxLines = 7,
                             label = { Text("شرح کاری که باید انجام شود") }, colors = workspaceFieldColors()
                         )
-                    } else {
-                        Text("۳. موتور اجرا و نحوهٔ همکاری", color = WorkspaceGold, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                        WorkspaceEngineSettings(
-                            models = availableModels,
-                            selectedModelId = defaultAgentModelId,
-                            onModelSelected = { defaultAgentModelId = it },
-                            modelExpanded = defaultModelExpanded,
-                onModelExpanded = { defaultModelExpanded = it },
-                modelsLoading = modelsLoading,
-                modelsError = modelsError,
-                onRetryModels = { scope.launch { refreshWorkspaceModels() } }
-                        )
-                        Text("نحوهٔ تحویل و میزان اختیار", color = WorkspaceGold, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                        listOf("فایل نهایی و قابل دریافت", "فایل‌ها و گزارش کامل", "خروجی قابل ویرایش").forEach { option ->
-                            WorkspaceChoice(option, outputType == option) { outputType = option }
-                        }
-                        Spacer(Modifier.height(3.dp))
-                        Text("میزان اختیار دفتر", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
-                        listOf("خودکار؛ تأیید فقط برای انتشار و هزینه", "با تأیید من در مراحل حساس", "تأیید قبل از هر مرحله").forEach { option ->
-                            WorkspaceChoice(option, autonomy == option) { autonomy = option }
-                        }
                     }
                     if (error.isNotBlank()) Text(error, color = Color(0xFFFFA5A0), fontSize = 12.sp)
                 } else {
@@ -635,7 +612,7 @@ fun EmaWorkspaceScreen(
                                 }
                                 Button(
                                     onClick = {
-                                        if (wizardStep < 2) {
+                                        if (wizardStep < 1) {
                                             if (wizardStep == 1 && projectGoal.isBlank()) error = "شرح پروژه را وارد کن."
                                             else { error = ""; wizardStep++ }
                                         } else {
@@ -649,7 +626,7 @@ fun EmaWorkspaceScreen(
                                                     try {
                                                         val token = accessTokenProvider().ifBlank { accessToken }
                                                         val title = projectTitle.ifBlank { projectType }
-                                                        val result = client.createTask(token, title, "$projectType. $projectGoal خروجی مورد انتظار: $outputType. سطح اختیار: $autonomy.", autonomy != "خودکار؛ تأیید فقط برای انتشار و هزینه", manualAgentModels.toMap(), defaultAgentModelId, communicationMode)
+                                                        val result = client.createTask(token, title, "$projectType. $projectGoal", true, manualAgentModels.toMap(), defaultAgentModelId, "roundtable")
                                                         team = assignedTeam
                                                         activeTaskId = result.task.id
                                                         taskDetail = null
@@ -713,12 +690,14 @@ fun EmaWorkspaceScreen(
                         DropdownMenu(expanded = agentModelExpanded, onDismissRequest = { agentModelExpanded = false }) {
                             DropdownMenuItem(text = { Text("انتخاب خودکار ایما") }, onClick = {
                                 manualAgentModels.remove(agent.key)
+                                team = team.map { member -> if (member.key == agent.key) assignedTeam.firstOrNull { it.key == agent.key } ?: member else member }
                                 agentModelExpanded = false
                                 selectedAgent = null
                             })
                             availableModels.forEach { model ->
                                 DropdownMenuItem(text = { Text(model.name + " · " + model.provider, maxLines = 1) }, onClick = {
                                     manualAgentModels[agent.key] = model.id
+                                    team = team.map { member -> if (member.key == agent.key) member.copy(modelMark = (model.maker.ifBlank { model.provider }).take(12), modelLabel = model.name, modelId = model.id, provider = model.provider) else member }
                                     agentModelExpanded = false
                                     selectedAgent = null
                                 })
