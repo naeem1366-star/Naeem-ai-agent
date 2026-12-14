@@ -51,3 +51,27 @@ The room must show:
 ## Delivery rule
 
 The feature is not complete when only the room UI exists. It is complete only after the authenticated server route, persistence, real two-model exchange, transcript reload, and Android runtime tests all pass. Until then, label any UI-only portion as preview and do not claim that a real debate has run.
+
+
+## Single-screen immersive office layout (mandatory)
+
+The office, team controls, and debate experience must live on one persistent main workspace screen. Do not send the user through a sequence of pages, modal screens, or tab changes to reach the actual work.
+
+- The 3D/isometric office is the full-screen visual background and remains visible while work is happening.
+- Show animated worker/agent characters at their desks. Prefer subtle, continuous animation loops (typing, looking at monitors, gestures, idle movement) with good performance on mid-range Android devices. Provide a reduced-motion/static fallback.
+- The debate is an in-place overlay/panel within this same office scene: two selected agent desks become visually emphasized and face each other, while the rest of the office remains visible in the background.
+- Show both models' logos/provider marks, model names, role labels, live status, and the complete chronological conversation in the same screen. The conversation panel may scroll independently; the office and controls must not disappear.
+- Put the debate prompt/composer, model selectors, round limit, start/continue/pause/end actions, and moderator summary controls on the same screen. Use compact expandable sections or bottom sheets anchored inside the same workspace only when screen space requires it; never navigate away from the office.
+- The user must be able to inspect the debate while it is running. New turns should appear in place without replacing the page.
+- Animate the connection between the two desks only during actual request/response events. Use distinct but restrained motion for message direction, response completion, and errors. Never run decorative activity animation that implies a model is working when no request is active.
+- Use polished depth, lighting, shadows, desk props, monitor glow, floor reflections, and coherent EMA colors. The result should feel like a premium virtual headquarters, not a flat list of cards.
+- All primary controls and the message composer must remain visible/reachable above Android gesture/navigation areas. Respect WindowInsets, IME/keyboard resizing, and small-screen scrolling. No clipped bottom buttons.
+
+## One-screen interaction acceptance tests
+
+1. User can configure both models, write a prompt, start a debate, read both sides, continue rounds, and view the moderator synthesis without leaving the office screen.
+2. The office remains visible behind/around the debate transcript and settings.
+3. No forced navigation between separate setup, office, and debate pages.
+4. Animation remains smooth on supported mid-range devices and degrades gracefully under load or reduced-motion settings.
+5. Every animation state reflects a real runtime state; no fake typing or simulated model activity.
+6. All bottom actions remain tappable with the Android keyboard open and with both gesture and three-button navigation.
