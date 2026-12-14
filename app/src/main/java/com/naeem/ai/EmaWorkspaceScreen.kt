@@ -312,7 +312,13 @@ fun EmaWorkspaceScreen(
             WorkspaceEngineSettings(
                 models = availableModels,
                 selectedModelId = defaultAgentModelId,
-                onModelSelected = { defaultAgentModelId = it },
+                onModelSelected = { selectedId ->
+                    defaultAgentModelId = selectedId
+                    val selectedModel = availableModels.firstOrNull { it.id == selectedId }
+                    if (selectedModel != null) team = team.map { member ->
+                        if (manualAgentModels.containsKey(member.key)) member else member.copy(modelMark = (selectedModel.maker.ifBlank { selectedModel.provider }).take(12), modelLabel = selectedModel.name, modelId = selectedModel.id, provider = selectedModel.provider)
+                    }
+                },
                 modelExpanded = defaultModelExpanded,
                 onModelExpanded = { defaultModelExpanded = it },
                 modelsLoading = modelsLoading,
@@ -654,9 +660,9 @@ fun EmaWorkspaceScreen(
                                 ) {
                                     if (busy) CircularProgressIndicator(Modifier.size(17.dp), strokeWidth = 2.dp, color = Color(0xFF17191D))
                                     else {
-                                        Icon(if (wizardStep == 2) Icons.Default.Groups else Icons.Default.PlayArrow, null)
+                                        Icon(if (wizardStep == 1) Icons.Default.Groups else Icons.Default.PlayArrow, null)
                                         Spacer(Modifier.width(6.dp))
-                                        Text(if (wizardStep == 2) "ساخت تیم و ورود به دفتر" else "مرحله بعد")
+                                        Text(if (wizardStep == 1) "ساخت تیم و ورود به دفتر" else "مرحله بعد")
                                     }
                                 }
                             }
@@ -690,7 +696,8 @@ fun EmaWorkspaceScreen(
                         DropdownMenu(expanded = agentModelExpanded, onDismissRequest = { agentModelExpanded = false }) {
                             DropdownMenuItem(text = { Text("انتخاب خودکار ایما") }, onClick = {
                                 manualAgentModels.remove(agent.key)
-                                team = team.map { member -> if (member.key == agent.key) assignedTeam.firstOrNull { it.key == agent.key } ?: member else member }
+                                val fallbackModel = availableModels.firstOrNull { it.id == defaultAgentModelId } ?: availableModels.firstOrNull()
+                                team = team.map { member -> if (member.key == agent.key && fallbackModel != null) member.copy(modelMark = (fallbackModel.maker.ifBlank { fallbackModel.provider }).take(12), modelLabel = fallbackModel.name, modelId = fallbackModel.id, provider = fallbackModel.provider) else member }
                                 agentModelExpanded = false
                                 selectedAgent = null
                             })
