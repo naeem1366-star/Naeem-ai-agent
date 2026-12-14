@@ -1,5 +1,7 @@
 pluginManagement {
     repositories {
+        // Add Google's public Maven Central mirror first for reliable CI resolution of KSP.
+        maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2") }
         google()
         mavenCentral()
         gradlePluginPortal()
