@@ -211,7 +211,7 @@ fun EmaWorkspaceScreen(
             val detail = runCatching { client.loadTaskDetail(token, activeTaskId) }.getOrNull()
             if (detail != null) {
                 taskDetail = detail
-                activeAgentKey = if (detail.task.status == "running" && detail.events.lastOrNull()?.type in setOf("agent_started", "agent_handoff")) {
+                activeAgentKey = if (detail.task.status == "running" && (detail.events.lastOrNull()?.type == "agent_started" || detail.events.lastOrNull()?.type == "agent_handoff")) {
                     detail.events.lastOrNull()?.agentKey
                 } else null
                 if (detail.task.status == "completed" || detail.task.status == "failed") {
