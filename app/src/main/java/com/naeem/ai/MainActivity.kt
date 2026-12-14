@@ -3798,7 +3798,7 @@ fun NaeemApp(
                         )
                         Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                                WelcomeActionCard(Icons.Default.ChatBubbleOutline, if (isEnglish) "Let's talk" else "گپ و گفت", Modifier.weight(1f)) { prompt = "" }
+                                WelcomeActionCard(Icons.Default.ChatBubbleOutline, if (isEnglish) "Let's talk" else "گپ و گفت", Modifier.weight(1f)) { prompt = if (isEnglish) "Let's chat." else "بیا گپ بزنیم." }
                                 WelcomeActionCard(Icons.Default.Image, if (isEnglish) "Create image" else "ساخت عکس", Modifier.weight(1f)) { showImageStudio = true }
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
