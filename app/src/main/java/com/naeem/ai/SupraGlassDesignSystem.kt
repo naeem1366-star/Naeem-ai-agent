@@ -36,19 +36,19 @@ import androidx.compose.ui.res.painterResource
 
 /** Shared SUPRA visual language. Keep effects translucent and inexpensive for mid-range phones. */
 object SupraGlass {
-    // EMA website palette: deep navy + ice cyan + soft blue + violet.
-    val Night = Color(0xFF080D1B)
-    val Deep = Color(0xFF0B1021)
-    val Navy = Color(0xFF101A2D)
-    val Ice = Color(0xFF58C9A8)
-    val Blue = Color(0xFF8DAAFF)
-    val Violet = Color(0xFFB69AFF)
-    val Silver = Color(0xFFF4F7FF)
-    val Muted = Color(0xFFAAB7CF)
-    val Glass = Color(0x16101A2D)
-    val GlassStrong = Color(0x2558C9A8)
-    val Edge = Color(0x4558C9A8)
-    val Glow = Color(0x668DAAFF)
+    // EMA Obsidian palette: layered charcoal, cool blue accents, and restrained warm highlights.
+    val Night = Color(0xFF080A0D)
+    val Deep = Color(0xFF101318)
+    val Navy = Color(0xFF191E25)
+    val Ice = Color(0xFF86BDF2)
+    val Blue = Color(0xFF629FE0)
+    val Violet = Color(0xFFD59A68)
+    val Silver = Color(0xFFF1F3F5)
+    val Muted = Color(0xFFA3ABB5)
+    val Glass = Color(0xCC171C23)
+    val GlassStrong = Color(0xB82A3440)
+    val Edge = Color(0x667B91A8)
+    val Glow = Color(0x555F9FE6)
 }
 
 @Composable
@@ -65,14 +65,14 @@ fun SupraGlassBackdrop(content: @Composable BoxScope.() -> Unit) {
             painter = painterResource(R.drawable.bg_mountain),
             contentDescription = null,
             contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize().blur(22.dp).graphicsLayer { alpha = 0.22f }
+            modifier = Modifier.fillMaxSize().blur(22.dp).graphicsLayer { alpha = 0.12f }
         )
         Canvas(Modifier.fillMaxSize()) {
             val radius = size.maxDimension * 0.82f
             val cyanCenter = Offset(size.width * drift, size.height * 0.18f)
             drawCircle(
                 Brush.radialGradient(
-                    listOf(SupraGlass.Ice.copy(alpha = 0.18f), SupraGlass.Blue.copy(alpha = 0.08f), Color.Transparent),
+                    listOf(SupraGlass.Blue.copy(alpha = 0.14f), SupraGlass.Ice.copy(alpha = 0.06f), Color.Transparent),
                     center = cyanCenter,
                     radius = radius
                 ),
@@ -82,7 +82,7 @@ fun SupraGlassBackdrop(content: @Composable BoxScope.() -> Unit) {
             val violetCenter = Offset(size.width * 0.12f, size.height * 0.82f)
             drawCircle(
                 Brush.radialGradient(
-                    listOf(SupraGlass.Violet.copy(alpha = 0.14f), SupraGlass.Blue.copy(alpha = 0.06f), Color.Transparent),
+                    listOf(SupraGlass.Violet.copy(alpha = 0.07f), SupraGlass.Blue.copy(alpha = 0.045f), Color.Transparent),
                     center = violetCenter,
                     radius = size.maxDimension * 0.58f
                 ),
@@ -103,7 +103,7 @@ fun SupraGlassPanel(
     val shape = RoundedCornerShape(radius)
     Surface(
         modifier = modifier
-            .shadow(14.dp, shape, ambientColor = SupraGlass.Blue.copy(alpha = 0.30f), spotColor = SupraGlass.Violet.copy(alpha = 0.24f))
+            .shadow(14.dp, shape, ambientColor = SupraGlass.Blue.copy(alpha = 0.16f), spotColor = SupraGlass.Violet.copy(alpha = 0.10f))
             .border(1.dp, Brush.linearGradient(listOf(Color(0x70FFFFFF), SupraGlass.Edge, Color(0x18FFFFFF))), shape),
         shape = shape,
         color = SupraGlass.Glass,
