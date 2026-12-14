@@ -160,6 +160,9 @@ fun EmaWorkspaceScreen(
     val manualAgentModels = remember { mutableStateMapOf<String, String>() }
     var agentModelExpanded by remember { mutableStateOf(false) }
     var selectedTab by remember { mutableStateOf("setup") }
+    var defaultAgentModelId by remember { mutableStateOf("") }
+    var defaultModelExpanded by remember { mutableStateOf(false) }
+    var communicationMode by remember { mutableStateOf("roundtable") }
     var memoryItems by remember { mutableStateOf(memoryStore.read()) }
     var memoryDraft by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
@@ -199,7 +202,9 @@ fun EmaWorkspaceScreen(
                 "editor", "quality" -> 2
                 else -> index % smartModels.size
             }
-            val model = availableModels.firstOrNull { it.id == manualAgentModels[agent.key] } ?: smartModels[preferredIndex.coerceAtMost(smartModels.lastIndex)]
+            val model = availableModels.firstOrNull { it.id == manualAgentModels[agent.key] }
+                ?: availableModels.firstOrNull { it.id == defaultAgentModelId }
+                ?: smartModels[preferredIndex.coerceAtMost(smartModels.lastIndex)]
             agent.copy(
                 modelMark = (model.maker.ifBlank { model.provider }).take(12),
                 modelLabel = model.name,
@@ -220,6 +225,14 @@ fun EmaWorkspaceScreen(
                 merged.forEach { item -> if (item !in memoryStore.read()) memoryStore.add(item) }
                 memorySyncMessage = "حافظهٔ حساب با این دستگاه همگام شد."
             }.onFailure { memorySyncMessage = "حافظهٔ محلی فعال است؛ همگام‌سازی ابری در دسترس نیست." }
+        }
+    }
+
+    LaunchedEffect(availableModels) {
+        if (defaultAgentModelId.isBlank() && availableModels.isNotEmpty()) {
+            defaultAgentModelId = availableModels.firstOrNull { it.modelId.contains("luna", true) || it.modelId.contains("gpt-6", true) }?.id
+                ?: availableModels.firstOrNull { it.modelId.contains("deepseek", true) }?.id
+                ?: availableModels.first().id
         }
     }
 
@@ -283,6 +296,15 @@ fun EmaWorkspaceScreen(
 
         if (selectedTab == "office") {
             WorkspaceSectionTitle("دفتر زنده EMA", "نمای سه‌بعدی دفتر؛ برای دیدن جزئیات هر میز، روی آن بزن.")
+            WorkspaceEngineSettings(
+                models = availableModels,
+                selectedModelId = defaultAgentModelId,
+                onModelSelected = { defaultAgentModelId = it },
+                modelExpanded = defaultModelExpanded,
+                onModelExpanded = { defaultModelExpanded = it },
+                communicationMode = communicationMode,
+                onCommunicationModeChanged = { communicationMode = it }
+            )
             OfficeFloor(
             team = team.ifEmpty { assignedTeam },
             onAgentClick = { selectedAgent = it },
@@ -488,7 +510,17 @@ fun EmaWorkspaceScreen(
                             label = { Text("شرح کاری که باید انجام شود") }, colors = workspaceFieldColors()
                         )
                     } else {
-                        Text("۳. نحوهٔ تحویل و میزان اختیار", color = WorkspaceGold, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Text("۳. موتور اجرا و نحوهٔ همکاری", color = WorkspaceGold, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        WorkspaceEngineSettings(
+                            models = availableModels,
+                            selectedModelId = defaultAgentModelId,
+                            onModelSelected = { defaultAgentModelId = it },
+                            modelExpanded = defaultModelExpanded,
+                            onModelExpanded = { defaultModelExpanded = it },
+                            communicationMode = communicationMode,
+                            onCommunicationModeChanged = { communicationMode = it }
+                        )
+                        Text("نحوهٔ تحویل و میزان اختیار", color = WorkspaceGold, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         listOf("فایل نهایی و قابل دریافت", "فایل‌ها و گزارش کامل", "خروجی قابل ویرایش").forEach { option ->
                             WorkspaceChoice(option, outputType == option) { outputType = option }
                         }
@@ -602,7 +634,7 @@ fun EmaWorkspaceScreen(
                                                     try {
                                                         val token = accessTokenProvider().ifBlank { accessToken }
                                                         val title = projectTitle.ifBlank { projectType }
-                                                        val result = client.createTask(token, title, "$projectType. $projectGoal خروجی مورد انتظار: $outputType. سطح اختیار: $autonomy.", autonomy != "خودکار؛ تأیید فقط برای انتشار و هزینه", manualAgentModels.toMap())
+                                                        val result = client.createTask(token, title, "$projectType. $projectGoal خروجی مورد انتظار: $outputType. سطح اختیار: $autonomy.", autonomy != "خودکار؛ تأیید فقط برای انتشار و هزینه", manualAgentModels.toMap(), defaultAgentModelId, communicationMode)
                                                         team = assignedTeam
                                                         activeTaskId = result.task.id
                                                         taskDetail = null
@@ -680,6 +712,49 @@ fun EmaWorkspaceScreen(
             },
             confirmButton = { TextButton(onClick = { selectedAgent = null }) { Text("بستن", color = WorkspaceGold) } }
         )
+    }
+}
+
+
+@Composable
+private fun WorkspaceEngineSettings(
+    models: List<EmaAgentModel>,
+    selectedModelId: String,
+    onModelSelected: (String) -> Unit,
+    modelExpanded: Boolean,
+    onModelExpanded: (Boolean) -> Unit,
+    communicationMode: String,
+    onCommunicationModeChanged: (String) -> Unit
+) {
+    Card(colors = CardDefaults.cardColors(containerColor = WorkspacePanel), shape = RoundedCornerShape(14.dp)) {
+        Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("مدل پایهٔ تیم", color = WorkspaceGold, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+            Box {
+                OutlinedButton(onClick = { onModelExpanded(true) }, modifier = Modifier.fillMaxWidth(), enabled = models.isNotEmpty()) {
+                    Text(models.firstOrNull { it.id == selectedModelId }?.let { it.name + " · " + it.provider } ?: "بارگذاری فهرست مدل‌ها…", maxLines = 1)
+                    Spacer(Modifier.weight(1f))
+                    Icon(Icons.Default.ExpandMore, null)
+                }
+                DropdownMenu(expanded = modelExpanded, onDismissRequest = { onModelExpanded(false) }) {
+                    models.forEach { model ->
+                        DropdownMenuItem(
+                            text = { Text(model.name + " · " + model.provider, maxLines = 1) },
+                            onClick = { onModelSelected(model.id); onModelExpanded(false) }
+                        )
+                    }
+                }
+            }
+            Text("شیوهٔ ارتباط ایجنت‌ها", color = WorkspaceGold, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                WorkspaceTab("تحویل مرحله‌ای", communicationMode == "sequential", Modifier.weight(1f)) { onCommunicationModeChanged("sequential") }
+                WorkspaceTab("میزگرد و نقد متقابل", communicationMode == "roundtable", Modifier.weight(1f)) { onCommunicationModeChanged("roundtable") }
+            }
+            Text(
+                if (communicationMode == "roundtable") "هر متخصص خروجی همکاران قبلی را می‌بیند و در مرحلهٔ نقد و اصلاح به آن پاسخ می‌دهد."
+                else "هر متخصص پس از دریافت خروجی مرحلهٔ قبل، وظیفهٔ خودش را انجام می‌دهد.",
+                color = WorkspaceMuted, fontSize = 9.sp
+            )
+        }
     }
 }
 
