@@ -285,7 +285,6 @@ class MainActivity : FragmentActivity() {
         val profileCompleted = mutableStateOf(profilePrefs.getBoolean("profile_completed", false) && savedProfileName.isNotBlank())
         val languageChosen = mutableStateOf(appPrefs.getBoolean("language_selected", false))
         val appLanguage = mutableStateOf(appPrefs.getString("app_language", "en") ?: "en")
-        val introCompleted = mutableStateOf(false)
 
         setContent {
             val authScope = rememberCoroutineScope()
@@ -339,17 +338,13 @@ class MainActivity : FragmentActivity() {
                             appPrefs.edit().putString("app_language", language).putBoolean("language_selected", true).apply()
                             languageChosen.value = true
                         }
-                    } else if (!introCompleted.value) {
-                        AppIntegrationIntro(
-                            isEnglish = appLanguage.value == "en",
-                            onEnter = { introCompleted.value = true }
-                        )
                     } else if (introVideoPending.value) {
+                        // Play the branded intro video on every app launch; never replay the multi-page tutorial.
                         PostLoginOrbWelcome {
                             introVideoPending.value = false
                             appPrefs.edit()
                                 .putBoolean("ema_intro_video_completed_v2", true)
-                                .putBoolean("top_toolbar_tutorial_v5_done", false)
+                                .putBoolean("top_toolbar_tutorial_v5_done", true)
                                 .apply()
                         }
                     } else if (!authReady.value) {
@@ -1012,9 +1007,7 @@ fun NaeemApp(
     var showEmaSocial by remember { mutableStateOf(false) }
     var showLiveConversation by remember { mutableStateOf(false) }
     var showGisooStudio by remember { mutableStateOf(false) }
-    var showToolbarTutorial by remember {
-        mutableStateOf(!toolbarTutorialPrefs.getBoolean("top_toolbar_tutorial_v5_done", false))
-    }
+    var showToolbarTutorial by remember { mutableStateOf(false) }
     var showGiftDialog by remember { mutableStateOf(false) }
     var toolbarTutorialStep by remember { mutableIntStateOf(0) }
     var toolbarModelBounds by remember { mutableStateOf<Rect?>(null) }
@@ -1028,13 +1021,10 @@ fun NaeemApp(
     var toolbarInputBounds by remember { mutableStateOf<Rect?>(null) }
     var toolbarSendBounds by remember { mutableStateOf<Rect?>(null) }
     LaunchedEffect(Unit) {
-        // Keep the first-run tour still and complete it before starting the orb welcome.
-        if (toolbarTutorialPrefs.getBoolean("top_toolbar_tutorial_v5_done", false)) {
-            showToolbarTutorial = false
-            onTutorialCompleted()
-        } else {
-            showToolbarTutorial = true
-        }
+        // The toolbar tutorial is intentionally disabled; the intro video is the only launch presentation.
+        showToolbarTutorial = false
+        toolbarTutorialPrefs.edit().putBoolean("top_toolbar_tutorial_v5_done", true).apply()
+        onTutorialCompleted()
     }
     LaunchedEffect(loginGiftCredits) {
         if (loginGiftCredits > 0) {
@@ -3776,10 +3766,9 @@ fun NaeemApp(
                     .padding(horizontal = 8.dp)
             ) {
                 if (messages.isEmpty()) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 14.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    Box(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 24.dp),
+                        contentAlignment = Alignment.Center
                     ) {
                         Text(
                             if (isEnglish) "Hi $firstName, how are you?"
@@ -3789,27 +3778,6 @@ fun NaeemApp(
                             fontWeight = FontWeight.Bold,
                             textAlign = TextAlign.Center
                         )
-                        Text(
-                            if (isEnglish) "What would you like to do? Talk, create an image or video, explore health and fitness, or plan your work?"
-                            else "دوست داری چیکار کنیم؟ حرف بزنیم، عکس یا ویدیو بسازی، بریم بخش سلامت و رژیم و باشگاه، یا برنامه‌ریزی پلن‌های کاریتو کنیم؟",
-                            color = SupraGlass.Silver.copy(alpha = 0.82f),
-                            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp, lineHeight = 18.sp),
-                            fontWeight = FontWeight.Normal,
-                            textAlign = TextAlign.Center
-                        )
-                        Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                                WelcomeActionCard(Icons.Default.ChatBubbleOutline, if (isEnglish) "Let's talk" else "گپ و گفت", Modifier.weight(1f)) { prompt = if (isEnglish) "Let's chat." else "بیا گپ بزنیم." }
-                                WelcomeActionCard(Icons.Default.Image, if (isEnglish) "Create image" else "ساخت عکس", Modifier.weight(1f)) { showImageStudio = true }
-                            }
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                                WelcomeActionCard(Icons.Default.Movie, if (isEnglish) "Create video" else "ساخت ویدیو", Modifier.weight(1f)) { selectedProfessionalVideoModel = ""; showProfessionalVideo = true }
-                                WelcomeActionCard(Icons.Default.Favorite, if (isEnglish) "Health & fitness" else "سلامت و باشگاه", Modifier.weight(1f)) { showHealth = true }
-                            }
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                                WelcomeActionCard(Icons.Default.WorkOutline, if (isEnglish) "Work planning" else "برنامه‌ریزی کاری", Modifier.fillMaxWidth(0.5f)) { showHub = true }
-                            }
-                        }
                     }
                 }
                 if (error.isNotBlank()) {
