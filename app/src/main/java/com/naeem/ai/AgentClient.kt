@@ -60,7 +60,7 @@ class AgentClient {
         return EmaAgentSubmitResult(parseTask(task),r.optJSONObject("engine")?.optString("stage").orEmpty())
     }
     suspend fun startDebate(token:String,prompt:String,modelA:String,modelB:String,rounds:Int):EmaDebateSession{
-        val r=call(token,"/debates","POST",JSONObject().put("prompt",prompt.trim()).put("model_a",modelA).put("model_b",modelB).put("rounds",rounds.coerceIn(1,4)))
+        val r=call(token,"/debates","POST",JSONObject().put("prompt",prompt.trim()).put("model_a",modelA).put("model_b",modelB).put("rounds",rounds.coerceIn(1,2)))
         return parseDebateSession(r.optJSONObject("session")?:throw IllegalStateException("جلسه مناظره در پاسخ سرور وجود ندارد."))
     }
     suspend fun loadDebate(token:String,sessionId:String):EmaDebateDetail{
