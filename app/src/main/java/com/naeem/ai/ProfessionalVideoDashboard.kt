@@ -303,7 +303,7 @@ fun ProfessionalVideoDashboard(
                             DropdownMenuItem(
                                 text = {
                                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        Text(item.name, color = Color.White, fontWeight = FontWeight.SemiBold)
+                                        Text(cleanEmaModelName(item.name), color = Color.White, fontWeight = FontWeight.SemiBold)
                                         if (item.description.isNotBlank()) Text(item.description, color = muted, style = MaterialTheme.typography.labelSmall, maxLines = 2)
                                         Text(
                                             buildList {
@@ -343,7 +343,7 @@ fun ProfessionalVideoDashboard(
             }
             Column(Modifier.weight(1f)) {
                 Text("ویدیوساز هوشیار", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-                Text(selected?.name ?: "انتخاب مدل ساخت ویدیو", color = muted, style = MaterialTheme.typography.bodySmall)
+                Text(selected?.name?.let(::cleanEmaModelName) ?: "انتخاب مدل ساخت ویدیو", color = muted, style = MaterialTheme.typography.bodySmall)
             }
             Icon(Icons.Default.AutoAwesome, null, tint = SupraGlass.Ice)
         }
