@@ -577,7 +577,11 @@ fun EmaWorkspaceScreen(
             }
         }
         if (team.isEmpty() && selectedTab == "setup") {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(
+                                Modifier.fillMaxWidth().background(WorkspaceBg).navigationBarsPadding()
+                                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
                                 if (wizardStep > 0) {
                                     OutlinedButton(onClick = { wizardStep-- }, modifier = Modifier.weight(1f)) { Text("قبلی") }
                                 }
