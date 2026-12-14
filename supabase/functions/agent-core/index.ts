@@ -212,12 +212,12 @@ Deno.serve(async (request: Request) => {
             const snippet = cleanText(item?.snippet, 2200);
             if (!url || !titleText || !snippet) continue;
             if (researchSources.some((source) => source.url === url)) continue;
-            researchSources.push({ title: titleText, url, snippet, query: run.value.query });
+            researchSources.push({ title: titleText, url, snippet, published: cleanText(item?.published, 80), query: run.value.query });
           }
         }
         researchSources = researchSources.slice(0, 10).map((source, index) => ({ ...source, citation: "[" + (index + 1) + "]" }));
         researchContext = researchSources.map((source) =>
-          source.citation + " " + source.title + "\nURL: " + source.url + "\nخلاصه موتور جست‌وجو: " + source.snippet
+          source.citation + " " + source.title + "\nURL: " + source.url + (source.published ? "\nتاریخ انتشار: " + source.published : "") + "\nخلاصه موتور جست‌وجو: " + source.snippet
         ).join("\n\n");
         await event(taskId, "tool_result", researchSources.length
           ? "جست‌وجوی چندعبارتی انجام شد؛ منابع تکراری و نشانی‌های نامعتبر حذف شدند."
@@ -275,7 +275,8 @@ Deno.serve(async (request: Request) => {
             "عنوان پروژه: " + title + "\nهدف اصلی: " + goal + "\nنقش تو: " + step.title +
             "\nوظیفه تخصصی: " + step.instruction +
             (researchContext ? "\nمنابع وب گردآوری‌شده (فقط از این منابع به‌عنوان منبع بررسی‌شده یاد کن؛ ارجاع [n] را حفظ کن و URL دقیق را کنار ادعا بیاور):\n" + researchContext.slice(0, 10000) : "\nمنبع وب گردآوری نشده؛ ادعای جست‌وجو یا استناد نکن.") +
-            (previous ? "\nخروجی مرحله قبل برای ادامه کار:\n" + previous.slice(0, 9000) : "") +
+            (completed.length ? "\nگزارش خروجی متخصصان قبلی (برای نقد، اصلاح و جمع‌بندی به همه مراحل رجوع کن):\n" +
+              completed.map((item, itemIndex) => (itemIndex + 1) + ". " + item.agent_title + "\\n" + item.content).join("\\n\\n").slice(0, 14000) : "") +
             "\nخروجی را فارسی، ساختارمند و قابل تحویل بنویس."
           },
         ], index === 2 ? 2600 : 1800, preferred);
@@ -309,7 +310,7 @@ Deno.serve(async (request: Request) => {
       }
       const result = {
         summary: previous, steps: completed,
-        sources: researchSources.map((source) => ({ citation: source.citation, title: source.title, url: source.url, snippet: source.snippet })),
+        sources: researchSources.map((source) => ({ citation: source.citation, title: source.title, url: source.url, snippet: source.snippet, published: source.published })),
         research_performed: researchIntent,
         models_used: completed.map((item) => ({ agent: item.agent_title, provider: item.provider, model: item.model })),
         completed_at: new Date().toISOString(),
