@@ -36,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -147,29 +148,9 @@ fun EmaWorkspaceScreen(
     var memoryItems by remember { mutableStateOf(memoryStore.read()) }
     var memoryDraft by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
-    var planning by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     var notice by remember { mutableStateOf("") }
     var taskSaved by remember { mutableStateOf(false) }
-    var statusIndex by remember { mutableIntStateOf(0) }
-
-    val statusMessages = listOf(
-        "در حال تحلیل هدف و نیازهای پروژه…",
-        "در حال تطبیق تخصص‌ها با وظایف موردنیاز…",
-        "در حال انتخاب اعضای مناسب تیم…",
-        "در حال آماده‌سازی نقشه همکاری متخصصان…"
-    )
-
-    LaunchedEffect(planning) {
-        if (planning) {
-            statusIndex = 0
-            repeat(8) {
-                delay(650)
-                statusIndex = (statusIndex + 1) % statusMessages.size
-            }
-            planning = false
-        }
-    }
 
     val suggestedTeam = remember(projectGoal, projectType) { buildWorkspaceTeam("$projectType $projectGoal") }
 
@@ -194,6 +175,14 @@ fun EmaWorkspaceScreen(
                 }
             }
         }
+
+        WorkspaceSectionTitle("دفتر زنده EMA", "فضای کار همیشه جلوی چشم می‌ماند؛ پنل‌های حافظه و اعضا در همین صفحه باز می‌شوند.")
+        OfficeFloor(
+            team = team.ifEmpty { suggestedTeam },
+            onAgentClick = { selectedAgent = it },
+            communicationActive = busy,
+            workingAgentKey = if (busy) "manager" else null
+        )
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             WorkspaceTab("میز کار", selectedTab == "office", Modifier.weight(1f)) { selectedTab = "office" }
@@ -254,10 +243,6 @@ fun EmaWorkspaceScreen(
             }
             else -> {
                 if (team.isEmpty()) {
-                    if (busy) {
-                        WorkspaceSectionTitle("دفتر در حال آماده‌سازی است", "نور مانیتور فقط هنگام درخواست واقعی روشن می‌شود.")
-                        OfficeFloor(team = suggestedTeam, onAgentClick = { selectedAgent = it }, communicationActive = false, workingAgentKey = "manager")
-                    }
                     WorkspaceSectionTitle("چه کاری می‌خواهی انجام بدهیم؟", "هدف را بگو؛ EMA تیم مناسب را برایت می‌چیند.")
                     if (wizardStep == 0) {
                         Text("۱. نوع پروژه را انتخاب کن", color = WorkspaceGold, fontWeight = FontWeight.Bold, fontSize = 13.sp)
@@ -312,7 +297,6 @@ fun EmaWorkspaceScreen(
                                     } else {
                                         scope.launch {
                                             busy = true
-                                            planning = true
                                             error = ""
                                             notice = ""
                                             try {
@@ -325,7 +309,6 @@ fun EmaWorkspaceScreen(
                                                 memoryItems = memoryStore.add("پروژه: $title — هدف: $projectGoal")
                                                 selectedTab = "office"
                                             } catch (failure: Exception) {
-                                                planning = false
                                                 error = failure.message ?: "ثبت پروژه ناموفق بود."
                                             } finally {
                                                 busy = false
@@ -351,7 +334,6 @@ fun EmaWorkspaceScreen(
                     if (notice.isNotBlank()) {
                         Text(notice, color = WorkspaceGreen, fontSize = 11.sp)
                     }
-                    OfficeFloor(team = team, onAgentClick = { selectedAgent = it }, communicationActive = false)
                     Card(colors = CardDefaults.cardColors(containerColor = WorkspacePanelAlt), shape = RoundedCornerShape(16.dp)) {
                         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -361,11 +343,16 @@ fun EmaWorkspaceScreen(
                                 Spacer(Modifier.weight(1f))
                                 Text(if (taskSaved) "ثبت‌شده" else "در حال آماده‌سازی", color = if (taskSaved) WorkspaceGreen else WorkspaceGold, fontSize = 10.sp)
                             }
-                            AnimatedContent(targetState = if (planning) statusMessages[statusIndex] else if (taskSaved) "مأموریت ثبت شده؛ اجرای خودکار چندایجنتی هنوز به موتور اجرایی متصل نشده است." else "در انتظار تعریف پروژه…", label = "workspace-status") { message ->
-                                Text(message, color = WorkspaceMuted, fontSize = 12.sp)
-                            }
+                            Text(
+                                when {
+                                    busy -> "در حال ثبت مأموریت در سرور؛ نمایشگر مدیر پروژه روشن است."
+                                    taskSaved -> "مأموریت ثبت شده است؛ موتور اجرای چندایجنتی هنوز فعال نشده."
+                                    else -> "در انتظار تعریف پروژه…"
+                                },
+                                color = WorkspaceMuted, fontSize = 12.sp
+                            )
                             if (taskSaved) {
-                                Text("این نسخه تیم و فضای بصری را آماده می‌کند؛ اجرای واقعی تبادل پیام بین ایجنت‌ها در مرحلهٔ بعد به موتور سرور متصل می‌شود.", color = WorkspaceMuted, fontSize = 10.sp)
+                                Text("ثبت مأموریت با اجرای واقعی وظایف متفاوت است؛ تا زمان اتصال موتور اجرایی، هیچ فعالیت ساختگی نمایش داده نمی‌شود.", color = WorkspaceMuted, fontSize = 10.sp)
                             }
                         }
                     }
@@ -481,10 +468,16 @@ private fun OfficeFloor(team: List<WorkspaceAgent>, onAgentClick: (WorkspaceAgen
     val rows = (team.size + 1) / 2
     val officeHeight = (rows * 126).dp
     Card(
+        modifier = Modifier.fillMaxWidth().border(1.dp, WorkspacePurple.copy(alpha = 0.30f), RoundedCornerShape(20.dp)),
         colors = CardDefaults.cardColors(containerColor = Color(0xFF151B22)),
         shape = RoundedCornerShape(20.dp)
     ) {
-        Column(Modifier.fillMaxWidth().padding(9.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        Column(
+            Modifier.fillMaxWidth()
+                .background(Brush.linearGradient(listOf(Color(0xFF202B38), Color(0xFF111820), Color(0xFF252036))), RoundedCornerShape(20.dp))
+                .padding(9.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("دفتر مجازی EMA", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
@@ -496,6 +489,23 @@ private fun OfficeFloor(team: List<WorkspaceAgent>, onAgentClick: (WorkspaceAgen
             }
             Box(Modifier.fillMaxWidth().height(officeHeight)) {
                 Canvas(Modifier.fillMaxSize()) {
+                    val floorGlow = Brush.radialGradient(
+                        colors = listOf(WorkspacePurple.copy(alpha = 0.17f), Color.Transparent),
+                        center = androidx.compose.ui.geometry.Offset(size.width * 0.5f, size.height * 0.48f),
+                        radius = size.width * 0.75f
+                    )
+                    drawRect(floorGlow)
+                    val gridStep = 28.dp.toPx()
+                    var gx = -size.height
+                    while (gx < size.width + size.height) {
+                        drawLine(Color(0x224F5B70), androidx.compose.ui.geometry.Offset(gx, 0f), androidx.compose.ui.geometry.Offset(gx + size.height * 0.55f, size.height), 1.dp.toPx())
+                        gx += gridStep
+                    }
+                    var gy = 0f
+                    while (gy < size.height) {
+                        drawLine(Color(0x1C8790A8), androidx.compose.ui.geometry.Offset(0f, gy), androidx.compose.ui.geometry.Offset(size.width, gy), 1.dp.toPx())
+                        gy += gridStep
+                    }
                     val cellW = size.width / 2f
                     val rowH = size.height / rows.coerceAtLeast(1)
                     val edges = listOf(0 to 1, 0 to 2, 1 to 3, 2 to 3, 3 to 4, 4 to 5).filter { it.first < team.size && it.second < team.size }
@@ -555,9 +565,21 @@ private fun AgentDeskCard(agent: WorkspaceAgent, modifier: Modifier = Modifier, 
             }
             Box(contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Box(Modifier.width(48.dp).height(25.dp).clip(RoundedCornerShape(5.dp)).background(Color(0xFF090E16)).border(1.dp, if (isWorking) WorkspacePurple.copy(alpha = 0.9f) else Color(0x665D6673), RoundedCornerShape(5.dp)), contentAlignment = Alignment.Center) {
-                        Box(Modifier.fillMaxSize().padding(3.dp).clip(RoundedCornerShape(3.dp)).background(WorkspacePurple.copy(alpha = 0.10f + 0.70f * glow)))
-                        if (isWorking) Text("●  ●  ●", color = Color.White.copy(alpha = 0.85f), fontSize = 6.sp)
+                    Box(
+                        Modifier.width(48.dp).height(25.dp).clip(RoundedCornerShape(5.dp))
+                            .background(Color(0xFF090E16))
+                            .border(1.dp, if (isWorking) WorkspacePurple.copy(alpha = 0.9f) else Color(0x665D6673), RoundedCornerShape(5.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(
+                            Modifier.fillMaxSize().padding(3.dp).clip(RoundedCornerShape(3.dp))
+                                .background(Brush.radialGradient(listOf(
+                                    WorkspacePurple.copy(alpha = 0.16f + 0.72f * glow),
+                                    Color(0xFF17223A),
+                                    Color(0xFF0C111A)
+                                )))
+                        )
+                        if (isWorking) Text("●  ●  ●", color = Color.White.copy(alpha = 0.95f), fontSize = 6.sp)
                     }
                     Box(Modifier.width(9.dp).height(4.dp).background(Color(0xFF69717D)))
                 }
