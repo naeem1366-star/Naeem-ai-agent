@@ -193,7 +193,7 @@ async function generateMusic(){
   }
   const d=await emaRequest("/v1/media/music",{method:"POST",body:JSON.stringify(body)});
   showMediaAudio(d,"ساخت موسیقی");
-  await add("musiccreation",{title:"ساخت موسیقی",detail:prompt.slice(0,240),model,provider:d.ema_provider?.name||"NetArz"});
+  await addQuietRecord("musiccreation",{title:"ساخت موسیقی",detail:prompt.slice(0,240),model,provider:d.ema_provider?.name||"NetArz"});
  }catch(e){box.textContent="ساخت موسیقی انجام نشد: "+e.message}
 }
 function clearToolError(box){
@@ -253,7 +253,7 @@ async function generateVideo(){
   const video=document.createElement("video");video.controls=true;video.playsInline=true;video.src=url;video.style.width="100%";video.style.borderRadius="14px";
   const link=document.createElement("a");link.className="btn";link.href=url;link.download="EMA-video.mp4";link.textContent="دریافت ویدئوی ساخته‌شده";
   box.append(video,link);
-  await add(active,{title:"ویدئوی ساخته‌شده",detail:prompt.slice(0,240),jobId:id,provider:job.provider||"Media provider"});
+  await addQuietRecord(active,{title:"ویدئوی ساخته‌شده",detail:prompt.slice(0,240),jobId:id,provider:job.provider||"Media provider"});
  }catch(e){showToolError(box,"تولید ویدئو انجام نشد: "+(e?.message||"خطای نامشخص"))}
 }
 async function changeVoice(){
@@ -270,7 +270,7 @@ async function changeVoice(){
   const blob=await response.blob(),url=URL.createObjectURL(blob);box.innerHTML="";
   const audio=document.createElement("audio");audio.controls=true;audio.src=url;audio.style.width="100%";
   const link=document.createElement("a");link.className="btn";link.href=url;link.download="EMA-voice.mp3";link.textContent="دریافت صدای پردازش‌شده";box.append(audio,link);
-  await add("voicechanger",{title:"تغییر صدا",detail:file.name,model});
+  await addQuietRecord("voicechanger",{title:"تغییر صدا",detail:file.name,model});
  }catch(e){box.textContent="تغییر صدا انجام نشد: "+e.message}
 }
 
@@ -407,7 +407,7 @@ if(id==="tts"){const t=v("emaInput");if(!t)return toast("متن را وارد ک
 if(id==="productlens"){
 const f=$("emaProductImage")?.files?.[0];if(!f)return toast("تصویر محصول را انتخاب کن.");if(f.size>4*1024*1024)return toast("حجم تصویر بیش از ۴ مگابایت است.");
 $("emaToolResult").textContent="در حال شناسایی تصویر از درگاه امن…";
-try{const image=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(f)});const d=await emaRequest("/v1/vision/product",{method:"POST",body:JSON.stringify({image})});let obj={};try{obj=JSON.parse(d.identification||"{}")}catch{obj={visual_description:d.identification||""}}productInfo=obj;const query=obj.search_query||[obj.brand,obj.product_name,obj.model].filter(Boolean).join(" ")||obj.visual_description||f.name;productResults.iran=[];productResults.global=[];$("emaToolResult").textContent="محصول شناسایی شد؛ در حال جست‌وجوی قیمت بازار ایران و جهان…";await compareProductMarkets(query);await add(id,{title:obj.product_name||"شناسایی محصول",detail:query,output:JSON.stringify(obj)})}catch(e){$("emaToolResult").textContent="شناسایی ناموفق: "+e.message}return;
+try{const image=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(f)});const d=await emaRequest("/v1/vision/product",{method:"POST",body:JSON.stringify({image})});let obj={};try{obj=JSON.parse(d.identification||"{}")}catch{obj={visual_description:d.identification||""}}productInfo=obj;const query=obj.search_query||[obj.brand,obj.product_name,obj.model].filter(Boolean).join(" ")||obj.visual_description||f.name;productResults.iran=[];productResults.global=[];$("emaToolResult").textContent="محصول شناسایی شد؛ در حال جست‌وجوی قیمت بازار ایران و جهان…";await compareProductMarkets(query);await addQuietRecord(id,{title:obj.product_name||"شناسایی محصول",detail:query,output:JSON.stringify(obj)})}catch(e){$("emaToolResult").textContent="شناسایی ناموفق: "+e.message}return;
 }
 if(id==="podcast"){const title=v("emaTitle"),url=v("emaRss");if(url){if(!title)return toast("نام پادکست را وارد کن.");if(!/^https?:\/\//i.test(url))return toast("نشانی RSS باید با http یا https شروع شود.");await add(id,{title,detail:url,url});$("emaToolResult").textContent="فید پادکست ذخیره شد؛ برای دریافت قسمت‌ها از دکمه جست‌وجو استفاده کن.";return}if(!title)return toast("نام یا موضوع پادکست را وارد کن.");await searchPodcast(title);return}
 if(["planner","medication","sport","travel","trail","journal","dna","emasocial","pccontrol"].includes(id)){const o=collect(id);if(!o)return toast("فیلدهای ضروری را کامل کن.");if(id==="journal"&&journalEditingId){data.journal=records("journal").map(x=>x.id===journalEditingId?{...x,...o}:x);journalEditingId=null;await sync();render()}else await add(id,o);if((id==="planner"||id==="medication")&&"Notification"in window&&Notification.permission==="default")o.notificationPermission=await Notification.requestPermission();if(id==="planner")schedulePlanner(o);if(id==="medication")scheduleMedication(o);$("emaToolResult").textContent=id==="journal"?"رویداد روزنگار ذخیره شد.":"اطلاعات ثبت شد.";return}
@@ -418,7 +418,7 @@ const p=buildPrompt(id);if(!p)return toast("ورودی لازم را کامل ک
 if(ai.has(id)){return runAI(prompts[id]+"\n\nورودی کاربر:\n"+p)}
 $("emaToolResult").textContent="این عملیات هنوز به سرویس وب متصل نشده است.";
 }
-async function runAI(p){$("emaToolResult").textContent="در حال پردازش توسط هسته امن EMA…";try{const answer=await ask(p);await result(answer);await add(active,{title:defs[active]?.[0]||active,detail:p.slice(0,220),output:answer})}catch(e){$("emaToolResult").textContent="خطا: "+e.message}}
+async function runAI(p){$("emaToolResult").textContent="در حال پردازش توسط هسته امن EMA…";try{const answer=await ask(p);await result(answer);await addQuietRecord(active,{title:defs[active]?.[0]||active,detail:p.slice(0,220),output:answer})}catch(e){$("emaToolResult").textContent="خطا: "+e.message}}
 function extractProductPrice(text){
 const normalized=String(text||"").replace(/[۰-۹]/g,d=>String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).replace(/[٠-٩]/g,d=>String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
 const m=normalized.match(/([0-9][0-9,٬. ]{1,15})\s*(تومان|تومن|ریال|rial|irr|usd|eur|دلار|\$|€)|(\$|€)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)/i);if(!m)return null;
