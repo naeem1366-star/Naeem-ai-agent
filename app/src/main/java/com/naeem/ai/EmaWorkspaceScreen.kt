@@ -1,5 +1,7 @@
 package com.naeem.ai
 
+// EMA workspace navigation and model-catalog reliability fixes.
+
 import android.content.Context
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.LinearEasing
