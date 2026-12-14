@@ -62,7 +62,7 @@ Deno.serve(async (request: Request) => {
         "Content-Type": "application/json", Accept: "application/json",
         ...(init.headers || {}),
       },
-      signal: AbortSignal.timeout(60000),
+      signal: AbortSignal.timeout(path === "/v1/ai/capabilities" ? 60000 : 25000),
     });
     const raw = await response.text();
     const data = json(raw);
@@ -342,7 +342,7 @@ Deno.serve(async (request: Request) => {
       const prompt = cleanText(body?.prompt, 8000);
       const modelAId = cleanText(body?.model_a, 220);
       const modelBId = cleanText(body?.model_b, 220);
-      const rounds = Math.max(1, Math.min(4, Number(body?.rounds) || 2));
+      const rounds = Math.max(1, Math.min(2, Number(body?.rounds) || 2));
       if (!prompt || !modelAId || !modelBId || modelAId === modelBId) {
         return reply({ error: { code: "INVALID_DEBATE", message: "موضوع و دو مدل متفاوت را انتخاب کن." } }, 400);
       }
