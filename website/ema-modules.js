@@ -52,7 +52,7 @@ musiccreation:"شرح را به پرامپت حرفه‌ای موسیقی تبد
 professionalvideo:"شرح را به پرامپت ویدیویی تبدیل کن: سوژه، حرکت، قاب، لنز، نور، محیط، تداوم، زمان‌بندی و صدا. فایل تولیدشده ادعا نکن.",
 freevideo:"شرح را به پرامپت ویدیویی ساده تبدیل کن؛ فایل تولیدشده ادعا نکن."
 };
-let active="",data={},loaded=false,recognition=null,productMarket="iran",productResults={iran:[],global:[]},productInfo=null,journalEditingId=null,mediaModelCache={video:[],music:[],audio_sts:[]};
+let active="",data={},loaded=false,recognition=null,productMarket="iran",productResults={iran:[],global:[]},productInfo=null,journalEditingId=null,mediaModelCache={video:[],music:[],audio_sts:[]},trailWatchId=null,trailCurrentPoints=[],trailStartedAt=null;
 const localKey="ema_web_workspace_backup";
 async function load(){if(loaded)return;try{const r=await emaRequest("/v1/workspace/data");data=r.data||{};window.emaWorkspaceSync=r.syncEnabled===false?"همگام‌سازی خاموش است":"از حساب EMA بارگیری شد";}catch(e){try{data=JSON.parse(localStorage.getItem(localKey)||"{}")}catch{data={}}window.emaWorkspaceSync="ذخیره محلی؛ همگام‌سازی ناموفق: "+e.message}loaded=true;}
 async function sync(){try{await emaRequest("/v1/workspace/data",{method:"PUT",body:JSON.stringify({data})});window.emaWorkspaceSync="همگام‌سازی ابری انجام شد";return true}catch(e){try{localStorage.setItem(localKey,JSON.stringify(data))}catch{}window.emaWorkspaceSync="فقط پشتیبان محلی؛ خطای همگام‌سازی: "+e.message;return false}}
@@ -84,7 +84,7 @@ case "voicechanger":return '<label class="ema-field"><span>فایل صوتی (MP
 case "medication":return input("نام دارو","emaTitle","نام دارو")+input("مقدار یا دوز","emaDose","طبق نسخه")+input("ساعت","emaTime","08:00","time")+input("تاریخ شروع","emaStartDate","","date")+input("تاریخ پایان","emaEndDate","","date")+area("یادداشت","emaNotes","توضیحات");
 case "sport":return select("فعالیت","emaActivity",[["gym","باشگاه"],["walking","پیاده‌روی"],["running","دویدن"],["cycling","دوچرخه‌سواری"],["swimming","شنا"],["other","سایر"]])+input("مدت (دقیقه)","emaDuration","45","number")+input("مسافت (کیلومتر)","emaDistance","اختیاری","number")+area("شرح تمرین","emaNotes","ست‌ها، تکرارها و توضیحات…");
 case "travel":return input("مقصد","emaDestination","شهر یا کشور")+input("تاریخ رفت","emaStartDate","","date")+input("تاریخ برگشت","emaEndDate","","date")+input("همراهان","emaCompanions","تعداد","number")+input("بودجه (تومان)","emaBudget","اختیاری","number")+area("جزئیات","emaNotes","علایق و خواسته‌ها…");
-case "trail":return input("نام مسیر","emaTitle","مقصد")+input("مبدأ","emaOrigin","نقطه شروع")+input("مقصد","emaDestination","نقطه پایان")+area("نقاط توقف و نکات ایمنی","emaNotes","نقاط توقف، آب، سختی مسیر…")+'<button class="btn secondary" type="button" onclick="emaGetLocation()">دریافت موقعیت فعلی</button><div id="emaLocationResult" class="hint"></div>';
+case "trail":return input("نام مسیر","emaTitle","مثلاً دراک تا باباکوهی")+input("مبدأ","emaOrigin","نقطه شروع")+input("مقصد","emaDestination","نقطه پایان")+area("نقاط توقف و نکات ایمنی","emaNotes","نقاط توقف، آب، سختی مسیر…")+'<div class="ema-form-actions"><button class="btn" type="button" onclick="emaTrailStart()">شروع ضبط مسیر</button><button class="btn secondary" type="button" onclick="emaTrailStop()">توقف و ذخیره مسیر</button><button class="btn secondary" type="button" onclick="emaGetLocation()">دریافت موقعیت فعلی</button></div><div id="emaTrailStatus" class="hint">ضبط مسیر فقط تا وقتی این صفحه باز و فعال است ادامه دارد.</div><div id="emaLocationResult" class="hint"></div>';
 case "journal":return input("عنوان","emaTitle","عنوان اتفاق")+select("دسته‌بندی","emaJournalCategory",[["روزمره","روزمره"],["کار","کار"],["ورزش","ورزش"],["تغذیه","تغذیه"],["خواب و استراحت","خواب و استراحت"],["یادگیری","یادگیری"],["ارتباط انسانی","ارتباط انسانی"],["هنر و خلاقیت","هنر و خلاقیت"],["مالی و خرید","مالی و خرید"],["سفر و طبیعت","سفر و طبیعت"],["ذهن‌آگاهی","ذهن‌آگاهی"],["سایر","سایر"]])+input("تاریخ و ساعت رویداد","emaJournalDate",new Date().toISOString().slice(0,16),"datetime-local")+area("شرح","emaInput","امروز چه اتفاقی افتاد؟")+select("حال و هوا","emaMood",[["great","عالی"],["good","خوب"],["neutral","معمولی"],["hard","سخت"],["sad","غمگین"]]);
 case "emasocial":return input("نام نمایشی","emaName","نام")+input("عنوان حرفه‌ای","emaHeadline","مثلاً طراح محصول")+input("شهر","emaCity","شهر محل فعالیت")+area("معرفی کوتاه","emaBio","درباره خودت…")+area("مهارت‌ها","emaSkills","هر مهارت در یک خط…")+area("علایق","emaInterests","هر علاقه در یک خط…")+area("هدف‌ها","emaGoals","دوستی، یادگیری، همکاری…")+area("تجربه","emaExperience","خلاصه تجربه کاری…")+area("روش‌های همکاری","emaModes","حضوری، دورکاری، پروژه‌ای…")+select("آمادگی","emaAvailability",[["not_set","تعیین نشده"],["open","آماده همکاری"],["limited","محدود"],["learning","یادگیری"],["busy","مشغول"],["unavailable","فعلاً در دسترس نیست"]])+select("نمایش پروفایل","emaVisibility",[["private","خصوصی"],["connections","فقط ارتباط‌ها"],["public","عمومی"]])+'<div class="ema-consents"><label><input id="emaConsentProfile" type="checkbox"> رضایت پردازش پروفایل</label><label><input id="emaConsentSemantic" type="checkbox"> رضایت تطبیق معنایی</label><label><input id="emaConsentAI" type="checkbox"> رضایت تطبیق هوشمند</label><label><input id="emaDiscoverable" type="checkbox"> قابل‌کشف شدن پروفایل</label></div><p class="hint">قابل‌کشف شدن فقط با نمایش عمومی و تأیید جداگانه هر سه رضایت ممکن است.</p>';
 case "wrapped":return select("بازه","emaPeriod",[["week","هفت روز اخیر"],["month","ماه جاری"]])+area("یادداشت","emaNotes","توضیحات تکمیلی…");
@@ -107,7 +107,7 @@ if(active==="productlens")$("emaProductImage").addEventListener("change",preview
 if(active==="video")$("emaVideoFiles").addEventListener("change",previewVideos);
 }
 function buttonLabel(id){return ({productlens:"شناسایی محصول",podcast:"ذخیره فید",planner:"ثبت برنامه",medication:"ثبت یادآور",sport:"ثبت تمرین",travel:"ساخت برنامه سفر",trail:"ذخیره مسیر",journal:"ثبت روزنگار",dna:"ذخیره پروفایل",emasocial:"ذخیره پروفایل",wrapped:"ساخت گزارش",pccontrol:"ذخیره تنظیم اتصال",stt:"شروع تشخیص گفتار",tts:"پخش متن",live:"شروع مکالمه صوتی",video:"بررسی کلیپ‌ها",professionalvideo:"ساخت ویدئو",freevideo:"ساخت ویدئو",musiccreation:"ساخت موسیقی",voicechanger:"تغییر صدا"})[id]||"اجرای ابزار"}
-function note(id){if(id==="planner"||id==="medication")return "یادآوری وب فقط وقتی سایت باز و فعال باشد اجرا می‌شود؛ برای اعلان قابل اتکا در پس‌زمینه، نسخه اندروید را استفاده کن.";if(["professionalvideo","freevideo"].includes(id))return "تولید ویدئو از کاتالوگ مدل‌های مجاز؛ مدل رایگان فقط در صورت نمایش در فهرست و سهمیه فعال، و مدل پولی با تأیید هزینه کیف پول اجرا می‌شود.";if(id==="musiccreation")return "مدل‌های ساخت موسیقی از کاتالوگ زنده NetArz دریافت می‌شوند؛ اجرای مدل پولی ممکن است از کیف پول EMA اعتبار کم کند.";if(id==="voicechanger")return "تغییر صدا از مدل‌های مجاز گیسو استفاده می‌کند و پیش از اجرا هزینه از کیف پول EMA بررسی می‌شود.";if(["live","pccontrol","video"].includes(id))return "این قابلیت هنوز محدودیت‌های نسخه وب را دارد.";if(["markets","news","semantic","instagram"].includes(id))return "شفافیت داده: فید زنده یا اتصال رسمی خارجی در این ماژول فعال نیست؛ خروجی مدل جایگزین داده زنده نیست.";return "اطلاعات در فضای شخصی حساب EMA ذخیره می‌شود؛ وضعیت همگام‌سازی بالای صفحه نمایش داده می‌شود."}
+function note(id){if(id==="planner"||id==="medication")return "یادآوری وب فقط وقتی سایت باز و فعال باشد اجرا می‌شود؛ برای اعلان قابل اتکا در پس‌زمینه، نسخه اندروید را استفاده کن.";if(["professionalvideo","freevideo"].includes(id))return "تولید ویدئو از کاتالوگ مدل‌های مجاز؛ مدل رایگان فقط در صورت نمایش در فهرست و سهمیه فعال، و مدل پولی با تأیید هزینه کیف پول اجرا می‌شود.";if(id==="musiccreation")return "مدل‌های ساخت موسیقی از کاتالوگ زنده NetArz دریافت می‌شوند؛ اجرای مدل پولی ممکن است از کیف پول EMA اعتبار کم کند.";if(id==="voicechanger")return "تغییر صدا از مدل‌های مجاز گیسو استفاده می‌کند و پیش از اجرا هزینه از کیف پول EMA بررسی می‌شود.";if(["live","pccontrol","video"].includes(id))return "این قابلیت هنوز محدودیت‌های نسخه وب را دارد.";if(id==="markets")return "قیمت رمزارزها از منبع عمومی دریافت می‌شود؛ پوشش همه دارایی‌ها و داده‌های بازار ایران هنوز کامل نیست. این داده‌ها توصیه سرمایه‌گذاری نیستند.";if(id==="news")return "خبرها از جست‌وجوی وب و همراه لینک منبع دریافت می‌شوند؛ این ابزار هنوز فید خبری دائمی و اعلان پس‌زمینه ندارد.";if(["semantic","instagram"].includes(id))return "اتصال ایندکس معنایی اختصاصی یا حساب رسمی Meta هنوز فعال نیست؛ ورودی و محدودیت داده را بررسی کن.";return "اطلاعات در فضای شخصی حساب EMA ذخیره می‌شود؛ وضعیت همگام‌سازی بالای صفحه نمایش داده می‌شود."}
 function list(id){const a=records(id);if(!a.length)return '<div class="ema-empty">هنوز موردی ثبت نشده است.</div>';return '<div class="ema-records">'+a.map(r=>'<article class="ema-record"><div><b>'+esc(r.title||r.name||r.text||r.destination||"ثبت جدید")+'</b><small>'+esc(r.detail||r.description||r.due||r.createdAt||"")+'</small><small>'+new Date(r.createdAt||Date.now()).toLocaleString("fa-IR")+'</small></div><button class="btn secondary small" onclick="emaDeleteRecord(\''+id+'\',\''+r.id+'\')">حذف</button></article>').join("")+'</div>'}
 async function add(id,obj){data[id]=[{id:crypto.randomUUID(),createdAt:new Date().toISOString(),...obj},...records(id)].slice(0,500);const ok=await sync();render();if(typeof toast==="function")toast(ok?"در فضای شخصی EMA ذخیره شد.":"پشتیبان محلی ذخیره شد؛ همگام‌سازی ابری ناموفق بود.")}
 async function del(id,rid){data[id]=records(id).filter(x=>x.id!==rid);await sync();render()}
@@ -273,6 +273,88 @@ async function changeVoice(){
   await add("voicechanger",{title:"تغییر صدا",detail:file.name,model});
  }catch(e){box.textContent="تغییر صدا انجام نشد: "+e.message}
 }
+
+async function loadMarketPulse(){
+ const box=$("emaToolResult");if(!box)return;
+ const entered=val("emaAsset").toUpperCase().replace(/[^A-Z0-9]/g,"");
+ const allowed=["BTC","ETH","BNB","SOL","XRP","DOGE"];
+ const symbols=entered?[entered.replace(/USDT$/,"")]:allowed;
+ if(symbols.some(x=>!allowed.includes(x))){box.textContent="فعلاً این نمادها پشتیبانی می‌شوند: "+allowed.join("، ");return}
+ box.textContent="در حال دریافت داده‌های عمومی بازار…";
+ const rows=await Promise.allSettled(symbols.map(async symbol=>{
+  const response=await fetch("https://data-api.binance.vision/api/v3/ticker/24hr?symbol="+symbol+"USDT");
+  if(!response.ok)throw new Error(symbol+" · HTTP "+response.status);
+  const q=await response.json();
+  return {symbol,price:Number(q.lastPrice),change:Number(q.priceChangePercent),high:Number(q.highPrice),low:Number(q.lowPrice),volume:Number(q.quoteVolume)};
+ }));
+ const good=rows.filter(x=>x.status==="fulfilled").map(x=>x.value);
+ const failed=rows.filter(x=>x.status==="rejected");
+ box.replaceChildren();
+ const stamp=document.createElement("p");stamp.className="hint";stamp.textContent="منبع: Binance public market API · دریافت: "+new Date().toLocaleString("fa-IR");box.appendChild(stamp);
+ if(!good.length){const p=document.createElement("p");p.className="ema-tool-error";p.textContent="دریافت قیمت‌ها ناموفق بود. اتصال اینترنت یا دسترسی به منبع عمومی بازار را بررسی کن.";box.appendChild(p);return}
+ good.forEach(q=>{
+  const card=document.createElement("article");card.className="ema-record";
+  const info=document.createElement("div");
+  const title=document.createElement("b");title.textContent=q.symbol+" / USDT";
+  const price=document.createElement("small");price.textContent=q.price.toLocaleString("en-US",{maximumFractionDigits:8})+" USDT";
+  const meta=document.createElement("small");meta.textContent="تغییر ۲۴ ساعت: "+q.change.toFixed(2)+"٪ · سقف: "+q.high.toLocaleString("en-US",{maximumFractionDigits:6})+" · کف: "+q.low.toLocaleString("en-US",{maximumFractionDigits:6});
+  const vol=document.createElement("small");vol.textContent="حجم معاملات ۲۴ساعته: "+q.volume.toLocaleString("en-US",{maximumFractionDigits:0})+" USDT";
+  info.append(title,price,meta,vol);card.appendChild(info);box.appendChild(card);
+ });
+ if(failed.length){const p=document.createElement("p");p.className="hint";p.textContent="برخی نمادها دریافت نشدند: "+failed.length;box.appendChild(p)}
+ const analyze=document.createElement("button");analyze.className="btn secondary";analyze.textContent="تحلیل این داده‌ها با EMA";
+ analyze.onclick=()=>runAI("داده‌های عمومی زیر را با ذکر زمان و منبع تحلیل کن. تغییرات گذشته را پیش‌بینی قطعی تلقی نکن و توصیه قطعی خرید/فروش نده:\n"+JSON.stringify(good)+"\nافق موردنظر: "+val("emaHorizon"));
+ box.appendChild(analyze);
+ await add("markets",{title:"گزارش قیمت بازار",detail:good.map(q=>q.symbol+" "+q.price+" USDT ("+q.change+"%)").join(" · "),source:"Binance public API",capturedAt:new Date().toISOString()});
+}
+async function searchNews(){
+ const topic=val("emaTopic")||val("emaInput");if(!topic)return toast("موضوع خبر را وارد کن.");
+ const period=val("emaPeriod")||"today",box=$("emaToolResult");
+ box.textContent="در حال جست‌وجوی خبرها و منابع…";
+ try{
+  const d=await emaRequest("/v1/search/web",{method:"POST",body:JSON.stringify({query:topic+" اخبار "+({today:"امروز",week:"هفته اخیر",month:"ماه اخیر"}[period]||"جدید")+" news source",count:10})});
+  const rows=Array.isArray(d.results)?d.results:[];
+  box.replaceChildren();
+  if(!rows.length){box.textContent="نتیجه خبری دریافت نشد؛ موضوع دیگری را امتحان کن.";return}
+  const heading=document.createElement("p");heading.className="hint";heading.textContent="نتایج جست‌وجوی وب برای «"+topic+"» · "+new Date().toLocaleString("fa-IR");box.appendChild(heading);
+  rows.forEach(item=>{
+   if(!item.url)return;
+   const a=document.createElement("a");a.className="ema-record";a.href=item.url;a.target="_blank";a.rel="noopener noreferrer";
+   const info=document.createElement("div"),title=document.createElement("b"),snippet=document.createElement("small");
+   title.textContent=item.title||"خبر بدون عنوان";snippet.textContent=item.snippet||item.domain||item.url;
+   info.append(title,snippet);a.appendChild(info);box.appendChild(a);
+  });
+  const summarize=document.createElement("button");summarize.className="btn secondary";summarize.textContent="خلاصه و مقایسه منابع با EMA";
+  summarize.onclick=()=>runAI("خبرهای زیر را با تفکیک واقعیت، ادعا و ابهام خلاصه کن. فقط بر اساس همین منابع بنویس و زمان انتشار را اگر موجود نیست حدس نزن:\n"+JSON.stringify(rows.slice(0,8)));
+  box.appendChild(summarize);
+  await add("news",{title:"جست‌وجوی خبر: "+topic,detail:rows.slice(0,5).map(x=>x.title||x.url).join(" · "),sources:rows.map(x=>x.url),searchedAt:new Date().toISOString()});
+ }catch(e){box.textContent="جست‌وجوی خبر ناموفق بود: "+e.message}
+}
+function trailStatus(message){const box=$("emaTrailStatus");if(box)box.textContent=message}
+function startTrailRecording(){
+ if(!navigator.geolocation){trailStatus("مرورگر از GPS پشتیبانی نمی‌کند.");return}
+ if(trailWatchId!==null){trailStatus("ضبط مسیر در حال انجام است.");return}
+ trailCurrentPoints=[];trailStartedAt=new Date().toISOString();
+ trailStatus("در حال دریافت موقعیت؛ اجازه GPS را تأیید کن…");
+ trailWatchId=navigator.geolocation.watchPosition(position=>{
+  const c=position.coords;
+  trailCurrentPoints.push({lat:c.latitude,lon:c.longitude,accuracy:c.accuracy,altitude:c.altitude,time:new Date(position.timestamp).toISOString()});
+  trailStatus("ضبط مسیر فعال است · "+trailCurrentPoints.length+" نقطه ثبت شد · دقت آخرین نقطه "+Math.round(c.accuracy)+" متر");
+ },error=>trailStatus("خطای GPS: "+error.message),{enableHighAccuracy:true,maximumAge:1000,timeout:15000});
+}
+function trailDistanceKm(points){
+ let total=0;for(let i=1;i<points.length;i++){const a=points[i-1],b=points[i],rad=x=>x*Math.PI/180,R=6371,dLat=rad(b.lat-a.lat),dLon=rad(b.lon-a.lon),h=Math.sin(dLat/2)**2+Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(dLon/2)**2;total+=2*R*Math.asin(Math.sqrt(h))}
+ return total;
+}
+async function stopTrailRecording(){
+ if(trailWatchId!==null){navigator.geolocation.clearWatch(trailWatchId);trailWatchId=null}
+ const points=trailCurrentPoints.slice();trailCurrentPoints=[];
+ if(!points.length){trailStatus("هیچ نقطه‌ای ثبت نشد.");return}
+ const km=trailDistanceKm(points);
+ await add("trail",{title:val("emaTitle")||"مسیر ثبت‌شده",origin:val("emaOrigin"),destination:val("emaDestination"),detail:val("emaNotes"),points,distanceKm:Number(km.toFixed(3)),startedAt:trailStartedAt,endedAt:new Date().toISOString()});
+ trailStatus("مسیر ذخیره شد · "+points.length+" نقطه · "+km.toFixed(2)+" کیلومتر. برای ثبت مسیر بعدی دوباره شروع کن.");
+}
+
 async function run(){
 const id=active,v=k=>val(k);
 if(id==="emasocial"){await saveSocialProfile();return}
@@ -280,6 +362,8 @@ if(id==="music"){await searchMusic();return}
 if(id==="professionalvideo"||id==="freevideo"){await generateVideo();return}
 if(id==="musiccreation"){await generateMusic();return}
 if(id==="voicechanger"){await changeVoice();return}
+if(id==="markets"){await loadMarketPulse();return}
+if(id==="news"){await searchNews();return}
 if(id==="stt"){startSpeech();return}
 if(id==="tts"){const t=v("emaInput");if(!t)return toast("متن را وارد کن.");if(typeof window.emaSpeakPersian!=="function")return toast("سرویس صدای فارسی بارگذاری نشده است؛ صفحه را تازه‌سازی کن.");const box=$("emaToolResult");box.innerHTML="";const b=document.createElement("button");b.className="btn";b.textContent="پخش صدای فارسی";b.onclick=async()=>{b.disabled=true;b.textContent="در حال ساخت و پخش صدا…";try{await window.emaSpeakPersian(t);b.textContent="پخش دوباره";}catch(e){b.textContent="تلاش دوباره";toast("صدای فارسی: "+e.message)}finally{b.disabled=false}};box.appendChild(b);await add(id,{title:t.slice(0,60),detail:"آماده‌سازی گفتار فارسی از سرویس امن EMA"});return}
 if(id==="productlens"){
@@ -392,5 +476,5 @@ async function socialDecision(id,decision){try{await socialRequest("/v1/social/c
 function open(id){active=id;load().then(()=>{if(id==="chat"||id==="finance"||id==="health"||id==="memory"||id==="album"||id==="studio"||id==="research"||id==="games"||id==="settings"||id==="discover"){go(id);return}if(id==="cinema"){go("discover");if($("discoverType"))$("discoverType").value="movie";return}go("tool-workspace");if($("pageTitle"))$("pageTitle").textContent=defs[id]?.[0]||id;if($("pageSub"))$("pageSub").textContent="ابزار نسخه اندروید · فضای وب EMA";render();scheduleSavedReminders(id)})}
 window.emaLiveVoiceStart=startLiveVoice;window.emaLiveVoiceStop=stopLiveVoice;
 window.emaSocialDiscover=()=>socialPeople("/v1/social/discover","افراد پیشنهادی");window.emaSocialMatches=()=>socialPeople("/v1/social/matches","تطبیق‌های نزدیک");window.emaSocialRequests=socialRequests;window.emaSocialConnect=socialConnect;window.emaSocialDecision=socialDecision;
-window.emaOpenTool=open;window.emaRunTool=run;window.emaSaveTool=save;window.emaDeleteRecord=del;window.emaEditJournal=editJournal;window.emaStartSpeech=startSpeech;window.emaStopSpeech=stopSpeech;window.emaGetLocation=getLocation;
+window.emaTrailStart=startTrailRecording;window.emaTrailStop=stopTrailRecording;window.emaOpenTool=open;window.emaRunTool=run;window.emaSaveTool=save;window.emaDeleteRecord=del;window.emaEditJournal=editJournal;window.emaStartSpeech=startSpeech;window.emaStopSpeech=stopSpeech;window.emaGetLocation=getLocation;
 })();
