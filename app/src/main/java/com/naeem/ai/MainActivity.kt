@@ -3883,11 +3883,13 @@ fun NaeemApp(
             val toolbarInset = with(overlayDensity) {
                 (chatToolbarHeightPx.takeIf { it > 0 } ?: 88.dp.roundToPx()).toDp()
             }
+            // Reserve a little extra space so the video controls never sit behind the composer/tool row.
+            val contentBottomInset = maxOf(toolbarInset + 16.dp, 116.dp)
             Box(Modifier.fillMaxSize()) {
                 // Dim only the chat canvas. Keep the app header and chat composer fixed and visible.
                 Box(
                     Modifier.fillMaxSize()
-                        .padding(top = 64.dp, bottom = toolbarInset)
+                        .padding(top = 64.dp, bottom = contentBottomInset)
                         .background(Color(0x66000812))
                 )
                 Surface(
