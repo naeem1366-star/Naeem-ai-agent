@@ -3608,6 +3608,28 @@ Deno.serve(async (request: Request) => {
         return reply({ orders: rows || [] });
       }
 
+      const adminDeleteOrderMatch = route.match(/^\/v1\/billing\/admin\/orders\/([0-9a-f-]{36})$/i);
+      if (request.method === "DELETE" && adminDeleteOrderMatch) {
+        await requireAdmin();
+        const orderId = adminDeleteOrderMatch[1];
+        const existing = await serviceFetch(
+          "ema_payment_orders?select=id,status,receipt_image_path&id=eq." + orderId + "&limit=1"
+        );
+        const order = existing?.[0];
+        if (!order) return reply({ error: { code: "ORDER_NOT_FOUND", message: "سفارش پرداخت پیدا نشد." } }, 404);
+        const deletableStatuses = new Set(["pending", "receipt_submitted", "rejected"]);
+        if (!deletableStatuses.has(String(order.status || ""))) {
+          return reply({ error: { code: "ORDER_CANNOT_BE_DELETED", message: "سفارش تأییدشده یا پرداخت‌شده قابل حذف نیست." } }, 409);
+        }
+        const deleted = await serviceFetch(
+          "ema_payment_orders?id=eq." + orderId + "&status=eq." + encodeURIComponent(String(order.status)) + "&select=id",
+          { method: "DELETE", headers: { Prefer: "return=representation" } },
+        );
+        if (!deleted?.length) return reply({ error: { code: "ORDER_DELETE_CONFLICT", message: "وضعیت سفارش تغییر کرده است؛ فهرست را تازه‌سازی کن." } }, 409);
+        console.log("EMA admin deleted payment order", { admin_user_id: userId, order_id: orderId });
+        return reply({ success: true, deleted: true, orderId });
+      }
+
       const reviewMatch = route.match(/^\/v1\/billing\/admin\/orders\/([0-9a-f-]{36})\/review$/i);
       if (request.method === "POST" && reviewMatch) {
         await requireAdmin();
