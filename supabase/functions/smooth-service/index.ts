@@ -2339,7 +2339,16 @@ Deno.serve(async (request: Request) => {
           id: String(item.id), name: String(item.name || item.display_name || item.id),
           owned_by: "EMA",
           description: String(item.description || ""), type: String(item.type || type),
-          pricing: item.pricing && typeof item.pricing === "object" ? item.pricing : {},
+          pricing: (() => {
+            if (item.pricing && typeof item.pricing === "object") return item.pricing;
+            const rawPrice = item.pricing ?? item.price ?? item.usd_price ?? item.price_per_image ?? item.usd_per_image;
+            if (typeof rawPrice !== "string" && typeof rawPrice !== "number") return {};
+            const unit = String(item.pricing_unit || "").toLowerCase();
+            const key = /per[_\\s-]?request/.test(unit) ? "per_request"
+              : /token/.test(unit) ? "output_per_million"
+              : type === "image" ? "per_image" : "per_request";
+            return { [key]: rawPrice };
+          })(),
           pricing_unit: String(item.pricing_unit || ""),
           capabilities: item.capabilities && typeof item.capabilities === "object" ? item.capabilities : {},
           context_length: Number(item.context_length || item.context_window || 0),
@@ -2371,8 +2380,12 @@ Deno.serve(async (request: Request) => {
           // the Android catalog sees a zero price and blocks image generation.
           const numeric = typeof value === "number"
             ? value
-            : typeof value === "string" && /^[-+]?(?:\\d+\\.?\\d*|\\.\\d+)(?:e[-+]?\\d+)?$/i.test(value.trim())
-              ? Number(value.trim())
+            : typeof value === "string"
+              ? (() => {
+                  const cleaned = value.trim().replace(/,/g, "").replace(/(?:USD|US\\$|[$€£])/gi, "");
+                  const match = cleaned.match(/[-+]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:e[-+]?\\d+)?/i);
+                  return match ? Number(match[0]) : Number.NaN;
+                })()
               : Number.NaN;
           if (Number.isFinite(numeric) && numeric > 0) {
             return Math.max(1, Math.ceil(numeric * effectiveRate * (1 + markup / 10000) * creditsPerToman));
