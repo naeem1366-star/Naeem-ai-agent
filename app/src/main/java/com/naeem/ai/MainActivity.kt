@@ -240,7 +240,7 @@ class MainActivity : FragmentActivity() {
         val appPrefs = getSharedPreferences("naeem_app_state", Context.MODE_PRIVATE)
         val guestMode = mutableStateOf(appPrefs.getBoolean("guest_mode", false))
         val showAuthScreen = mutableStateOf(false)
-        val introVideoPending = mutableStateOf(!appPrefs.getBoolean("ema_intro_video_completed_v2", false))
+        val introVideoPending = mutableStateOf(true) // Replay the EMA intro video on every fresh app launch.
         val orbWelcomeCompleted = mutableStateOf(appPrefs.getBoolean("ema_orb_welcome_completed_v1", false))
         val savedProfileName = profilePrefs.getString("user_name", "").orEmpty().trim()
         val profileCompleted = mutableStateOf(profilePrefs.getBoolean("profile_completed", false) && savedProfileName.isNotBlank())
@@ -3788,17 +3788,9 @@ fun NaeemApp(
                 ) {
                     items(messages) { msg ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = if (msg.fromUser) Arrangement.End else Arrangement.Start) {
-                            Card(
-                                modifier = Modifier.fillMaxWidth(0.90f),
-                                shape = if (msg.fromUser) RoundedCornerShape(22.dp, 22.dp, 7.dp, 22.dp) else RoundedCornerShape(7.dp, 22.dp, 22.dp, 22.dp),
-                                border = androidx.compose.foundation.BorderStroke(
-                                    1.dp,
-                                    if (msg.fromUser) Gold.copy(alpha = 0.22f) else Color(0xFF49443A).copy(alpha = 0.48f)
-                                ),
-                                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                                colors = CardDefaults.cardColors(containerColor = if (msg.fromUser) Color(0x443D86C8) else Color(0x1AFFFFFF))
+                            Column(
+                                Modifier.fillMaxWidth(0.90f).padding(horizontal = 8.dp, vertical = 5.dp)
                             ) {
-                                Column(Modifier.padding(14.dp)) {
                                     Text(if (msg.fromUser) "شما" else "ایما", color = Gold, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                                     Spacer(Modifier.height(5.dp))
                                     SelectionContainer {
@@ -3866,7 +3858,6 @@ fun NaeemApp(
                                         }
                                     }
                                 }
-                            }
                         }
                     }
                 }
