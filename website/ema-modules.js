@@ -329,7 +329,7 @@ async function loadMarketPulse(){
  }catch{}
  box.replaceChildren();
  const stamp=document.createElement("p");stamp.className="hint";stamp.textContent="منابع: Binance public market API و Frankfurter / ECB · دریافت: "+new Date().toLocaleString("fa-IR");box.appendChild(stamp);
- if(!good.length){const p=document.createElement("p");p.className="ema-tool-error";p.textContent="دریافت قیمت‌ها ناموفق بود. اتصال اینترنت یا دسترسی به منبع عمومی بازار را بررسی کن.";box.appendChild(p);return}
+ if(!good.length&&!fxRates){const p=document.createElement("p");p.className="ema-tool-error";p.textContent="دریافت قیمت‌ها ناموفق بود. اتصال اینترنت یا دسترسی به منبع عمومی بازار را بررسی کن.";box.appendChild(p);return}
  good.forEach(q=>{
   const card=document.createElement("article");card.className="ema-record";
   const info=document.createElement("div");
