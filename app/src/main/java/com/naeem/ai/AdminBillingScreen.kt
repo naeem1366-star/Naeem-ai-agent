@@ -54,6 +54,7 @@ fun AdminBillingScreen(client: BillingClient, accessToken: String, isEnglish: Bo
     var grantSaving by remember { mutableStateOf(false) }
     var rejectOrderId by remember { mutableStateOf("") }
     var rejectionReason by remember { mutableStateOf("") }
+    var deleteOrderId by remember { mutableStateOf("") }
     val accent = Color(0xFF8CC4FF)
     val panel = Color(0xFF10243B)
     val muted = Color(0xFFB9C8D9)
@@ -281,6 +282,16 @@ fun AdminBillingScreen(client: BillingClient, accessToken: String, isEnglish: Bo
                                         onClick = { review(order.optString("id"), "approve", "", client, accessToken, scope, { working = it }, { error = it }, { refresh() }) },
                                         enabled = working.isEmpty(), modifier = Modifier.weight(1f)
                                     ) { Text(if (working == order.optString("id")) "…" else if (isEnglish) "Approve & credit" else "تأیید و اعمال اعتبار") }
+                                }
+                            }
+                            if (order.optString("status") in setOf("pending", "receipt_submitted", "rejected")) {
+                                OutlinedButton(
+                                    onClick = { deleteOrderId = order.optString("id") },
+                                    enabled = working.isEmpty(),
+                                    modifier = Modifier.fillMaxWidth(),
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFFF8B80))
+                                ) {
+                                    Text(if (isEnglish) "Delete payment order" else "حذف سفارش پرداخت")
                                 }
                             }
                         }
@@ -530,6 +541,41 @@ fun AdminBillingScreen(client: BillingClient, accessToken: String, isEnglish: Bo
                     ) { Text(if (isEnglish) "Confirm rejection" else "ثبت رد رسید") }
                 },
                 dismissButton = { TextButton(onClick = { rejectOrderId = "" }) { Text(if (isEnglish) "Cancel" else "انصراف") } }
+            )
+        }
+        if (deleteOrderId.isNotBlank()) {
+            AlertDialog(
+                onDismissRequest = { if (working.isEmpty()) deleteOrderId = "" },
+                title = { Text(if (isEnglish) "Delete payment order?" else "حذف سفارش پرداخت؟") },
+                text = {
+                    Text(
+                        if (isEnglish) "This permanently removes the selected unpaid/rejected order. Approved or paid orders are protected."
+                        else "این سفارش پرداخت‌نشده یا ردشده به‌طور دائمی حذف می‌شود. سفارش‌های تأییدشده و پرداخت‌شده از حذف محافظت می‌شوند."
+                    )
+                },
+                confirmButton = {
+                    TextButton(
+                        enabled = working.isEmpty(),
+                        onClick = {
+                            val id = deleteOrderId
+                            scope.launch {
+                                working = id
+                                error = ""
+                                try {
+                                    client.adminDeleteOrder(accessToken, id)
+                                    notice = if (isEnglish) "Payment order deleted." else "سفارش پرداخت حذف شد."
+                                    deleteOrderId = ""
+                                    refresh()
+                                } catch (e: Exception) {
+                                    error = e.message ?: if (isEnglish) "Could not delete payment order." else "حذف سفارش پرداخت ناموفق بود."
+                                } finally { working = "" }
+                            }
+                        }
+                    ) { Text(if (isEnglish) "Delete" else "حذف", color = Color(0xFFFF8B80)) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { deleteOrderId = "" }) { Text(if (isEnglish) "Cancel" else "انصراف") }
+                }
             )
         }
         if (previewOrderId.isNotBlank()) {
