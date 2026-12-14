@@ -1,6 +1,9 @@
 package com.naeem.ai
 
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.MediaItem
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.PlayerView
 import android.content.Context
 import android.content.Intent
 import android.widget.Toast
@@ -154,6 +157,27 @@ private val NaeemPersianFont = FontFamily(
     Font(R.font.vazirmatn_bold, FontWeight.Bold)
 )
 
+@Composable
+private fun InlineVideoPlayer(filePath: String, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val player = remember(filePath) {
+        ExoPlayer.Builder(context).build().apply {
+            setMediaItem(MediaItem.fromUri(android.net.Uri.fromFile(File(filePath))))
+            repeatMode = ExoPlayer.REPEAT_MODE_ONE
+            playWhenReady = false
+            prepare()
+        }
+    }
+    DisposableEffect(player) {
+        onDispose { player.release() }
+    }
+    AndroidView(
+        factory = { viewContext -> PlayerView(viewContext).apply { useController = true; player = player } },
+        update = { it.player = player },
+        modifier = modifier
+    )
+}
+
 private fun naeemTypography(isEnglish: Boolean = false): Typography {
     val base = Typography()
     fun persian(style: androidx.compose.ui.text.TextStyle) = style.copy(fontFamily = if (isEnglish) FontFamily.Default else NaeemPersianFont, textDirection = if (isEnglish) TextDirection.Ltr else TextDirection.ContentOrRtl)
@@ -190,7 +214,15 @@ private fun isImageEditRequest(text: String): Boolean {
     return Regex(editTerms).containsMatchIn(normalized)
 }
 
-data class ChatMessage(val text: String, val fromUser: Boolean, val image: androidx.compose.ui.graphics.ImageBitmap? = null, val dnaSaved: Boolean = false, val provider: String? = null)
+data class ChatMessage(
+    val text: String,
+    val fromUser: Boolean,
+    val image: androidx.compose.ui.graphics.ImageBitmap? = null,
+    val dnaSaved: Boolean = false,
+    val provider: String? = null,
+    val mediaPath: String? = null,
+    val mediaKind: String? = null
+)
 
 class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -915,6 +947,7 @@ fun NaeemApp(
     var cloudMemoryStatus by remember { mutableStateOf("") }
     var cloudMemoryLoading by remember { mutableStateOf(false) }
     var albumImages by remember { mutableStateOf(dataStore.images()) }
+    var albumVideos by remember { mutableStateOf(dataStore.videos()) }
     val ledgerStore = remember { LedgerStore(context) }
     var ledgerEntries by remember { mutableStateOf(ledgerStore.entries()) }
     val assistantRouter = remember {
@@ -3750,7 +3783,11 @@ fun NaeemApp(
                     contentPadding = PaddingValues(vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    items(messages) { msg ->
+                    items(messages) { storedMsg ->
+                        val msg = if (storedMsg.mediaPath.isNullOrBlank() && storedMsg.mediaKind == null) {
+                            val stored = conversationStore.load(activeConversationId).getOrNull(messages.indexOf(storedMsg))
+                            if (stored?.mediaPath != null) storedMsg.copy(mediaPath = stored.mediaPath, mediaKind = stored.mediaKind) else storedMsg
+                        } else storedMsg
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = if (msg.fromUser) Arrangement.End else Arrangement.Start) {
                             Card(
                                 modifier = Modifier.fillMaxWidth(0.90f),
@@ -3792,6 +3829,10 @@ fun NaeemApp(
                                     msg.image?.let { image ->
                                         Spacer(Modifier.height(8.dp))
                                         Image(bitmap = image, contentDescription = "تصویر گفتگو", modifier = Modifier.fillMaxWidth().heightIn(max = 280.dp), contentScale = ContentScale.Fit)
+                                    }
+                                    msg.mediaPath?.takeIf { msg.mediaKind == "video" && File(it).isFile }?.let { path ->
+                                        Spacer(Modifier.height(8.dp))
+                                        InlineVideoPlayer(path, Modifier.fillMaxWidth().height(220.dp))
                                     }
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
@@ -3868,7 +3909,26 @@ fun NaeemApp(
                             freeOnly = false,
                             initialModelId = selectedProfessionalVideoModel,
                             initialPrompt = professionalVideoInitialPrompt,
-                            initialReferenceImageBase64 = professionalVideoInitialReferenceBase64
+                            initialReferenceImageBase64 = professionalVideoInitialReferenceBase64,
+                            onVideoCreated = { bytes, videoPrompt, modelName ->
+                                scope.launch {
+                                    runCatching {
+                                        withContext(Dispatchers.IO) { dataStore.saveVideo(bytes, videoPrompt, modelName) }
+                                    }.onSuccess { saved ->
+                                        albumVideos = dataStore.videos()
+                                        messages.add(ChatMessage(
+                                            "ویدیو با مدل «$modelName» ساخته شد و در گالری EMA ذخیره شد.",
+                                            false,
+                                            mediaPath = saved.file.absolutePath,
+                                            mediaKind = "video"
+                                        ))
+                                        conversationStore.save(activeConversationId, messages)
+                                        conversationRefresh++
+                                    }.onFailure { failure ->
+                                        error = "ویدیو ساخته شد، اما ذخیره در گالری ناموفق بود: ${failure.message.orEmpty()}"
+                                    }
+                                }
+                            }
                         )
                     }
                 }
@@ -4708,20 +4768,39 @@ fun NaeemApp(
             AlertDialog(
                 onDismissRequest = { showAlbum = false },
                 containerColor = Panel,
-                title = { Text(appText("آلبوم تصاویر ساخته‌شده", isEnglish), color = Gold) },
+                title = { Text(appText("گالری رسانه‌های من", isEnglish), color = Gold) },
                 text = {
-                    if (albumImages.isEmpty()) {
-                        Text(appText("هنوز تصویری نساخته‌ای. تصاویر بعدی به‌صورت خودکار اینجا ذخیره می‌شوند.", isEnglish), color = Muted)
-                    } else {
-                        LazyVerticalGrid(columns = GridCells.Fixed(2), modifier = Modifier.heightIn(max = 440.dp), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            gridItems(albumImages) { item ->
-                                val bitmap = remember(item.file.absolutePath) { BitmapFactory.decodeFile(item.file.absolutePath)?.asImageBitmap() }
-                                Card(colors = CardDefaults.cardColors(containerColor = SupraGlass.Glass)) {
-                                    Column {
-                                        bitmap?.let { Image(bitmap = it, contentDescription = item.prompt, modifier = Modifier.fillMaxWidth().height(120.dp), contentScale = ContentScale.Crop) }
-                                        Text(item.prompt, color = Color.White, maxLines = 2, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(6.dp))
-                                        TextButton(onClick = { dataStore.deleteImage(item); albumImages = dataStore.images() }) { Text(appText("حذف از آلبوم", isEnglish), color = Color(0xFFFF8B80)) }
+                    Column(
+                        Modifier.fillMaxWidth().heightIn(max = 480.dp).verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text("تصاویر", color = Gold, fontWeight = FontWeight.SemiBold)
+                        if (albumImages.isEmpty()) Text("هنوز تصویری ساخته نشده است.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                        albumImages.chunked(2).forEach { pair ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                pair.forEach { item ->
+                                    val bitmap = remember(item.file.absolutePath) { BitmapFactory.decodeFile(item.file.absolutePath)?.asImageBitmap() }
+                                    Card(Modifier.weight(1f), colors = CardDefaults.cardColors(containerColor = SupraGlass.Glass)) {
+                                        Column {
+                                            bitmap?.let { Image(bitmap = it, contentDescription = item.prompt, modifier = Modifier.fillMaxWidth().height(112.dp), contentScale = ContentScale.Crop) }
+                                            Text(item.prompt, color = Color.White, maxLines = 2, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(6.dp))
+                                            TextButton(onClick = { dataStore.deleteImage(item); albumImages = dataStore.images() }) { Text("حذف", color = Color(0xFFFF8B80)) }
+                                        }
                                     }
+                                }
+                                if (pair.size == 1) Spacer(Modifier.weight(1f))
+                            }
+                        }
+                        HorizontalDivider(color = Color(0x334F6B8C))
+                        Text("ویدیوها", color = Gold, fontWeight = FontWeight.SemiBold)
+                        if (albumVideos.isEmpty()) Text("ویدیوهای ساخته‌شده بعد از تولید اینجا ذخیره می‌شوند.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                        albumVideos.forEach { item ->
+                            Card(colors = CardDefaults.cardColors(containerColor = SupraGlass.Glass)) {
+                                Column(Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    InlineVideoPlayer(item.file.absolutePath, Modifier.fillMaxWidth().height(190.dp))
+                                    Text(item.model, color = SupraGlass.Ice, style = MaterialTheme.typography.labelSmall)
+                                    Text(item.prompt, color = Color.White, maxLines = 2, style = MaterialTheme.typography.bodySmall)
+                                    TextButton(onClick = { dataStore.deleteVideo(item); albumVideos = dataStore.videos() }) { Text("حذف از گالری", color = Color(0xFFFF8B80)) }
                                 }
                             }
                         }
