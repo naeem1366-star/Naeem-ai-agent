@@ -37,18 +37,20 @@ import androidx.compose.ui.res.painterResource
 /** Shared SUPRA visual language. Keep effects translucent and inexpensive for mid-range phones. */
 object SupraGlass {
     // EMA Obsidian palette: layered charcoal, cool blue accents, and restrained warm highlights.
-    val Night = Color(0xFF080A0D)
-    val Deep = Color(0xFF101318)
-    val Navy = Color(0xFF191E25)
-    val Ice = Color(0xFF86BDF2)
-    val Blue = Color(0xFF629FE0)
-    val Violet = Color(0xFFD59A68)
-    val Silver = Color(0xFFF1F3F5)
-    val Muted = Color(0xFFA3ABB5)
-    val Glass = Color(0xCC171C23)
-    val GlassStrong = Color(0xB82A3440)
-    val Edge = Color(0x667B91A8)
-    val Glow = Color(0x555F9FE6)
+    val Night = Color(0xFF07090C)
+    val Deep = Color(0xFF101317)
+    val Navy = Color(0xFF1A1E23)
+    val Ice = Color(0xFFB7C0CA)
+    val Blue = Color(0xFF8293A5)
+    val Violet = Color(0xFFD0A47D)
+    val Silver = Color(0xFFF0F2F4)
+    val Muted = Color(0xFFA7ADB5)
+    val Glass = Color(0xD0181C21)
+    val GlassStrong = Color(0xC02A3037)
+    val Edge = Color(0x667B858F)
+    val Glow = Color(0x334D5966)
+    val Loading = Color(0xFF9AA2AB)
+    val LoadingTrack = Color(0xFF343A41)
 }
 
 @Composable
@@ -57,7 +59,7 @@ fun SupraGlassBackdrop(content: @Composable BoxScope.() -> Unit) {
     val drift = 0.45f
     Box(
         Modifier.fillMaxSize().background(
-            Brush.verticalGradient(listOf(SupraGlass.Night, SupraGlass.Deep, SupraGlass.Navy, SupraGlass.Night))
+            Brush.verticalGradient(listOf(Color(0xFF252A30), SupraGlass.Deep, Color(0xFF15191E), SupraGlass.Night))
         )
     ) {
         // Soft, blurred mountain photography remains behind every screen without reducing text contrast.
@@ -103,8 +105,8 @@ fun SupraGlassPanel(
     val shape = RoundedCornerShape(radius)
     Surface(
         modifier = modifier
-            .shadow(14.dp, shape, ambientColor = SupraGlass.Blue.copy(alpha = 0.16f), spotColor = SupraGlass.Violet.copy(alpha = 0.10f))
-            .border(1.dp, Brush.linearGradient(listOf(Color(0x70FFFFFF), SupraGlass.Edge, Color(0x18FFFFFF))), shape),
+            .shadow(14.dp, shape, ambientColor = Color.Black.copy(alpha = 0.28f), spotColor = Color.Black.copy(alpha = 0.22f))
+            .border(1.dp, Brush.linearGradient(listOf(Color(0x55FFFFFF), SupraGlass.Edge, Color(0x12FFFFFF))), shape),
         shape = shape,
         color = SupraGlass.Glass,
         contentColor = MaterialTheme.colorScheme.onSurface,
@@ -114,7 +116,7 @@ fun SupraGlassPanel(
         Box {
             Box(
                 Modifier.fillMaxWidth().drawBehind {
-                    drawRect(Brush.verticalGradient(listOf(Color(0x18FFFFFF), Color.Transparent, Color(0x080A65B8))))
+                    drawRect(Brush.verticalGradient(listOf(Color(0x14FFFFFF), Color.Transparent, Color(0x08000000))))
                 }
             ) { content() }
         }
