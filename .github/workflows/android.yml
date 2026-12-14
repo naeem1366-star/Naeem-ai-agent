@@ -11,7 +11,7 @@ permissions:
   id-token: write
 
 concurrency:
-  group: ema-android-release
+  group: ${{ github.ref == 'refs/heads/release/ema-120-N-20261214' && 'ema-android-release-120' || 'ema-android-release' }}
   cancel-in-progress: false
 
 jobs:
