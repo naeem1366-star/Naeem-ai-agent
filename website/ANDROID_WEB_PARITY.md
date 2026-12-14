@@ -203,7 +203,7 @@ This audit supersedes the older version-83 baseline above for determining what i
 
 ## Source-of-truth audit — 2026-12-14 (Android release candidate 118-N)
 
-This audit supersedes the older release-83 and release-108 inventories above. The comparison source is Android branch release/ema-118-N-20261214 (versionCode 118 / versionName 118-N), commit 9178c45765f452d285e6edea7e1b832a41792d68. Android Actions run #2333 failed at Kotlin compilation in InlineVideoPlayer (a PlayerView property-shadowing error); the code was corrected to use this.player on the release branch, and run #2334 is rebuilding. This is a source inventory, not confirmation that the APK has been published.
+This audit supersedes the older release-83 and release-108 inventories above. The comparison source is Android branch release/ema-118-N-20261214 (versionCode 118 / versionName 118-N), final compile-fix commit f76914394c23ac589ea6641c9521dd23c0e8772c. Android Actions run #2333 failed at Kotlin compilation in InlineVideoPlayer (a PlayerView property-shadowing error); the code was corrected to use this.player. Run #2334 (GitHub Actions run ID 49199587537) completed successfully: signed release APK build, package-size and bundled-intro verification, versioned Android release publication, and GitHub Pages website deployment all passed. This confirms the build/deploy workflow; it does not certify end-to-end behavior of all 38 tools.
 
 ### Current Android tool inventory
 
