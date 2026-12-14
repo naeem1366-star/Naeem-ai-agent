@@ -819,7 +819,7 @@ private fun AgentThinkingPanel(
                     Text("گزارش زندهٔ تحویل‌ها و خروجی‌های قابل مرور",color=Color(0xFFADB4C2),fontSize=9.sp)
                 }
                 Surface(color=Color(0xFF30283D),shape=RoundedCornerShape(9.dp)) {
-                    Text("${steps.size} پیام",Modifier.padding(horizontal=8.dp,vertical=5.dp),color=Color(0xFFD9C4F4),fontSize=9.sp)
+                    Text("${steps.size + events.count { it.type == "agent_message_sent" }} پیام",Modifier.padding(horizontal=8.dp,vertical=5.dp),color=Color(0xFFD9C4F4),fontSize=9.sp)
                 }
             }
             if(steps.isEmpty()) {
@@ -867,9 +867,34 @@ private fun AgentThinkingPanel(
                             }
                         }
                     }
-                    events.filter{it.type=="agent_handoff"}.forEach { event ->
-                        Text("اتصال ثبت‌شده: ${names[event.fromAgentKey]?:event.fromAgentKey}  ⇢  ${names[event.toAgentKey]?:event.toAgentKey}",
-                            color=Color(0xFFB5D9C2),fontSize=9.sp)
+                    events.filter { it.type == "agent_message_sent" }.forEach { event ->
+                        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.Send, null, tint = Color(0xFFBFA0E8), modifier = Modifier.size(12.dp))
+                                Spacer(Modifier.width(5.dp))
+                                Text(
+                                    "${names[event.fromAgentKey] ?: event.fromAgentKey}  ⇢  ${names[event.toAgentKey] ?: event.toAgentKey}",
+                                    color = Color(0xFFBFA0E8), fontSize = 9.sp, fontWeight = FontWeight.Bold
+                                )
+                            }
+                            Surface(
+                                color = Color(0xFF202A37),
+                                shape = RoundedCornerShape(11.dp),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF8F7AB8).copy(alpha = .35f))
+                            ) {
+                                Text(
+                                    event.message,
+                                    Modifier.fillMaxWidth().padding(10.dp),
+                                    color = Color(0xFFDCE4F0), fontSize = 9.sp, lineHeight = 16.sp
+                                )
+                            }
+                        }
+                    }
+                    events.filter { it.type == "agent_handoff" }.forEach { event ->
+                        Text(
+                            "اتصال فعال ثبت‌شده: ${names[event.fromAgentKey] ?: event.fromAgentKey}  ⇢  ${names[event.toAgentKey] ?: event.toAgentKey}",
+                            color = Color(0xFFB5D9C2), fontSize = 9.sp
+                        )
                     }
                 }
             }
