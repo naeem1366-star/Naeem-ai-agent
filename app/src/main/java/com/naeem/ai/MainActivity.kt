@@ -3748,13 +3748,13 @@ fun NaeemApp(
                 Modifier.fillMaxSize()
                     .background(
                     Brush.verticalGradient(
-                        listOf(Color(0xFF080D1B), Color(0xFF0B1021), Color(0xFF111A31), Color(0xFF080D1B))
+                        listOf(Color(0xFF080A0D), Color(0xFF11151A), Color(0xFF1A2028), Color(0xFF080A0D))
                     )
                 )
                     .drawBehind {
                         drawCircle(
                             Brush.radialGradient(
-                                listOf(Color(0x334B8DCE), Color(0x183B68A8), Color.Transparent),
+                                listOf(Color(0x225F9FE6), Color(0x123F6E9D), Color.Transparent),
                                 center = Offset(size.width * 0.5f, size.height * (0.92f - chatFlowPosition * 0.50f)),
                                 radius = size.height * 0.92f
                             ),
