@@ -2450,7 +2450,7 @@ fun NaeemApp(
                     } else ""
                     val userContext = profileContext + memoryContext + learningContext + priorConversationContext
                     val assistantMessageIndex = messages.size
-                    messages.add(ChatMessage("", false))
+                    messages.add(ChatMessage("…", false))
                     val streamedReply = StringBuilder()
                     val onTextDelta: suspend (String) -> Unit = { delta ->
                         withContext(Dispatchers.Main) {
@@ -2475,7 +2475,7 @@ fun NaeemApp(
                     if (speakAnswer) playAnswer(answer)
                 }
             } catch (e: Exception) {
-                if (messages.lastOrNull()?.let { !it.fromUser && it.text.isBlank() } == true) {
+                if (messages.lastOrNull()?.let { !it.fromUser && (it.text.isBlank() || it.text == "…") } == true) {
                     messages.removeAt(messages.lastIndex)
                 }
                 error = e.message ?: "خطای نامشخص"
