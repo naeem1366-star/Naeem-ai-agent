@@ -1294,7 +1294,14 @@ fun NaeemApp(
             if (index >= 0) messages[index] = messages[index].copy(dnaSaved = true)
         }
     }
-    suspend fun sendChat(text: String, image: String? = null, paidFeature: String? = null, paidModelConfirmed: Boolean = false, approvedPaidCredits: Long = 0L): String {
+    suspend fun sendChat(
+        text: String,
+        image: String? = null,
+        paidFeature: String? = null,
+        paidModelConfirmed: Boolean = false,
+        approvedPaidCredits: Long = 0L,
+        onTextDelta: suspend (String) -> Unit = {}
+    ): String {
         val gateway = BuildConfig.CHAT_GATEWAY_URL.trim()
         check(gateway.isNotBlank()) {
             if (isEnglish) "EMA secure chat service is not configured. Please try again later."
@@ -1305,10 +1312,11 @@ fun NaeemApp(
         } else {
             client.sendViaGateway(
                 gateway, token, model, text, image,
-                history = messages.dropLast(1).takeLast(16).map { it.fromUser to it.text },
+                history = messages.dropLast(2).takeLast(16).map { it.fromUser to it.text },
                 providerId = selectedChatProvider,
                 allowPaid = paidModelConfirmed,
-                approvedMaxCredits = approvedPaidCredits
+                approvedMaxCredits = approvedPaidCredits,
+                onTextDelta = onTextDelta
             )
         }
         val currentAccessToken = chatAccessTokenProvider()
@@ -2441,21 +2449,35 @@ fun NaeemApp(
                         }.getOrDefault("")
                     } else ""
                     val userContext = profileContext + memoryContext + learningContext + priorConversationContext
+                    val assistantMessageIndex = messages.size
+                    messages.add(ChatMessage("", false))
+                    val streamedReply = StringBuilder()
+                    val onTextDelta: suspend (String) -> Unit = { delta ->
+                        withContext(Dispatchers.Main) {
+                            streamedReply.append(delta)
+                            if (assistantMessageIndex in messages.indices) {
+                                messages[assistantMessageIndex] = messages[assistantMessageIndex].copy(text = streamedReply.toString())
+                            }
+                        }
+                    }
                     val answer = if (searchMode) {
                         val findings = deepSearchClient.search(finalQuestion, 8, BuildConfig.CHAT_GATEWAY_URL, accessTokenForMemory)
                         val sourceText = findings.mapIndexed { index, item -> "[$index] ${item.title}\n${item.snippet}\nURL: ${item.url}" }.joinToString("\n\n")
                         val researchPrompt = "برای پرسش زیر یک گزارش پژوهشی دقیق و فارسی بنویس. از منابع زیر استفاده کن، ادعاها را به شماره منبع ارجاع بده، اختلاف اطلاعات را مشخص کن و در پایان فهرست منابع را با URL کامل بیاور. اگر منابع کافی نیستند صادقانه بگو.\n\nپرسش: $finalQuestion\n\nمنابع وب:\n$sourceText$userContext"
-                        val report = sendChat(researchPrompt, image = imageToSend, paidFeature = featureForThisMessage, paidModelConfirmed = chatModelConfirmed, approvedPaidCredits = approvedPaidCredits)
+                        val report = sendChat(researchPrompt, image = imageToSend, paidFeature = featureForThisMessage, paidModelConfirmed = chatModelConfirmed, approvedPaidCredits = approvedPaidCredits, onTextDelta = onTextDelta)
                         report + "\n\nمنابع بررسی‌شده:\n" + findings.mapIndexed { index, item -> "[${index + 1}] ${item.title} — ${item.url}" }.joinToString("\n")
                     } else {
                         val memoryAwarePrompt = "زمینه کاربر:\n$userContext${twinStore.conversationContext(finalQuestion)}\n\nدرخواست کاربر:\n$finalQuestion"
-                        sendChat(memoryAwarePrompt, imageToSend, featureForThisMessage, paidModelConfirmed = chatModelConfirmed, approvedPaidCredits = approvedPaidCredits)
+                        sendChat(memoryAwarePrompt, imageToSend, featureForThisMessage, paidModelConfirmed = chatModelConfirmed, approvedPaidCredits = approvedPaidCredits, onTextDelta = onTextDelta)
                     }
                     learnDna(finalQuestion, answer)
-                    messages.add(ChatMessage(answer, false, provider = client.lastProviderLabel.takeIf { it.isNotBlank() }))
+                    messages[assistantMessageIndex] = ChatMessage(answer, false, provider = client.lastProviderLabel.takeIf { it.isNotBlank() })
                     if (speakAnswer) playAnswer(answer)
                 }
             } catch (e: Exception) {
+                if (messages.lastOrNull()?.let { !it.fromUser && it.text.isBlank() } == true) {
+                    messages.removeAt(messages.lastIndex)
+                }
                 error = e.message ?: "خطای نامشخص"
             } finally { busy = false }
         }
