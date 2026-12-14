@@ -222,7 +222,7 @@ The web app maps all 38 IDs: 9 are served by core web views (cinema routes into 
 Branch: feature/ema-web-tools-parity-20261214.
 
 - Think Room: added web research through the authenticated /v1/search/web gateway, multi-angle AI analysis grounded in returned source snippets, visible source links, and saved output.
-- Market Pulse: added a live public Binance 24-hour ticker view for BTC, ETH, BNB, SOL, XRP and DOGE. It shows price, 24-hour change, high/low, quote volume, source and capture time; the user can explicitly request an EMA analysis afterward. This is partial parity only: it does not yet cover the Android public Yahoo, Frankfurter, TGJU and TSETMC feeds or historical charts.
+- Market Pulse: added a live public Binance 24-hour ticker view for BTC, ETH, BNB, SOL, XRP and DOGE, plus Frankfurter / ECB reference exchange rates for USD against EUR, GBP, CHF and JPY. It shows price/change, high/low, quote volume, source and capture time; the user can explicitly request an EMA analysis afterward. This is partial parity only: Yahoo, TGJU, TSETMC feeds and historical charts remain to be ported.
 - News: added a web-search-backed result list through the authenticated /v1/search/web gateway, with source links and an explicit follow-up action for EMA summarization. This is not a continuous push feed or background news alert.
 - Naeem Trail: added foreground browser GPS recording with permission handling, timestamped coordinates, accuracy, approximate distance calculation and workspace persistence. Browser background tracking and offline map tile support remain unavailable in this web implementation.
 - Bumped the service-worker cache from v60 to v61 so existing web clients fetch the updated module script after deployment.
@@ -254,7 +254,7 @@ For each of the 38 tools, verify: entry/navigation, all inputs and validation, l
 | App Builder | AI-generated product/technical brief | Partial; build/artifact workflow |
 | Semantic Search | AI semantic analysis prompt | Partial; dedicated indexed corpus and ranked retrieval |
 | Content Safety | AI safety review workflow | Partial; structured severity/report and media checks |
-| Market Pulse | Live Binance ticker for six crypto assets | Partial; Yahoo, Frankfurter, TGJU, TSETMC, history charts and refresh tests |
+| Market Pulse | Live Binance ticker for six crypto assets plus Frankfurter / ECB reference FX | Partial; Yahoo, Frankfurter, TGJU, TSETMC, history charts and refresh tests |
 | Finance | Dedicated Finance core view | Partial; ledger parity and cross-device sync |
 | Instagram Analytics | Manual metrics and engagement analysis | Partial; official Meta connection remains absent |
 | News | Source-linked on-demand web search and optional EMA summary | Partial; verified continuous feed and alerts |
