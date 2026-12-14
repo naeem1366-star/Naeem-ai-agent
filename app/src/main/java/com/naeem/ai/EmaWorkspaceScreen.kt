@@ -173,7 +173,13 @@ fun EmaWorkspaceScreen(
     val suggestedTeam = remember(projectGoal, projectType) { buildWorkspaceTeam("$projectType $projectGoal") }
     val assignedTeam = remember(suggestedTeam, availableModels) {
         if (availableModels.isEmpty()) suggestedTeam else suggestedTeam.mapIndexed { index, agent ->
-            val model = availableModels[index % availableModels.size]
+            val preferredIndex = when (agent.key) {
+                "manager", "script", "researcher" -> 0
+                "director", "designer", "writer" -> 1
+                "editor", "quality" -> 2
+                else -> index % availableModels.size
+            }
+            val model = availableModels[preferredIndex.coerceAtMost(availableModels.lastIndex)]
             agent.copy(
                 modelMark = (model.maker.ifBlank { model.provider }).take(12),
                 modelLabel = model.name,
@@ -205,7 +211,7 @@ fun EmaWorkspaceScreen(
             val detail = runCatching { client.loadTaskDetail(token, activeTaskId) }.getOrNull()
             if (detail != null) {
                 taskDetail = detail
-                activeAgentKey = if (detail.task.status == "running" && detail.events.lastOrNull()?.type == "agent_started") {
+                activeAgentKey = if (detail.task.status == "running" && detail.events.lastOrNull()?.type in setOf("agent_started", "agent_handoff")) {
                     detail.events.lastOrNull()?.agentKey
                 } else null
                 if (detail.task.status == "completed" || detail.task.status == "failed") {
