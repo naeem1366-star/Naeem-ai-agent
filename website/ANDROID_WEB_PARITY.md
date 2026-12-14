@@ -226,7 +226,7 @@ Branch: feature/ema-web-tools-parity-20261214.
 - News: added a web-search-backed result list through the authenticated /v1/search/web gateway, with source links and an explicit follow-up action for EMA summarization. This is not a continuous push feed or background news alert.
 - Naeem Trail: added foreground browser GPS recording with permission handling, timestamped coordinates, accuracy, approximate distance calculation and workspace persistence. Browser background tracking and offline map tile support remain unavailable in this web implementation.
 - Bumped the service-worker cache from v60 to v61 so existing web clients fetch the updated module script after deployment.
-- Result persistence for Market Pulse and News is intentionally non-destructive: the current result view stays visible while the record is saved and the history list is refreshed.
+- Result persistence for Market Pulse, News, Think Room, AI-generated media, voice conversion, TTS, and saved podcast/music items is non-destructive: saving history no longer rerenders away the current result or preview.
 
 ### Current parity status (source review, not end-to-end certification)
 
