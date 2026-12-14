@@ -452,7 +452,7 @@ fun EmaWorkspaceScreen(
                     WorkspaceSectionTitle("شروع مأموریت جدید", "سه مرحلهٔ کوتاه را کامل کن؛ سپس وارد دفتر زندهٔ ایجنت‌ها می‌شوی.")
                     Card(colors = CardDefaults.cardColors(containerColor = WorkspacePanelAlt), shape = RoundedCornerShape(14.dp)) {
                         Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                            Text("مرحله \${wizardStep + 1} از ۳", color = WorkspaceGold, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            Text("مرحله ${wizardStep + 1} از ۳", color = WorkspaceGold, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                             LinearProgressIndicator(
                                 progress = { (wizardStep + 1) / 3f },
                                 modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(8.dp)),
@@ -576,6 +576,7 @@ fun EmaWorkspaceScreen(
                 }
             }
         }
+        }
         if (team.isEmpty() && selectedTab == "setup") {
                             Row(
                                 Modifier.fillMaxWidth().background(WorkspaceBg).navigationBarsPadding()
@@ -637,6 +638,7 @@ fun EmaWorkspaceScreen(
                             }
         
         }
+
     }
 
     if (selectedAgent != null) {
