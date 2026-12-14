@@ -59,35 +59,6 @@ class ChatClient {
             .get()
             .build()
         http.newCall(request).execute().use { response ->
-            val contentType = response.header("Content-Type").orEmpty()
-            if (response.isSuccessful && contentType.contains("text/event-stream", ignoreCase = true)) {
-                val source = response.body?.source() ?: throw IllegalStateException("جریان پاسخ از سرور دریافت نشد.")
-                val accumulated = StringBuilder()
-                while (!source.exhausted()) {
-                    val line = source.readUtf8Line() ?: break
-                    if (!line.startsWith("data:")) continue
-                    val data = line.removePrefix("data:").trim()
-                    if (data.isBlank()) continue
-                    if (data == "[DONE]") break
-                    val delta = runCatching {
-                        val packet = JSONObject(data)
-                        val choice = packet.optJSONArray("choices")?.optJSONObject(0)
-                        val value = choice?.optJSONObject("delta")?.opt("content")
-                        when (value) {
-                            is String -> value
-                            is JSONArray -> buildString {
-                                for (i in 0 until value.length()) append(value.optJSONObject(i)?.optString("text").orEmpty())
-                            }
-                            else -> ""
-                        }
-                    }.getOrDefault("")
-                    if (delta.isNotEmpty()) {
-                        accumulated.append(delta)
-                        onTextDelta(delta)
-                    }
-                }
-                return@use accumulated.toString().ifBlank { "پاسخی دریافت نشد." }
-            }
             val raw = response.body?.string().orEmpty()
             if (!response.isSuccessful) {
                 val detail = runCatching {
@@ -243,6 +214,35 @@ class ChatClient {
             .build()
 
         http.newCall(request).execute().use { response ->
+            val contentType = response.header("Content-Type").orEmpty()
+            if (response.isSuccessful && contentType.contains("text/event-stream", ignoreCase = true)) {
+                val source = response.body?.source() ?: throw IllegalStateException("جریان پاسخ از سرور دریافت نشد.")
+                val accumulated = StringBuilder()
+                while (!source.exhausted()) {
+                    val line = source.readUtf8Line() ?: break
+                    if (!line.startsWith("data:")) continue
+                    val data = line.removePrefix("data:").trim()
+                    if (data.isBlank()) continue
+                    if (data == "[DONE]") break
+                    val delta = runCatching {
+                        val packet = JSONObject(data)
+                        val choice = packet.optJSONArray("choices")?.optJSONObject(0)
+                        val value = choice?.optJSONObject("delta")?.opt("content")
+                        when (value) {
+                            is String -> value
+                            is JSONArray -> buildString {
+                                for (i in 0 until value.length()) append(value.optJSONObject(i)?.optString("text").orEmpty())
+                            }
+                            else -> ""
+                        }
+                    }.getOrDefault("")
+                    if (delta.isNotEmpty()) {
+                        accumulated.append(delta)
+                        onTextDelta(delta)
+                    }
+                }
+                return@use accumulated.toString().ifBlank { "پاسخی دریافت نشد." }
+            }
             val raw = response.body?.string().orEmpty()
             if (!response.isSuccessful) {
                 val parsedError = runCatching { JSONObject(raw) }.getOrNull()
