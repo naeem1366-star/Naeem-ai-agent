@@ -2809,7 +2809,7 @@ fun NaeemApp(
                         .onGloballyPositioned { chatToolbarHeightPx = it.size.height }
                 ) {
                     Column(
-                        Modifier.fillMaxWidth().navigationBarsPadding()
+                        Modifier.fillMaxWidth().navigationBarsPadding() // Scaffold resize handles IME; avoid a second keyboard inset
                             .padding(horizontal = 7.dp, vertical = 5.dp),
                         verticalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
