@@ -151,6 +151,11 @@ class BillingClient(private val gatewayUrl:String) {
         }
     }
 
+    suspend fun adminDeleteOrder(token:String,orderId:String) {
+        require(orderId.matches(Regex("(?i)[0-9a-f-]{36}"))) { "شناسه سفارش معتبر نیست." }
+        call("/v1/billing/admin/orders/"+orderId,token,"DELETE")
+    }
+
     suspend fun adminOrders(token:String):List<BillingAdminOrder> {
         val json=call("/v1/billing/admin/orders",token)
         val array=json.optJSONArray("orders") ?: JSONArray()
