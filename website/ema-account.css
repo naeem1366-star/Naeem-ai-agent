@@ -10,4 +10,4 @@
 /* EMA compact navigation and conversation history */
 .nav{gap:7px!important}.nav button{font-size:11px!important;padding:8px 11px!important;min-height:38px}.nav button .txt{font-size:11px!important;line-height:1.35}
 @media(max-width:700px){.nav{gap:3px!important}.nav button{font-size:8px!important;padding:5px 6px!important;flex-basis:60px!important;min-height:48px!important}.nav button .txt{font-size:8px!important}.nav .ico{font-size:16px!important}}
-.ema-record small{display:none!important}.ema-record{padding:9px 10px!important;gap:7px!important}.ema-record b{font-size:12px!important;line-height:1.45}.ema-inline-actions{gap:5px!important}
+.ema-conversation-record small{display:none!important}.ema-conversation-record{padding:9px 10px!important;gap:7px!important}.ema-conversation-record b{font-size:12px!important;line-height:1.45}.ema-conversation-record .ema-inline-actions{gap:5px!important}
