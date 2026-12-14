@@ -180,7 +180,7 @@ fun EmaWorkspaceScreen(
         OfficeFloor(
             team = team.ifEmpty { suggestedTeam },
             onAgentClick = { selectedAgent = it },
-            communicationActive = busy,
+            communicationActive = false,
             workingAgentKey = if (busy) "manager" else null
         )
 
