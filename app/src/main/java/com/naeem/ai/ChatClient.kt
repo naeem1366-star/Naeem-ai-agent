@@ -164,8 +164,10 @@ class ChatClient {
         history: List<Pair<Boolean, String>> = emptyList(),
         providerId: String = "auto",
         allowPaid: Boolean = false,
-        approvedMaxCredits: Long = 0L
+        approvedMaxCredits: Long = 0L,
+        onDelta: ((String) -> Unit)? = null
     ): String = withContext(Dispatchers.IO) {
+        val streaming = onDelta != null && providerId != "gisoo"
         lastProviderLabel = ""
         val root = gatewayUrl.trim().trimEnd('/')
         require(root.startsWith("https://", ignoreCase = true)) { "نشانی درگاه امن چت تنظیم نشده است." }
@@ -203,7 +205,7 @@ class ChatClient {
             .put("app_version", BuildConfig.VERSION_NAME)
             .put("messages", conversation)
             .put("max_tokens", 1600)
-            .put("stream", false)
+            .put("stream", streaming)
         val request = Request.Builder()
             .url("$root/v1/chat/completions")
             .header("apikey", EmaSupabaseConfig.PUBLISHABLE_KEY)
@@ -213,8 +215,8 @@ class ChatClient {
             .build()
 
         http.newCall(request).execute().use { response ->
-            val raw = response.body?.string().orEmpty()
             if (!response.isSuccessful) {
+                val raw = response.body?.string().orEmpty()
                 val parsedError = runCatching { JSONObject(raw) }.getOrNull()
                 val errorObj = parsedError?.optJSONObject("error")
                 val detail = (errorObj?.optString("message")?.takeIf { it.isNotBlank() }
@@ -236,6 +238,39 @@ class ChatClient {
                 }
                 throw ChatGatewayException(response.code, "خطای چت (HTTP ${response.code}): $detail ${hint}".trim())
             }
+            if (streaming) {
+                val providerName = response.header("X-EMA-Provider").orEmpty()
+                val providerModel = response.header("X-EMA-Model").orEmpty()
+                lastProviderLabel = if (providerName.isNotBlank()) {
+                    (if (providerName.equals("Groq", ignoreCase = true)) "ایما" else providerName) +
+                        if (providerModel.isNotBlank()) " · $providerModel" else ""
+                } else ""
+                val source = response.body?.source()
+                    ?: throw ChatGatewayException(502, "پاسخ جریانی از سرور دریافت نشد.")
+                val assembled = StringBuilder()
+                while (!source.exhausted()) {
+                    val line = source.readUtf8Line() ?: break
+                    if (!line.startsWith("data:")) continue
+                    val eventData = line.substringAfter("data:").trim()
+                    if (eventData == "[DONE]") break
+                    val event = runCatching { JSONObject(eventData) }.getOrNull() ?: continue
+                    val delta = event.optJSONArray("choices")?.optJSONObject(0)
+                        ?.optJSONObject("delta")?.opt("content")
+                    val chunk = when (delta) {
+                        is String -> delta
+                        is JSONArray -> buildString {
+                            for (i in 0 until delta.length()) append(delta.optJSONObject(i)?.optString("text").orEmpty())
+                        }
+                        else -> ""
+                    }
+                    if (chunk.isNotEmpty()) {
+                        assembled.append(chunk)
+                        onDelta?.invoke(chunk)
+                    }
+                }
+                return@use assembled.toString().ifBlank { "پاسخی دریافت نشد." }
+            }
+            val raw = response.body?.string().orEmpty()
             val responseJson = JSONObject(raw)
             val providerInfo = responseJson.optJSONObject("ema_provider")
             val providerName = providerInfo?.optString("name").orEmpty()
