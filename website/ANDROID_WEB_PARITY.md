@@ -240,3 +240,49 @@ Branch: feature/ema-web-tools-parity-20261214.
 ### Acceptance gate for declaring migration complete
 
 For each of the 38 tools, verify: entry/navigation, all inputs and validation, loading/progress, success result, failure and empty states, permissions, model/provider routing, explicit billing confirmation where applicable, save/edit/delete behavior, account sync across a second device, mobile layout, and real provider operation. Keep each tool marked partial until its relevant checks pass; do not infer completion from source code alone.
+
+
+### Tool-by-tool migration tracker — 38 Android tools
+
+| Android tool | Current web implementation | Status / remaining work |
+|---|---|---|
+| Music | Music discovery, search and previews | Partial; playback/favorites and signed-in testing |
+| Cinema | Discover view in movie mode | Partial; title catalog, playback and region checks |
+| Podcasts | Podcast search, RSS save, episode listing/playback | Partial; external RSS/CORS and account sync tests |
+| Games | Dedicated Games core view | Partial; compare all Android game modes and saved sessions |
+| Think Room | Web research, multi-angle AI analysis, source links, saved output | Partial; project tabs and project/task editing |
+| App Builder | AI-generated product/technical brief | Partial; build/artifact workflow |
+| Semantic Search | AI semantic analysis prompt | Partial; dedicated indexed corpus and ranked retrieval |
+| Content Safety | AI safety review workflow | Partial; structured severity/report and media checks |
+| Market Pulse | Live Binance ticker for six crypto assets | Partial; Yahoo, Frankfurter, TGJU, TSETMC, history charts and refresh tests |
+| Finance | Dedicated Finance core view | Partial; ledger parity and cross-device sync |
+| Instagram Analytics | Manual metrics and engagement analysis | Partial; official Meta connection remains absent |
+| News | Source-linked on-demand web search and optional EMA summary | Partial; verified continuous feed and alerts |
+| EMA Settings | Dedicated Settings core view | Partial; provider/model/privacy/diagnostics parity tests |
+| Digital DNA | User-entered interests, skills and goals | Partial; Android source/confidence review and edit/delete parity |
+| Notebook & Planner | Task records and browser reminders | Partial; reminder behavior requires active page and permission |
+| Future Lab | AI thought-experiment workflow | Partial; all 12 experiences and saved-session parity |
+| Product Lens / Real Price | Image identification and web price search | Partial; verified offer matching and currency normalization |
+| PC Control | Connection settings only | Gap; QR/PIN pairing, certificate pinning and live remote control |
+| Image Studio | Dedicated Image Studio core view | Partial; model catalog, reference inputs, costs and result save tests |
+| Advanced Video Studio | Gateway model catalog, job submit/poll and MP4 retrieval | Connected; live provider/wallet test pending |
+| Free Beginner Video | Free model filtering and gateway generation | Connected; real free quota/provider test pending |
+| EMA Video Editor | Local clip preview | Gap; merged multi-clip MP4 export |
+| AI Music Creation | NetArz model catalog and generation route | Connected; live provider/wallet/result persistence test pending |
+| Image Album | Dedicated Album core view | Partial; delete/manage and cross-device parity |
+| Text Chat | Dedicated Chat core view | Partial; history, attachments, model routing and mobile parity tests |
+| Live Conversation | Browser speech recognition plus authenticated Persian TTS | Partial; not full-duplex live audio |
+| Speech to Text | Browser speech recognition | Partial; file transcription and browser compatibility |
+| Text to Speech | Authenticated Persian speech endpoint | Connected; voice catalog and download parity tests |
+| Voice Changer | Gisoo model catalog and voice-change endpoint | Connected; live account/provider test pending |
+| Health & Nutrition | Dedicated Health core view | Partial; nutrition accuracy, history and sync tests |
+| Medication Reminders | Schedule records and browser notifications | Partial; active-page limitation and reminder history |
+| Sports & Fitness | Activity records and AI assistance | Partial; detailed workout metrics and charts |
+| Travel & Companions | Trip planning and saved travel records | Partial; expense/member parity and live travel data |
+| Naeem Trail | Foreground GPS track recording, point accuracy and distance save | Partial; background GPS and offline maps |
+| Daily Journal | Journal records, edit and delete | Partial; Android category/timeline and cloud-sync parity |
+| Smart Memory | Dedicated Memory core view | Partial; approval, retention and account sync tests |
+| EMA Social | Authenticated profile, consent, discovery and connection requests | Connected; multi-account consent-based E2E test pending |
+| Weekly & Monthly Wrapped | AI summary over locally available finance/health/planner/sport/journal data | Partial; shared cloud dataset and calculation parity |
+
+No row is marked complete yet: the full acceptance gate requires real signed-in account, provider, permission, billing and second-device tests. "Connected" means a web route and service integration are present in source, not that live operation has been certified.
