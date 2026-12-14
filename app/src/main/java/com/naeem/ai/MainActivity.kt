@@ -926,7 +926,9 @@ fun NaeemApp(
     var conversationCloudSyncStatus by remember(chatUserId) { mutableStateOf("") }
     val messages = remember(conversationStore, activeConversationId, conversationReload) {
         mutableStateListOf<ChatMessage>().apply {
-            addAll(conversationStore.load(activeConversationId).map { ChatMessage(it.text, it.fromUser) })
+            addAll(conversationStore.load(activeConversationId).map {
+                ChatMessage(it.text, it.fromUser, mediaPath = it.mediaPath, mediaKind = it.mediaKind)
+            })
         }
     }
     var showConversationManager by remember(chatUserId) { mutableStateOf(false) }
@@ -1210,6 +1212,7 @@ fun NaeemApp(
                     ledgerEntries = ledgerStore.entries()
                     memories = dataStore.memories()
                     albumImages = dataStore.images()
+                    albumVideos = dataStore.videos()
                     activeConversationId = conversationStore.activeId()
                     conversationReload++
                     pendingAssistantAction = null
@@ -3783,11 +3786,7 @@ fun NaeemApp(
                     contentPadding = PaddingValues(vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    items(messages) { storedMsg ->
-                        val msg = if (storedMsg.mediaPath.isNullOrBlank() && storedMsg.mediaKind == null) {
-                            val stored = conversationStore.load(activeConversationId).getOrNull(messages.indexOf(storedMsg))
-                            if (stored?.mediaPath != null) storedMsg.copy(mediaPath = stored.mediaPath, mediaKind = stored.mediaKind) else storedMsg
-                        } else storedMsg
+                    items(messages) { msg ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = if (msg.fromUser) Arrangement.End else Arrangement.Start) {
                             Card(
                                 modifier = Modifier.fillMaxWidth(0.90f),
@@ -4261,7 +4260,7 @@ fun NaeemApp(
                                 "cinema" -> showDiscover = true
                                 "settings" -> showSettings = true
                                 "dna" -> requestDnaAccess()
-                                "album" -> { showAlbum = true; albumImages = dataStore.images() }
+                                "album" -> { showAlbum = true; albumImages = dataStore.images(); albumVideos = dataStore.videos() }
                                 "podcast" -> showPodcast = true
                                 "live" -> showLiveConversation = true
                                 "stt", "tts", "appbuilder", "semantic", "safety" -> showGisooStudio = true
