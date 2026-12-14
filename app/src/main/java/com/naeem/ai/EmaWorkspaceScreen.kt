@@ -611,7 +611,7 @@ fun EmaWorkspaceScreen(
         }
         if (team.isEmpty() && selectedTab == "setup") {
                             Row(
-                                Modifier.fillMaxWidth().background(WorkspaceBg).navigationBarsPadding()
+                                Modifier.fillMaxWidth().background(WorkspaceBg)
                                     .padding(horizontal = 14.dp, vertical = 10.dp),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
