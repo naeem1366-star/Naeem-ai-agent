@@ -452,7 +452,7 @@ fun EmaWorkspaceScreen(
                 }
             }
             "team" -> {
-                WorkspaceSectionTitle("اعضای دفتر", "حداکثر ۱۰ جایگاه تخصصی؛ اعضای لازم برای هر پروژه فعال می‌شوند.")
+                WorkspaceSectionTitle("اعضای دفتر", "هشت جایگاه تخصصی؛ اعضای لازم برای هر پروژه فعال می‌شوند.")
                 if (team.isEmpty()) {
                     EmptyWorkspaceCard("هنوز تیمی تشکیل نشده است", "یک پروژه تعریف کن تا EMA اعضای مناسب را پیشنهاد دهد.")
                     Button(onClick = { selectedTab = "office"; wizardStep = 0 }, colors = ButtonDefaults.buttonColors(containerColor = WorkspaceGold, contentColor = Color(0xFF17191D))) {
@@ -527,7 +527,7 @@ fun EmaWorkspaceScreen(
                     }
                     if (error.isNotBlank()) Text(error, color = Color(0xFFFFA5A0), fontSize = 12.sp)
                 } else {
-                    WorkspaceSectionTitle(projectTitle.ifBlank { projectType }, "تیم پیشنهادی EMA · ${team.size} متخصص از حداکثر ۱۰ جایگاه")
+                    WorkspaceSectionTitle(projectTitle.ifBlank { projectType }, "تیم پیشنهادی EMA · ${team.size} متخصص از ۸ جایگاه")
                     if (notice.isNotBlank()) {
                         Text(notice, color = WorkspaceGreen, fontSize = 11.sp)
                     }
