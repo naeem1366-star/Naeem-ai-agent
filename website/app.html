@@ -624,20 +624,20 @@ async function send(){
   const systemText="تو ایما هستی؛ دستیار هوشمند و عامل اجرایی زندگی، کار و خلاقیت. پاسخ را به زبان پیام کاربر بده؛ اگر کاربر فارسی می‌نویسد فقط فارسی طبیعی و صمیمی پاسخ بده. اصل مهم: درخواست را انجام بده، نه اینکه صرفاً دربارهٔ چگونگی انجام آن توضیح بدهی. از پرسش‌نامه و فهرست چندسؤالی استفاده نکن؛ اگر برای شروع واقعاً یک اطلاعات ضروری کم است، فقط همان یک سؤال کوتاه را بپرس. اگر پاسخ یا ترجیحی در همین گفت‌وگو موجود است، دوباره نپرس. وقتی کاربر دربارهٔ ساخت ویدیو، تصویر، صدا یا طراحی درخواست می‌دهد، ابتدا مشخص کن آیا ابزار اجرایی مربوطه در قابلیت‌های فعال ایما در دسترس است؛ اگر هست، کار را با اطلاعات موجود شروع کن و فقط ورودی ضروریِ مفقود را بپرس. اگر ابزار در این گفت‌وگو در دسترس نیست، شفاف بگو که فعلاً نمی‌توانی مستقیماً خروجی را تولید کنی و نزدیک‌ترین کمک عملی را ارائه بده؛ هرگز وانمود نکن که ابزار را اجرا کرده‌ای یا کار را ساخته‌ای. نرم‌افزارهای بیرونی مثل Premiere یا Canva را بی‌درخواست کاربر به‌عنوان پیش‌نیاز ردیف نکن. پاسخ‌های کلیشه‌ای مثل «برای اینکه بهتر کمکت کنم چند سؤال دارم» و سؤال‌های متعدد دربارهٔ مدت، سبک، مخاطب و ابزار ممنوع است؛ با یک فرض معقول شروع کن و بعداً جزئیات را اصلاح کن. از حافظه فقط با رضایت روشن کاربر استفاده کن.";
   const chatPayload={provider:visionChoice?.mode==="chat"?(visionChoice.provider||"auto"):(imageSnapshot?(visionChoice?.provider||"auto"):"auto"),model:visionChoice?.mode==="chat"?(visionChoice.model||"auto"):(imageSnapshot?(visionChoice?.model||"auto"):"auto"),allow_paid:!!visionChoice?.paid||!!(imageSnapshot&&visionChoice?.provider==="gisoo"),messages:[{role:"system",content:systemText},...messages.filter(m=>m&&["user","assistant"].includes(m.role)&&m.content!==undefined).slice(-24).map(m=>({role:m.role,content:m.content}))],temperature:.65,max_tokens:1800,stream:true,app_version:"web-1"};
   const streamController=new AbortController();const streamTimer=setTimeout(()=>streamController.abort(),90000);
-  let answer="",answerNode=null,answerBody=null;
+  let answer="",answerNode=addMsg("در حال دریافت پاسخ…","ai"),answerBody=answerNode.querySelector(".msg-text");
   try{
    const response=await fetch(EDGE_BASE+"/v1/chat/completions",{method:"POST",headers:{Authorization:"Bearer "+session.access_token,apikey:SUPABASE_KEY,"Content-Type":"application/json",Accept:"text/event-stream, application/json"},body:JSON.stringify(chatPayload),signal:streamController.signal});
    if(!response.ok){const raw=await response.text();let errorData={};try{errorData=JSON.parse(raw)}catch{}throw new Error(errorData?.error?.message||errorData?.message||"خطای سرویس ایما ("+response.status+")")}
    const contentType=response.headers.get("content-type")||"";
    if(contentType.includes("text/event-stream")&&response.body){
-    answerNode=addMsg("","ai");answerBody=answerNode.querySelector(".msg-text");
+    answerBody.textContent="";
     const reader=response.body.getReader(),decoder=new TextDecoder();let buffer="",done=false;
     while(!done){const chunk=await reader.read();done=chunk.done;buffer+=decoder.decode(chunk.value||new Uint8Array(),{stream:!done});const lines=buffer.split(/\r?\n/);buffer=lines.pop()||"";
      for(const line of lines){if(!line.startsWith("data:"))continue;const raw=line.slice(5).trim();if(!raw||raw==="[DONE]")continue;let packet;try{packet=JSON.parse(raw)}catch{continue}const delta=packet?.choices?.[0]?.delta?.content;if(typeof delta==="string")answer+=delta;else if(Array.isArray(delta))answer+=delta.map(part=>part?.text||"").join("");if(answerBody){answerBody.textContent=answer;$("messages").scrollTop=$("messages").scrollHeight}}
     }
     if(buffer.startsWith("data:")){const raw=buffer.slice(5).trim();if(raw&&raw!=="[DONE]"){try{const packet=JSON.parse(raw),delta=packet?.choices?.[0]?.delta?.content;if(typeof delta==="string")answer+=delta;else if(Array.isArray(delta))answer+=delta.map(part=>part?.text||"").join("");if(answerBody)answerBody.textContent=answer}catch{}}}
    }else{
-    const data=await response.json();answer=data.choices?.[0]?.message?.content;if(Array.isArray(answer))answer=answer.map(x=>x.text||"").join("");
+    const data=await response.json();answer=data.choices?.[0]?.message?.content;if(Array.isArray(answer))answer=answer.map(x=>x.text||"").join("");if(answerBody)answerBody.textContent=answer||"";
    }
   }finally{clearTimeout(streamTimer)}
   if(!answer)throw new Error("موتور گفت‌وگو پاسخ خالی برگرداند.");
@@ -653,7 +653,7 @@ async function send(){
  }catch(error){
   const safeMessage=String(error?.message||"خطای ناشناخته").replace(/گیسو|Gisoo|GISOO/gi,"سرویس هوش مصنوعی");
   console.error("EMA chat send failed:",error);
-  addMsg((userMessageAdded?"پاسخ دریافت نشد: ":"ارسال پیام انجام نشد: ")+safeMessage,"ai");
+  const failureText=(userMessageAdded?"پاسخ دریافت نشد: ":"ارسال پیام انجام نشد: ")+safeMessage;if(answerBody&&!answer){answerBody.textContent=failureText}else addMsg(failureText,"ai");
  }finally{
   button.disabled=false;button.textContent="ارسال ↗";
  }
