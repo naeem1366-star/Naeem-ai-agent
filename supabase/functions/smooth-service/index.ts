@@ -3977,7 +3977,7 @@ Deno.serve(async (request: Request) => {
     );
     // Append only Gisoo chat models explicitly marked free by its live catalog.
     // Unknown or missing pricing is never assumed to be free.
-    if (requestedProvider === "auto" && !containsImage && gisooKey && gisooBaseAllowed) {
+    if (requestedProvider === "auto" && gisooKey && gisooBaseAllowed) {
       try {
         const catalog = await fetchGisooCatalog("chat");
         const pinnedFreeModel = String(Deno.env.get("GISOO_FREE_CHAT_MODEL") || "").trim();
@@ -3988,13 +3988,17 @@ Deno.serve(async (request: Request) => {
             (typeof value === "number" || (typeof value === "string" && value.trim() !== ""))
           ).map(([, value]) => Number(value));
           const zeroRated = rateFields.length > 0 && rateFields.every((value) => Number.isFinite(value) && value <= 0);
-          return item.free === true || item.is_free === true || item.isFree === true ||
+          const explicitlyFree = item.free === true || item.is_free === true || item.isFree === true ||
             pricing.free === true || pricing.is_free === true || zeroRated ||
             (!!pinnedFreeModel && item.id === pinnedFreeModel);
+          const capabilities = item?.capabilities || {};
+          const supportsVision = capabilities.vision === true || capabilities.image_input === true ||
+            capabilities.input_image === true || capabilities.image === true;
+          return explicitlyFree && (!containsImage || supportsVision);
         });
         const gisooFreeProviders = freeRows.map((item: any) => ({
           name: "Gisoo Free", key: gisooKey, base: gisooBase,
-          model: String(item.id), visionModel: "", imageModel: "", speechModel: "",
+          model: String(item.id), visionModel: containsImage ? String(item.id) : "", imageModel: "", speechModel: "",
           gisooFree: true,
         }));
         const groqIndex = candidates.findIndex((provider) => provider.name === "Groq");
