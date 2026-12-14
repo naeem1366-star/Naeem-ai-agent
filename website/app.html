@@ -531,14 +531,14 @@ async function openVisionModelChooser(taskOrMode="analysis"){
   catalogNote=models.length?"فهرست زنده مدل‌های قابل اجرا دریافت شد. مدل پولی فقط پس از تأیید تو اجرا می‌شود.":"برای این کار، مدل دارای تعرفه و مسیر اجرایی فعال پیدا نشد؛ هیچ درخواستی ارسال نمی‌شود.";
  }catch(error){console.warn("EMA task model catalog unavailable",error);catalogNote="دریافت فهرست مدل‌ها ناموفق بود؛ برای جلوگیری از هزینه نامعلوم، درخواست ارسال نمی‌شود."}
  const overlay=document.createElement("div");overlay.id="emaVisionModelPicker";
- Object.assign(overlay.style,{position:"fixed",inset:"0",zIndex:"99999",background:"rgba(4,8,18,.82)",display:"grid",placeItems:"center",padding:"18px"});
- const panel=document.createElement("div");Object.assign(panel.style,{width:"min(100%,540px)",maxHeight:"min(85vh,760px)",overflow:"auto",background:"var(--card,#171d2d)",color:"var(--text,#fff)",border:"1px solid rgba(255,255,255,.14)",borderRadius:"18px",padding:"20px",boxShadow:"0 20px 70px rgba(0,0,0,.45)"});
+ Object.assign(overlay.style,{position:"fixed",inset:"0",zIndex:"99999",background:"rgba(4,8,18,.86)",display:"flex",alignItems:"center",justifyContent:"center",padding:"max(10px,env(safe-area-inset-top)) 12px max(10px,env(safe-area-inset-bottom))",overflowY:"auto",overscrollBehavior:"contain",WebkitOverflowScrolling:"touch"});
+ const panel=document.createElement("div");Object.assign(panel.style,{width:"min(100%,540px)",maxHeight:"calc(100dvh - 24px)",overflowY:"auto",overflowX:"hidden",overscrollBehavior:"contain",WebkitOverflowScrolling:"touch",flex:"0 0 auto",background:"var(--card,#171d2d)",color:"var(--text,#fff)",border:"1px solid rgba(255,255,255,.14)",borderRadius:"18px",padding:"clamp(14px,4vw,20px)",boxShadow:"0 20px 70px rgba(0,0,0,.45)"});
  const title=document.createElement("h3");title.textContent="انتخاب مدل برای "+task.label;title.style.margin="0 0 8px";
  const desc=document.createElement("p");desc.textContent="مدل‌های سازگار با همین درخواست نمایش داده می‌شوند. انتخاب و تأیید نهایی با توست.";desc.className="hint";
  const select=document.createElement("select");select.className="field";select.style.width="100%";
  if(task.type==="chat"&&!task.imageInput){const free=document.createElement("option");free.value="auto";free.textContent="گفت‌وگوی رایگان ایما — بدون کسر اعتبار";select.appendChild(free)}
  for(const item of models){const opt=document.createElement("option");opt.value=item.id;const estimate=estimateTaskCredits(item,task);const priceText=item.free===true?" · رایگان":estimate?" · حدود "+estimate.toLocaleString("fa-IR")+" کردیت":" · تعرفه زنده؛ برآورد در دسترس نیست";opt.textContent=String(item.name||item.display_name||item.id)+priceText;select.appendChild(opt)}
- const note=document.createElement("p");note.className="hint";note.textContent=catalogNote;note.style.margin="10px 0";
+ const note=document.createElement("p");note.className="hint";note.textContent=catalogNote;Object.assign(note.style,{margin:"10px 0",padding:"10px 12px",borderRadius:"12px",background:"rgba(255,255,255,.045)",lineHeight:"1.8",overflowWrap:"anywhere",flex:"0 0 auto"});
  const actions=document.createElement("div");Object.assign(actions.style,{display:"flex",gap:"8px",justifyContent:"flex-end",marginTop:"16px"});
  const cancel=document.createElement("button");cancel.type="button";cancel.className="btn secondary";cancel.textContent="انصراف";
  const proceed=document.createElement("button");proceed.type="button";proceed.className="btn";proceed.textContent="انتخاب و ادامه";proceed.disabled=!models.length&&(task.type!=="chat"||task.imageInput);
@@ -555,7 +555,7 @@ async function openVisionModelChooser(taskOrMode="analysis"){
   }
   close();send();
  };
- actions.append(cancel,proceed);panel.append(title,desc,select,note,actions);overlay.appendChild(panel);
+ actions.append(cancel,proceed);actions.style.position="sticky";actions.style.bottom="-1px";actions.style.paddingTop="10px";actions.style.paddingBottom="2px";actions.style.background="var(--card,#171d2d)";actions.style.zIndex="1";panel.append(title,desc,select,note,actions);overlay.appendChild(panel);
  overlay.addEventListener("click",e=>{if(e.target===overlay)close()});document.body.appendChild(overlay);
 }
 async function send(){
@@ -585,14 +585,8 @@ async function send(){
   attachedImage=null;
   $("chatImage").value="";
   button.textContent="در حال پاسخ‌گویی…";
-  const freshConversation=messages.filter(m=>m?.role==="user").length===1;
-  let priorContext="";
-  if(freshConversation){
-   try{priorContext=await loadPriorChatContext(session)}
-   catch(error){console.warn("EMA prior chat context unavailable:",error);toast("پیشینهٔ چت‌های قبلی فعلاً بارگذاری نشد؛ پیام فعلی ادامه پیدا می‌کند.")}
-  }
-  try{await persistCurrentConversation(session)}
-  catch(error){console.warn("EMA conversation pre-save failed:",error);toast("پیام ارسال می‌شود؛ ذخیرهٔ ابری تاریخچه فعلاً انجام نشد.")}
+  // Keep the provider request on the critical path: persist the user turn in parallel.
+  const persistBeforeReply=persistCurrentConversation(session).catch(error=>{console.warn("EMA conversation pre-save failed:",error);return null;});
   if(visionChoice?.mode==="image"){
    const edited=await emaRequest("/v1/images/generations",{method:"POST",body:JSON.stringify({model:visionChoice.model,prompt:text||"عکس را با حفظ سوژه اصلی بهبود بده.",...(imageSnapshot?{image:imageSnapshot}:{}),n:1,output_format:"png"})});
    const item=edited.data?.[0]||{};
@@ -627,19 +621,33 @@ async function send(){
    player.controls=true;player.src=audioUrl;player.style.display="block";player.style.width="100%";player.style.marginTop="8px";node.appendChild(player);
    messages.push({role:"assistant",content:"فایل گفتار ساخته شد."});write("messages",messages);try{await persistCurrentConversation(session)}catch{}return;
   }
-  const systemText="تو ایما هستی؛ دستیار هوشمند و عامل اجرایی زندگی، کار و خلاقیت. پاسخ را به زبان پیام کاربر بده؛ اگر کاربر فارسی می‌نویسد فقط فارسی طبیعی و صمیمی پاسخ بده. اصل مهم: درخواست را انجام بده، نه اینکه صرفاً دربارهٔ چگونگی انجام آن توضیح بدهی. از پرسش‌نامه و فهرست چندسؤالی استفاده نکن؛ اگر برای شروع واقعاً یک اطلاعات ضروری کم است، فقط همان یک سؤال کوتاه را بپرس. اگر پاسخ یا ترجیحی در همین گفت‌وگو یا پیشینهٔ مجاز موجود است، دوباره نپرس. وقتی کاربر دربارهٔ ساخت ویدیو، تصویر، صدا یا طراحی درخواست می‌دهد، ابتدا مشخص کن آیا ابزار اجرایی مربوطه در قابلیت‌های فعال ایما در دسترس است؛ اگر هست، کار را با اطلاعات موجود شروع کن و فقط ورودی ضروریِ مفقود را بپرس. اگر ابزار در این گفت‌وگو در دسترس نیست، شفاف بگو که فعلاً نمی‌توانی مستقیماً خروجی را تولید کنی و نزدیک‌ترین کمک عملی را ارائه بده؛ هرگز وانمود نکن که ابزار را اجرا کرده‌ای یا کار را ساخته‌ای. نرم‌افزارهای بیرونی مثل Premiere یا Canva را بی‌درخواست کاربر به‌عنوان پیش‌نیاز ردیف نکن. پاسخ‌های کلیشه‌ای مثل «برای اینکه بهتر کمکت کنم چند سؤال دارم» و سؤال‌های متعدد دربارهٔ مدت، سبک، مخاطب و ابزار ممنوع است؛ با یک فرض معقول شروع کن و بعداً جزئیات را اصلاح کن. از حافظه فقط با رضایت روشن کاربر استفاده کن."+priorContext;
-  const data=await emaRequest("/v1/chat/completions",{method:"POST",body:JSON.stringify({provider:visionChoice?.mode==="chat"?(visionChoice.provider||"auto"):(imageSnapshot?(visionChoice?.provider||"auto"):"auto"),model:visionChoice?.mode==="chat"?(visionChoice.model||"auto"):(imageSnapshot?(visionChoice?.model||"auto"):"auto"),allow_paid:!!visionChoice?.paid||!!(imageSnapshot&&visionChoice?.provider==="gisoo"),messages:[{role:"system",content:systemText},...messages.filter(m=>m&&["user","assistant"].includes(m.role)&&m.content!==undefined).slice(-24).map(m=>({role:m.role,content:m.content}))],temperature:.65,max_tokens:1800,app_version:"web-1"})});
-  let answer=data.choices?.[0]?.message?.content;
-  if(Array.isArray(answer))answer=answer.map(x=>x.text||"").join("");
+  const systemText="تو ایما هستی؛ دستیار هوشمند و عامل اجرایی زندگی، کار و خلاقیت. پاسخ را به زبان پیام کاربر بده؛ اگر کاربر فارسی می‌نویسد فقط فارسی طبیعی و صمیمی پاسخ بده. اصل مهم: درخواست را انجام بده، نه اینکه صرفاً دربارهٔ چگونگی انجام آن توضیح بدهی. از پرسش‌نامه و فهرست چندسؤالی استفاده نکن؛ اگر برای شروع واقعاً یک اطلاعات ضروری کم است، فقط همان یک سؤال کوتاه را بپرس. اگر پاسخ یا ترجیحی در همین گفت‌وگو موجود است، دوباره نپرس. وقتی کاربر دربارهٔ ساخت ویدیو، تصویر، صدا یا طراحی درخواست می‌دهد، ابتدا مشخص کن آیا ابزار اجرایی مربوطه در قابلیت‌های فعال ایما در دسترس است؛ اگر هست، کار را با اطلاعات موجود شروع کن و فقط ورودی ضروریِ مفقود را بپرس. اگر ابزار در این گفت‌وگو در دسترس نیست، شفاف بگو که فعلاً نمی‌توانی مستقیماً خروجی را تولید کنی و نزدیک‌ترین کمک عملی را ارائه بده؛ هرگز وانمود نکن که ابزار را اجرا کرده‌ای یا کار را ساخته‌ای. نرم‌افزارهای بیرونی مثل Premiere یا Canva را بی‌درخواست کاربر به‌عنوان پیش‌نیاز ردیف نکن. پاسخ‌های کلیشه‌ای مثل «برای اینکه بهتر کمکت کنم چند سؤال دارم» و سؤال‌های متعدد دربارهٔ مدت، سبک، مخاطب و ابزار ممنوع است؛ با یک فرض معقول شروع کن و بعداً جزئیات را اصلاح کن. از حافظه فقط با رضایت روشن کاربر استفاده کن.";
+  const chatPayload={provider:visionChoice?.mode==="chat"?(visionChoice.provider||"auto"):(imageSnapshot?(visionChoice?.provider||"auto"):"auto"),model:visionChoice?.mode==="chat"?(visionChoice.model||"auto"):(imageSnapshot?(visionChoice?.model||"auto"):"auto"),allow_paid:!!visionChoice?.paid||!!(imageSnapshot&&visionChoice?.provider==="gisoo"),messages:[{role:"system",content:systemText},...messages.filter(m=>m&&["user","assistant"].includes(m.role)&&m.content!==undefined).slice(-24).map(m=>({role:m.role,content:m.content}))],temperature:.65,max_tokens:1800,stream:true,app_version:"web-1"};
+  const streamController=new AbortController();const streamTimer=setTimeout(()=>streamController.abort(),90000);
+  let answer="",answerNode=null,answerBody=null;
+  try{
+   const response=await fetch(EDGE_BASE+"/v1/chat/completions",{method:"POST",headers:{Authorization:"Bearer "+session.access_token,apikey:SUPABASE_KEY,"Content-Type":"application/json",Accept:"text/event-stream, application/json"},body:JSON.stringify(chatPayload),signal:streamController.signal});
+   if(!response.ok){const raw=await response.text();let errorData={};try{errorData=JSON.parse(raw)}catch{}throw new Error(errorData?.error?.message||errorData?.message||"خطای سرویس ایما ("+response.status+")")}
+   const contentType=response.headers.get("content-type")||"";
+   if(contentType.includes("text/event-stream")&&response.body){
+    answerNode=addMsg("","ai");answerBody=answerNode.querySelector(".msg-text");
+    const reader=response.body.getReader(),decoder=new TextDecoder();let buffer="",done=false;
+    while(!done){const chunk=await reader.read();done=chunk.done;buffer+=decoder.decode(chunk.value||new Uint8Array(),{stream:!done});const lines=buffer.split(/\\r?\\n/);buffer=lines.pop()||"";
+     for(const line of lines){if(!line.startsWith("data:"))continue;const raw=line.slice(5).trim();if(!raw||raw==="[DONE]")continue;let packet;try{packet=JSON.parse(raw)}catch{continue}const delta=packet?.choices?.[0]?.delta?.content;if(typeof delta==="string")answer+=delta;else if(Array.isArray(delta))answer+=delta.map(part=>part?.text||"").join("");if(answerBody){answerBody.textContent=answer;$("messages").scrollTop=$("messages").scrollHeight}}
+    }
+   }else{
+    const data=await response.json();answer=data.choices?.[0]?.message?.content;if(Array.isArray(answer))answer=answer.map(x=>x.text||"").join("");
+   }
+  }finally{clearTimeout(streamTimer)}
   if(!answer)throw new Error("موتور گفت‌وگو پاسخ خالی برگرداند.");
   messages.push({role:"assistant",content:answer});
   write("messages",messages);
-  const answerNode=addMsg(answer,"ai");
+  if(!answerNode)answerNode=addMsg(answer,"ai");
   if(chatModeSelect?.value==="live"){
    const speakButton=answerNode?.querySelector("button");
    if(speakButton)await playPersianSpeech(answer,speakButton);
   }
-  try{await persistCurrentConversation(session)}
+  try{await persistBeforeReply;await persistCurrentConversation(session)}
   catch(error){console.warn("EMA conversation post-save failed:",error);toast("پاسخ دریافت شد؛ ذخیرهٔ ابری تاریخچه ناموفق بود.")}
  }catch(error){
   const safeMessage=String(error?.message||"خطای ناشناخته").replace(/گیسو|Gisoo|GISOO/gi,"سرویس هوش مصنوعی");
