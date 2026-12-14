@@ -1337,7 +1337,7 @@ fun NaeemApp(
         if (uris.isNotEmpty()) {
             scope.launch {
                 try {
-                    val alreadySelected = selectedChatImageBase64s.size + (selectedFileName?.split(" · ")?.size ?: 0)
+                    val alreadySelected = maxOf(selectedChatImageBase64s.size, selectedFileName?.split(" · ")?.size ?: 0)
                     if (uris.size + alreadySelected > 5) throw IllegalStateException("در هر پیام حداکثر ۵ فایل می‌توانی پیوست کنی.")
                     val preparedImages = mutableListOf<String>()
                     val imageNames = mutableListOf<String>()
@@ -2948,7 +2948,15 @@ fun NaeemApp(
                                                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                                                 Text(cleanEmaModelName(option.name), color = Color.White, fontWeight = FontWeight.SemiBold)
                                                                 Text(if (option.price.isNotBlank()) "پولی · کسر اعتبار طبق تعرفه مدل" else "تعرفه این مدل مشخص نیست", color = if (option.price.isNotBlank()) Color(0xFFFFCC80) else Color(0xFFFF8A80), style = MaterialTheme.typography.labelSmall)
-
+                                                                val modelCaps = option.capabilitiesJson.lowercase()
+                                                                val canReadImages = listOf("vision", "image_input", "input_image", "image").any { key ->
+                                                                    Regex("\\\"$key\\\"\\s*:\\s*(true|\\[)", RegexOption.IGNORE_CASE).containsMatchIn(modelCaps)
+                                                                }
+                                                                Text(
+                                                                    if (canReadImages) "ورودی: متن + تصویر · مناسب تحلیل عکس" else "ورودی: متن · تحلیل تصویر در این مدل تأیید نشده",
+                                                                    color = if (canReadImages) SupraGlass.Ice else Muted,
+                                                                    style = MaterialTheme.typography.labelSmall
+                                                                )
                                                             }
                                                             if (model == option.id) Icon(Icons.Default.CheckCircle, null, tint = SupraGlass.Ice)
                                                         }
@@ -3712,7 +3720,20 @@ fun NaeemApp(
                                     DropdownMenuItem(
                                     text = { Text(if (isEnglish) "Choose chat model" else "انتخاب مدل چت") },
                                     leadingIcon = { Icon(Icons.Default.Psychology, contentDescription = null) },
-                                    onClick = { showComposerMenu = false; showEmaChatModelPicker = true }
+                                    onClick = {
+                                        showComposerMenu = false
+                                        showEmaChatModelPicker = true
+                                        if (!emaChatModelsLoading) {
+                                            emaChatModelsLoading = true
+                                            emaChatModelsError = ""
+                                            scope.launch {
+                                                runCatching { GisooCatalogClient(BuildConfig.CHAT_GATEWAY_URL, chatAccessToken).models("chat") }
+                                                    .onSuccess { emaChatModels = it; emaChatModelsLoaded = true }
+                                                    .onFailure { emaChatModelsError = it.message ?: "دریافت مدل‌های چت ناموفق بود." }
+                                                emaChatModelsLoading = false
+                                            }
+                                        }
+                                    }
                                     )
                                     DropdownMenuItem(
                                     text = { Text("استودیوی ساخت تصویر") },
