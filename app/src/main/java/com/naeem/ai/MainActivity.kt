@@ -3766,9 +3766,9 @@ fun NaeemApp(
                     .padding(horizontal = 8.dp)
             ) {
                 if (messages.isEmpty()) {
-                    Box(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 24.dp),
-                        contentAlignment = Alignment.Center
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
                             if (isEnglish) "Hi $firstName, how are you?"
@@ -3776,6 +3776,14 @@ fun NaeemApp(
                             color = SupraGlass.Silver,
                             style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center
+                        )
+                        Spacer(Modifier.height(14.dp))
+                        Text(
+                            if (isEnglish) "Just tell me what you'd like to do. For example, ask me to create a video, music, or an image, and I'll take you straight to the right workspace. If you'd rather just chat, we can talk right here."
+                            else "فقط کافیه خواسته‌ات رو همین‌جا بگی؛ مثلاً بگو می‌خوام ویدیو، موسیقی یا عکس بسازم. خودم می‌برمت به فضای مناسب تا همون‌جا کارت رو انجام بدی. اگر هم دوست داری فقط گپ بزنیم، همین‌جا با هم صحبت می‌کنیم.",
+                            color = SupraGlass.Silver.copy(alpha = 0.78f),
+                            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp, lineHeight = 20.sp),
                             textAlign = TextAlign.Center
                         )
                     }
@@ -3800,7 +3808,7 @@ fun NaeemApp(
                         }
                     }
                 }
-                if (conversationMode || listening || speechPlaying || busy) {
+                if (conversationMode || listening || speechPlaying || (busy && (searchMode || imageMode))) {
                     Column(
                         Modifier.fillMaxWidth().padding(vertical = 4.dp, horizontal = 4.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -3819,7 +3827,7 @@ fun NaeemApp(
                             fontWeight = FontWeight.SemiBold,
                             style = MaterialTheme.typography.labelMedium
                         )
-                        if (busy) {
+                        if (busy && (searchMode || imageMode)) {
                             LinearProgressIndicator(
                                 Modifier.fillMaxWidth().padding(top = 2.dp),
                                 color = Gold, trackColor = Panel
@@ -3867,8 +3875,26 @@ fun NaeemApp(
                             ) {
                                     Text(if (msg.fromUser) "شما" else "ایما", color = Gold, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                                     Spacer(Modifier.height(5.dp))
-                                    SelectionContainer {
-                                        Text(msg.text, color = SupraGlass.Silver, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 20.sp))
+                                    if (!msg.fromUser && msg.text == "…" && busy) {
+                                        Column(
+                                            modifier = Modifier.padding(top = 2.dp, bottom = 3.dp),
+                                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                                        ) {
+                                            Text(
+                                                appText("دارم فکر می‌کنم…", isEnglish),
+                                                color = SupraGlass.Muted,
+                                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp)
+                                            )
+                                            LinearProgressIndicator(
+                                                modifier = Modifier.width(92.dp).height(2.dp),
+                                                color = Gold,
+                                                trackColor = Panel
+                                            )
+                                        }
+                                    } else {
+                                        SelectionContainer {
+                                            Text(msg.text, color = SupraGlass.Silver, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 20.sp))
+                                        }
                                     }
                                     if (msg.fromUser && msg.dnaSaved) {
                                         var showDnaBadge by remember(msg.text) { mutableStateOf(true) }
