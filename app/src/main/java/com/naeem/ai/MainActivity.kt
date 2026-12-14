@@ -139,21 +139,21 @@ private fun ModuleScreenBackdrop(
     content: @Composable () -> Unit
 ) {
     Box(Modifier.fillMaxSize().background(
-        Brush.verticalGradient(listOf(SupraGlass.Night, SupraGlass.Deep, SupraGlass.Navy, SupraGlass.Night))
+        Brush.verticalGradient(listOf(Color(0xFF252A30), SupraGlass.Deep, Color(0xFF15191E), SupraGlass.Night))
     )) {
         Canvas(Modifier.fillMaxSize()) {
             val radius = size.maxDimension * 0.78f
             val cyanCenter = Offset(size.width * 0.82f, size.height * 0.16f)
             drawCircle(
                 Brush.radialGradient(
-                    listOf(SupraGlass.Ice.copy(alpha = 0.16f), SupraGlass.Blue.copy(alpha = 0.08f), Color.Transparent),
+                    listOf(Color(0xFF9AA3AD).copy(alpha = 0.10f), SupraGlass.Blue.copy(alpha = 0.035f), Color.Transparent),
                     cyanCenter, radius
                 ), radius, cyanCenter
             )
             val violetCenter = Offset(size.width * 0.12f, size.height * 0.84f)
             drawCircle(
                 Brush.radialGradient(
-                    listOf(SupraGlass.Violet.copy(alpha = 0.13f), SupraGlass.Blue.copy(alpha = 0.06f), Color.Transparent),
+                    listOf(SupraGlass.Violet.copy(alpha = 0.045f), Color(0xFF8A929B).copy(alpha = 0.035f), Color.Transparent),
                     violetCenter, radius * 0.72f
                 ), radius * 0.72f, violetCenter
             )
@@ -2717,10 +2717,10 @@ fun NaeemApp(
             },
             bottomBar = {
                 Surface(
-                    color = Color(0xCC10243B),
+                    color = Color(0xE0181C21),
                     tonalElevation = 0.dp,
-                    shape = RoundedCornerShape(25.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = 0.18f)),
+                    shape = RoundedCornerShape(23.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x557F8994)),
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 5.dp)
                         .onGloballyPositioned { chatToolbarHeightPx = it.size.height }
                 ) {
@@ -3649,12 +3649,12 @@ fun NaeemApp(
                                     }
                                     },
                                     enabled = !busy || conversationMode,
-                                    modifier = Modifier.size(34.dp).background(if (conversationMode || listening) Gold else Panel, CircleShape).onGloballyPositioned { micTargetBounds = it.boundsInWindow(); toolbarMicBounds = it.boundsInWindow() }
+                                    modifier = Modifier.size(32.dp).onGloballyPositioned { micTargetBounds = it.boundsInWindow(); toolbarMicBounds = it.boundsInWindow() }
                                     ) {
                                     Icon(
                                     if (listening) Icons.Default.Stop else Icons.Default.Mic,
                                     contentDescription = if (listening) "توقف ضبط و تبدیل گفتار به متن" else "شروع ضبط پیام صوتی",
-                                    tint = if (listening) Color.White else Gold
+                                    tint = if (listening) SupraGlass.Silver else SupraGlass.Muted
                                     )
                                     }
                                 },
@@ -3830,7 +3830,7 @@ fun NaeemApp(
                         if (busy && (searchMode || imageMode)) {
                             LinearProgressIndicator(
                                 Modifier.fillMaxWidth().padding(top = 2.dp),
-                                color = Gold, trackColor = Panel
+                                color = SupraGlass.Loading, trackColor = SupraGlass.LoadingTrack
                             )
                         }
                     }
