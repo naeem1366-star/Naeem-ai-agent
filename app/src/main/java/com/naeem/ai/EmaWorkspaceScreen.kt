@@ -38,6 +38,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
@@ -608,8 +609,14 @@ fun EmaWorkspaceScreen(
         }
         }
         if (team.isEmpty() && selectedTab == "setup") {
+                            Surface(
+                                modifier = Modifier.fillMaxWidth().zIndex(2f),
+                                color = WorkspaceBg,
+                                tonalElevation = 8.dp,
+                                shadowElevation = 8.dp
+                            ) {
                             Row(
-                                Modifier.fillMaxWidth().background(WorkspaceBg).navigationBarsPadding()
+                                Modifier.fillMaxWidth()
                                     .padding(horizontal = 14.dp, vertical = 10.dp),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
@@ -665,6 +672,7 @@ fun EmaWorkspaceScreen(
                                         Text(if (wizardStep == 1) "ساخت تیم و ورود به دفتر" else "مرحله بعد")
                                     }
                                 }
+                            }
                             }
         
         }
