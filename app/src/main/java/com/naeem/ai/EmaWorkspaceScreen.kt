@@ -258,11 +258,12 @@ fun EmaWorkspaceScreen(
         }
     }
 
-    Column(
-        Modifier.fillMaxSize().background(WorkspaceBg).verticalScroll(rememberScrollState())
-            .imePadding().navigationBarsPadding().padding(horizontal = 14.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
+    Column(Modifier.fillMaxSize().background(WorkspaceBg).imePadding()) {
+        Column(
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
+                .navigationBarsPadding().padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onClose) {
                 Icon(Icons.Default.ArrowBack, contentDescription = if (isEnglish) "Back" else "بازگشت", tint = WorkspaceGold)
@@ -498,60 +499,6 @@ fun EmaWorkspaceScreen(
                         }
                     }
                     if (error.isNotBlank()) Text(error, color = Color(0xFFFFA5A0), fontSize = 12.sp)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (wizardStep > 0) {
-                            OutlinedButton(onClick = { wizardStep-- }, modifier = Modifier.weight(1f)) { Text("قبلی") }
-                        }
-                        Button(
-                            onClick = {
-                                if (wizardStep < 2) {
-                                    if (wizardStep == 1 && projectGoal.isBlank()) error = "شرح پروژه را وارد کن."
-                                    else { error = ""; wizardStep++ }
-                                } else {
-                                    if (accessToken.isBlank()) {
-                                        onRequestLogin()
-                                    } else {
-                                        scope.launch {
-                                            busy = true
-                                            error = ""
-                                            notice = ""
-                                            try {
-                                                val token = accessTokenProvider().ifBlank { accessToken }
-                                                val title = projectTitle.ifBlank { projectType }
-                                                val result = client.createTask(token, title, "$projectType. $projectGoal خروجی مورد انتظار: $outputType. سطح اختیار: $autonomy.", autonomy != "خودکار؛ تأیید فقط برای انتشار و هزینه", manualAgentModels.toMap())
-                                                team = assignedTeam
-                                                activeTaskId = result.task.id
-                                                taskDetail = null
-                                                taskSaved = false
-                                                notice = "مأموریت ثبت شد؛ گردش‌کار تخصصی تیم آغاز شد. شناسه: ${result.task.id.take(8)}"
-                                                val projectMemory = "پروژه: $title — هدف: $projectGoal"
-                                                memoryItems = memoryStore.add(projectMemory)
-                                                scope.launch {
-                                                    runCatching { memoryClient.saveMemory(BuildConfig.CHAT_GATEWAY_URL, token, projectMemory, type = "project") }
-                                                }
-                                                wizardStep = 0
-                                                selectedTab = "office"
-                                            } catch (failure: Exception) {
-                                                error = failure.message ?: "ثبت پروژه ناموفق بود."
-                                            } finally {
-                                                busy = false
-                                            }
-                                        }
-                                    }
-                                }
-                            },
-                            enabled = !busy && (wizardStep != 1 || projectGoal.isNotBlank()),
-                            modifier = Modifier.weight(2f),
-                            colors = ButtonDefaults.buttonColors(containerColor = WorkspaceGold, contentColor = Color(0xFF17191D))
-                        ) {
-                            if (busy) CircularProgressIndicator(Modifier.size(17.dp), strokeWidth = 2.dp, color = Color(0xFF17191D))
-                            else {
-                                Icon(if (wizardStep == 2) Icons.Default.Groups else Icons.Default.PlayArrow, null)
-                                Spacer(Modifier.width(6.dp))
-                                Text(if (wizardStep == 2) "ساخت تیم و ورود به دفتر" else "مرحله بعد")
-                            }
-                        }
-                    }
                 } else {
                     WorkspaceSectionTitle(projectTitle.ifBlank { projectType }, "تیم پیشنهادی EMA · ${team.size} متخصص از حداکثر ۱۰ جایگاه")
                     if (notice.isNotBlank()) {
@@ -628,6 +575,63 @@ fun EmaWorkspaceScreen(
                     }
                 }
             }
+        }
+        if (team.isEmpty() && selectedTab == "setup") {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                if (wizardStep > 0) {
+                                    OutlinedButton(onClick = { wizardStep-- }, modifier = Modifier.weight(1f)) { Text("قبلی") }
+                                }
+                                Button(
+                                    onClick = {
+                                        if (wizardStep < 2) {
+                                            if (wizardStep == 1 && projectGoal.isBlank()) error = "شرح پروژه را وارد کن."
+                                            else { error = ""; wizardStep++ }
+                                        } else {
+                                            if (accessToken.isBlank()) {
+                                                onRequestLogin()
+                                            } else {
+                                                scope.launch {
+                                                    busy = true
+                                                    error = ""
+                                                    notice = ""
+                                                    try {
+                                                        val token = accessTokenProvider().ifBlank { accessToken }
+                                                        val title = projectTitle.ifBlank { projectType }
+                                                        val result = client.createTask(token, title, "$projectType. $projectGoal خروجی مورد انتظار: $outputType. سطح اختیار: $autonomy.", autonomy != "خودکار؛ تأیید فقط برای انتشار و هزینه", manualAgentModels.toMap())
+                                                        team = assignedTeam
+                                                        activeTaskId = result.task.id
+                                                        taskDetail = null
+                                                        taskSaved = false
+                                                        notice = "مأموریت ثبت شد؛ گردش‌کار تخصصی تیم آغاز شد. شناسه: ${result.task.id.take(8)}"
+                                                        val projectMemory = "پروژه: $title — هدف: $projectGoal"
+                                                        memoryItems = memoryStore.add(projectMemory)
+                                                        scope.launch {
+                                                            runCatching { memoryClient.saveMemory(BuildConfig.CHAT_GATEWAY_URL, token, projectMemory, type = "project") }
+                                                        }
+                                                        wizardStep = 0
+                                                        selectedTab = "office"
+                                                    } catch (failure: Exception) {
+                                                        error = failure.message ?: "ثبت پروژه ناموفق بود."
+                                                    } finally {
+                                                        busy = false
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    },
+                                    enabled = !busy && (wizardStep != 1 || projectGoal.isNotBlank()),
+                                    modifier = Modifier.weight(2f),
+                                    colors = ButtonDefaults.buttonColors(containerColor = WorkspaceGold, contentColor = Color(0xFF17191D))
+                                ) {
+                                    if (busy) CircularProgressIndicator(Modifier.size(17.dp), strokeWidth = 2.dp, color = Color(0xFF17191D))
+                                    else {
+                                        Icon(if (wizardStep == 2) Icons.Default.Groups else Icons.Default.PlayArrow, null)
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(if (wizardStep == 2) "ساخت تیم و ورود به دفتر" else "مرحله بعد")
+                                    }
+                                }
+                            }
+        
         }
     }
 
