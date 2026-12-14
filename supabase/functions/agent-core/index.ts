@@ -161,7 +161,7 @@ Deno.serve(async (request: Request) => {
         try {
           const search = await gatewayFetch("/v1/search/web", {
             method: "POST",
-            body: JSON.stringify({ query: goal, count: 6 }),
+            body: JSON.stringify({ query: goal.slice(0, 500), count: 6 }),
           });
           const results = Array.isArray(search?.results) ? search.results : [];
           researchContext = results.map((item: any, index: number) =>
