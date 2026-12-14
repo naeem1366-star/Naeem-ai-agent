@@ -65,7 +65,7 @@ Deno.serve(async (request: Request) => {
         "Content-Type": "application/json", Accept: "application/json",
         ...(init.headers || {}),
       },
-      signal: AbortSignal.timeout(path === "/v1/ai/capabilities" ? 60000 : 25000),
+      signal: AbortSignal.timeout(path === "/v1/ai/capabilities" ? 15000 : path === "/v1/search/web" ? 18000 : 12000),
     });
     const raw = await response.text();
     const data = json(raw);
@@ -131,10 +131,11 @@ Deno.serve(async (request: Request) => {
     };
   };
 
-  const invokeWithFallback = async (primary: any, messages: any[], maxTokens = 1800, alternates: any[] = []) => {
-    const candidates = [primary, ...alternates.filter((item) => item?.id && item.id !== primary?.id)].slice(0, 3);
+  const invokeWithFallback = async (primary: any, messages: any[], maxTokens = 1800, alternates: any[] = [], deadlineAt = Number.MAX_SAFE_INTEGER) => {
+    const candidates = [primary, ...alternates.filter((item) => item?.id && item.id !== primary?.id)].slice(0, 2);
     let lastError: unknown = null;
     for (let index = 0; index < candidates.length; index++) {
+      if (Date.now() > deadlineAt - 5000) throw new Error("AGENT_TASK_DEADLINE_EXCEEDED");
       try {
         const result = await invokeModel(candidates[index], messages, maxTokens);
         return { ...result, fallback_used: index > 0 };
@@ -162,6 +163,7 @@ Deno.serve(async (request: Request) => {
   };
 
   const runTask = async (taskId: string, title: string, goal: string, modelOverrides: Record<string, string> = {}) => {
+    const deadlineAt = Date.now() + 140000;
     try {
       await updateTask(taskId, { status: "running", started_at: new Date().toISOString(), attempt_count: 1 });
       await event(taskId, "task_started", "مدیر پروژه اجرای واقعی مأموریت را آغاز کرد.");
@@ -232,7 +234,7 @@ Deno.serve(async (request: Request) => {
         });
       }
       const roles: any[] = [
-        { key: "manager", title: "مدیر پروژه", task: "هدف را به معیار موفقیت، برنامه و تقسیم کار روشن تبدیل کن. خروجی همه مراحل قبلی را بخوان." },
+        { key: "manager", title: "مدیر پروژه", task: "هدف را به معیار موفقیت، برنامه و تقسیم کار روشن تبدیل کن. خروجی مراحل قبلی را بخوان." },
       ];
       if (researchIntent || !video) {
         roles.push({ key: "researcher", title: "پژوهشگر", task: "شواهد، منابع و داده‌های لازم را بررسی کن. URL و تاریخ منابع را حفظ کن؛ منبع یا واقعیت بررسی‌نشده نساز." });
@@ -242,22 +244,23 @@ Deno.serve(async (request: Request) => {
           { key: "script", title: "سناریونویس", task: "پیام ویدیو را به سناریو، صحنه‌ها و روایت اجرایی تبدیل کن." },
           { key: "voice", title: "متخصص صدا", task: "گویندگی، لحن، موسیقی و طراحی صدا را با سناریو هماهنگ کن." },
           { key: "director", title: "کارگردان ویدیو", task: "سناریو را به دستور تولید، نماها، حرکت دوربین و مشخصات خروجی تبدیل کن." },
-          { key: "editor", title: "تدوینگر", task: "ساختار تدوین، زمان‌بندی، زیرنویس و تحویل فایل نهایی را مشخص کن." },
+        );
+      } else if (design) {
+        roles.push(
+          { key: "designer", title: "طراح تخصصی", task: "راه‌حل بصری، ترکیب‌بندی، رنگ، مواد، ابعاد و جزئیات اجرایی را طراحی کن." },
+          { key: "editor", title: "ویراستار طراحی", task: "مشخصات و خروجی طراحی را از نظر انسجام، امکان اجرا و جزئیات اصلاح کن." },
         );
       } else {
         roles.push(
-          { key: "reviewer", title: "تحلیل‌گر و ارزیاب منابع", task: "یافته‌ها را ارزیابی کن؛ تناقض‌ها، نقاط ضعف، فرض‌ها و میزان اطمینان را مشخص کن." },
           { key: "writer", title: "متخصص اجرا و نگارش", task: "بر اساس تحلیل و منابع، بخش اصلی درخواست را با جزئیات و خروجی قابل استفاده انجام بده." },
+          { key: "editor", title: "ویراستار", task: "خروجی را از نظر انسجام، دقت، لحن و کامل بودن یکپارچه و اصلاح کن." },
         );
-        if (design) roles.push({ key: "designer", title: "طراح تخصصی", task: "راه‌حل بصری، ترکیب‌بندی، رنگ، مواد، ابعاد و جزئیات اجرایی را طراحی کن." });
-        roles.push({ key: "editor", title: "ویراستار و یکپارچه‌ساز", task: "خروجی‌ها را از نظر انسجام، کامل بودن و تناسب با خواسته کاربر یکپارچه و اصلاح کن." });
       }
       roles.push(
-        { key: "critic", title: "منتقد مستقل", task: "خروجی را از دید مخالف نقد کن؛ نقص‌ها و راه‌های شکست را دقیق و اولویت‌بندی‌شده بنویس." },
+        { key: "critic", title: "منتقد مستقل", task: "خروجی را از دید مخالف نقد کن؛ نقص‌ها، تناقض‌ها و راه‌های شکست را دقیق و اولویت‌بندی‌شده بنویس." },
         { key: "revision", title: "متخصص اصلاح و بازنگری", task: "نقد را بخوان و نسخه اصلاح‌شده بساز. برای هر ایراد مهم تغییر انجام‌شده و موارد حل‌نشده را مشخص کن." },
         { key: "security", title: "بازبین امنیت و ریسک", task: "حریم خصوصی، امنیت، ایمنی، هزینه و ریسک‌های حقوقی را بررسی کن و اصلاح‌های لازم را پیشنهاد بده." },
-        { key: "quality", title: "کنترل کیفیت", task: "تمام خروجی‌ها، نقد، اصلاح و بررسی ریسک را ارزیابی کن؛ نقص‌های باقی‌مانده را آشکار کن." },
-        { key: "delivery", title: "مسئول تحویل", task: "نتیجه نهایی کامل و قابل تحویل را آماده کن؛ منابع، محدودیت‌ها و کارهای واقعاً انجام‌شده را روشن بنویس." },
+        { key: "quality", title: "کنترل کیفیت و تحویل", task: "همه خروجی‌ها، نقد، اصلاح و ریسک‌ها را جمع‌بندی کن و نسخه نهایی قابل تحویل را همراه منابع، محدودیت‌ها و کارهای انجام‌نشده ارائه بده." },
       );
       const chosen = roles.map((role, index) => {
         const requestedId = cleanText(modelOverrides[role.key], 220);
@@ -292,6 +295,7 @@ Deno.serve(async (request: Request) => {
         await event(taskId, "agent_started", step.title + " کار را شروع کرد.", {
           agent_key: step.agent_key, model: model.name, provider: model.provider,
         });
+        if (Date.now() > deadlineAt - 5000) throw new Error("AGENT_TASK_DEADLINE_EXCEEDED");
         if (index > 0) await event(taskId, "agent_handoff", "خروجی به متخصص بعدی تحویل شد.", {
           from: plan[index - 1].agent_key, to: step.agent_key,
         });
@@ -305,7 +309,7 @@ Deno.serve(async (request: Request) => {
               completed.map((item, itemIndex) => (itemIndex + 1) + ". " + item.agent_title + "\n" + item.content).join("\n\n").slice(0, 14000) : "") +
             "\nخروجی را فارسی، ساختارمند و قابل تحویل بنویس."
           },
-        ], index === plan.length - 1 ? 2600 : 1800, preferred);
+        ], index === plan.length - 1 ? 2600 : 1800, preferred, deadlineAt);
         if (response.fallback_used) await event(taskId, "model_fallback", "مدل اصلی پاسخ نداد؛ ایما به مدل جایگزین قابل‌دسترسی منتقل شد.", {
           agent_key: step.agent_key, provider: response.provider, model: response.model,
         });
@@ -413,7 +417,7 @@ Deno.serve(async (request: Request) => {
     if (request.method === "GET" && route === "/models") {
       const models = await getModels();
       return reply({ models, refreshed_at: new Date().toISOString(), source: "live_provider_catalog", free_only: true,
-        engine: { version: "0.3.0", agent_roles: 10, bounded_model_fallback: true, review_revision: true },
+        engine: { version: "0.3.0", agent_roles: 8, bounded_model_fallback: true, review_revision: true, execution_budget_ms: 140000 },
         web_search: { configured: !!Deno.env.get("EMA_SEARCH_API_KEY"), provider: Deno.env.get("EMA_SEARCH_PROVIDER") || "brave" } });
     }
 
