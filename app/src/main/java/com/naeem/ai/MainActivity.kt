@@ -2172,11 +2172,11 @@ fun NaeemApp(
     fun sendMessage(speakAnswer: Boolean = false, questionOverride: String? = null, imageConfirmed: Boolean = false, paidFeatureConfirmed: Boolean = false, chatModelConfirmed: Boolean = false, approvedPaidCredits: Long = 0L, toolIntentConfirmed: Boolean = false) {
         val question = (questionOverride ?: prompt).trim()
         val imageToSend = selectedImageBase64
-        val imageAttachmentsToSend = selectedChatImageBase64s.ifEmpty { listOfNotNull(imageToSend) }
+        val imageAttachmentsToSend = (if (selectedChatImageBase64s.isNotEmpty()) selectedChatImageBase64s else listOfNotNull(imageToSend)).distinct().take(5)
         val imagePreview = selectedImage
         val fileTextToSend = selectedFileText
         val fileNameToSend = selectedFileName
-        if ((question.isBlank() && imageToSend.isNullOrBlank() && fileTextToSend.isNullOrBlank()) || busy) return
+        if ((question.isBlank() && imageAttachmentsToSend.isEmpty() && fileTextToSend.isNullOrBlank()) || busy) return
         // Intercept labelled credentials locally before they can enter chat history or leave the device.
         val parsedApiConfig = if (imageToSend.isNullOrBlank()) ApiConfigTextParser.parse(question) else null
         if (parsedApiConfig != null) {
@@ -2186,9 +2186,9 @@ fun NaeemApp(
             return
         }
         val fileContext = fileTextToSend?.let { "\n\nمحتوای فایل پیوست «${fileNameToSend ?: "فایل متنی"}»:\n$it" }.orEmpty()
-        val finalQuestion = (question.ifBlank { if (imageToSend != null) "این تصویر را با جزئیات بررسی و تحلیل کن." else "این فایل را بررسی کن." } + fileContext).trim()
-        val shouldEditImage = !imageToSend.isNullOrBlank() && fileTextToSend == null && (isImageEditRequest(finalQuestion) || imageMode)
-        val shouldGenerateImage = !shouldEditImage && (imageMode || (fileTextToSend == null && isImageGenerationRequest(finalQuestion)))
+        val finalQuestion = (question.ifBlank { if (imageAttachmentsToSend.isNotEmpty()) "همه تصاویر پیوست‌شده را با هم بررسی و تحلیل کن." else "این فایل‌ها را بررسی کن." } + fileContext).trim()
+        val shouldEditImage = imageAttachmentsToSend.isNotEmpty() && (isImageEditRequest(finalQuestion) || imageMode)
+        val shouldGenerateImage = !shouldEditImage && (imageMode || isImageGenerationRequest(finalQuestion))
         if (!toolIntentConfirmed) {
             val toolIntents = ChatToolIntentRouter.detectAll(
                 finalQuestion,
@@ -2234,10 +2234,22 @@ fun NaeemApp(
                     if (compatible.isEmpty()) {
                         throw IllegalStateException("مدل فعالِ دارای قابلیت ویرایش با عکس مرجع و تعرفه مشخص پیدا نشد؛ هیچ هزینه‌ای کسر نشد.")
                     }
+                    val chosen = compatible.first()
+                    val rates = chosen.pricingRates
+                    val perImage = rates["per_image"] ?: rates["image_per_image"] ?: rates["price_per_image"] ?: rates["usd_per_image"] ?: rates["output_per_image"] ?: rates["image_output_per_image"] ?: 0.0
+                    val perRequest = rates["per_request"] ?: rates["price_per_request"] ?: rates["usd_per_request"] ?: 0.0
+                    val outputRate = rates["output_per_million"] ?: rates["image_output_per_million"] ?: rates["output_usd_per_million"] ?: rates["usd_output_per_million"] ?: rates["completion_per_million"] ?: rates["output_tokens_per_million"] ?: rates["image_output_tokens_per_million"] ?: 0.0
+                    val inputRate = rates["input_per_million"] ?: rates["image_input_per_million"] ?: rates["input_usd_per_million"] ?: rates["usd_input_per_million"] ?: rates["prompt_per_million"] ?: rates["input_tokens_per_million"] ?: rates["image_input_tokens_per_million"] ?: 0.0
+                    val estimate = when { perImage > 0 -> perImage; perRequest > 0 -> perRequest; outputRate > 0 -> outputRate * 8000.0 / 1_000_000.0 + inputRate * 1200.0 / 1_000_000.0; else -> 0.0 }
+                    if (estimate <= 0.0) throw IllegalStateException("هزینه مدل مناسب قابل برآورد نیست؛ هیچ هزینه‌ای کسر نشد.")
                     pendingImageIsEdit = true
-                    chatImageEditModels = compatible
+                    pendingImageEditModelId = chosen.id
+                    pendingImageEditModelName = cleanEmaModelName(chosen.name)
+                    imageModel = "gisoo:" + chosen.id
+                    store.saveImageModel(imageModel)
+                    pendingImageEstimateCredits = kotlin.math.ceil(estimate * 1.15).toLong().coerceAtLeast(1L)
                     pendingImagePrompt = finalQuestion
-                    showChatImageEditModelPicker = true
+                    showImageCostConfirm = true
                 } catch (e: Exception) {
                     error = e.message ?: "دریافت مدل‌های ویرایش تصویر ناموفق بود."
                 } finally {
@@ -2256,7 +2268,7 @@ fun NaeemApp(
                     val preferredId = if (selectedChatProvider == "gisoo") model.removePrefix("gisoo:") else imageModel.removePrefix("gisoo:")
                     val compatible = catalog.filter { candidate ->
                         val rates = candidate.pricingRates
-                        listOf(
+                        val hasPrice = listOf(
                             "per_image", "image_per_image", "price_per_image", "usd_per_image", "output_per_image",
                             "image_output_per_image", "per_request", "price_per_request", "usd_per_request",
                             "output_per_million", "image_output_per_million", "output_usd_per_million",
@@ -2265,14 +2277,32 @@ fun NaeemApp(
                             "input_usd_per_million", "usd_input_per_million", "prompt_per_million",
                             "input_tokens_per_million", "image_input_tokens_per_million"
                         ).any { (rates[it] ?: 0.0) > 0.0 }
+                        val caps = runCatching { org.json.JSONObject(candidate.capabilitiesJson) }.getOrDefault(org.json.JSONObject())
+                        val acceptsReferences = caps.optBoolean("image_input") || caps.optBoolean("input_image") ||
+                            caps.optBoolean("reference_images") || caps.optBoolean("supports_reference_images") ||
+                            candidate.id.contains("nano-banana", true) ||
+                            candidate.id in setOf("gemini-3.1-flash-image", "gemini-3-pro-image", "gemini-3.1-flash-lite-image")
+                        hasPrice && (imageAttachmentsToSend.isEmpty() || acceptsReferences)
                     }.sortedBy { if (it.id == preferredId) 0 else 1 }
                     if (compatible.isEmpty()) {
-                        throw IllegalStateException("مدل فعال ساخت تصویر با تعرفهٔ مشخص در فهرست زنده پیدا نشد؛ هیچ هزینه‌ای کسر نشد.")
+                        throw IllegalStateException("مدل فعال ساخت تصویر با تعرفه مشخص و قابلیت ورودی مرجع پیدا نشد؛ هیچ هزینه‌ای کسر نشد.")
                     }
+                    val chosen = compatible.first()
+                    val rates = chosen.pricingRates
+                    val perImage = rates["per_image"] ?: rates["image_per_image"] ?: rates["price_per_image"] ?: rates["usd_per_image"] ?: rates["output_per_image"] ?: rates["image_output_per_image"] ?: 0.0
+                    val perRequest = rates["per_request"] ?: rates["price_per_request"] ?: rates["usd_per_request"] ?: 0.0
+                    val outputRate = rates["output_per_million"] ?: rates["image_output_per_million"] ?: rates["output_usd_per_million"] ?: rates["usd_output_per_million"] ?: rates["completion_per_million"] ?: rates["output_tokens_per_million"] ?: rates["image_output_tokens_per_million"] ?: 0.0
+                    val inputRate = rates["input_per_million"] ?: rates["image_input_per_million"] ?: rates["input_usd_per_million"] ?: rates["usd_input_per_million"] ?: rates["prompt_per_million"] ?: rates["input_tokens_per_million"] ?: rates["image_input_tokens_per_million"] ?: 0.0
+                    val estimate = when { perImage > 0 -> perImage; perRequest > 0 -> perRequest; outputRate > 0 -> outputRate * 8000.0 / 1_000_000.0 + inputRate * 1200.0 / 1_000_000.0; else -> 0.0 }
+                    if (estimate <= 0.0) throw IllegalStateException("هزینه مدل ساخت تصویر قابل برآورد نیست؛ هیچ هزینه‌ای کسر نشد.")
                     pendingImageIsEdit = false
-                    chatImageEditModels = compatible
+                    pendingImageEditModelId = ""
+                    pendingImageEditModelName = cleanEmaModelName(chosen.name)
+                    imageModel = "gisoo:" + chosen.id
+                    store.saveImageModel(imageModel)
+                    pendingImageEstimateCredits = kotlin.math.ceil(estimate * 1.15).toLong().coerceAtLeast(1L)
                     pendingImagePrompt = finalQuestion
-                    showChatImageEditModelPicker = true
+                    showImageCostConfirm = true
                 } catch (e: Exception) {
                     error = e.message ?: "دریافت مدل‌های ساخت تصویر ناموفق بود."
                 } finally {
@@ -2357,7 +2387,7 @@ fun NaeemApp(
                         model = "gisoo:" + selectedEditModel,
                         prompt = finalQuestion,
                         outputFormat = "png",
-                        referenceImages = listOf(imageToSend ?: throw IllegalStateException("تصویر مرجع پیدا نشد.")),
+                        referenceImages = imageAttachmentsToSend.ifEmpty { listOf(imageToSend ?: throw IllegalStateException("تصویر مرجع پیدا نشد.")) },
                         approvedMaxCredits = pendingImageEstimateCredits
                     )
                     val savedImage = dataStore.saveImage(bitmap, finalQuestion)
@@ -2372,6 +2402,7 @@ fun NaeemApp(
                         chatAccessTokenProvider(),
                         if (imageModel.startsWith("gisoo:")) imageModel else "gisoo:" + imageModel,
                         finalQuestion,
+                        referenceImages = imageAttachmentsToSend.takeIf { it.isNotEmpty() },
                         approvedMaxCredits = pendingImageEstimateCredits
                     )
                     val savedImage = dataStore.saveImage(bitmap, finalQuestion)
