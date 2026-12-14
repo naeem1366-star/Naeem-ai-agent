@@ -276,7 +276,7 @@ fun ProfessionalVideoDashboard(
     val muted = SupraGlass.Muted
     val silver = SupraGlass.Silver
 
-    Column(Modifier.fillMaxSize().background(bg).imePadding().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxSize().background(bg).imePadding().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box {
                 IconButton(onClick = {
@@ -342,13 +342,13 @@ fun ProfessionalVideoDashboard(
                 }
             }
             Column(Modifier.weight(1f)) {
-                Text("ویدیوساز هوشیار", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
+                Text("ویدیوساز هوشیار", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
                 Text(selected?.name ?: "انتخاب مدل ساخت ویدیو", color = muted, style = MaterialTheme.typography.bodySmall)
             }
             Icon(Icons.Default.AutoAwesome, null, tint = SupraGlass.Ice)
         }
 
-        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (accessToken.isBlank()) Text(if (freeOnly) "برای استفاده از ویدیوساز رایگان ابتدا وارد حساب ایما شو." else "برای استفاده از تولید ویدیوی حرفه‌ای ابتدا وارد حساب ایما شو.", color = Color(0xFFFFB2A8), style = MaterialTheme.typography.bodySmall)
 
         if (selected == null) {
@@ -365,7 +365,7 @@ fun ProfessionalVideoDashboard(
             } else if (models.isNotEmpty()) {
                 OutlinedButton(
                     onClick = { showModelPicker = true },
-                    modifier = Modifier.fillMaxWidth().height(54.dp),
+                    modifier = Modifier.fillMaxWidth().height(44.dp),
                     shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = silver)
                 ) {
@@ -377,7 +377,7 @@ fun ProfessionalVideoDashboard(
         } else {
             val model = selected!!
             Surface(color = Color(0xFF17271F), shape = RoundedCornerShape(13.dp)) {
-                Column(Modifier.padding(12.dp)) {
+                Column(Modifier.padding(9.dp)) {
                     Text(model.name, color = Color(0xFFBCE4C5), fontWeight = FontWeight.Bold)
                     Text(model.description.ifBlank { "تنظیمات این صفحه بر اساس قابلیت‌های اعلام‌شده برای این مدل نمایش داده می‌شود." }, color = Color(0xFFD2DBD4), style = MaterialTheme.typography.bodySmall)
                 }
@@ -386,7 +386,7 @@ fun ProfessionalVideoDashboard(
                 0 -> {
                     Text("مرحله ۱ از ۴ · ایده ویدیو", color = Color.White, fontWeight = FontWeight.Bold)
                     Text("اول بگو چه ویدیویی در ذهن داری؛ EMA بعدش سؤال‌های مخصوص همین مدل را می‌پرسد.", color = muted, style = MaterialTheme.typography.bodySmall)
-                    OutlinedTextField(prompt, { prompt = it.take(4000) }, modifier = Modifier.fillMaxWidth(), minLines = 4, placeholder = { Text("موضوع، سوژه، اتفاق و حال‌وهوای ویدیو را توضیح بده…") }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedBorderColor = silver, unfocusedBorderColor = Color(0xFF46515F)))
+                    OutlinedTextField(prompt, { prompt = it.take(4000) }, modifier = Modifier.fillMaxWidth(), minLines = 2, maxLines = 4, placeholder = { Text("موضوع، سوژه، اتفاق و حال‌وهوای ویدیو را توضیح بده…") }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedBorderColor = silver, unfocusedBorderColor = Color(0xFF46515F)))
                     Text("${prompt.length}/4000 نویسه", color = muted, style = MaterialTheme.typography.labelSmall)
                     Button(onClick = { wizardStep = 1 }, enabled = prompt.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("ادامه · انتخاب فایل مرجع") }
                 }
@@ -439,7 +439,7 @@ fun ProfessionalVideoDashboard(
                 2 -> {
                     Text("مرحله ۳ از ۴ · تنظیمات خروجی", color = Color.White, fontWeight = FontWeight.Bold)
                     Surface(color = panel, shape = RoundedCornerShape(13.dp)) {
-                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(Modifier.padding(9.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             if (model.seconds.isNotEmpty()) {
                                 Text("مدت ویدیو", color = muted)
                                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
