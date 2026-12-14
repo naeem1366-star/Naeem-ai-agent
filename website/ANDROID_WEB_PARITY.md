@@ -199,3 +199,42 @@ This audit supersedes the older version-83 baseline above for determining what i
 - Fixed gateway routing that previously rejected NetArz music/video and free Experiential video before their provider handlers could run. Corrected per-second/per-minute/request cost estimation and normalized successful video job states before download settlement.
 - Paid requests continue through the existing wallet reservation and settlement paths; free video is only shown when the provider returns a callable free model. These integrations still require live account/provider end-to-end testing with available model catalogues and wallet conditions.
 - Supabase `smooth-service` deployed successfully as version 132. GitHub Pages deployment succeeded on workflow run 48948059788.
+
+
+## Source-of-truth audit — 2026-12-14 (Android release candidate 118-N)
+
+This audit supersedes the older release-83 and release-108 inventories above. The comparison source is Android branch release/ema-118-N-20261214 (versionCode 118 / versionName 118-N), commit 9178c45765f452d285e6edea7e1b832a41792d68. Android Actions run #2333 is still building; this is a source inventory, not confirmation that the APK has been published.
+
+### Current Android tool inventory
+
+The EmaPlusUnifiedHub.kt source contains 38 tool IDs:
+
+- Leisure: music, cinema, podcast, games.
+- Smart: thinkroom, appbuilder, semantic, safety, markets, finance, instagram, news, settings, dna, planner, future, productlens, pccontrol.
+- Create: image, professionalvideo, freevideo, video, musiccreation, album.
+- Voice: chat, live, stt, tts, voicechanger.
+- Life: health, medication, sport, travel, trail, journal, memory, emasocial, wrapped.
+
+The web app maps all 38 IDs: 9 are served by core web views (cinema routes into Discover's movie mode; games, finance, settings, image, album, chat, health, and memory use dedicated core views), and the other 29 use ema-modules.js. A matching ID or screen is only UI coverage; it is not proof of behavioral parity.
+
+### Web work started on 2026-12-14
+
+Branch: feature/ema-web-tools-parity-20261214.
+
+- Market Pulse: added a live public Binance 24-hour ticker view for BTC, ETH, BNB, SOL, XRP and DOGE. It shows price, 24-hour change, high/low, quote volume, source and capture time; the user can explicitly request an EMA analysis afterward. This is partial parity only: it does not yet cover the Android public Yahoo, Frankfurter, TGJU and TSETMC feeds or historical charts.
+- News: added a web-search-backed result list through the authenticated /v1/search/web gateway, with source links and an explicit follow-up action for EMA summarization. This is not a continuous push feed or background news alert.
+- Naeem Trail: added foreground browser GPS recording with permission handling, timestamped coordinates, accuracy, approximate distance calculation and workspace persistence. Browser background tracking and offline map tile support remain unavailable in this web implementation.
+- Result persistence for Market Pulse and News is intentionally non-destructive: the current result view stays visible while the record is saved and the history list is refreshed.
+
+### Current parity status (source review, not end-to-end certification)
+
+- **Web core screens present; runtime parity still needs testing:** chat, finance, health, smart memory, image studio, image album, games, Discover/cinema, and settings.
+- **Connected web actions present; provider/account testing still required:** image identification, video generation routes, free/pro video model catalogues, AI music generation, voice changer, Persian TTS, podcast catalogue/RSS playback, and EMA Social profile/consent/connection routes.
+- **Partial web workflows:** Think Room, App Builder, Semantic Search, Content Safety, Instagram Analytics (manual metrics; no official Meta connection), Digital DNA, Planner/reminders, Future Lab, Product Lens price search, Sports, Travel, Journal, Wrapped, and the newly improved Market Pulse, News, and Trail.
+- **Known material gaps:** PC Control does not yet reproduce Android's QR/PIN/certificate-fingerprint pairing and live WebSocket control; the web video editor previews clips but does not export a merged multi-clip MP4; Live Conversation is browser speech recognition plus server TTS rather than native full-duplex audio; Trail has no background GPS/offline maps; Market Pulse lacks several Android sources and history charts; News is search-on-demand rather than a verified continuous feed.
+- Browser reminders depend on notification permission and the page remaining active. Web persistence must be tested with a signed-in account on a second browser/device before cloud-sync parity is declared.
+- Paid media calls must preserve explicit model selection, cost disclosure and user confirmation. A tool must never trigger a paid provider request merely because its panel was opened.
+
+### Acceptance gate for declaring migration complete
+
+For each of the 38 tools, verify: entry/navigation, all inputs and validation, loading/progress, success result, failure and empty states, permissions, model/provider routing, explicit billing confirmation where applicable, save/edit/delete behavior, account sync across a second device, mobile layout, and real provider operation. Keep each tool marked partial until its relevant checks pass; do not infer completion from source code alone.
