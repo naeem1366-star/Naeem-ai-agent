@@ -632,9 +632,10 @@ async function send(){
    if(contentType.includes("text/event-stream")&&response.body){
     answerNode=addMsg("","ai");answerBody=answerNode.querySelector(".msg-text");
     const reader=response.body.getReader(),decoder=new TextDecoder();let buffer="",done=false;
-    while(!done){const chunk=await reader.read();done=chunk.done;buffer+=decoder.decode(chunk.value||new Uint8Array(),{stream:!done});const lines=buffer.split(/\\r?\\n/);buffer=lines.pop()||"";
+    while(!done){const chunk=await reader.read();done=chunk.done;buffer+=decoder.decode(chunk.value||new Uint8Array(),{stream:!done});const lines=buffer.split(/\r?\n/);buffer=lines.pop()||"";
      for(const line of lines){if(!line.startsWith("data:"))continue;const raw=line.slice(5).trim();if(!raw||raw==="[DONE]")continue;let packet;try{packet=JSON.parse(raw)}catch{continue}const delta=packet?.choices?.[0]?.delta?.content;if(typeof delta==="string")answer+=delta;else if(Array.isArray(delta))answer+=delta.map(part=>part?.text||"").join("");if(answerBody){answerBody.textContent=answer;$("messages").scrollTop=$("messages").scrollHeight}}
     }
+    if(buffer.startsWith("data:")){const raw=buffer.slice(5).trim();if(raw&&raw!=="[DONE]"){try{const packet=JSON.parse(raw),delta=packet?.choices?.[0]?.delta?.content;if(typeof delta==="string")answer+=delta;else if(Array.isArray(delta))answer+=delta.map(part=>part?.text||"").join("");if(answerBody)answerBody.textContent=answer}catch{}}}
    }else{
     const data=await response.json();answer=data.choices?.[0]?.message?.content;if(Array.isArray(answer))answer=answer.map(x=>x.text||"").join("");
    }
