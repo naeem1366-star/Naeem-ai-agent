@@ -1,4 +1,6 @@
-// EMA Agent Core v0.2 — authenticated task execution and model debate.
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+
+// EMA Agent Core v0.3 — multi-query research, bounded fallback and revision workflow.
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, idempotency-key",
