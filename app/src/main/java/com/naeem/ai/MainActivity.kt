@@ -118,11 +118,11 @@ import java.util.Locale
 
 internal fun cleanEmaModelName(rawName: String): String {
     val pricingStart = Regex(
-        """(?i)(?:(?:cached[\\s_-]+)?(?:input|output))[\\s_-]+per[-_ ]?millions?\\b"""
+        """(?i)(?:(?:cached[\s_-]+)?(?:input|output))[\s_-]+per[-_ ]?millions?\b"""
     ).find(rawName)?.range?.first
     val beforePricing = if (pricingStart != null) rawName.substring(0, pricingStart) else rawName
     val cleaned = beforePricing
-        .replace(Regex("""[\\s|·,:;؛-]*[0-9۰-۹]+(?:[.,][0-9۰-۹]+)?[\\p{L}\\p{N}_-]*\\s*$"""), "")
+        .replace(Regex("""[\s|·,:;؛-]*[0-9۰-۹]+(?:[.,][0-9۰-۹]+)?[\p{L}\p{N}_-]*\s*$"""), "")
         .trim()
         .trimEnd('-', ':', '|', '·', ',', '.', '؛')
     return cleaned.ifBlank { "مدل" }
