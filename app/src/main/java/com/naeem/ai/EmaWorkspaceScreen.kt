@@ -78,9 +78,14 @@ private fun buildWorkspaceTeam(goal: String): List<WorkspaceAgent> {
     val base = mutableListOf(
         WorkspaceAgent("manager", "مدیر پروژه", "هماهنگی و تقسیم وظایف", "🧑🏻‍💼", listOf("برنامه‌ریزی پروژه", "تقسیم کار", "پیگیری پیشرفت", "جمع‌بندی خروجی")),
     )
-    if (article || !video) {
+    if (article && video) {
+        base += WorkspaceAgent("researcher", "پژوهشگر", "جست‌وجو و گردآوری اطلاعات", "🧑🏽‍🔬", listOf("جست‌وجوی وب", "یافتن منابع", "استخراج اطلاعات"))
+    }
+    if (article && !video) {
         base += WorkspaceAgent("researcher", "پژوهشگر", "جست‌وجو و گردآوری اطلاعات", "🧑🏽‍🔬", listOf("جست‌وجوی وب", "یافتن مقاله و منابع", "استخراج اطلاعات"))
         base += WorkspaceAgent("reviewer", "ارزیاب منابع", "بررسی اعتبار و صحت", "🧑🏼‍⚖️", listOf("اعتبارسنجی منابع", "مقایسه ادعاها", "تشخیص اطلاعات ضعیف"))
+    }
+    if (!video) {
         base += WorkspaceAgent("writer", "نویسنده", "نگارش و آماده‌سازی محتوا", "🧑🏻‍💻", listOf("نگارش فارسی", "خلاصه‌سازی", "ساختاردهی محتوا"))
         base += WorkspaceAgent("editor", "ویراستار", "بازبینی و اصلاح نهایی", "👩🏻‍💻", listOf("ویرایش متن", "اصلاح لحن", "کنترل انسجام"))
     }
@@ -93,9 +98,12 @@ private fun buildWorkspaceTeam(goal: String): List<WorkspaceAgent> {
     if (design && !video) {
         base += WorkspaceAgent("designer", "طراح خلاق", "طراحی بصری و ایده‌پردازی", "👩🏽‍🎨", listOf("طراحی گرافیک", "ایده بصری", "تولید تصویر"), "IMAGE", "موتور تصویر متناسب با پروژه")
     }
+    base += WorkspaceAgent("critic", "منتقد مستقل", "نقد مستقل و یافتن نقص‌ها", "🧑🏼‍🔬", listOf("یافتن تناقض", "نقد خروجی", "اولویت‌بندی ایرادها"))
+    base += WorkspaceAgent("revision", "متخصص اصلاح", "اصلاح خروجی پس از نقد", "🧑🏻‍🔧", listOf("رفع ایرادها", "بازنگری", "ثبت موارد حل‌نشده"))
+    base += WorkspaceAgent("security", "بازبین امنیت و ریسک", "بررسی امنیت، حریم خصوصی و هزینه", "🛡️", listOf("امنیت", "حریم خصوصی", "ارزیابی ریسک"))
     base += WorkspaceAgent("quality", "کنترل کیفیت", "بازبینی خروجی نهایی", "🧑🏼‍🔍", listOf("بررسی کیفیت", "کنترل کامل بودن خروجی", "گزارش ایرادها"))
     base += WorkspaceAgent("delivery", "مسئول تحویل", "آماده‌سازی و تحویل پروژه", "🧑🏻‍💼", listOf("بسته‌بندی فایل‌ها", "تهیه گزارش", "آماده‌سازی انتشار"))
-    return base.distinctBy { it.key }.take(10)
+    return base.distinctBy { it.key }.take(11)
 }
 
 private class WorkspaceMemoryStore(context: Context) {
