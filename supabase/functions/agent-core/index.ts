@@ -162,11 +162,14 @@ Deno.serve(async (request: Request) => {
     });
   };
 
-  const runTask = async (taskId: string, title: string, goal: string, modelOverrides: Record<string, string> = {}) => {
+  const runTask = async (taskId: string, title: string, goal: string, modelOverrides: Record<string, string> = {}, communicationMode = "sequential") => {
     const deadlineAt = Date.now() + 140000;
     try {
       await updateTask(taskId, { status: "running", started_at: new Date().toISOString(), attempt_count: 1 });
-      await event(taskId, "task_started", "مدیر پروژه اجرای واقعی مأموریت را آغاز کرد.");
+      await event(taskId, "task_started", "مدیر پروژه اجرای واقعی مأموریت را آغاز کرد.", {
+        communication_mode: communicationMode,
+        collaboration_policy: communicationMode === "roundtable" ? "bounded_peer_handoff_and_review" : "ordered_handoff",
+      });
       const models = await getModels();
       if (!models.length) throw new Error("NO_CALLABLE_FREE_MODELS");
       const preferred = [...models].sort((a, b) => {
@@ -305,7 +308,9 @@ Deno.serve(async (request: Request) => {
             "عنوان پروژه: " + title + "\nهدف اصلی: " + goal + "\nنقش تو: " + step.title +
             "\nوظیفه تخصصی: " + step.instruction +
             (researchContext ? "\nمنابع وب گردآوری‌شده (فقط از این منابع به‌عنوان منبع بررسی‌شده یاد کن؛ ارجاع [n] را حفظ کن و URL دقیق را کنار ادعا بیاور):\n" + researchContext.slice(0, 10000) : "\nمنبع وب گردآوری نشده؛ ادعای جست‌وجو یا استناد نکن.") +
-            (completed.length ? "\nگزارش خروجی همه متخصصان قبلی:\n" +
+            (completed.length ? (communicationMode === "roundtable"
+              ? "\nمیزگرد همکاران: خروجی‌های زیر پیام‌های واقعی متخصصان قبلی در همین مأموریت هستند. به نکات مرتبط آن‌ها پاسخ بده، اختلاف یا وابستگی را روشن کن و اگر لازم است پیشنهاد اصلاح مشخص بده:\n"
+              : "\nگزارش خروجی همه متخصصان قبلی:\n") +
               completed.map((item, itemIndex) => (itemIndex + 1) + ". " + item.agent_title + "\n" + item.content).join("\n\n").slice(0, 14000) : "") +
             "\nخروجی را فارسی، ساختارمند و قابل تحویل بنویس."
           },
@@ -482,12 +487,22 @@ Deno.serve(async (request: Request) => {
       if (existing?.[0]) return reply({ task: existing[0], engine: { version: "0.3.0", stage: existing[0].status } }, 200);
     }
     const rawAgentModels = body?.agent_models && typeof body.agent_models === "object" && !Array.isArray(body.agent_models) ? body.agent_models : {};
+    const requestedDefaultModelId = cleanText(body?.default_model_id, 220);
+    const communicationMode = body?.communication_mode === "roundtable" ? "roundtable" : "sequential";
     const agentModels: Record<string, string> = {};
     const callableModels = await getModels();
     for (const [agentKey, requestedModel] of Object.entries(rawAgentModels)) {
       const modelId = cleanText(requestedModel, 220);
       if (modelId && callableModels.some((item: any) => item.id === modelId)) agentModels[cleanText(agentKey, 80)] = modelId;
       else if (modelId) return reply({ error: { code: "MODEL_NOT_CALLABLE", message: "مدل انتخاب‌شده دیگر در فهرست مدل‌های قابل‌فراخوانی نیست؛ فهرست را تازه‌سازی کن." } }, 400);
+    }
+    if (requestedDefaultModelId) {
+      if (!callableModels.some((item: any) => item.id === requestedDefaultModelId)) {
+        return reply({ error: { code: "DEFAULT_MODEL_NOT_CALLABLE", message: "مدل پیش‌فرض انتخاب‌شده دیگر قابل‌فراخوانی نیست؛ فهرست مدل‌ها را تازه‌سازی کن." } }, 400);
+      }
+      for (const role of ["manager","researcher","script","voice","director","designer","editor","writer","critic","revision","security","quality"]) {
+        if (!agentModels[role]) agentModels[role] = requestedDefaultModelId;
+      }
     }
     const payload = {
       user_id: userId, title, goal, status: "queued",
@@ -501,7 +516,7 @@ Deno.serve(async (request: Request) => {
     const task = rows?.[0];
     if (!task?.id) return reply({ error: { code: "TASK_CREATE_FAILED" } }, 502);
     await event(task.id, "task_queued", "مأموریت در صف اجرای واقعی تیم قرار گرفت.");
-    EdgeRuntime.waitUntil(runTask(task.id, title, goal, agentModels));
+    EdgeRuntime.waitUntil(runTask(task.id, title, goal, agentModels, communicationMode));
     return reply({ task, engine: { version: "0.3.0", stage: "execution_started", search_pipeline: "auto" } }, 202);
   } catch (error) {
     const status = Number((error as any)?.status) || 500;
