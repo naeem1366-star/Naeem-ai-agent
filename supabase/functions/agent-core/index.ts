@@ -1,5 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 
+declare const EdgeRuntime: { waitUntil(promise: Promise<unknown>): void };
+
 // EMA Agent Core v0.3 — multi-query research, bounded fallback and revision workflow.
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
