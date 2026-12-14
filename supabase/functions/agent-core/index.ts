@@ -65,7 +65,7 @@ Deno.serve(async (request: Request) => {
         "Content-Type": "application/json", Accept: "application/json",
         ...(init.headers || {}),
       },
-      signal: AbortSignal.timeout(path === "/v1/ai/capabilities" ? 15000 : path === "/v1/search/web" ? 18000 : 12000),
+      signal: AbortSignal.timeout(path === "/v1/ai/capabilities" ? 30000 : path === "/v1/search/web" ? 18000 : 12000),
     });
     const raw = await response.text();
     const data = json(raw);
@@ -77,8 +77,15 @@ Deno.serve(async (request: Request) => {
     return data;
   };
 
+  // Reuse the live provider catalog briefly: task creation and background execution
+  // otherwise call the same slow capabilities endpoint twice in immediate succession.
+  const modelCatalogCache = new Map<string, { models: any[]; fetchedAt: number }>();
   const getModels = async () => {
-    const inventory = await gatewayFetch("/v1/ai/capabilities", { method: "GET" });
+    const cached = modelCatalogCache.get(userId);
+    const now = Date.now();
+    if (cached && now - cached.fetchedAt < 45_000) return cached.models;
+    try {
+      const inventory = await gatewayFetch("/v1/ai/capabilities", { method: "GET" });
     const models: any[] = [];
     for (const item of (Array.isArray(inventory?.experiential?.models) ? inventory.experiential.models : [])) {
       if (item?.freeOnly === true && typeof item.id === "string" && item.id.trim()) {
@@ -105,8 +112,15 @@ Deno.serve(async (request: Request) => {
         supportsReasoning: false, contextWindow: 0,
       });
     }
-    const seen = new Set<string>();
-    return models.filter((item) => !seen.has(item.id) && seen.add(item.id));
+      const seen = new Set<string>();
+      const uniqueModels = models.filter((item) => !seen.has(item.id) && seen.add(item.id));
+      if (uniqueModels.length) modelCatalogCache.set(userId, { models: uniqueModels, fetchedAt: Date.now() });
+      return uniqueModels;
+    } catch (error) {
+      // A brief provider outage should not invalidate a recently verified catalog.
+      if (cached && now - cached.fetchedAt < 5 * 60_000) return cached.models;
+      throw error;
+    }
   };
 
   const invokeModel = async (model: any, messages: any[], maxTokens = 1800) => {
