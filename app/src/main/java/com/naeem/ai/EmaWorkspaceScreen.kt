@@ -735,6 +735,17 @@ private fun OfficeFloor(team: List<WorkspaceAgent>, onAgentClick: (WorkspaceAgen
 @Composable
 private fun AgentDeskCard(agent: WorkspaceAgent, modifier: Modifier = Modifier, isWorking: Boolean = false, onClick: () -> Unit) {
     val glow by animateFloatAsState(targetValue = if (isWorking) 1f else 0.08f, animationSpec = tween(500), label = "agent-monitor-glow")
+    val idleMotion = rememberInfiniteTransition(label = "office-character-motion")
+    val characterBob by idleMotion.animateFloat(
+        initialValue = -1.5f, targetValue = 1.5f,
+        animationSpec = infiniteRepeatable(tween(1500, easing = LinearEasing), repeatMode = RepeatMode.Reverse),
+        label = "office-character-bob"
+    )
+    val typingPulse by idleMotion.animateFloat(
+        initialValue = 0.35f, targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(650), repeatMode = RepeatMode.Reverse),
+        label = "office-typing-pulse"
+    )
     Card(
         modifier = modifier.fillMaxHeight().clickable(onClick = onClick),
         colors = CardDefaults.cardColors(containerColor = WorkspacePanelAlt.copy(alpha = 0.96f)),
@@ -767,12 +778,19 @@ private fun AgentDeskCard(agent: WorkspaceAgent, modifier: Modifier = Modifier, 
                                     Color(0xFF0C111A)
                                 )))
                         )
-                        if (isWorking) Text("●  ●  ●", color = Color.White.copy(alpha = 0.95f), fontSize = 6.sp)
+                        if (isWorking) Text("●  ●  ●", color = Color.White.copy(alpha = typingPulse), fontSize = 6.sp)
                     }
-                    Box(Modifier.width(9.dp).height(4.dp).background(Color(0xFF69717D)))
+                    Box(
+                        Modifier.width(58.dp).height(7.dp).clip(RoundedCornerShape(bottomStart = 5.dp, bottomEnd = 5.dp))
+                            .background(Brush.radialGradient(listOf(
+                                WorkspacePurple.copy(alpha = 0.08f + 0.34f * glow),
+                                Color(0xFF4A5360),
+                                Color(0xFF252D37)
+                            )))
+                    )
                 }
                 Box(Modifier.size(43.dp).clip(CircleShape).background(Color(0xFF343B46)).border(1.dp, WorkspaceGold.copy(alpha = 0.6f), CircleShape), contentAlignment = Alignment.Center) {
-                    Text(agent.emoji, fontSize = 24.sp)
+                    Text(agent.emoji, modifier = Modifier.offset(y = characterBob.dp), fontSize = 24.sp)
                 }
                 Box(Modifier.align(Alignment.BottomEnd).size(10.dp).clip(CircleShape).background(WorkspaceGreen).border(1.dp, WorkspacePanelAlt, CircleShape))
             }
