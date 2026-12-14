@@ -2620,7 +2620,24 @@ fun NaeemApp(
                             Image(painter = painterResource(R.drawable.ic_brain_mark), contentDescription = "EMA", modifier = Modifier.size(76.dp))
                             Text(appText("فضای شخصی هوشمند", isEnglish), color = Muted, style = MaterialTheme.typography.labelSmall)
                         }
-                        HorizontalDivider(color = Color(0x334F6B8C), modifier = Modifier.padding(vertical = 10.dp))
+                        HorizontalDivider(color = SupraGlass.Edge, modifier = Modifier.padding(vertical = 8.dp))
+                        NavigationDrawerItem(
+                            label = { Text(if (isEnglish) "Settings" else "تنظیمات", color = SupraGlass.Silver, fontWeight = FontWeight.Medium) },
+                            selected = false,
+                            icon = { Icon(Icons.Default.Settings, contentDescription = null, tint = SupraGlass.Ice) },
+                            onClick = {
+                                scope.launch {
+                                    drawerState.close()
+                                    showSettings = true
+                                }
+                            },
+                            colors = NavigationDrawerItemDefaults.colors(
+                                unselectedContainerColor = Color.Transparent,
+                                selectedContainerColor = SupraGlass.GlassStrong
+                            ),
+                            modifier = Modifier.padding(horizontal = 4.dp)
+                        )
+                        HorizontalDivider(color = SupraGlass.Edge, modifier = Modifier.padding(vertical = 8.dp))
                         Row(
                             Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp),
                             verticalAlignment = Alignment.CenterVertically,
