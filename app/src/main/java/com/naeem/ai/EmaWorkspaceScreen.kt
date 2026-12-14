@@ -528,7 +528,7 @@ fun EmaWorkspaceScreen(
                             }
                             Text(
                                 when {
-                                    busy -> "در حال ثبت مأموریت؛ نمایشگر مدیر پروژه روشن است."
+                                    busy -> "در حال ثبت مأموریت در سرور؛ هنوز اجرای مدل شروع نشده است."
                                     taskDetail?.task?.status == "running" -> "تیم در حال اجرای واقعی مراحل مأموریت است."
                                     taskDetail?.task?.status == "completed" -> "مأموریت با خروجی نهایی تکمیل شد."
                                     taskDetail?.task?.status == "failed" -> "اجرای مأموریت با خطا متوقف شد."
