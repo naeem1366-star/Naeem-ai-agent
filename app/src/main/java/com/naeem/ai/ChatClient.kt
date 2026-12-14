@@ -59,6 +59,35 @@ class ChatClient {
             .get()
             .build()
         http.newCall(request).execute().use { response ->
+            val contentType = response.header("Content-Type").orEmpty()
+            if (response.isSuccessful && contentType.contains("text/event-stream", ignoreCase = true)) {
+                val source = response.body?.source() ?: throw IllegalStateException("جریان پاسخ از سرور دریافت نشد.")
+                val accumulated = StringBuilder()
+                while (!source.exhausted()) {
+                    val line = source.readUtf8Line() ?: break
+                    if (!line.startsWith("data:")) continue
+                    val data = line.removePrefix("data:").trim()
+                    if (data.isBlank()) continue
+                    if (data == "[DONE]") break
+                    val delta = runCatching {
+                        val packet = JSONObject(data)
+                        val choice = packet.optJSONArray("choices")?.optJSONObject(0)
+                        val value = choice?.optJSONObject("delta")?.opt("content")
+                        when (value) {
+                            is String -> value
+                            is JSONArray -> buildString {
+                                for (i in 0 until value.length()) append(value.optJSONObject(i)?.optString("text").orEmpty())
+                            }
+                            else -> ""
+                        }
+                    }.getOrDefault("")
+                    if (delta.isNotEmpty()) {
+                        accumulated.append(delta)
+                        onTextDelta(delta)
+                    }
+                }
+                return@use accumulated.toString().ifBlank { "پاسخی دریافت نشد." }
+            }
             val raw = response.body?.string().orEmpty()
             if (!response.isSuccessful) {
                 val detail = runCatching {
@@ -164,7 +193,8 @@ class ChatClient {
         history: List<Pair<Boolean, String>> = emptyList(),
         providerId: String = "auto",
         allowPaid: Boolean = false,
-        approvedMaxCredits: Long = 0L
+        approvedMaxCredits: Long = 0L,
+        onTextDelta: suspend (String) -> Unit = {}
     ): String = withContext(Dispatchers.IO) {
         lastProviderLabel = ""
         val root = gatewayUrl.trim().trimEnd('/')
@@ -203,12 +233,12 @@ class ChatClient {
             .put("app_version", BuildConfig.VERSION_NAME)
             .put("messages", conversation)
             .put("max_tokens", 1600)
-            .put("stream", false)
+            .put("stream", true)
         val request = Request.Builder()
             .url("$root/v1/chat/completions")
             .header("apikey", EmaSupabaseConfig.PUBLISHABLE_KEY)
             .header("Authorization", "Bearer $accessToken")
-            .header("Accept", "application/json")
+            .header("Accept", "text/event-stream, application/json")
             .post(payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
             .build()
 
