@@ -244,8 +244,9 @@ fun EmaWorkspaceScreen(
             val detail = runCatching { client.loadTaskDetail(token, activeTaskId) }.getOrNull()
             if (detail != null) {
                 taskDetail = detail
-                activeAgentKey = if (detail.task.status == "running" && (detail.events.lastOrNull()?.type == "agent_started" || detail.events.lastOrNull()?.type == "agent_handoff")) {
-                    detail.events.lastOrNull()?.agentKey
+                activeAgentKey = if (detail.task.status == "running") {
+                    detail.events.lastOrNull { it.type == "agent_started" || it.type == "agent_handoff" || it.type == "agent_message_sent" }
+                        ?.let { it.toAgentKey.ifBlank { it.agentKey } }
                 } else null
                 if (detail.task.status == "succeeded" || detail.task.status == "completed" || detail.task.status == "failed") {
                     taskSaved = detail.task.status == "succeeded" || detail.task.status == "completed"
@@ -308,9 +309,9 @@ fun EmaWorkspaceScreen(
             OfficeFloor(
             team = team.ifEmpty { assignedTeam },
             onAgentClick = { selectedAgent = it },
-            communicationActive = taskDetail?.task?.status == "running" && taskDetail?.events?.lastOrNull()?.type == "agent_handoff",
-            communicationFromKey = taskDetail?.events?.lastOrNull()?.takeIf { it.type == "agent_handoff" }?.fromAgentKey,
-            communicationToKey = taskDetail?.events?.lastOrNull()?.takeIf { it.type == "agent_handoff" }?.toAgentKey,
+            communicationActive = taskDetail?.task?.status == "running" && taskDetail?.events?.lastOrNull { it.type == "agent_handoff" || it.type == "agent_message_sent" } != null,
+            communicationFromKey = taskDetail?.events?.lastOrNull { it.type == "agent_handoff" || it.type == "agent_message_sent" }?.fromAgentKey,
+            communicationToKey = taskDetail?.events?.lastOrNull { it.type == "agent_handoff" || it.type == "agent_message_sent" }?.toAgentKey,
             workingAgentKey = activeAgentKey
             )
             Spacer(Modifier.height(2.dp))
