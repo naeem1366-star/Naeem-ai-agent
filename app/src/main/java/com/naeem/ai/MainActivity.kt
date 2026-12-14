@@ -3862,10 +3862,14 @@ fun NaeemApp(
                                             )
                                         }
                                     }
-                                    msg.image?.let { image ->
+                                    val savedImagePath = msg.mediaPath?.takeIf { msg.mediaKind == "image" && File(it).isFile }
+                                    val imageToDisplay = msg.image ?: savedImagePath?.let { path ->
+                                        remember(path) { BitmapFactory.decodeFile(path)?.asImageBitmap() }
+                                    }
+                                    imageToDisplay?.let { image ->
                                         Spacer(Modifier.height(8.dp))
                                         Image(bitmap = image, contentDescription = "تصویر گفتگو", modifier = Modifier.fillMaxWidth().heightIn(max = 280.dp), contentScale = ContentScale.Fit)
-                                        msg.mediaPath?.takeIf { msg.mediaKind == "image" && File(it).isFile }?.let { path ->
+                                        savedImagePath?.let { path ->
                                             TextButton(onClick = {
                                                 pendingImageDownloadFile = File(path)
                                                 imageDownloadLauncher.launch("EMA-Image-${System.currentTimeMillis()}.jpg")
