@@ -117,14 +117,12 @@ import java.text.NumberFormat
 import java.util.Locale
 
 internal fun cleanEmaModelName(rawName: String): String {
-    val metadataPattern = Regex("""(?i)\s+(?:(?:cached\s+)?(?:input|output))\s+per[-_ ]?millions?\b.*$""")
-    val hasPricingMetadata = metadataPattern.containsMatchIn(rawName)
-    if (!hasPricingMetadata) return rawName.trim()
-    return rawName.replace(metadataPattern, "")
+    val metadataPattern = Regex("""(?i)(?:^|\s+)(?:(?:cached[\s_-]+)?(?:input|output))[\s_-]+per[-_ ]?millions?\b.*$""")
+    val cleaned = rawName.replace(metadataPattern, "")
         .replace(Regex("""\s+\d+[\p{L}\p{N}_-]*$"""), "")
         .trim()
         .trimEnd('-', ':', '|', '·', ',', '.')
-        .ifBlank { rawName.trim() }
+    return cleaned.ifBlank { "مدل" }
 }
 
 @Composable
