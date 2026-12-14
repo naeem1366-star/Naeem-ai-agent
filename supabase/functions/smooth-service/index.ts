@@ -3961,7 +3961,8 @@ Deno.serve(async (request: Request) => {
               : String(body.model).trim())
           : provider.model,
       messages: body.messages,
-      stream: false,
+      // OpenAI-compatible free providers can stream directly to the browser; Gemini keeps its normalized JSON response.
+      stream: body.stream === true && !provider.gemini,
       max_tokens: Math.min(4096, Math.max(1, Number(body.max_tokens) || 2400)),
       temperature: typeof body.temperature === "number" ? Math.min(1, Math.max(0, body.temperature)) : 0.65,
     });
@@ -4078,6 +4079,21 @@ Deno.serve(async (request: Request) => {
         for (const modelCandidate of modelCandidates) {
           providerPayload.model = modelCandidate;
           const upstream = await callChatProvider(provider, providerPayload, 45000);
+          if (body.stream === true && !provider.gemini && upstream.ok && upstream.body) {
+            usedProvider = provider.name;
+            usedModel = modelCandidate;
+            console.log("EMA free chat streaming started", { provider: usedProvider, model: usedModel, user_id: userId });
+            return new Response(upstream.body, {
+              status: 200,
+              headers: {
+                ...corsHeaders,
+                "Content-Type": upstream.headers.get("content-type") || "text/event-stream; charset=utf-8",
+                "Cache-Control": "no-cache, no-transform",
+                "Connection": "keep-alive",
+                "X-Accel-Buffering": "no",
+              },
+            });
+          }
           const providerText = await upstream.text();
           if (!upstream.ok) {
             const providerDetail = providerText.slice(0, 240);
