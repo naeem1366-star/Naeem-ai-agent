@@ -172,7 +172,7 @@ private fun InlineVideoPlayer(filePath: String, modifier: Modifier = Modifier) {
         onDispose { player.release() }
     }
     AndroidView(
-        factory = { viewContext -> PlayerView(viewContext).apply { useController = true; player = player } },
+        factory = { viewContext -> PlayerView(viewContext).apply { useController = true; this.player = player } },
         update = { it.player = player },
         modifier = modifier
     )
