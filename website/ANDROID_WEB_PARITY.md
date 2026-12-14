@@ -203,7 +203,7 @@ This audit supersedes the older version-83 baseline above for determining what i
 
 ## Source-of-truth audit — 2026-12-14 (Android release candidate 118-N)
 
-This audit supersedes the older release-83 and release-108 inventories above. The comparison source is Android branch release/ema-118-N-20261214 (versionCode 118 / versionName 118-N), commit 9178c45765f452d285e6edea7e1b832a41792d68. Android Actions run #2333 is still building; this is a source inventory, not confirmation that the APK has been published.
+This audit supersedes the older release-83 and release-108 inventories above. The comparison source is Android branch release/ema-118-N-20261214 (versionCode 118 / versionName 118-N), commit 9178c45765f452d285e6edea7e1b832a41792d68. Android Actions run #2333 failed at Kotlin compilation in InlineVideoPlayer (a PlayerView property-shadowing error); the code was corrected to use this.player on the release branch, and run #2334 is rebuilding. This is a source inventory, not confirmation that the APK has been published.
 
 ### Current Android tool inventory
 
@@ -221,6 +221,7 @@ The web app maps all 38 IDs: 9 are served by core web views (cinema routes into 
 
 Branch: feature/ema-web-tools-parity-20261214.
 
+- Think Room: added web research through the authenticated /v1/search/web gateway, multi-angle AI analysis grounded in returned source snippets, visible source links, and saved output.
 - Market Pulse: added a live public Binance 24-hour ticker view for BTC, ETH, BNB, SOL, XRP and DOGE. It shows price, 24-hour change, high/low, quote volume, source and capture time; the user can explicitly request an EMA analysis afterward. This is partial parity only: it does not yet cover the Android public Yahoo, Frankfurter, TGJU and TSETMC feeds or historical charts.
 - News: added a web-search-backed result list through the authenticated /v1/search/web gateway, with source links and an explicit follow-up action for EMA summarization. This is not a continuous push feed or background news alert.
 - Naeem Trail: added foreground browser GPS recording with permission handling, timestamped coordinates, accuracy, approximate distance calculation and workspace persistence. Browser background tracking and offline map tile support remain unavailable in this web implementation.
@@ -230,7 +231,7 @@ Branch: feature/ema-web-tools-parity-20261214.
 
 - **Web core screens present; runtime parity still needs testing:** chat, finance, health, smart memory, image studio, image album, games, Discover/cinema, and settings.
 - **Connected web actions present; provider/account testing still required:** image identification, video generation routes, free/pro video model catalogues, AI music generation, voice changer, Persian TTS, podcast catalogue/RSS playback, and EMA Social profile/consent/connection routes.
-- **Partial web workflows:** Think Room, App Builder, Semantic Search, Content Safety, Instagram Analytics (manual metrics; no official Meta connection), Digital DNA, Planner/reminders, Future Lab, Product Lens price search, Sports, Travel, Journal, Wrapped, and the newly improved Market Pulse, News, and Trail.
+- **Partial web workflows:** Think Room (now has source search and saved analysis, but lacks Android's full project-management tabs), App Builder, Semantic Search, Content Safety, Instagram Analytics (manual metrics; no official Meta connection), Digital DNA, Planner/reminders, Future Lab, Product Lens price search, Sports, Travel, Journal, Wrapped, and the newly improved Market Pulse, News, and Trail.
 - **Known material gaps:** PC Control does not yet reproduce Android's QR/PIN/certificate-fingerprint pairing and live WebSocket control; the web video editor previews clips but does not export a merged multi-clip MP4; Live Conversation is browser speech recognition plus server TTS rather than native full-duplex audio; Trail has no background GPS/offline maps; Market Pulse lacks several Android sources and history charts; News is search-on-demand rather than a verified continuous feed.
 - Browser reminders depend on notification permission and the page remaining active. Web persistence must be tested with a signed-in account on a second browser/device before cloud-sync parity is declared.
 - Paid media calls must preserve explicit model selection, cost disclosure and user confirmation. A tool must never trigger a paid provider request merely because its panel was opened.
