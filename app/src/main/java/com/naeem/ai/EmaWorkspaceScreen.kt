@@ -183,7 +183,7 @@ fun EmaWorkspaceScreen(
     var debateError by remember { mutableStateOf("") }
 
     val suggestedTeam = remember(projectGoal, projectType) { buildWorkspaceTeam("$projectType $projectGoal") }
-    val assignedTeam = remember(suggestedTeam, availableModels, manualAgentModels.toMap()) {
+    val assignedTeam = remember(suggestedTeam, availableModels, manualAgentModels.toMap(), defaultAgentModelId) {
         if (availableModels.isEmpty()) suggestedTeam else suggestedTeam.mapIndexed { index, agent ->
             val smartModels = availableModels.sortedBy { model ->
                 when {
