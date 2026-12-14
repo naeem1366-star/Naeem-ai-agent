@@ -169,6 +169,33 @@ private val NaeemPersianFont = FontFamily(
 )
 
 @Composable
+private fun WelcomeActionCard(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        modifier = modifier.heightIn(min = 58.dp),
+        color = Color(0xFF17243B),
+        contentColor = SupraGlass.Silver,
+        shape = RoundedCornerShape(15.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, SupraGlass.Ice.copy(alpha = 0.28f))
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 9.dp, vertical = 11.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(icon, contentDescription = null, tint = SupraGlass.Ice, modifier = Modifier.size(19.dp))
+            Spacer(Modifier.width(7.dp))
+            Text(label, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 1)
+        }
+    }
+}
+
+@Composable
 private fun InlineVideoPlayer(filePath: String, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val player = remember(filePath) {
@@ -2879,7 +2906,7 @@ fun NaeemApp(
                                                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                                                 Text(cleanEmaModelName(option.name), color = Color.White, fontWeight = FontWeight.SemiBold)
                                                                 Text(if (option.price.isNotBlank()) "پولی · کسر اعتبار طبق تعرفه مدل" else "تعرفه این مدل مشخص نیست", color = if (option.price.isNotBlank()) Color(0xFFFFCC80) else Color(0xFFFF8A80), style = MaterialTheme.typography.labelSmall)
-                                                                if (option.price.isNotBlank()) Text(option.price, color = Muted, style = MaterialTheme.typography.labelSmall)
+
                                                             }
                                                             if (model == option.id) Icon(Icons.Default.CheckCircle, null, tint = SupraGlass.Ice)
                                                         }
@@ -3729,26 +3756,39 @@ fun NaeemApp(
             ) {
                 if (messages.isEmpty()) {
                     Column(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 14.dp),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 14.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Text(
                             if (isEnglish) "Hi $firstName, how are you?"
-                            else "سلام $firstName، خوبی؟",
+                            else "سلام نعیم، خوبی؟",
                             color = SupraGlass.Silver,
                             style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.Bold,
                             textAlign = TextAlign.Center
                         )
                         Text(
-                            if (isEnglish) "Want to talk about anything on your mind?"
-                            else "دوست داری با هم درباره هر چیزی که توی ذهنت هست صحبت کنیم؟",
-                            color = SupraGlass.Silver.copy(alpha = 0.78f),
-                            style = MaterialTheme.typography.bodyMedium,
+                            if (isEnglish) "What would you like to do? Talk, create an image or video, explore health and fitness, or plan your work?"
+                            else "دوست داری چیکار کنیم؟ حرف بزنیم، عکس یا ویدیو بسازی، بریم بخش سلامت و رژیم و باشگاه، یا برنامه‌ریزی پلن‌های کاریتو کنیم؟",
+                            color = SupraGlass.Silver.copy(alpha = 0.82f),
+                            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 20.sp),
                             fontWeight = FontWeight.Normal,
                             textAlign = TextAlign.Center
                         )
+                        Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                                WelcomeActionCard(Icons.Default.ChatBubbleOutline, if (isEnglish) "Let's talk" else "گپ و گفت", Modifier.weight(1f)) { prompt = "" }
+                                WelcomeActionCard(Icons.Default.Image, if (isEnglish) "Create image" else "ساخت عکس", Modifier.weight(1f)) { showImageStudio = true }
+                            }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                                WelcomeActionCard(Icons.Default.Movie, if (isEnglish) "Create video" else "ساخت ویدیو", Modifier.weight(1f)) { selectedProfessionalVideoModel = ""; showProfessionalVideo = true }
+                                WelcomeActionCard(Icons.Default.Favorite, if (isEnglish) "Health & fitness" else "سلامت و باشگاه", Modifier.weight(1f)) { showHealth = true }
+                            }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                                WelcomeActionCard(Icons.Default.WorkOutline, if (isEnglish) "Work planning" else "برنامه‌ریزی کاری", Modifier.fillMaxWidth(0.5f)) { showHub = true }
+                            }
+                        }
                     }
                 }
                 if (error.isNotBlank()) {
@@ -3839,7 +3879,7 @@ fun NaeemApp(
                                     Text(if (msg.fromUser) "شما" else "ایما", color = Gold, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                                     Spacer(Modifier.height(5.dp))
                                     SelectionContainer {
-                                        Text(msg.text, color = SupraGlass.Silver, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 22.sp))
+                                        Text(msg.text, color = SupraGlass.Silver, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 20.sp))
                                     }
                                     if (msg.fromUser && msg.dnaSaved) {
                                         var showDnaBadge by remember(msg.text) { mutableStateOf(true) }
