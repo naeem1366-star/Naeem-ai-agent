@@ -485,7 +485,7 @@ function isLikelyImageEditRequest(value){
  const q=String(value||"").toLowerCase();
  return /(?:ادیت|ویرایش|تغییر|اصلاح|بازساز|بساز|درستش کن|تبدیلش کن|رنگش|نورش|پس.?زمینه|لباسش|موهاش|حذف کن|اضافه کن|روشن.?تر|تیره.?تر|سافت.?لایت|soft\s*light|edit|retouch|modify|change|transform|restyle|recreate|make it|turn it into|replace|remove|add to|relight)/i.test(q);
 }
-function cleanModelLabel(item){const raw=String(item?.name||item?.display_name||item?.id||"مدل");const clean=raw.split(/\\s+(?:input|output|cached)\\s+/i)[0].replace(/[\\d\\s.,:;]+$/g,"").trim();return clean||String(item?.id||"مدل")}
+function cleanModelLabel(item){const raw=String(item?.name||item?.display_name||item?.id||"مدل");const clean=raw.split(/\s+(?:input|output|cached)\s+/i)[0].replace(/[\d\s.,:;]+$/g,"").trim();return clean||String(item?.id||"مدل")}
 function estimateTaskCredits(item,task){
  const p=item?.ema_pricing_credits||{};
  const n=(...keys)=>{for(const key of keys){const v=p[key];const value=typeof v==="number"?v:Number(String(v??"").replace(/[^0-9.eE+-]/g,""));if(Number.isFinite(value)&&value>0)return value;}return 0;};
