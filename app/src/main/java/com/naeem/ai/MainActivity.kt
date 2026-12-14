@@ -2399,7 +2399,7 @@ fun NaeemApp(
                         chatAccessTokenProvider(),
                         if (imageModel.startsWith("gisoo:")) imageModel else "gisoo:" + imageModel,
                         finalQuestion,
-                        referenceImages = imageAttachmentsToSend.takeIf { it.isNotEmpty() },
+                        referenceImages = imageAttachmentsToSend,
                         approvedMaxCredits = pendingImageEstimateCredits
                     )
                     val savedImage = dataStore.saveImage(bitmap, finalQuestion)
