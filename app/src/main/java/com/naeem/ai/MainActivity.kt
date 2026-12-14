@@ -2989,7 +2989,7 @@ fun NaeemApp(
                                                     Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                                         Text(cleanEmaModelName(option.name), color = Color.White, fontWeight = FontWeight.SemiBold)
                                                         if (option.description.isNotBlank()) {
-                                                            Text(option.description, color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 2)
+                                                            Text(cleanEmaModelName(option.description), color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 2)
                                                         }
                                                         Text("برآورد اولیه: حدود " + java.text.NumberFormat.getNumberInstance(java.util.Locale.US).format(kotlin.math.ceil(estimate * 1.15).toLong().coerceAtLeast(1L)) + " کردیت", color = Muted, style = MaterialTheme.typography.labelSmall)
                                                     }
@@ -3246,11 +3246,11 @@ fun NaeemApp(
                                         if (pendingChatToolShowDetails && pendingChatToolSelectedModel != null) {
                                             val details = pendingChatToolSelectedModel!!
                                             HorizontalDivider(color = Color(0x334F6B8C))
-                                            Text(details.description.ifBlank { "توضیحات تکمیلی برای این مدل ثبت نشده است." }, color = Color.White, style = MaterialTheme.typography.bodySmall)
+                                            Text(cleanEmaModelName(details.description.ifBlank { "توضیحات تکمیلی برای این مدل ثبت نشده است." }), color = Color.White, style = MaterialTheme.typography.bodySmall)
                                             if (details.capabilitiesJson.isNotBlank()) {
                                                 Text("قابلیت‌های ثبت‌شده: " + details.capabilitiesJson.take(420), color = Muted, style = MaterialTheme.typography.labelSmall)
                                             }
-                                            Text("تعرفه: " + details.price, color = Gold, style = MaterialTheme.typography.labelSmall)
+
                                         }
                                         }
                                         Row(
@@ -3568,7 +3568,7 @@ fun NaeemApp(
                                 }
                                 if (isEmpty()) add("گفتگوی عمومی، پرسش و پاسخ و تولید متن")
                             }
-                            val modelDescription = option.description.ifBlank {
+                            val modelDescription = cleanEmaModelName(option.description).ifBlank {
                                 capabilityHints.joinToString("\n").ifBlank { "اطلاعات تخصصی بیشتری از کاتالوگ این مدل منتشر نشده است." }
                             }
                             AlertDialog(
