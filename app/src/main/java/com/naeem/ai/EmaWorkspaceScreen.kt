@@ -863,23 +863,63 @@ private fun OfficeFloor(
                 val cardWidth=maxWidth*.37f
                 val cardHeight=112.dp
                 Canvas(Modifier.fillMaxSize()) {
-                    val cx=size.width/2f
-                    val cy=size.height/2f
-                    val radius=size.minDimension*.39f
-                    drawCircle(Brush.radialGradient(listOf(Color(0xFF5A496F),Color(0xFF343341),Color(0xFF242A35))),radius=radius*1.17f,center=androidx.compose.ui.geometry.Offset(cx,cy))
-                    drawCircle(Color(0xFF9C85C4).copy(alpha=.65f),radius=radius*1.17f,center=androidx.compose.ui.geometry.Offset(cx,cy),style=Stroke(2.dp.toPx()))
-                    drawCircle(Color(0xFFBCA3E8).copy(alpha=.22f),radius=radius*.79f,center=androidx.compose.ui.geometry.Offset(cx,cy),style=Stroke(1.dp.toPx()))
-                    val from=visibleTeam.indexOfFirst{it.key==communicationFromKey}
-                    val to=visibleTeam.indexOfFirst{it.key==communicationToKey}
-                    if(communicationActive && from>=0 && to>=0 && from!=to){
-                        fun point(i:Int):androidx.compose.ui.geometry.Offset{
-                            val angle=(-90.0+i*45.0)*Math.PI/180.0
-                            return androidx.compose.ui.geometry.Offset(cx+ kotlin.math.cos(angle).toFloat()*radius,cy+kotlin.math.sin(angle).toFloat()*radius)
+                    val cx = size.width / 2f
+                    val cy = size.height / 2f
+                    val radius = size.minDimension * .39f
+                    val tableWidth = radius * 2.22f
+                    val tableHeight = radius * 1.28f
+                    val tableTop = cy - tableHeight * .50f
+
+                    // Isometric floor: subtle perspective grid and a soft pool of light.
+                    drawRect(Brush.verticalGradient(listOf(Color(0xFF303946), Color(0xFF1A222D))), size = size)
+                    for (row in 0..8) {
+                        val y = size.height * (row / 8f)
+                        drawLine(Color(0xFF9EACC0).copy(alpha = .055f), androidx.compose.ui.geometry.Offset(0f, y),
+                            androidx.compose.ui.geometry.Offset(size.width, y), 1.dp.toPx())
+                    }
+                    for (col in 0..6) {
+                        val x = size.width * (col / 6f)
+                        drawLine(Color(0xFF9EACC0).copy(alpha = .045f), androidx.compose.ui.geometry.Offset(x, 0f),
+                            androidx.compose.ui.geometry.Offset(cx + (x - cx) * .78f, size.height), 1.dp.toPx())
+                    }
+                    drawOval(Color.Black.copy(alpha = .42f),
+                        topLeft = androidx.compose.ui.geometry.Offset(cx - tableWidth * .53f, tableTop + tableHeight * .13f),
+                        size = androidx.compose.ui.geometry.Size(tableWidth * 1.06f, tableHeight * 1.08f))
+                    // Thick lower rim gives the round table a visible 3D edge.
+                    drawOval(Brush.verticalGradient(listOf(Color(0xFF82715E), Color(0xFF302B32))),
+                        topLeft = androidx.compose.ui.geometry.Offset(cx - tableWidth / 2f, tableTop + tableHeight * .10f),
+                        size = androidx.compose.ui.geometry.Size(tableWidth, tableHeight))
+                    drawOval(Brush.verticalGradient(listOf(Color(0xFFE0C9A6), Color(0xFF8C735E), Color(0xFF4A3F42))),
+                        topLeft = androidx.compose.ui.geometry.Offset(cx - tableWidth / 2f, tableTop),
+                        size = androidx.compose.ui.geometry.Size(tableWidth, tableHeight))
+                    drawOval(Color(0xFFD8B98D).copy(alpha = .78f),
+                        topLeft = androidx.compose.ui.geometry.Offset(cx - tableWidth / 2f + 2.dp.toPx(), tableTop + 2.dp.toPx()),
+                        size = androidx.compose.ui.geometry.Size(tableWidth - 4.dp.toPx(), tableHeight - 4.dp.toPx()),
+                        style = Stroke(1.5.dp.toPx()))
+                    drawOval(Brush.radialGradient(listOf(Color(0xFF4B5664), Color(0xFF242D38))),
+                        topLeft = androidx.compose.ui.geometry.Offset(cx - tableWidth * .43f, tableTop + tableHeight * .14f),
+                        size = androidx.compose.ui.geometry.Size(tableWidth * .86f, tableHeight * .73f))
+                    drawOval(Color(0xFFB9C9D8).copy(alpha = .22f),
+                        topLeft = androidx.compose.ui.geometry.Offset(cx - tableWidth * .39f, tableTop + tableHeight * .18f),
+                        size = androidx.compose.ui.geometry.Size(tableWidth * .78f, tableHeight * .64f),
+                        style = Stroke(1.dp.toPx()))
+                    val from = visibleTeam.indexOfFirst { it.key == communicationFromKey }
+                    val to = visibleTeam.indexOfFirst { it.key == communicationToKey }
+                    if (communicationActive && from >= 0 && to >= 0 && from != to) {
+                        fun point(i: Int): androidx.compose.ui.geometry.Offset {
+                            val angle = (-90.0 + i * 45.0) * Math.PI / 180.0
+                            return androidx.compose.ui.geometry.Offset(
+                                cx + kotlin.math.cos(angle).toFloat() * radius,
+                                cy + kotlin.math.sin(angle).toFloat() * radius * .62f
+                            )
                         }
-                        val a=point(from); val b=point(to)
-                        val path=Path().apply{moveTo(a.x,a.y);lineTo(cx,cy);lineTo(b.x,b.y)}
-                        drawPath(path,Color(0xFFE0B9FF),style=Stroke(4.dp.toPx(),pathEffect=PathEffect.dashPathEffect(floatArrayOf(10.dp.toPx(),7.dp.toPx()),dashPhase)))
-                        drawCircle(Color(0xFFFFD18B),6.dp.toPx(),a);drawCircle(Color(0xFF8EF0B2),6.dp.toPx(),b)
+                        val a = point(from)
+                        val b = point(to)
+                        val path = Path().apply { moveTo(a.x, a.y); lineTo(cx, cy); lineTo(b.x, b.y) }
+                        drawPath(path, Color(0xFFE0B9FF), style = Stroke(4.dp.toPx(),
+                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(10.dp.toPx(), 7.dp.toPx()), dashPhase)))
+                        drawCircle(Color(0xFFFFD18B), 6.dp.toPx(), a)
+                        drawCircle(Color(0xFF8EF0B2), 6.dp.toPx(), b)
                     }
                 }
                 // The central table remains open in the middle so the EMA floor emblem is visible.
