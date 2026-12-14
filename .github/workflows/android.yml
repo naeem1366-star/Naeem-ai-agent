@@ -116,7 +116,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION_NAME: ${{ steps.app_version.outputs.name }}
         run: |
-          RELEASE_TAG="ema-android-${VERSION_NAME}-signed"
+          RELEASE_TAG="ema-android-${VERSION_NAME}-signed-${GITHUB_SHA:0:7}"
           RELEASE_TITLE="EMA Android — ${VERSION_NAME} (stable signing)"
           RELEASE_NOTES="EMA Android version ${VERSION_NAME}, signed with the permanent EMA release key."
           if gh release view "${RELEASE_TAG}" >/dev/null 2>&1; then
@@ -152,7 +152,7 @@ jobs:
             "version": "$VERSION_NAME",
             "versionCode": "$VERSION_CODE",
             "file": "EMA-Android.apk",
-            "downloadUrl": "https://github.com/${{ github.repository }}/releases/download/ema-android-${VERSION_NAME}-signed/EMA-Android.apk"
+            "downloadUrl": "https://github.com/${{ github.repository }}/releases/download/ema-android-${VERSION_NAME}-signed-${GITHUB_SHA::7}/EMA-Android.apk"
           }
           EOF
 
