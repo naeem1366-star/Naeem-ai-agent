@@ -83,6 +83,7 @@ internal class GisooCatalogClient(private val gatewayUrl: String, private val to
                             val caps = item.optJSONObject("capabilities") ?: JSONObject()
                             fun maxPrice(value: Any?): Double = when (value) {
                                 is Number -> value.toDouble().coerceAtLeast(0.0)
+                                is String -> value.trim().replace(",", "").toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
                                 is JSONObject -> value.keys().asSequence().map { key -> maxPrice(value.opt(key)) }.maxOrNull() ?: 0.0
                                 is JSONArray -> (0 until value.length()).map { index -> maxPrice(value.opt(index)) }.maxOrNull() ?: 0.0
                                 else -> 0.0
