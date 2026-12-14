@@ -174,6 +174,7 @@ tasks.named("preBuild").configure { dependsOn("downloadModuleBackdropImages") }
 // Publish EMA 96 as the latest website and Android package.
 // EMA-119: compact navigation, clean model labels, gallery export actions.
 // EMA-122: refine chat welcome guidance spacing and show a compact thinking indicator under the pending reply.
+// EMA-126: chat attachment visibility, media-intent routing, and unified EMA Plus styling.
 
  
 // Bundle the exact website intro MP4 so video and soundtrack stay in sync in the Android app.
