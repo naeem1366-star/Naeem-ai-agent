@@ -1051,6 +1051,7 @@ fun NaeemApp(
         }
     }
     var showAgent by remember { mutableStateOf(false) }
+    var showWorkspace by remember { mutableStateOf(false) }
     var showProductLens by remember { mutableStateOf(false) }
     var showHealth by remember { mutableStateOf(false) }
     var showJournal by remember { mutableStateOf(false) }
@@ -2763,7 +2764,10 @@ fun NaeemApp(
                         }
                     },
                     actions = {
-                                        IconButton(onClick = { showSettings = true }) {
+                        IconButton(onClick = { showWorkspace = true }) {
+                            Icon(Icons.Default.Groups, contentDescription = if (isEnglish) "AI Workspace" else "دفتر کار هوشمند EMA", tint = Color(0xFF9B8CFF))
+                        }
+                        IconButton(onClick = { showSettings = true }) {
                             Icon(Icons.Default.Settings, contentDescription = if (isEnglish) "Settings" else "تنظیمات", tint = Gold)
                         }
                         IconButton(onClick = { createNewChat() }) {
@@ -4535,6 +4539,26 @@ fun NaeemApp(
                             isEnglish = isEnglish,
                             onClose = { showSupport = false },
                             onRequestLogin = { showSupport = false; onRequestLogin() }
+                        )
+                    }
+                }
+            }
+        }
+
+        if (showWorkspace) {
+            Dialog(onDismissRequest = { showWorkspace = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+                Surface(
+                    modifier = Modifier.fillMaxSize().safeDrawingPadding(),
+                    shape = RoundedCornerShape(0.dp),
+                    color = SupraGlass.Night
+                ) {
+                    ModuleScreenBackdrop("hub") {
+                        EmaWorkspaceScreen(
+                            accessToken = chatAccessToken,
+                            accessTokenProvider = chatAccessTokenProvider,
+                            isEnglish = isEnglish,
+                            onClose = { showWorkspace = false },
+                            onRequestLogin = { showWorkspace = false; onRequestLogin() }
                         )
                     }
                 }
