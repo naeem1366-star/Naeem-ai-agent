@@ -117,7 +117,7 @@ import java.text.NumberFormat
 import java.util.Locale
 
 internal fun cleanEmaModelName(rawName: String): String {
-    val metadataPattern = Regex("""(?i)(?:^|\s+)(?:(?:cached[\s_-]+)?(?:input|output))[\s_-]+per[-_ ]?millions?\b.*$""")
+    val metadataPattern = Regex("""(?i)(?:^|\s+)(?:[\d.,]+[\p{L}\p{N}_-]*\s+)?(?:(?:cached[\s_-]+)?(?:input|output))[\s_-]+per[-_ ]?millions?\b.*$""")
     val cleaned = rawName.replace(metadataPattern, "")
         .replace(Regex("""\s+\d+[\p{L}\p{N}_-]*$"""), "")
         .trim()
