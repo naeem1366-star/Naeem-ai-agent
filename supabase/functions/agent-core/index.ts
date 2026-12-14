@@ -128,6 +128,21 @@ Deno.serve(async (request: Request) => {
     };
   };
 
+  const invokeWithFallback = async (primary: any, messages: any[], maxTokens = 1800, alternates: any[] = []) => {
+    const candidates = [primary, ...alternates.filter((item) => item?.id && item.id !== primary?.id)].slice(0, 3);
+    let lastError: unknown = null;
+    for (let index = 0; index < candidates.length; index++) {
+      try {
+        const result = await invokeModel(candidates[index], messages, maxTokens);
+        return { ...result, fallback_used: index > 0 };
+      } catch (error) {
+        lastError = error;
+        console.warn("EMA agent model attempt failed", candidates[index]?.provider, candidates[index]?.modelId, error instanceof Error ? error.message.slice(0, 120) : "MODEL_ERROR");
+      }
+    }
+    throw lastError instanceof Error ? lastError : new Error("ALL_AGENT_MODELS_FAILED");
+  };
+
   const event = async (taskId: string, type: string, message: string, metadata: Record<string, unknown> = {}) => {
     await db("agent_events", {
       method: "POST", headers: { Prefer: "return=minimal" },
@@ -250,7 +265,7 @@ Deno.serve(async (request: Request) => {
         if (index > 0) await event(taskId, "agent_handoff", "خروجی به متخصص بعدی تحویل شد.", {
           from: plan[index - 1].agent_key, to: step.agent_key,
         });
-        const response = await invokeModel(model, [
+        const response = await invokeWithFallback(model, [
           { role: "system", content: "تو یکی از متخصصان اجرایی دفتر EMA هستی. فقط خروجی واقعی و قابل استفاده تولید کن. اگر اطلاعاتی نداری شفاف بگو. هیچ منبع، فایل، آزمایش یا اقدام بیرونی را جعل نکن. زنجیره فکر پنهان را ارائه نکن؛ فقط نتیجه، دلایل کوتاه و محدودیت‌ها را بنویس." },
           { role: "user", content:
             "عنوان پروژه: " + title + "\nهدف اصلی: " + goal + "\nنقش تو: " + step.title +
@@ -259,14 +274,17 @@ Deno.serve(async (request: Request) => {
             (previous ? "\nخروجی مرحله قبل برای ادامه کار:\n" + previous.slice(0, 9000) : "") +
             "\nخروجی را فارسی، ساختارمند و قابل تحویل بنویس."
           },
-        ], index === 2 ? 2600 : 1800);
+        ], index === 2 ? 2600 : 1800, preferred);
+        if (response.fallback_used) await event(taskId, "model_fallback", "مدل اصلی پاسخ نداد؛ ایما به مدل جایگزین قابل‌دسترسی منتقل شد.", {
+          agent_key: step.agent_key, provider: response.provider, model: response.model,
+        });
         const output = {
           content: response.content, provider: response.provider, model: response.model,
           agent_key: step.agent_key, agent_title: step.title,
         };
         if (stepId) await db("agent_steps?id=eq." + encodeURIComponent(stepId) + "&user_id=eq." + encodeURIComponent(userId), {
           method: "PATCH", headers: { Prefer: "return=minimal" },
-          body: JSON.stringify({ status: "completed", output, completed_at: new Date().toISOString() }),
+          body: JSON.stringify({ status: "succeeded", output, completed_at: new Date().toISOString() }),
         });
         completed.push(output);
         previous = response.content;
@@ -292,7 +310,7 @@ Deno.serve(async (request: Request) => {
         models_used: completed.map((item) => ({ agent: item.agent_title, provider: item.provider, model: item.model })),
         completed_at: new Date().toISOString(),
       };
-      await updateTask(taskId, { status: "completed", result, completed_at: new Date().toISOString(), error_code: null, error_message: null });
+      await updateTask(taskId, { status: "succeeded", result, completed_at: new Date().toISOString(), error_code: null, error_message: null });
       await event(taskId, "task_completed", "مأموریت با خروجی نهایی تکمیل شد.", {
         models_used: result.models_used, sources_count: researchSources.length,
         revision_stage: completed.some((item) => item.agent_key === "revision"),
