@@ -17,6 +17,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CloudDownload
@@ -277,10 +278,69 @@ fun ProfessionalVideoDashboard(
 
     Column(Modifier.fillMaxSize().background(bg).imePadding().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = {
-                if (selected != null && !running) { selected = null; imageUri = null; imageData = null; error = "" }
-                else if (!running) onClose()
-            }, enabled = !running) { Icon(Icons.Default.ArrowBack, "بازگشت", tint = silver) }
+            Box {
+                IconButton(onClick = {
+                    if (running) return@IconButton
+                    if (selected != null) showModelPicker = true else onClose()
+                }, enabled = !running) {
+                    Icon(
+                        if (selected != null) Icons.Default.Add else Icons.Default.ArrowBack,
+                        if (selected != null) "انتخاب مدل دیگر" else "بازگشت",
+                        tint = silver
+                    )
+                }
+                DropdownMenu(
+                    expanded = showModelPicker,
+                    onDismissRequest = { showModelPicker = false }
+                ) {
+                    Column(
+                        Modifier.widthIn(min = 270.dp, max = 330.dp)
+                            .heightIn(max = 420.dp)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        models.forEach { item ->
+                            DropdownMenuItem(
+                                text = {
+                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(item.name, color = Color.White, fontWeight = FontWeight.SemiBold)
+                                        if (item.description.isNotBlank()) Text(item.description, color = muted, style = MaterialTheme.typography.labelSmall, maxLines = 2)
+                                        Text(
+                                            buildList {
+                                                if (item.id.endsWith(":free")) add("رایگان")
+                                                else if (item.id.startsWith("gisoo:")) add("پولی")
+                                                if (item.imageInput) add("ورودی تصویر")
+                                                if (item.videoInput) add("ورودی ویدیو")
+                                                if (item.audio) add("صدا")
+                                            }.joinToString(" • "),
+                                            color = if (item.id.endsWith(":free")) Color(0xFFBCE4C5) else SupraGlass.Ice,
+                                            style = MaterialTheme.typography.labelSmall
+                                        )
+                                    }
+                                },
+                                onClick = {
+                                    selected = item
+                                    wizardStep = 0
+                                    seconds = item.seconds.firstOrNull() ?: 8
+                                    size = item.sizes.firstOrNull() ?: "720x1280"
+                                    // Preserve the user's prompt and the image attached in the chat.
+                                    referenceImageUris = emptyList()
+                                    referenceImagesData = emptyList()
+                                    videoUri = null
+                                    referenceVideoUrl = null
+                                    referenceAudioUris = emptyList()
+                                    referenceAudioData = emptyList()
+                                    negativePrompt = ""
+                                    error = if (!imageData.isNullOrBlank() && !item.imageInput)
+                                        "این مدل ورودی تصویر را پشتیبانی نمی‌کند؛ تصویر مرجع نگه داشته شده اما برای این مدل قابل ارسال نیست."
+                                    else ""
+                                    showModelPicker = false
+                                }
+                            )
+                        }
+                    }
+                }
+            }
             Column(Modifier.weight(1f)) {
                 Text("ویدیوساز هوشیار", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
                 Text(selected?.name ?: "انتخاب مدل ساخت ویدیو", color = muted, style = MaterialTheme.typography.bodySmall)
@@ -415,6 +475,7 @@ fun ProfessionalVideoDashboard(
                                 (!model.id.startsWith("gisoo:") || (model.pricePerSecondCredits > 0 || model.pricePerMinuteCredits > 0 || model.pricePerRequestCredits > 0)) &&
                                 (model.seconds.isEmpty() || seconds in model.seconds) &&
                                 (model.sizes.isEmpty() || size in model.sizes) &&
+                                (imageData.isNullOrBlank() || model.imageInput) &&
                                 (referenceAudioData.isEmpty() || imageData != null || referenceImagesData.isNotEmpty() || referenceVideoUrl != null) && !videoUploading,
                             modifier = Modifier.weight(1f),
                             colors = ButtonDefaults.buttonColors(containerColor = silver, contentColor = Color(0xFF111722))
@@ -434,65 +495,6 @@ fun ProfessionalVideoDashboard(
             Icon(Icons.Default.CloudDownload, null); Spacer(Modifier.width(7.dp)); Text("ذخیره ویدیوی نهایی")
         }
         }
-    }
-
-    if (showModelPicker) {
-        AlertDialog(
-            onDismissRequest = { showModelPicker = false },
-            title = { Text("انتخاب مدل تولید ویدیو") },
-            text = {
-                Column(
-                    Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(7.dp)
-                ) {
-                    models.forEach { item ->
-                        Surface(
-                            onClick = {
-                                selected = item
-                                wizardStep = 0
-                                seconds = item.seconds.firstOrNull() ?: 8
-                                size = item.sizes.firstOrNull() ?: "720x1280"
-                                // Keep the request and its chat-attached reference image when switching models.
-                                // Clearing these here silently discarded the user's instructions and source image.
-                                referenceImageUris = emptyList()
-                                referenceImagesData = emptyList()
-                                videoUri = null
-                                referenceVideoUrl = null
-                                referenceAudioUris = emptyList()
-                                referenceAudioData = emptyList()
-                                negativePrompt = ""
-                                error = ""
-                                showModelPicker = false
-                            },
-                            color = panel,
-                            shape = RoundedCornerShape(12.dp),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF303946))
-                        ) {
-                            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text(item.name, color = Color.White, fontWeight = FontWeight.SemiBold)
-                                if (item.description.isNotBlank()) {
-                                    Text(item.description, color = muted, style = MaterialTheme.typography.bodySmall, maxLines = 2)
-                                }
-                                Text(
-                                    buildList {
-                                        if (item.id.endsWith(":free")) add("رایگان • Experiential")
-                                        else if (item.id.startsWith("gisoo:")) add("مدل پولی EMA")
-                                        if (item.imageInput) add("ورودی تصویر")
-                                        if (item.videoInput) add("ورودی ویدیو")
-                                        if (item.audio) add("همراه صدا")
-                                        if (item.seconds.isNotEmpty()) add(item.seconds.joinToString("، ") + " ثانیه")
-                                        if (item.id.startsWith("gisoo:") && (item.pricePerSecondCredits > 0 || item.pricePerMinuteCredits > 0 || item.pricePerRequestCredits > 0)) add(String.format(java.util.Locale.US, "%.0f کردیت/ثانیه", item.pricePerSecondCredits).takeIf { item.pricePerSecondCredits > 0 } ?: String.format(java.util.Locale.US, "%.0f کردیت/دقیقه", item.pricePerMinuteCredits).takeIf { item.pricePerMinuteCredits > 0 } ?: String.format(java.util.Locale.US, "%.0f کردیت/درخواست", item.pricePerRequestCredits))
-                                    }.joinToString(" • ").ifBlank { "ساخت ویدیو از متن" },
-                                    color = if (item.id.endsWith(":free")) Color(0xFFBCE4C5) else Color(0xFFB7C7D9),
-                                    style = MaterialTheme.typography.labelSmall
-                                )
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = { TextButton(onClick = { showModelPicker = false }) { Text("بستن") } }
-        )
     }
 
     if (confirm && selected != null) {
