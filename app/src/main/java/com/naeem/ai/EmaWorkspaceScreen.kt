@@ -65,7 +65,9 @@ private data class WorkspaceAgent(
     val emoji: String,
     val capabilities: List<String>,
     val modelMark: String = "AUTO",
-    val modelLabel: String = "انتخاب خودکار مدل"
+    val modelLabel: String = "انتخاب خودکار مدل",
+    val modelId: String = "",
+    val provider: String = ""
 )
 
 private fun buildWorkspaceTeam(goal: String): List<WorkspaceAgent> {
@@ -134,6 +136,7 @@ fun EmaWorkspaceScreen(
     val context = LocalContext.current
     val memoryStore = remember(context) { WorkspaceMemoryStore(context) }
     val client = remember { AgentClient() }
+    val memoryClient = remember { EmaMemoryClient() }
     val scope = rememberCoroutineScope()
 
     var wizardStep by remember { mutableIntStateOf(0) }
@@ -151,8 +154,83 @@ fun EmaWorkspaceScreen(
     var error by remember { mutableStateOf("") }
     var notice by remember { mutableStateOf("") }
     var taskSaved by remember { mutableStateOf(false) }
+    var availableModels by remember { mutableStateOf<List<EmaAgentModel>>(emptyList()) }
+    var activeTaskId by remember { mutableStateOf("") }
+    var taskDetail by remember { mutableStateOf<EmaAgentTaskDetail?>(null) }
+    var activeAgentKey by remember { mutableStateOf<String?>(null) }
+    var memorySyncMessage by remember { mutableStateOf("") }
+    var debatePrompt by remember { mutableStateOf("") }
+    var debateRounds by remember { mutableIntStateOf(2) }
+    var modelAId by remember { mutableStateOf("") }
+    var modelBId by remember { mutableStateOf("") }
+    var modelAExpanded by remember { mutableStateOf(false) }
+    var modelBExpanded by remember { mutableStateOf(false) }
+    var debateSession by remember { mutableStateOf<EmaDebateSession?>(null) }
+    var debateDetail by remember { mutableStateOf<EmaDebateDetail?>(null) }
+    var debateBusy by remember { mutableStateOf(false) }
+    var debateError by remember { mutableStateOf("") }
 
     val suggestedTeam = remember(projectGoal, projectType) { buildWorkspaceTeam("$projectType $projectGoal") }
+    val assignedTeam = remember(suggestedTeam, availableModels) {
+        if (availableModels.isEmpty()) suggestedTeam else suggestedTeam.mapIndexed { index, agent ->
+            val model = availableModels[index % availableModels.size]
+            agent.copy(
+                modelMark = (model.maker.ifBlank { model.provider }).take(12),
+                modelLabel = model.name,
+                modelId = model.id,
+                provider = model.provider
+            )
+        }
+    }
+
+    LaunchedEffect(accessToken) {
+        val token = runCatching { accessTokenProvider().ifBlank { accessToken } }.getOrDefault(accessToken)
+        if (token.isNotBlank()) {
+            runCatching { availableModels = client.loadModels(token) }
+            runCatching {
+                val cloud = memoryClient.listMemories(BuildConfig.CHAT_GATEWAY_URL, token)
+                val merged = (memoryStore.read() + cloud.map { it.content }).distinct().takeLast(100)
+                memoryItems = merged
+                merged.forEach { item -> if (item !in memoryStore.read()) memoryStore.add(item) }
+                memorySyncMessage = "حافظهٔ حساب با این دستگاه همگام شد."
+            }.onFailure { memorySyncMessage = "حافظهٔ محلی فعال است؛ همگام‌سازی ابری در دسترس نیست." }
+        }
+    }
+
+    LaunchedEffect(activeTaskId, accessToken) {
+        if (activeTaskId.isBlank()) return@LaunchedEffect
+        while (true) {
+            val token = runCatching { accessTokenProvider().ifBlank { accessToken } }.getOrDefault(accessToken)
+            if (token.isBlank()) break
+            runCatching {
+                val detail = client.loadTaskDetail(token, activeTaskId)
+                taskDetail = detail
+                activeAgentKey = if (detail.task.status == "running" && detail.events.lastOrNull()?.type == "agent_started") {
+                    detail.events.lastOrNull()?.agentKey
+                } else null
+                if (detail.task.status == "completed" || detail.task.status == "failed") {
+                    taskSaved = detail.task.status == "completed"
+                    break
+                }
+            }
+            delay(2200)
+        }
+    }
+
+    LaunchedEffect(debateSession?.id, accessToken) {
+        val sessionId = debateSession?.id ?: return@LaunchedEffect
+        while (true) {
+            val token = runCatching { accessTokenProvider().ifBlank { accessToken } }.getOrDefault(accessToken)
+            if (token.isBlank()) break
+            runCatching {
+                val detail = client.loadDebate(token, sessionId)
+                debateDetail = detail
+                debateSession = detail.session
+                if (detail.session.status == "completed" || detail.session.status == "failed") break
+            }
+            delay(2200)
+        }
+    }
 
     Column(
         Modifier.fillMaxSize().background(WorkspaceBg).verticalScroll(rememberScrollState())
@@ -178,25 +256,103 @@ fun EmaWorkspaceScreen(
 
         WorkspaceSectionTitle("دفتر زنده EMA", "فضای کار همیشه جلوی چشم می‌ماند؛ پنل‌های حافظه و اعضا در همین صفحه باز می‌شوند.")
         OfficeFloor(
-            team = team.ifEmpty { suggestedTeam },
+            team = team.ifEmpty { assignedTeam },
             onAgentClick = { selectedAgent = it },
-            communicationActive = false,
-            workingAgentKey = if (busy) "manager" else null
+            communicationActive = taskDetail?.task?.status == "running" && taskDetail?.events?.lastOrNull()?.type == "agent_handoff",
+            workingAgentKey = activeAgentKey ?: if (busy) "manager" else null
         )
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             WorkspaceTab("میز کار", selectedTab == "office", Modifier.weight(1f)) { selectedTab = "office" }
             WorkspaceTab("حافظه", selectedTab == "memory", Modifier.weight(1f)) { selectedTab = "memory" }
             WorkspaceTab("اعضا", selectedTab == "team", Modifier.weight(1f)) { selectedTab = "team" }
+            WorkspaceTab("مناظره", selectedTab == "debate", Modifier.weight(1f)) { selectedTab = "debate" }
         }
 
         when (selectedTab) {
+            "debate" -> {
+                WorkspaceSectionTitle("اتاق مناظرهٔ دو مدل", "دو مدل واقعی از کاتالوگ زنده انتخاب می‌شوند؛ پاسخ‌ها به‌ترتیب ثبت و داور جمع‌بندی می‌کند.")
+                if (availableModels.size < 2) {
+                    EmptyWorkspaceCard("دو مدل رایگان قابل‌فراخوانی در دسترس نیست", "فهرست مدل‌های متصل فعلاً کمتر از دو گزینه دارد. مدل پولی بدون تأیید هزینه وارد مناظره نمی‌شود.")
+                } else {
+                    OutlinedTextField(
+                        value = debatePrompt, onValueChange = { debatePrompt = it.take(5000) },
+                        modifier = Modifier.fillMaxWidth(), minLines = 3, maxLines = 5,
+                        label = { Text("موضوع یا پرسش مناظره") }, colors = workspaceFieldColors()
+                    )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Box(Modifier.weight(1f)) {
+                            OutlinedButton(onClick = { modelAExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                                Text(availableModels.firstOrNull { it.id == modelAId }?.name ?: "انتخاب مدل اول", maxLines = 1)
+                            }
+                            DropdownMenu(expanded = modelAExpanded, onDismissRequest = { modelAExpanded = false }) {
+                                availableModels.forEach { model ->
+                                    DropdownMenuItem(text = { Text(model.name + " · " + model.provider) }, onClick = { modelAId = model.id; if (modelBId == model.id) modelBId = ""; modelAExpanded = false })
+                                }
+                            }
+                        }
+                        Box(Modifier.weight(1f)) {
+                            OutlinedButton(onClick = { modelBExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                                Text(availableModels.firstOrNull { it.id == modelBId }?.name ?: "انتخاب مدل دوم", maxLines = 1)
+                            }
+                            DropdownMenu(expanded = modelBExpanded, onDismissRequest = { modelBExpanded = false }) {
+                                availableModels.filter { it.id != modelAId }.forEach { model ->
+                                    DropdownMenuItem(text = { Text(model.name + " · " + model.provider) }, onClick = { modelBId = model.id; modelBExpanded = false })
+                                }
+                            }
+                        }
+                    }
+                    Text("تعداد دورها: $debateRounds", color = WorkspaceMuted, fontSize = 11.sp)
+                    Slider(value = debateRounds.toFloat(), onValueChange = { debateRounds = it.toInt().coerceIn(1, 4) }, valueRange = 1f..4f, steps = 2)
+                    if (debateError.isNotBlank()) Text(debateError, color = Color(0xFFFFA5A0), fontSize = 12.sp)
+                    Button(
+                        onClick = {
+                            if (accessToken.isBlank()) onRequestLogin()
+                            else scope.launch {
+                                debateBusy = true
+                                debateError = ""
+                                try {
+                                    val token = accessTokenProvider().ifBlank { accessToken }
+                                    debateSession = client.startDebate(token, debatePrompt, modelAId, modelBId, debateRounds)
+                                    debateDetail = null
+                                } catch (failure: Exception) {
+                                    debateError = failure.message ?: "شروع مناظره ناموفق بود."
+                                } finally { debateBusy = false }
+                            }
+                        },
+                        enabled = !debateBusy && debatePrompt.isNotBlank() && modelAId.isNotBlank() && modelBId.isNotBlank() && modelAId != modelBId,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = WorkspaceGold, contentColor = Color(0xFF17191D))
+                    ) {
+                        if (debateBusy) CircularProgressIndicator(Modifier.size(17.dp), strokeWidth = 2.dp, color = Color(0xFF17191D))
+                        else { Icon(Icons.Default.PlayArrow, null); Spacer(Modifier.width(6.dp)); Text("شروع مناظرهٔ واقعی") }
+                    }
+                    debateSession?.let { session ->
+                        Text("وضعیت: " + when (session.status) { "queued" -> "در صف"; "running" -> "در حال مناظره"; "completed" -> "تکمیل‌شده"; "failed" -> "ناموفق"; else -> session.status }, color = if (session.status == "completed") WorkspaceGreen else WorkspaceGold, fontSize = 12.sp)
+                        debateDetail?.turns?.forEach { turn ->
+                            Card(colors = CardDefaults.cardColors(containerColor = if (turn.speaker == "model_a") WorkspacePanel else WorkspacePanelAlt), shape = RoundedCornerShape(14.dp)) {
+                                Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    Text((if (turn.speaker == "moderator") "داور EMA" else if (turn.speaker == "model_a") "مدل اول" else "مدل دوم") + " · " + turn.model + " · دور " + turn.round, color = WorkspaceGold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                    Text(turn.content, color = Color.White, fontSize = 12.sp)
+                                }
+                            }
+                        }
+                        if (session.summary.isNotBlank()) {
+                            WorkspaceSectionTitle("جمع‌بندی داور", "توافق‌ها، اختلاف‌ها و نکات حل‌نشده")
+                            Card(colors = CardDefaults.cardColors(containerColor = WorkspacePanel), shape = RoundedCornerShape(14.dp)) {
+                                Text(session.summary, modifier = Modifier.padding(12.dp), color = Color.White, fontSize = 12.sp)
+                            }
+                        }
+                        if (session.errorMessage.isNotBlank()) Text(session.errorMessage, color = Color(0xFFFFA5A0), fontSize = 11.sp)
+                    }
+                }
+            }
             "memory" -> {
                 WorkspaceSectionTitle("حافظهٔ دفتر کار", "اطلاعاتی که برای پروژه‌های بعدی نگه می‌داری")
                 Card(colors = CardDefaults.cardColors(containerColor = WorkspacePanel), shape = RoundedCornerShape(18.dp)) {
                     Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                         Text("حافظهٔ محلی این دستگاه", color = WorkspaceGold, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                        Text("یادداشت‌ها در فضای خصوصی برنامه ذخیره می‌شوند و فعلاً با دستگاه‌های دیگر همگام نیستند.", color = WorkspaceMuted, fontSize = 11.sp)
+                        Text(memorySyncMessage.ifBlank { "یادداشت‌ها در دستگاه ذخیره می‌شوند و در صورت ورود به حساب، با حافظهٔ ابری همگام خواهند شد." }, color = WorkspaceMuted, fontSize = 11.sp)
                         OutlinedTextField(
                             value = memoryDraft, onValueChange = { memoryDraft = it.take(1200) },
                             modifier = Modifier.fillMaxWidth(), minLines = 2, maxLines = 4,
@@ -206,8 +362,15 @@ fun EmaWorkspaceScreen(
                         Button(
                             onClick = {
                                 if (memoryDraft.isNotBlank()) {
-                                    memoryItems = memoryStore.add(memoryDraft)
+                                    val saved = memoryDraft.trim()
+                                    memoryItems = memoryStore.add(saved)
                                     memoryDraft = ""
+                                    val token = accessTokenProvider().ifBlank { accessToken }
+                                    if (token.isNotBlank()) scope.launch {
+                                        runCatching { memoryClient.saveMemory(BuildConfig.CHAT_GATEWAY_URL, token, saved) }
+                                            .onSuccess { memorySyncMessage = "یادداشت در حافظهٔ حساب ذخیره شد." }
+                                            .onFailure { memorySyncMessage = "یادداشت روی دستگاه ذخیره شد؛ همگام‌سازی ابری ناموفق بود." }
+                                    }
                                 }
                             },
                             enabled = memoryDraft.isNotBlank(),
@@ -303,9 +466,11 @@ fun EmaWorkspaceScreen(
                                                 val token = accessTokenProvider().ifBlank { accessToken }
                                                 val title = projectTitle.ifBlank { projectType }
                                                 val result = client.createTask(token, title, "$projectType. $projectGoal خروجی مورد انتظار: $outputType. سطح اختیار: $autonomy.", autonomy != "خودکار؛ تأیید فقط برای انتشار و هزینه")
-                                                team = suggestedTeam
-                                                taskSaved = true
-                                                notice = "مأموریت با موفقیت در حساب ثبت شد. شناسه: ${result.task.id.take(8)}"
+                                                team = assignedTeam
+                                                activeTaskId = result.task.id
+                                                taskDetail = null
+                                                taskSaved = false
+                                                notice = "مأموریت ثبت شد؛ اجرای سه مرحله‌ای تیم آغاز شد. شناسه: ${result.task.id.take(8)}"
                                                 memoryItems = memoryStore.add("پروژه: $title — هدف: $projectGoal")
                                                 selectedTab = "office"
                                             } catch (failure: Exception) {
@@ -345,15 +510,32 @@ fun EmaWorkspaceScreen(
                             }
                             Text(
                                 when {
-                                    busy -> "در حال ثبت مأموریت در سرور؛ نمایشگر مدیر پروژه روشن است."
-                                    taskSaved -> "مأموریت ثبت شده است؛ موتور اجرای چندایجنتی هنوز فعال نشده."
+                                    busy -> "در حال ثبت مأموریت؛ نمایشگر مدیر پروژه روشن است."
+                                    taskDetail?.task?.status == "running" -> "تیم در حال اجرای واقعی مراحل مأموریت است."
+                                    taskDetail?.task?.status == "completed" -> "مأموریت با خروجی نهایی تکمیل شد."
+                                    taskDetail?.task?.status == "failed" -> "اجرای مأموریت با خطا متوقف شد."
+                                    taskSaved -> "مأموریت تکمیل شده است."
                                     else -> "در انتظار تعریف پروژه…"
                                 },
                                 color = WorkspaceMuted, fontSize = 12.sp
                             )
-                            if (taskSaved) {
-                                Text("ثبت مأموریت با اجرای واقعی وظایف متفاوت است؛ تا زمان اتصال موتور اجرایی، هیچ فعالیت ساختگی نمایش داده نمی‌شود.", color = WorkspaceMuted, fontSize = 10.sp)
+                            taskDetail?.steps?.forEach { step ->
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(if (step.status == "completed") Icons.Default.CheckCircle else Icons.Default.SmartToy, null, tint = if (step.status == "completed") WorkspaceGreen else WorkspaceGold, modifier = Modifier.size(15.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text(step.title, color = Color.White, fontSize = 11.sp)
+                                        Text(listOf(step.provider, step.model).filter { it.isNotBlank() }.joinToString(" · "), color = WorkspaceMuted, fontSize = 9.sp)
+                                    }
+                                    Text(step.status, color = WorkspaceMuted, fontSize = 9.sp)
+                                }
                             }
+                            taskDetail?.finalOutput?.takeIf { it.isNotBlank() }?.let { output ->
+                                HorizontalDivider(color = Color(0x334A5663))
+                                Text("خروجی نهایی", color = WorkspaceGold, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                Text(output, color = Color.White, fontSize = 12.sp)
+                            }
+                            taskDetail?.errorMessage?.takeIf { it.isNotBlank() }?.let { Text(it, color = Color(0xFFFFA5A0), fontSize = 10.sp) }
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -590,6 +772,7 @@ private fun AgentDeskCard(agent: WorkspaceAgent, modifier: Modifier = Modifier, 
             }
             Text(agent.name, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             Text(agent.role, color = WorkspaceMuted, fontSize = 8.sp, maxLines = 1, textAlign = TextAlign.Center)
+            Text(agent.modelLabel, color = WorkspacePurple, fontSize = 7.sp, maxLines = 1, textAlign = TextAlign.Center)
             Text(if (isWorking) "در حال کار · نمایشگر روشن" else "آماده‌به‌کار", color = if (isWorking) WorkspaceGreen else WorkspaceGold, fontSize = 8.sp, maxLines = 1)
         }
     }
