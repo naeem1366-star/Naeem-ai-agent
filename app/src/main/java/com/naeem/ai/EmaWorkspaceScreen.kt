@@ -309,7 +309,7 @@ fun EmaWorkspaceScreen(
                         }
                     }
                     Text("تعداد دورها: $debateRounds", color = WorkspaceMuted, fontSize = 11.sp)
-                    Slider(value = debateRounds.toFloat(), onValueChange = { debateRounds = it.toInt().coerceIn(1, 4) }, valueRange = 1f..4f, steps = 2)
+                    Slider(value = debateRounds.toFloat(), onValueChange = { debateRounds = it.toInt().coerceIn(1, 4) }, valueRange = 1f..2f, steps = 0)
                     if (debateError.isNotBlank()) Text(debateError, color = Color(0xFFFFA5A0), fontSize = 12.sp)
                     Button(
                         onClick = {
