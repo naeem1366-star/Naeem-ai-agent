@@ -449,6 +449,17 @@ fun EmaWorkspaceScreen(
             else -> {
                 if (team.isEmpty()) {
                     WorkspaceSectionTitle("شروع مأموریت جدید", "سه مرحلهٔ کوتاه را کامل کن؛ سپس وارد دفتر زندهٔ ایجنت‌ها می‌شوی.")
+                    Card(colors = CardDefaults.cardColors(containerColor = WorkspacePanelAlt), shape = RoundedCornerShape(14.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                            Text("مرحله \${wizardStep + 1} از ۳", color = WorkspaceGold, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            LinearProgressIndicator(
+                                progress = { (wizardStep + 1) / 3f },
+                                modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(8.dp)),
+                                color = WorkspaceGold,
+                                trackColor = Color(0xFF3B414A)
+                            )
+                        }
+                    }
                     if (wizardStep == 0) {
                         Text("۱. نوع پروژه را انتخاب کن", color = WorkspaceGold, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         listOf("ساخت ویدیوی تبلیغاتی", "تحقیق و آماده‌سازی مقاله", "طراحی و تولید تصویر", "ساخت وب‌سایت یا اپلیکیشن", "پروژه اختصاصی دیگر").forEach { option ->
