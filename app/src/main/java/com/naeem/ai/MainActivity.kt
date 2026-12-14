@@ -3263,43 +3263,18 @@ fun NaeemApp(
                                             Text(pendingChatToolError, color = Color(0xFFFFB8B8), style = MaterialTheme.typography.bodySmall)
                                         } else {
                                             if (pendingChatToolModels.isNotEmpty()) {
-                                                Text("مدل‌های فعال و دارای تعرفه از فهرست زنده", color = Muted, style = MaterialTheme.typography.labelSmall)
-                                                LazyColumn(
-                                                    Modifier.fillMaxWidth().heightIn(max = 255.dp),
-                                                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                                                ) {
-                                                    items(pendingChatToolModels, key = { it.id }) { option ->
-                                                        val isSelected = pendingChatToolSelectedModel?.id == option.id
-                                                        Surface(
-                                                            onClick = { pendingChatToolSelectedModel = option },
-                                                            color = if (isSelected) Color(0xFF34424D) else Color(0xFF242B35),
-                                                            shape = RoundedCornerShape(12.dp),
-                                                            border = androidx.compose.foundation.BorderStroke(
-                                                                1.dp,
-                                                                if (isSelected) Gold else Color(0x334F6B8C)
-                                                            )
-                                                        ) {
-                                                            Row(
-                                                                Modifier.fillMaxWidth().padding(10.dp),
-                                                                verticalAlignment = Alignment.CenterVertically
-                                                            ) {
-                                                                Icon(
-                                                                    if (isSelected) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
-                                                                    contentDescription = null,
-                                                                    tint = if (isSelected) Gold else Muted
-                                                                )
-                                                                Spacer(Modifier.width(9.dp))
-                                                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                                                    Text(cleanEmaModelName(option.name), color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                                                                    if (option.description.isNotBlank()) {
-                                                                        Text(cleanEmaModelName(option.description), color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 2)
-                                                                    }
-                                                                }
-                                                            }
-                                                        }
+                                                val recommended = pendingChatToolSelectedModel
+                                                Text("ایما به‌صورت خودکار بهترین مدل سازگارِ موجود را انتخاب کرده است:", color = Muted, style = MaterialTheme.typography.labelSmall)
+                                                if (recommended != null) {
+                                                    Column(
+                                                        Modifier.fillMaxWidth().background(Color(0xFF242B35), RoundedCornerShape(12.dp)).padding(12.dp),
+                                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                                    ) {
+                                                        Text(cleanEmaModelName(recommended.name), color = Color.White, fontWeight = FontWeight.SemiBold)
+                                                        if (recommended.description.isNotBlank()) Text(cleanEmaModelName(recommended.description), color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 2)
                                                     }
                                                 }
-                                            } else if (!pendingChatToolLoading && pendingChatToolError.isBlank()) {
+                                            }} else if (!pendingChatToolLoading && pendingChatToolError.isBlank()) {
                                                 Text("مدل سازگار در دسترس نیست.", color = Muted, style = MaterialTheme.typography.bodySmall)
                                             }
                                         }
