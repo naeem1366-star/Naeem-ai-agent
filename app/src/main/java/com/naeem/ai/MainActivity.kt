@@ -3172,7 +3172,6 @@ fun NaeemApp(
                                                             Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                                                 Text(cleanEmaModelName(option.name), color = Color.White, fontWeight = FontWeight.SemiBold)
                                                                 if (option.description.isNotBlank()) Text(option.description, color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 2)
-                                                                Text(option.price, color = SupraGlass.Ice, style = MaterialTheme.typography.labelSmall)
                                                             }
                                                         }
                                                     }
@@ -3213,7 +3212,6 @@ fun NaeemApp(
                                                                     if (option.description.isNotBlank()) {
                                                                         Text(option.description, color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 2)
                                                                     }
-                                                                    Text(option.price, color = SupraGlass.Ice, style = MaterialTheme.typography.labelSmall, maxLines = 1)
                                                                 }
                                                             }
                                                         }
