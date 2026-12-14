@@ -163,7 +163,7 @@ private fun InlineVideoPlayer(filePath: String, modifier: Modifier = Modifier) {
     val player = remember(filePath) {
         ExoPlayer.Builder(context).build().apply {
             setMediaItem(MediaItem.fromUri(android.net.Uri.fromFile(File(filePath))))
-            repeatMode = ExoPlayer.REPEAT_MODE_ONE
+            repeatMode = androidx.media3.common.Player.REPEAT_MODE_ONE
             playWhenReady = false
             prepare()
         }
