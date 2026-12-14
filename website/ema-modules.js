@@ -303,7 +303,7 @@ async function runThinkRoom(){
    const sourceTitle=document.createElement("h4");sourceTitle.textContent="منابع بررسی‌شده";box.appendChild(sourceTitle);
    sources.forEach((x,i)=>{const a=document.createElement("a");a.className="ema-record";a.href=x.url;a.target="_blank";a.rel="noopener noreferrer";const info=document.createElement("div"),title=document.createElement("b"),snippet=document.createElement("small");title.textContent=(i+1)+". "+(x.title||"منبع");snippet.textContent=x.snippet||x.url;info.append(title,snippet);a.appendChild(info);box.appendChild(a)});
   }else{const p=document.createElement("p");p.className="hint";p.textContent="این پاسخ بدون منبع وب و صرفاً بر پایه ورودی تو تهیه شده است.";box.appendChild(p)}
-  await addQuietRecord("thinkroom",{title:question.slice(0,100),detail:"تحلیل چندجانبه و جست‌وجوی منابع",output,sources:sources.map(x=>({title:x.title,url:x.url})),createdAt:new Date().toISOString()});
+  await addQuietRecord("thinkroom",{title:question.slice(0,100),detail:"تحلیل چندجانبه و جست‌وجوی منابع",output:answer,sources:sources.map(x=>({title:x.title,url:x.url})),createdAt:new Date().toISOString()});
  }catch(e){box.textContent="تحلیل اتاق فکر انجام نشد: "+e.message}
 }
 
