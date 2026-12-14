@@ -5,6 +5,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -174,7 +175,7 @@ fun EmaWorkspaceScreen(
 
     Column(
         Modifier.fillMaxSize().background(WorkspaceBg).verticalScroll(rememberScrollState())
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .imePadding().navigationBarsPadding().padding(horizontal = 14.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -253,6 +254,10 @@ fun EmaWorkspaceScreen(
             }
             else -> {
                 if (team.isEmpty()) {
+                    if (busy) {
+                        WorkspaceSectionTitle("دفتر در حال آماده‌سازی است", "نور مانیتور فقط هنگام درخواست واقعی روشن می‌شود.")
+                        OfficeFloor(team = suggestedTeam, onAgentClick = { selectedAgent = it }, communicationActive = false, workingAgentKey = "manager")
+                    }
                     WorkspaceSectionTitle("چه کاری می‌خواهی انجام بدهیم؟", "هدف را بگو؛ EMA تیم مناسب را برایت می‌چیند.")
                     if (wizardStep == 0) {
                         Text("۱. نوع پروژه را انتخاب کن", color = WorkspaceGold, fontWeight = FontWeight.Bold, fontSize = 13.sp)
@@ -467,7 +472,7 @@ private fun AgentDetailRow(agent: WorkspaceAgent, onClick: () -> Unit) {
 }
 
 @Composable
-private fun OfficeFloor(team: List<WorkspaceAgent>, onAgentClick: (WorkspaceAgent) -> Unit, communicationActive: Boolean) {
+private fun OfficeFloor(team: List<WorkspaceAgent>, onAgentClick: (WorkspaceAgent) -> Unit, communicationActive: Boolean, workingAgentKey: String? = null) {
     val transition = rememberInfiniteTransition()
     val dashPhase by transition.animateFloat(
         initialValue = 0f, targetValue = 24f,
@@ -518,7 +523,7 @@ private fun OfficeFloor(team: List<WorkspaceAgent>, onAgentClick: (WorkspaceAgen
                     team.chunked(2).forEach { rowAgents ->
                         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                             rowAgents.forEach { agent ->
-                                AgentDeskCard(agent, Modifier.weight(1f)) { onAgentClick(agent) }
+                                AgentDeskCard(agent, Modifier.weight(1f), isWorking = agent.key == workingAgentKey) { onAgentClick(agent) }
                             }
                             if (rowAgents.size == 1) Spacer(Modifier.weight(1f))
                         }
@@ -530,7 +535,8 @@ private fun OfficeFloor(team: List<WorkspaceAgent>, onAgentClick: (WorkspaceAgen
 }
 
 @Composable
-private fun AgentDeskCard(agent: WorkspaceAgent, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun AgentDeskCard(agent: WorkspaceAgent, modifier: Modifier = Modifier, isWorking: Boolean = false, onClick: () -> Unit) {
+    val glow by animateFloatAsState(targetValue = if (isWorking) 1f else 0.08f, animationSpec = tween(500), label = "agent-monitor-glow")
     Card(
         modifier = modifier.fillMaxHeight().clickable(onClick = onClick),
         colors = CardDefaults.cardColors(containerColor = WorkspacePanelAlt.copy(alpha = 0.96f)),
@@ -548,6 +554,13 @@ private fun AgentDeskCard(agent: WorkspaceAgent, modifier: Modifier = Modifier, 
                 }
             }
             Box(contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Box(Modifier.width(48.dp).height(25.dp).clip(RoundedCornerShape(5.dp)).background(Color(0xFF090E16)).border(1.dp, if (isWorking) WorkspacePurple.copy(alpha = 0.9f) else Color(0x665D6673), RoundedCornerShape(5.dp)), contentAlignment = Alignment.Center) {
+                        Box(Modifier.fillMaxSize().padding(3.dp).clip(RoundedCornerShape(3.dp)).background(WorkspacePurple.copy(alpha = 0.10f + 0.70f * glow)))
+                        if (isWorking) Text("●  ●  ●", color = Color.White.copy(alpha = 0.85f), fontSize = 6.sp)
+                    }
+                    Box(Modifier.width(9.dp).height(4.dp).background(Color(0xFF69717D)))
+                }
                 Box(Modifier.size(43.dp).clip(CircleShape).background(Color(0xFF343B46)).border(1.dp, WorkspaceGold.copy(alpha = 0.6f), CircleShape), contentAlignment = Alignment.Center) {
                     Text(agent.emoji, fontSize = 24.sp)
                 }
@@ -555,7 +568,7 @@ private fun AgentDeskCard(agent: WorkspaceAgent, modifier: Modifier = Modifier, 
             }
             Text(agent.name, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             Text(agent.role, color = WorkspaceMuted, fontSize = 8.sp, maxLines = 1, textAlign = TextAlign.Center)
-            Text("مدل: خودکار", color = WorkspaceGold, fontSize = 8.sp, maxLines = 1)
+            Text(if (isWorking) "در حال کار · نمایشگر روشن" else "آماده‌به‌کار", color = if (isWorking) WorkspaceGreen else WorkspaceGold, fontSize = 8.sp, maxLines = 1)
         }
     }
 }
