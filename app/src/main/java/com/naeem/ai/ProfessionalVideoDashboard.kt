@@ -378,7 +378,7 @@ fun ProfessionalVideoDashboard(
             val model = selected!!
             Surface(color = Color(0xFF17271F), shape = RoundedCornerShape(13.dp)) {
                 Column(Modifier.padding(9.dp)) {
-                    Text(model.name, color = Color(0xFFBCE4C5), fontWeight = FontWeight.Bold)
+                    Text(cleanEmaModelName(model.name), color = Color(0xFFBCE4C5), fontWeight = FontWeight.Bold)
                     Text(model.description.ifBlank { "تنظیمات این صفحه بر اساس قابلیت‌های اعلام‌شده برای این مدل نمایش داده می‌شود." }, color = Color(0xFFD2DBD4), style = MaterialTheme.typography.bodySmall)
                 }
             }
@@ -392,7 +392,7 @@ fun ProfessionalVideoDashboard(
                 }
                 1 -> {
                     Text("مرحله ۲ از ۴ · فایل مرجع", color = Color.White, fontWeight = FontWeight.Bold)
-                    Text("فقط ورودی‌هایی نمایش داده می‌شوند که مدل ${model.name} پشتیبانی می‌کند. اگر مرجع نداری، مستقیم ادامه بده.", color = muted, style = MaterialTheme.typography.bodySmall)
+                    Text("فقط ورودی‌هایی نمایش داده می‌شوند که مدل ${cleanEmaModelName(model.name)} پشتیبانی می‌کند. اگر مرجع نداری، مستقیم ادامه بده.", color = muted, style = MaterialTheme.typography.bodySmall)
                     if (imageData != null) {
                         Text("تصویر پیوست‌شده از چت به‌عنوان فریم آغازین استفاده می‌شود.", color = Color(0xFF9BD2A9), style = MaterialTheme.typography.labelSmall)
                         TextButton(onClick = { imageUri = null; imageData = null }) { Text("حذف تصویر آغازین") }
@@ -466,7 +466,7 @@ fun ProfessionalVideoDashboard(
                         Text("چه چیزی در ویدیو نباشد؟ (اختیاری)", color = Color.White, fontWeight = FontWeight.SemiBold)
                         OutlinedTextField(negativePrompt, { negativePrompt = it.take(2000) }, modifier = Modifier.fillMaxWidth(), minLines = 2, placeholder = { Text("مثلاً نوشته، واترمارک یا اشیای ناخواسته…") }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedBorderColor = silver, unfocusedBorderColor = Color(0xFF46515F)))
                     }
-                    Text("مدل: ${model.name}\nمدت: ${seconds} ثانیه\nابعاد: ${size}\nتعداد خروجی: یک ویدیو", color = Color.White, style = MaterialTheme.typography.bodyMedium)
+                    Text("مدل: ${cleanEmaModelName(model.name)}\nمدت: ${seconds} ثانیه\nابعاد: ${size}\nتعداد خروجی: یک ویدیو", color = Color.White, style = MaterialTheme.typography.bodyMedium)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = { wizardStep = 2 }, modifier = Modifier.weight(1f)) { Text("قبلی") }
                         Button(
@@ -492,7 +492,7 @@ fun ProfessionalVideoDashboard(
         if (status.isNotBlank()) Text(status, color = muted, style = MaterialTheme.typography.bodySmall)
         if (error.isNotBlank()) Text(error, color = Color(0xFFFFB2A8), style = MaterialTheme.typography.bodySmall)
         if (resultBytes != null) Button(onClick = { savePicker.launch("Supra-Video-${System.currentTimeMillis()}.mp4") }, modifier = Modifier.fillMaxWidth()) {
-            Icon(Icons.Default.CloudDownload, null); Spacer(Modifier.width(7.dp)); Text("ذخیره ویدیوی نهایی")
+            Icon(Icons.Default.CloudDownload, null); Spacer(Modifier.width(7.dp)); Text("دانلود ویدیو")
         }
         }
     }
@@ -515,7 +515,7 @@ fun ProfessionalVideoDashboard(
                     if (estimate > 0) "حداکثر هزینه‌ای که تأیید می‌کنی: حدود ${String.format(java.util.Locale.US, "%.0f", kotlin.math.ceil(estimate * 1.15))} کردیت. اگر هزینه واقعی از این سقف بیشتر باشد، درخواست متوقف می‌شود."
                     else "تعرفه این مدل مشخص نیست؛ برای جلوگیری از هزینه نامعلوم، امکان شروع تولید غیرفعال است."
                 }
-                Text("مدل: ${model.name}\nمدت: $seconds ثانیه\nاندازه: $size\n\n$charge")
+                Text("مدل: ${cleanEmaModelName(model.name)}\nمدت: $seconds ثانیه\nاندازه: $size\n\n$charge")
             },
             confirmButton = {
                 TextButton(onClick = {
