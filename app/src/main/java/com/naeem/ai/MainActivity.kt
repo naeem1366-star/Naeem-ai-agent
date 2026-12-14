@@ -116,6 +116,17 @@ import java.io.File
 import java.text.NumberFormat
 import java.util.Locale
 
+internal fun cleanEmaModelName(rawName: String): String {
+    val metadataPattern = Regex("""(?i)\s+(?:(?:cached\s+)?(?:input|output))\s+per[-_ ]?millions?\b.*$""")
+    val hasPricingMetadata = metadataPattern.containsMatchIn(rawName)
+    if (!hasPricingMetadata) return rawName.trim()
+    return rawName.replace(metadataPattern, "")
+        .replace(Regex("""\s+\d+[\p{L}\p{N}_-]*$"""), "")
+        .trim()
+        .trimEnd('-', ':', '|', '·', ',', '.')
+        .ifBlank { rawName.trim() }
+}
+
 @Composable
 private fun GeminiStyleBackdrop(content: @Composable () -> Unit) {
     SupraGlassBackdrop { content() }
@@ -1317,6 +1328,35 @@ fun NaeemApp(
             }
         }
     }
+    var pendingImageDownloadFile by remember { mutableStateOf<File?>(null) }
+    var pendingVideoDownloadFile by remember { mutableStateOf<File?>(null) }
+    suspend fun copyGalleryFileToUri(source: File, uri: android.net.Uri) {
+        withContext(Dispatchers.IO) {
+            val output = context.contentResolver.openOutputStream(uri)
+                ?: throw IllegalStateException("ذخیره فایل در حافظه گوشی ممکن نشد.")
+            output.use { stream -> source.inputStream().use { input -> input.copyTo(stream) } }
+        }
+    }
+    val imageDownloadLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/jpeg")) { uri ->
+        val source = pendingImageDownloadFile
+        if (uri != null && source?.isFile == true) {
+            scope.launch {
+                runCatching { copyGalleryFileToUri(source, uri) }
+                    .onSuccess { Toast.makeText(context, "تصویر با موفقیت ذخیره شد.", Toast.LENGTH_SHORT).show() }
+                    .onFailure { Toast.makeText(context, "دانلود تصویر ناموفق بود: ${it.message}", Toast.LENGTH_LONG).show() }
+            }
+        }
+    }
+    val videoDownloadLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("video/mp4")) { uri ->
+        val source = pendingVideoDownloadFile
+        if (uri != null && source?.isFile == true) {
+            scope.launch {
+                runCatching { copyGalleryFileToUri(source, uri) }
+                    .onSuccess { Toast.makeText(context, "ویدیو با موفقیت ذخیره شد.", Toast.LENGTH_SHORT).show() }
+                    .onFailure { Toast.makeText(context, "دانلود ویدیو ناموفق بود: ${it.message}", Toast.LENGTH_LONG).show() }
+            }
+        }
+    }
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
             // GetContent grants temporary read access to gallery, photo-picker and cloud providers.
@@ -1947,7 +1987,7 @@ fun NaeemApp(
                                 if (estimate <= 0L) throw IllegalStateException("تعرفهٔ این مدل گفتار به متن قابل برآورد نیست؛ اجرا متوقف شد.")
                                 pendingSttFile = recordedFile
                                 pendingSttModel = selectedSttModel
-                                pendingSttModelName = option.name
+                                pendingSttModelName = cleanEmaModelName(option.name)
                                 pendingSttEstimateCredits = estimate
                                 pendingSttMinutes = minutes
                                 showSttCostConfirm = true
@@ -2265,9 +2305,9 @@ fun NaeemApp(
                         referenceImages = listOf(imageToSend ?: throw IllegalStateException("تصویر مرجع پیدا نشد.")),
                         approvedMaxCredits = pendingImageEstimateCredits
                     )
-                    dataStore.saveImage(bitmap, finalQuestion)
+                    val savedImage = dataStore.saveImage(bitmap, finalQuestion)
                     albumImages = dataStore.images()
-                    messages.add(ChatMessage("تصویر با مدل «$pendingImageEditModelName» ویرایش شد و در آلبوم ذخیره شد.", false, bitmap.asImageBitmap()))
+                    messages.add(ChatMessage("تصویر با مدل «$pendingImageEditModelName» ویرایش شد و در آلبوم ذخیره شد.", false, bitmap.asImageBitmap(), mediaPath = savedImage.file.absolutePath, mediaKind = "image"))
                     pendingImageEditModelId = ""
                     pendingImageEditModelName = ""
                     pendingImageIsEdit = false
@@ -2279,9 +2319,9 @@ fun NaeemApp(
                         finalQuestion,
                         approvedMaxCredits = pendingImageEstimateCredits
                     )
-                    dataStore.saveImage(bitmap, finalQuestion)
+                    val savedImage = dataStore.saveImage(bitmap, finalQuestion)
                     albumImages = dataStore.images()
-                    messages.add(ChatMessage("تصویر با مدل «$pendingImageEditModelName» ساخته شد و در آلبوم ذخیره شد.", false, bitmap.asImageBitmap()))
+                    messages.add(ChatMessage("تصویر با مدل «$pendingImageEditModelName» ساخته شد و در آلبوم ذخیره شد.", false, bitmap.asImageBitmap(), mediaPath = savedImage.file.absolutePath, mediaKind = "image"))
                     pendingImageEditModelName = ""
                     pendingImageIsEdit = false
                 } else {
@@ -2501,8 +2541,7 @@ fun NaeemApp(
                                     NavigationDrawerItem(
                                         label = {
                                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                                Text(thread.title, maxLines = 1, color = Color.White, fontWeight = FontWeight.Medium)
-                                                Text(thread.messages.lastOrNull()?.text.orEmpty().take(62), maxLines = 1, color = Muted, style = MaterialTheme.typography.labelSmall)
+                                                Text(thread.title, maxLines = 1, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                                             }
                                         },
                                         selected = thread.id == activeConversationId,
@@ -2533,31 +2572,37 @@ fun NaeemApp(
                             }
                         }
                         NavigationDrawerItem(
-                            label = { Text(if (isEnglish) "Manage all conversations" else "مدیریت کامل تاریخچه") },
+                            label = { Text(if (isEnglish) "Manage all conversations" else "مدیریت کامل تاریخچه", fontSize = 11.sp) },
                             selected = false,
                             icon = { Icon(Icons.Default.History, contentDescription = null, tint = SupraGlass.Ice) },
                             onClick = { scope.launch { drawerState.close(); showConversationManager = true } }
                         )
+                        NavigationDrawerItem(
+                            label = { Text(if (isEnglish) "Gallery" else "گالری", fontSize = 12.sp) },
+                            selected = false,
+                            icon = { Icon(Icons.Default.Collections, contentDescription = null, tint = SupraGlass.Ice) },
+                            onClick = { scope.launch { drawerState.close(); showAlbum = true; albumImages = dataStore.images(); albumVideos = dataStore.videos() } }
+                        )
                         HorizontalDivider(color = Color(0x334F6B8C), modifier = Modifier.padding(vertical = 10.dp))
-                        NavigationDrawerItem(label = { Text(appText("فضاهای من و ابزارها", isEnglish)) }, selected = false,
+                        NavigationDrawerItem(label = { Text(appText("فضاهای من و ابزارها", isEnglish), fontSize = 12.sp) }, selected = false,
                             icon = { Icon(Icons.Default.Apps, contentDescription = null) },
                             onClick = { scope.launch { drawerState.close(); showHub = true } })
-                        NavigationDrawerItem(label = { Text(appText("شارژ اعتبار", isEnglish)) }, selected = false,
+                        NavigationDrawerItem(label = { Text(appText("شارژ اعتبار", isEnglish), fontSize = 12.sp) }, selected = false,
                             icon = { Icon(Icons.Default.AccountBalanceWallet, contentDescription = null, tint = Gold) },
                             onClick = { scope.launch { drawerState.close(); showWallet = true } })
-                        NavigationDrawerItem(label = { Text(appText("گفتگوی صوتی زنده", isEnglish)) }, selected = false,
+                        NavigationDrawerItem(label = { Text(appText("گفتگوی صوتی زنده", isEnglish), fontSize = 12.sp) }, selected = false,
                             icon = { Icon(Icons.Default.GraphicEq, contentDescription = null, tint = SupraGlass.Ice) },
                             onClick = { scope.launch { drawerState.close(); showLiveConversation = true } })
-                        NavigationDrawerItem(label = { Text(appText("شبکه اجتماعی ایما", isEnglish)) }, selected = false,
+                        NavigationDrawerItem(label = { Text(appText("شبکه اجتماعی ایما", isEnglish), fontSize = 12.sp) }, selected = false,
                             icon = { Icon(Icons.Default.Groups, contentDescription = null) },
                             onClick = { scope.launch { drawerState.close(); showEmaSocial = true } })
-                        NavigationDrawerItem(label = { Text(appText("اتصال به کامپیوتر", isEnglish)) }, selected = false,
+                        NavigationDrawerItem(label = { Text(appText("اتصال به کامپیوتر", isEnglish), fontSize = 12.sp) }, selected = false,
                             icon = { Icon(Icons.Default.Computer, contentDescription = null) },
                             onClick = { scope.launch { drawerState.close(); showPcControl = true } })
-                        NavigationDrawerItem(label = { Text(appText("مشخصات حساب من", isEnglish)) }, selected = false,
+                        NavigationDrawerItem(label = { Text(appText("مشخصات حساب من", isEnglish), fontSize = 12.sp) }, selected = false,
                             icon = { Icon(Icons.Default.AccountCircle, contentDescription = null) },
                             onClick = { scope.launch { drawerState.close(); showProfileDetails = true } })
-                        NavigationDrawerItem(label = { Text(appText("درباره سازنده", isEnglish)) }, selected = false,
+                        NavigationDrawerItem(label = { Text(appText("درباره سازنده", isEnglish), fontSize = 12.sp) }, selected = false,
                             icon = { Icon(Icons.Default.Info, contentDescription = null) },
                             onClick = { scope.launch { drawerState.close(); showCreatorInfo = true } })
                         HorizontalDivider(color = Color(0x334F6B8C), modifier = Modifier.padding(vertical = 10.dp))
@@ -2825,14 +2870,14 @@ fun NaeemApp(
                                                             selectedChatProvider = "gisoo"
                                                             context.getSharedPreferences("ema_provider_preferences", Context.MODE_PRIVATE).edit().putString("chat_provider", "gisoo").apply()
                                                             showEmaChatModelPicker = false
-                                                            providerTestStatus = "مدل گفت‌وگو انتخاب شد: ${option.name}"
+                                                            providerTestStatus = "مدل گفت‌وگو انتخاب شد: ${cleanEmaModelName(option.name)}"
                                                         },
                                                         color = if (model == option.id) SupraGlass.Navy else SupraGlass.Deep,
                                                         shape = RoundedCornerShape(10.dp)
                                                     ) {
                                                         Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                                                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                                                Text(option.name, color = Color.White, fontWeight = FontWeight.SemiBold)
+                                                                Text(cleanEmaModelName(option.name), color = Color.White, fontWeight = FontWeight.SemiBold)
                                                                 Text(if (option.price.isNotBlank()) "پولی · کسر اعتبار طبق تعرفه مدل" else "تعرفه این مدل مشخص نیست", color = if (option.price.isNotBlank()) Color(0xFFFFCC80) else Color(0xFFFF8A80), style = MaterialTheme.typography.labelSmall)
                                                                 if (option.price.isNotBlank()) Text(option.price, color = Muted, style = MaterialTheme.typography.labelSmall)
                                                             }
@@ -2877,10 +2922,10 @@ fun NaeemApp(
                                                 Surface(
                                                     onClick = {
                                                         if (estimate <= 0.0) {
-                                                            error = "تعرفه مدل «${option.name}» قابل برآورد نیست؛ انتخاب متوقف شد."
+                                                            error = "تعرفه مدل «${cleanEmaModelName(option.name)}» قابل برآورد نیست؛ انتخاب متوقف شد."
                                                         } else {
                                                             pendingImageEditModelId = if (pendingImageIsEdit) option.id else ""
-                                                            pendingImageEditModelName = option.name
+                                                            pendingImageEditModelName = cleanEmaModelName(option.name)
                                                             imageModel = "gisoo:" + option.id
                                                             store.saveImageModel(imageModel)
                                                             pendingImageEstimateCredits = kotlin.math.ceil(estimate * 1.15).toLong().coerceAtLeast(1L)
@@ -2893,7 +2938,7 @@ fun NaeemApp(
                                                     border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x335E8F99))
                                                 ) {
                                                     Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                                        Text(option.name, color = Color.White, fontWeight = FontWeight.SemiBold)
+                                                        Text(cleanEmaModelName(option.name), color = Color.White, fontWeight = FontWeight.SemiBold)
                                                         if (option.description.isNotBlank()) {
                                                             Text(option.description, color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 2)
                                                         }
@@ -3098,7 +3143,7 @@ fun NaeemApp(
                                                             border = androidx.compose.foundation.BorderStroke(1.dp, if (isSelected) Gold else Color(0x334F6B8C))
                                                         ) {
                                                             Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                                                Text(option.name, color = Color.White, fontWeight = FontWeight.SemiBold)
+                                                                Text(cleanEmaModelName(option.name), color = Color.White, fontWeight = FontWeight.SemiBold)
                                                                 if (option.description.isNotBlank()) Text(option.description, color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 2)
                                                                 Text(option.price, color = SupraGlass.Ice, style = MaterialTheme.typography.labelSmall)
                                                             }
@@ -3137,7 +3182,7 @@ fun NaeemApp(
                                                                 )
                                                                 Spacer(Modifier.width(9.dp))
                                                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                                                    Text(option.name, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                                                    Text(cleanEmaModelName(option.name), color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1)
                                                                     if (option.description.isNotBlank()) {
                                                                         Text(option.description, color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 2)
                                                                     }
@@ -3345,7 +3390,7 @@ fun NaeemApp(
                         if (showExperientialModelsDialog) {
                             val filteredModels = experientialModels.filter { option ->
                                 val query = experientialModelSearch.trim()
-                                query.isBlank() || option.name.contains(query, ignoreCase = true) ||
+                                query.isBlank() || cleanEmaModelName(option.name).contains(query, ignoreCase = true) ||
                                     option.id.contains(query, ignoreCase = true) || option.maker.contains(query, ignoreCase = true)
                             }
                             AlertDialog(
@@ -3394,7 +3439,7 @@ fun NaeemApp(
                                                             Modifier.weight(1f).clickable { selectedModelInfo = option }
                                                                 .padding(vertical = 3.dp)
                                                         ) {
-                                                            Text(option.name, color = Color.White, fontWeight = FontWeight.SemiBold)
+                                                            Text(cleanEmaModelName(option.name), color = Color.White, fontWeight = FontWeight.SemiBold)
                                                             Text(option.id, color = Muted, style = MaterialTheme.typography.labelSmall)
                                                             Text(
                                                                 if (option.freeOnly) "رایگان" else "پولی",
@@ -3482,7 +3527,7 @@ fun NaeemApp(
                             AlertDialog(
                                 onDismissRequest = { selectedModelInfo = null },
                                 containerColor = Panel,
-                                title = { Text(option.name, color = Gold) },
+                                title = { Text(cleanEmaModelName(option.name), color = Gold) },
                                 text = {
                                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                         Text(option.id, color = Muted, style = MaterialTheme.typography.labelSmall)
@@ -3820,10 +3865,20 @@ fun NaeemApp(
                                     msg.image?.let { image ->
                                         Spacer(Modifier.height(8.dp))
                                         Image(bitmap = image, contentDescription = "تصویر گفتگو", modifier = Modifier.fillMaxWidth().heightIn(max = 280.dp), contentScale = ContentScale.Fit)
+                                        msg.mediaPath?.takeIf { msg.mediaKind == "image" && File(it).isFile }?.let { path ->
+                                            TextButton(onClick = {
+                                                pendingImageDownloadFile = File(path)
+                                                imageDownloadLauncher.launch("EMA-Image-${System.currentTimeMillis()}.jpg")
+                                            }) { Icon(Icons.Default.Download, null); Spacer(Modifier.width(5.dp)); Text("دانلود تصویر") }
+                                        }
                                     }
                                     msg.mediaPath?.takeIf { msg.mediaKind == "video" && File(it).isFile }?.let { path ->
                                         Spacer(Modifier.height(8.dp))
                                         InlineVideoPlayer(path, Modifier.fillMaxWidth().height(220.dp))
+                                        TextButton(onClick = {
+                                            pendingVideoDownloadFile = File(path)
+                                            videoDownloadLauncher.launch("EMA-Video-${System.currentTimeMillis()}.mp4")
+                                        }) { Icon(Icons.Default.Download, null); Spacer(Modifier.width(5.dp)); Text("دانلود ویدیو") }
                                     }
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
@@ -4776,7 +4831,12 @@ fun NaeemApp(
                                         Column {
                                             bitmap?.let { Image(bitmap = it, contentDescription = item.prompt, modifier = Modifier.fillMaxWidth().height(112.dp), contentScale = ContentScale.Crop) }
                                             Text(item.prompt, color = Color.White, maxLines = 2, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(6.dp))
-                                            TextButton(onClick = { dataStore.deleteImage(item); albumImages = dataStore.images() }) { Text("حذف", color = Color(0xFFFF8B80)) }
+                                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                                                TextButton(onClick = { pendingImageDownloadFile = item.file; imageDownloadLauncher.launch("EMA-Image-${item.createdAt}.jpg") }) {
+                                                    Icon(Icons.Default.Download, null); Text("دانلود")
+                                                }
+                                                TextButton(onClick = { dataStore.deleteImage(item); albumImages = dataStore.images() }) { Text("حذف", color = Color(0xFFFF8B80)) }
+                                            }
                                         }
                                     }
                                 }
@@ -4792,7 +4852,12 @@ fun NaeemApp(
                                     InlineVideoPlayer(item.file.absolutePath, Modifier.fillMaxWidth().height(190.dp))
                                     Text(item.model, color = SupraGlass.Ice, style = MaterialTheme.typography.labelSmall)
                                     Text(item.prompt, color = Color.White, maxLines = 2, style = MaterialTheme.typography.bodySmall)
-                                    TextButton(onClick = { dataStore.deleteVideo(item); albumVideos = dataStore.videos() }) { Text("حذف از گالری", color = Color(0xFFFF8B80)) }
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        TextButton(onClick = { pendingVideoDownloadFile = item.file; videoDownloadLauncher.launch("EMA-Video-${item.createdAt}.mp4") }) {
+                                            Icon(Icons.Default.Download, null); Text("دانلود ویدیو")
+                                        }
+                                        TextButton(onClick = { dataStore.deleteVideo(item); albumVideos = dataStore.videos() }) { Text("حذف از گالری", color = Color(0xFFFF8B80)) }
+                                    }
                                 }
                             }
                         }
