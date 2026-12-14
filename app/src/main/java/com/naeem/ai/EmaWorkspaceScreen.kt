@@ -175,13 +175,21 @@ fun EmaWorkspaceScreen(
     val suggestedTeam = remember(projectGoal, projectType) { buildWorkspaceTeam("$projectType $projectGoal") }
     val assignedTeam = remember(suggestedTeam, availableModels, manualAgentModels.toMap()) {
         if (availableModels.isEmpty()) suggestedTeam else suggestedTeam.mapIndexed { index, agent ->
+            val smartModels = availableModels.sortedBy { model ->
+                when {
+                    Regex("luna|gpt-6", RegexOption.IGNORE_CASE).containsMatchIn(model.modelId) -> 0
+                    Regex("deepseek", RegexOption.IGNORE_CASE).containsMatchIn(model.modelId) -> 1
+                    model.provider.equals("Groq", true) -> 3
+                    else -> 2
+                }
+            }
             val preferredIndex = when (agent.key) {
                 "manager", "script", "researcher" -> 0
                 "director", "designer", "writer" -> 1
                 "editor", "quality" -> 2
-                else -> index % availableModels.size
+                else -> index % smartModels.size
             }
-            val model = availableModels.firstOrNull { it.id == manualAgentModels[agent.key] } ?: availableModels[preferredIndex.coerceAtMost(availableModels.lastIndex)]
+            val model = availableModels.firstOrNull { it.id == manualAgentModels[agent.key] } ?: smartModels[preferredIndex.coerceAtMost(smartModels.lastIndex)]
             agent.copy(
                 modelMark = (model.maker.ifBlank { model.provider }).take(12),
                 modelLabel = model.name,
@@ -478,7 +486,7 @@ fun EmaWorkspaceScreen(
                                             try {
                                                 val token = accessTokenProvider().ifBlank { accessToken }
                                                 val title = projectTitle.ifBlank { projectType }
-                                                val result = client.createTask(token, title, "$projectType. $projectGoal خروجی مورد انتظار: $outputType. سطح اختیار: $autonomy.", autonomy != "خودکار؛ تأیید فقط برای انتشار و هزینه")
+                                                val result = client.createTask(token, title, "$projectType. $projectGoal خروجی مورد انتظار: $outputType. سطح اختیار: $autonomy.", autonomy != "خودکار؛ تأیید فقط برای انتشار و هزینه", manualAgentModels.toMap())
                                                 team = assignedTeam
                                                 activeTaskId = result.task.id
                                                 taskDetail = null
