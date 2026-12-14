@@ -372,11 +372,13 @@ fun EmaWorkspaceScreen(
                                     val saved = memoryDraft.trim()
                                     memoryItems = memoryStore.add(saved)
                                     memoryDraft = ""
-                                    val token = accessTokenProvider().ifBlank { accessToken }
-                                    if (token.isNotBlank()) scope.launch {
-                                        runCatching { memoryClient.saveMemory(BuildConfig.CHAT_GATEWAY_URL, token, saved) }
-                                            .onSuccess { memorySyncMessage = "یادداشت در حافظهٔ حساب ذخیره شد." }
-                                            .onFailure { memorySyncMessage = "یادداشت روی دستگاه ذخیره شد؛ همگام‌سازی ابری ناموفق بود." }
+                                    scope.launch {
+                                        val token = accessTokenProvider().ifBlank { accessToken }
+                                        if (token.isNotBlank()) {
+                                            runCatching { memoryClient.saveMemory(BuildConfig.CHAT_GATEWAY_URL, token, saved) }
+                                                .onSuccess { memorySyncMessage = "یادداشت در حافظهٔ حساب ذخیره شد." }
+                                                .onFailure { memorySyncMessage = "یادداشت روی دستگاه ذخیره شد؛ همگام‌سازی ابری ناموفق بود." }
+                                        }
                                     }
                                 }
                             },
