@@ -41,6 +41,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
@@ -134,6 +135,7 @@ fun EmaWorkspaceScreen(
     onRequestLogin: () -> Unit
 ) {
     val context = LocalContext.current
+    val uriHandler = LocalUriHandler.current
     val memoryStore = remember(context) { WorkspaceMemoryStore(context) }
     val client = remember { AgentClient() }
     val memoryClient = remember { EmaMemoryClient() }
@@ -542,8 +544,8 @@ fun EmaWorkspaceScreen(
                                 Spacer(Modifier.weight(1f))
                                 val taskStatus = taskDetail?.task?.status.orEmpty()
                                 Text(
-                                    when { taskStatus == "running" -> "در حال اجرا"; taskStatus == "completed" -> "تکمیل‌شده"; taskStatus == "failed" -> "دارای خطا"; busy -> "در حال ثبت"; else -> "آماده‌سازی" },
-                                    color = if (taskStatus == "completed") WorkspaceGreen else if (taskStatus == "failed") Color(0xFFFFA5A0) else WorkspaceGold,
+                                    when { taskStatus == "running" -> "در حال اجرا"; taskStatus == "succeeded" || taskStatus == "completed" -> "تکمیل‌شده"; taskStatus == "failed" -> "دارای خطا"; busy -> "در حال ثبت"; else -> "آماده‌سازی" },
+                                    color = if (taskStatus == "succeeded" || taskStatus == "completed") WorkspaceGreen else if (taskStatus == "failed") Color(0xFFFFA5A0) else WorkspaceGold,
                                     fontSize = 10.sp
                                 )
                             }
@@ -551,7 +553,7 @@ fun EmaWorkspaceScreen(
                                 when {
                                     busy -> "در حال ثبت مأموریت در سرور؛ هنوز اجرای مدل شروع نشده است."
                                     taskDetail?.task?.status == "running" -> "تیم در حال اجرای واقعی مراحل مأموریت است."
-                                    taskDetail?.task?.status == "completed" -> "مأموریت با خروجی نهایی تکمیل شد."
+                                    (taskDetail?.task?.status == "succeeded" || taskDetail?.task?.status == "completed") -> "مأموریت با خروجی نهایی تکمیل شد."
                                     taskDetail?.task?.status == "failed" -> "اجرای مأموریت با خطا متوقف شد."
                                     taskSaved -> "مأموریت تکمیل شده است."
                                     else -> "در انتظار تعریف پروژه…"
@@ -566,19 +568,32 @@ fun EmaWorkspaceScreen(
                             }
                             taskDetail?.steps?.forEach { step ->
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(if (step.status == "completed") Icons.Default.CheckCircle else Icons.Default.SmartToy, null, tint = if (step.status == "completed") WorkspaceGreen else WorkspaceGold, modifier = Modifier.size(15.dp))
+                                    Icon(if (step.status == "succeeded" || step.status == "completed") Icons.Default.CheckCircle else Icons.Default.SmartToy, null, tint = if (step.status == "succeeded" || step.status == "completed") WorkspaceGreen else WorkspaceGold, modifier = Modifier.size(15.dp))
                                     Spacer(Modifier.width(6.dp))
                                     Column(Modifier.weight(1f)) {
                                         Text(step.title, color = Color.White, fontSize = 11.sp)
                                         Text(listOf(step.provider, step.model).filter { it.isNotBlank() }.joinToString(" · "), color = WorkspaceMuted, fontSize = 9.sp)
                                     }
-                                    Text(when (step.status) { "completed" -> "تمام شد"; "running" -> "در حال اجرا"; "failed" -> "خطا"; else -> "در صف" }, color = WorkspaceMuted, fontSize = 9.sp)
+                                    Text(when (step.status) { "succeeded", "completed" -> "تمام شد"; "running" -> "در حال اجرا"; "failed" -> "خطا"; else -> "در صف" }, color = WorkspaceMuted, fontSize = 9.sp)
                                 }
                             }
                             taskDetail?.finalOutput?.takeIf { it.isNotBlank() }?.let { output ->
                                 HorizontalDivider(color = Color(0x334A5663))
                                 Text("خروجی نهایی", color = WorkspaceGold, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                 Text(output, color = Color.White, fontSize = 12.sp)
+                            }
+                            taskDetail?.sources?.takeIf { it.isNotEmpty() }?.let { sources ->
+                                HorizontalDivider(color = Color(0x334A5663))
+                                Text("منابع بررسی‌شده وب", color = WorkspaceGold, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                sources.forEachIndexed { index, source ->
+                                    Column(
+                                        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { runCatching { uriHandler.openUri(source.url) } }.padding(vertical = 5.dp),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
+                                        Text("[${index + 1}] ${source.title}", color = Color(0xFFB8D5F2), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                        Text(source.url, color = WorkspaceMuted, fontSize = 9.sp, maxLines = 1)
+                                    }
+                                }
                             }
                             taskDetail?.errorMessage?.takeIf { it.isNotBlank() }?.let { Text(it, color = Color(0xFFFFA5A0), fontSize = 10.sp) }
                         }
@@ -842,8 +857,8 @@ private fun AgentThinkingPanel(
                                     Text(sender,Modifier.padding(horizontal=8.dp,vertical=5.dp),color=Color(0xFFE3D4F8),fontSize=10.sp,fontWeight=FontWeight.Bold)
                                 }
                                 Spacer(Modifier.width(6.dp))
-                                Text(if(step.status=="completed") "پاسخ ثبت شد" else if(step.status=="running") "در حال نوشتن…" else step.status,
-                                    color=if(step.status=="completed") Color(0xFF9ED7B4) else Color(0xFFE4C68D),fontSize=9.sp)
+                                Text(if(step.status=="succeeded" || step.status=="completed") "پاسخ ثبت شد" else if(step.status=="running") "در حال نوشتن…" else step.status,
+                                    color=if(step.status=="succeeded" || step.status=="completed") Color(0xFF9ED7B4) else Color(0xFFE4C68D),fontSize=9.sp)
                                 Spacer(Modifier.weight(1f))
                                 Text(step.model.ifBlank{step.provider},color=Color(0xFF929BAA),fontSize=8.sp,maxLines=1)
                             }
