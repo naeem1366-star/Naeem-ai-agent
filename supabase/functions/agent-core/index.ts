@@ -118,9 +118,13 @@ Deno.serve(async (request: Request) => {
           description: "مسیر رایگان گفت‌وگوی ایما", free: true, supportsReasoning: false,
           contextWindow: 0, inputRate: 0, outputRate: 0, estimatedCredits: 0 });
       }
-      const gisooChat = (Array.isArray(inventory?.netarz?.catalogs) ? inventory.netarz.catalogs : [])
-        .find((item: any) => item?.type === "chat");
-      for (const item of (Array.isArray(gisooChat?.models) ? gisooChat.models : [])) {
+      let gisooChat: any = null;
+      try {
+        gisooChat = await gatewayFetch("/v1/gisoo/models?type=chat", { method: "GET" });
+      } catch (error) {
+        console.warn("EMA live Gisoo chat catalog unavailable", error instanceof Error ? error.message.slice(0, 120) : "CATALOG_ERROR");
+      }
+      for (const item of (Array.isArray(gisooChat?.data) ? gisooChat.data : [])) {
         if (typeof item?.id !== "string" || !item.id.trim()) continue;
         const pricing = item?.pricing || {};
         const rate = (...values: any[]) => {
