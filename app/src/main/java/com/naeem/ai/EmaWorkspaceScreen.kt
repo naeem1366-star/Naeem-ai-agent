@@ -224,13 +224,18 @@ fun EmaWorkspaceScreen(
                         availableModels.filter { it.free }
                     }
                     else -> availableModels
-                }.ifEmpty { availableModels }
-                val chosen = availableModels.firstOrNull { it.id == manualId } ?: automaticPool.distinctBy { it.id }.sortedWith(
-                    compareBy<EmaAgentModel> { score(it, agent.key) }
-                        .thenBy { makerUse[(it.maker.ifBlank { it.provider }).lowercase()] ?: 0 }
-                        .thenByDescending { it.supportsReasoning }
-                        .thenBy { if (costMode == "balanced") it.estimatedCredits else 0L }
-                ).firstOrNull()
+                }.ifEmpty { if (costMode == "economy") emptyList() else availableModels }
+                val chosen = availableModels.firstOrNull { it.id == manualId } ?: automaticPool.distinctBy { it.id }.let { pool ->
+                    if (costMode == "balanced") pool.sortedWith(
+                        compareBy<EmaAgentModel> { it.estimatedCredits }
+                            .thenBy { score(it, agent.key) }
+                            .thenBy { makerUse[(it.maker.ifBlank { it.provider }).lowercase()] ?: 0 }
+                    ).firstOrNull() else pool.sortedWith(
+                        compareBy<EmaAgentModel> { score(it, agent.key) }
+                            .thenBy { makerUse[(it.maker.ifBlank { it.provider }).lowercase()] ?: 0 }
+                            .thenByDescending { it.supportsReasoning }
+                    ).firstOrNull()
+                }
                 if (chosen == null) agent.copy(
                     modelMark = "AUTO", modelLabel = "مدل خودکار پس از اتصال",
                     role = manualAgentRoles[agent.key] ?: agent.role,
@@ -286,13 +291,13 @@ fun EmaWorkspaceScreen(
                 "economy" -> availableModels.filter { it.free }
                 "balanced" -> availableModels.filter { !it.free && it.estimatedCredits > 0L }
                 else -> availableModels.filter { !it.free || it.supportsReasoning }
-            }.ifEmpty { availableModels }
+            }.ifEmpty { if (costMode == "economy") emptyList() else availableModels }
             val chosenManager = when (costMode) {
-                "economy" -> managerPool.sortedByDescending { it.supportsReasoning }.first()
-                "balanced" -> managerPool.sortedWith(compareByDescending<EmaAgentModel> { it.supportsReasoning }.thenBy { it.estimatedCredits }).first()
-                else -> managerPool.sortedWith(compareByDescending<EmaAgentModel> { it.supportsReasoning }.thenByDescending { it.estimatedCredits }).first()
+                "economy" -> managerPool.sortedByDescending { it.supportsReasoning }.firstOrNull()
+                "balanced" -> managerPool.sortedWith(compareBy<EmaAgentModel> { it.estimatedCredits }.thenByDescending { it.supportsReasoning }).firstOrNull()
+                else -> managerPool.sortedWith(compareByDescending<EmaAgentModel> { it.supportsReasoning }.thenByDescending { it.estimatedCredits }).firstOrNull()
             }
-            defaultAgentModelId = chosenManager.id
+            defaultAgentModelId = chosenManager?.id.orEmpty()
         } else if (!manualAgentModelIds["manager"].isNullOrBlank()) {
             defaultAgentModelId = manualAgentModelIds["manager"]!!
         }
