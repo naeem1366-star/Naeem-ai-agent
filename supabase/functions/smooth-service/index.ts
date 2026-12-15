@@ -2299,16 +2299,15 @@ Deno.serve(async (request: Request) => {
           app: { ...aiCapabilityInventoryCache.data.app, version: String(appVersion || aiCapabilityInventoryCache.data.app?.version || "unknown") },
         };
       }
-      if (!aiCapabilityInventoryPending) {
-        aiCapabilityInventoryPending = buildAiCapabilityInventory(appVersion);
-      }
+      const pending = aiCapabilityInventoryPending ||
+        (aiCapabilityInventoryPending = buildAiCapabilityInventory(appVersion));
       try {
-        const data = await aiCapabilityInventoryPending;
+        const data = await pending;
         aiCapabilityInventoryCache.data = data;
         aiCapabilityInventoryCache.expiresAt = Date.now() + AI_CAPABILITY_INVENTORY_TTL_MS;
         return data;
       } finally {
-        aiCapabilityInventoryPending = null;
+        if (aiCapabilityInventoryPending === pending) aiCapabilityInventoryPending = null;
       }
     }
 
