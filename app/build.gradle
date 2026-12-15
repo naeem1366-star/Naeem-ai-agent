@@ -198,8 +198,8 @@ tasks.register("copyEmaIntroVideo", Copy) {
 tasks.named("preBuild").configure { dependsOn("copyEmaIntroVideo") }
 
 
-// EMA-139: agent model picker, compact provider marks and live transfer visualization.
-// Download official provider brand marks as local SVG assets (no runtime network dependency).
+// EMA-140: direct per-agent model picker, bundled vector marks and live transfer visualization.
+// Keep provider marks bundled locally so the UI never depends on runtime network access.
 def providerLogoFiles = [
     "groq.svg": "https://cdn.jsdelivr.net/npm/simple-icons@v15/icons/groq.svg",
     "openai.svg": "https://cdn.jsdelivr.net/npm/simple-icons@v15/icons/openai.svg",
@@ -213,11 +213,7 @@ def providerLogoFiles = [
     "kimi.svg": "https://cdn.jsdelivr.net/npm/simple-icons@v15/icons/kimi.svg",
     "meta.svg": "https://cdn.jsdelivr.net/npm/simple-icons@v15/icons/meta.svg",
     "perplexity.svg": "https://cdn.jsdelivr.net/npm/simple-icons@v15/icons/perplexity.svg",
-    "meta.svg": "https://cdn.jsdelivr.net/npm/simple-icons@v15/icons/meta.svg",
-    "cohere.svg": "https://cdn.jsdelivr.net/npm/simple-icons@v15/icons/cohere.svg",
-    "perplexity.svg": "https://cdn.jsdelivr.net/npm/simple-icons@v15/icons/perplexity.svg",
-    "huggingface.svg": "https://cdn.jsdelivr.net/npm/simple-icons@v15/icons/huggingface.svg",
-    "nvidia.svg": "https://cdn.jsdelivr.net/npm/simple-icons@v15/icons/nvidia.svg"
+    "huggingface.svg": "https://cdn.jsdelivr.net/npm/simple-icons@v15/icons/huggingface.svg"
 ]
 tasks.register("downloadProviderLogos") {
     outputs.files(providerLogoFiles.keySet().collect { file("$projectDir/src/main/assets/provider-logos/" + it) })
