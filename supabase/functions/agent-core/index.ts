@@ -124,7 +124,7 @@ Deno.serve(async (request: Request) => {
   };
 
   const invokeModel = async (model: any, messages: any[], maxTokens = 1800) => {
-    const provider = String(model.id).startsWith("groq:") ? "groq" : "experiential_model:" + model.modelId;
+    const provider = String(model.id).startsWith("groq:") ? "auto" : "experiential_model:" + model.modelId;
     const data = await gatewayFetch("/chat/completions", {
       method: "POST",
       body: JSON.stringify({
