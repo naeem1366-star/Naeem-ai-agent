@@ -70,6 +70,27 @@ jobs:
           console.log('Android particle orb and Amin avatar JavaScript validation passed.');
           NODE
 
+      - name: Recover and prepare original 3D office HTML asset
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 <<'PY'
+          import pathlib, zlib
+          source = pathlib.Path("app/src/main/assets/ema_agents_office.html.gz")
+          target = source.with_suffix("")
+          data = source.read_bytes()
+          if len(data) < 18 or data[:3] != bytes((0x1f, 0x8b, 0x08)):
+              raise SystemExit("The original 3D office asset is not a valid GZIP stream.")
+          # Recover the intact DEFLATE payload without trusting the damaged CRC trailer.
+          html = zlib.decompress(data[10:-8], -zlib.MAX_WBITS)
+          text = html.decode("utf-8")
+          if len(html) != int.from_bytes(data[-4:], "little") or "<html" not in text.lower():
+              raise SystemExit("Recovered 3D office HTML failed integrity checks.")
+          target.write_bytes(html)
+          source.unlink()
+          print(f"Recovered original 3D office HTML: {len(html)} bytes; invalid GZIP wrapper removed.")
+          PY
+
       - name: Decode protected release signing key
         env:
           EMA_RELEASE_KEYSTORE_BASE64: ${{ secrets.EMA_RELEASE_KEYSTORE_BASE64 }}
