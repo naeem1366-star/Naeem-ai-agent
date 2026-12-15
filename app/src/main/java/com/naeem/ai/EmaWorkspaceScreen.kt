@@ -86,7 +86,7 @@ private data class WorkspaceAgent(
 private fun modelTypeForAgent(key: String): String = when (key) {
     "designer" -> "image"
     "director" -> "video"
-    "voice" -> "audio_tts"
+    "voice" -> "chat"
     else -> "chat"
 }
 
