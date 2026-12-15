@@ -169,6 +169,7 @@ fun EmaWorkspaceScreen(
     var agentCapabilitiesDraft by remember { mutableStateOf("") }
     var selectedTab by remember { mutableStateOf("setup") }
     var defaultAgentModelId by remember { mutableStateOf("") }
+    var costMode by remember { mutableStateOf("balanced") }
     var communicationMode by remember { mutableStateOf("roundtable") }
     var memoryItems by remember { mutableStateOf(memoryStore.read()) }
     var memoryDraft by remember { mutableStateOf("") }
@@ -195,7 +196,7 @@ fun EmaWorkspaceScreen(
     var debateError by remember { mutableStateOf("") }
 
     val suggestedTeam = remember(projectGoal, projectType) { buildWorkspaceTeam("$projectType $projectGoal") }
-    val assignedTeam = remember(suggestedTeam, availableModels, manualAgentRoles.toMap(), manualAgentCapabilities.toMap(), manualAgentModelIds.toMap()) {
+    val assignedTeam = remember(suggestedTeam, availableModels, costMode, manualAgentRoles.toMap(), manualAgentCapabilities.toMap(), manualAgentModelIds.toMap()) {
         fun score(model: EmaAgentModel, agentKey: String): Int {
             val id = (model.modelId + " " + model.name + " " + model.maker + " " + model.provider).lowercase()
             return when (agentKey) {
@@ -215,10 +216,20 @@ fun EmaWorkspaceScreen(
                 capabilities = manualAgentCapabilities[agent.key] ?: agent.capabilities
             ) else {
                 val manualId = manualAgentModelIds[agent.key]
-                val chosen = availableModels.firstOrNull { it.id == manualId } ?: availableModels.distinctBy { it.id }.sortedWith(
+                val automaticPool = when (costMode) {
+                    "economy" -> availableModels.filter { it.free }
+                    "balanced" -> if (agent.key in setOf("researcher", "designer", "director", "critic", "quality")) {
+                        availableModels.filter { !it.free && it.estimatedCredits > 0L }
+                    } else {
+                        availableModels.filter { it.free }
+                    }
+                    else -> availableModels
+                }.ifEmpty { availableModels }
+                val chosen = availableModels.firstOrNull { it.id == manualId } ?: automaticPool.distinctBy { it.id }.sortedWith(
                     compareBy<EmaAgentModel> { score(it, agent.key) }
                         .thenBy { makerUse[(it.maker.ifBlank { it.provider }).lowercase()] ?: 0 }
                         .thenByDescending { it.supportsReasoning }
+                        .thenBy { if (costMode == "balanced") it.estimatedCredits else 0L }
                 ).firstOrNull()
                 if (chosen == null) agent.copy(
                     modelMark = "AUTO", modelLabel = "مدل خودکار پس از اتصال",
@@ -269,14 +280,19 @@ fun EmaWorkspaceScreen(
         }
     }
 
-    LaunchedEffect(availableModels, manualAgentModelIds["manager"]) {
+    LaunchedEffect(availableModels, manualAgentModelIds["manager"], costMode) {
         if (manualAgentModelIds["manager"].isNullOrBlank() && availableModels.isNotEmpty()) {
-            defaultAgentModelId = availableModels.firstOrNull { it.modelId.contains("gpt-6", true) || it.name.contains("Astra", true) }?.id
-                ?: availableModels.firstOrNull { it.modelId.contains("claude", true) && (it.modelId.contains("opus", true) || it.name.contains("Opus", true)) }?.id
-                ?: availableModels.firstOrNull { it.modelId.contains("gpt-5.5", true) || it.modelId.contains("gpt-5", true) }?.id
-                ?: availableModels.firstOrNull { it.modelId.contains("deepseek", true) && it.supportsReasoning }?.id
-                ?: availableModels.firstOrNull { it.supportsReasoning }?.id
-                ?: availableModels.first().id
+            val managerPool = when (costMode) {
+                "economy" -> availableModels.filter { it.free }
+                "balanced" -> availableModels.filter { !it.free && it.estimatedCredits > 0L }
+                else -> availableModels.filter { !it.free || it.supportsReasoning }
+            }.ifEmpty { availableModels }
+            val chosenManager = when (costMode) {
+                "economy" -> managerPool.sortedByDescending { it.supportsReasoning }.first()
+                "balanced" -> managerPool.sortedWith(compareByDescending<EmaAgentModel> { it.supportsReasoning }.thenBy { it.estimatedCredits }).first()
+                else -> managerPool.sortedWith(compareByDescending<EmaAgentModel> { it.supportsReasoning }.thenByDescending { it.estimatedCredits }).first()
+            }
+            defaultAgentModelId = chosenManager.id
         } else if (!manualAgentModelIds["manager"].isNullOrBlank()) {
             defaultAgentModelId = manualAgentModelIds["manager"]!!
         }
@@ -562,6 +578,24 @@ fun EmaWorkspaceScreen(
                         if (availableModels.isNotEmpty() && availableModels.none { it.provider.equals("Gisoo", ignoreCase = true) }) {
                             Text("اتصال زندهٔ کاتالوگ گیسو پاسخ نداده است؛ فعلاً فقط مدل‌های جایگزین نمایش داده شده‌اند. برای انتخاب مدل‌های گیسو، فهرست را دوباره تازه‌سازی کن.", color = Color(0xFFFFC2A8), fontSize = 10.sp)
                             TextButton(onClick = { scope.launch { refreshWorkspaceModels() } }) { Text("تازه‌سازی فهرست گیسو") }
+                        }
+                        Card(colors = CardDefaults.cardColors(containerColor = WorkspacePanelAlt), shape = RoundedCornerShape(14.dp)) {
+                            Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                Text("سطح هوشمندی و هزینه", color = WorkspaceGold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                Text("انتخاب کن ایجنت‌ها با چه ترکیبی از مدل‌های رایگان و پولی کار کنند. انتخاب دستی هر مدل، در صورت انجام، بر این حالت اولویت دارد.", color = WorkspaceMuted, fontSize = 9.sp, lineHeight = 14.sp)
+                                WorkspaceChoice("اقتصادی · همهٔ ایجنت‌ها با مدل‌های رایگان", costMode == "economy") { costMode = "economy"; manualAgentModelIds.clear() }
+                                WorkspaceChoice("متعادل · مدل پولی برای نقش‌های کلیدی، رایگان برای بقیه", costMode == "balanced") { costMode = "balanced"; manualAgentModelIds.clear() }
+                                WorkspaceChoice("فوق‌پیشرفته · بهترین مدل‌های موجود برای همهٔ نقش‌ها", costMode == "advanced") { costMode = "advanced"; manualAgentModelIds.clear() }
+                                val freeCount = availableModels.count { it.free }
+                                val paidCount = availableModels.count { !it.free && it.estimatedCredits > 0L }
+                                Text("کاتالوگ فعلی: $freeCount مدل رایگان · $paidCount مدل پولی با قیمت مشخص", color = WorkspaceMuted, fontSize = 9.sp)
+                                if (costMode == "economy" && freeCount == 0) {
+                                    Text("در حال حاضر مدل رایگان قابل‌استفاده‌ای از کاتالوگ دریافت نشده؛ انتخاب مدل‌های رایگان پس از تازه‌سازی ممکن می‌شود.", color = Color(0xFFFFC2A8), fontSize = 9.sp)
+                                }
+                                if (costMode == "balanced" && paidCount == 0) {
+                                    Text("مدل پولی با قیمت مشخص در کاتالوگ نیست؛ فعلاً از مدل‌های در دسترس استفاده می‌شود.", color = Color(0xFFFFC2A8), fontSize = 9.sp)
+                                }
+                            }
                         }
                         run {
                             val managerModel = availableModels.firstOrNull { it.id == defaultAgentModelId }
