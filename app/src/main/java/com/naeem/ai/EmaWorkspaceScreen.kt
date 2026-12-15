@@ -80,7 +80,8 @@ private data class WorkspaceAgent(
     val modelMark: String = "AUTO",
     val modelLabel: String = "انتخاب خودکار مدل",
     val modelId: String = "",
-    val provider: String = ""
+    val provider: String = "",
+    val modelDescription: String = ""
 )
 
 private fun buildWorkspaceTeam(goal: String): List<WorkspaceAgent> {
@@ -223,7 +224,8 @@ fun EmaWorkspaceScreen(
                     modelMark = (chosen.maker.ifBlank { chosen.provider }).take(12),
                     modelLabel = chosen.name,
                     modelId = chosen.id,
-                    provider = chosen.provider
+                    provider = chosen.provider,
+                    modelDescription = chosen.description
                 )
             }
         }
@@ -336,7 +338,10 @@ fun EmaWorkspaceScreen(
             WorkspaceSectionTitle("حلقه همکاری EMA", "هر عضو با مدل مستقل خودش کار می‌کند؛ فلش‌ها مسیر ارسال و دریافت را نشان می‌دهند.")
             AgentCircleNetwork(
                 team = team.ifEmpty { assignedTeam },
-                onAgentClick = { selectedAgent = it },
+                onAgentClick = {
+                    modelPickerAgentKey = it.key
+                    if (availableModels.isEmpty() && !modelsLoading) scope.launch { refreshWorkspaceModels() }
+                },
                 communicationFromKey = taskDetail?.events?.lastOrNull { it.type == "agent_handoff" || it.type == "agent_message_sent" }?.fromAgentKey,
                 communicationToKey = taskDetail?.events?.lastOrNull { it.type == "agent_handoff" || it.type == "agent_message_sent" }?.toAgentKey,
                 workingAgentKey = activeAgentKey,
@@ -766,6 +771,9 @@ fun EmaWorkspaceScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text("انتخاب مدل", color = Color.White, fontWeight = FontWeight.Bold)
                     Text(targetAgent?.name ?: "عضو تیم", color = WorkspaceMuted, fontSize = 11.sp)
+                    targetAgent?.role?.takeIf { it.isNotBlank() }?.let {
+                        Text(it, color = Color(0xFFD8C7F5), fontSize = 10.sp, maxLines = 2)
+                    }
                 }
             },
             text = {
@@ -774,6 +782,16 @@ fun EmaWorkspaceScreen(
                     verticalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
                     Text("مدل‌های واقعی و قابل‌فراخوانی حساب", color = WorkspaceMuted, fontSize = 10.sp)
+                    targetAgent?.capabilities?.takeIf { it.isNotEmpty() }?.let { capabilities ->
+                        Text("وظایف: " + capabilities.joinToString(" · "), color = WorkspaceMuted, fontSize = 9.sp, lineHeight = 13.sp)
+                    }
+                    if (modelsLoading && availableModels.isEmpty()) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = WorkspacePurple)
+                            Spacer(Modifier.width(8.dp))
+                            Text("در حال دریافت فهرست مدل‌ها…", color = WorkspaceMuted, fontSize = 10.sp)
+                        }
+                    }
                     Surface(
                         modifier = Modifier.fillMaxWidth().clickable {
                             if (agentKey == "manager") defaultAgentModelId = ""
@@ -807,7 +825,8 @@ fun EmaWorkspaceScreen(
                                             modelMark = (model.maker.ifBlank { model.provider }).take(12),
                                             modelLabel = model.name,
                                             modelId = model.id,
-                                            provider = model.provider
+                                            provider = model.provider,
+                                            modelDescription = model.description
                                         ) else member
                                     }
                                 }
@@ -830,6 +849,9 @@ fun EmaWorkspaceScreen(
                                 Column(Modifier.weight(1f)) {
                                     Text(model.name, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
                                     Text(model.provider + if (model.free) " · رایگان" else "", color = WorkspaceMuted, fontSize = 9.sp)
+                                    model.description.takeIf { it.isNotBlank() }?.let {
+                                        Text(it, color = Color(0xFFB7C0D0), fontSize = 8.sp, maxLines = 2, lineHeight = 11.sp)
+                                    }
                                 }
                                 if (isSelected) Icon(Icons.Default.CheckCircle, null, tint = WorkspaceGreen, modifier = Modifier.size(17.dp))
                             }
@@ -941,10 +963,14 @@ private fun providerGlyph(agent: WorkspaceAgent): String {
 }
 
 private fun providerLogoAsset(agent: WorkspaceAgent): String? {
-    val provider = (agent.provider + " " + agent.modelMark + " " + agent.modelLabel).lowercase()
+    val provider = (agent.provider + " " + agent.modelMark + " " + agent.modelLabel + " " + agent.modelId).lowercase()
     return when {
         "groq" in provider -> "groq"
         "openai" in provider || "gpt" in provider -> "openai"
+        "cohere" in provider -> "cohere"
+        "perplexity" in provider -> "perplexity"
+        "meta" in provider || "llama" in provider -> "meta"
+        "hugging" in provider -> "huggingface"
         "qwen" in provider || "alibaba" in provider -> "qwen"
         "deepseek" in provider -> "deepseek"
         "anthropic" in provider || "claude" in provider -> "anthropic"
@@ -969,7 +995,8 @@ private fun ProviderLogo(agent: WorkspaceAgent, modifier: Modifier = Modifier) {
                 drawIntoCanvas { canvas ->
                     val native = canvas.nativeCanvas
                     val checkpoint = native.save()
-                    logo.renderToCanvas(native, RectF(0f, 0f, size.width, size.height))
+                    val viewport = RectF(0f, 0f, size.width, size.height)
+                    logo.renderToCanvas(native, viewport)
                     native.restoreToCount(checkpoint)
                 }
             }
@@ -994,6 +1021,7 @@ private fun AgentCircleNetwork(
     val nodeHeight = 76.dp
     val pulse = rememberInfiniteTransition(label = "ema-network-pulse")
     val glow by pulse.animateFloat(.35f, 1f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "ema-network-glow")
+    val packetProgress by pulse.animateFloat(0f, 1f, infiniteRepeatable(tween(1150), RepeatMode.Restart), label = "ema-network-packet")
     Card(
         modifier = Modifier.fillMaxWidth().border(1.dp, Color(0xFF8E79B7).copy(alpha = .45f), RoundedCornerShape(22.dp)),
         colors = CardDefaults.cardColors(containerColor = Color(0xFF171D29)),
@@ -1046,6 +1074,12 @@ private fun AgentCircleNetwork(
                         }
                         arrowHead(androidx.compose.ui.geometry.Offset(center.x + dx * .63f, center.y + dy * .63f), 1f)
                         arrowHead(androidx.compose.ui.geometry.Offset(center.x + dx * .42f, center.y + dy * .42f), -1f)
+                        if (agent.key == communicationFromKey || agent.key == communicationToKey) {
+                            val t = if (agent.key == communicationToKey) packetProgress else 1f - packetProgress
+                            val packet = androidx.compose.ui.geometry.Offset(center.x + dx * t, center.y + dy * t)
+                            drawCircle(Color(0xFFFFE6A6), 4.dp.toPx(), packet)
+                            drawCircle(Color(0xFFFFE6A6).copy(alpha = .35f), 7.dp.toPx(), packet)
+                        }
                     }
                     drawCircle(Color(0xFFB89AE8).copy(alpha = .22f), 54.dp.toPx(), center)
                     drawCircle(Color(0xFFB89AE8).copy(alpha = .72f), 48.dp.toPx(), center, style = Stroke(1.3.dp.toPx()))
@@ -1083,8 +1117,10 @@ private fun AgentCircleNetwork(
                         }
                     }
                 }
+                val managerAgent = team.firstOrNull { it.key == "manager" }
                 Box(
                     Modifier.offset(x = cx - 47.dp, y = centerY - 47.dp).size(94.dp)
+                        .clickable { managerAgent?.let(onAgentClick) }
                         .clip(CircleShape)
                         .background(Brush.radialGradient(listOf(Color(0xFF58466F), Color(0xFF222535))))
                         .border(2.dp, Color(0xFFC3A5F0), CircleShape),
