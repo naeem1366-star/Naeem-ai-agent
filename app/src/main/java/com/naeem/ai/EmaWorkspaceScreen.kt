@@ -871,6 +871,9 @@ fun EmaWorkspaceScreen(
                                     Text(model.name, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
                                     Text(model.provider + if (model.free) " · رایگان" else "", color = WorkspaceMuted, fontSize = 9.sp)
                                     model.description.takeIf { it.isNotBlank() }?.let {
+                                        Text(it, color = WorkspaceMuted, fontSize = 8.sp, maxLines = 2, lineHeight = 11.sp)
+                                    }
+                                    model.description.takeIf { it.isNotBlank() }?.let {
                                         Text(it, color = Color(0xFFB7C0D0), fontSize = 8.sp, maxLines = 2, lineHeight = 11.sp)
                                     }
                                 }
