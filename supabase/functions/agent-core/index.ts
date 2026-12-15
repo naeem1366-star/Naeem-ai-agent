@@ -186,7 +186,9 @@ Deno.serve(async (request: Request) => {
   };
 
   const invokeWithFallback = async (primary: any, messages: any[], maxTokens = 1800, alternates: any[] = [], deadlineAt = Number.MAX_SAFE_INTEGER) => {
-    const candidates = [primary, ...alternates.filter((item) => item?.id && item.id !== primary?.id)].slice(0, 4);
+    const candidates = primary?.free === true
+      ? [primary, ...alternates.filter((item) => item?.id && item.id !== primary?.id)].slice(0, 4)
+      : [primary];
     let lastError: unknown = null;
     for (let index = 0; index < candidates.length; index++) {
       if (Date.now() > deadlineAt - 5000) throw new Error("AGENT_TASK_DEADLINE_EXCEEDED");
