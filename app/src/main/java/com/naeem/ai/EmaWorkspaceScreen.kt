@@ -226,6 +226,11 @@ fun EmaWorkspaceScreen(
         }
     }
 
+    
+    LaunchedEffect(manualAgentModels.toMap(), assignedTeam) {
+        if (team.isNotEmpty()) team = assignedTeam
+    }
+
 
     suspend fun refreshWorkspaceModels() {
         modelsLoading = true
@@ -739,14 +744,12 @@ fun EmaWorkspaceScreen(
                             Text("انتخاب مدل برای این ایجنت")
                         }
                         DropdownMenu(expanded = agentModelExpanded, onDismissRequest = { agentModelExpanded = false }) {
-                            DropdownMenuItem(text = { Text("انتخاب خودکار ایما") }, onClick = {
+                            DropdownMenuItem(text = { Text("انتخاب خودکار متنوع") }, onClick = {
                                 manualAgentModels.remove(agent.key)
-                                val fallbackModel = availableModels.firstOrNull { it.id == defaultAgentModelId } ?: availableModels.firstOrNull()
-                                team = team.map { member -> if (member.key == agent.key && fallbackModel != null) member.copy(modelMark = (fallbackModel.maker.ifBlank { fallbackModel.provider }).take(12), modelLabel = fallbackModel.name, modelId = fallbackModel.id, provider = fallbackModel.provider) else member }
                                 agentModelExpanded = false
                                 selectedAgent = null
                             })
-                            availableModels.forEach { model ->
+                            availableModels.filter { model -> model.id == agent.modelId || team.none { member -> member.key != agent.key && member.modelId == model.id } }.forEach { model ->
                                 DropdownMenuItem(text = { Text(model.name + " · " + model.provider, maxLines = 1) }, onClick = {
                                     manualAgentModels[agent.key] = model.id
                                     team = team.map { member -> if (member.key == agent.key) member.copy(modelMark = (model.maker.ifBlank { model.provider }).take(12), modelLabel = model.name, modelId = model.id, provider = model.provider) else member }
