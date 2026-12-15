@@ -840,7 +840,7 @@ fun EmaWorkspaceScreen(
                             )
                         ) {
                             Row(Modifier.padding(11.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                                Box(Modifier.size(28.dp).clip(CircleShape).background(Color.White).padding(4.dp), contentAlignment = Alignment.Center) {
+                                Box(Modifier.size(32.dp).clip(CircleShape).background(Color.White).padding(3.dp), contentAlignment = Alignment.Center) {
                                     ProviderLogo(
                                         WorkspaceAgent("picker", model.name, "", "", emptyList(), model.maker, model.name, model.id, model.provider),
                                         Modifier.fillMaxSize()
@@ -925,8 +925,8 @@ private fun AgentDetailRow(agent: WorkspaceAgent, onClick: () -> Unit) {
     ) {
         Row(Modifier.padding(11.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Box(
-                Modifier.size(28.dp).clip(CircleShape)
-                    .background(Color(0xFF3B4052))
+                Modifier.size(32.dp).clip(CircleShape)
+                    .background(Color(0xFF3B4052)
                     .border(1.dp, Color(0xFFBFA5E8).copy(alpha = .55f), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
@@ -1105,7 +1105,7 @@ private fun AgentCircleNetwork(
                         ) {
                             Text(agent.name, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                             Box(
-                                Modifier.size(31.dp).clip(CircleShape)
+                                Modifier.size(34.dp).clip(CircleShape)
                                     .background(Color.White)
                                     .border(1.dp, Color(0xFFC9B0F0).copy(alpha = .8f), CircleShape)
                                     .padding(3.dp),
