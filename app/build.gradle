@@ -23,8 +23,8 @@ android {
         applicationId 'com.naeem.ai'
         minSdk 26
         targetSdk 35
-        versionCode 136
-        versionName '136-CIRCULAR-MULTI-MODEL-TEAM'
+        versionCode 137
+        versionName '137-OFFICIAL-PROVIDER-LOGOS'
         buildConfigField 'String', 'CHAT_GATEWAY_URL', '"' + chatGatewayUrl.replace('\\', '\\\\').replace('"', '\\"') + '"'
     }
 
@@ -84,6 +84,7 @@ dependencies {
     ksp 'androidx.room:room-compiler:2.6.1'
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0'
     implementation 'com.squareup.okhttp3:okhttp:4.12.0'
+    implementation 'com.caverock:androidsvg-aar:1.4'
     implementation 'com.journeyapps:zxing-android-embedded:4.3.0'
     implementation 'org.jsoup:jsoup:1.23.2'
     implementation 'com.tom-roush:pdfbox-android:2.0.27.0'
@@ -195,3 +196,40 @@ tasks.register("copyEmaIntroVideo", Copy) {
     }
 }
 tasks.named("preBuild").configure { dependsOn("copyEmaIntroVideo") }
+
+
+// Download official provider brand marks as local SVG assets (no runtime network dependency).
+def providerLogoFiles = [
+    "openai.svg": "https://cdn.jsdelivr.net/npm/simple-icons@v15/icons/openai.svg",
+    "qwen.svg": "https://cdn.jsdelivr.net/npm/simple-icons@v15/icons/qwen.svg",
+    "deepseek.svg": "https://cdn.jsdelivr.net/npm/simple-icons@v15/icons/deepseek.svg",
+    "anthropic.svg": "https://cdn.jsdelivr.net/npm/simple-icons@v15/icons/anthropic.svg",
+    "google.svg": "https://cdn.jsdelivr.net/npm/simple-icons@v15/icons/google.svg",
+    "x.svg": "https://cdn.jsdelivr.net/npm/simple-icons@v15/icons/x.svg",
+    "mistralai.svg": "https://cdn.jsdelivr.net/npm/simple-icons@v15/icons/mistralai.svg",
+    "moonshot.svg": "https://cdn.jsdelivr.net/npm/simple-icons@v15/icons/moonshot.svg"
+]
+tasks.register("downloadProviderLogos") {
+    outputs.files(providerLogoFiles.keySet().collect { file("$projectDir/src/main/assets/provider-logos/" + it) })
+    doLast {
+        def logoDir = file("$projectDir/src/main/assets/provider-logos")
+        logoDir.mkdirs()
+        providerLogoFiles.each { fileName, imageUrl ->
+            def target = new File(logoDir, fileName)
+            if (!target.exists() || target.length() < 80L) {
+                try {
+                    downloadWithTimeout(imageUrl, target)
+                    if (target.length() < 80L || !target.text.contains("<svg")) {
+                        target.delete()
+                        throw new IOException("Invalid provider logo: " + fileName)
+                    }
+                    target.text = target.text.replace("currentColor", "#111827")
+                } catch (Exception ex) {
+                    if (target.exists()) target.delete()
+                    logger.warn("Official provider logo unavailable for " + fileName + "; the UI will use a compact fallback mark. " + ex.message)
+                }
+            }
+        }
+    }
+}
+tasks.named("preBuild").configure { dependsOn("downloadProviderLogos") }
