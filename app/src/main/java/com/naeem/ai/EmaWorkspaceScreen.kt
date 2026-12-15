@@ -47,6 +47,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import com.caverock.androidsvg.SVG
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
@@ -867,6 +870,45 @@ private fun providerGlyph(agent: WorkspaceAgent): String {
     }
 }
 
+private fun providerLogoAsset(agent: WorkspaceAgent): String? {
+    val provider = (agent.provider + " " + agent.modelMark + " " + agent.modelLabel).lowercase()
+    return when {
+        "openai" in provider || "gpt" in provider -> "openai"
+        "qwen" in provider || "alibaba" in provider -> "qwen"
+        "deepseek" in provider -> "deepseek"
+        "anthropic" in provider || "claude" in provider -> "anthropic"
+        "google" in provider || "gemini" in provider -> "google"
+        "grok" in provider || "xai" in provider -> "x"
+        "mistral" in provider -> "mistralai"
+        "kimi" in provider || "moonshot" in provider -> "moonshot"
+        else -> null
+    }
+}
+
+@Composable
+private fun ProviderLogo(agent: WorkspaceAgent, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val asset = providerLogoAsset(agent)
+    val logo = remember(asset) {
+        asset?.let { name -> runCatching { SVG.getFromAsset(context.assets, "provider-logos/$name.svg") }.getOrNull() }
+    }
+    Box(modifier, contentAlignment = Alignment.Center) {
+        if (logo != null) {
+            androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                drawIntoCanvas { canvas ->
+                    val native = canvas.nativeCanvas
+                    val checkpoint = native.save()
+                    native.scale(size.width / 24f, size.height / 24f)
+                    logo.renderToCanvas(native)
+                    native.restoreToCount(checkpoint)
+                }
+            }
+        } else {
+            Text(providerGlyph(agent), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
+        }
+    }
+}
+
 @Composable
 private fun AgentCircleNetwork(
     team: List<WorkspaceAgent>,
@@ -958,15 +1000,15 @@ private fun AgentCircleNetwork(
                         ) {
                             Text(agent.name, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                             Box(
-                                Modifier.size(25.dp).clip(CircleShape)
-                                    .background(Brush.radialGradient(listOf(Color(0xFF665486), Color(0xFF282D40))))
-                                    .border(1.dp, Color(0xFFC9B0F0).copy(alpha = .65f), CircleShape),
+                                Modifier.size(27.dp).clip(CircleShape)
+                                    .background(Color.White)
+                                    .border(1.dp, Color(0xFFC9B0F0).copy(alpha = .8f), CircleShape)
+                                    .padding(4.dp),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text(providerGlyph(agent), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
+                                ProviderLogo(agent, Modifier.fillMaxSize())
                             }
                             Text(agent.modelLabel, color = Color(0xFFD7C5F1), fontSize = 6.5.sp, maxLines = 1)
-                            Text(agent.provider.ifBlank { agent.modelMark }, color = Color(0xFF9EA8B9), fontSize = 6.sp, maxLines = 1)
                         }
                     }
                 }
