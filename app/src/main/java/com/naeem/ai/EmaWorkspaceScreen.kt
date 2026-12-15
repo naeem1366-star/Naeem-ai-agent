@@ -926,7 +926,7 @@ private fun AgentDetailRow(agent: WorkspaceAgent, onClick: () -> Unit) {
         Row(Modifier.padding(11.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Box(
                 Modifier.size(32.dp).clip(CircleShape)
-                    .background(Color(0xFF3B4052)
+                    .background(Color(0xFF3B4052))
                     .border(1.dp, Color(0xFFBFA5E8).copy(alpha = .55f), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
