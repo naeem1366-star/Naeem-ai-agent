@@ -138,7 +138,27 @@ Deno.serve(async (request: Request) => {
         });
       }
     }
-      const seen = new Set<string>();
+      try {
+      const gisooCatalog = await gatewayFetch("/v1/gisoo/models?type=chat", { method: "GET" });
+      for (const item of (Array.isArray(gisooCatalog?.data) ? gisooCatalog.data : [])) {
+        if (typeof item?.id !== "string" || !item.id.trim()) continue;
+        const isFree = item.free === true;
+        models.push({
+          id: (isFree ? "gisoo:" : "gisoo_paid:") + item.id,
+          modelId: item.id,
+          name: String(item.name || item.display_name || item.id),
+          maker: String(item.owned_by || item.provider || "Gisoo"),
+          provider: "Gisoo",
+          description: String(item.description || ""),
+          free: isFree,
+          supportsReasoning: item.capabilities?.reasoning === true,
+          type: "chat",
+        });
+      }
+    } catch (error) {
+      console.warn("EMA live Gisoo chat catalog unavailable for agent picker", error instanceof Error ? error.message : "unknown");
+    }
+    const seen = new Set<string>();
       const uniqueModels = models.filter((item) => !seen.has(item.id) && seen.add(item.id));
       if (uniqueModels.length) modelCatalogCache.set(cacheKey, { models: uniqueModels, fetchedAt: Date.now() });
       return uniqueModels;
@@ -151,12 +171,14 @@ Deno.serve(async (request: Request) => {
 
   const invokeModel = async (model: any, messages: any[], maxTokens = 1800) => {
     const provider = String(model.id).startsWith("groq:") ? "auto" :
+      String(model.id).startsWith("gisoo_paid:") ? "gisoo" :
       String(model.id).startsWith("gisoo:") ? "gisoo_free" :
       "experiential_model:" + model.modelId;
     const data = await gatewayFetch("/chat/completions", {
       method: "POST",
       body: JSON.stringify({
         provider, model: model.modelId, messages, stream: false,
+        allow_paid: provider === "gisoo",
         max_tokens: Math.max(256, Math.min(3000, maxTokens)), temperature: 0.35,
         app_version: "127",
       }),
@@ -628,14 +650,18 @@ Deno.serve(async (request: Request) => {
     }
     const rawAgentModels = body?.agent_models && typeof body.agent_models === "object" && !Array.isArray(body.agent_models) ? body.agent_models : {};
     const rawMediaModels = body?.agent_media_models && typeof body.agent_media_models === "object" && !Array.isArray(body.agent_media_models) ? body.agent_media_models : {};
+    const allowPaidModels = body?.allow_paid_models === true;
     const requestedDefaultModelId = cleanText(body?.default_model_id, 220);
     const communicationMode = body?.communication_mode === "roundtable" ? "roundtable" : "sequential";
     const agentModels: Record<string, string> = {};
     const callableModels = await getModels();
     for (const [agentKey, requestedModel] of Object.entries(rawAgentModels)) {
       const modelId = cleanText(requestedModel, 220);
-      if (modelId && callableModels.some((item: any) => item.id === modelId)) agentModels[cleanText(agentKey, 80)] = modelId;
-      else if (modelId) return reply({ error: { code: "MODEL_NOT_CALLABLE", message: "مدل انتخاب‌شده دیگر در فهرست مدل‌های قابل‌فراخوانی نیست؛ فهرست را تازه‌سازی کن." } }, 400);
+      if (modelId && callableModels.some((item: any) => item.id === modelId)) {
+        const selected = callableModels.find((item: any) => item.id === modelId);
+        if (selected?.free !== true && !allowPaidModels) return reply({ error: { code: "PAID_MODEL_CONFIRMATION_REQUIRED", message: "برای استفاده از مدل پولی، هزینهٔ مصرف باید صریحاً تأیید شود." } }, 409);
+        agentModels[cleanText(agentKey, 80)] = modelId;
+      } else if (modelId) return({ error: { code: "MODEL_NOT_CALLABLE", message: "مدل انتخاب‌شده دیگر در فهرست مدل‌های قابل‌فراخوانی نیست؛ فهرست را تازه‌سازی کن." } }, 400);
     }
     const agentMediaModels: Record<string, string> = {};
     const mediaCategories: Record<string, string> = { designer: "image", director: "video" };
@@ -644,13 +670,17 @@ Deno.serve(async (request: Request) => {
       const modelId = cleanText(requestedModel, 220);
       if (!type || !modelId.startsWith("gisoo:")) return reply({ error: { code: "MEDIA_MODEL_ROLE_INVALID", message: "مدل رسانه‌ای برای نقش انتخاب‌شده معتبر نیست." } }, 400);
       const compatible = await getModels(type);
-      if (!compatible.some((item: any) => item.modelId === modelId)) return reply({ error: { code: "MEDIA_MODEL_NOT_CALLABLE", message: "مدل انتخاب‌شده در کاتالوگ زندهٔ گیسو برای این نوع کار وجود ندارد." } }, 400);
+      const selectedMediaModel = compatible.find((item: any) => item.modelId === modelId);
+      if (!selectedMediaModel) return reply({ error: { code: "MEDIA_MODEL_NOT_CALLABLE", message: "مدل انتخاب‌شده در کاتالوگ زندهٔ گیسو برای این نوع کار وجود ندارد." } }, 400);
+      if (selectedMediaModel.free !== true && !allowPaidModels) return reply({ error: { code: "PAID_MODEL_CONFIRMATION_REQUIRED", message: "برای استفاده از مدل رسانه‌ای پولی، هزینهٔ مصرف باید صریحاً تأیید شود." } }, 409);
       agentMediaModels[cleanText(agentKey, 80)] = modelId;
     }
     if (requestedDefaultModelId) {
-      if (!callableModels.some((item: any) => item.id === requestedDefaultModelId)) {
+      const selectedDefaultModel = callableModels.find((item: any) => item.id === requestedDefaultModelId);
+      if (!selectedDefaultModel) {
         return reply({ error: { code: "DEFAULT_MODEL_NOT_CALLABLE", message: "مدل پیش‌فرض انتخاب‌شده دیگر قابل‌فراخوانی نیست؛ فهرست مدل‌ها را تازه‌سازی کن." } }, 400);
       }
+      if (selectedDefaultModel.free !== true && !allowPaidModels) return reply({ error: { code: "PAID_MODEL_CONFIRMATION_REQUIRED", message: "برای استفاده از مدل پیش‌فرض پولی، هزینهٔ مصرف باید صریحاً تأیید شود." } }, 409);
       // The global default is the project manager's model only. Other agents keep
       // their own manual choices or receive a distinct automatic assignment.
       if (!agentModels.manager) agentModels.manager = requestedDefaultModelId;
