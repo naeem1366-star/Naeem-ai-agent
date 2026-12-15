@@ -192,7 +192,12 @@ fun ImageStudioDashboard(
                 .onSuccess { found ->
                     models = found
                     val wanted = initialModelId.removePrefix("gisoo:")
-                    val chosen = found.firstOrNull { it.id == wanted } ?: selected?.let { old -> found.firstOrNull { it.id == old.id } } ?: found.firstOrNull()
+                    val recommended = found.firstOrNull { it.id.contains("nano-banana-3", true) }
+                        ?: found.firstOrNull { it.id.contains("gemini-3-pro-image", true) }
+                        ?: found.firstOrNull { it.id.contains("nano-banana-2.1", true) }
+                        ?: found.firstOrNull { it.id.contains("gpt-image-2.6", true) }
+                        ?: found.firstOrNull()
+                    val chosen = found.firstOrNull { it.id == wanted } ?: selected?.let { old -> found.firstOrNull { it.id == old.id } } ?: recommended
                     if (chosen != null) selectModel(chosen)
                     if (found.isEmpty()) error = "مدل تصویر فعالی در فهرست زندهٔ EMA دریافت نشد."
                 }
