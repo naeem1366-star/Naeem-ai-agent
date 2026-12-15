@@ -65,7 +65,10 @@ Deno.serve(async (request: Request) => {
         "Content-Type": "application/json", Accept: "application/json",
         ...(init.headers || {}),
       },
-      signal: AbortSignal.timeout(path === "/v1/ai/capabilities" || path.startsWith("/v1/gisoo/models") ? 30000 : path === "/v1/search/web" ? 18000 : 12000),
+      const timeoutMs = path === "/chat/completions" ? 45000
+        : path === "/v1/ai/capabilities" || path.startsWith("/v1/gisoo/models") ? 30000
+        : path === "/v1/search/web" ? 18000 : 12000;
+      signal: AbortSignal.timeout(timeoutMs),
     });
     const raw = await response.text();
     const data = json(raw);
@@ -354,16 +357,19 @@ Deno.serve(async (request: Request) => {
       // A real, bounded peer discussion happens before execution hand-off.
       // Three specialists speak in sequence for two rounds; every turn receives
       // the visible messages already written by the other participants.
-      const discussionParticipants = plan;
+      const primarySpecialistKey = video ? "director" : design ? "designer" : "researcher";
+      // Keep the live peer discussion bounded so it cannot consume the time needed
+      // for the actual deliverable. All planned agents still execute in the hand-off phase.
+      const discussionKeys = new Set(["manager", primarySpecialistKey, "critic", "quality"]);
+      const discussionParticipants = plan.filter((item) => discussionKeys.has(item.agent_key));
       const discussionTranscript: any[] = [];
       if (communicationMode === "roundtable" && discussionParticipants.length >= 3) {
-        // Every member speaks in round one; the manager, critic and final quality reviewer
-        // return in round two to challenge and reconcile the team's proposals.
-        const secondRoundKeys = new Set(["manager", "critic", "quality"]);
+        // The manager, domain specialist, independent critic and quality reviewer
+        // exchange one focused round; the manager then reconciles the proposals.
+        const managerSpeaker = discussionParticipants.find((item) => item.agent_key === "manager");
         const discussionTurns = [
           ...discussionParticipants.map((speaker, index) => ({ speaker, round: 1, index })),
-          ...discussionParticipants.filter((speaker) => secondRoundKeys.has(speaker.agent_key))
-            .map((speaker, index) => ({ speaker, round: 2, index })),
+          ...(managerSpeaker ? [{ speaker: managerSpeaker, round: 2, index: 0 }] : []),
         ];
         for (const discussionItem of discussionTurns) {
             if (Date.now() > deadlineAt - 55000) {
@@ -383,15 +389,25 @@ Deno.serve(async (request: Request) => {
             await event(taskId, "agent_started", speaker.title + " وارد گفت‌وگوی گروهی شد؛ دور " + round + ".", {
               agent_key: speaker.agent_key, model: model.name, provider: model.provider, discussion_round: round,
             });
-            const response = await invokeWithFallback(model, [
-              { role: "system", content: "تو عضو یک تیم کاری چندایجنتی هستی. با همکارانت گفت‌وگوی واقعی و حرفه‌ای انجام بده. فقط پیام‌های قابل مشاهده همکاران را نقد کن؛ توافق‌ها، اختلاف‌ها، داده‌های ناقص و سؤال‌های لازم را روشن کن. پاسخ را کوتاه، دقیق و اجرایی بنویس. زنجیره فکر پنهان را ارائه نکن." },
-              { role: "user", content:
-                "عنوان مأموریت: " + title + "\nهدف: " + goal + "\nنقش تو: " + speaker.title + "\nمدل فعال تو: " + model.name +
-                (visibleTranscript ? "\n\nگفت‌وگوی ثبت‌شده تا این لحظه:\n" + visibleTranscript.slice(-3000) : "\nاین نوبت آغاز بحث است؛ تحلیل اولیه و پرسش‌های مهم را مطرح کن.") +
-                "\n\nپیام تو برای همکار بعدی: " + receiver.title +
-                "\nبه حرف همکاران پاسخ بده، اگر با چیزی مخالفی دلیل بیاور و در پایان یک پیشنهاد مشترک یا موضوع حل‌نشده مشخص کن."
-              },
-            ], 720, preferred, deadlineAt);
+            let response: any;
+            try {
+              response = await invokeWithFallback(model, [
+                { role: "system", content: "تو عضو یک تیم کاری چندایجنتی هستی. با همکارانت گفت‌وگوی واقعی و حرفه‌ای انجام بده. فقط پیام‌های قابل مشاهده همکاران را نقد کن؛ توافق‌ها، اختلاف‌ها، داده‌های ناقص و سؤال‌های لازم را روشن کن. پاسخ را کوتاه، دقیق و اجرایی بنویس. زنجیره فکر پنهان را ارائه نکن." },
+                { role: "user", content:
+                  "عنوان مأموریت: " + title + "\nهدف: " + goal + "\nنقش تو: " + speaker.title + "\nمدل فعال تو: " + model.name +
+                  (visibleTranscript ? "\n\nگفت‌وگوی ثبت‌شده تا این لحظه:\n" + visibleTranscript.slice(-3000) : "\nاین نوبت آغاز بحث است؛ تحلیل اولیه و پرسش‌های مهم را مطرح کن.") +
+                  "\n\nپیام تو برای همکار بعدی: " + receiver.title +
+                  "\nبه حرف همکاران پاسخ بده، اگر با چیزی مخالفی دلیل بیاور و در پایان یک پیشنهاد مشترک یا موضوع حل‌نشده مشخص کن."
+                },
+              ], 720, preferred, deadlineAt);
+            } catch (error) {
+              const reason = error instanceof Error ? error.message.slice(0, 180) : "MODEL_REQUEST_FAILED";
+              console.warn("EMA peer discussion turn skipped", speaker.agent_key, model.modelId, reason);
+              await event(taskId, "agent_message_failed",
+                speaker.title + " در گفت‌وگوی گروهی پاسخ نداد؛ اجرای بقیهٔ مأموریت ادامه پیدا می‌کند.",
+                { agent_key: speaker.agent_key, model: model.modelId, provider: model.provider, error_code: reason, discussion_round: round });
+              continue;
+            }
             const discussionMessage = {
               round, agent_key: speaker.agent_key, title: speaker.title,
               receiver_key: receiver.agent_key, receiverTitle: receiver.title,
