@@ -335,16 +335,16 @@ Deno.serve(async (request: Request) => {
           ...discussionParticipants.filter((speaker) => secondRoundKeys.has(speaker.agent_key))
             .map((speaker, index) => ({ speaker, round: 2, index })),
         ];
-        for (const turn of discussionTurns) {
+        for (const discussionItem of discussionTurns) {
             if (Date.now() > deadlineAt - 55000) {
               await event(taskId, "roundtable_limit", "برای حفظ زمان اجرای مراحل اصلی، گفت‌وگوی گروهی پس از تکمیل نوبت‌های در دسترس متوقف شد.", {
                 completed_turns: discussionTranscript.length, planned_turns: discussionTurns.length,
               });
               break;
             }
-            const round = turn.round;
-            const participantIndex = turn.index;
-            const speaker = turn.speaker;
+            const round = discussionItem.round;
+            const participantIndex = discussionItem.index;
+            const speaker = discussionItem.speaker;
             const receiver = discussionParticipants[(discussionParticipants.indexOf(speaker) + 1) % discussionParticipants.length];
             const model = chosen[speaker.step_order - 1];
             const visibleTranscript = discussionTranscript.map((turn, turnIndex) =>
@@ -362,12 +362,12 @@ Deno.serve(async (request: Request) => {
                 "\nبه حرف همکاران پاسخ بده، اگر با چیزی مخالفی دلیل بیاور و در پایان یک پیشنهاد مشترک یا موضوع حل‌نشده مشخص کن."
               },
             ], 720, preferred, deadlineAt);
-            const turn = {
+            const discussionMessage = {
               round, agent_key: speaker.agent_key, title: speaker.title,
               receiver_key: receiver.agent_key, receiverTitle: receiver.title,
               model: response.model, provider: response.provider, content: response.content,
             };
-            discussionTranscript.push(turn);
+            discussionTranscript.push(discussionMessage);
             await event(taskId, "agent_message_sent",
               speaker.title + " ⇢ " + receiver.title + " · دور " + round + ": " + response.content.slice(0, 1000),
               {
