@@ -571,19 +571,6 @@ fun EmaWorkspaceScreen(
                             label = { Text("شرح کاری که باید انجام شود") }, colors = workspaceFieldColors()
                         )
 
-                    } else if (wizardStep == 2) {
-                        WorkspaceSectionTitle("۳. انتخاب مدل‌های تیم", "برای هر متخصص می‌توانی مدل را دستی انتخاب کنی یا روی انتخاب خودکار بگذاری. فهرست از کاتالوگ زندهٔ گیسو و مسیرهای رایگان متصل دریافت می‌شود.")
-                        if (modelsLoading && availableModels.isEmpty()) {
-                            LinearProgressIndicator(Modifier.fillMaxWidth(), color = WorkspacePurple)
-                            Text("در حال دریافت فهرست مدل‌های قابل‌استفاده…", color = WorkspaceMuted, fontSize = 10.sp)
-                        } else if (availableModels.isEmpty()) {
-                            Text(modelsError.ifBlank { "مدل قابل‌فراخوانی پیدا نشد؛ اتصال حساب را بررسی کن." }, color = Color(0xFFFFA5A0), fontSize = 10.sp)
-                            TextButton(onClick = { scope.launch { refreshWorkspaceModels() } }) { Text("تلاش دوباره") }
-                        }
-                        if (availableModels.isNotEmpty() && availableModels.none { it.provider.equals("Gisoo", ignoreCase = true) }) {
-                            Text("اتصال زندهٔ کاتالوگ گیسو پاسخ نداده است؛ فعلاً فقط مدل‌های جایگزین نمایش داده شده‌اند. برای انتخاب مدل‌های گیسو، فهرست را دوباره تازه‌سازی کن.", color = Color(0xFFFFC2A8), fontSize = 10.sp)
-                            TextButton(onClick = { scope.launch { refreshWorkspaceModels() } }) { Text("تازه‌سازی فهرست گیسو") }
-                        }
                         Card(colors = CardDefaults.cardColors(containerColor = WorkspacePanelAlt), shape = RoundedCornerShape(14.dp)) {
                             Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                                 Text("سطح هوشمندی و هزینه", color = WorkspaceGold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -601,6 +588,20 @@ fun EmaWorkspaceScreen(
                                     Text("مدل پولی با قیمت مشخص در کاتالوگ نیست؛ فعلاً از مدل‌های در دسترس استفاده می‌شود.", color = Color(0xFFFFC2A8), fontSize = 9.sp)
                                 }
                             }
+                        }
+
+                    } else if (wizardStep == 2) {
+                        WorkspaceSectionTitle("۳. انتخاب مدل‌های تیم", "برای هر متخصص می‌توانی مدل را دستی انتخاب کنی یا روی انتخاب خودکار بگذاری. فهرست از کاتالوگ زندهٔ گیسو و مسیرهای رایگان متصل دریافت می‌شود.")
+                        if (modelsLoading && availableModels.isEmpty()) {
+                            LinearProgressIndicator(Modifier.fillMaxWidth(), color = WorkspacePurple)
+                            Text("در حال دریافت فهرست مدل‌های قابل‌استفاده…", color = WorkspaceMuted, fontSize = 10.sp)
+                        } else if (availableModels.isEmpty()) {
+                            Text(modelsError.ifBlank { "مدل قابل‌فراخوانی پیدا نشد؛ اتصال حساب را بررسی کن." }, color = Color(0xFFFFA5A0), fontSize = 10.sp)
+                            TextButton(onClick = { scope.launch { refreshWorkspaceModels() } }) { Text("تلاش دوباره") }
+                        }
+                        if (availableModels.isNotEmpty() && availableModels.none { it.provider.equals("Gisoo", ignoreCase = true) }) {
+                            Text("اتصال زندهٔ کاتالوگ گیسو پاسخ نداده است؛ فعلاً فقط مدل‌های جایگزین نمایش داده شده‌اند. برای انتخاب مدل‌های گیسو، فهرست را دوباره تازه‌سازی کن.", color = Color(0xFFFFC2A8), fontSize = 10.sp)
+                            TextButton(onClick = { scope.launch { refreshWorkspaceModels() } }) { Text("تازه‌سازی فهرست گیسو") }
                         }
                         run {
                             val managerModel = availableModels.firstOrNull { it.id == defaultAgentModelId }
