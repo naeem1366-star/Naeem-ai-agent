@@ -190,12 +190,19 @@ fun EmaWorkspaceScreen(
     val assignedTeam = remember(suggestedTeam, availableModels, manualAgentModels.toMap()) {
         val providerPriority = listOf("openai", "qwen", "deepseek", "anthropic", "claude", "google", "gemini", "xai", "grok", "mistral", "moonshot")
         val uniqueModels = availableModels.distinctBy { it.modelId }
-        val orderedModels = uniqueModels.sortedWith(
+        val sortedModels = uniqueModels.sortedWith(
             compareBy<EmaAgentModel> {
                 val key = (it.provider + " " + it.maker + " " + it.name).lowercase()
                 providerPriority.indexOfFirst { provider -> key.contains(provider) }.let { rank -> if (rank < 0) providerPriority.size else rank }
             }.thenBy { it.name }
         )
+        val providerGroups = sortedModels.groupBy { it.maker.ifBlank { it.provider }.ifBlank { it.name }.lowercase() }.values.toList()
+        val orderedModels = buildList {
+            val maxPerProvider = providerGroups.maxOfOrNull { it.size } ?: 0
+            for (modelIndex in 0 until maxPerProvider) {
+                providerGroups.forEach { group -> group.getOrNull(modelIndex)?.let(::add) }
+            }
+        }
         var nextAutomaticIndex = 0
         suggestedTeam.map { agent ->
             if (agent.key == "manager") {
@@ -208,7 +215,7 @@ fun EmaWorkspaceScreen(
             } else {
                 val chosen = availableModels.firstOrNull { it.id == manualAgentModels[agent.key] }
                     ?: orderedModels.getOrNull(nextAutomaticIndex % orderedModels.size.coerceAtLeast(1))
-                if (manualAgentModels[agent.key].isNullOrBlank()) nextAutomaticIndex++
+                nextAutomaticIndex++
                 if (chosen == null) agent else agent.copy(
                     modelMark = (chosen.maker.ifBlank { chosen.provider }).take(12),
                     modelLabel = chosen.name,
@@ -297,7 +304,7 @@ fun EmaWorkspaceScreen(
     Column(Modifier.fillMaxSize().background(WorkspaceBg).imePadding()) {
         Column(
             Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
-                .padding(horizontal = 14.dp, vertical = 10.dp),
+                .padding(horizontal = 14.dp, vertical = 10.dp).padding(bottom = 100.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -546,7 +553,7 @@ fun EmaWorkspaceScreen(
                                                 text = { Text("انتخاب خودکار متنوع") },
                                                 onClick = { manualAgentModels.remove(agent.key); modelPickerAgentKey = null }
                                             )
-                                            availableModels.forEach { model ->
+                                            availableModels.filter { model -> model.id == agent.modelId || assignedTeam.none { member -> member.key != agent.key && member.modelId == model.id } }.forEach { model ->
                                                 DropdownMenuItem(
                                                     text = { Text(model.name + " · " + model.provider, maxLines = 1) },
                                                     onClick = { manualAgentModels[agent.key] = model.id; modelPickerAgentKey = null }
@@ -819,7 +826,14 @@ private fun AgentDetailRow(agent: WorkspaceAgent, onClick: () -> Unit) {
         shape = RoundedCornerShape(15.dp)
     ) {
         Row(Modifier.padding(11.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(agent.emoji, fontSize = 27.sp)
+            Box(
+                Modifier.size(28.dp).clip(CircleShape)
+                    .background(Color(0xFF3B4052))
+                    .border(1.dp, Color(0xFFBFA5E8).copy(alpha = .55f), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(providerGlyph(agent), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(agent.name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 Text(agent.role, color = WorkspaceMuted, fontSize = 10.sp)
