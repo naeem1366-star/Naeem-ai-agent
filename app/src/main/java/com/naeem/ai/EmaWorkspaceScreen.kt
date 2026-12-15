@@ -83,6 +83,13 @@ private data class WorkspaceAgent(
     val provider: String = ""
 )
 
+private fun modelTypeForAgent(key: String): String = when (key) {
+    "designer" -> "image"
+    "director" -> "video"
+    "voice" -> "audio_tts"
+    else -> "chat"
+}
+
 private fun buildWorkspaceTeam(goal: String): List<WorkspaceAgent> {
     val video = listOf("ویدیو", "ویدئو", "فیلم", "تبلیغ", "کلیپ", "video", "reel").any { goal.contains(it, true) }
     val design = listOf("طراحی", "تصویر", "لوگو", "گرافیک", "design", "image").any { goal.contains(it, true) }
@@ -223,8 +230,9 @@ fun EmaWorkspaceScreen(
                     capabilities = manualAgentCapabilities[agent.key] ?: agent.capabilities
                 )
             } else {
-                val chosen = availableModels.firstOrNull { it.id == manualAgentModels[agent.key] }
-                    ?: orderedModels.getOrNull(nextAutomaticIndex % orderedModels.size.coerceAtLeast(1))
+                val compatibleModels = orderedModels.filter { it.type == modelTypeForAgent(agent.key) }
+                val chosen = availableModels.firstOrNull { it.id == manualAgentModels[agent.key] && it.type == modelTypeForAgent(agent.key) }
+                    ?: compatibleModels.getOrNull(nextAutomaticIndex % compatibleModels.size.coerceAtLeast(1))
                 nextAutomaticIndex++
                 if (chosen == null) agent.copy(
                     role = manualAgentRoles[agent.key] ?: agent.role,
@@ -253,9 +261,13 @@ fun EmaWorkspaceScreen(
         try {
             val token = accessTokenProvider().ifBlank { accessToken }
             if (token.isBlank()) throw IllegalStateException("برای دریافت مدل‌ها ابتدا وارد حساب شو.")
-            val loaded = client.loadModels(token)
-            if (loaded.isEmpty()) throw IllegalStateException("فهرست مدل‌های ایجنت خالی است؛ سرویس مدل‌ها پاسخی نداد.")
+            val types = listOf("chat", "image", "video", "music", "audio_tts", "audio_stt", "audio_sts")
+            val loadedByType = types.map { type -> type to runCatching { client.loadModels(token, type) }.getOrDefault(emptyList()) }
+            val loaded = loadedByType.flatMap { it.second }.distinctBy { it.id }
+            if (loaded.none { it.type == "chat" }) throw IllegalStateException("فهرست مدل‌های چت گیسو/ایما دریافت نشد؛ اتصال حساب را بررسی کن.")
             availableModels = loaded
+            val unavailable = loadedByType.filter { it.second.isEmpty() }.map { it.first }
+            if (unavailable.isNotEmpty()) modelsError = "برخی دسته‌ها فعلاً خالی‌اند: " + unavailable.joinToString(", ")
         } catch (failure: Exception) {
             modelsError = failure.message ?: "دریافت مدل‌های ایجنت ناموفق بود."
         } finally {
@@ -283,9 +295,9 @@ fun EmaWorkspaceScreen(
 
     LaunchedEffect(availableModels) {
         if (defaultAgentModelId.isBlank() && availableModels.isNotEmpty()) {
-            defaultAgentModelId = availableModels.firstOrNull { it.modelId.contains("luna", true) || it.modelId.contains("gpt-6", true) }?.id
-                ?: availableModels.firstOrNull { it.modelId.contains("deepseek", true) }?.id
-                ?: availableModels.first().id
+            defaultAgentModelId = availableModels.firstOrNull { it.type == "chat" && (it.modelId.contains("luna", true) || it.modelId.contains("gpt-6", true)) }?.id
+                ?: availableModels.firstOrNull { it.type == "chat" && it.modelId.contains("deepseek", true) }?.id
+                ?: availableModels.firstOrNull { it.type == "chat" }?.id.orEmpty()
         }
     }
 
@@ -690,8 +702,11 @@ fun EmaWorkspaceScreen(
                                                     try {
                                                         val token = accessTokenProvider().ifBlank { accessToken }
                                                         val title = projectTitle.ifBlank { projectType }
-                                                        val resolvedAgentModels = assignedTeam.filter { it.key != "manager" && it.modelId.isNotBlank() }.associate { it.key to it.modelId }
-                                                        val result = client.createTask(token, title, "$projectType. $projectGoal", true, resolvedAgentModels, defaultAgentModelId, "roundtable")
+                                                        val resolvedAgentModels = assignedTeam.filter { it.key != "manager" && it.modelId.isNotBlank() && modelTypeForAgent(it.key) == "chat" }.associate { it.key to it.modelId }
+                                                        val resolvedMediaModels = assignedTeam.filter { it.modelId.isNotBlank() && modelTypeForAgent(it.key) != "chat" }
+                                                            .associate { member -> member.key to (availableModels.firstOrNull { it.id == member.modelId }?.modelId ?: "") }
+                                                            .filterValues { it.isNotBlank() }
+                                                        val result = client.createTask(token, title, "$projectType. $projectGoal", true, resolvedAgentModels, defaultAgentModelId, "roundtable", resolvedMediaModels)
                                                         team = assignedTeam
                                                         activeTaskId = result.task.id
                                                         taskDetail = null
@@ -783,6 +798,7 @@ fun EmaWorkspaceScreen(
 
     if (modelPickerAgentKey != null) {
         val agentKey = modelPickerAgentKey!!
+        val compatibleModels = availableModels.filter { it.type == modelTypeForAgent(agentKey) }
         val currentModelId = if (agentKey == "manager") defaultAgentModelId else manualAgentModels[agentKey].orEmpty()
         val targetAgent = (team.ifEmpty { assignedTeam }).firstOrNull { it.key == agentKey }
         AlertDialog(
@@ -799,7 +815,7 @@ fun EmaWorkspaceScreen(
                     Modifier.fillMaxWidth().heightIn(max = 430.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
-                    Text("مدل‌های واقعی و قابل‌فراخوانی حساب", color = WorkspaceMuted, fontSize = 10.sp)
+                    Text("مدل‌های دستهٔ " + when (modelTypeForAgent(agentKey)) { "image" -> "تصویرسازی"; "video" -> "ویدیوسازی"; "audio_tts" -> "تولید صدا"; else -> "گفت‌وگو" } + " از کاتالوگ زندهٔ گیسو", color = WorkspaceMuted, fontSize = 10.sp)
                     OutlinedTextField(value = modelSearchQuery, onValueChange = { modelSearchQuery = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("جست‌وجوی نام مدل یا سازنده") }, colors = workspaceFieldColors())
                     if (modelsLoading && availableModels.isEmpty()) LinearProgressIndicator(Modifier.fillMaxWidth(), color = WorkspacePurple)
                     Surface(
@@ -820,7 +836,7 @@ fun EmaWorkspaceScreen(
                             if (currentModelId.isBlank()) Icon(Icons.Default.CheckCircle, null, tint = WorkspaceGreen, modifier = Modifier.size(17.dp))
                         }
                     }
-                    availableModels.filter { modelSearchQuery.isBlank() || it.name.contains(modelSearchQuery, true) || it.modelId.contains(modelSearchQuery, true) || it.provider.contains(modelSearchQuery, true) || it.maker.contains(modelSearchQuery, true) }.forEach { model ->
+                    compatibleModels.filter { modelSearchQuery.isBlank() || it.name.contains(modelSearchQuery, true) || it.modelId.contains(modelSearchQuery, true) || it.provider.contains(modelSearchQuery, true) || it.maker.contains(modelSearchQuery, true) }.forEach { model ->
                         val isSelected = currentModelId == model.id ||
                             (agentKey != "manager" && currentModelId.isBlank() && targetAgent?.modelId == model.id)
                         Surface(
@@ -858,13 +874,14 @@ fun EmaWorkspaceScreen(
                                 }
                                 Column(Modifier.weight(1f)) {
                                     Text(model.name, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
-                                    Text(model.provider + if (model.free) " · رایگان" else "", color = WorkspaceMuted, fontSize = 9.sp)
+                                    Text(model.provider + if (model.free) " · رایگان" else " · پرداختی", color = WorkspaceMuted, fontSize = 9.sp)
                                 }
                                 if (isSelected) Icon(Icons.Default.CheckCircle, null, tint = WorkspaceGreen, modifier = Modifier.size(17.dp))
                             }
                         }
                     }
-                    if (availableModels.isNotEmpty() && availableModels.none { modelSearchQuery.isBlank() || it.name.contains(modelSearchQuery, true) || it.modelId.contains(modelSearchQuery, true) || it.provider.contains(modelSearchQuery, true) || it.maker.contains(modelSearchQuery, true) }) Text("مدلی با این عبارت پیدا نشد.", color = WorkspaceMuted, fontSize = 10.sp)
+                    if (compatibleModels.isNotEmpty() && compatibleModels.none { modelSearchQuery.isBlank() || it.name.contains(modelSearchQuery, true) || it.modelId.contains(modelSearchQuery, true) || it.provider.contains(modelSearchQuery, true) || it.maker.contains(modelSearchQuery, true) }) Text("مدلی با این عبارت پیدا نشد.", color = WorkspaceMuted, fontSize = 10.sp)
+                    if (compatibleModels.isEmpty() && !modelsLoading) Text("برای این نقش هنوز مدل سازگار در کاتالوگ گیسو پیدا نشد.", color = Color(0xFFFFA5A0), fontSize = 10.sp)
                     if (availableModels.isEmpty()) {
                         Text(if (modelsLoading) "در حال دریافت فهرست مدل‌ها…" else modelsError.ifBlank { "مدلی در فهرست قابل‌فراخوانی حساب پیدا نشد." }, color = Color(0xFFFFA5A0), fontSize = 10.sp)
                         TextButton(onClick = { scope.launch { refreshWorkspaceModels() } }, enabled = !modelsLoading) {
@@ -955,9 +972,9 @@ private fun AgentDetailRow(agent: WorkspaceAgent, onClick: () -> Unit) {
 }
 
 private fun providerGlyph(agent: WorkspaceAgent): String {
-    val provider = (agent.provider + " " + agent.modelMark + " " + agent.modelLabel).lowercase()
+    val provider = (agent.provider + " " + agent.modelMark).lowercase()
     return when {
-        "openai" in provider || "gpt" in provider -> "◎"
+        "openai" in provider -> "◎"
         "qwen" in provider || "alibaba" in provider -> "Q"
         "deepseek" in provider -> "D"
         "anthropic" in provider || "claude" in provider -> "A"
@@ -974,7 +991,7 @@ private fun providerLogoAsset(agent: WorkspaceAgent): String? {
     val provider = (agent.provider + " " + agent.modelMark + " " + agent.modelLabel).lowercase()
     return when {
         "groq" in provider -> "groq"
-        "openai" in provider || "gpt" in provider -> "openai"
+        "openai" in provider -> "openai"
         "qwen" in provider || "alibaba" in provider -> "qwen"
         "deepseek" in provider -> "deepseek"
         "anthropic" in provider || "claude" in provider -> "anthropic"
