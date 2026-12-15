@@ -257,7 +257,6 @@ fun BillingScreen(accessToken:String,gatewayUrl:String,isEnglish:Boolean,onClose
                         val selected = topupAmount == item[0]
                         val featured = index == 2
                         Card(
-                            onClick = { topupAmount = item[0] },
                             modifier = Modifier.fillMaxWidth(),
                             colors = CardDefaults.cardColors(containerColor = if (selected) Color(0xFF193653) else panel),
                             border = BorderStroke(
@@ -299,6 +298,19 @@ fun BillingScreen(accessToken:String,gatewayUrl:String,isEnglish:Boolean,onClose
                                     Text((if (isEnglish) "Videos: " else "ویدیو: ") + NumberFormat.getNumberInstance(Locale.US).format(usage.videos), color = Color.White, style = MaterialTheme.typography.bodySmall)
                                 }
                                 HorizontalDivider(color = Color(0x33536B86))
+                                Button(
+                                    onClick = { createOrder("wallet_topup", item[0].toLong()) },
+                                    enabled = data.catalog.creditPurchaseEnabled && workingOrder.isEmpty(),
+                                    modifier = Modifier.fillMaxWidth(),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF9C3540), contentColor = Color.White),
+                                    shape = RoundedCornerShape(16.dp)
+                                ) {
+                                    Text(
+                                        if (workingOrder == "package:" + item[0]) "…" else if (isEnglish) "Buy this package" else "خرید این پکیج",
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(vertical = 5.dp)
+                                    )
+                                }
                             }
                         }
                     }
@@ -318,15 +330,6 @@ fun BillingScreen(accessToken:String,gatewayUrl:String,isEnglish:Boolean,onClose
                                 textAlign = TextAlign.End, lineHeight = MaterialTheme.typography.bodySmall.lineHeight * 1.35
                             )
                         }
-                    }
-                    Button(
-                        onClick = { createOrder("wallet_topup", topupAmount.toLong()) },
-                        enabled = data.catalog.creditPurchaseEnabled && workingOrder.isEmpty(),
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF9C3540), contentColor = Color.White),
-                        shape = RoundedCornerShape(16.dp)
-                    ) {
-                        Text(if (workingOrder.isNotEmpty()) "…" else if (isEnglish) "Continue to payment" else "ثبت سفارش و ادامه پرداخت", fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 5.dp))
                     }
                 } else if(page=="payment") {
                     val order = data.orders.firstOrNull { it.id == paymentOrderId }
