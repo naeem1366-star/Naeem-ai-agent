@@ -198,6 +198,7 @@ tasks.register("copyEmaIntroVideo", Copy) {
 tasks.named("preBuild").configure { dependsOn("copyEmaIntroVideo") }
 
 
+// EMA-139: agent model picker, compact provider marks and live transfer visualization.
 // Download official provider brand marks as local SVG assets (no runtime network dependency).
 def providerLogoFiles = [
     "groq.svg": "https://cdn.jsdelivr.net/npm/simple-icons@v15/icons/groq.svg",
