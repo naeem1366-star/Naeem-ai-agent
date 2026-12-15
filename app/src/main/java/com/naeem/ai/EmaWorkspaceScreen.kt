@@ -39,6 +39,8 @@ import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material3.*
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -786,95 +788,143 @@ fun EmaWorkspaceScreen(
         val agentKey = modelPickerAgentKey!!
         val currentModelId = if (agentKey == "manager") defaultAgentModelId else manualAgentModels[agentKey].orEmpty()
         val targetAgent = (team.ifEmpty { assignedTeam }).firstOrNull { it.key == agentKey }
-        AlertDialog(
+        Dialog(
             onDismissRequest = { modelPickerAgentKey = null; modelSearchQuery = "" },
-            containerColor = WorkspacePanel,
-            title = {
-                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("انتخاب مدل", color = Color.White, fontWeight = FontWeight.Bold)
-                    Text(targetAgent?.name ?: "عضو تیم", color = WorkspaceMuted, fontSize = 11.sp)
-                }
-            },
-            text = {
+            properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+        ) {
+            Surface(
+                modifier = Modifier.fillMaxSize().padding(8.dp),
+                color = WorkspaceBg,
+                shape = RoundedCornerShape(22.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF8F7AB8).copy(alpha = .55f))
+            ) {
                 Column(
-                    Modifier.fillMaxWidth().heightIn(max = 430.dp).verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(7.dp)
+                    Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 13.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text("مدل‌های واقعی و قابل‌فراخوانی حساب", color = WorkspaceMuted, fontSize = 10.sp)
-                    OutlinedTextField(value = modelSearchQuery, onValueChange = { modelSearchQuery = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("جست‌وجوی نام مدل یا سازنده") }, colors = workspaceFieldColors())
-                    if (modelsLoading && availableModels.isEmpty()) LinearProgressIndicator(Modifier.fillMaxWidth(), color = WorkspacePurple)
-                    Surface(
-                        modifier = Modifier.fillMaxWidth().clickable {
-                            if (agentKey == "manager") defaultAgentModelId = ""
-                            else manualAgentModels.remove(agentKey)
-                            modelPickerAgentKey = null
-                        },
-                        color = WorkspacePanelAlt,
-                        shape = RoundedCornerShape(11.dp),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x665D6673))
-                    ) {
-                        Row(Modifier.padding(11.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text("انتخاب خودکار", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                                Text("EMA مدل در دسترس را انتخاب می‌کند", color = WorkspaceMuted, fontSize = 9.sp)
-                            }
-                            if (currentModelId.isBlank()) Icon(Icons.Default.CheckCircle, null, tint = WorkspaceGreen, modifier = Modifier.size(17.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text("انتخاب مدل ایجنت", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 19.sp)
+                            Text((targetAgent?.name ?: if (agentKey == "manager") "مدیر پروژه EMA" else "عضو تیم") + " · فهرست زندهٔ مدل‌های قابل‌فراخوانی",
+                                color = WorkspaceMuted, fontSize = 11.sp)
+                        }
+                        IconButton(onClick = { modelPickerAgentKey = null; modelSearchQuery = "" }) {
+                            Icon(Icons.Default.ArrowBack, contentDescription = "بازگشت", tint = WorkspaceGold)
                         }
                     }
-                    availableModels.filter { modelSearchQuery.isBlank() || it.name.contains(modelSearchQuery, true) || it.modelId.contains(modelSearchQuery, true) || it.provider.contains(modelSearchQuery, true) || it.maker.contains(modelSearchQuery, true) }.forEach { model ->
-                        val isSelected = currentModelId == model.id ||
-                            (agentKey != "manager" && currentModelId.isBlank() && targetAgent?.modelId == model.id)
+                    OutlinedTextField(
+                        value = modelSearchQuery,
+                        onValueChange = { modelSearchQuery = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text("جست‌وجوی نام مدل یا سازنده") },
+                        colors = workspaceFieldColors()
+                    )
+                    if (modelsLoading && availableModels.isEmpty()) {
+                        LinearProgressIndicator(Modifier.fillMaxWidth(), color = WorkspacePurple)
+                    }
+                    Column(
+                        Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         Surface(
                             modifier = Modifier.fillMaxWidth().clickable {
-                                if (agentKey == "manager") {
-                                    defaultAgentModelId = model.id
-                                } else {
-                                    manualAgentModels[agentKey] = model.id
-                                    val currentTeam = team.ifEmpty { assignedTeam }
-                                    team = currentTeam.map { member ->
-                                        if (member.key == agentKey) member.copy(
-                                            modelMark = (model.maker.ifBlank { model.provider }).take(12),
-                                            modelLabel = model.name,
-                                            modelId = model.id,
-                                            provider = model.provider
-                                        ) else member
-                                    }
-                                }
+                                if (agentKey == "manager") defaultAgentModelId = ""
+                                else manualAgentModels.remove(agentKey)
                                 modelPickerAgentKey = null
+                                modelSearchQuery = ""
                             },
-                            color = if (isSelected) Color(0xFF302B42) else WorkspacePanelAlt,
-                            shape = RoundedCornerShape(11.dp),
-                            border = androidx.compose.foundation.BorderStroke(
-                                1.dp,
-                                if (isSelected) WorkspacePurple else Color(0x335D6673)
-                            )
+                            color = WorkspacePanelAlt,
+                            shape = RoundedCornerShape(13.dp),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x665D6673))
                         ) {
-                            Row(Modifier.padding(11.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                                Box(Modifier.size(28.dp).clip(CircleShape).background(Color.White).padding(4.dp), contentAlignment = Alignment.Center) {
-                                    ProviderLogo(
-                                        WorkspaceAgent("picker", model.name, "", "", emptyList(), model.maker, model.name, model.id, model.provider),
-                                        Modifier.fillMaxSize()
-                                    )
-                                }
+                            Row(Modifier.padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
-                                    Text(model.name, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
-                                    Text(model.provider + if (model.free) " · رایگان" else "", color = WorkspaceMuted, fontSize = 9.sp)
+                                    Text("انتخاب خودکار", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                    Text("EMA مناسب‌ترین مدل قابل‌دسترسی را انتخاب می‌کند", color = WorkspaceMuted, fontSize = 10.sp)
                                 }
-                                if (isSelected) Icon(Icons.Default.CheckCircle, null, tint = WorkspaceGreen, modifier = Modifier.size(17.dp))
+                                if (currentModelId.isBlank()) Icon(Icons.Default.CheckCircle, null, tint = WorkspaceGreen)
                             }
                         }
-                    }
-                    if (availableModels.isNotEmpty() && availableModels.none { modelSearchQuery.isBlank() || it.name.contains(modelSearchQuery, true) || it.modelId.contains(modelSearchQuery, true) || it.provider.contains(modelSearchQuery, true) || it.maker.contains(modelSearchQuery, true) }) Text("مدلی با این عبارت پیدا نشد.", color = WorkspaceMuted, fontSize = 10.sp)
-                    if (availableModels.isEmpty()) {
-                        Text(if (modelsLoading) "در حال دریافت فهرست مدل‌ها…" else modelsError.ifBlank { "مدلی در فهرست قابل‌فراخوانی حساب پیدا نشد." }, color = Color(0xFFFFA5A0), fontSize = 10.sp)
-                        TextButton(onClick = { scope.launch { refreshWorkspaceModels() } }, enabled = !modelsLoading) {
-                            Text("بارگذاری دوباره مدل‌ها", color = WorkspaceGold)
+                        val filteredModels = availableModels.filter { model ->
+                            modelSearchQuery.isBlank() || model.name.contains(modelSearchQuery, true) ||
+                                model.modelId.contains(modelSearchQuery, true) || model.provider.contains(modelSearchQuery, true) ||
+                                model.maker.contains(modelSearchQuery, true)
+                        }
+                        filteredModels.forEach { model ->
+                            val isSelected = currentModelId == model.id ||
+                                (agentKey != "manager" && currentModelId.isBlank() && targetAgent?.modelId == model.id)
+                            Surface(
+                                modifier = Modifier.fillMaxWidth().clickable {
+                                    if (agentKey == "manager") {
+                                        defaultAgentModelId = model.id
+                                    } else {
+                                        manualAgentModels[agentKey] = model.id
+                                        val currentTeam = team.ifEmpty { assignedTeam }
+                                        team = currentTeam.map { member ->
+                                            if (member.key == agentKey) member.copy(
+                                                modelMark = (model.maker.ifBlank { model.provider }).take(12),
+                                                modelLabel = model.name, modelId = model.id, provider = model.provider
+                                            ) else member
+                                        }
+                                    }
+                                    modelPickerAgentKey = null
+                                    modelSearchQuery = ""
+                                },
+                                color = if (isSelected) Color(0xFF302B42) else WorkspacePanel,
+                                shape = RoundedCornerShape(13.dp),
+                                border = androidx.compose.foundation.BorderStroke(
+                                    1.dp, if (isSelected) WorkspacePurple else Color(0x335D6673)
+                                )
+                            ) {
+                                Row(
+                                    Modifier.fillMaxWidth().padding(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Box(
+                                        Modifier.size(36.dp).clip(CircleShape).background(Color.White).padding(5.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        ProviderLogo(
+                                            WorkspaceAgent("picker", model.name, "", "", emptyList(), model.maker, model.name, model.id, model.provider),
+                                            Modifier.fillMaxSize()
+                                        )
+                                    }
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(model.name, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                        Text(model.provider + if (model.free) " · رایگان" else " · نیازمند بررسی هزینه",
+                                            color = if (model.free) WorkspaceGreen else WorkspaceGold, fontSize = 10.sp)
+                                        if (model.maker.isNotBlank() && !model.maker.equals(model.provider, true)) {
+                                            Text(model.maker, color = WorkspaceMuted, fontSize = 9.sp)
+                                        }
+                                    }
+                                    if (isSelected) Icon(Icons.Default.CheckCircle, null, tint = WorkspaceGreen)
+                                }
+                            }
+                        }
+                        if (availableModels.isNotEmpty() && filteredModels.isEmpty()) {
+                            EmptyWorkspaceCard("مدلی پیدا نشد", "نام مدل یا سازنده را کوتاه‌تر یا با عبارت دیگری جست‌وجو کن.")
+                        }
+                        if (availableModels.isEmpty()) {
+                            Text(
+                                if (modelsLoading) "در حال دریافت فهرست مدل‌ها…" else modelsError.ifBlank { "فهرست مدل‌های قابل‌فراخوانی خالی است." },
+                                color = if (modelsLoading) WorkspaceMuted else Color(0xFFFFA5A0), fontSize = 11.sp
+                            )
+                            OutlinedButton(
+                                onClick = { scope.launch { refreshWorkspaceModels() } },
+                                enabled = !modelsLoading,
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text("بارگذاری دوباره مدل‌ها") }
                         }
                     }
+                    OutlinedButton(
+                        onClick = { modelPickerAgentKey = null; modelSearchQuery = "" },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("بازگشت به دفتر کار") }
                 }
-            },
-            confirmButton = { TextButton(onClick = { modelPickerAgentKey = null }) { Text("بستن", color = WorkspaceGold) } }
-        )
+            }
+        }
     }
 }
 
@@ -982,7 +1032,7 @@ private fun providerLogoAsset(agent: WorkspaceAgent): String? {
         "grok" in provider || "xai" in provider -> "x"
         "mistral" in provider -> "mistralai"
         "kimi" in provider -> "kimi"
-        "moonshot" in provider -> "moonshotai"
+        "moonshot" in provider || "kimi" in provider -> "moonshot"
         "perplexity" in provider -> "perplexity"
         "meta" in provider || "llama" in provider -> "meta"
         else -> null
