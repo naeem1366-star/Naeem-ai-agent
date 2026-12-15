@@ -68,7 +68,6 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.json.JSONArray
-import java.util.zip.GZIPInputStream
 
 private val WorkspaceBg = Color(0xFF080A0D)
 private val WorkspacePanel = Color(0xFF14171B)
@@ -1147,9 +1146,7 @@ private fun EmaHtmlOffice(
                         }
                     }
                 }
-                val html = context.assets.open("ema_agents_office.html.gz").use { input ->
-                    GZIPInputStream(input).bufferedReader(Charsets.UTF_8).readText()
-                }
+                val html = context.assets.open("ema_agents_office.html").bufferedReader(Charsets.UTF_8).use { it.readText() }
                 val initialHtml = html.replace(
                     "<!--EMA_DATA-->",
                     "<script>window.EMA_AGENTS = $safePayload;</script>"
