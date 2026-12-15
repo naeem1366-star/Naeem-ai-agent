@@ -348,6 +348,7 @@ fun EmaWorkspaceScreen(
             AgentCircleNetwork(
                 team = team.ifEmpty { assignedTeam },
                 onAgentClick = {
+                    modelSearchQuery = ""
                     modelPickerAgentKey = it.key
                     if (availableModels.isEmpty() && !modelsLoading) scope.launch { refreshWorkspaceModels() }
                 },
@@ -816,6 +817,7 @@ fun EmaWorkspaceScreen(
                             if (agentKey == "manager") defaultAgentModelId = ""
                             else manualAgentModels.remove(agentKey)
                             modelPickerAgentKey = null
+                            modelSearchQuery = ""
                         },
                         color = WorkspacePanelAlt,
                         shape = RoundedCornerShape(11.dp),
@@ -829,7 +831,7 @@ fun EmaWorkspaceScreen(
                             if (currentModelId.isBlank()) Icon(Icons.Default.CheckCircle, null, tint = WorkspaceGreen, modifier = Modifier.size(17.dp))
                         }
                     }
-                    availableModels.forEach { model ->
+                    availableModels.filter { modelSearchQuery.isBlank() || it.name.contains(modelSearchQuery, true) || it.modelId.contains(modelSearchQuery, true) || it.provider.contains(modelSearchQuery, true) || it.maker.contains(modelSearchQuery, true) }.forEach { model ->
                         val isSelected = currentModelId == model.id ||
                             (agentKey != "manager" && currentModelId.isBlank() && targetAgent?.modelId == model.id)
                         Surface(
@@ -850,6 +852,7 @@ fun EmaWorkspaceScreen(
                                     }
                                 }
                                 modelPickerAgentKey = null
+                                modelSearchQuery = ""
                             },
                             color = if (isSelected) Color(0xFF302B42) else WorkspacePanelAlt,
                             shape = RoundedCornerShape(11.dp),
@@ -876,6 +879,7 @@ fun EmaWorkspaceScreen(
                             }
                         }
                     }
+                    if (availableModels.isNotEmpty() && availableModels.none { modelSearchQuery.isBlank() || it.name.contains(modelSearchQuery, true) || it.modelId.contains(modelSearchQuery, true) || it.provider.contains(modelSearchQuery, true) || it.maker.contains(modelSearchQuery, true) }) Text("مدلی با این عبارت پیدا نشد.", color = WorkspaceMuted, fontSize = 10.sp)
                     if (availableModels.isEmpty()) {
                         Text(modelsError.ifBlank { "مدلی در فهرست قابل‌فراخوانی حساب پیدا نشد." }, color = Color(0xFFFFA5A0), fontSize = 10.sp)
                         TextButton(onClick = { scope.launch { refreshWorkspaceModels() } }, enabled = !modelsLoading) {
