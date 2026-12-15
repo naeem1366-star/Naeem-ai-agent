@@ -357,7 +357,7 @@ Deno.serve(async (request: Request) => {
               { role: "system", content: "تو عضو یک تیم کاری چندایجنتی هستی. با همکارانت گفت‌وگوی واقعی و حرفه‌ای انجام بده. فقط پیام‌های قابل مشاهده همکاران را نقد کن؛ توافق‌ها، اختلاف‌ها، داده‌های ناقص و سؤال‌های لازم را روشن کن. پاسخ را کوتاه، دقیق و اجرایی بنویس. زنجیره فکر پنهان را ارائه نکن." },
               { role: "user", content:
                 "عنوان مأموریت: " + title + "\nهدف: " + goal + "\nنقش تو: " + speaker.title + "\nمدل فعال تو: " + model.name +
-                (visibleTranscript ? "\n\nگفت‌وگوی ثبت‌شده تا این لحظه:\n" + visibleTranscript.slice(-10000) : "\nاین نوبت آغاز بحث است؛ تحلیل اولیه و پرسش‌های مهم را مطرح کن.") +
+                (visibleTranscript ? "\n\nگفت‌وگوی ثبت‌شده تا این لحظه:\n" + visibleTranscript.slice(-3000) : "\nاین نوبت آغاز بحث است؛ تحلیل اولیه و پرسش‌های مهم را مطرح کن.") +
                 "\n\nپیام تو برای همکار بعدی: " + receiver.title +
                 "\nبه حرف همکاران پاسخ بده، اگر با چیزی مخالفی دلیل بیاور و در پایان یک پیشنهاد مشترک یا موضوع حل‌نشده مشخص کن."
               },
@@ -411,12 +411,12 @@ Deno.serve(async (request: Request) => {
           { role: "user", content:
             "عنوان پروژه: " + title + "\nهدف اصلی: " + goal + "\nنقش تو: " + step.title +
             "\nوظیفه تخصصی: " + step.instruction +
-            (researchContext ? "\nمنابع وب گردآوری‌شده (فقط از این منابع به‌عنوان منبع بررسی‌شده یاد کن؛ ارجاع [n] را حفظ کن و URL دقیق را کنار ادعا بیاور):\n" + researchContext.slice(0, 10000) : "\nمنبع وب گردآوری نشده؛ ادعای جست‌وجو یا استناد نکن.") +
-            (discussionTranscript.length ? "\n\nگفت‌وگوی واقعی پیش از اجرا؛ این پیام‌ها میان اعضای تیم ردوبدل شده‌اند و باید در ادامهٔ کار لحاظ شوند:\n" + discussionTranscript.map((turn, turnIndex) => (turnIndex + 1) + ". " + turn.title + " ⇢ " + turn.receiverTitle + " [" + turn.model + " / " + turn.provider + "]\n" + turn.content).join("\n\n").slice(0, 12000) : "") +
+            (researchContext ? "\nمنابع وب گردآوری‌شده (فقط از این منابع به‌عنوان منبع بررسی‌شده یاد کن؛ ارجاع [n] را حفظ کن و URL دقیق را کنار ادعا بیاور):\n" + researchContext.slice(0, 2500) : "\nمنبع وب گردآوری نشده؛ ادعای جست‌وجو یا استناد نکن.") +
+            (discussionTranscript.length ? "\n\nگفت‌وگوی واقعی پیش از اجرا؛ این پیام‌ها میان اعضای تیم ردوبدل شده‌اند و باید در ادامهٔ کار لحاظ شوند:\n" + discussionTranscript.slice(-4).map((turn, turnIndex) => (turnIndex + 1) + ". " + turn.title + " ⇢ " + turn.receiverTitle + " [" + turn.model + " / " + turn.provider + "]\n" + turn.content.slice(0, 450)).join("\n\n").slice(0, 2200) : "") +
             (completed.length ? (communicationMode === "roundtable"
               ? "\nمیزگرد همکاران: خروجی‌های زیر پیام‌های واقعی متخصصان قبلی در همین مأموریت هستند. به نکات مرتبط آن‌ها پاسخ بده، اختلاف یا وابستگی را روشن کن و اگر لازم است پیشنهاد اصلاح مشخص بده:\n"
               : "\nگزارش خروجی همه متخصصان قبلی:\n") +
-              completed.map((item, itemIndex) => (itemIndex + 1) + ". " + item.agent_title + "\n" + item.content).join("\n\n").slice(0, 14000) : "") +
+              completed.slice(-4).map((item, itemIndex) => (itemIndex + 1) + ". " + item.agent_title + "\n" + item.content.slice(0, 650)).join("\n\n").slice(0, 3000) : "") +
             "\nخروجی را فارسی، ساختارمند و قابل تحویل بنویس."
           },
         ], index === plan.length - 1 ? 2600 : 1800, preferred, deadlineAt);
@@ -441,6 +441,7 @@ Deno.serve(async (request: Request) => {
           step.title + " ⇢ " + nextStep.title + ": " + response.content.slice(0, 900),
           { from: step.agent_key, to: nextStep.agent_key, content_preview: response.content.slice(0, 900),
             provider: response.provider, model: response.model, message_kind: "agent_handoff" });
+        if (nextStep) await new Promise((resolve) => setTimeout(resolve, 3000));
       }
       const result = {
         summary: previous, steps: completed,
