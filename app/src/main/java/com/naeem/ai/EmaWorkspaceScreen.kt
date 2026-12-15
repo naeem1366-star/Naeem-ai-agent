@@ -163,6 +163,8 @@ fun EmaWorkspaceScreen(
     var selectedAgent by remember { mutableStateOf<WorkspaceAgent?>(null) }
     val manualAgentRoles = remember { mutableStateMapOf<String, String>() }
     val manualAgentCapabilities = remember { mutableStateMapOf<String, List<String>>() }
+    val manualAgentModelIds = remember { mutableStateMapOf<String, String>() }
+    var expandedModelAgentKey by remember { mutableStateOf<String?>(null) }
     var agentRoleDraft by remember { mutableStateOf("") }
     var agentCapabilitiesDraft by remember { mutableStateOf("") }
     var selectedTab by remember { mutableStateOf("setup") }
@@ -193,7 +195,7 @@ fun EmaWorkspaceScreen(
     var debateError by remember { mutableStateOf("") }
 
     val suggestedTeam = remember(projectGoal, projectType) { buildWorkspaceTeam("$projectType $projectGoal") }
-    val assignedTeam = remember(suggestedTeam, availableModels, manualAgentRoles.toMap(), manualAgentCapabilities.toMap()) {
+    val assignedTeam = remember(suggestedTeam, availableModels, manualAgentRoles.toMap(), manualAgentCapabilities.toMap(), manualAgentModelIds.toMap()) {
         fun score(model: EmaAgentModel, agentKey: String): Int {
             val id = (model.modelId + " " + model.name + " " + model.maker + " " + model.provider).lowercase()
             return when (agentKey) {
@@ -212,7 +214,8 @@ fun EmaWorkspaceScreen(
                 role = manualAgentRoles[agent.key] ?: agent.role,
                 capabilities = manualAgentCapabilities[agent.key] ?: agent.capabilities
             ) else {
-                val chosen = availableModels.distinctBy { it.id }.sortedWith(
+                val manualId = manualAgentModelIds[agent.key]
+                val chosen = availableModels.firstOrNull { it.id == manualId } ?: availableModels.distinctBy { it.id }.sortedWith(
                     compareBy<EmaAgentModel> { score(it, agent.key) }
                         .thenBy { makerUse[(it.maker.ifBlank { it.provider }).lowercase()] ?: 0 }
                         .thenByDescending { it.supportsReasoning }
@@ -544,7 +547,7 @@ fun EmaWorkspaceScreen(
                         )
 
                     } else if (wizardStep == 2) {
-                        WorkspaceSectionTitle("۳. تیم پیشنهادی EMA", "ایما بر اساس نقش هر عضو، بهترین مدل قابل‌فراخوانیِ موجود را خودش انتخاب می‌کند.")
+                        WorkspaceSectionTitle("۳. انتخاب مدل‌های تیم", "برای هر متخصص می‌توانی مدل را دستی انتخاب کنی یا روی انتخاب خودکار بگذاری. فهرست از کاتالوگ زندهٔ گیسو و مسیرهای رایگان متصل دریافت می‌شود.")
                         if (modelsLoading && availableModels.isEmpty()) {
                             LinearProgressIndicator(Modifier.fillMaxWidth(), color = WorkspacePurple)
                             Text("در حال دریافت فهرست مدل‌های قابل‌استفاده…", color = WorkspaceMuted, fontSize = 10.sp)
@@ -558,19 +561,75 @@ fun EmaWorkspaceScreen(
                                     Box(Modifier.size(34.dp).clip(CircleShape).background(Color.White).padding(5.dp), contentAlignment = Alignment.Center) {
                                         ProviderLogo(agent, Modifier.fillMaxSize())
                                     }
-                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                         Text(agent.name, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                         Text(agent.role, color = WorkspaceMuted, fontSize = 9.sp)
-                                        Text(if (agent.modelId.isBlank()) "مدل: پس از اتصال خودکار تعیین می‌شود" else "مدل پیشنهادی: ${agent.modelLabel}", color = Color(0xFFD8C7F5), fontSize = 9.sp)
+                                        Text(if (agent.modelId.isBlank()) "مدل: در انتظار فهرست زنده" else "${agent.modelLabel} · ${agent.modelMark}", color = Color(0xFFD8C7F5), fontSize = 9.sp)
+                                        val chosenModel = availableModels.firstOrNull { it.id == agent.catalogModelId }
+                                        Text(
+                                            when {
+                                                chosenModel == null -> "هزینه: نامشخص"
+                                                chosenModel.free -> "رایگان"
+                                                chosenModel.estimatedCredits > 0 -> "برآورد این مرحله: ${chosenModel.estimatedCredits} کردیت"
+                                                else -> "قیمت از گیسو دریافت نشد"
+                                            },
+                                            color = if (chosenModel?.free == true) WorkspaceGreen else WorkspaceMuted,
+                                            fontSize = 9.sp
+                                        )
+                                        Box {
+                                            OutlinedButton(
+                                                onClick = { expandedModelAgentKey = if (expandedModelAgentKey == agent.key) null else agent.key },
+                                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 3.dp),
+                                                modifier = Modifier.height(30.dp)
+                                            ) { Text(if (manualAgentModelIds[agent.key].isNullOrBlank()) "خودکار · تغییر مدل" else "انتخاب دستی · تغییر مدل", fontSize = 9.sp) }
+                                            DropdownMenu(
+                                                expanded = expandedModelAgentKey == agent.key,
+                                                onDismissRequest = { expandedModelAgentKey = null },
+                                                modifier = Modifier.heightIn(max = 360.dp).background(WorkspacePanel)
+                                            ) {
+                                                DropdownMenuItem(
+                                                    text = { Text("انتخاب خودکار پیشنهادی", color = Color.White, fontSize = 12.sp) },
+                                                    onClick = { manualAgentModelIds.remove(agent.key); expandedModelAgentKey = null }
+                                                )
+                                                availableModels.forEach { model ->
+                                                    DropdownMenuItem(
+                                                        text = {
+                                                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                                Text(model.name, color = Color.White, fontSize = 11.sp)
+                                                                Text(
+                                                                    "${model.maker} · " + when {
+                                                                        model.free -> "رایگان"
+                                                                        model.estimatedCredits > 0 -> "حدود ${model.estimatedCredits} کردیت"
+                                                                        else -> "قیمت نامشخص"
+                                                                    },
+                                                                    color = WorkspaceMuted, fontSize = 9.sp
+                                                                )
+                                                            }
+                                                        },
+                                                        onClick = { manualAgentModelIds[agent.key] = model.id; expandedModelAgentKey = null }
+                                                    )
+                                                }
+                                            }
+                                        }
                                     }
-                                    Icon(Icons.Default.AutoAwesome, null, tint = WorkspaceGold, modifier = Modifier.size(17.dp))
                                 }
                             }
                         }
                         Card(colors = CardDefaults.cardColors(containerColor = WorkspacePanelAlt), shape = RoundedCornerShape(13.dp)) {
                             Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text("انتخاب خودکار فعال است", color = WorkspaceGold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                Text("مدل‌های گفت‌وگو فقط از فهرست واقعی و قابل‌فراخوانی انتخاب می‌شوند؛ مدل‌های پولی یا مدل‌هایی که در حساب فعال نیستند، به‌صورت ساختگی نمایش داده نمی‌شوند.", color = WorkspaceMuted, fontSize = 9.sp, lineHeight = 14.sp)
+                                Text("هزینه و شروع یک‌جای مأموریت", color = WorkspaceGold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                val missionCost = assignedTeam.filter { it.key != "manager" }.sumOf { agent ->
+                                    availableModels.firstOrNull { it.id == agent.catalogModelId }?.estimatedCredits ?: 0L
+                                }
+                                val unknownPaid = assignedTeam.filter { it.key != "manager" }.any { agent ->
+                                    val model = availableModels.firstOrNull { it.id == agent.catalogModelId }
+                                    model != null && !model.free && model.estimatedCredits <= 0L
+                                }
+                                Text(
+                                    if (unknownPaid) "هزینهٔ بعضی مدل‌ها از گیسو قابل محاسبه نیست؛ تا دریافت قیمت معتبر، شروع مأموریت غیرفعال است."
+                                    else "برآورد مصرف کل تیم: ${missionCost} کردیت. این مبلغ تخمینی است و مصرف نهایی بر اساس توکن واقعی محاسبه می‌شود. با زدن «شروع مأموریت»، همهٔ ایجنت‌ها یک‌جا شروع می‌کنند و تأیید جداگانه نمی‌خواهند.",
+                                    color = WorkspaceMuted, fontSize = 9.sp, lineHeight = 14.sp
+                                )
                                 if (projectType.contains("ویدیو") || projectType.contains("ویدئو")) {
                                     Text("برای تولید ویدیو، ابزار ویدیو از کاتالوگ زندهٔ مدل‌های رسانه‌ای استفاده می‌کند و قابلیت‌ها و هزینهٔ هر مدل را جداگانه بررسی می‌کند.", color = WorkspaceMuted, fontSize = 9.sp)
                                 } else if (projectType.contains("تصویر") || projectType.contains("طراحی")) {
@@ -712,7 +771,10 @@ fun EmaWorkspaceScreen(
                                             }
                                         }
                                     },
-                                    enabled = !busy && (wizardStep != 1 || projectGoal.isNotBlank()) && (wizardStep != 2 || availableModels.isNotEmpty()),
+                                    enabled = !busy && (wizardStep != 1 || projectGoal.isNotBlank()) && (wizardStep != 2 || (availableModels.isNotEmpty() && assignedTeam.filter { it.key != "manager" }.none { agent ->
+                                        val model = availableModels.firstOrNull { it.id == agent.catalogModelId }
+                                        model != null && !model.free && model.estimatedCredits <= 0L
+                                    })),
                                     modifier = Modifier.weight(2f),
                                     colors = ButtonDefaults.buttonColors(containerColor = WorkspaceGold, contentColor = Color(0xFF17191D))
                                 ) {
