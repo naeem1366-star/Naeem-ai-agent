@@ -186,10 +186,23 @@ Deno.serve(async (request: Request) => {
       });
       const models = await getModels();
       if (!models.length) throw new Error("NO_CALLABLE_FREE_MODELS");
-      const preferred = [...models].sort((a, b) => {
-        const rank = (m: any) => /luna|gpt-6/i.test(m.modelId) ? 0 : /deepseek/i.test(m.modelId) ? 1 : /groq/i.test(m.provider) ? 3 : 2;
-        return rank(a) - rank(b);
-      });
+      const uniqueCallableModels = [...new Map(models.map((item: any) => [item.id, item])).values()];
+      const providerGroups = new Map<string, any[]>();
+      const modelRank = (model: any) => /luna|gpt-6/i.test(String(model.modelId)) ? 0 : /deepseek/i.test(String(model.modelId)) ? 1 : /groq/i.test(String(model.provider)) ? 3 : 2;
+      for (const model of uniqueCallableModels.sort((a: any, b: any) => modelRank(a) - modelRank(b))) {
+        const maker = String(model.maker || model.provider || model.modelId).toLowerCase();
+        if (!providerGroups.has(maker)) providerGroups.set(maker, []);
+        providerGroups.get(maker)!.push(model);
+      }
+      const preferred: any[] = [];
+      const modelGroups = [...providerGroups.values()];
+      const maxModelsPerMaker = Math.max(0, ...modelGroups.map((group) => group.length));
+      for (let modelIndex = 0; modelIndex < maxModelsPerMaker; modelIndex++) {
+        for (const group of modelGroups) {
+          const candidate = group[modelIndex];
+          if (candidate) preferred.push(candidate);
+        }
+      }
       const video = /ویدیو|ویدئو|فیلم|کلیپ|video|reel/i.test(goal);
       const design = /طراحی|تصویر|لوگو|گرافیک|design|image/i.test(goal);
       const researchIntent = /تحقیق|پژوهش|مقاله|منبع|اطلاعات|بررسی|جست.?وجو|پیدا کن|به.?روز|آخرین|قیمت|مقایسه|رقبا|بازار|آمار|اخبار|خبر|راهنما|مستندات|research|article|source|search|latest|current|price|compare|competitor|market|statistics|news|guide|documentation|review/i.test(title + " " + goal);
@@ -297,14 +310,28 @@ Deno.serve(async (request: Request) => {
       // A real, bounded peer discussion happens before execution hand-off.
       // Three specialists speak in sequence for two rounds; every turn receives
       // the visible messages already written by the other participants.
-      const discussionParticipants = plan.slice(0, Math.min(3, plan.length));
+      const discussionParticipants = plan;
       const discussionTranscript: any[] = [];
-      if (communicationMode === "roundtable" && discussionParticipants.length === 3) {
-        for (let round = 1; round <= 2; round++) {
-          for (let participantIndex = 0; participantIndex < discussionParticipants.length; participantIndex++) {
-            if (Date.now() > deadlineAt - 8000) throw new Error("AGENT_TASK_DEADLINE_EXCEEDED_DURING_DISCUSSION");
-            const speaker = discussionParticipants[participantIndex];
-            const receiver = discussionParticipants[(participantIndex + 1) % discussionParticipants.length];
+      if (communicationMode === "roundtable" && discussionParticipants.length >= 3) {
+        // Every member speaks in round one; the manager, critic and final quality reviewer
+        // return in round two to challenge and reconcile the team's proposals.
+        const secondRoundKeys = new Set(["manager", "critic", "quality"]);
+        const discussionTurns = [
+          ...discussionParticipants.map((speaker, index) => ({ speaker, round: 1, index })),
+          ...discussionParticipants.filter((speaker) => secondRoundKeys.has(speaker.agent_key))
+            .map((speaker, index) => ({ speaker, round: 2, index })),
+        ];
+        for (const turn of discussionTurns) {
+            if (Date.now() > deadlineAt - 35000) {
+              await event(taskId, "roundtable_limit", "برای حفظ زمان اجرای مراحل اصلی، گفت‌وگوی گروهی پس از تکمیل نوبت‌های در دسترس متوقف شد.", {
+                completed_turns: discussionTranscript.length, planned_turns: discussionTurns.length,
+              });
+              break;
+            }
+            const round = turn.round;
+            const participantIndex = turn.index;
+            const speaker = turn.speaker;
+            const receiver = discussionParticipants[(discussionParticipants.indexOf(speaker) + 1) % discussionParticipants.length];
             const model = chosen[speaker.step_order - 1];
             const visibleTranscript = discussionTranscript.map((turn, turnIndex) =>
               (turnIndex + 1) + ". " + turn.title + " [" + turn.model + " / " + turn.provider + "] → " + turn.receiverTitle + "\n" + turn.content
@@ -335,11 +362,11 @@ Deno.serve(async (request: Request) => {
                 content_preview: response.content.slice(0, 1200),
                 discussion_round: round, message_kind: "peer_discussion",
               });
-          }
         }
-        await event(taskId, "roundtable_completed", "سه عضو تیم دو دور گفت‌وگوی رفت‌وبرگشتی را کامل کردند؛ اکنون اجرای تخصصی ادامه می‌یابد.", {
+        await event(taskId, "roundtable_completed", "اعضای تیم در گفت‌وگوی گروهی شرکت کردند؛ مدیر، منتقد و کنترل کیفیت نیز دور دوم بازبینی را انجام دادند.", {
           participants: discussionParticipants.map((item) => item.agent_key),
           turns: discussionTranscript.length,
+          planned_turns: discussionTurns.length,
         });
       }
 
