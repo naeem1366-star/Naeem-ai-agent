@@ -362,12 +362,12 @@ Deno.serve(async (request: Request) => {
                 "\nبه حرف همکاران پاسخ بده، اگر با چیزی مخالفی دلیل بیاور و در پایان یک پیشنهاد مشترک یا موضوع حل‌نشده مشخص کن."
               },
             ], 720, preferred, deadlineAt);
-            const turn = {
+            const transcriptEntry = {
               round, agent_key: speaker.agent_key, title: speaker.title,
               receiver_key: receiver.agent_key, receiverTitle: receiver.title,
               model: response.model, provider: response.provider, content: response.content,
             };
-            discussionTranscript.push(turn);
+            discussionTranscript.push(transcriptEntry);
             await event(taskId, "agent_message_sent",
               speaker.title + " ⇢ " + receiver.title + " · دور " + round + ": " + response.content.slice(0, 1000),
               {
