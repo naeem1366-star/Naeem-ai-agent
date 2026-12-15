@@ -1147,7 +1147,11 @@ private fun EmaHtmlOffice(
                 val html = context.assets.open("ema_agents_office.html.gz").use { input ->
                     GZIPInputStream(input).bufferedReader(Charsets.UTF_8).readText()
                 }
-                loadDataWithBaseURL("file:///android_asset/", html, "text/html", "UTF-8", null)
+                val initialHtml = html.replace(
+                    "<!--EMA_DATA-->",
+                    "<script>window.EMA_AGENTS = $payload;</script>"
+                )
+                loadDataWithBaseURL("file:///android_asset/", initialHtml, "text/html", "UTF-8", null)
             }
         },
         update = { webView ->
