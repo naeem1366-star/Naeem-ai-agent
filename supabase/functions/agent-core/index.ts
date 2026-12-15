@@ -80,8 +80,22 @@ Deno.serve(async (request: Request) => {
   // Reuse the live provider catalog briefly: task creation and background execution
   // otherwise call the same slow capabilities endpoint twice in immediate succession.
   const modelCatalogCache = new Map<string, { models: any[]; fetchedAt: number }>();
-  const getModels = async () => {
-    const cached = modelCatalogCache.get(userId);
+  const getModels = async (type = "chat") => {
+    const cacheKey = userId + "|" + type;
+    const cached = modelCatalogCache.get(cacheKey);
+    if (type !== "chat") {
+      if (!["image", "video", "music", "audio_tts", "audio_stt", "audio_sts"].includes(type)) throw new Error("UNSUPPORTED_MODEL_CATEGORY");
+      if (cached && Date.now() - cached.fetchedAt < 45_000) return cached.models;
+      const catalog = await gatewayFetch("/v1/gisoo/models?type=" + encodeURIComponent(type), { method: "GET" });
+      const models = (Array.isArray(catalog?.data) ? catalog.data : []).filter((item: any) => typeof item?.id === "string" && item.id.trim()).map((item: any) => ({
+        id: type + ":gisoo:" + item.id, modelId: "gisoo:" + item.id,
+        name: String(item.name || item.display_name || item.id), maker: String(item.owned_by || item.provider || "Gisoo"),
+        provider: "Gisoo", description: String(item.description || ""), free: item.free === true,
+        supportsReasoning: item.capabilities?.reasoning === true, type,
+      }));
+      modelCatalogCache.set(cacheKey, { models, fetchedAt: Date.now() });
+      return models;
+    }
     const now = Date.now();
     if (cached && now - cached.fetchedAt < 45_000) return cached.models;
     try {
@@ -98,7 +112,7 @@ Deno.serve(async (request: Request) => {
           description: String(item.description || ""),
           free: true,
           supportsReasoning: item.supportsReasoning === true,
-          contextWindow: Number(item.contextWindow || 0),
+          contextWindow: Number(item.contextWindow || 0), type: "chat",
         });
       }
     }
@@ -109,7 +123,7 @@ Deno.serve(async (request: Request) => {
       models.push({
         id: "groq:" + id, modelId: id, name: id, maker: "Groq",
         provider: "Groq", description: "مسیر رایگان گفت‌وگوی ایما", free: true,
-        supportsReasoning: false, contextWindow: 0,
+        supportsReasoning: false, contextWindow: 0, type: "chat",
       });
     }
     const gisooChat = (Array.isArray(inventory?.netarz?.catalogs) ? inventory.netarz.catalogs : [])
@@ -126,7 +140,7 @@ Deno.serve(async (request: Request) => {
     }
       const seen = new Set<string>();
       const uniqueModels = models.filter((item) => !seen.has(item.id) && seen.add(item.id));
-      if (uniqueModels.length) modelCatalogCache.set(userId, { models: uniqueModels, fetchedAt: Date.now() });
+      if (uniqueModels.length) modelCatalogCache.set(cacheKey, { models: uniqueModels, fetchedAt: Date.now() });
       return uniqueModels;
     } catch (error) {
       // A brief provider outage should not invalidate a recently verified catalog.
@@ -190,7 +204,7 @@ Deno.serve(async (request: Request) => {
     });
   };
 
-  const runTask = async (taskId: string, title: string, goal: string, modelOverrides: Record<string, string> = {}, communicationMode = "sequential") => {
+  const runTask = async (taskId: string, title: string, goal: string, modelOverrides: Record<string, string> = {}, communicationMode = "sequential", mediaOverrides: Record<string, string> = {}) => {
     const deadlineAt = Date.now() + 140000;
     try {
       await updateTask(taskId, { status: "running", started_at: new Date().toISOString(), attempt_count: 1 });
@@ -353,11 +367,11 @@ Deno.serve(async (request: Request) => {
             await event(taskId, "agent_started", speaker.title + " وارد گفت‌وگوی گروهی شد؛ دور " + round + ".", {
               agent_key: speaker.agent_key, model: model.name, provider: model.provider, discussion_round: round,
             });
-            const response = await invokeWithFallback(model, [
+            let response = await invokeWithFallback(model, [
               { role: "system", content: "تو عضو یک تیم کاری چندایجنتی هستی. با همکارانت گفت‌وگوی واقعی و حرفه‌ای انجام بده. فقط پیام‌های قابل مشاهده همکاران را نقد کن؛ توافق‌ها، اختلاف‌ها، داده‌های ناقص و سؤال‌های لازم را روشن کن. پاسخ را کوتاه، دقیق و اجرایی بنویس. زنجیره فکر پنهان را ارائه نکن." },
               { role: "user", content:
                 "عنوان مأموریت: " + title + "\nهدف: " + goal + "\nنقش تو: " + speaker.title + "\nمدل فعال تو: " + model.name +
-                (visibleTranscript ? "\n\nگفت‌وگوی ثبت‌شده تا این لحظه:\n" + visibleTranscript.slice(-10000) : "\nاین نوبت آغاز بحث است؛ تحلیل اولیه و پرسش‌های مهم را مطرح کن.") +
+                (visibleTranscript ? "\n\nگفت‌وگوی ثبت‌شده تا این لحظه:\n" + visibleTranscript.slice(-1800) : "\nاین نوبت آغاز بحث است؛ تحلیل اولیه و پرسش‌های مهم را مطرح کن.") +
                 "\n\nپیام تو برای همکار بعدی: " + receiver.title +
                 "\nبه حرف همکاران پاسخ بده، اگر با چیزی مخالفی دلیل بیاور و در پایان یک پیشنهاد مشترک یا موضوع حل‌نشده مشخص کن."
               },
@@ -411,15 +425,35 @@ Deno.serve(async (request: Request) => {
           { role: "user", content:
             "عنوان پروژه: " + title + "\nهدف اصلی: " + goal + "\nنقش تو: " + step.title +
             "\nوظیفه تخصصی: " + step.instruction +
-            (researchContext ? "\nمنابع وب گردآوری‌شده (فقط از این منابع به‌عنوان منبع بررسی‌شده یاد کن؛ ارجاع [n] را حفظ کن و URL دقیق را کنار ادعا بیاور):\n" + researchContext.slice(0, 10000) : "\nمنبع وب گردآوری نشده؛ ادعای جست‌وجو یا استناد نکن.") +
-            (discussionTranscript.length ? "\n\nگفت‌وگوی واقعی پیش از اجرا؛ این پیام‌ها میان اعضای تیم ردوبدل شده‌اند و باید در ادامهٔ کار لحاظ شوند:\n" + discussionTranscript.map((turn, turnIndex) => (turnIndex + 1) + ". " + turn.title + " ⇢ " + turn.receiverTitle + " [" + turn.model + " / " + turn.provider + "]\n" + turn.content).join("\n\n").slice(0, 12000) : "") +
+            (researchContext ? "\nمنابع وب گردآوری‌شده (فقط از این منابع به‌عنوان منبع بررسی‌شده یاد کن؛ ارجاع [n] را حفظ کن و URL دقیق را کنار ادعا بیاور):\n" + researchContext.slice(0, 3500) : "\nمنبع وب گردآوری نشده؛ ادعای جست‌وجو یا استناد نکن.") +
+            (discussionTranscript.length ? "\n\nگفت‌وگوی واقعی پیش از اجرا؛ این پیام‌ها میان اعضای تیم ردوبدل شده‌اند و باید در ادامهٔ کار لحاظ شوند:\n" + discussionTranscript.map((turn, turnIndex) => (turnIndex + 1) + ". " + turn.title + " ⇢ " + turn.receiverTitle + " [" + turn.model + " / " + turn.provider + "]\n" + turn.content).join("\n\n").slice(0, 2200) : "") +
             (completed.length ? (communicationMode === "roundtable"
               ? "\nمیزگرد همکاران: خروجی‌های زیر پیام‌های واقعی متخصصان قبلی در همین مأموریت هستند. به نکات مرتبط آن‌ها پاسخ بده، اختلاف یا وابستگی را روشن کن و اگر لازم است پیشنهاد اصلاح مشخص بده:\n"
               : "\nگزارش خروجی همه متخصصان قبلی:\n") +
-              completed.map((item, itemIndex) => (itemIndex + 1) + ". " + item.agent_title + "\n" + item.content).join("\n\n").slice(0, 14000) : "") +
+              completed.map((item, itemIndex) => (itemIndex + 1) + ". " + item.agent_title + "\n" + item.content).join("\n\n").slice(0, 3800) : "") +
             "\nخروجی را فارسی، ساختارمند و قابل تحویل بنویس."
           },
-        ], index === plan.length - 1 ? 2600 : 1800, preferred, deadlineAt);
+        ], index === plan.length - 1 ? 1100 : 750, preferred, deadlineAt);
+        const mediaModel = mediaOverrides[step.agent_key];
+        if (mediaModel && step.agent_key === "designer") {
+          const generated = await gatewayFetch("/v1/images/generations", {
+            method: "POST",
+            body: JSON.stringify({ model: mediaModel, prompt: response.content.slice(0, 3500), n: 1, size: "1024x1024" }),
+          });
+          const imageUrls = (Array.isArray(generated?.data) ? generated.data : [])
+            .map((item: any) => String(item?.url || "")).filter((value: string) => value.startsWith("https://"));
+          response = { ...response, content: response.content + "\n\nخروجی تصویرسازی با مدل " + mediaModel + " ثبت شد." +
+            (imageUrls.length ? "\n" + imageUrls.map((url: string, index: number) => "تصویر " + (index + 1) + ": " + url).join("\n") : "") };
+        }
+        if (mediaModel && step.agent_key === "director") {
+          const generated = await gatewayFetch("/v1/media/videos", {
+            method: "POST",
+            body: JSON.stringify({ model: mediaModel, prompt: response.content.slice(0, 3500), seconds: 5, size: "auto" }),
+          });
+          const jobId = String(generated?.ema_job_id || generated?.id || "");
+          response = { ...response, content: response.content + "\n\nدرخواست تولید ویدیو با مدل " + mediaModel + " ثبت شد." +
+            (jobId ? "\nشناسهٔ کار ویدیو: " + jobId : "\nوضعیت: " + String(generated?.status || "در صف")) };
+        }
         if (response.fallback_used) await event(taskId, "model_fallback", "مدل اصلی پاسخ نداد؛ ایما به مدل جایگزین قابل‌دسترسی منتقل شد.", {
           agent_key: step.agent_key, provider: response.provider, model: response.model,
         });
@@ -525,8 +559,9 @@ Deno.serve(async (request: Request) => {
 
   try {
     if (request.method === "GET" && route === "/models") {
-      const models = await getModels();
-      return reply({ models, refreshed_at: new Date().toISOString(), source: "live_provider_catalog", free_only: true,
+      const modelType = cleanText(url.searchParams.get("type") || "chat", 24);
+      const models = await getModels(modelType);
+      return reply({ models, type: modelType, refreshed_at: new Date().toISOString(), source: modelType === "chat" ? "live_chat_catalog" : "live_gisoo_media_catalog", free_only: modelType === "chat",
         engine: { version: "0.3.0", agent_roles: 8, bounded_model_fallback: true, review_revision: true, execution_budget_ms: 140000 },
         web_search: { configured: !!Deno.env.get("EMA_SEARCH_API_KEY"), provider: Deno.env.get("EMA_SEARCH_PROVIDER") || "brave" } });
     }
@@ -592,6 +627,7 @@ Deno.serve(async (request: Request) => {
       if (existing?.[0]) return reply({ task: existing[0], engine: { version: "0.3.0", stage: existing[0].status } }, 200);
     }
     const rawAgentModels = body?.agent_models && typeof body.agent_models === "object" && !Array.isArray(body.agent_models) ? body.agent_models : {};
+    const rawMediaModels = body?.agent_media_models && typeof body.agent_media_models === "object" && !Array.isArray(body.agent_media_models) ? body.agent_media_models : {};
     const requestedDefaultModelId = cleanText(body?.default_model_id, 220);
     const communicationMode = body?.communication_mode === "roundtable" ? "roundtable" : "sequential";
     const agentModels: Record<string, string> = {};
@@ -600,6 +636,16 @@ Deno.serve(async (request: Request) => {
       const modelId = cleanText(requestedModel, 220);
       if (modelId && callableModels.some((item: any) => item.id === modelId)) agentModels[cleanText(agentKey, 80)] = modelId;
       else if (modelId) return reply({ error: { code: "MODEL_NOT_CALLABLE", message: "مدل انتخاب‌شده دیگر در فهرست مدل‌های قابل‌فراخوانی نیست؛ فهرست را تازه‌سازی کن." } }, 400);
+    }
+    const agentMediaModels: Record<string, string> = {};
+    const mediaCategories: Record<string, string> = { designer: "image", director: "video" };
+    for (const [agentKey, requestedModel] of Object.entries(rawMediaModels)) {
+      const type = mediaCategories[cleanText(agentKey, 80)];
+      const modelId = cleanText(requestedModel, 220);
+      if (!type || !modelId.startsWith("gisoo:")) return reply({ error: { code: "MEDIA_MODEL_ROLE_INVALID", message: "مدل رسانه‌ای برای نقش انتخاب‌شده معتبر نیست." } }, 400);
+      const compatible = await getModels(type);
+      if (!compatible.some((item: any) => item.modelId === modelId)) return reply({ error: { code: "MEDIA_MODEL_NOT_CALLABLE", message: "مدل انتخاب‌شده در کاتالوگ زندهٔ گیسو برای این نوع کار وجود ندارد." } }, 400);
+      agentMediaModels[cleanText(agentKey, 80)] = modelId;
     }
     if (requestedDefaultModelId) {
       if (!callableModels.some((item: any) => item.id === requestedDefaultModelId)) {
@@ -621,7 +667,7 @@ Deno.serve(async (request: Request) => {
     const task = rows?.[0];
     if (!task?.id) return reply({ error: { code: "TASK_CREATE_FAILED" } }, 502);
     await event(task.id, "task_queued", "مأموریت در صف اجرای واقعی تیم قرار گرفت.");
-    EdgeRuntime.waitUntil(runTask(task.id, title, goal, agentModels, communicationMode));
+    EdgeRuntime.waitUntil(runTask(task.id, title, goal, agentModels, communicationMode, agentMediaModels));
     return reply({ task, engine: { version: "0.3.0", stage: "execution_started", search_pipeline: "auto" } }, 202);
   } catch (error) {
     const status = Number((error as any)?.status) || 500;
