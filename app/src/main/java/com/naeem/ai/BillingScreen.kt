@@ -306,7 +306,7 @@ fun BillingScreen(accessToken:String,gatewayUrl:String,isEnglish:Boolean,onClose
                                     shape = RoundedCornerShape(16.dp)
                                 ) {
                                     Text(
-                                        if (workingOrder == "package:" + item[0]) "…" else if (isEnglish) "Buy this package" else "خرید این پکیج",
+                                        if (workingOrder == "wallet_topup:" + item[0]) "…" else if (isEnglish) "Buy this package" else "خرید این پکیج",
                                         fontWeight = FontWeight.Bold,
                                         modifier = Modifier.padding(vertical = 5.dp)
                                     )
