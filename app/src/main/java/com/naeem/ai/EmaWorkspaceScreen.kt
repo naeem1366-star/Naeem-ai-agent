@@ -980,8 +980,10 @@ private fun providerLogoAsset(agent: WorkspaceAgent): String? {
         "google" in provider || "gemini" in provider -> "google"
         "grok" in provider || "xai" in provider -> "x"
         "mistral" in provider -> "mistralai"
-        "kimi" in provider || "moonshot" in provider -> "moonshot"
-        "glm" in provider || "z.ai" in provider -> "z-ai"
+        "kimi" in provider -> "kimi"
+        "moonshot" in provider -> "moonshotai"
+        "perplexity" in provider -> "perplexity"
+        "meta" in provider || "llama" in provider -> "meta"
         else -> null
     }
 }
