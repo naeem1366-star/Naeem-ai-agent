@@ -1162,6 +1162,7 @@ private fun AgentThinkingPanel(
                 ) {
                     steps.forEachIndexed { index, step ->
                         val sender=names[step.agentKey]?:step.title.ifBlank{step.agentKey}
+                        val modelName = team.firstOrNull { it.key == step.agentKey }?.modelLabel?.takeIf { it.isNotBlank() } ?: step.model.ifBlank { step.provider }
                         val receiver=steps.getOrNull(index+1)?.let{names[it.agentKey]?:it.title}
                         Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                             Row(verticalAlignment=Alignment.CenterVertically) {
@@ -1172,7 +1173,7 @@ private fun AgentThinkingPanel(
                                 Text(if(step.status=="succeeded" || step.status=="completed") "پاسخ ثبت شد" else if(step.status=="running") "در حال نوشتن…" else step.status,
                                     color=if(step.status=="succeeded" || step.status=="completed") Color(0xFF9ED7B4) else Color(0xFFE4C68D),fontSize=9.sp)
                                 Spacer(Modifier.weight(1f))
-                                Text(step.model.ifBlank{step.provider},color=Color(0xFF929BAA),fontSize=8.sp,maxLines=1)
+                                Text(modelName,color=Color(0xFF929BAA),fontSize=8.sp,maxLines=1)
                             }
                             Surface(
                                 color=Color(0xFF282F3B),
