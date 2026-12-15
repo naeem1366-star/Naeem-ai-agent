@@ -753,7 +753,6 @@ fun EmaWorkspaceScreen(
                         selectedAgent = null
                     }, modifier = Modifier.fillMaxWidth()) { Text("ذخیرهٔ توضیحات عضو") }
                     HorizontalDivider(color = Color(0x334A5663))
-                    HorizontalDivider(color = Color(0x334A5663))
                     Text("مدل فعلی: ${agent.modelLabel}", color = WorkspaceMuted, fontSize = 11.sp)
                     Text("ارائه‌دهنده: ${agent.provider.ifBlank { agent.modelMark }}", color = WorkspaceMuted, fontSize = 10.sp)
                     if (availableModels.isNotEmpty()) {
