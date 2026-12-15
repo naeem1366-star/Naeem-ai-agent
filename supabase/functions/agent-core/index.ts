@@ -136,7 +136,7 @@ Deno.serve(async (request: Request) => {
   };
 
   const invokeModel = async (model: any, messages: any[], maxTokens = 1800) => {
-    const provider = String(model.id).startsWith("groq:") ? "auto" :
+    const provider = String(model.id).startsWith("groq:") ? "groq" :
       String(model.id).startsWith("gisoo:") ? "gisoo_free" :
       "experiential_model:" + model.modelId;
     const data = await gatewayFetch("/chat/completions", {
@@ -308,7 +308,9 @@ Deno.serve(async (request: Request) => {
       );
       const chosen = roles.map((role, index) => {
         const requestedId = cleanText(modelOverrides[role.key], 220);
-        return preferred.find((item: any) => item.id === requestedId) || preferred[index] || preferred[0];
+        const exact = requestedId ? preferred.find((item: any) => item.id === requestedId) : null;
+        if (requestedId && !exact) throw new Error("MODEL_NOT_CALLABLE:" + requestedId);
+        return exact || preferred[index] || preferred[0];
       });
       const plan = roles.map((role, index) => ({
         step_order: index + 1, agent_key: role.key, title: role.title,
