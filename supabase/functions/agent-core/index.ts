@@ -58,6 +58,9 @@ Deno.serve(async (request: Request) => {
 
   const gateway = supabaseUrl + "/functions/v1/smooth-service";
   const gatewayFetch = async (path: string, init: RequestInit = {}) => {
+    const timeoutMs = path === "/chat/completions" ? 45000
+      : path === "/v1/ai/capabilities" || path.startsWith("/v1/gisoo/models") ? 30000
+      : path === "/v1/search/web" ? 18000 : 12000;
     const response = await fetch(gateway + path, {
       ...init,
       headers: {
@@ -65,9 +68,6 @@ Deno.serve(async (request: Request) => {
         "Content-Type": "application/json", Accept: "application/json",
         ...(init.headers || {}),
       },
-      const timeoutMs = path === "/chat/completions" ? 45000
-        : path === "/v1/ai/capabilities" || path.startsWith("/v1/gisoo/models") ? 30000
-        : path === "/v1/search/web" ? 18000 : 12000;
       signal: AbortSignal.timeout(timeoutMs),
     });
     const raw = await response.text();
