@@ -359,11 +359,12 @@ fun EmaWorkspaceScreen(
                 workingAgentKey = activeAgentKey,
                 managerModelLabel = availableModels.firstOrNull { it.id == defaultAgentModelId }?.name ?: "انتخاب خودکار"
             )
-            AgentThinkingIndicator(
-                taskStatus = taskDetail?.task?.status.orEmpty(),
-                eventCount = taskDetail?.events?.size ?: 0
-            )
         }
+
+        AgentThinkingIndicator(
+            taskStatus = taskDetail?.task?.status.orEmpty(),
+            eventCount = taskDetail?.events?.size ?: 0
+        )
 
         if (team.isNotEmpty()) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -1174,7 +1175,7 @@ private fun AgentThinkingIndicator(taskStatus: String, eventCount: Int) {
     val dotAlpha by pulse.animateFloat(.25f, 1f, infiniteRepeatable(tween(650), RepeatMode.Reverse), label = "thinking-dot")
     LaunchedEffect(taskStatus, eventCount) {
         when (taskStatus) {
-            "running" -> visible = true
+            "queued", "running" -> visible = true
             "succeeded", "completed", "failed" -> {
                 visible = true
                 delay(1800)
@@ -1198,7 +1199,7 @@ private fun AgentThinkingIndicator(taskStatus: String, eventCount: Int) {
                 Box(Modifier.size(6.dp).clip(CircleShape).background(Color(0xFFD4B7FF).copy(alpha = dotAlpha)))
                 Spacer(Modifier.width(7.dp))
                 Text(
-                    if (taskStatus == "running") "ایجنت‌ها در حال فکر کردن و همکاری‌اند…" else "مرحلهٔ همکاری تمام شد",
+                    if (taskStatus == "running" || taskStatus == "queued") "در حال فکر کردن… ایجنت‌ها مشغول همکاری‌اند" else "مرحلهٔ همکاری تمام شد",
                     color = Color(0xFFD9C9EF), fontSize = 9.sp
                 )
             }
