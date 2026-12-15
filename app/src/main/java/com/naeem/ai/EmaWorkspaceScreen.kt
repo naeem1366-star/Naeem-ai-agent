@@ -193,15 +193,10 @@ fun EmaWorkspaceScreen(
                     else -> 2
                 }
             }
-            val preferredIndex = when (agent.key) {
-                "manager", "script", "researcher" -> 0
-                "director", "designer", "writer" -> 1
-                "editor", "quality" -> 2
-                else -> index % smartModels.size
-            }
+            val preferredIndex = if (agent.key == "manager") 0 else index % smartModels.size
             val model = availableModels.firstOrNull { it.id == manualAgentModels[agent.key] }
-                ?: availableModels.firstOrNull { it.id == defaultAgentModelId }
-                ?: smartModels[preferredIndex.coerceAtMost(smartModels.lastIndex)]
+                ?: if (agent.key == "manager") availableModels.firstOrNull { it.id == defaultAgentModelId }
+                else smartModels[preferredIndex.coerceAtMost(smartModels.lastIndex)]
             agent.copy(
                 modelMark = (model.maker.ifBlank { model.provider }).take(12),
                 modelLabel = model.name,
@@ -309,7 +304,7 @@ fun EmaWorkspaceScreen(
         }
 
         if (selectedTab == "office") {
-            WorkspaceSectionTitle("دفتر زنده EMA", "نمای سه‌بعدی دفتر؛ برای دیدن جزئیات هر میز، روی آن بزن.")
+            WorkspaceSectionTitle("دفتر زنده EMA", "نقشهٔ همکاری، مسیر انتقال پیام‌ها و مدل فعال هر ایجنت.")
             WorkspaceEngineSettings(
                 models = availableModels,
                 selectedModelId = defaultAgentModelId,
