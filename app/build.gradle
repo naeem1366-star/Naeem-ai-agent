@@ -208,7 +208,7 @@ def providerLogoFiles = [
     "google.svg": "https://cdn.jsdelivr.net/npm/simple-icons@v15/icons/google.svg",
     "x.svg": "https://cdn.jsdelivr.net/npm/simple-icons@v15/icons/x.svg",
     "mistralai.svg": "https://cdn.jsdelivr.net/npm/simple-icons@v15/icons/mistralai.svg",
-    "moonshot.svg": "https://cdn.jsdelivr.net/npm/simple-icons@v15/icons/moonshot.svg"
+    "moonshotai.svg": "https://cdn.jsdelivr.net/npm/simple-icons@v15/icons/moonshot.svg"
 ]
 tasks.register("downloadProviderLogos") {
     outputs.files(providerLogoFiles.keySet().collect { file("$projectDir/src/main/assets/provider-logos/" + it) })
