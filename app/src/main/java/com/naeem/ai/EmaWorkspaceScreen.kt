@@ -686,7 +686,7 @@ fun EmaWorkspaceScreen(
                                 val unknownManagerPrice = availableModels.firstOrNull { it.id == defaultAgentModelId }?.let { !it.free && it.estimatedCredits <= 0L } ?: true
                                 val unknownPaid = unknownManagerPrice || assignedTeam.filter { it.key != "manager" }.any { agent ->
                                     val model = availableModels.firstOrNull { it.id == agent.catalogModelId }
-                                    model != null && !model.free && model.estimatedCredits <= 0L
+                                    model == null || (!model.free && model.estimatedCredits <= 0L)
                                 }
                                 Text(
                                     if (unknownPaid) "هزینهٔ بعضی مدل‌ها از گیسو قابل محاسبه نیست؛ تا دریافت قیمت معتبر، شروع مأموریت غیرفعال است."
@@ -835,9 +835,9 @@ fun EmaWorkspaceScreen(
                                         }
                                     },
                                     enabled = !busy && (wizardStep != 1 || projectGoal.isNotBlank()) && (wizardStep != 2 || (availableModels.isNotEmpty() && (availableModels.firstOrNull { it.id == defaultAgentModelId }?.let { it.free || it.estimatedCredits > 0L } == true) &&
-                                    assignedTeam.filter { it.key != "manager" }.none { agent ->
+                                    assignedTeam.filter { it.key != "manager" }.all { agent ->
                                         val model = availableModels.firstOrNull { it.id == agent.catalogModelId }
-                                        model == null || model.free || model.estimatedCredits > 0L
+                                        model != null && (model.free || model.estimatedCredits > 0L)
                                     })),
                                     modifier = Modifier.weight(2f),
                                     colors = ButtonDefaults.buttonColors(containerColor = WorkspaceGold, contentColor = Color(0xFF17191D))
