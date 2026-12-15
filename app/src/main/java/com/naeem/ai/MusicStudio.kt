@@ -439,7 +439,10 @@ private fun MusicCreationPanel(modifier:Modifier=Modifier,gatewayUrl:String,acce
                 val liveIds=found.map{"gisoo:"+it.id}
                 if(liveIds.isNotEmpty()){
                     models=liveIds
-                    if(model !in liveIds)model=liveIds.first()
+                    val recommended = liveIds.firstOrNull { it.contains("lyria-3-pro-preview", true) }
+                        ?: liveIds.firstOrNull { it.contains("lyria-3.5", true) }
+                        ?: liveIds.first()
+                    if(initialModelId.isBlank() || model !in liveIds) model=recommended
                 }
             }.onFailure{failure->
                 status=failure.message?: "فهرست زنده مدل‌های موسیقی دریافت نشد."
