@@ -1025,6 +1025,7 @@ private fun AgentCircleNetwork(
     val nodeHeight = 76.dp
     val pulse = rememberInfiniteTransition(label = "ema-network-pulse")
     val glow by pulse.animateFloat(.35f, 1f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "ema-network-glow")
+    val transferProgress by pulse.animateFloat(0f, 1f, infiniteRepeatable(tween(1250), RepeatMode.Restart), label = "ema-message-transfer")
     Card(
         modifier = Modifier.fillMaxWidth().border(1.dp, Color(0xFF8E79B7).copy(alpha = .45f), RoundedCornerShape(22.dp)),
         colors = CardDefaults.cardColors(containerColor = Color(0xFF171D29)),
@@ -1077,6 +1078,32 @@ private fun AgentCircleNetwork(
                         }
                         arrowHead(androidx.compose.ui.geometry.Offset(center.x + dx * .63f, center.y + dy * .63f), 1f)
                         arrowHead(androidx.compose.ui.geometry.Offset(center.x + dx * .42f, center.y + dy * .42f), -1f)
+                        if (agent.key == communicationFromKey || agent.key == communicationToKey) {
+                            val t = if (agent.key == communicationToKey) transferProgress else 1f - transferProgress
+                            val packet = androidx.compose.ui.geometry.Offset(center.x + dx * t, center.y + dy * t)
+                            drawCircle(Color(0xFFFFDFA1), 4.dp.toPx(), packet)
+                            drawCircle(Color(0xFFFFDFA1).copy(alpha = .28f), 8.dp.toPx(), packet)
+                        }
+                    }
+                    val fromIndex = members.indexOfFirst { it.key == communicationFromKey }
+                    val toIndex = members.indexOfFirst { it.key == communicationToKey }
+                    if (fromIndex >= 0 && toIndex >= 0 && fromIndex != toIndex) {
+                        fun memberCenter(index: Int): androidx.compose.ui.geometry.Offset {
+                            val angle = (-90.0 + index * 360.0 / members.size.coerceAtLeast(1)) * Math.PI / 180.0
+                            return androidx.compose.ui.geometry.Offset(
+                                center.x + kotlin.math.cos(angle).toFloat() * radiusX,
+                                center.y + kotlin.math.sin(angle).toFloat() * radiusY
+                            )
+                        }
+                        val fromPoint = memberCenter(fromIndex)
+                        val toPoint = memberCenter(toIndex)
+                        drawLine(Color(0xFFFFDFA1).copy(alpha = glow), fromPoint, toPoint, strokeWidth = 2.4.dp.toPx())
+                        val packet = androidx.compose.ui.geometry.Offset(
+                            fromPoint.x + (toPoint.x - fromPoint.x) * transferProgress,
+                            fromPoint.y + (toPoint.y - fromPoint.y) * transferProgress
+                        )
+                        drawCircle(Color(0xFFFFDFA1), 4.dp.toPx(), packet)
+                        drawCircle(Color(0xFFFFDFA1).copy(alpha = .28f), 8.dp.toPx(), packet)
                     }
                     drawCircle(Color(0xFFB89AE8).copy(alpha = .22f), 54.dp.toPx(), center)
                     drawCircle(Color(0xFFB89AE8).copy(alpha = .72f), 48.dp.toPx(), center, style = Stroke(1.3.dp.toPx()))
