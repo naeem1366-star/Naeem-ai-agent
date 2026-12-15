@@ -1128,10 +1128,13 @@ private fun EmaHtmlOffice(
                 isVerticalScrollBarEnabled = false
                 isHorizontalScrollBarEnabled = false
                 setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                val hostWebView = this
                 addJavascriptInterface(object {
                     @JavascriptInterface
                     fun selectAgent(key: String) {
-                        latestTeam.firstOrNull { it.key == key }?.let(latestCallback)
+                        hostWebView.post {
+                            latestTeam.firstOrNull { it.key == key }?.let(latestCallback)
+                        }
                     }
                 }, "EmaBridge")
                 webViewClient = object : WebViewClient() {
