@@ -12,7 +12,7 @@ import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 
 data class EmaAgentTask(val id:String,val title:String,val goal:String,val status:String,val autonomyMode:String,val scope:String,val createdAt:String,val updatedAt:String)
-data class EmaAgentModel(val id:String,val modelId:String,val name:String,val maker:String,val provider:String,val description:String,val free:Boolean,val supportsReasoning:Boolean)
+data class EmaAgentModel(val id:String,val modelId:String,val name:String,val maker:String,val provider:String,val description:String,val free:Boolean,val supportsReasoning:Boolean,val type:String = "chat")
 data class EmaAgentEvent(val id:String,val type:String,val message:String,val agentKey:String,val provider:String,val model:String,val createdAt:String,val fromAgentKey:String = "",val toAgentKey:String = "")
 data class EmaAgentStep(val id:String,val order:Int,val agentKey:String,val title:String,val status:String,val model:String,val provider:String,val output:String)
 data class EmaAgentTaskDetail(val task:EmaAgentTask,val steps:List<EmaAgentStep>,val events:List<EmaAgentEvent>,val finalOutput:String,val errorMessage:String,val sources:List<WebFinding> = emptyList())
@@ -40,9 +40,9 @@ class AgentClient {
     }
     private fun parseTask(item:JSONObject)=EmaAgentTask(item.optString("id"),item.optString("title"),item.optString("goal"),item.optString("status","queued"),item.optString("autonomy_mode","supervised"),item.optString("scope","all"),item.optString("created_at"),item.optString("updated_at"))
     suspend fun loadTasks(token:String):List<EmaAgentTask>{val a=call(token).optJSONArray("tasks")?:JSONArray();return (0 until a.length()).mapNotNull{a.optJSONObject(it)?.let(::parseTask)}}
-    suspend fun loadModels(token:String):List<EmaAgentModel>{
-        val a=call(token,"/models").optJSONArray("models")?:JSONArray()
-        return (0 until a.length()).mapNotNull{i->val x=a.optJSONObject(i)?:return@mapNotNull null;EmaAgentModel(x.optString("id"),x.optString("modelId"),x.optString("name",x.optString("modelId")),x.optString("maker"),x.optString("provider"),x.optString("description"),x.optBoolean("free"),x.optBoolean("supportsReasoning")).takeIf{it.id.isNotBlank()&&it.modelId.isNotBlank()}}
+    suspend fun loadModels(token:String,type:String = "chat"):List<EmaAgentModel>{
+        val a=call(token,"/models?type="+URLEncoder.encode(type,"UTF-8")).optJSONArray("models")?:JSONArray()
+        return (0 until a.length()).mapNotNull{i->val x=a.optJSONObject(i)?:return@mapNotNull null;EmaAgentModel(x.optString("id"),x.optString("modelId"),x.optString("name",x.optString("modelId")),x.optString("maker"),x.optString("provider"),x.optString("description"),x.optBoolean("free"),x.optBoolean("supportsReasoning"),x.optString("type",type)).takeIf{it.id.isNotBlank()&&it.modelId.isNotBlank()}}
     }
     suspend fun loadTaskDetail(token:String,taskId:String):EmaAgentTaskDetail{
         val r=call(token,"/?task_id="+URLEncoder.encode(taskId,"UTF-8"))
@@ -62,10 +62,12 @@ class AgentClient {
         }
         return EmaAgentTaskDetail(parseTask(task),steps,events,result.optString("summary"),task.optString("error_message"),sources)
     }
-    suspend fun createTask(token:String,title:String,goal:String,supervised:Boolean,agentModels:Map<String,String> = emptyMap(),defaultModelId:String = "",communicationMode:String = "sequential"):EmaAgentSubmitResult{
+    suspend fun createTask(token:String,title:String,goal:String,supervised:Boolean,agentModels:Map<String,String> = emptyMap(),defaultModelId:String = "",communicationMode:String = "sequential",agentMediaModels:Map<String,String> = emptyMap()):EmaAgentSubmitResult{
         val overrides = JSONObject()
         agentModels.forEach { (key, value) -> if (key.isNotBlank() && value.isNotBlank()) overrides.put(key, value) }
-        val payload = JSONObject().put("title",title.trim()).put("goal",goal.trim()).put("autonomy_mode",if(supervised)"supervised" else "autonomous").put("scope","all").put("agent_models", overrides).put("default_model_id",defaultModelId).put("communication_mode",communicationMode)
+        val mediaOverrides = JSONObject()
+        agentMediaModels.forEach { (key, value) -> if (key.isNotBlank() && value.isNotBlank()) mediaOverrides.put(key, value) }
+        val payload = JSONObject().put("title",title.trim()).put("goal",goal.trim()).put("autonomy_mode",if(supervised)"supervised" else "autonomous").put("scope","all").put("agent_models", overrides).put("agent_media_models", mediaOverrides).put("default_model_id",defaultModelId).put("communication_mode",communicationMode)
         val r=call(token,"","POST",payload)
         val task=r.optJSONObject("task")?:throw IllegalStateException("وظیفه در پاسخ سرور وجود ندارد.")
         return EmaAgentSubmitResult(parseTask(task),r.optJSONObject("engine")?.optString("stage").orEmpty())
