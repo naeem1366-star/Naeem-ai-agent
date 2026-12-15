@@ -1,6 +1,10 @@
 package com.naeem.ai
 
 import android.graphics.RectF
+import android.webkit.JavascriptInterface
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
 
 import android.content.Context
 import androidx.compose.animation.AnimatedContent
@@ -54,6 +58,8 @@ import androidx.compose.ui.graphics.nativeCanvas
 import com.caverock.androidsvg.SVG
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
@@ -62,6 +68,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.json.JSONArray
+import java.util.zip.GZIPInputStream
 
 private val WorkspaceBg = Color(0xFF080A0D)
 private val WorkspacePanel = Color(0xFF14171B)
@@ -369,13 +376,11 @@ fun EmaWorkspaceScreen(
 
         if (selectedTab == "office") {
             WorkspaceSectionTitle("حلقه همکاری EMA", "هر عضو با مدل مستقل خودش کار می‌کند؛ فلش‌ها مسیر ارسال و دریافت را نشان می‌دهند.")
-            AgentCircleNetwork(
+            EmaHtmlOffice(
                 team = team.ifEmpty { assignedTeam },
                 onAgentClick = { selectedAgent = it; agentRoleDraft = it.role; agentCapabilitiesDraft = it.capabilities.joinToString("\n") },
-                onManagerClick = { notice = "مدیر پروژه EMA به‌صورت خودکار وظایف را هماهنگ می‌کند." },
-                communicationFromKey = taskDetail?.events?.lastOrNull { it.type == "agent_handoff" || it.type == "agent_message_sent" }?.fromAgentKey,
-                communicationToKey = taskDetail?.events?.lastOrNull { it.type == "agent_handoff" || it.type == "agent_message_sent" }?.toAgentKey,
-                workingAgentKey = activeAgentKey,
+                activeAgentKey = activeAgentKey,
+                taskStatus = taskDetail?.task?.status.orEmpty(),
                 managerModelLabel = availableModels.firstOrNull { it.id == defaultAgentModelId }?.name ?: "انتخاب خودکار"
             )
         }
@@ -1074,6 +1079,79 @@ private fun ProviderLogo(agent: WorkspaceAgent, modifier: Modifier = Modifier) {
             Text(providerGlyph(agent), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
         }
     }
+}
+
+@Composable
+private fun EmaHtmlOffice(
+    team: List<WorkspaceAgent>,
+    onAgentClick: (WorkspaceAgent) -> Unit,
+    activeAgentKey: String?,
+    taskStatus: String,
+    managerModelLabel: String
+) {
+    val latestTeam by rememberUpdatedState(team)
+    val latestCallback by rememberUpdatedState(onAgentClick)
+    val colors = listOf("#38bdf8", "#a78bfa", "#f472b6", "#2dd4bf", "#fb923c", "#94a3b8", "#fb7185", "#4ade80")
+    val payload = remember(team, activeAgentKey, taskStatus, managerModelLabel) {
+        JSONArray().apply {
+            team.forEachIndexed { index, agent ->
+                val isManager = agent.key == "manager"
+                val isActive = if (isManager) taskStatus == "running" || taskStatus == "queued"
+                    else activeAgentKey == agent.key
+                val capabilities = JSONArray().apply { agent.capabilities.forEach { put(it) } }
+                put(
+                    org.json.JSONObject()
+                        .put("key", agent.key)
+                        .put("name", agent.name)
+                        .put("role", agent.role)
+                        .put("modelLabel", if (isManager) managerModelLabel.ifBlank { agent.modelLabel } else agent.modelLabel)
+                        .put("provider", agent.provider)
+                        .put("task", if (isManager) "هماهنگی، تقسیم وظایف و جمع‌بندی خروجی اعضای تیم" else agent.capabilities.joinToString("، "))
+                        .put("capabilities", capabilities)
+                        .put("active", isActive)
+                        .put("progress", if (isActive) 48 else 0)
+                        .put("color", if (isManager) "#fbbf24" else colors[(index - 1).coerceIn(0, colors.lastIndex)])
+                )
+            }
+        }.toString()
+    }
+
+    AndroidView(
+        modifier = Modifier.fillMaxWidth().height(720.dp),
+        factory = { context ->
+            WebView(context).apply {
+                settings.javaScriptEnabled = true
+                settings.domStorageEnabled = true
+                settings.allowFileAccess = true
+                settings.allowContentAccess = false
+                settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                isVerticalScrollBarEnabled = false
+                isHorizontalScrollBarEnabled = false
+                setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                addJavascriptInterface(object {
+                    @JavascriptInterface
+                    fun selectAgent(key: String) {
+                        latestTeam.firstOrNull { it.key == key }?.let(latestCallback)
+                    }
+                }, "EmaBridge")
+                webViewClient = object : WebViewClient() {
+                    override fun onPageFinished(view: WebView, url: String?) {
+                        (view.tag as? String)?.let { data ->
+                            view.evaluateJavascript("window.emaSetAgents($data)", null)
+                        }
+                    }
+                }
+                val html = context.assets.open("ema_agents_office.html.gz").use { input ->
+                    GZIPInputStream(input).bufferedReader(Charsets.UTF_8).readText()
+                }
+                loadDataWithBaseURL("file:///android_asset/", html, "text/html", "UTF-8", null)
+            }
+        },
+        update = { webView ->
+            webView.tag = payload
+            webView.evaluateJavascript("window.emaSetAgents($payload)", null)
+        }
+    )
 }
 
 @Composable
