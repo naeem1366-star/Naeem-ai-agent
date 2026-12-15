@@ -575,9 +575,12 @@ fun EmaWorkspaceScreen(
                             Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                                 Text("سطح هوشمندی و هزینه", color = WorkspaceGold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                 Text("انتخاب کن ایجنت‌ها با چه ترکیبی از مدل‌های رایگان و پولی کار کنند. انتخاب دستی هر مدل، در صورت انجام، بر این حالت اولویت دارد.", color = WorkspaceMuted, fontSize = 9.sp, lineHeight = 14.sp)
-                                WorkspaceChoice("اقتصادی · همهٔ ایجنت‌ها با مدل‌های رایگان", costMode == "economy") { costMode = "economy"; manualAgentModelIds.clear() }
-                                WorkspaceChoice("متعادل · مدل پولی برای نقش‌های کلیدی، رایگان برای بقیه", costMode == "balanced") { costMode = "balanced"; manualAgentModelIds.clear() }
-                                WorkspaceChoice("فوق‌پیشرفته · بهترین مدل‌های موجود برای همهٔ نقش‌ها", costMode == "advanced") { costMode = "advanced"; manualAgentModelIds.clear() }
+                                WorkspaceChoice("اقتصادی", costMode == "economy") { costMode = "economy"; manualAgentModelIds.clear() }
+                                Text("تمام ایجنت‌ها فقط از مدل‌های رایگان استفاده می‌کنند؛ مناسب کارهای روزمره و زمانی که می‌خواهی مصرف اعتبار به حداقل برسد.", color = WorkspaceMuted, fontSize = 9.sp, lineHeight = 14.sp, modifier = Modifier.padding(start = 10.dp, end = 8.dp, bottom = 3.dp))
+                                WorkspaceChoice("پیشرفته · ترکیبی", costMode == "balanced") { costMode = "balanced"; manualAgentModelIds.clear() }
+                                Text("ایجنت‌های کلیدی مثل پژوهشگر، طراح و کنترل کیفیت از مدل‌های پولیِ مناسب استفاده می‌کنند و بقیه با مدل رایگان کار می‌کنند؛ تعادل بین کیفیت و هزینه.", color = WorkspaceMuted, fontSize = 9.sp, lineHeight = 14.sp, modifier = Modifier.padding(start = 10.dp, end = 8.dp, bottom = 3.dp))
+                                WorkspaceChoice("فوق‌پیشرفته", costMode == "advanced") { costMode = "advanced"; manualAgentModelIds.clear() }
+                                Text("برای هر نقش، قوی‌ترین مدل‌های موجود انتخاب می‌شوند؛ مناسب کارهای پیچیده و حساس، با بیشترین کیفیت و مصرف اعتبار بالاتر.", color = WorkspaceMuted, fontSize = 9.sp, lineHeight = 14.sp, modifier = Modifier.padding(start = 10.dp, end = 8.dp, bottom = 3.dp))
                                 val freeCount = availableModels.count { it.free }
                                 val paidCount = availableModels.count { !it.free && it.estimatedCredits > 0L }
                                 Text("کاتالوگ فعلی: $freeCount مدل رایگان · $paidCount مدل پولی با قیمت مشخص", color = WorkspaceMuted, fontSize = 9.sp)
