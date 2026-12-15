@@ -127,7 +127,19 @@ fun ProfessionalVideoDashboard(
                     models = if (freeOnly) allModels.filter { it.id.endsWith(":free") }
                         else allModels.filter { it.id.startsWith("gisoo:") }
                     if (selected == null && models.isNotEmpty()) {
-                        selected = models.firstOrNull { it.id == initialModelId || it.id == "gisoo:$initialModelId" } ?: models.first()
+                        val recommended = models.maxByOrNull { item ->
+                            val key = (item.name + " " + item.id).lowercase()
+                            when {
+                                key.contains("veo 3.1") || key.contains("veo3.1") || key.contains("veo-3.1") -> 100
+                                key.contains("seedance 2.5") || key.contains("seedance25") -> 95
+                                key.contains("kling 3") -> 90
+                                key.contains("gemini omni") -> 88
+                                key.contains("seedance 2") -> 85
+                                key.contains("veo") -> 80
+                                else -> 50
+                            }
+                        }
+                        selected = models.firstOrNull { it.id == initialModelId || it.id == "gisoo:$initialModelId" } ?: recommended ?: models.first()
                         seconds = selected?.seconds?.firstOrNull() ?: 4
                         size = selected?.sizes?.firstOrNull() ?: "720x1280"
                     } else if (selected != null && models.none { it.id == selected?.id }) {
