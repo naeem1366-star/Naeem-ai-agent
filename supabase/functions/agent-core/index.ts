@@ -65,7 +65,7 @@ Deno.serve(async (request: Request) => {
         "Content-Type": "application/json", Accept: "application/json",
         ...(init.headers || {}),
       },
-      signal: AbortSignal.timeout(path === "/v1/ai/capabilities" ? 30000 : path === "/v1/search/web" ? 18000 : 12000),
+      signal: AbortSignal.timeout(path === "/v1/ai/capabilities" || path.startsWith("/v1/gisoo/models") ? 30000 : path === "/v1/search/web" ? 18000 : 12000),
     });
     const raw = await response.text();
     const data = json(raw);
