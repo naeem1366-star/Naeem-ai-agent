@@ -23,8 +23,8 @@ android {
         applicationId 'com.naeem.ai'
         minSdk 26
         targetSdk 35
-        versionCode 138
-        versionName '138-MANUAL-AGENT-MODELS-FALLBACK'
+        versionCode 139
+        versionName '139-AGENT-MODEL-PICKER-LOGO-FIX'
         buildConfigField 'String', 'CHAT_GATEWAY_URL', '"' + chatGatewayUrl.replace('\\', '\\\\').replace('"', '\\"') + '"'
     }
 
@@ -208,7 +208,12 @@ def providerLogoFiles = [
     "google.svg": "https://cdn.jsdelivr.net/npm/simple-icons@v15/icons/google.svg",
     "x.svg": "https://cdn.jsdelivr.net/npm/simple-icons@v15/icons/x.svg",
     "mistralai.svg": "https://cdn.jsdelivr.net/npm/simple-icons@v15/icons/mistralai.svg",
-    "moonshot.svg": "https://cdn.jsdelivr.net/npm/simple-icons@v15/icons/moonshot.svg"
+    "moonshot.svg": "https://cdn.jsdelivr.net/npm/simple-icons@v15/icons/moonshot.svg",
+    "meta.svg": "https://cdn.jsdelivr.net/npm/simple-icons@v15/icons/meta.svg",
+    "cohere.svg": "https://cdn.jsdelivr.net/npm/simple-icons@v15/icons/cohere.svg",
+    "perplexity.svg": "https://cdn.jsdelivr.net/npm/simple-icons@v15/icons/perplexity.svg",
+    "huggingface.svg": "https://cdn.jsdelivr.net/npm/simple-icons@v15/icons/huggingface.svg",
+    "nvidia.svg": "https://cdn.jsdelivr.net/npm/simple-icons@v15/icons/nvidia.svg"
 ]
 tasks.register("downloadProviderLogos") {
     outputs.files(providerLogoFiles.keySet().collect { file("$projectDir/src/main/assets/provider-logos/" + it) })
