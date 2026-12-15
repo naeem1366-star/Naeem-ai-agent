@@ -23,8 +23,8 @@ android {
         applicationId 'com.naeem.ai'
         minSdk 26
         targetSdk 35
-        versionCode 139
-        versionName '139-AGENT-MODEL-PICKER-LOGO-FIX'
+        versionCode 140
+        versionName '140-AGENT-LOGOS-MODEL-PICKER-COLLAB'
         buildConfigField 'String', 'CHAT_GATEWAY_URL', '"' + chatGatewayUrl.replace('\\', '\\\\').replace('"', '\\"') + '"'
     }
 
@@ -209,7 +209,10 @@ def providerLogoFiles = [
     "google.svg": "https://cdn.jsdelivr.net/npm/simple-icons@v15/icons/google.svg",
     "x.svg": "https://cdn.jsdelivr.net/npm/simple-icons@v15/icons/x.svg",
     "mistralai.svg": "https://cdn.jsdelivr.net/npm/simple-icons@v15/icons/mistralai.svg",
-    "moonshot.svg": "https://cdn.jsdelivr.net/npm/simple-icons@v15/icons/moonshot.svg",
+    "moonshotai.svg": "https://cdn.jsdelivr.net/npm/simple-icons@v15/icons/moonshotai.svg",
+    "kimi.svg": "https://cdn.jsdelivr.net/npm/simple-icons@v15/icons/kimi.svg",
+    "meta.svg": "https://cdn.jsdelivr.net/npm/simple-icons@v15/icons/meta.svg",
+    "perplexity.svg": "https://cdn.jsdelivr.net/npm/simple-icons@v15/icons/perplexity.svg",
     "meta.svg": "https://cdn.jsdelivr.net/npm/simple-icons@v15/icons/meta.svg",
     "cohere.svg": "https://cdn.jsdelivr.net/npm/simple-icons@v15/icons/cohere.svg",
     "perplexity.svg": "https://cdn.jsdelivr.net/npm/simple-icons@v15/icons/perplexity.svg",
