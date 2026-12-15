@@ -112,6 +112,18 @@ Deno.serve(async (request: Request) => {
         supportsReasoning: false, contextWindow: 0,
       });
     }
+    const gisooChat = (Array.isArray(inventory?.netarz?.catalogs) ? inventory.netarz.catalogs : [])
+      .find((item: any) => item?.type === "chat");
+    for (const item of (Array.isArray(gisooChat?.models) ? gisooChat.models : [])) {
+      if (item?.free === true && typeof item.id === "string" && item.id.trim()) {
+        models.push({
+          id: "gisoo:" + item.id, modelId: item.id,
+          name: String(item.name || item.id), maker: "Gisoo",
+          provider: "Gisoo Free", description: "مدل رایگان تأییدشدهٔ گیسو",
+          free: true, supportsReasoning: false, contextWindow: 0,
+        });
+      }
+    }
       const seen = new Set<string>();
       const uniqueModels = models.filter((item) => !seen.has(item.id) && seen.add(item.id));
       if (uniqueModels.length) modelCatalogCache.set(userId, { models: uniqueModels, fetchedAt: Date.now() });
@@ -124,7 +136,9 @@ Deno.serve(async (request: Request) => {
   };
 
   const invokeModel = async (model: any, messages: any[], maxTokens = 1800) => {
-    const provider = String(model.id).startsWith("groq:") ? "auto" : "experiential_model:" + model.modelId;
+    const provider = String(model.id).startsWith("groq:") ? "auto" :
+      String(model.id).startsWith("gisoo:") ? "gisoo_free" :
+      "experiential_model:" + model.modelId;
     const data = await gatewayFetch("/chat/completions", {
       method: "POST",
       body: JSON.stringify({
