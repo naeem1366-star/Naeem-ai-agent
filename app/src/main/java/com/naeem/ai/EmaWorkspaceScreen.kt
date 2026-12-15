@@ -39,8 +39,6 @@ import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material3.*
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -82,7 +80,8 @@ private data class WorkspaceAgent(
     val modelMark: String = "AUTO",
     val modelLabel: String = "انتخاب خودکار مدل",
     val modelId: String = "",
-    val provider: String = ""
+    val provider: String = "",
+    val catalogModelId: String = ""
 )
 
 private fun buildWorkspaceTeam(goal: String): List<WorkspaceAgent> {
@@ -236,6 +235,7 @@ fun EmaWorkspaceScreen(
                     modelLabel = chosen.name,
                     modelId = chosen.id,
                     provider = chosen.provider,
+                    catalogModelId = chosen.id,
                     role = manualAgentRoles[agent.key] ?: agent.role,
                     capabilities = manualAgentCapabilities[agent.key] ?: agent.capabilities
                 )
@@ -327,7 +327,8 @@ fun EmaWorkspaceScreen(
         }
     }
 
-    Column(Modifier.fillMaxSize().background(WorkspaceBg).imePadding()) {
+    Box(Modifier.fillMaxSize().background(WorkspaceBg)) {
+    Column(Modifier.fillMaxSize().imePadding()) {
         Column(
             Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
                 .padding(horizontal = 14.dp, vertical = 10.dp).padding(bottom = 124.dp),
@@ -693,7 +694,7 @@ fun EmaWorkspaceScreen(
                                                     try {
                                                         val token = accessTokenProvider().ifBlank { accessToken }
                                                         val title = projectTitle.ifBlank { projectType }
-                                                        val resolvedAgentModels = assignedTeam.filter { it.key != "manager" && it.modelId.isNotBlank() }.associate { it.key to it.modelId }
+                                                        val resolvedAgentModels = assignedTeam.filter { it.key != "manager" && it.catalogModelId.isNotBlank() }.associate { it.key to it.catalogModelId }
                                                         val result = client.createTask(token, title, "$projectType. $projectGoal", true, resolvedAgentModels, defaultAgentModelId, "roundtable")
                                                         team = assignedTeam
                                                         activeTaskId = result.task.id
@@ -788,16 +789,10 @@ fun EmaWorkspaceScreen(
         val agentKey = modelPickerAgentKey!!
         val currentModelId = if (agentKey == "manager") defaultAgentModelId else manualAgentModels[agentKey].orEmpty()
         val targetAgent = (team.ifEmpty { assignedTeam }).firstOrNull { it.key == agentKey }
-        Dialog(
-            onDismissRequest = { modelPickerAgentKey = null; modelSearchQuery = "" },
-            properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+        Surface(
+            modifier = Modifier.fillMaxSize().zIndex(20f),
+            color = WorkspaceBg
         ) {
-            Surface(
-                modifier = Modifier.fillMaxSize().padding(8.dp),
-                color = WorkspaceBg,
-                shape = RoundedCornerShape(22.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF8F7AB8).copy(alpha = .55f))
-            ) {
                 Column(
                     Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 13.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -853,7 +848,7 @@ fun EmaWorkspaceScreen(
                         }
                         filteredModels.forEach { model ->
                             val isSelected = currentModelId == model.id ||
-                                (agentKey != "manager" && currentModelId.isBlank() && targetAgent?.modelId == model.id)
+                                (agentKey != "manager" && currentModelId.isBlank() && targetAgent?.catalogModelId == model.id)
                             Surface(
                                 modifier = Modifier.fillMaxWidth().clickable {
                                     if (agentKey == "manager") {
@@ -864,7 +859,7 @@ fun EmaWorkspaceScreen(
                                         team = currentTeam.map { member ->
                                             if (member.key == agentKey) member.copy(
                                                 modelMark = (model.maker.ifBlank { model.provider }).take(12),
-                                                modelLabel = model.name, modelId = model.id, provider = model.provider
+                                                modelLabel = model.name, modelId = model.modelId, provider = model.provider, catalogModelId = model.id
                                             ) else member
                                         }
                                     }
@@ -924,7 +919,7 @@ fun EmaWorkspaceScreen(
                     ) { Text("بازگشت به دفتر کار") }
                 }
             }
-        }
+    }
     }
 }
 
@@ -1032,7 +1027,7 @@ private fun providerLogoAsset(agent: WorkspaceAgent): String? {
         "grok" in provider || "xai" in provider -> "x"
         "mistral" in provider -> "mistralai"
         "kimi" in provider -> "kimi"
-        "moonshot" in provider || "kimi" in provider -> "moonshot"
+        "moonshot" in provider -> "moonshotai"
         "perplexity" in provider -> "perplexity"
         "meta" in provider || "llama" in provider -> "meta"
         else -> null
