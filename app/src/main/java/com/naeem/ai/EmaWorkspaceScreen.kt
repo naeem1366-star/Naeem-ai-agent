@@ -876,9 +876,9 @@ private fun AgentCircleNetwork(
     workingAgentKey: String? = null
 ) {
     val members = team.filter { it.key != "manager" }.take(8)
-    val centerY = 166.dp
+    val centerY = 170.dp
     val nodeWidth = 82.dp
-    val nodeHeight = 70.dp
+    val nodeHeight = 76.dp
     val pulse = rememberInfiniteTransition(label = "ema-network-pulse")
     val glow by pulse.animateFloat(.35f, 1f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "ema-network-glow")
     Card(
@@ -892,7 +892,7 @@ private fun AgentCircleNetwork(
                 Spacer(Modifier.weight(1f))
                 Text("ارسال  ↔  دریافت", color = Color(0xFFCAB2F0), fontSize = 9.sp)
             }
-            BoxWithConstraints(Modifier.fillMaxWidth().height(332.dp)) {
+            BoxWithConstraints(Modifier.fillMaxWidth().height(340.dp)) {
                 val cx = maxWidth / 2f
                 val rx = maxWidth * .345f
                 val ry = 112.dp
@@ -966,6 +966,7 @@ private fun AgentCircleNetwork(
                                 Text(providerGlyph(agent), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
                             }
                             Text(agent.modelLabel, color = Color(0xFFD7C5F1), fontSize = 6.5.sp, maxLines = 1)
+                            Text(agent.provider.ifBlank { agent.modelMark }, color = Color(0xFF9EA8B9), fontSize = 6.sp, maxLines = 1)
                         }
                     }
                 }
