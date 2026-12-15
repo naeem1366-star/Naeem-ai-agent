@@ -791,7 +791,7 @@ fun EmaWorkspaceScreen(
             title = {
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text("انتخاب مدل", color = Color.White, fontWeight = FontWeight.Bold)
-                    Text(targetAgent?.name ?: "عضو تیم", color = WorkspaceMuted, fontSize = 11.sp)
+                    Text(if (agentKey == "manager") "مدیر EMA" else targetAgent?.name ?: "عضو تیم", color = WorkspaceMuted, fontSize = 11.sp)
                 }
             },
             text = {
@@ -840,6 +840,7 @@ fun EmaWorkspaceScreen(
                                     }
                                 }
                                 modelPickerAgentKey = null
+                                modelSearchQuery = ""
                             },
                             color = if (isSelected) Color(0xFF302B42) else WorkspacePanelAlt,
                             shape = RoundedCornerShape(11.dp),
