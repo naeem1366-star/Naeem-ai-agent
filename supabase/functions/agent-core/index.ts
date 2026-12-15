@@ -294,6 +294,55 @@ Deno.serve(async (request: Request) => {
         steps: plan.map((item) => ({ agent_key: item.agent_key, title: item.title, model: item.model_label, provider: item.provider })),
       });
 
+      // A real, bounded peer discussion happens before execution hand-off.
+      // Three specialists speak in sequence for two rounds; every turn receives
+      // the visible messages already written by the other participants.
+      const discussionParticipants = plan.slice(0, Math.min(3, plan.length));
+      const discussionTranscript: any[] = [];
+      if (communicationMode === "roundtable" && discussionParticipants.length === 3) {
+        for (let round = 1; round <= 2; round++) {
+          for (let participantIndex = 0; participantIndex < discussionParticipants.length; participantIndex++) {
+            if (Date.now() > deadlineAt - 8000) throw new Error("AGENT_TASK_DEADLINE_EXCEEDED_DURING_DISCUSSION");
+            const speaker = discussionParticipants[participantIndex];
+            const receiver = discussionParticipants[(participantIndex + 1) % discussionParticipants.length];
+            const model = chosen[speaker.step_order - 1];
+            const visibleTranscript = discussionTranscript.map((turn, turnIndex) =>
+              (turnIndex + 1) + ". " + turn.title + " [" + turn.model + " / " + turn.provider + "] → " + turn.receiverTitle + "\n" + turn.content
+            ).join("\n\n");
+            await event(taskId, "agent_started", speaker.title + " وارد گفت‌وگوی گروهی شد؛ دور " + round + ".", {
+              agent_key: speaker.agent_key, model: model.name, provider: model.provider, discussion_round: round,
+            });
+            const response = await invokeWithFallback(model, [
+              { role: "system", content: "تو عضو یک تیم کاری چندایجنتی هستی. با همکارانت گفت‌وگوی واقعی و حرفه‌ای انجام بده. فقط پیام‌های قابل مشاهده همکاران را نقد کن؛ توافق‌ها، اختلاف‌ها، داده‌های ناقص و سؤال‌های لازم را روشن کن. پاسخ را کوتاه، دقیق و اجرایی بنویس. زنجیره فکر پنهان را ارائه نکن." },
+              { role: "user", content:
+                "عنوان مأموریت: " + title + "\nهدف: " + goal + "\nنقش تو: " + speaker.title + "\nمدل فعال تو: " + model.name +
+                (visibleTranscript ? "\n\nگفت‌وگوی ثبت‌شده تا این لحظه:\n" + visibleTranscript.slice(-10000) : "\nاین نوبت آغاز بحث است؛ تحلیل اولیه و پرسش‌های مهم را مطرح کن.") +
+                "\n\nپیام تو برای همکار بعدی: " + receiver.title +
+                "\nبه حرف همکاران پاسخ بده، اگر با چیزی مخالفی دلیل بیاور و در پایان یک پیشنهاد مشترک یا موضوع حل‌نشده مشخص کن."
+              },
+            ], 720, preferred, deadlineAt);
+            const turn = {
+              round, agent_key: speaker.agent_key, title: speaker.title,
+              receiver_key: receiver.agent_key, receiverTitle: receiver.title,
+              model: response.model, provider: response.provider, content: response.content,
+            };
+            discussionTranscript.push(turn);
+            await event(taskId, "agent_message_sent",
+              speaker.title + " ⇢ " + receiver.title + " · دور " + round + ": " + response.content.slice(0, 1000),
+              {
+                from: speaker.agent_key, to: receiver.agent_key,
+                model: response.model, provider: response.provider,
+                content_preview: response.content.slice(0, 1200),
+                discussion_round: round, message_kind: "peer_discussion",
+              });
+          }
+        }
+        await event(taskId, "roundtable_completed", "سه عضو تیم دو دور گفت‌وگوی رفت‌وبرگشتی را کامل کردند؛ اکنون اجرای تخصصی ادامه می‌یابد.", {
+          participants: discussionParticipants.map((item) => item.agent_key),
+          turns: discussionTranscript.length,
+        });
+      }
+
       let previous = "";
       const completed: any[] = [];
       for (let index = 0; index < plan.length; index++) {
@@ -322,6 +371,7 @@ Deno.serve(async (request: Request) => {
             "عنوان پروژه: " + title + "\nهدف اصلی: " + goal + "\nنقش تو: " + step.title +
             "\nوظیفه تخصصی: " + step.instruction +
             (researchContext ? "\nمنابع وب گردآوری‌شده (فقط از این منابع به‌عنوان منبع بررسی‌شده یاد کن؛ ارجاع [n] را حفظ کن و URL دقیق را کنار ادعا بیاور):\n" + researchContext.slice(0, 10000) : "\nمنبع وب گردآوری نشده؛ ادعای جست‌وجو یا استناد نکن.") +
+            (discussionTranscript.length ? "\n\nگفت‌وگوی واقعی پیش از اجرا؛ این پیام‌ها بین سه متخصص ردوبدل شده‌اند و باید در ادامهٔ کار لحاظ شوند:\n" + discussionTranscript.map((turn, turnIndex) => (turnIndex + 1) + ". " + turn.title + " ⇢ " + turn.receiverTitle + " [" + turn.model + " / " + turn.provider + "]\n" + turn.content).join("\n\n").slice(0, 12000) : "") +
             (completed.length ? (communicationMode === "roundtable"
               ? "\nمیزگرد همکاران: خروجی‌های زیر پیام‌های واقعی متخصصان قبلی در همین مأموریت هستند. به نکات مرتبط آن‌ها پاسخ بده، اختلاف یا وابستگی را روشن کن و اگر لازم است پیشنهاد اصلاح مشخص بده:\n"
               : "\nگزارش خروجی همه متخصصان قبلی:\n") +
@@ -514,9 +564,9 @@ Deno.serve(async (request: Request) => {
       if (!callableModels.some((item: any) => item.id === requestedDefaultModelId)) {
         return reply({ error: { code: "DEFAULT_MODEL_NOT_CALLABLE", message: "مدل پیش‌فرض انتخاب‌شده دیگر قابل‌فراخوانی نیست؛ فهرست مدل‌ها را تازه‌سازی کن." } }, 400);
       }
-      for (const role of ["manager","researcher","script","voice","director","designer","editor","writer","critic","revision","security","quality"]) {
-        if (!agentModels[role]) agentModels[role] = requestedDefaultModelId;
-      }
+      // The global default is the project manager's model only. Other agents keep
+      // their own manual choices or receive a distinct automatic assignment.
+      if (!agentModels.manager) agentModels.manager = requestedDefaultModelId;
     }
     const payload = {
       user_id: userId, title, goal, status: "queued",
