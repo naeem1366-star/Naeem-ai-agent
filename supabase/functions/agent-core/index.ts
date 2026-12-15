@@ -322,7 +322,7 @@ Deno.serve(async (request: Request) => {
             .map((speaker, index) => ({ speaker, round: 2, index })),
         ];
         for (const turn of discussionTurns) {
-            if (Date.now() > deadlineAt - 35000) {
+            if (Date.now() > deadlineAt - 55000) {
               await event(taskId, "roundtable_limit", "برای حفظ زمان اجرای مراحل اصلی، گفت‌وگوی گروهی پس از تکمیل نوبت‌های در دسترس متوقف شد.", {
                 completed_turns: discussionTranscript.length, planned_turns: discussionTurns.length,
               });
@@ -398,7 +398,7 @@ Deno.serve(async (request: Request) => {
             "عنوان پروژه: " + title + "\nهدف اصلی: " + goal + "\nنقش تو: " + step.title +
             "\nوظیفه تخصصی: " + step.instruction +
             (researchContext ? "\nمنابع وب گردآوری‌شده (فقط از این منابع به‌عنوان منبع بررسی‌شده یاد کن؛ ارجاع [n] را حفظ کن و URL دقیق را کنار ادعا بیاور):\n" + researchContext.slice(0, 10000) : "\nمنبع وب گردآوری نشده؛ ادعای جست‌وجو یا استناد نکن.") +
-            (discussionTranscript.length ? "\n\nگفت‌وگوی واقعی پیش از اجرا؛ این پیام‌ها بین سه متخصص ردوبدل شده‌اند و باید در ادامهٔ کار لحاظ شوند:\n" + discussionTranscript.map((turn, turnIndex) => (turnIndex + 1) + ". " + turn.title + " ⇢ " + turn.receiverTitle + " [" + turn.model + " / " + turn.provider + "]\n" + turn.content).join("\n\n").slice(0, 12000) : "") +
+            (discussionTranscript.length ? "\n\nگفت‌وگوی واقعی پیش از اجرا؛ این پیام‌ها میان اعضای تیم ردوبدل شده‌اند و باید در ادامهٔ کار لحاظ شوند:\n" + discussionTranscript.map((turn, turnIndex) => (turnIndex + 1) + ". " + turn.title + " ⇢ " + turn.receiverTitle + " [" + turn.model + " / " + turn.provider + "]\n" + turn.content).join("\n\n").slice(0, 12000) : "") +
             (completed.length ? (communicationMode === "roundtable"
               ? "\nمیزگرد همکاران: خروجی‌های زیر پیام‌های واقعی متخصصان قبلی در همین مأموریت هستند. به نکات مرتبط آن‌ها پاسخ بده، اختلاف یا وابستگی را روشن کن و اگر لازم است پیشنهاد اصلاح مشخص بده:\n"
               : "\nگزارش خروجی همه متخصصان قبلی:\n") +
