@@ -2203,12 +2203,26 @@ Deno.serve(async (request: Request) => {
             type,
             available: true,
             total: entries.length,
-            models: entries.map((item: any) => ({
-              id: String(item?.id || item?.model || ""),
-              name: String(item?.name || item?.display_name || item?.id || item?.model || ""),
-              capabilities: item?.capabilities || {},
-              pricing: item?.pricing || null,
-            })).filter((item: any) => item.id),
+            models: entries.map((item: any) => {
+              const pricing = item?.pricing || {};
+              const rateFields = Object.entries(pricing).filter(([key, value]) =>
+                /input|output|prompt|completion|request|token|price|cost/i.test(String(key)) &&
+                (typeof value === "number" || (typeof value === "string" && value.trim() !== ""))
+              ).map(([, value]) => Number(value));
+              const zeroRated = rateFields.length > 0 &&
+                rateFields.every((value) => Number.isFinite(value) && value <= 0);
+              const itemId = String(item?.id || item?.model || "");
+              const pinnedFreeModel = String(Deno.env.get("GISOO_FREE_CHAT_MODEL") || "").trim();
+              return {
+                id: itemId,
+                name: String(item?.name || item?.display_name || item?.id || item?.model || ""),
+                capabilities: item?.capabilities || {},
+                pricing: item?.pricing || null,
+                free: item?.free === true || item?.is_free === true || item?.isFree === true ||
+                  pricing.free === true || pricing.is_free === true || zeroRated ||
+                  (!!pinnedFreeModel && itemId === pinnedFreeModel),
+              };
+            }).filter((item: any) => item.id),
           };
         } catch {
           return { type, available: false, total: 0, models: [] };
@@ -3823,7 +3837,7 @@ Deno.serve(async (request: Request) => {
     const containsImage = JSON.stringify(body.messages).includes("data:image/");
     // Text chat defaults to verified free providers. A paid Gisoo route is entered only after explicit client confirmation and server-side wallet checks.
     const requestedProvider = String(body?.provider || "auto").trim();
-    const validProviderChoices = new Set(["auto", "experiential_luna", "experiential_deepseek", "groq", "gemini", "zai", "netarz", "gapgpt", "gisoo"]);
+    const validProviderChoices = new Set(["auto", "experiential_luna", "experiential_deepseek", "groq", "gisoo_free", "gemini", "zai", "netarz", "gapgpt", "gisoo"]);
     // Super-admin status is verified server-side and bypasses the public free-chat cap.
     const superAdminChatAccess = await isSuperAdmin();
     if (requestedProvider === "gisoo") {
@@ -3975,9 +3989,18 @@ Deno.serve(async (request: Request) => {
               ? provider.name === "Experiential Labs"
               : requestedProvider === "groq" && provider.name === "Groq"))
     );
-    // Append only Gisoo chat models explicitly marked free by its live catalog.
-    // Unknown or missing pricing is never assumed to be free.
-    if (requestedProvider === "auto" && gisooKey && gisooBaseAllowed) {
+    // Explicitly selected Gisoo models are callable here only when the live catalog
+    // verifies that the exact model is free. Paid models remain on the separate
+    // confirmed-and-billed "gisoo" route.
+    if (requestedProvider === "gisoo_free") {
+      if (containsImage) return reply({ error: { code: "GISOO_FREE_TEXT_ONLY", message: "مدل رایگان انتخاب‌شده فقط برای گفت‌وگوی متنی قابل استفاده است." } }, 400);
+      const requestedModel = String(body?.model || "").trim();
+      if (!requestedModel || !/^[a-zA-Z0-9._:/-]{1,180}$/.test(requestedModel)) {
+        return reply({ error: { code: "GISOO_FREE_MODEL_REQUIRED", message: "یک مدل رایگان گیسو را انتخاب کن." } }, 400);
+      }
+      if (!gisooKey || !gisooBaseAllowed) {
+        return reply({ error: { code: "GISOO_NOT_CONFIGURED", message: "اتصال گیسو روی سرور در دسترس نیست." } }, 503);
+      }
       try {
         const catalog = await fetchGisooCatalog("chat");
         const pinnedFreeModel = String(Deno.env.get("GISOO_FREE_CHAT_MODEL") || "").trim();
@@ -3988,17 +4011,43 @@ Deno.serve(async (request: Request) => {
             (typeof value === "number" || (typeof value === "string" && value.trim() !== ""))
           ).map(([, value]) => Number(value));
           const zeroRated = rateFields.length > 0 && rateFields.every((value) => Number.isFinite(value) && value <= 0);
-          const explicitlyFree = item.free === true || item.is_free === true || item.isFree === true ||
+          return item.free === true || item.is_free === true || item.isFree === true ||
             pricing.free === true || pricing.is_free === true || zeroRated ||
             (!!pinnedFreeModel && item.id === pinnedFreeModel);
-          const capabilities = item?.capabilities || {};
-          const supportsVision = capabilities.vision === true || capabilities.image_input === true ||
-            capabilities.input_image === true || capabilities.image === true;
-          return explicitlyFree && (!containsImage || supportsVision);
+        });
+        const selected = freeRows.find((item: any) => String(item?.id || "") === requestedModel);
+        if (!selected) return reply({ error: { code: "GISOO_MODEL_NOT_FREE", message: "این مدل در کاتالوگ فعلی به‌عنوان رایگان تأیید نشده است." } }, 403);
+        candidates.push({
+          name: "Gisoo Free", key: gisooKey, base: gisooBase,
+          model: requestedModel, visionModel: "", imageModel: "", speechModel: "",
+          gisooFree: true,
+        });
+      } catch (error) {
+        console.warn("EMA explicit Gisoo free model lookup failed", error instanceof Error ? error.message : "unknown");
+        return reply({ error: { code: "GISOO_FREE_CATALOG_UNAVAILABLE", message: "فهرست مدل‌های رایگان گیسو دریافت نشد؛ بعداً دوباره تلاش کن." } }, 503);
+      }
+    }
+
+    // Append only Gisoo chat models explicitly marked free by its live catalog.
+    // Unknown or missing pricing is never assumed to be free.
+    if (requestedProvider === "auto" && !containsImage && gisooKey && gisooBaseAllowed) {
+      try {
+        const catalog = await fetchGisooCatalog("chat");
+        const pinnedFreeModel = String(Deno.env.get("GISOO_FREE_CHAT_MODEL") || "").trim();
+        const freeRows = (catalog.data || []).filter((item: any) => {
+          const pricing = item?.pricing || {};
+          const rateFields = Object.entries(pricing).filter(([key, value]) =>
+            /input|output|prompt|completion|request|token|price|cost/i.test(String(key)) &&
+            (typeof value === "number" || (typeof value === "string" && value.trim() !== ""))
+          ).map(([, value]) => Number(value));
+          const zeroRated = rateFields.length > 0 && rateFields.every((value) => Number.isFinite(value) && value <= 0);
+          return item.free === true || item.is_free === true || item.isFree === true ||
+            pricing.free === true || pricing.is_free === true || zeroRated ||
+            (!!pinnedFreeModel && item.id === pinnedFreeModel);
         });
         const gisooFreeProviders = freeRows.map((item: any) => ({
           name: "Gisoo Free", key: gisooKey, base: gisooBase,
-          model: String(item.id), visionModel: containsImage ? String(item.id) : "", imageModel: "", speechModel: "",
+          model: String(item.id), visionModel: "", imageModel: "", speechModel: "",
           gisooFree: true,
         }));
         const groqIndex = candidates.findIndex((provider) => provider.name === "Groq");
