@@ -1103,6 +1103,21 @@ private fun AgentCircleNetwork(
                             drawCircle(Color(0xFFFFE6A6).copy(alpha = .35f), 7.dp.toPx(), packet)
                         }
                     }
+                    val fromIndex = members.indexOfFirst { it.key == communicationFromKey }
+                    val toIndex = members.indexOfFirst { it.key == communicationToKey }
+                    if (fromIndex >= 0 && toIndex >= 0 && fromIndex != toIndex) {
+                        val fromAngle = (-90.0 + fromIndex * 360.0 / members.size.coerceAtLeast(1)) * Math.PI / 180.0
+                        val toAngle = (-90.0 + toIndex * 360.0 / members.size.coerceAtLeast(1)) * Math.PI / 180.0
+                        val fromPoint = androidx.compose.ui.geometry.Offset(center.x + kotlin.math.cos(fromAngle).toFloat() * radiusX, center.y + kotlin.math.sin(fromAngle).toFloat() * radiusY)
+                        val toPoint = androidx.compose.ui.geometry.Offset(center.x + kotlin.math.cos(toAngle).toFloat() * radiusX, center.y + kotlin.math.sin(toAngle).toFloat() * radiusY)
+                        drawLine(Color(0xFFFFDFA1).copy(alpha = glow), fromPoint, toPoint, strokeWidth = 2.4.dp.toPx())
+                        val packet = androidx.compose.ui.geometry.Offset(
+                            fromPoint.x + (toPoint.x - fromPoint.x) * packetProgress,
+                            fromPoint.y + (toPoint.y - fromPoint.y) * packetProgress
+                        )
+                        drawCircle(Color(0xFFFFE6A6), 4.dp.toPx(), packet)
+                        drawCircle(Color(0xFFFFE6A6).copy(alpha = .35f), 8.dp.toPx(), packet)
+                    }
                     drawCircle(Color(0xFFB89AE8).copy(alpha = .22f), 54.dp.toPx(), center)
                     drawCircle(Color(0xFFB89AE8).copy(alpha = .72f), 48.dp.toPx(), center, style = Stroke(1.3.dp.toPx()))
                 }
