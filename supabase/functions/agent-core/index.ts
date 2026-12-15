@@ -132,8 +132,13 @@ Deno.serve(async (request: Request) => {
         };
         const inputRate = rate(pricing.input_per_million, pricing.input_usd_per_million, pricing.prompt_per_million, pricing.input);
         const outputRate = rate(pricing.output_per_million, pricing.output_usd_per_million, pricing.completion_per_million, pricing.output);
+        const rateFields = Object.entries(pricing).filter(([key, value]) =>
+          /input|output|prompt|completion|request|token|price|cost/i.test(String(key)) &&
+          (typeof value === "number" || (typeof value === "string" && value.trim() !== ""))
+        ).map(([, value]) => Number(value));
+        const zeroRated = rateFields.length > 0 && rateFields.every((value) => Number.isFinite(value) && value <= 0);
         const isFree = item.free === true || item.is_free === true || item.isFree === true ||
-          pricing.free === true || pricing.is_free === true || (inputRate === 0 && outputRate === 0);
+          pricing.free === true || pricing.is_free === true || zeroRated;
         models.push({
           id: "gisoo:" + item.id, modelId: item.id, name: String(item.name || item.display_name || item.id),
           maker: inferMaker(item), provider: "Gisoo", description: String(item.description || ""),
