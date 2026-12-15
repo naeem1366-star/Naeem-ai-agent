@@ -23,8 +23,8 @@ android {
         applicationId 'com.naeem.ai'
         minSdk 26
         targetSdk 35
-        versionCode 141
-        versionName '141-FULLSCREEN-MODEL-PICKER-AGENT-LOGOS-TDZ-FIX'
+        versionCode 142
+        versionName '142-MODEL-ROUTING-PICKER-LOGOS'
         buildConfigField 'String', 'CHAT_GATEWAY_URL', '"' + chatGatewayUrl.replace('\\', '\\\\').replace('"', '\\"') + '"'
     }
 
