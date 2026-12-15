@@ -990,7 +990,6 @@ private fun providerLogoAsset(agent: WorkspaceAgent): String? {
     return when {
         "groq" in provider -> "groq"
         "openai" in provider || "gpt" in provider -> "openai"
-        "cohere" in provider -> "cohere"
         "perplexity" in provider -> "perplexity"
         "meta" in provider || "llama" in provider -> "meta"
         "hugging" in provider -> "huggingface"
@@ -1002,8 +1001,6 @@ private fun providerLogoAsset(agent: WorkspaceAgent): String? {
         "mistral" in provider -> "mistralai"
         "kimi" in provider -> "kimi"
         "moonshot" in provider -> "moonshotai"
-        "perplexity" in provider -> "perplexity"
-        "meta" in provider || "llama" in provider -> "meta"
         else -> null
     }
 }
