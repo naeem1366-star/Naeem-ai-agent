@@ -162,6 +162,7 @@ fun EmaWorkspaceScreen(
     var selectedAgent by remember { mutableStateOf<WorkspaceAgent?>(null) }
     val manualAgentModels = remember { mutableStateMapOf<String, String>() }
     var modelPickerAgentKey by remember { mutableStateOf<String?>(null) }
+    var modelSearchQuery by remember { mutableStateOf("") }
     var selectedTab by remember { mutableStateOf("setup") }
     var defaultAgentModelId by remember { mutableStateOf("") }
     var communicationMode by remember { mutableStateOf("roundtable") }
@@ -251,6 +252,10 @@ fun EmaWorkspaceScreen(
         }
     }
 
+    LaunchedEffect(modelPickerAgentKey) {
+        if (modelPickerAgentKey != null && availableModels.isEmpty() && !modelsLoading) refreshWorkspaceModels()
+    }
+
     LaunchedEffect(accessToken) {
         refreshWorkspaceModels()
         val token = runCatching { accessTokenProvider().ifBlank { accessToken } }.getOrDefault(accessToken)
@@ -336,7 +341,8 @@ fun EmaWorkspaceScreen(
             WorkspaceSectionTitle("حلقه همکاری EMA", "هر عضو با مدل مستقل خودش کار می‌کند؛ فلش‌ها مسیر ارسال و دریافت را نشان می‌دهند.")
             AgentCircleNetwork(
                 team = team.ifEmpty { assignedTeam },
-                onAgentClick = { selectedAgent = it },
+                onAgentClick = { modelSearchQuery = ""; modelPickerAgentKey = it.key },
+                onManagerClick = { modelSearchQuery = ""; modelPickerAgentKey = "manager" },
                 communicationFromKey = taskDetail?.events?.lastOrNull { it.type == "agent_handoff" || it.type == "agent_message_sent" }?.fromAgentKey,
                 communicationToKey = taskDetail?.events?.lastOrNull { it.type == "agent_handoff" || it.type == "agent_message_sent" }?.toAgentKey,
                 workingAgentKey = activeAgentKey,
@@ -760,7 +766,7 @@ fun EmaWorkspaceScreen(
         val currentModelId = if (agentKey == "manager") defaultAgentModelId else manualAgentModels[agentKey].orEmpty()
         val targetAgent = (team.ifEmpty { assignedTeam }).firstOrNull { it.key == agentKey }
         AlertDialog(
-            onDismissRequest = { modelPickerAgentKey = null },
+            onDismissRequest = { modelPickerAgentKey = null; modelSearchQuery = "" },
             containerColor = WorkspacePanel,
             title = {
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -774,6 +780,8 @@ fun EmaWorkspaceScreen(
                     verticalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
                     Text("مدل‌های واقعی و قابل‌فراخوانی حساب", color = WorkspaceMuted, fontSize = 10.sp)
+                    OutlinedTextField(value = modelSearchQuery, onValueChange = { modelSearchQuery = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("جست‌وجوی نام مدل یا سازنده") }, colors = workspaceFieldColors())
+                    if (modelsLoading && availableModels.isEmpty()) LinearProgressIndicator(Modifier.fillMaxWidth(), color = WorkspacePurple)
                     Surface(
                         modifier = Modifier.fillMaxWidth().clickable {
                             if (agentKey == "manager") defaultAgentModelId = ""
@@ -792,7 +800,7 @@ fun EmaWorkspaceScreen(
                             if (currentModelId.isBlank()) Icon(Icons.Default.CheckCircle, null, tint = WorkspaceGreen, modifier = Modifier.size(17.dp))
                         }
                     }
-                    availableModels.forEach { model ->
+                    availableModels.filter { modelSearchQuery.isBlank() || it.name.contains(modelSearchQuery, true) || it.modelId.contains(modelSearchQuery, true) || it.provider.contains(modelSearchQuery, true) || it.maker.contains(modelSearchQuery, true) }.forEach { model ->
                         val isSelected = currentModelId == model.id ||
                             (agentKey != "manager" && currentModelId.isBlank() && targetAgent?.modelId == model.id)
                         Surface(
@@ -835,8 +843,9 @@ fun EmaWorkspaceScreen(
                             }
                         }
                     }
+                    if (availableModels.isNotEmpty() && availableModels.none { modelSearchQuery.isBlank() || it.name.contains(modelSearchQuery, true) || it.modelId.contains(modelSearchQuery, true) || it.provider.contains(modelSearchQuery, true) || it.maker.contains(modelSearchQuery, true) }) Text("مدلی با این عبارت پیدا نشد.", color = WorkspaceMuted, fontSize = 10.sp)
                     if (availableModels.isEmpty()) {
-                        Text(modelsError.ifBlank { "مدلی در فهرست قابل‌فراخوانی حساب پیدا نشد." }, color = Color(0xFFFFA5A0), fontSize = 10.sp)
+                        Text(if (modelsLoading) "در حال دریافت فهرست مدل‌ها…" else modelsError.ifBlank { "مدلی در فهرست قابل‌فراخوانی حساب پیدا نشد." }, color = Color(0xFFFFA5A0), fontSize = 10.sp)
                         TextButton(onClick = { scope.launch { refreshWorkspaceModels() } }, enabled = !modelsLoading) {
                             Text("بارگذاری دوباره مدل‌ها", color = WorkspaceGold)
                         }
@@ -983,6 +992,7 @@ private fun ProviderLogo(agent: WorkspaceAgent, modifier: Modifier = Modifier) {
 private fun AgentCircleNetwork(
     team: List<WorkspaceAgent>,
     onAgentClick: (WorkspaceAgent) -> Unit,
+    onManagerClick: () -> Unit,
     communicationFromKey: String? = null,
     communicationToKey: String? = null,
     workingAgentKey: String? = null,
@@ -1086,6 +1096,7 @@ private fun AgentCircleNetwork(
                 Box(
                     Modifier.offset(x = cx - 47.dp, y = centerY - 47.dp).size(94.dp)
                         .clip(CircleShape)
+                        .clickable(onClick = onManagerClick)
                         .background(Brush.radialGradient(listOf(Color(0xFF58466F), Color(0xFF222535))))
                         .border(2.dp, Color(0xFFC3A5F0), CircleShape),
                     contentAlignment = Alignment.Center
