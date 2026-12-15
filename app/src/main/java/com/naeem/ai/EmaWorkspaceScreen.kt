@@ -180,6 +180,8 @@ fun EmaWorkspaceScreen(
     var memoryItems by remember { mutableStateOf(memoryStore.read()) }
     var memoryDraft by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
+    var paidModelsApproved by remember { mutableStateOf(false) }
+    var showPaidModelConfirmation by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     var notice by remember { mutableStateOf("") }
     var taskSaved by remember { mutableStateOf(false) }
@@ -695,6 +697,11 @@ fun EmaWorkspaceScreen(
                                             if (accessToken.isBlank()) {
                                                 onRequestLogin()
                                             } else {
+                                                val selectedIds = assignedTeam.mapNotNull { it.modelId.takeIf(String::isNotBlank) } + defaultAgentModelId
+                                                val paidSelected = availableModels.any { it.id in selectedIds && !it.free }
+                                                if (paidSelected && !paidModelsApproved) {
+                                                    showPaidModelConfirmation = true
+                                                } else {
                                                 scope.launch {
                                                     busy = true
                                                     error = ""
@@ -706,7 +713,7 @@ fun EmaWorkspaceScreen(
                                                         val resolvedMediaModels = assignedTeam.filter { it.modelId.isNotBlank() && modelTypeForAgent(it.key) != "chat" }
                                                             .associate { member -> member.key to (availableModels.firstOrNull { it.id == member.modelId }?.modelId ?: "") }
                                                             .filterValues { it.isNotBlank() }
-                                                        val result = client.createTask(token, title, "$projectType. $projectGoal", true, resolvedAgentModels, defaultAgentModelId, "roundtable", resolvedMediaModels)
+                                                        val result = client.createTask(token, title, "$projectType. $projectGoal", true, resolvedAgentModels, defaultAgentModelId, "roundtable", resolvedMediaModels, paidModelsApproved)
                                                         team = assignedTeam
                                                         activeTaskId = result.task.id
                                                         taskDetail = null
@@ -719,11 +726,13 @@ fun EmaWorkspaceScreen(
                                                         }
                                                         wizardStep = 0
                                                         selectedTab = "office"
+                                                        paidModelsApproved = false
                                                     } catch (failure: Exception) {
                                                         error = failure.message ?: "ثبت پروژه ناموفق بود."
                                                     } finally {
                                                         busy = false
                                                     }
+                                                }
                                                 }
                                             }
                                         }
@@ -744,6 +753,25 @@ fun EmaWorkspaceScreen(
         
         }
 
+    }
+
+    if (showPaidModelConfirmation) {
+        AlertDialog(
+            onDismissRequest = { showPaidModelConfirmation = false; paidModelsApproved = false },
+            containerColor = WorkspacePanel,
+            title = { Text("تأیید استفاده از مدل پولی", color = Color.White, fontWeight = FontWeight.Bold) },
+            text = { Text("در این مأموریت حداقل یک مدل پولی گیسو انتخاب شده است. هنگام اجرای ایجنت‌ها، هزینهٔ واقعی طبق تعرفه و مصرف از کیف پول EMA کسر می‌شود. هیچ مدل پولی بدون این تأیید اجرا نخواهد شد.", color = WorkspaceMuted, fontSize = 12.sp) },
+            confirmButton = {
+                TextButton(onClick = { paidModelsApproved = true; showPaidModelConfirmation = false }) {
+                    Text("تأیید هزینه و ادامه", color = WorkspaceGold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showPaidModelConfirmation = false; paidModelsApproved = false }) {
+                    Text("انصراف", color = WorkspaceMuted)
+                }
+            }
+        )
     }
 
     if (selectedAgent != null) {
