@@ -23,8 +23,8 @@ android {
         applicationId 'com.naeem.ai'
         minSdk 26
         targetSdk 35
-        versionCode 138
-        versionName '138-MANUAL-AGENT-MODELS-FALLBACK'
+        versionCode 139
+        versionName '139-AGENT-LOGOS-DIRECT-MODEL-PICKER'
         buildConfigField 'String', 'CHAT_GATEWAY_URL', '"' + chatGatewayUrl.replace('\\', '\\\\').replace('"', '\\"') + '"'
     }
 
