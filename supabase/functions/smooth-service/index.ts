@@ -20,6 +20,9 @@ const jsonBody = async (request: Request) => {
 // free-tier eligibility lookups on every ordinary chat request.
 const gisooCatalogCache = new Map<string, { expiresAt: number; data: any }>();
 const experientialFreeModelCache = new Map<string, { expiresAt: number; models: string[] }>();
+const aiCapabilityInventoryCache: { expiresAt: number; data: any } = { expiresAt: 0, data: null };
+let aiCapabilityInventoryPending: Promise<any> | null = null;
+const AI_CAPABILITY_INVENTORY_TTL_MS = 180_000;
 const PROVIDER_CATALOG_TTL_MS = 60_000;
 
 Deno.serve(async (request: Request) => {
@@ -2078,7 +2081,7 @@ Deno.serve(async (request: Request) => {
       });
     }
     
-    async function getAiCapabilityInventory(appVersion = "unknown") {
+    async function buildAiCapabilityInventory(appVersion = "unknown") {
       const experientialKey = Deno.env.get("EXPLABS_API_KEY") || "";
       const configuredProviders = aiProviderConfigs().map((provider, index) => ({
         name: provider.name,
@@ -2286,6 +2289,27 @@ Deno.serve(async (request: Request) => {
         ],
         refreshedAt: new Date().toISOString(),
       };
+    }
+
+    async function getAiCapabilityInventory(appVersion = "unknown") {
+      const now = Date.now();
+      if (aiCapabilityInventoryCache.data && aiCapabilityInventoryCache.expiresAt > now) {
+        return {
+          ...aiCapabilityInventoryCache.data,
+          app: { ...aiCapabilityInventoryCache.data.app, version: String(appVersion || aiCapabilityInventoryCache.data.app?.version || "unknown") },
+        };
+      }
+      if (!aiCapabilityInventoryPending) {
+        aiCapabilityInventoryPending = buildAiCapabilityInventory(appVersion);
+      }
+      try {
+        const data = await aiCapabilityInventoryPending;
+        aiCapabilityInventoryCache.data = data;
+        aiCapabilityInventoryCache.expiresAt = Date.now() + AI_CAPABILITY_INVENTORY_TTL_MS;
+        return data;
+      } finally {
+        aiCapabilityInventoryPending = null;
+      }
     }
 
     if (request.method === "GET" && route === "/v1/ai/capabilities") {
