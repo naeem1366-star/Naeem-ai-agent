@@ -1115,6 +1115,9 @@ private fun EmaHtmlOffice(
             }
         }.toString()
     }
+    val safePayload = remember(payload) {
+        payload.replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
+    }
 
     AndroidView(
         modifier = Modifier.fillMaxWidth().height(720.dp),
@@ -1149,14 +1152,14 @@ private fun EmaHtmlOffice(
                 }
                 val initialHtml = html.replace(
                     "<!--EMA_DATA-->",
-                    "<script>window.EMA_AGENTS = $payload;</script>"
+                    "<script>window.EMA_AGENTS = $safePayload;</script>"
                 )
                 loadDataWithBaseURL("file:///android_asset/", initialHtml, "text/html", "UTF-8", null)
             }
         },
         update = { webView ->
             webView.tag = payload
-            webView.evaluateJavascript("window.emaSetAgents($payload)", null)
+            webView.evaluateJavascript("window.emaSetAgents($safePayload)", null)
         }
     )
 }
