@@ -23,8 +23,8 @@ android {
         applicationId 'com.naeem.ai'
         minSdk 26
         targetSdk 35
-        versionCode 137
-        versionName '137-OFFICIAL-PROVIDER-LOGOS'
+        versionCode 138
+        versionName '138-MANUAL-AGENT-MODELS-FALLBACK'
         buildConfigField 'String', 'CHAT_GATEWAY_URL', '"' + chatGatewayUrl.replace('\\', '\\\\').replace('"', '\\"') + '"'
     }
 
@@ -200,6 +200,7 @@ tasks.named("preBuild").configure { dependsOn("copyEmaIntroVideo") }
 
 // Download official provider brand marks as local SVG assets (no runtime network dependency).
 def providerLogoFiles = [
+    "groq.svg": "https://cdn.jsdelivr.net/npm/simple-icons@v15/icons/groq.svg",
     "openai.svg": "https://cdn.jsdelivr.net/npm/simple-icons@v15/icons/openai.svg",
     "qwen.svg": "https://cdn.jsdelivr.net/npm/simple-icons@v15/icons/qwen.svg",
     "deepseek.svg": "https://cdn.jsdelivr.net/npm/simple-icons@v15/icons/deepseek.svg",
