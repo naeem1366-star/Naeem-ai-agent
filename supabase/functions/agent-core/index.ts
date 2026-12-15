@@ -65,7 +65,7 @@ Deno.serve(async (request: Request) => {
         "Content-Type": "application/json", Accept: "application/json",
         ...(init.headers || {}),
       },
-      signal: AbortSignal.timeout(path === "/v1/ai/capabilities" ? 30000 : path === "/v1/search/web" ? 18000 : 12000),
+      signal: AbortSignal.timeout(path === "/v1/ai/capabilities" ? 30000 : path === "/v1/search/web" ? 18000 : path === "/v1/images/generations" ? 150000 : path === "/v1/media/videos" ? 45000 : 12000),
     });
     const raw = await response.text();
     const data = json(raw);
@@ -420,7 +420,7 @@ Deno.serve(async (request: Request) => {
         if (index > 0) await event(taskId, "agent_handoff", "خروجی به متخصص بعدی تحویل شد.", {
           from: plan[index - 1].agent_key, to: step.agent_key,
         });
-        const response = await invokeWithFallback(model, [
+        let response = await invokeWithFallback(model, [
           { role: "system", content: "تو یکی از متخصصان اجرایی دفتر EMA هستی. فقط خروجی واقعی و قابل استفاده تولید کن. اگر اطلاعاتی نداری شفاف بگو. هیچ منبع، فایل، آزمایش یا اقدام بیرونی را جعل نکن. زنجیره فکر پنهان را ارائه نکن؛ فقط نتیجه، دلایل کوتاه و محدودیت‌ها را بنویس." },
           { role: "user", content:
             "عنوان پروژه: " + title + "\nهدف اصلی: " + goal + "\nنقش تو: " + step.title +
