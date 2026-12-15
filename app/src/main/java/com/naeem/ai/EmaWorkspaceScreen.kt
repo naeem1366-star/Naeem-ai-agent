@@ -594,16 +594,24 @@ fun EmaWorkspaceScreen(
                                                 availableModels.forEach { model ->
                                                     DropdownMenuItem(
                                                         text = {
-                                                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                                                Text(model.name, color = Color.White, fontSize = 11.sp)
-                                                                Text(
-                                                                    "${model.maker} · " + when {
-                                                                        model.free -> "رایگان"
-                                                                        model.estimatedCredits > 0 -> "حدود ${model.estimatedCredits} کردیت"
-                                                                        else -> "قیمت نامشخص"
-                                                                    },
-                                                                    color = WorkspaceMuted, fontSize = 9.sp
-                                                                )
+                                                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                                Box(Modifier.size(24.dp).clip(CircleShape).background(Color.White).padding(4.dp), contentAlignment = Alignment.Center) {
+                                                                    ProviderLogo(
+                                                                        WorkspaceAgent("model", model.name, "", "", emptyList(), model.maker, model.name, model.modelId, model.provider),
+                                                                        Modifier.fillMaxSize()
+                                                                    )
+                                                                }
+                                                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                                    Text(model.name, color = Color.White, fontSize = 11.sp)
+                                                                    Text(
+                                                                        "${model.maker} · " + when {
+                                                                            model.free -> "رایگان"
+                                                                            model.estimatedCredits > 0 -> "حدود ${model.estimatedCredits} کردیت"
+                                                                            else -> "قیمت نامشخص"
+                                                                        },
+                                                                        color = WorkspaceMuted, fontSize = 9.sp
+                                                                    )
+                                                                }
                                                             }
                                                         },
                                                         onClick = { manualAgentModelIds[agent.key] = model.id; expandedModelAgentKey = null }
