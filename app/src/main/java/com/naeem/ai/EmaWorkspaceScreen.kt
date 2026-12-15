@@ -319,8 +319,12 @@ fun EmaWorkspaceScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onClose) {
-                Icon(Icons.Default.ArrowBack, contentDescription = if (isEnglish) "Back" else "بازگشت", tint = WorkspaceGold)
+            if (selectedTab == "setup" && team.isEmpty()) {
+                Spacer(Modifier.width(48.dp))
+            } else {
+                IconButton(onClick = onClose) {
+                    Icon(Icons.Default.ArrowBack, contentDescription = if (isEnglish) "Back" else "بازگشت", tint = WorkspaceGold)
+                }
             }
             Column(Modifier.weight(1f)) {
                 Text("EMA WORKSPACE", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, letterSpacing = 1.sp)
@@ -557,7 +561,7 @@ fun EmaWorkspaceScreen(
                                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                         Text(agent.name, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                         Text(agent.role, color = WorkspaceMuted, fontSize = 9.sp)
-                                        Text(if (agent.modelId.isBlank()) "مدل: پس از اتصال خودکار تعیین می‌شود" else "مدل پیشنهادی: \${agent.modelLabel}", color = Color(0xFFD8C7F5), fontSize = 9.sp)
+                                        Text(if (agent.modelId.isBlank()) "مدل: پس از اتصال خودکار تعیین می‌شود" else "مدل پیشنهادی: ${agent.modelLabel}", color = Color(0xFFD8C7F5), fontSize = 9.sp)
                                     }
                                     Icon(Icons.Default.AutoAwesome, null, tint = WorkspaceGold, modifier = Modifier.size(17.dp))
                                 }
@@ -708,7 +712,7 @@ fun EmaWorkspaceScreen(
                                             }
                                         }
                                     },
-                                    enabled = !busy && (wizardStep != 1 || projectGoal.isNotBlank()),
+                                    enabled = !busy && (wizardStep != 1 || projectGoal.isNotBlank()) && (wizardStep != 2 || availableModels.isNotEmpty()),
                                     modifier = Modifier.weight(2f),
                                     colors = ButtonDefaults.buttonColors(containerColor = WorkspaceGold, contentColor = Color(0xFF17191D))
                                 ) {
