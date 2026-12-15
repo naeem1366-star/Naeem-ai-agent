@@ -269,12 +269,16 @@ fun EmaWorkspaceScreen(
         }
     }
 
-    LaunchedEffect(availableModels) {
-        if (availableModels.isNotEmpty()) {
-            defaultAgentModelId = availableModels.firstOrNull { it.supportsReasoning && it.modelId.contains("deepseek", true) }?.id
+    LaunchedEffect(availableModels, manualAgentModelIds["manager"]) {
+        if (manualAgentModelIds["manager"].isNullOrBlank() && availableModels.isNotEmpty()) {
+            defaultAgentModelId = availableModels.firstOrNull { it.modelId.contains("gpt-6", true) || it.name.contains("Astra", true) }?.id
+                ?: availableModels.firstOrNull { it.modelId.contains("claude", true) && (it.modelId.contains("opus", true) || it.name.contains("Opus", true)) }?.id
+                ?: availableModels.firstOrNull { it.modelId.contains("gpt-5.5", true) || it.modelId.contains("gpt-5", true) }?.id
+                ?: availableModels.firstOrNull { it.modelId.contains("deepseek", true) && it.supportsReasoning }?.id
                 ?: availableModels.firstOrNull { it.supportsReasoning }?.id
-                ?: availableModels.firstOrNull { it.modelId.contains("deepseek", true) }?.id
                 ?: availableModels.first().id
+        } else if (!manualAgentModelIds["manager"].isNullOrBlank()) {
+            defaultAgentModelId = manualAgentModelIds["manager"]!!
         }
     }
 
@@ -555,6 +559,55 @@ fun EmaWorkspaceScreen(
                             Text(modelsError.ifBlank { "مدل قابل‌فراخوانی پیدا نشد؛ اتصال حساب را بررسی کن." }, color = Color(0xFFFFA5A0), fontSize = 10.sp)
                             TextButton(onClick = { scope.launch { refreshWorkspaceModels() } }) { Text("تلاش دوباره") }
                         }
+                        run {
+                            val managerModel = availableModels.firstOrNull { it.id == defaultAgentModelId }
+                            Card(colors = CardDefaults.cardColors(containerColor = WorkspacePanel), shape = RoundedCornerShape(13.dp)) {
+                                Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                                    Box(Modifier.size(34.dp).clip(CircleShape).background(Color.White).padding(5.dp), contentAlignment = Alignment.Center) {
+                                        ProviderLogo(
+                                            WorkspaceAgent("manager", "مدیر پروژه", "", "", emptyList(), managerModel?.maker ?: "EMA", managerModel?.name ?: "انتخاب مدل", managerModel?.modelId ?: "", managerModel?.provider ?: ""),
+                                            Modifier.fillMaxSize()
+                                        )
+                                    }
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        Text("مدیر پروژه", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                        Text(managerModel?.name ?: "مدلی انتخاب نشده", color = Color(0xFFD8C7F5), fontSize = 9.sp)
+                                        Text(
+                                            when {
+                                                managerModel == null -> "هزینه: نامشخص"
+                                                managerModel.free -> "رایگان"
+                                                managerModel.estimatedCredits > 0 -> "برآورد: ${managerModel.estimatedCredits * 4} کردیت"
+                                                else -> "قیمت از گیسو دریافت نشد"
+                                            }, color = WorkspaceMuted, fontSize = 9.sp
+                                        )
+                                        Box {
+                                            OutlinedButton(onClick = { expandedModelAgentKey = if (expandedModelAgentKey == "manager") null else "manager" }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 3.dp), modifier = Modifier.height(30.dp)) {
+                                                Text(if (manualAgentModelIds["manager"].isNullOrBlank()) "خودکار · تغییر مدل" else "انتخاب دستی · تغییر مدل", fontSize = 9.sp)
+                                            }
+                                            DropdownMenu(expanded = expandedModelAgentKey == "manager", onDismissRequest = { expandedModelAgentKey = null }, modifier = Modifier.heightIn(max = 360.dp).background(WorkspacePanel)) {
+                                                DropdownMenuItem(text = { Text("انتخاب خودکار پیشنهادی", color = Color.White, fontSize = 12.sp) }, onClick = { manualAgentModelIds.remove("manager"); expandedModelAgentKey = null })
+                                                availableModels.forEach { model ->
+                                                    DropdownMenuItem(
+                                                        text = {
+                                                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                                Box(Modifier.size(24.dp).clip(CircleShape).background(Color.White).padding(4.dp), contentAlignment = Alignment.Center) {
+                                                                    ProviderLogo(WorkspaceAgent("model", model.name, "", "", emptyList(), model.maker, model.name, model.modelId, model.provider), Modifier.fillMaxSize())
+                                                                }
+                                                                Column {
+                                                                    Text(model.name, color = Color.White, fontSize = 11.sp)
+                                                                    Text(if (model.free) "رایگان" else if (model.estimatedCredits > 0) "حدود ${model.estimatedCredits * 4} کردیت" else "قیمت نامشخص", color = WorkspaceMuted, fontSize = 9.sp)
+                                                                }
+                                                            }
+                                                        },
+                                                        onClick = { manualAgentModelIds["manager"] = model.id; defaultAgentModelId = model.id; expandedModelAgentKey = null }
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                         assignedTeam.filter { it.key != "manager" }.forEach { agent ->
                             Card(colors = CardDefaults.cardColors(containerColor = WorkspacePanel), shape = RoundedCornerShape(13.dp)) {
                                 Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -626,10 +679,12 @@ fun EmaWorkspaceScreen(
                         Card(colors = CardDefaults.cardColors(containerColor = WorkspacePanelAlt), shape = RoundedCornerShape(13.dp)) {
                             Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text("هزینه و شروع یک‌جای مأموریت", color = WorkspaceGold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                val missionCost = assignedTeam.filter { it.key != "manager" }.sumOf { agent ->
-                                    availableModels.firstOrNull { it.id == agent.catalogModelId }?.estimatedCredits ?: 0L
-                                }
-                                val unknownPaid = assignedTeam.filter { it.key != "manager" }.any { agent ->
+                                val missionCost = (availableModels.firstOrNull { it.id == defaultAgentModelId }?.estimatedCredits ?: 0L) * 4L +
+                                    assignedTeam.filter { it.key != "manager" }.sumOf { agent ->
+                                        (availableModels.firstOrNull { it.id == agent.catalogModelId }?.estimatedCredits ?: 0L) * 4L
+                                    }
+                                val unknownManagerPrice = availableModels.firstOrNull { it.id == defaultAgentModelId }?.let { !it.free && it.estimatedCredits <= 0L } ?: true
+                                val unknownPaid = unknownManagerPrice || assignedTeam.filter { it.key != "manager" }.any { agent ->
                                     val model = availableModels.firstOrNull { it.id == agent.catalogModelId }
                                     model != null && !model.free && model.estimatedCredits <= 0L
                                 }
@@ -779,9 +834,10 @@ fun EmaWorkspaceScreen(
                                             }
                                         }
                                     },
-                                    enabled = !busy && (wizardStep != 1 || projectGoal.isNotBlank()) && (wizardStep != 2 || (availableModels.isNotEmpty() && assignedTeam.filter { it.key != "manager" }.none { agent ->
+                                    enabled = !busy && (wizardStep != 1 || projectGoal.isNotBlank()) && (wizardStep != 2 || (availableModels.isNotEmpty() && (availableModels.firstOrNull { it.id == defaultAgentModelId }?.let { it.free || it.estimatedCredits > 0L } == true) &&
+                                    assignedTeam.filter { it.key != "manager" }.none { agent ->
                                         val model = availableModels.firstOrNull { it.id == agent.catalogModelId }
-                                        model != null && !model.free && model.estimatedCredits <= 0L
+                                        model == null || model.free || model.estimatedCredits > 0L
                                     })),
                                     modifier = Modifier.weight(2f),
                                     colors = ButtonDefaults.buttonColors(containerColor = WorkspaceGold, contentColor = Color(0xFF17191D))
