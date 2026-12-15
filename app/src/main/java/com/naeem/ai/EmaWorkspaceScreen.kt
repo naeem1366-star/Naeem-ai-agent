@@ -559,6 +559,10 @@ fun EmaWorkspaceScreen(
                             Text(modelsError.ifBlank { "مدل قابل‌فراخوانی پیدا نشد؛ اتصال حساب را بررسی کن." }, color = Color(0xFFFFA5A0), fontSize = 10.sp)
                             TextButton(onClick = { scope.launch { refreshWorkspaceModels() } }) { Text("تلاش دوباره") }
                         }
+                        if (availableModels.isNotEmpty() && availableModels.none { it.provider.equals("Gisoo", ignoreCase = true) }) {
+                            Text("اتصال زندهٔ کاتالوگ گیسو پاسخ نداده است؛ فعلاً فقط مدل‌های جایگزین نمایش داده شده‌اند. برای انتخاب مدل‌های گیسو، فهرست را دوباره تازه‌سازی کن.", color = Color(0xFFFFC2A8), fontSize = 10.sp)
+                            TextButton(onClick = { scope.launch { refreshWorkspaceModels() } }) { Text("تازه‌سازی فهرست گیسو") }
+                        }
                         run {
                             val managerModel = availableModels.firstOrNull { it.id == defaultAgentModelId }
                             Card(colors = CardDefaults.cardColors(containerColor = WorkspacePanel), shape = RoundedCornerShape(13.dp)) {
