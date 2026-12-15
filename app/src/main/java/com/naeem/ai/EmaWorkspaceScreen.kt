@@ -309,7 +309,7 @@ fun EmaWorkspaceScreen(
     Column(Modifier.fillMaxSize().background(WorkspaceBg).imePadding()) {
         Column(
             Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
-                .padding(horizontal = 14.dp, vertical = 10.dp).padding(bottom = 100.dp),
+                .padding(horizontal = 14.dp, vertical = 10.dp).padding(bottom = 124.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -651,7 +651,7 @@ fun EmaWorkspaceScreen(
         }
         if (team.isEmpty() && selectedTab == "setup") {
                             Surface(
-                                modifier = Modifier.fillMaxWidth().padding(bottom = 116.dp).zIndex(2f),
+                                modifier = Modifier.fillMaxWidth().padding(bottom = 144.dp).zIndex(2f),
                                 color = WorkspaceBg,
                                 tonalElevation = 8.dp,
                                 shadowElevation = 8.dp
