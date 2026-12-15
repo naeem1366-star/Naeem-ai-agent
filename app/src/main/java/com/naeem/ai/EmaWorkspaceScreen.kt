@@ -326,13 +326,13 @@ fun EmaWorkspaceScreen(
                 modelsError = modelsError,
                 onRetryModels = { scope.launch { refreshWorkspaceModels() } }
             )
-            OfficeFloor(
-            team = team.ifEmpty { assignedTeam },
-            onAgentClick = { selectedAgent = it },
-            communicationActive = taskDetail?.task?.status == "running" && taskDetail?.events?.lastOrNull { it.type == "agent_handoff" || it.type == "agent_message_sent" } != null,
-            communicationFromKey = taskDetail?.events?.lastOrNull { it.type == "agent_handoff" || it.type == "agent_message_sent" }?.fromAgentKey,
-            communicationToKey = taskDetail?.events?.lastOrNull { it.type == "agent_handoff" || it.type == "agent_message_sent" }?.toAgentKey,
-            workingAgentKey = activeAgentKey
+            RobotTeamBanner(agentCount = (team.ifEmpty { assignedTeam }).size)
+            AgentFlowDiagram(
+                team = team.ifEmpty { assignedTeam },
+                onAgentClick = { selectedAgent = it },
+                communicationFromKey = taskDetail?.events?.lastOrNull { it.type == "agent_handoff" || it.type == "agent_message_sent" }?.fromAgentKey,
+                communicationToKey = taskDetail?.events?.lastOrNull { it.type == "agent_handoff" || it.type == "agent_message_sent" }?.toAgentKey,
+                workingAgentKey = activeAgentKey
             )
             Spacer(Modifier.height(2.dp))
             AgentThinkingPanel(
@@ -610,7 +610,7 @@ fun EmaWorkspaceScreen(
         }
         if (team.isEmpty() && selectedTab == "setup") {
                             Surface(
-                                modifier = Modifier.fillMaxWidth().zIndex(2f),
+                                modifier = Modifier.fillMaxWidth().padding(bottom = 84.dp).zIndex(2f),
                                 color = WorkspaceBg,
                                 tonalElevation = 8.dp,
                                 shadowElevation = 8.dp
@@ -841,9 +841,149 @@ private fun AgentDetailRow(agent: WorkspaceAgent, onClick: () -> Unit) {
                 Text(agent.name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 Text(agent.role, color = WorkspaceMuted, fontSize = 10.sp)
                 Text(agent.capabilities.take(3).joinToString(" · "), color = WorkspaceMuted, fontSize = 9.sp)
+                Text("مدل: " + agent.modelLabel, color = Color(0xFFD8C7F5), fontSize = 9.sp, maxLines = 1)
+                Text("ارائه‌دهنده: " + agent.provider.ifBlank { agent.modelMark }, color = WorkspaceMuted, fontSize = 8.sp, maxLines = 1)
             }
             Surface(color = Color(0xFF34304A), shape = RoundedCornerShape(8.dp)) {
-                Text(agent.modelMark, modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp), color = WorkspacePurple, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                Text(agent.modelMark, modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp), color = WorkspacePurple, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+@Composable
+private fun RobotTeamBanner(agentCount: Int) {
+    Card(
+        modifier = Modifier.fillMaxWidth().border(1.dp, Color(0xFF9B83C7).copy(alpha = .55f), RoundedCornerShape(20.dp)),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF202633)),
+        shape = RoundedCornerShape(20.dp)
+    ) {
+        Column(Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("EMA · اتاق همکاری هوشمند", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Canvas(Modifier.fillMaxWidth().height(132.dp).clip(RoundedCornerShape(14.dp))) {
+                drawRect(Brush.verticalGradient(listOf(Color(0xFF34445A), Color(0xFF171F2C))), size = size)
+                val table = Path().apply {
+                    moveTo(size.width * .08f, size.height * .69f)
+                    lineTo(size.width * .92f, size.height * .61f)
+                    lineTo(size.width * .99f, size.height * .87f)
+                    lineTo(size.width * .15f, size.height * .98f)
+                    close()
+                }
+                drawPath(table, Brush.verticalGradient(listOf(Color(0xFFC5A77D), Color(0xFF59483C))))
+                for (i in 0..2) {
+                    val cx = size.width * (.22f + i * .28f)
+                    val headY = size.height * .30f
+                    val robot = Color(0xFFB7C7D9)
+                    drawRoundRect(Color(0xFF27384A),
+                        androidx.compose.ui.geometry.Offset(cx - size.width * .075f, size.height * .43f),
+                        androidx.compose.ui.geometry.Size(size.width * .15f, size.height * .29f),
+                        androidx.compose.ui.geometry.CornerRadius(12.dp.toPx()))
+                    drawRoundRect(robot,
+                        androidx.compose.ui.geometry.Offset(cx - size.width * .055f, headY - size.height * .10f),
+                        androidx.compose.ui.geometry.Size(size.width * .11f, size.height * .19f),
+                        androidx.compose.ui.geometry.CornerRadius(12.dp.toPx()))
+                    drawCircle(Color(0xFF8BE0D0), size.width * .012f, androidx.compose.ui.geometry.Offset(cx - size.width * .022f, headY))
+                    drawCircle(Color(0xFF8BE0D0), size.width * .012f, androidx.compose.ui.geometry.Offset(cx + size.width * .022f, headY))
+                    drawRoundRect(Color(0xFF101A27),
+                        androidx.compose.ui.geometry.Offset(cx - size.width * .07f, size.height * .51f),
+                        androidx.compose.ui.geometry.Size(size.width * .14f, size.height * .10f),
+                        androidx.compose.ui.geometry.CornerRadius(4.dp.toPx()))
+                    drawLine(Color(0xFF9AB4CA), androidx.compose.ui.geometry.Offset(cx - size.width * .07f, size.height * .56f),
+                        androidx.compose.ui.geometry.Offset(cx - size.width * .13f, size.height * .69f), 5.dp.toPx(),
+                        cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                    drawLine(Color(0xFF9AB4CA), androidx.compose.ui.geometry.Offset(cx + size.width * .07f, size.height * .56f),
+                        androidx.compose.ui.geometry.Offset(cx + size.width * .13f, size.height * .69f), 5.dp.toPx(),
+                        cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                    drawRoundRect(Color(0xFF101A27),
+                        androidx.compose.ui.geometry.Offset(cx - size.width * .105f, size.height * .62f),
+                        androidx.compose.ui.geometry.Size(size.width * .07f, size.height * .10f),
+                        androidx.compose.ui.geometry.CornerRadius(3.dp.toPx()))
+                }
+                drawLine(Color(0xFFE0C18F).copy(alpha = .65f),
+                    androidx.compose.ui.geometry.Offset(size.width * .08f, size.height * .70f),
+                    androidx.compose.ui.geometry.Offset(size.width * .92f, size.height * .62f), 2.dp.toPx())
+            }
+            Text("$agentCount متخصص · یک مأموریت مشترک · ارتباط و تحویل کار قابل مشاهده",
+                color = WorkspaceMuted, fontSize = 9.sp)
+        }
+    }
+}
+
+@Composable
+private fun AgentFlowDiagram(
+    team: List<WorkspaceAgent>,
+    onAgentClick: (WorkspaceAgent) -> Unit,
+    communicationFromKey: String? = null,
+    communicationToKey: String? = null,
+    workingAgentKey: String? = null
+) {
+    val fromName = team.firstOrNull { it.key == communicationFromKey }?.name
+    val toName = team.firstOrNull { it.key == communicationToKey }?.name
+    Card(
+        modifier = Modifier.fillMaxWidth().border(1.dp, Color(0xFF8E79B7).copy(alpha = .5f), RoundedCornerShape(20.dp)),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF191F2B)),
+        shape = RoundedCornerShape(20.dp)
+    ) {
+        Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("نقشهٔ جریان همکاری ایجنت‌ها", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            Text("هر کارت یک عضو واقعی تیم است؛ نام مدل و ارائه‌دهندهٔ فعال زیر نام او نمایش داده می‌شود.",
+                color = WorkspaceMuted, fontSize = 10.sp)
+            if (!fromName.isNullOrBlank() && !toName.isNullOrBlank()) {
+                Surface(color = Color(0xFF342A45), shape = RoundedCornerShape(10.dp)) {
+                    Text("ارتباط فعلی: $fromName  ⇢  $toName",
+                        Modifier.fillMaxWidth().padding(9.dp), color = Color(0xFFE0C5FF),
+                        fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+            team.forEachIndexed { index, agent ->
+                val isActive = agent.key == workingAgentKey
+                val isSending = agent.key == communicationFromKey
+                val isReceiving = agent.key == communicationToKey
+                Surface(
+                    modifier = Modifier.fillMaxWidth().clickable { onAgentClick(agent) },
+                    color = when {
+                        isActive || isReceiving -> Color(0xFF283D3A)
+                        isSending -> Color(0xFF352C45)
+                        else -> Color(0xFF242D3A)
+                    },
+                    shape = RoundedCornerShape(13.dp),
+                    border = androidx.compose.foundation.BorderStroke(
+                        if (isActive || isSending || isReceiving) 1.5.dp else .7.dp,
+                        when {
+                            isActive || isReceiving -> Color(0xFF8BE0B0)
+                            isSending -> Color(0xFFD1A8FF)
+                            else -> Color(0xFF566174)
+                        }
+                    )
+                ) {
+                    Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                        Surface(color = Color(0xFF3B4052), shape = CircleShape, modifier = Modifier.size(34.dp)) {
+                            Box(contentAlignment = Alignment.Center) { Text(agent.emoji, fontSize = 18.sp) }
+                        }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(agent.name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            Text(agent.role, color = WorkspaceMuted, fontSize = 9.sp, maxLines = 1)
+                            Text("مدل: " + agent.modelLabel, color = Color(0xFFD9C7F5), fontSize = 9.sp, maxLines = 1)
+                            Text("ارائه‌دهنده: " + agent.provider.ifBlank { agent.modelMark },
+                                color = WorkspaceMuted, fontSize = 8.sp, maxLines = 1)
+                        }
+                        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(if (isSending) "در حال ارسال" else if (isReceiving) "دریافت پیام" else if (isActive) "در حال کار" else "آماده",
+                                color = if (isActive || isSending || isReceiving) WorkspaceGreen else WorkspaceMuted,
+                                fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                            Text("جزئیات", color = WorkspacePurple, fontSize = 8.sp)
+                        }
+                    }
+                }
+                if (index < team.lastIndex) {
+                    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                        Text("↓", color = if (agent.key == communicationFromKey) Color(0xFFD7B5FF) else Color(0xFF8794A8),
+                            fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                        Text("تحویل به ${team[index + 1].name}", color = WorkspaceMuted, fontSize = 8.sp)
+                    }
+                }
             }
         }
     }
