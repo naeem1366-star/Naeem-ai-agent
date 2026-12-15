@@ -232,7 +232,7 @@ fun EmaWorkspaceScreen(
                     capabilities = manualAgentCapabilities[agent.key] ?: agent.capabilities
                 )
             } else {
-                val compatibleModels = orderedModels.filter { it.type == modelTypeForAgent(agent.key) }
+                val compatibleModels = orderedModels.filter { it.type == modelTypeForAgent(agent.key) && it.free }
                 val chosen = availableModels.firstOrNull { it.id == manualAgentModels[agent.key] && it.type == modelTypeForAgent(agent.key) }
                     ?: compatibleModels.getOrNull(nextAutomaticIndex % compatibleModels.size.coerceAtLeast(1))
                 nextAutomaticIndex++
@@ -297,9 +297,9 @@ fun EmaWorkspaceScreen(
 
     LaunchedEffect(availableModels) {
         if (defaultAgentModelId.isBlank() && availableModels.isNotEmpty()) {
-            defaultAgentModelId = availableModels.firstOrNull { it.type == "chat" && (it.modelId.contains("luna", true) || it.modelId.contains("gpt-6", true)) }?.id
-                ?: availableModels.firstOrNull { it.type == "chat" && it.modelId.contains("deepseek", true) }?.id
-                ?: availableModels.firstOrNull { it.type == "chat" }?.id.orEmpty()
+            defaultAgentModelId = availableModels.firstOrNull { it.type == "chat" && it.free && (it.modelId.contains("luna", true) || it.modelId.contains("gpt-6", true)) }?.id
+                ?: availableModels.firstOrNull { it.type == "chat" && it.free && it.modelId.contains("deepseek", true) }?.id
+                ?: availableModels.firstOrNull { it.type == "chat" && it.free }?.id.orEmpty()
         }
     }
 
