@@ -161,6 +161,10 @@ fun EmaWorkspaceScreen(
     var team by remember { mutableStateOf<List<WorkspaceAgent>>(emptyList()) }
     var selectedAgent by remember { mutableStateOf<WorkspaceAgent?>(null) }
     val manualAgentModels = remember { mutableStateMapOf<String, String>() }
+    val manualAgentRoles = remember { mutableStateMapOf<String, String>() }
+    val manualAgentCapabilities = remember { mutableStateMapOf<String, List<String>>() }
+    var agentRoleDraft by remember { mutableStateOf("") }
+    var agentCapabilitiesDraft by remember { mutableStateOf("") }
     var modelPickerAgentKey by remember { mutableStateOf<String?>(null) }
     var modelSearchQuery by remember { mutableStateOf("") }
     var selectedTab by remember { mutableStateOf("setup") }
@@ -191,7 +195,7 @@ fun EmaWorkspaceScreen(
     var debateError by remember { mutableStateOf("") }
 
     val suggestedTeam = remember(projectGoal, projectType) { buildWorkspaceTeam("$projectType $projectGoal") }
-    val assignedTeam = remember(suggestedTeam, availableModels, manualAgentModels.toMap()) {
+    val assignedTeam = remember(suggestedTeam, availableModels, manualAgentModels.toMap(), manualAgentRoles.toMap(), manualAgentCapabilities.toMap()) {
         val providerPriority = listOf("openai", "qwen", "deepseek", "anthropic", "claude", "google", "gemini", "xai", "grok", "mistral", "moonshot")
         val uniqueModels = availableModels.distinctBy { it.modelId }
         val sortedModels = uniqueModels.sortedWith(
@@ -214,17 +218,24 @@ fun EmaWorkspaceScreen(
                     modelMark = "EMA",
                     modelLabel = "مدیریت و تأیید نهایی",
                     modelId = "",
-                    provider = "EMA"
+                    provider = "EMA",
+                    role = manualAgentRoles[agent.key] ?: agent.role,
+                    capabilities = manualAgentCapabilities[agent.key] ?: agent.capabilities
                 )
             } else {
                 val chosen = availableModels.firstOrNull { it.id == manualAgentModels[agent.key] }
                     ?: orderedModels.getOrNull(nextAutomaticIndex % orderedModels.size.coerceAtLeast(1))
                 nextAutomaticIndex++
-                if (chosen == null) agent else agent.copy(
+                if (chosen == null) agent.copy(
+                    role = manualAgentRoles[agent.key] ?: agent.role,
+                    capabilities = manualAgentCapabilities[agent.key] ?: agent.capabilities
+                ) else agent.copy(
                     modelMark = (chosen.maker.ifBlank { chosen.provider }).take(12),
                     modelLabel = chosen.name,
                     modelId = chosen.id,
-                    provider = chosen.provider
+                    provider = chosen.provider,
+                    role = manualAgentRoles[agent.key] ?: agent.role,
+                    capabilities = manualAgentCapabilities[agent.key] ?: agent.capabilities
                 )
             }
         }
@@ -495,7 +506,7 @@ fun EmaWorkspaceScreen(
                     }
                 } else {
                     team.forEach { agent ->
-                        AgentDetailRow(agent) { selectedAgent = agent }
+                        AgentDetailRow(agent) { agentRoleDraft = agent.role; agentCapabilitiesDraft = agent.capabilities.joinToString("\n"); selectedAgent = agent }
                     }
                 }
             }
@@ -733,8 +744,17 @@ fun EmaWorkspaceScreen(
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("قابلیت‌های این متخصص", color = WorkspaceGold, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                    agent.capabilities.forEach { Text("• $it", color = Color.White, fontSize = 12.sp) }
+                    Text("شرح نقش (قابل ویرایش)", color = WorkspaceGold, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    OutlinedTextField(value = agentRoleDraft, onValueChange = { agentRoleDraft = it.take(240) }, modifier = Modifier.fillMaxWidth(), minLines = 2, maxLines = 3, colors = workspaceFieldColors())
+                    Text("وظایف و توضیحات", color = WorkspaceGold, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    OutlinedTextField(value = agentCapabilitiesDraft, onValueChange = { agentCapabilitiesDraft = it.take(700) }, modifier = Modifier.fillMaxWidth(), minLines = 3, maxLines = 5, colors = workspaceFieldColors())
+                    OutlinedButton(onClick = {
+                        manualAgentRoles[agent.key] = agentRoleDraft.trim().ifBlank { agent.role }
+                        manualAgentCapabilities[agent.key] = agentCapabilitiesDraft.lines().map { it.trim() }.filter { it.isNotBlank() }.take(8)
+                        team = assignedTeam
+                        selectedAgent = null
+                    }, modifier = Modifier.fillMaxWidth()) { Text("ذخیرهٔ توضیحات عضو") }
+                    Text("قابلیت‌های فعلی: ${agent.capabilities.size} مورد", color = WorkspaceMuted, fontSize = 9.sp)
                     HorizontalDivider(color = Color(0x334A5663))
                     Text("مدل فعلی: ${agent.modelLabel}", color = WorkspaceMuted, fontSize = 11.sp)
                     Text("ارائه‌دهنده: ${agent.provider.ifBlank { agent.modelMark }}", color = WorkspaceMuted, fontSize = 10.sp)
@@ -961,6 +981,7 @@ private fun providerLogoAsset(agent: WorkspaceAgent): String? {
         "grok" in provider || "xai" in provider -> "x"
         "mistral" in provider -> "mistralai"
         "kimi" in provider || "moonshot" in provider -> "moonshot"
+        "glm" in provider || "z.ai" in provider -> "z-ai"
         else -> null
     }
 }
