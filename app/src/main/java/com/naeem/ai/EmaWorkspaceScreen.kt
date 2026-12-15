@@ -63,11 +63,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 
-private val WorkspaceBg = Color(0xFF0C1018)
-private val WorkspacePanel = Color(0xFF1A2030)
-private val WorkspacePanelAlt = Color(0xFF252D40)
+private val WorkspaceBg = Color(0xFF080A0D)
+private val WorkspacePanel = Color(0xFF14171B)
+private val WorkspacePanelAlt = Color(0xFF202429)
 private val WorkspaceGold = Color(0xFFD6B77A)
-private val WorkspacePurple = Color(0xFFA98BFF)
+private val WorkspacePurple = Color(0xFFD6B77A)
 private val WorkspaceMuted = Color(0xFFA7B0C2)
 private val WorkspaceGreen = Color(0xFF8AD5AE)
 
@@ -904,7 +904,7 @@ fun EmaWorkspaceScreen(
 private fun WorkspaceTab(label: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Surface(
         modifier = modifier.clickable(onClick = onClick),
-        color = if (selected) Color(0xFF3A344E) else WorkspacePanel,
+        color = if (selected) Color(0xFF28251F) else WorkspacePanel,
         shape = RoundedCornerShape(13.dp),
         border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) WorkspacePurple.copy(alpha = 0.7f) else Color(0x334A5663))
     ) {
@@ -924,7 +924,7 @@ private fun WorkspaceSectionTitle(title: String, subtitle: String) {
 private fun WorkspaceChoice(label: String, selected: Boolean, onClick: () -> Unit) {
     Surface(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
-        color = if (selected) Color(0xFF302B42) else WorkspacePanel,
+        color = if (selected) Color(0xFF25231F) else WorkspacePanel,
         shape = RoundedCornerShape(13.dp),
         border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) WorkspacePurple else Color(0x334A5663))
     ) {
@@ -968,7 +968,7 @@ private fun AgentDetailRow(agent: WorkspaceAgent, onClick: () -> Unit) {
                 Text("مدل: " + agent.modelLabel, color = Color(0xFFD8C7F5), fontSize = 9.sp, maxLines = 1)
                 Text("ارائه‌دهنده: " + agent.provider.ifBlank { agent.modelMark }, color = WorkspaceMuted, fontSize = 8.sp, maxLines = 1)
             }
-            Surface(color = Color(0xFF34304A), shape = RoundedCornerShape(8.dp)) {
+            Surface(color = Color(0xFF292720), shape = RoundedCornerShape(8.dp)) {
                 Text(agent.modelMark, modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp), color = WorkspacePurple, fontSize = 8.sp, fontWeight = FontWeight.Bold)
             }
         }
@@ -1045,14 +1045,14 @@ private fun AgentCircleNetwork(
 ) {
     val members = team.filter { it.key != "manager" }.take(8)
     val centerY = 170.dp
-    val nodeWidth = 82.dp
-    val nodeHeight = 76.dp
+    val nodeWidth = 104.dp
+    val nodeHeight = 94.dp
     val pulse = rememberInfiniteTransition(label = "ema-network-pulse")
     val glow by pulse.animateFloat(.35f, 1f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "ema-network-glow")
     val transferProgress by pulse.animateFloat(0f, 1f, infiniteRepeatable(tween(1250), RepeatMode.Restart), label = "ema-message-transfer")
     Card(
-        modifier = Modifier.fillMaxWidth().border(1.dp, Color(0xFF8E79B7).copy(alpha = .45f), RoundedCornerShape(22.dp)),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF171D29)),
+        modifier = Modifier.fillMaxWidth().border(1.dp, Color(0xFF9B8352).copy(alpha = .45f), RoundedCornerShape(22.dp)),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF101316)),
         shape = RoundedCornerShape(22.dp)
     ) {
         Column(Modifier.fillMaxWidth().padding(7.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -1061,10 +1061,10 @@ private fun AgentCircleNetwork(
                 Spacer(Modifier.weight(1f))
                 Text("ارسال  ↔  دریافت", color = Color(0xFFCAB2F0), fontSize = 9.sp)
             }
-            BoxWithConstraints(Modifier.fillMaxWidth().height(340.dp)) {
+            BoxWithConstraints(Modifier.fillMaxWidth().height(360.dp)) {
                 val cx = maxWidth / 2f
                 val rx = maxWidth * .345f
-                val ry = 112.dp
+                val ry = 116.dp
                 Canvas(Modifier.fillMaxSize()) {
                     val center = androidx.compose.ui.geometry.Offset(size.width / 2f, centerY.toPx())
                     val radiusX = rx.toPx()
@@ -1139,7 +1139,7 @@ private fun AgentCircleNetwork(
                     val active = agent.key == workingAgentKey || agent.key == communicationFromKey || agent.key == communicationToKey
                     Surface(
                         modifier = Modifier.offset(x = x, y = y).size(nodeWidth, nodeHeight).clickable { onAgentClick(agent) },
-                        color = if (active) Color(0xFF303047) else Color(0xE9212937),
+                        color = if (active) Color(0xFF29251D) else Color(0xE9212937),
                         shape = RoundedCornerShape(12.dp),
                         border = androidx.compose.foundation.BorderStroke(
                             if (active) 1.4.dp else .7.dp,
@@ -1161,7 +1161,7 @@ private fun AgentCircleNetwork(
                             ) {
                                 ProviderLogo(agent, Modifier.fillMaxSize())
                             }
-                            Text(agent.modelLabel, color = Color(0xFFD7C5F1), fontSize = 7.5.sp, maxLines = 1)
+                            Text(agent.modelLabel, color = Color(0xFFF0E6D2), fontSize = 8.5.sp, maxLines = 2, textAlign = TextAlign.Center, lineHeight = 10.sp, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth().padding(horizontal = 3.dp))
                         }
                     }
                 }
@@ -1169,7 +1169,7 @@ private fun AgentCircleNetwork(
                     Modifier.offset(x = cx - 47.dp, y = centerY - 47.dp).size(94.dp)
                         .clip(CircleShape)
                         .clickable(onClick = onManagerClick)
-                        .background(Brush.radialGradient(listOf(Color(0xFF58466F), Color(0xFF222535))))
+                        .background(Brush.radialGradient(listOf(Color(0xFF4A402B), Color(0xFF171A1D))))
                         .border(2.dp, Color(0xFFC3A5F0), CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
