@@ -86,50 +86,67 @@ Deno.serve(async (request: Request) => {
     if (cached && now - cached.fetchedAt < 45_000) return cached.models;
     try {
       const inventory = await gatewayFetch("/v1/ai/capabilities", { method: "GET" });
-    const models: any[] = [];
-    for (const item of (Array.isArray(inventory?.experiential?.models) ? inventory.experiential.models : [])) {
-      if (item?.freeOnly === true && typeof item.id === "string" && item.id.trim()) {
+      const models: any[] = [];
+      const inferMaker = (item: any) => {
+        const raw = String(item?.maker || item?.provider || item?.owned_by || item?.publisher || item?.id || item?.name || "").toLowerCase();
+        if (/claude|anthropic/.test(raw)) return "Anthropic";
+        if (/gpt|openai|o[134]/.test(raw)) return "OpenAI";
+        if (/gemini|google/.test(raw)) return "Google";
+        if (/deepseek/.test(raw)) return "DeepSeek";
+        if (/qwen|alibaba/.test(raw)) return "Qwen";
+        if (/grok|xai/.test(raw)) return "xAI";
+        if (/mistral/.test(raw)) return "Mistral";
+        if (/llama|meta/.test(raw)) return "Meta";
+        if (/perplexity/.test(raw)) return "Perplexity";
+        return String(item?.maker || item?.provider || "Gisoo");
+      };
+      for (const item of (Array.isArray(inventory?.experiential?.models) ? inventory.experiential.models : [])) {
+        if (item?.freeOnly === true && typeof item.id === "string" && item.id.trim()) {
+          models.push({
+            id: "exp:" + item.id, modelId: item.id, name: String(item.name || item.id),
+            maker: String(item.maker || "Experiential Labs"), provider: "Experiential Labs",
+            description: String(item.description || ""), free: true, supportsReasoning: item.supportsReasoning === true,
+            contextWindow: Number(item.contextWindow || 0), inputRate: 0, outputRate: 0, estimatedCredits: 0,
+          });
+        }
+      }
+      const groq = (Array.isArray(inventory?.chatPriority) ? inventory.chatPriority : [])
+        .find((item: any) => String(item?.name || "").toLowerCase() === "groq");
+      if (groq?.defaultModel || groq?.model) {
+        const id = String(groq.defaultModel || groq.model);
+        models.push({ id: "groq:" + id, modelId: id, name: id, maker: "Groq", provider: "Groq",
+          description: "مسیر رایگان گفت‌وگوی ایما", free: true, supportsReasoning: false,
+          contextWindow: 0, inputRate: 0, outputRate: 0, estimatedCredits: 0 });
+      }
+      const gisooChat = (Array.isArray(inventory?.netarz?.catalogs) ? inventory.netarz.catalogs : [])
+        .find((item: any) => item?.type === "chat");
+      for (const item of (Array.isArray(gisooChat?.models) ? gisooChat.models : [])) {
+        if (typeof item?.id !== "string" || !item.id.trim()) continue;
+        const pricing = item?.pricing || {};
+        const rate = (...values: any[]) => {
+          for (const value of values) {
+            const n = typeof value === "number" ? value : typeof value === "string" ? Number(value) : 0;
+            if (Number.isFinite(n) && n > 0) return n;
+          }
+          return 0;
+        };
+        const inputRate = rate(pricing.input_per_million, pricing.input_usd_per_million, pricing.prompt_per_million, pricing.input);
+        const outputRate = rate(pricing.output_per_million, pricing.output_usd_per_million, pricing.completion_per_million, pricing.output);
+        const isFree = item.free === true || item.is_free === true || item.isFree === true ||
+          pricing.free === true || pricing.is_free === true || (inputRate === 0 && outputRate === 0);
         models.push({
-          id: "exp:" + item.id,
-          modelId: item.id,
-          name: String(item.name || item.id),
-          maker: String(item.maker || "Experiential Labs"),
-          provider: "Experiential Labs",
-          description: String(item.description || ""),
-          free: true,
-          supportsReasoning: item.supportsReasoning === true,
-          contextWindow: Number(item.contextWindow || 0),
+          id: "gisoo:" + item.id, modelId: item.id, name: String(item.name || item.display_name || item.id),
+          maker: inferMaker(item), provider: "Gisoo", description: String(item.description || ""),
+          free: isFree, supportsReasoning: item.capabilities?.reasoning === true || /reason|thinking|opus|o[134]|r1|r2/i.test(String(item.id)),
+          contextWindow: Number(item.context_length || item.context_window || 0),
+          inputRate, outputRate, pricingUnit: "USD_PER_MILLION_TOKENS",
         });
       }
-    }
-    const groq = (Array.isArray(inventory?.chatPriority) ? inventory.chatPriority : [])
-      .find((item: any) => String(item?.name || "").toLowerCase() === "groq");
-    if (groq?.defaultModel || groq?.model) {
-      const id = String(groq.defaultModel || groq.model);
-      models.push({
-        id: "groq:" + id, modelId: id, name: id, maker: "Groq",
-        provider: "Groq", description: "مسیر رایگان گفت‌وگوی ایما", free: true,
-        supportsReasoning: false, contextWindow: 0,
-      });
-    }
-    const gisooChat = (Array.isArray(inventory?.netarz?.catalogs) ? inventory.netarz.catalogs : [])
-      .find((item: any) => item?.type === "chat");
-    for (const item of (Array.isArray(gisooChat?.models) ? gisooChat.models : [])) {
-      if (item?.free === true && typeof item.id === "string" && item.id.trim()) {
-        models.push({
-          id: "gisoo:" + item.id, modelId: item.id,
-          name: String(item.name || item.id), maker: "Gisoo",
-          provider: "Gisoo Free", description: "مدل رایگان تأییدشدهٔ گیسو",
-          free: true, supportsReasoning: false, contextWindow: 0,
-        });
-      }
-    }
       const seen = new Set<string>();
       const uniqueModels = models.filter((item) => !seen.has(item.id) && seen.add(item.id));
       if (uniqueModels.length) modelCatalogCache.set(userId, { models: uniqueModels, fetchedAt: Date.now() });
       return uniqueModels;
     } catch (error) {
-      // A brief provider outage should not invalidate a recently verified catalog.
       if (cached && now - cached.fetchedAt < 5 * 60_000) return cached.models;
       throw error;
     }
@@ -137,14 +154,14 @@ Deno.serve(async (request: Request) => {
 
   const invokeModel = async (model: any, messages: any[], maxTokens = 1800) => {
     const provider = String(model.id).startsWith("groq:") ? "groq" :
-      String(model.id).startsWith("gisoo:") ? "gisoo_free" :
+      String(model.id).startsWith("gisoo:") ? (model.free === true ? "gisoo_free" : "gisoo") :
       "experiential_model:" + model.modelId;
     const data = await gatewayFetch("/chat/completions", {
       method: "POST",
       body: JSON.stringify({
         provider, model: model.modelId, messages, stream: false,
         max_tokens: Math.max(256, Math.min(3000, maxTokens)), temperature: 0.35,
-        app_version: "127",
+        allow_paid: provider === "gisoo", app_version: "127",
       }),
     });
     const content = data?.choices?.[0]?.message?.content;
@@ -529,7 +546,19 @@ Deno.serve(async (request: Request) => {
   try {
     if (request.method === "GET" && route === "/models") {
       const models = await getModels();
-      return reply({ models, refreshed_at: new Date().toISOString(), source: "live_provider_catalog", free_only: true,
+      const billingRows = await db("ema_billing_settings?select=usd_to_toman,markup_bps,credits_per_toman&singleton=eq.true&limit=1");
+      const billing = billingRows?.[0] || {};
+      const fx = Number(billing.usd_to_toman || 0);
+      const markup = 1 + Math.max(0, Number(billing.markup_bps || 0)) / 10000;
+      const creditsPerToman = Number(billing.credits_per_toman || 0);
+      const enriched = models.map((model: any) => {
+        const estimatedUsd = ((2500 * Number(model.inputRate || 0)) + (1200 * Number(model.outputRate || 0))) / 1_000_000;
+        const estimate = estimatedUsd > 0 && fx > 0 && creditsPerToman > 0
+          ? Math.max(1, Math.ceil(estimatedUsd * fx * markup * creditsPerToman)) : 0;
+        return { ...model, estimatedCredits: model.free ? 0 : estimate,
+          pricingAvailable: model.free || (Number(model.inputRate || 0) > 0 || Number(model.outputRate || 0) > 0) };
+      });
+      return reply({ models: enriched, refreshed_at: new Date().toISOString(), source: "live_provider_catalog", free_only: false,
         engine: { version: "0.3.0", agent_roles: 8, bounded_model_fallback: true, review_revision: true, execution_budget_ms: 140000 },
         web_search: { configured: !!Deno.env.get("EMA_SEARCH_API_KEY"), provider: Deno.env.get("EMA_SEARCH_PROVIDER") || "brave" } });
     }
