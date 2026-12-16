@@ -412,7 +412,9 @@ fun EmaWorkspaceScreen(
                 onAgentClick = { selectedAgent = it; agentRoleDraft = it.role; agentCapabilitiesDraft = it.capabilities.joinToString("\n") },
                 activeAgentKey = activeAgentKey,
                 taskStatus = taskDetail?.task?.status.orEmpty(),
-                managerModelLabel = availableModels.firstOrNull { it.id == defaultAgentModelId }?.name ?: "انتخاب خودکار"
+                managerModelLabel = availableModels.firstOrNull { it.id == defaultAgentModelId }?.name ?: "انتخاب خودکار",
+                taskEvents = taskDetail?.events.orEmpty(),
+                taskSteps = taskDetail?.steps.orEmpty()
             )
 
             Card(colors = CardDefaults.cardColors(containerColor = WorkspacePanelAlt), shape = RoundedCornerShape(16.dp)) {
@@ -1157,18 +1159,40 @@ private fun EmaHtmlOffice(
     onAgentClick: (WorkspaceAgent) -> Unit,
     activeAgentKey: String?,
     taskStatus: String,
-    managerModelLabel: String
+    managerModelLabel: String,
+    taskEvents: List<EmaAgentEvent>,
+    taskSteps: List<EmaAgentStep>
 ) {
     val latestTeam by rememberUpdatedState(team)
     val latestCallback by rememberUpdatedState(onAgentClick)
     var officeHeight by remember { mutableStateOf(520) }
     val colors = listOf("#38bdf8", "#a78bfa", "#f472b6", "#2dd4bf", "#fb923c", "#94a3b8", "#fb7185", "#4ade80")
-    val payload = remember(team, activeAgentKey, taskStatus, managerModelLabel) {
+    val workingStepKeys = remember(taskSteps) {
+        taskSteps.filter { it.status.lowercase() in setOf("running", "working", "in_progress", "in-progress") }
+            .map { it.agentKey }.filter { it.isNotBlank() }.toSet()
+    }
+    val activeEventAgent = remember(taskEvents) {
+        taskEvents.lastOrNull { it.type in setOf("agent_started", "agent_handoff") }
+            ?.let { it.toAgentKey.ifBlank { it.agentKey } }.orEmpty()
+    }
+    val safeLinks = remember(taskEvents, team) {
+        val known = team.map { it.key }.toSet()
+        JSONArray().apply {
+            taskEvents.filter { it.type in setOf("agent_handoff", "agent_message_sent") }.forEach { event ->
+                val from = event.fromAgentKey
+                val to = event.toAgentKey.ifBlank { event.agentKey }
+                if (from in known && to in known && from != to) {
+                    put(org.json.JSONObject().put("from", from).put("to", to).put("active", true))
+                }
+            }
+        }.toString().replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
+    }
+    val payload = remember(team, activeAgentKey, taskStatus, managerModelLabel, workingStepKeys, activeEventAgent) {
         JSONArray().apply {
             team.forEachIndexed { index, agent ->
                 val isManager = agent.key == "manager"
                 val isActive = if (isManager) taskStatus == "running" || taskStatus == "queued"
-                    else activeAgentKey == agent.key
+                    else agent.key in workingStepKeys || agent.key == activeEventAgent
                 val capabilities = JSONArray().apply { agent.capabilities.forEach { put(it) } }
                 put(
                     org.json.JSONObject()
@@ -1224,7 +1248,7 @@ private fun EmaHtmlOffice(
                     override fun onPageFinished(view: WebView, url: String?) {
                         (view.tag as? String)?.let { data ->
                             view.evaluateJavascript(
-                                "window.EMA_AGENTS = $data; (function(){var p=$data;var links=[];var active=p.filter(function(a){return a.status==='working'&&a.id!=='manager';});active.forEach(function(a){links.push({from:'manager',to:a.id});});if(window.NaeemOffice&&document.getElementById('naeem-office')){if(!window.emaOfficeInstance){window.emaOfficeInstance=window.NaeemOffice.mount(document.getElementById('naeem-office'),{agents:p,links:links,onSelect:function(a){if(window.EmaBridge){window.EmaBridge.selectAgent(a.id);}}});}else{window.emaOfficeInstance.update({agents:p,links:links});}}else if(typeof window.emaSetAgents==='function'){window.emaSetAgents(p);}p.forEach(function(a){if(!a.providerLogo)return;var label=Array.prototype.find.call(document.querySelectorAll('.nof-label[data-nof-id]'),function(x){return x.getAttribute('data-nof-id')===a.id;});if(label&&!label.querySelector('.nof-provider-logo')){var img=document.createElement('img');img.className='nof-provider-logo';img.alt='';img.src='file:///android_asset/'+a.providerLogo;img.style.cssText='width:17px;height:17px;object-fit:contain;flex:none;margin-inline-start:3px;';label.appendChild(img);}});})();",
+                                "window.EMA_AGENTS = $data; (function(){var p=$data;var links=$safeLinks;if(window.NaeemOffice&&document.getElementById('naeem-office')){if(!window.emaOfficeInstance){window.emaOfficeInstance=window.NaeemOffice.mount(document.getElementById('naeem-office'),{agents:p,links:links,onSelect:function(a){if(window.EmaBridge){window.EmaBridge.selectAgent(a.id);}}});}else{window.emaOfficeInstance.update({agents:p,links:links});}}else if(typeof window.emaSetAgents==='function'){window.emaSetAgents(p);}p.forEach(function(a){if(!a.providerLogo)return;var label=Array.prototype.find.call(document.querySelectorAll('.nof-label[data-nof-id]'),function(x){return x.getAttribute('data-nof-id')===a.id;});if(label&&!label.querySelector('.nof-provider-logo')){var img=document.createElement('img');img.className='nof-provider-logo';img.alt='';img.src='file:///android_asset/'+a.providerLogo;img.style.cssText='width:17px;height:17px;object-fit:contain;flex:none;margin-inline-start:3px;';label.appendChild(img);}});})();",
                                 null
                             )
                         }
@@ -1241,7 +1265,7 @@ private fun EmaHtmlOffice(
         update = { webView ->
             webView.tag = safePayload
             webView.evaluateJavascript(
-                "window.EMA_AGENTS = $safePayload; (function(){var p=$safePayload;var links=[];p.filter(function(a){return a.status==='working'&&a.id!=='manager';}).forEach(function(a){links.push({from:'manager',to:a.id});});if(window.NaeemOffice&&document.getElementById('naeem-office')){if(!window.emaOfficeInstance){window.emaOfficeInstance=window.NaeemOffice.mount(document.getElementById('naeem-office'),{agents:p,links:links,onSelect:function(a){if(window.EmaBridge){window.EmaBridge.selectAgent(a.id);}}});}else{window.emaOfficeInstance.update({agents:p,links:links});}}else if(typeof window.emaSetAgents==='function'){window.emaSetAgents(p);}p.forEach(function(a){if(!a.providerLogo)return;var label=Array.prototype.find.call(document.querySelectorAll('.nof-label[data-nof-id]'),function(x){return x.getAttribute('data-nof-id')===a.id;});if(label&&!label.querySelector('.nof-provider-logo')){var img=document.createElement('img');img.className='nof-provider-logo';img.alt='';img.src='file:///android_asset/'+a.providerLogo;img.style.cssText='width:17px;height:17px;object-fit:contain;flex:none;margin-inline-start:3px;';label.appendChild(img);}});})();",
+                "window.EMA_AGENTS = $safePayload; (function(){var p=$safePayload;var links=$safeLinks;if(window.NaeemOffice&&document.getElementById('naeem-office')){if(!window.emaOfficeInstance){window.emaOfficeInstance=window.NaeemOffice.mount(document.getElementById('naeem-office'),{agents:p,links:links,onSelect:function(a){if(window.EmaBridge){window.EmaBridge.selectAgent(a.id);}}});}else{window.emaOfficeInstance.update({agents:p,links:links});}}else if(typeof window.emaSetAgents==='function'){window.emaSetAgents(p);}p.forEach(function(a){if(!a.providerLogo)return;var label=Array.prototype.find.call(document.querySelectorAll('.nof-label[data-nof-id]'),function(x){return x.getAttribute('data-nof-id')===a.id;});if(label&&!label.querySelector('.nof-provider-logo')){var img=document.createElement('img');img.className='nof-provider-logo';img.alt='';img.src='file:///android_asset/'+a.providerLogo;img.style.cssText='width:17px;height:17px;object-fit:contain;flex:none;margin-inline-start:3px;';label.appendChild(img);}});})();",
                 null
             )
         }
