@@ -1319,7 +1319,8 @@ private fun EmaHtmlOffice(
 ) {
     val latestTeam by rememberUpdatedState(team)
     val latestCallback by rememberUpdatedState(onAgentClick)
-    var officeHeight by remember { mutableStateOf(520) }
+    var officeVariant by remember { mutableStateOf("N") }
+    var officeHeight by remember(officeVariant) { mutableStateOf(if (officeVariant == "B") 720 else 520) }
     val colors = listOf("#38bdf8", "#a78bfa", "#f472b6", "#2dd4bf", "#fb923c", "#94a3b8", "#fb7185", "#4ade80")
     val workingStepKeys = remember(taskSteps) {
         taskSteps.filter { it.status.lowercase() in setOf("running", "working", "in_progress", "in-progress") }
@@ -1354,6 +1355,7 @@ private fun EmaHtmlOffice(
                         .put("key", agent.key)
                         .put("name", agent.name)
                         .put("role", agent.role)
+                        .put("model", agent.modelLabel)
                         .put("modelLabel", if (isManager) managerModelLabel.ifBlank { agent.modelLabel } else agent.modelLabel)
                         .put("modelId", agent.modelId)
                         .put("provider", agent.provider)
@@ -1371,60 +1373,63 @@ private fun EmaHtmlOffice(
     val safePayload = remember(payload) {
         payload.replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
     }
+    val assetName = if (officeVariant == "B") "ema_agents_office_B.html" else "ema_agents_office_N.html"
+    val officeApi = if (officeVariant == "B") "NaeemOfficeLiveB" else "NaeemOffice"
+    val officeElement = if (officeVariant == "B") "naeem-office-live" else "naeem-office"
 
-    AndroidView(
-        modifier = Modifier.fillMaxWidth().height(officeHeight.dp),
-        factory = { context ->
-            WebView(context).apply {
-                settings.javaScriptEnabled = true
-                settings.domStorageEnabled = true
-                settings.allowFileAccess = true
-                settings.allowContentAccess = false
-                settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-                isVerticalScrollBarEnabled = false
-                isHorizontalScrollBarEnabled = false
-                setBackgroundColor(android.graphics.Color.TRANSPARENT)
-                val hostWebView = this
-                addJavascriptInterface(object {
-                    @JavascriptInterface
-                    fun selectAgent(key: String) {
-                        hostWebView.post {
-                            latestTeam.firstOrNull { it.key == key }?.let(latestCallback)
-                        }
-                    }
-                    @JavascriptInterface
-                    fun setOfficeHeight(height: Int) {
-                        hostWebView.post {
-                            officeHeight = height.coerceIn(360, 1800)
-                        }
-                    }
-                }, "EmaBridge")
-                webViewClient = object : WebViewClient() {
-                    override fun onPageFinished(view: WebView, url: String?) {
-                        (view.tag as? String)?.let { data ->
-                            view.evaluateJavascript(
-                                "window.EMA_AGENTS = $data; (function(){var p=$data;var links=$safeLinks;if(window.NaeemOffice&&document.getElementById('naeem-office')){if(!window.emaOfficeInstance){window.emaOfficeInstance=window.NaeemOffice.mount(document.getElementById('naeem-office'),{agents:p,links:links,onSelect:function(a){if(window.EmaBridge){window.EmaBridge.selectAgent(a.id);}}});}else{window.emaOfficeInstance.update({agents:p,links:links});}}else if(typeof window.emaSetAgents==='function'){window.emaSetAgents(p);}p.forEach(function(a){if(!a.providerLogo)return;var label=Array.prototype.find.call(document.querySelectorAll('.nof-label[data-nof-id]'),function(x){return x.getAttribute('data-nof-id')===a.id;});if(label&&!label.querySelector('.nof-provider-logo')){var img=document.createElement('img');img.className='nof-provider-logo';img.alt='';img.src='file:///android_asset/'+a.providerLogo;img.style.cssText='width:17px;height:17px;object-fit:contain;flex:none;margin-inline-start:3px;';label.appendChild(img);}});})();",
-                                null
-                            )
-                        }
-                    }
-                }
-                // Load the original file as an Android asset. Do not decode/re-encode it
-                // through a UTF-8 String: the supplied source contains legacy byte sequences.
-                // Direct file loading lets WebView honor the document's own charset and parse
-                // its <style>/<script> blocks instead of accidentally treating source text as HTML data.
-                setTag(safePayload)
-                loadUrl("file:///android_asset/ema_agents_office.html")
-            }
-        },
-        update = { webView ->
-            webView.tag = safePayload
-            webView.evaluateJavascript(
-                "window.EMA_AGENTS = $safePayload; (function(){var p=$safePayload;var links=$safeLinks;if(window.NaeemOffice&&document.getElementById('naeem-office')){if(!window.emaOfficeInstance){window.emaOfficeInstance=window.NaeemOffice.mount(document.getElementById('naeem-office'),{agents:p,links:links,onSelect:function(a){if(window.EmaBridge){window.EmaBridge.selectAgent(a.id);}}});}else{window.emaOfficeInstance.update({agents:p,links:links});}}else if(typeof window.emaSetAgents==='function'){window.emaSetAgents(p);}p.forEach(function(a){if(!a.providerLogo)return;var label=Array.prototype.find.call(document.querySelectorAll('.nof-label[data-nof-id]'),function(x){return x.getAttribute('data-nof-id')===a.id;});if(label&&!label.querySelector('.nof-provider-logo')){var img=document.createElement('img');img.className='nof-provider-logo';img.alt='';img.src='file:///android_asset/'+a.providerLogo;img.style.cssText='width:17px;height:17px;object-fit:contain;flex:none;margin-inline-start:3px;';label.appendChild(img);}});})();",
-                null
-            )
+    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            WorkspaceTab("نسخه N · طراحی پیشنهادی", officeVariant == "N", Modifier.weight(1f)) { officeVariant = "N" }
+            WorkspaceTab("نسخه B · دفتر سه‌بعدی", officeVariant == "B", Modifier.weight(1f)) { officeVariant = "B" }
         }
-    )
+        AndroidView(
+            modifier = Modifier.fillMaxWidth().height(officeHeight.dp),
+            factory = { context ->
+                WebView(context).apply {
+                    settings.javaScriptEnabled = true
+                    settings.domStorageEnabled = true
+                    settings.allowFileAccess = true
+                    settings.allowContentAccess = false
+                    settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                    isVerticalScrollBarEnabled = false
+                    isHorizontalScrollBarEnabled = false
+                    setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                    val hostWebView = this
+                    addJavascriptInterface(object {
+                        @JavascriptInterface
+                        fun selectAgent(key: String) {
+                            hostWebView.post {
+                                latestTeam.firstOrNull { it.key == key }?.let(latestCallback)
+                            }
+                        }
+                        @JavascriptInterface
+                        fun setOfficeHeight(height: Int) {
+                            hostWebView.post { officeHeight = height.coerceIn(360, 1800) }
+                        }
+                    }, "EmaBridge")
+                    webViewClient = object : WebViewClient() {
+                        override fun onPageFinished(view: WebView, url: String?) {
+                            val data = view.tag as? String ?: return
+                            val js = "window.EMA_AGENTS = $data; (function(){var p=window.EMA_AGENTS;var links=$safeLinks;var host=document.getElementById('$officeElement');var api=window.$officeApi;if(host&&api){if(!window.emaOfficeInstance){window.emaOfficeInstance=api.mount(host,{agents:p,links:links,onSelect:function(a){if(window.EmaBridge){window.EmaBridge.selectAgent(a.id);}}});}else{window.emaOfficeInstance.update({agents:p,links:links});}}})();"
+                            view.evaluateJavascript(js, null)
+                        }
+                    }
+                    setTag(safePayload)
+                    loadUrl("file:///android_asset/$assetName")
+                }
+            },
+            update = { webView ->
+                webView.tag = safePayload
+                val expectedUrl = "file:///android_asset/$assetName"
+                if (webView.url != expectedUrl) {
+                    webView.loadUrl(expectedUrl)
+                } else {
+                    val js = "window.EMA_AGENTS = $safePayload; (function(){var p=window.EMA_AGENTS;var links=$safeLinks;var host=document.getElementById('$officeElement');var api=window.$officeApi;if(host&&api){if(!window.emaOfficeInstance){window.emaOfficeInstance=api.mount(host,{agents:p,links:links,onSelect:function(a){if(window.EmaBridge){window.EmaBridge.selectAgent(a.id);}}});}else{window.emaOfficeInstance.update({agents:p,links:links});}}})();"
+                    webView.evaluateJavascript(js, null)
+                }
+            }
+        )
+    }
 }
 
 
