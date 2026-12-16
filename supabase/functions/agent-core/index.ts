@@ -352,7 +352,9 @@ Deno.serve(async (request: Request) => {
       const chosen = roles.map((role, index) => {
         const requestedId = cleanText(modelOverrides[role.key], 220);
         const exact = requestedId ? preferred.find((item: any) => item.id === requestedId) : null;
-        if (requestedId && !exact) throw new Error("MODEL_NOT_CALLABLE:" + requestedId);
+        if (requestedId && !exact) {
+          console.warn("EMA selected model is no longer in the live account catalog; using a callable catalog fallback.", requestedId);
+        }
         return exact || preferred[index] || preferred[0];
       });
       const plan = roles.map((role, index) => ({
