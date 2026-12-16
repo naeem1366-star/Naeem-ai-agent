@@ -310,6 +310,9 @@ Deno.serve(async (request: Request) => {
     const netarzBase = (Deno.env.get("NETARZ_BASE_URL") || Deno.env.get("CHAT_PRIMARY_BASE_URL") || "https://netarz.ir/api/ai/v1").replace(/\/+$/, "");
     const gapKey = Deno.env.get("CHAT_SECONDARY_API_KEY") || Deno.env.get("CHAT_SECONDARY_APLIKEY") || "";
     const gapBase = (Deno.env.get("CHAT_SECONDARY_BASE_URL") || "https://api.gapgpt.app/v1").replace(/\/+$/, "");
+    const openRouterKey = Deno.env.get("OPENROUTER_API_KEY") || "";
+    const openRouterBase = "https://openrouter.ai/api/v1";
+    const openRouterModel = Deno.env.get("OPENROUTER_CHAT_MODEL") || "openai/gpt-4o";
     return [
       // Groq is the first free chat route. Never bill the EMA wallet for this lane.
       {
@@ -348,6 +351,15 @@ Deno.serve(async (request: Request) => {
         imageModel: Deno.env.get("NETARZ_IMAGE_MODEL") || "gpt-image-1-mini",
         speechModel: Deno.env.get("NETARZ_TTS_MODEL") || Deno.env.get("CHAT_PRIMARY_TTS_MODEL") || "gpt-4o-mini-tts",
       },
+      ...(openRouterKey ? [{
+        name: "OpenRouter", key: openRouterKey, base: openRouterBase,
+        model: openRouterModel, visionModel: openRouterModel,
+        imageModel: "", speechModel: "",
+        extraHeaders: {
+          "HTTP-Referer": Deno.env.get("OPENROUTER_HTTP_REFERER") || "https://ema.app",
+          "X-OpenRouter-Title": "EMA",
+        },
+      }] : []),
       {
         name: "GapGPT", key: gapKey, base: gapBase,
         model: Deno.env.get("CHAT_SECONDARY_MODEL") || Deno.env.get("CHAT_FREE_MODEL") || "gpt-4o-mini",
@@ -397,7 +409,7 @@ Deno.serve(async (request: Request) => {
     if (!provider.gemini) {
       return await fetch(provider.base + "/chat/completions", {
         method: "POST",
-        headers: { Authorization: "Bearer " + provider.key, "Content-Type": "application/json", Accept: "application/json" },
+        headers: { Authorization: "Bearer " + provider.key, "Content-Type": "application/json", Accept: "application/json", ...(provider.extraHeaders || {}) },
         body: JSON.stringify(payload),
         signal: AbortSignal.timeout(timeoutMs),
       });
@@ -454,6 +466,7 @@ Deno.serve(async (request: Request) => {
                 Authorization: "Bearer " + provider.key,
                 "Content-Type": "application/json",
                 Accept: "application/json",
+                ...(provider.extraHeaders || {}),
               },
               body: JSON.stringify(providerPayload),
               signal: AbortSignal.timeout(timeoutMs),
@@ -571,7 +584,7 @@ Deno.serve(async (request: Request) => {
       const paidChatFallbacksEnabled = Deno.env.get("EMA_CHAT_PAID_FALLBACK_ENABLED") === "true";
       const chatOrder = providers.filter((provider) =>
         ["Experiential Labs", "Groq"].includes(provider.name) ||
-        (paidChatFallbacksEnabled && ["Z.ai", "Gemini", "NetArz", "GapGPT"].includes(provider.name))
+        (paidChatFallbacksEnabled && ["Z.ai", "Gemini", "NetArz", "GapGPT", "OpenRouter"].includes(provider.name))
       );
       const roleFor = (index: number) => index === 0 ? "primary" : `fallback_${index}`;
       const byName = (name: string) => providers.find((provider) => provider.name === name);
@@ -3970,7 +3983,7 @@ Deno.serve(async (request: Request) => {
     // Direct paid providers stay blocked until their own EMA wallet tariff and reservation path is implemented.
 
     const paidProviderNames: Record<string, string> = {
-      gemini: "Gemini", zai: "Z.ai", netarz: "NetArz", gapgpt: "GapGPT",
+      gemini: "Gemini", zai: "Z.ai", netarz: "NetArz", gapgpt: "GapGPT", openrouter: "OpenRouter",
     };
     if (paidProviderNames[requestedProvider] && !superAdminChatAccess) {
       return reply({ error: {
