@@ -1,5 +1,6 @@
 name: Android APK
 # Rebuild after removing the obsolete duplicate compressed office asset.
+# Isolated release attempt for EMA office reset and high-resolution background.
 on:
   workflow_dispatch:
   push:
