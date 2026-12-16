@@ -299,7 +299,7 @@ fun EmaWorkspaceScreen(
                     }
                     else -> availableModels
                 }.ifEmpty { if (costMode == "economy") emptyList() else availableModels }
-                val chosen = availableModels.firstOrNull { it.id == manualId } ?: automaticPool.distinctBy { it.id }.let { pool ->
+                val chosen = automaticPool.firstOrNull { it.id == manualId } ?: automaticPool.distinctBy { it.id }.let { pool ->
                     if (costMode == "balanced") pool.sortedWith(
                         compareBy<EmaAgentModel> { it.estimatedCredits }
                             .thenBy { score(it, agent.key) }
@@ -1358,6 +1358,7 @@ private fun EmaHtmlOffice(
                         .put("name", agent.name)
                         .put("role", agent.role)
                         .put("modelLabel", if (isManager) managerModelLabel.ifBlank { agent.modelLabel } else agent.modelLabel)
+                        .put("modelId", agent.modelId)
                         .put("provider", agent.provider)
                         .put("providerLogo", providerLogoAsset(agent))
                         .put("task", if (isManager) "هماهنگی، تقسیم وظایف و جمع‌بندی خروجی اعضای تیم" else agent.capabilities.joinToString("، "))
