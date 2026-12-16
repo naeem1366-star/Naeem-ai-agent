@@ -56,6 +56,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import com.caverock.androidsvg.SVG
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.viewinterop.AndroidView
@@ -172,6 +174,7 @@ fun EmaWorkspaceScreen(
 ) {
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
+    val clipboardManager = LocalClipboardManager.current
     val memoryStore = remember(context) { WorkspaceMemoryStore(context) }
     val client = remember { AgentClient() }
     val memoryClient = remember { EmaMemoryClient() }
@@ -544,6 +547,29 @@ fun EmaWorkspaceScreen(
                     }
                 }
             }
+            "result" -> {
+                WorkspaceSectionTitle("نتیجهٔ نهایی مأموریت", "خروجی نهایی در این صفحه جدا از گفت‌وگوهای ایجنت‌ها نگهداری می‌شود.")
+                val finalText = taskDetail?.finalOutput.orEmpty()
+                if (finalText.isBlank()) {
+                    EmptyWorkspaceCard("خروجی نهایی هنوز آماده نیست", "پس از تکمیل مأموریت، نتیجهٔ نهایی اینجا نمایش داده می‌شود.")
+                } else {
+                    Card(colors = CardDefaults.cardColors(containerColor = WorkspacePanel), shape = RoundedCornerShape(16.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                            Text(projectTitle.ifBlank { projectType }, color = WorkspaceGold, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            Text(finalText, color = Color.White, fontSize = 12.sp, lineHeight = 19.sp)
+                            OutlinedButton(onClick = { clipboardManager.setText(AnnotatedString(finalText)) }, modifier = Modifier.fillMaxWidth()) {
+                                Icon(Icons.Default.Storage, null); Spacer(Modifier.width(6.dp)); Text("کپی متن نتیجه")
+                            }
+                        }
+                    }
+                }
+                taskDetail?.errorMessage?.takeIf { it.isNotBlank() }?.let {
+                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF321C20)), shape = RoundedCornerShape(12.dp)) {
+                        Text("گزارش خطا: $it", modifier = Modifier.padding(12.dp), color = Color(0xFFFFB8B0), fontSize = 11.sp)
+                    }
+                }
+                OutlinedButton(onClick = { selectedTab = "office" }, modifier = Modifier.fillMaxWidth()) { Text("بازگشت به دفتر ایجنت‌ها") }
+            }
             "memory" -> {
                 WorkspaceSectionTitle("حافظهٔ دفتر کار", "اطلاعاتی که برای پروژه‌های بعدی نگه می‌داری")
                 Card(colors = CardDefaults.cardColors(containerColor = WorkspacePanel), shape = RoundedCornerShape(18.dp)) {
@@ -912,8 +938,14 @@ fun EmaWorkspaceScreen(
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = { selectedTab = "team" }, modifier = Modifier.weight(1f)) { Text("مشاهده اعضا") }
-                        Button(onClick = { selectedTab = "memory" }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = WorkspacePurple)) {
-                            Icon(Icons.Default.Memory, null); Spacer(Modifier.width(5.dp)); Text("حافظه پروژه")
+                        if (taskDetail?.task?.status == "succeeded" || taskDetail?.task?.status == "completed") {
+                            Button(onClick = { selectedTab = "result" }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = WorkspaceGold, contentColor = Color(0xFF17191D))) {
+                                Icon(Icons.Default.CheckCircle, null); Spacer(Modifier.width(5.dp)); Text("نتیجه نهایی")
+                            }
+                        } else {
+                            Button(onClick = { selectedTab = "memory" }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = WorkspacePurple)) {
+                                Icon(Icons.Default.Memory, null); Spacer(Modifier.width(5.dp)); Text("حافظه پروژه")
+                            }
                         }
                     }
                 }
