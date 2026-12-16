@@ -142,8 +142,8 @@ jobs:
               raise SystemExit("3D office asset is missing its CSS or JavaScript blocks.")
           if "font-face{" in visible or "box-sizing:border-box" in visible or "stage-wrap{" in visible:
               raise SystemExit("3D office CSS is outside a style block and would render as visible text.")
-          if "emaSetAgents" not in document:
-              raise SystemExit("3D office asset does not expose the EMA live-agent update function.")
+          if "emaSetAgents" not in document and "NaeemOffice.mount" not in document:
+              raise SystemExit("3D office asset does not expose a supported EMA live-agent update API (emaSetAgents or NaeemOffice.mount).")
           print(f"3D office HTML validated: {len(raw)} bytes, {parser.style_blocks} style blocks, {parser.script_blocks} script blocks.")
           PY
 
