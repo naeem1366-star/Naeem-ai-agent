@@ -711,121 +711,41 @@ fun EmaWorkspaceScreen(
                             Text("اتصال زندهٔ کاتالوگ گیسو پاسخ نداده است؛ فعلاً فقط مدل‌های جایگزین نمایش داده شده‌اند. برای انتخاب مدل‌های گیسو، فهرست را دوباره تازه‌سازی کن.", color = Color(0xFFFFC2A8), fontSize = 10.sp)
                             TextButton(onClick = { scope.launch { refreshWorkspaceModels() } }) { Text("تازه‌سازی فهرست گیسو") }
                         }
-                        run {
-                            val managerModel = availableModels.firstOrNull { it.id == defaultAgentModelId }
-                            Card(colors = CardDefaults.cardColors(containerColor = WorkspacePanel), shape = RoundedCornerShape(13.dp)) {
-                                Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                                    Box(Modifier.size(34.dp).clip(CircleShape).background(Color.White).padding(5.dp), contentAlignment = Alignment.Center) {
-                                        ProviderLogo(
-                                            WorkspaceAgent("manager", "مدیر پروژه", "", "", emptyList(), managerModel?.maker ?: "EMA", managerModel?.name ?: "انتخاب مدل", managerModel?.modelId ?: "", managerModel?.provider ?: ""),
-                                            Modifier.fillMaxSize()
-                                        )
-                                    }
-                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                        Text("مدیر پروژه", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                        Text(managerModel?.name ?: "مدلی انتخاب نشده", color = Color(0xFFD8C7F5), fontSize = 9.sp)
-                                        Text(
-                                            when {
-                                                managerModel == null -> "هزینه: نامشخص"
-                                                managerModel.free -> "رایگان"
-                                                managerModel.estimatedCredits > 0 -> "برآورد: ${managerModel.estimatedCredits * 4} کردیت"
-                                                else -> "قیمت از گیسو دریافت نشد"
-                                            }, color = WorkspaceMuted, fontSize = 9.sp
-                                        )
-                                        Box {
-                                            OutlinedButton(onClick = { expandedModelAgentKey = if (expandedModelAgentKey == "manager") null else "manager" }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 3.dp), modifier = Modifier.height(30.dp)) {
-                                                Text(if (manualAgentModelIds["manager"].isNullOrBlank()) "خودکار · تغییر مدل" else "انتخاب دستی · تغییر مدل", fontSize = 9.sp)
-                                            }
-                                            DropdownMenu(expanded = expandedModelAgentKey == "manager", onDismissRequest = { expandedModelAgentKey = null }, modifier = Modifier.heightIn(max = 360.dp).background(WorkspacePanel)) {
-                                                DropdownMenuItem(text = { Text("انتخاب خودکار پیشنهادی", color = Color.White, fontSize = 12.sp) }, onClick = { manualAgentModelIds.remove("manager"); expandedModelAgentKey = null })
-                                                availableModels.forEach { model ->
-                                                    DropdownMenuItem(
-                                                        text = {
-                                                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                                Box(Modifier.size(24.dp).clip(CircleShape).background(Color.White).padding(4.dp), contentAlignment = Alignment.Center) {
-                                                                    ProviderLogo(WorkspaceAgent("model", model.name, "", "", emptyList(), model.maker, model.name, model.modelId, model.provider), Modifier.fillMaxSize())
-                                                                }
-                                                                Column {
-                                                                    Text(model.name, color = Color.White, fontSize = 11.sp)
-                                                                    Text(if (model.free) "رایگان" else if (model.estimatedCredits > 0) "حدود ${model.estimatedCredits * 4} کردیت" else "قیمت نامشخص", color = WorkspaceMuted, fontSize = 9.sp)
-                                                                }
-                                                            }
-                                                        },
-                                                        onClick = { manualAgentModelIds["manager"] = model.id; defaultAgentModelId = model.id; expandedModelAgentKey = null }
-                                                    )
-                                                }
-                                            }
+                        val pickerAgents = listOf(
+                            WorkspaceAgent(
+                                "manager", "مدیر پروژه", "هماهنگی و تقسیم وظایف", "",
+                                emptyList(),
+                                availableModels.firstOrNull { it.id == defaultAgentModelId }?.maker ?: "EMA",
+                                availableModels.firstOrNull { it.id == defaultAgentModelId }?.name ?: "انتخاب خودکار",
+                                availableModels.firstOrNull { it.id == defaultAgentModelId }?.modelId.orEmpty(),
+                                availableModels.firstOrNull { it.id == defaultAgentModelId }?.provider.orEmpty(),
+                                defaultAgentModelId
+                            )
+                        ) + assignedTeam.filter { it.key != "manager" }
+                        Text("اعضای تیم · کارت‌ها را برای تغییر مدل لمس کن", color = WorkspaceMuted, fontSize = 9.sp)
+                        pickerAgents.chunked(3).forEach { rowAgents ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                rowAgents.forEach { agent ->
+                                    val isManager = agent.key == "manager"
+                                    val chosenId = if (isManager) defaultAgentModelId else agent.catalogModelId
+                                    val chosen = availableModels.firstOrNull { it.id == chosenId }
+                                    CompactWorkspaceAgentCard(
+                                        agent = agent,
+                                        models = availableModels,
+                                        chosenModel = chosen,
+                                        isManual = !manualAgentModelIds[agent.key].isNullOrBlank(),
+                                        modifier = Modifier.weight(1f),
+                                        onAuto = {
+                                            manualAgentModelIds.remove(agent.key)
+                                            if (isManager) defaultAgentModelId = ""
+                                        },
+                                        onChoose = { model ->
+                                            manualAgentModelIds[agent.key] = model.id
+                                            if (isManager) defaultAgentModelId = model.id
                                         }
-                                    }
+                                    )
                                 }
-                            }
-                        }
-                        assignedTeam.filter { it.key != "manager" }.forEach { agent ->
-                            Card(colors = CardDefaults.cardColors(containerColor = WorkspacePanel), shape = RoundedCornerShape(13.dp)) {
-                                Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                                    Box(Modifier.size(34.dp).clip(CircleShape).background(Color.White).padding(5.dp), contentAlignment = Alignment.Center) {
-                                        ProviderLogo(agent, Modifier.fillMaxSize())
-                                    }
-                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        Text(agent.name, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                        Text(agent.role, color = WorkspaceMuted, fontSize = 9.sp)
-                                        Text(if (agent.modelId.isBlank()) "مدل: در انتظار فهرست زنده" else "${agent.modelLabel} · ${agent.modelMark}", color = Color(0xFFD8C7F5), fontSize = 9.sp)
-                                        val chosenModel = availableModels.firstOrNull { it.id == agent.catalogModelId }
-                                        Text(
-                                            when {
-                                                chosenModel == null -> "هزینه: نامشخص"
-                                                chosenModel.free -> "رایگان"
-                                                chosenModel.estimatedCredits > 0 -> "برآورد این مرحله: ${chosenModel.estimatedCredits} کردیت"
-                                                else -> "قیمت از گیسو دریافت نشد"
-                                            },
-                                            color = if (chosenModel?.free == true) WorkspaceGreen else WorkspaceMuted,
-                                            fontSize = 9.sp
-                                        )
-                                        Box {
-                                            OutlinedButton(
-                                                onClick = { expandedModelAgentKey = if (expandedModelAgentKey == agent.key) null else agent.key },
-                                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 3.dp),
-                                                modifier = Modifier.height(30.dp)
-                                            ) { Text(if (manualAgentModelIds[agent.key].isNullOrBlank()) "خودکار · تغییر مدل" else "انتخاب دستی · تغییر مدل", fontSize = 9.sp) }
-                                            DropdownMenu(
-                                                expanded = expandedModelAgentKey == agent.key,
-                                                onDismissRequest = { expandedModelAgentKey = null },
-                                                modifier = Modifier.heightIn(max = 360.dp).background(WorkspacePanel)
-                                            ) {
-                                                DropdownMenuItem(
-                                                    text = { Text("انتخاب خودکار پیشنهادی", color = Color.White, fontSize = 12.sp) },
-                                                    onClick = { manualAgentModelIds.remove(agent.key); expandedModelAgentKey = null }
-                                                )
-                                                availableModels.forEach { model ->
-                                                    DropdownMenuItem(
-                                                        text = {
-                                                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                                Box(Modifier.size(24.dp).clip(CircleShape).background(Color.White).padding(4.dp), contentAlignment = Alignment.Center) {
-                                                                    ProviderLogo(
-                                                                        WorkspaceAgent("model", model.name, "", "", emptyList(), model.maker, model.name, model.modelId, model.provider),
-                                                                        Modifier.fillMaxSize()
-                                                                    )
-                                                                }
-                                                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                                                    Text(model.name, color = Color.White, fontSize = 11.sp)
-                                                                    Text(
-                                                                        "${model.maker} · " + when {
-                                                                            model.free -> "رایگان"
-                                                                            model.estimatedCredits > 0 -> "حدود ${model.estimatedCredits} کردیت"
-                                                                            else -> "قیمت نامشخص"
-                                                                        },
-                                                                        color = WorkspaceMuted, fontSize = 9.sp
-                                                                    )
-                                                                }
-                                                            }
-                                                        },
-                                                        onClick = { manualAgentModelIds[agent.key] = model.id; expandedModelAgentKey = null }
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
+                                repeat(3 - rowAgents.size) { Spacer(Modifier.weight(1f)) }
                             }
                         }
                         Card(colors = CardDefaults.cardColors(containerColor = WorkspacePanelAlt), shape = RoundedCornerShape(13.dp)) {
@@ -1260,6 +1180,76 @@ private fun EmaHtmlOffice(
             webView.evaluateJavascript("window.emaSetAgents($safePayload)", null)
         }
     )
+}
+
+
+@Composable
+private fun CompactWorkspaceAgentCard(
+    agent: WorkspaceAgent,
+    models: List<EmaAgentModel>,
+    chosenModel: EmaAgentModel?,
+    isManual: Boolean,
+    modifier: Modifier = Modifier,
+    onAuto: () -> Unit,
+    onChoose: (EmaAgentModel) -> Unit
+) {
+    var expanded by remember(agent.key) { mutableStateOf(false) }
+    Card(
+        modifier = modifier.heightIn(min = 132.dp),
+        colors = CardDefaults.cardColors(containerColor = WorkspacePanel),
+        shape = RoundedCornerShape(12.dp)
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 5.dp, vertical = 7.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            Box(Modifier.size(28.dp).clip(CircleShape).background(Color.White).padding(4.dp), contentAlignment = Alignment.Center) {
+                ProviderLogo(agent, Modifier.fillMaxSize())
+            }
+            Text(agent.name, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1, textAlign = TextAlign.Center)
+            Text(chosenModel?.name ?: "مدل انتخاب نشده", color = Color(0xFFD8C7F5), fontSize = 7.5.sp, maxLines = 2, lineHeight = 9.sp, textAlign = TextAlign.Center, minLines = 2)
+            Text(
+                when {
+                    chosenModel == null -> "هزینه نامشخص"
+                    chosenModel.free -> "رایگان"
+                    chosenModel.estimatedCredits > 0L -> "${chosenModel.estimatedCredits * 4} کردیت"
+                    else -> "قیمت نامشخص"
+                },
+                color = if (chosenModel?.free == true) WorkspaceGreen else WorkspaceMuted,
+                fontSize = 7.sp,
+                maxLines = 1
+            )
+            Box {
+                OutlinedButton(
+                    onClick = { expanded = true },
+                    modifier = Modifier.fillMaxWidth().height(27.dp),
+                    contentPadding = PaddingValues(horizontal = 2.dp, vertical = 0.dp)
+                ) { Text(if (isManual) "دستی" else "خودکار", fontSize = 8.sp, maxLines = 1) }
+                DropdownMenu(
+                    expanded = expanded,
+                    onDismissRequest = { expanded = false },
+                    modifier = Modifier.heightIn(max = 340.dp).background(WorkspacePanel)
+                ) {
+                    DropdownMenuItem(
+                        text = { Text("انتخاب خودکار", color = Color.White, fontSize = 11.sp) },
+                        onClick = { onAuto(); expanded = false }
+                    )
+                    models.forEach { model ->
+                        DropdownMenuItem(
+                            text = {
+                                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                    Text(model.name, color = Color.White, fontSize = 10.sp)
+                                    Text(if (model.free) "رایگان" else if (model.estimatedCredits > 0L) "${model.estimatedCredits * 4} کردیت" else "قیمت نامشخص", color = WorkspaceMuted, fontSize = 8.sp)
+                                }
+                            },
+                            onClick = { onChoose(model); expanded = false }
+                        )
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable
