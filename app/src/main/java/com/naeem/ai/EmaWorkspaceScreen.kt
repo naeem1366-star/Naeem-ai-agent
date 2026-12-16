@@ -1161,6 +1161,7 @@ private fun EmaHtmlOffice(
 ) {
     val latestTeam by rememberUpdatedState(team)
     val latestCallback by rememberUpdatedState(onAgentClick)
+    var officeHeight by remember { mutableStateOf(520) }
     val colors = listOf("#38bdf8", "#a78bfa", "#f472b6", "#2dd4bf", "#fb923c", "#94a3b8", "#fb7185", "#4ade80")
     val payload = remember(team, activeAgentKey, taskStatus, managerModelLabel) {
         JSONArray().apply {
@@ -1193,7 +1194,7 @@ private fun EmaHtmlOffice(
     }
 
     AndroidView(
-        modifier = Modifier.fillMaxWidth().height(430.dp),
+        modifier = Modifier.fillMaxWidth().height(officeHeight.dp),
         factory = { context ->
             WebView(context).apply {
                 settings.javaScriptEnabled = true
@@ -1210,6 +1211,12 @@ private fun EmaHtmlOffice(
                     fun selectAgent(key: String) {
                         hostWebView.post {
                             latestTeam.firstOrNull { it.key == key }?.let(latestCallback)
+                        }
+                    }
+                    @JavascriptInterface
+                    fun setOfficeHeight(height: Int) {
+                        hostWebView.post {
+                            officeHeight = height.coerceIn(360, 1800)
                         }
                     }
                 }, "EmaBridge")
