@@ -4553,8 +4553,11 @@ Deno.serve(async (request: Request) => {
             const providerText = await upstream.text();
             const providerDetail = providerText.slice(0, 240);
             lastFailure = provider.name + "_http_" + upstream.status;
-            const isFreeRoute = provider.experiential || provider.name === "Groq" || provider.gisooFree || provider.openrouterFree || provider.openrouterFree;
-            const retryable = upstream.status === 408 || upstream.status === 425 ||
+            const isFreeRoute = provider.experiential || provider.name === "Groq" || provider.gisooFree || provider.openrouterFree;
+            // A 413 from a free provider can mean its TPM/context ceiling is lower
+            // than this conversation. Do not stop the automatic free chain: try
+            // the next verified-free provider/model with the same user request.
+            const retryable = upstream.status === 408 || upstream.status === 413 || upstream.status === 425 ||
               upstream.status === 429 || upstream.status >= 500 ||
               (isFreeRoute && [400, 401, 402, 403, 404].includes(upstream.status));
             console.warn(retryable
