@@ -4194,11 +4194,16 @@ Deno.serve(async (request: Request) => {
           }
         }
         if (!modelCandidates.length) {
-          lastFailure = containsImage
-            ? "Experiential_no_callable_free_vision_model"
-            : "Experiential_no_callable_free_only_model";
+          // Do not overwrite a concrete upstream failure (for example Groq 429)
+          // with a secondary "no Experiential model" result from a later lane.
+          if (lastFailure === "provider_unavailable") {
+            lastFailure = containsImage
+              ? "Experiential_no_callable_free_vision_model"
+              : "Experiential_no_callable_free_only_model";
+          }
           console.info("EMA skipped Experiential because no compatible free-only model was returned.", {
             modality: containsImage ? "vision" : "text",
+            previous_failure: lastFailure,
           });
           continue;
         }
@@ -4273,23 +4278,25 @@ Deno.serve(async (request: Request) => {
       console.error("All EMA chat providers failed", { reason: lastFailure, modality: containsImage ? "vision" : "text" });
       const authFailure = /_http_(401|403)$/.test(lastFailure);
       const manualSelection = requestedProvider !== "auto";
-      const experientialUnavailable = requestedProvider.startsWith("experiential_") && /Experiential.*_http_503|Experiential_models_http_503/.test(lastFailure);
-      const experientialRateLimited = requestedProvider.startsWith("experiential_") && /_http_429/.test(lastFailure);
+      const anyRateLimited = /_http_429$/.test(lastFailure);
+      const experientialUnavailable = /Experiential.*_http_503|Experiential_models_http_503/.test(lastFailure);
+      const experientialRateLimited = requestedProvider.startsWith("experiential_") && anyRateLimited;
       const experientialNoCallableModel = lastFailure.includes("Experiential_no_callable_free_only_model");
       const publicMessage = containsImage
-        ? "در حال حاضر مدل سازگار و رایگان برای تحلیل تصویر در دسترس نیست؛ هیچ هزینه‌ای از کیف پول ایما کسر نشده است."
+        ? "در حال حاضر هیچ مسیر رایگانِ سازگار برای تحلیل تصویر پاسخ نداد؛ هیچ هزینه‌ای از کیف پول ایما کسر نشده است."
         : experientialUnavailable
-          ? "سرویس Experiential برای مدل انتخاب‌شده فعلاً خطای 503 می‌دهد؛ این خطا از سمت ارائه‌دهنده است، نه از انتخاب منو. کمی بعد دوباره امتحان کن."
-          : experientialRateLimited
-            ? "سهمیه درخواست مدل انتخاب‌شده در Experiential موقتاً به سقف رسیده است؛ کمی بعد دوباره امتحان کن."
+          ? "مسیر Experiential موقتاً در دسترس نیست؛ ایما مسیرهای رایگان دیگر را هم بررسی کرد. کمی بعد دوباره تلاش کن."
+          : anyRateLimited
+            ? "مسیرهای رایگان فعلاً با محدودیت درخواست روبه‌رو هستند؛ ایما همهٔ مسیرهای مجاز را بررسی کرد و هزینه‌ای از کیف پول EMA کسر نکرد."
             : experientialNoCallableModel
-              ? "این مدل در فهرست قابل‌فراخوانی و رایگان حساب Experiential فعلاً موجود نیست؛ مدل دیگری را انتخاب کن. هیچ هزینه‌ای از کیف پول EMA کسر نشده است."
+              ? "در حال حاضر مسیر رایگان Experiential مدل قابل‌فراخوانی ندارد؛ مسیرهای رایگان دیگر هم پاسخ ندادند. کمی بعد دوباره تلاش کن."
               : manualSelection
-                ? "موتور انتخاب‌شده و گزینه‌های رایگان جایگزین پاسخ ندادند؛ یک موتور رایگان دیگر را انتخاب کن و دوباره آزمایش کن. هیچ هزینه‌ای از کیف پول EMA کسر نشده است."
+                ? "موتور انتخاب‌شده و مسیرهای رایگان جایگزین پاسخ ندادند؛ هزینه‌ای از کیف پول ایما کسر نشده است."
                 : authFailure
-                  ? "کلید دسترسی یکی از موتورهای هوش مصنوعی معتبر نیست یا مجوز لازم را ندارد؛ تنظیم کلید در سرور باید اصلاح شود."
-                  : "موتورهای هوش مصنوعی ایما موقتاً پاسخگو نیستند؛ لطفاً کمی بعد دوباره تلاش کن.";
+                  ? "اتصال یا مجوز یکی از مسیرهای هوش مصنوعی معتبر نیست؛ تنظیم کلید سرور باید بررسی شود."
+                  : "همهٔ مسیرهای رایگان هوش مصنوعی ایما بررسی شدند اما در این نوبت پاسخ معتبری ندادند؛ ایما می‌تواند بعداً دوباره تلاش کند.";
       const publicCode = containsImage ? "VISION_MODEL_NOT_AVAILABLE"
+        : anyRateLimited ? "FREE_PROVIDERS_RATE_LIMITED"
         : experientialUnavailable ? "EXPERIENTIAL_PROVIDER_UNAVAILABLE"
         : experientialRateLimited ? "EXPERIENTIAL_RATE_LIMITED"
         : experientialNoCallableModel ? "EXPERIENTIAL_MODEL_NOT_CALLABLE"
