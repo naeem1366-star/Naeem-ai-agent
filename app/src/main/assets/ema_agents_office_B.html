@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>EMA — دفتر زنده ایجنت‌ها | نسخه B</title>
+<style>
+html,body{margin:0;background:#050a12;color:#e8f6f4;font-family:Tahoma,system-ui,sans-serif}
+body{padding:10px}#naeem-office-live{max-width:1100px;margin:auto}
+</style>
+</head>
+<body>
+<div id="naeem-office-live" aria-label="دفتر زنده ایجنت‌های EMA"></div>
+<script>
+/* EMA Office B — isolated 3D animated office.
+   Based on the supplied NaeemOfficeLive concept.
+   Demo agents are deliberately disabled. Feed real EMA state with office.update().
+*/
+(function(global){
+'use strict';
+var UID=0,PALETTE=['#38bdf8','#a78bfa','#f472b6','#2dd4bf','#fb923c','#4ade80'];
+var MODEL={gpt:'#74e0b8',claude:'#ffb37a',gemini:'#8ab4ff',llama:'#7aa7ff',deepseek:'#6fb8ff',qwen:'#c79bff',grok:'#e5e7eb'};
+var CSS=`
+.nol-root{position:relative;overflow:hidden;min-height:520px;border:1px solid #245267;border-radius:20px;background:radial-gradient(ellipse at 50% 35%,#17415a,#0a1a2e 58%,#050b14);color:#e8f6f4;direction:rtl;user-select:none}
+.nol-root *{box-sizing:border-box}.nol-hud{position:absolute;z-index:5;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.nol-hud span{padding:7px 10px;border:1px solid #28566a;border-radius:20px;background:#061522e8;font-size:11px}
+.nol-stage{position:absolute;inset:65px 0 0;perspective:1100px;overflow:hidden}
+.nol-floor{position:absolute;left:50%;top:48%;width:920px;height:680px;transform:translate(-50%,-50%) rotateX(58deg) rotateZ(-27deg);transform-style:preserve-3d;background-color:#10283b;background-image:linear-gradient(#2dd4bf20 1px,transparent 1px),linear-gradient(90deg,#2dd4bf20 1px,transparent 1px);background-size:42px 42px;box-shadow:0 0 0 3px #2dd4bf55,inset 0 0 90px #020914}
+.nol-wall{position:absolute;left:50%;top:7%;width:min(88%,850px);height:105px;transform:translateX(-50%);border:2px solid #2dd4bf66;background:linear-gradient(110deg,#081726,#12334a,#081726);box-shadow:0 0 28px #2dd4bf33;display:grid;place-items:center}
+.nol-logo{font-size:clamp(28px,6vw,48px);font-weight:900;letter-spacing:9px;color:#a8fff0;text-shadow:0 0 12px #2dd4bf,0 0 30px #2dd4bf}
+.nol-agents{position:absolute;inset:155px 12px 20px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-content:center;gap:22px 12px;max-width:900px;margin:auto}
+.nol-agent{position:relative;min-width:0;height:220px;border:1px solid color-mix(in srgb,var(--c) 55%,transparent);border-radius:15px;background:linear-gradient(145deg,#142c40ed,#071522f2);box-shadow:0 10px 24px #0008;transform:translateZ(0);padding:10px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end}
+.nol-model{position:absolute;top:8px;left:8px;right:8px;text-align:center;border:1px solid var(--m);border-radius:10px;background:#061522;color:#fff;font-size:10px;padding:5px;direction:ltr;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nol-monitor{position:absolute;top:48px;width:78%;height:72px;border:5px solid #202b3b;border-bottom-width:8px;border-radius:7px;background:#06101e;box-shadow:0 0 16px var(--c);overflow:hidden;padding:7px;display:flex;gap:4px;align-items:flex-end}
+.nol-monitor i{display:block;flex:1;height:var(--h);background:linear-gradient(var(--c),#14374a);animation:nol-bars 1.8s ease-in-out infinite alternate}
+.nol-monitor i:nth-child(2n){animation-delay:.4s}.nol-monitor i:nth-child(3n){animation-delay:.8s}
+.nol-agent.idle .nol-monitor{opacity:.3;box-shadow:none}.nol-agent.idle .nol-monitor i{animation-play-state:paused}
+.nol-person{position:relative;width:76px;height:82px;margin-bottom:0;animation:nol-work 2.8s ease-in-out infinite}
+.nol-head{position:absolute;top:0;left:25px;width:28px;height:30px;border-radius:48%;background:var(--skin);box-shadow:inset 0 5px 0 #38271e}
+.nol-body{position:absolute;left:13px;top:30px;width:52px;height:48px;border-radius:18px 18px 7px 7px;background:linear-gradient(120deg,#526a83,var(--c));}
+.nol-arm{position:absolute;top:47px;width:37px;height:10px;border-radius:10px;background:var(--skin);transform-origin:5px 5px;animation:nol-type .45s ease-in-out infinite alternate}
+.nol-arm.a{left:5px;transform:rotate(-18deg)}.nol-arm.b{right:1px;transform:rotate(18deg);animation-delay:.2s}
+.nol-agent.idle .nol-person{animation:nol-idle 4s ease-in-out infinite}.nol-agent.idle .nol-arm{animation:none}
+.nol-name{font-size:14px;font-weight:bold;margin-top:3px}.nol-role{font-size:10px;color:#a9c6c4;margin-top:3px}
+.nol-state{position:absolute;bottom:8px;left:8px;width:8px;height:8px;border-radius:50%;background:#34d399;box-shadow:0 0 10px #34d399}
+.nol-agent.idle .nol-state{background:#fbbf24;box-shadow:0 0 8px #fbbf24}
+.nol-links{position:absolute;inset:150px 0 0;pointer-events:none}
+.nol-link{position:absolute;height:2px;transform-origin:left center;background:linear-gradient(90deg,transparent,#5eead4,#fff,#5eead4,transparent);filter:drop-shadow(0 0 5px #5eead4);animation:nol-flow 1s linear infinite}
+.nol-msg{position:absolute;top:-25px;left:40%;font-size:10px;color:#06202a;background:#c9fff5;border-radius:10px;padding:4px 8px;white-space:nowrap}
+.nol-agent button{position:absolute;inset:0;border:0;background:transparent;color:inherit;cursor:pointer}
+@keyframes nol-bars{from{transform:scaleY(.25);opacity:.55}to{transform:scaleY(1);opacity:1}}
+@keyframes nol-work{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+@keyframes nol-type{from{rotate:-8deg}to{rotate:12deg}}
+@keyframes nol-idle{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}
+@keyframes nol-flow{to{background-position:45px 0}}
+@media(max-width:650px){body{padding:5px}.nol-root{min-height:900px}.nol-stage{inset:65px 0 0}.nol-floor{width:680px;height:1000px;top:52%;transform:translate(-50%,-50%) rotateX(62deg) rotateZ(-7deg)}.nol-wall{top:5%;height:90px}.nol-agents{inset:135px 8px 18px;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 8px;align-content:start}.nol-agent{height:205px}.nol-monitor{height:62px;top:45px}}
+@media(prefers-reduced-motion:reduce){.nol-root *{animation:none!important}}
+`;
+function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function colorFor(model){var s=String(model||'').toLowerCase();for(var k in MODEL)if(s.indexOf(k)>=0)return MODEL[k];return '#5eead4'}
+function mount(el,opts){
+ opts=opts||{};var uid=++UID,style=document.getElementById('nol-b-style');if(!style){style=document.createElement('style');style.id='nol-b-style';style.textContent=CSS;document.head.appendChild(style)}
+ var state={agents:[],links:[]},ro=null;
+ el.classList.add('nol-root');
+ function update(data){
+  data=data||{};state.agents=(data.agents||[]).map(function(a,i){var x=Object.assign({},a);x.id=String(x.id==null?'agent-'+i:x.id);x.status=x.status==='idle'?'idle':'working';return x});
+  state.links=(data.links||[]).filter(function(l){return l&&l.from!=null&&l.to!=null&&l.active!==false});
+  render();
+ }
+ function render(){
+  var a=state.agents,by={};a.forEach(function(x,i){by[x.id]=i});
+  var h='<div class="nol-hud"><span>🟢 '+a.filter(function(x){return x.status==='working'}).length+' در حال کار</span><span>🟡 '+a.filter(function(x){return x.status==='idle'}).length+' بیکار</span><span>✦ '+state.links.length+' ارتباط فعال</span></div><div class="nol-stage"><div class="nol-wall"><div class="nol-logo">EMA</div></div><div class="nol-floor"></div><div class="nol-links">';
+  state.links.forEach(function(l){if(by[l.from]==null||by[l.to]==null)return;var i=by[l.from],j=by[l.to],cols=window.innerWidth<650?2:3;var x1=(i%cols+.5)/cols*100,y1=(Math.floor(i/cols)+.5)*220+40,x2=(j%cols+.5)/cols*100,y2=(Math.floor(j/cols)+.5)*220+40;var dx=(x2-x1)*el.clientWidth/100,dy=y2-y1,len=Math.sqrt(dx*dx+dy*dy),deg=Math.atan2(dy,dx)*180/Math.PI;h+='<div class="nol-link" style="left:'+x1+'%;top:'+y1+'px;width:'+len+'px;transform:rotate('+deg+'deg)">'+(l.message?'<span class="nol-msg">'+esc(String(l.message).slice(0,40))+'</span>':'')+'</div>'});
+  h+='</div><div class="nol-agents">';
+  a.forEach(function(x,i){var idle=x.status==='idle',c=x.color||PALETTE[i%PALETTE.length],m=colorFor(x.model),seed=(i*17+31)%6,skin=['#f0c6a3','#d8a27a','#b57c55','#8a5a3a','#e6b48c','#c68f68'][seed];h+='<div class="nol-agent '+(idle?'idle':'')+'" style="--c:'+esc(c)+';--m:'+m+';--skin:'+skin+'"><div class="nol-model">'+esc(x.model||'AI')+'</div><div class="nol-monitor"><i style="--h:35%"></i><i style="--h:70%"></i><i style="--h:52%"></i><i style="--h:88%"></i><i style="--h:60%"></i></div><div class="nol-person"><i class="nol-head"></i><i class="nol-body"></i><i class="nol-arm a"></i><i class="nol-arm b"></i></div><div class="nol-name">'+esc(x.name||'Agent')+'</div><div class="nol-role">'+esc(idle?'بیکار':(x.role||x.task||'در حال کار'))+'</div><i class="nol-state"></i><button type="button" data-id="'+esc(x.id)+'" aria-label="'+esc(x.name||'Agent')+'"></button></div>'});
+  h+='</div></div>';el.innerHTML=h;
+ }
+ function onClick(e){var b=e.target.closest('[data-id]');if(!b)return;var a=state.agents.find(function(x){return x.id===b.getAttribute('data-id')});if(a&&typeof opts.onSelect==='function')opts.onSelect(a)}
+ el.addEventListener('click',onClick);if(global.ResizeObserver){ro=new ResizeObserver(render);ro.observe(el)}
+ if(opts.agents)update({agents:opts.agents,links:opts.links||[]});else render();
+ return {update:update,setStatus:function(id,status){update({agents:state.agents.map(function(a){return Object.assign({},a,{status:String(a.id)===String(id)?status:a.status})}),links:state.links})},setLinks:function(links){update({agents:state.agents,links:links})},destroy:function(){if(ro)ro.disconnect();el.removeEventListener('click',onClick);el.innerHTML=''}};
+}
+global.NaeemOfficeLiveB={mount:mount};
+})(window);
+</script>
+</body>
+</html>
