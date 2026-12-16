@@ -32,6 +32,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Memory
@@ -968,8 +969,9 @@ fun EmaWorkspaceScreen(
                             taskDetail?.errorMessage?.takeIf { it.isNotBlank() }?.let { Text(it, color = Color(0xFFFFA5A0), fontSize = 10.sp) }
                         }
                     }
-                    if (activeTaskId.isNotBlank()) {
+                    if (activeTaskId.isNotBlank() || team.isNotEmpty()) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (activeTaskId.isNotBlank()) {
                             OutlinedButton(
                                 onClick = {
                                     scope.launch {
@@ -991,6 +993,7 @@ fun EmaWorkspaceScreen(
                                 if (projectActionBusy) CircularProgressIndicator(Modifier.size(15.dp), strokeWidth = 2.dp)
                                 else Icon(Icons.Default.CheckCircle, null)
                                 Spacer(Modifier.width(5.dp)); Text("پایان پروژه")
+                            }
                             }
                             OutlinedButton(
                                 onClick = { showDeleteProjectDialog = true },
@@ -1032,7 +1035,7 @@ fun EmaWorkspaceScreen(
                             error = ""
                             runCatching {
                                 val token = runCatching { accessTokenProvider().ifBlank { accessToken } }.getOrDefault(accessToken)
-                                client.deleteTask(token, activeTaskId)
+                                if (activeTaskId.isNotBlank()) client.deleteTask(token, activeTaskId)
                                 memoryStore.clearProject()
                                 activeTaskId = ""
                                 taskDetail = null
