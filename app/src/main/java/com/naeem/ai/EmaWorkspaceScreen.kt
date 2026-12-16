@@ -1401,9 +1401,11 @@ private fun EmaHtmlOffice(
                 }, "EmaBridge")
                 webViewClient = object : WebViewClient() {
                     override fun onPageFinished(view: WebView, url: String?) {
-                        (view.tag as? String)?.let { data ->
+                        (view.tag as? Pair<*, *>)?.let { cached ->
+                            val data = cached.first as? String ?: return@let
+                            val links = cached.second as? String ?: "[]"
                             view.evaluateJavascript(
-                                "window.EMA_AGENTS = $data; (function(){var p=$data;var links=$safeLinks;if(window.NaeemOffice&&document.getElementById('naeem-office')){if(!window.emaOfficeInstance){window.emaOfficeInstance=window.NaeemOffice.mount(document.getElementById('naeem-office'),{agents:p,links:links,onSelect:function(a){if(window.EmaBridge){window.EmaBridge.selectAgent(a.id);}}});}else{window.emaOfficeInstance.update({agents:p,links:links});}}else if(typeof window.emaSetAgents==='function'){window.emaSetAgents(p);}p.forEach(function(a){if(!a.providerLogo)return;var label=Array.prototype.find.call(document.querySelectorAll('.nof-label[data-nof-id]'),function(x){return x.getAttribute('data-nof-id')===a.id;});if(label&&!label.querySelector('.nof-provider-logo')){var img=document.createElement('img');img.className='nof-provider-logo';img.alt='';img.src='file:///android_asset/'+a.providerLogo;img.style.cssText='width:17px;height:17px;object-fit:contain;flex:none;margin-inline-start:3px;';label.appendChild(img);}});})();",
+                                "window.EMA_AGENTS = $data; (function(){var p=$data;var links=$links;if(window.NaeemOffice&&document.getElementById('naeem-office')){if(!window.emaOfficeInstance){window.emaOfficeInstance=window.NaeemOffice.mount(document.getElementById('naeem-office'),{agents:p,links:links,onSelect:function(a){if(window.EmaBridge){window.EmaBridge.selectAgent(a.id);}}});}else{window.emaOfficeInstance.update({agents:p,links:links});}}else if(typeof window.emaSetAgents==='function'){window.emaSetAgents(p);}p.forEach(function(a){if(!a.providerLogo)return;var label=Array.prototype.find.call(document.querySelectorAll('.nof-label[data-nof-id]'),function(x){return x.getAttribute('data-nof-id')===a.id;});if(label&&!label.querySelector('.nof-provider-logo')){var img=document.createElement('img');img.className='nof-provider-logo';img.alt='';img.src='file:///android_asset/'+a.providerLogo;img.style.cssText='width:17px;height:17px;object-fit:contain;flex:none;margin-inline-start:3px;';label.appendChild(img);}});})();",
                                 null
                             )
                         }
@@ -1413,12 +1415,12 @@ private fun EmaHtmlOffice(
                 // through a UTF-8 String: the supplied source contains legacy byte sequences.
                 // Direct file loading lets WebView honor the document's own charset and parse
                 // its <style>/<script> blocks instead of accidentally treating source text as HTML data.
-                setTag(safePayload)
+                setTag(Pair(safePayload, safeLinks))
                 loadUrl("file:///android_asset/ema_agents_office.html")
             }
         },
         update = { webView ->
-            webView.tag = safePayload
+            webView.tag = Pair(safePayload, safeLinks)
             webView.evaluateJavascript(
                 "window.EMA_AGENTS = $safePayload; (function(){var p=$safePayload;var links=$safeLinks;if(window.NaeemOffice&&document.getElementById('naeem-office')){if(!window.emaOfficeInstance){window.emaOfficeInstance=window.NaeemOffice.mount(document.getElementById('naeem-office'),{agents:p,links:links,onSelect:function(a){if(window.EmaBridge){window.EmaBridge.selectAgent(a.id);}}});}else{window.emaOfficeInstance.update({agents:p,links:links});}}else if(typeof window.emaSetAgents==='function'){window.emaSetAgents(p);}p.forEach(function(a){if(!a.providerLogo)return;var label=Array.prototype.find.call(document.querySelectorAll('.nof-label[data-nof-id]'),function(x){return x.getAttribute('data-nof-id')===a.id;});if(label&&!label.querySelector('.nof-provider-logo')){var img=document.createElement('img');img.className='nof-provider-logo';img.alt='';img.src='file:///android_asset/'+a.providerLogo;img.style.cssText='width:17px;height:17px;object-fit:contain;flex:none;margin-inline-start:3px;';label.appendChild(img);}});})();",
                 null
