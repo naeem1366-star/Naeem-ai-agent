@@ -5542,25 +5542,9 @@ private fun PostLoginOrbWelcome(onFinished: () -> Unit) {
         }
     }
 
-    val pulse = rememberInfiniteTransition(label = "emaIntroPulse")
-    val logoScale by pulse.animateFloat(
-        initialValue = 0.92f,
-        targetValue = 1.04f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1750, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "emaLogoScale"
-    )
-    val logoAlpha by pulse.animateFloat(
-        initialValue = 0.10f,
-        targetValue = 0.82f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1750, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "emaLogoAlpha"
-    )
+    // Fade only the EMA mark in gradually over the existing intro video timeline.
+    // The video playback and its original presentation remain untouched.
+    val logoAlpha = (0.18f + videoProgress.coerceIn(0f, 1f) * 0.42f).coerceIn(0.18f, 0.60f)
 
     Box(Modifier.fillMaxSize()) {
         AndroidView(
@@ -5578,30 +5562,16 @@ private fun PostLoginOrbWelcome(onFinished: () -> Unit) {
             update = { view -> if (view.player !== player) view.player = player }
         )
 
-        // Large centered EMA mark breathes in and out while the intro video loads.
-        Column(
-            modifier = Modifier.align(Alignment.Center),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Image(
-                painter = painterResource(R.drawable.ic_brain_mark),
-                contentDescription = "EMA",
-                modifier = Modifier.size(132.dp).graphicsLayer {
-                    scaleX = logoScale
-                    scaleY = logoScale
-                    alpha = logoAlpha
-                },
-                contentScale = ContentScale.Fit
-            )
-            Text(
-                "EMA",
-                color = Color.White.copy(alpha = logoAlpha),
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 8.sp
-            )
-        }
+        // Move the existing in-app EMA mark to the center; only its opacity follows loading.
+        Image(
+            painter = painterResource(R.drawable.ic_brain_mark),
+            contentDescription = "EMA",
+            modifier = Modifier
+                .align(Alignment.Center)
+                .size(88.dp)
+                .graphicsLayer { alpha = logoAlpha },
+            contentScale = ContentScale.Fit
+        )
 
         // Progress remains anchored at the bottom and follows the actual video timeline.
         Column(
