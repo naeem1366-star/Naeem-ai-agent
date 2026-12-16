@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>دفتر فعالیت ایجنت‌ها</title>
 <style>
-  body { margin: 0; padding: 24px; background: #0b1020; font-family: Vazirmatn, Tahoma, system-ui, sans-serif; }
+  body { margin: 0; padding: 0; background: #0b1020; font-family: Vazirmatn, Tahoma, system-ui, sans-serif; }
 </style>
 </head>
 <body>
@@ -24,12 +24,12 @@
     '.nof-floor{position:absolute;transform-style:preserve-3d}',
     '.nof-abs{position:absolute}',
     '.nof-3d{position:absolute;transform-style:preserve-3d}',
-    '.nof-label{position:absolute;left:8px;top:28px;width:114px;height:44px;padding:0 9px;display:flex;align-items:center;gap:8px;cursor:pointer;border-radius:12px;background:rgba(11,16,32,.94);color:#e8edf7;font-family:inherit;text-align:right}',
+    '.nof-label{position:absolute;left:8px;top:28px;width:190px;min-height:64px;padding:7px 10px;display:flex;align-items:center;gap:9px;cursor:pointer;border-radius:13px;background:rgba(11,16,32,.97);color:#e8edf7;font-family:inherit;text-align:right;white-space:normal}',
     '.nof-label:focus-visible{outline:2px solid #fbbf24;outline-offset:2px}',
     '.nof-dot{flex:none;width:8px;height:8px;border-radius:50%}',
-    '.nof-name{font-size:13px;font-weight:800;line-height:1.2;display:block}',
-    '.nof-role{font-size:11px;color:#b3bfd6;line-height:1.2;display:block}',
-    '.nof-bubble{position:absolute;left:4px;top:0;width:122px;height:22px;padding:0 8px;border-radius:11px;background:#fff;color:#0b1020;font-size:11px;font-weight:600;line-height:22px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}',
+    '.nof-name{font-size:23px;font-weight:900;line-height:1.25;display:block;white-space:normal}',
+    '.nof-role{font-size:17px;color:#c5d0e5;line-height:1.25;display:block;white-space:normal}',
+    '.nof-bubble{position:absolute;left:4px;top:0;width:190px;min-height:28px;padding:4px 8px;border-radius:11px;background:#fff;color:#0b1020;font-size:15px;font-weight:700;line-height:20px;white-space:normal;overflow:hidden;text-overflow:ellipsis;text-align:center}',
     '.nof-fig{position:absolute;left:37px;bottom:0;width:56px;height:90px}',
     '.nof-fig.work{animation:nof-bob 2.4s ease-in-out infinite}',
     '.nof-fig.idle{filter:grayscale(.9) brightness(.72)}',
@@ -60,8 +60,8 @@
     var s = document.createElement('style'); s.id = 'nof-style'; s.appendChild(document.createTextNode(CSS)); document.head.appendChild(s);
   }
   function layout(n) {
-    var cols = n > 9 ? 4 : 3, rows = Math.max(1, Math.ceil(n / cols));
-    var W = MX * 2 + (cols - 1) * COLGAP + DW, H = MTOP + (rows - 1) * ROWGAP + DD + 90, pos = [];
+    var mobile = (global.innerWidth || 960) <= 560;\n    var cols = mobile ? 2 : (n > 9 ? 4 : 3), rows = Math.max(1, Math.ceil(n / cols));
+    var gapX = mobile ? 220 : COLGAP, gapY = mobile ? 150 : ROWGAP;\n    var W = MX * 2 + (cols - 1) * gapX + DW, H = MTOP + (rows - 1) * gapY + DD + 90, pos = [];
     for (var i = 0; i < n; i++) {
       var r = Math.floor(i / cols), c = i % cols, inRow = Math.min(cols, n - r * cols), off = (cols - inRow) * COLGAP / 2;
       pos.push({ sx: MX + off + c * COLGAP, sy: MTOP + r * ROWGAP });
