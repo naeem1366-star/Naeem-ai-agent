@@ -916,20 +916,25 @@ fun EmaWorkspaceScreen(
                                 }
                                 Button(
                                     onClick = {
-                                        if (wizardStep < 2) {
-                                            if (wizardStep == 1 && projectGoal.isBlank()) error = "شرح پروژه را وارد کن."
-                                            else { error = ""; wizardStep++ }
-                                        } else {
-                                            team = assignedTeam
-                                            memoryStore.saveProject("", projectTitle.ifBlank { projectType }, projectType, projectGoal)
-                                            selectedAgent = null
-                                            taskDetail = null
-                                            activeTaskId = ""
-                                            taskSaved = false
-                                            notice = "تیم آماده است. برای شروع واقعی مأموریت، دکمهٔ «شروع کار گروه» را در دفتر کار بزن."
-                                            error = ""
-                                            wizardStep = 0
-                                            selectedTab = "office"
+                                        when {
+                                            wizardStep < 2 && wizardStep == 1 && projectGoal.isBlank() -> {
+                                                error = "شرح پروژه را وارد کن."
+                                            }
+                                            wizardStep < 2 -> {
+                                                error = ""
+                                                wizardStep++
+                                            }
+                                            else -> {
+                                                team = assignedTeam
+                                                memoryStore.saveProject("", projectTitle.ifBlank { projectType }, projectType, projectGoal)
+                                                selectedAgent = null
+                                                taskDetail = null
+                                                activeTaskId = ""
+                                                taskSaved = false
+                                                notice = "تیم آماده است. برای شروع واقعی مأموریت، دکمهٔ «شروع کار گروه» را در دفتر کار بزن."
+                                                error = ""
+                                                wizardStep = 0
+                                                selectedTab = "office"
                                             }
                                         }
                                     },
