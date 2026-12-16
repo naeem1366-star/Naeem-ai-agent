@@ -189,19 +189,31 @@ Deno.serve(async (request: Request) => {
   };
 
   const invokeWithFallback = async (primary: any, messages: any[], maxTokens = 1800, alternates: any[] = [], deadlineAt = Number.MAX_SAFE_INTEGER) => {
+    // Keep a user's chosen paid model as the primary. If it returns an empty body,
+    // retry it once, then recover with available free models rather than failing the task.
+    const freeAlternates = alternates.filter((item) => item?.free === true && item?.id && item.id !== primary?.id);
     const candidates = primary?.free === true
-      ? [primary, ...alternates.filter((item) => item?.free === true && item?.id && item.id !== primary?.id)].slice(0, 4)
-      : [primary];
+      ? [primary, ...freeAlternates].slice(0, 4)
+      : [primary, ...freeAlternates].slice(0, 3);
     let lastError: unknown = null;
     for (let index = 0; index < candidates.length; index++) {
       if (Date.now() > deadlineAt - 5000) throw new Error("AGENT_TASK_DEADLINE_EXCEEDED");
-      try {
-        const result = await invokeModel(candidates[index], messages, maxTokens);
-        return { ...result, fallback_used: index > 0 };
-      } catch (error) {
-        lastError = error;
-        console.warn("EMA agent model attempt failed", candidates[index]?.provider, candidates[index]?.modelId,
-          error instanceof Error ? error.message.slice(0, 120) : "MODEL_ERROR");
+      const candidate = candidates[index];
+      const maxAttempts = 2;
+      for (let attempt = 0; attempt < maxAttempts; attempt++) {
+        if (Date.now() > deadlineAt - 5000) throw new Error("AGENT_TASK_DEADLINE_EXCEEDED");
+        try {
+          const result = await invokeModel(candidate, messages, maxTokens);
+          return { ...result, fallback_used: index > 0 || attempt > 0 };
+        } catch (error) {
+          lastError = error;
+          const reason = error instanceof Error ? error.message : "MODEL_ERROR";
+          console.warn("EMA agent model attempt failed", candidate?.provider, candidate?.modelId, reason.slice(0, 120));
+          // Retry only empty responses. Other provider errors should move to a free
+          // alternate when available, without repeating a likely permanent failure.
+          if (reason !== "EMPTY_MODEL_RESPONSE") break;
+          if (attempt === 0) await new Promise((resolve) => setTimeout(resolve, 650));
+        }
       }
     }
     throw lastError instanceof Error ? lastError : new Error("ALL_AGENT_MODELS_FAILED");
