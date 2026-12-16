@@ -685,7 +685,10 @@ fun EmaWorkspaceScreen(
                                         val token = accessTokenProvider().ifBlank { accessToken }
                                         if (token.isNotBlank()) {
                                             runCatching { memoryClient.saveMemory(BuildConfig.CHAT_GATEWAY_URL, token, saved) }
-                                                .onSuccess { memorySyncMessage = "یادداشت در حافظهٔ حساب ذخیره شد." }
+                                                .onSuccess { cloudItem ->
+                                                    memoryCloudIds[saved] = cloudItem.id
+                                                    memorySyncMessage = "یادداشت در حافظهٔ حساب ذخیره شد."
+                                                }
                                                 .onFailure { memorySyncMessage = "یادداشت روی دستگاه ذخیره شد؛ همگام‌سازی ابری ناموفق بود." }
                                         }
                                     }
