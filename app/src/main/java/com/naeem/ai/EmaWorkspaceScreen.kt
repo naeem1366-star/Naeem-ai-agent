@@ -352,6 +352,13 @@ fun EmaWorkspaceScreen(
         }
     }
 
+    LaunchedEffect(taskDetail?.task?.status, taskDetail?.finalOutput) {
+        val status = taskDetail?.task?.status.orEmpty()
+        if (status == "succeeded" || status == "completed" || status == "failed") {
+            selectedTab = "result"
+        }
+    }
+
     LaunchedEffect(debateSession?.id, accessToken) {
         val sessionId = debateSession?.id ?: return@LaunchedEffect
         while (true) {
@@ -723,7 +730,7 @@ fun EmaWorkspaceScreen(
                             )
                         ) + assignedTeam.filter { it.key != "manager" }
                         Text("اعضای تیم · کارت‌ها را برای تغییر مدل لمس کن", color = WorkspaceMuted, fontSize = 9.sp)
-                        pickerAgents.chunked(3).forEach { rowAgents ->
+                        pickerAgents.chunked(4).forEach { rowAgents ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 rowAgents.forEach { agent ->
                                     val isManager = agent.key == "manager"
@@ -745,7 +752,7 @@ fun EmaWorkspaceScreen(
                                         }
                                     )
                                 }
-                                repeat(3 - rowAgents.size) { Spacer(Modifier.weight(1f)) }
+                                repeat(4 - rowAgents.size) { Spacer(Modifier.weight(1f)) }
                             }
                         }
                         Card(colors = CardDefaults.cardColors(containerColor = WorkspacePanelAlt), shape = RoundedCornerShape(13.dp)) {
@@ -1163,21 +1170,27 @@ private fun EmaHtmlOffice(
                 webViewClient = object : WebViewClient() {
                     override fun onPageFinished(view: WebView, url: String?) {
                         (view.tag as? String)?.let { data ->
-                            view.evaluateJavascript("window.emaSetAgents($data)", null)
+                            view.evaluateJavascript(
+                                "window.EMA_AGENTS = $data; if (typeof window.emaSetAgents === 'function') { window.emaSetAgents($data); }",
+                                null
+                            )
                         }
                     }
                 }
-                val html = context.assets.open("ema_agents_office.html").bufferedReader(Charsets.UTF_8).use { it.readText() }
-                val initialHtml = html.replace(
-                    "<!--EMA_DATA-->",
-                    "<script>window.EMA_AGENTS = $safePayload;</script>"
-                )
-                loadDataWithBaseURL("file:///android_asset/", initialHtml, "text/html", "UTF-8", null)
+                // Load the original file as an Android asset. Do not decode/re-encode it
+                // through a UTF-8 String: the supplied source contains legacy byte sequences.
+                // Direct file loading lets WebView honor the document's own charset and parse
+                // its <style>/<script> blocks instead of accidentally treating source text as HTML data.
+                setTag(safePayload)
+                loadUrl("file:///android_asset/ema_agents_office.html")
             }
         },
         update = { webView ->
-            webView.tag = payload
-            webView.evaluateJavascript("window.emaSetAgents($safePayload)", null)
+            webView.tag = safePayload
+            webView.evaluateJavascript(
+                "window.EMA_AGENTS = $safePayload; if (typeof window.emaSetAgents === 'function') { window.emaSetAgents($safePayload); }",
+                null
+            )
         }
     )
 }
@@ -1195,20 +1208,20 @@ private fun CompactWorkspaceAgentCard(
 ) {
     var expanded by remember(agent.key) { mutableStateOf(false) }
     Card(
-        modifier = modifier.heightIn(min = 132.dp),
+        modifier = modifier.heightIn(min = 98.dp),
         colors = CardDefaults.cardColors(containerColor = WorkspacePanel),
         shape = RoundedCornerShape(12.dp)
     ) {
         Column(
-            Modifier.fillMaxWidth().padding(horizontal = 5.dp, vertical = 7.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 3.dp, vertical = 5.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
-            Box(Modifier.size(28.dp).clip(CircleShape).background(Color.White).padding(4.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(23.dp).clip(CircleShape).background(Color.White).padding(4.dp), contentAlignment = Alignment.Center) {
                 ProviderLogo(agent, Modifier.fillMaxSize())
             }
-            Text(agent.name, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1, textAlign = TextAlign.Center)
-            Text(chosenModel?.name ?: "مدل انتخاب نشده", color = Color(0xFFD8C7F5), fontSize = 7.5.sp, maxLines = 2, lineHeight = 9.sp, textAlign = TextAlign.Center, minLines = 2)
+            Text(agent.name, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1, textAlign = TextAlign.Center)
+            Text(chosenModel?.name ?: "مدل انتخاب نشده", color = Color(0xFFD8C7F5), fontSize = 7.sp, maxLines = 2, lineHeight = 8.sp, textAlign = TextAlign.Center, minLines = 2)
             Text(
                 when {
                     chosenModel == null -> "هزینه نامشخص"
