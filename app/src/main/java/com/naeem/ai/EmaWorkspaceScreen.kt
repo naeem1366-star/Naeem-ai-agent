@@ -1229,7 +1229,7 @@ private fun EmaHtmlOffice(
         update = { webView ->
             webView.tag = safePayload
             webView.evaluateJavascript(
-                "window.EMA_AGENTS = $safePayload; if (typeof window.emaSetAgents === 'function') { window.emaSetAgents($safePayload); }",
+                "window.EMA_AGENTS = $safePayload; (function(){var p=$safePayload;var links=[];p.filter(function(a){return a.status==='working'&&a.id!=='manager';}).forEach(function(a){links.push({from:'manager',to:a.id});});if(window.NaeemOffice&&document.getElementById('naeem-office')){if(!window.emaOfficeInstance){window.emaOfficeInstance=window.NaeemOffice.mount(document.getElementById('naeem-office'),{agents:p,links:links,onSelect:function(a){if(window.EmaBridge){window.EmaBridge.selectAgent(a.id);}}});}else{window.emaOfficeInstance.update({agents:p,links:links});}}else if(typeof window.emaSetAgents==='function'){window.emaSetAgents(p);}})();",
                 null
             )
         }
