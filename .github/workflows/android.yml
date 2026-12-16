@@ -1,4 +1,5 @@
 name: Android APK
+# Rebuild after removing the obsolete duplicate compressed office asset.
 on:
   workflow_dispatch:
   push:
@@ -37,8 +38,8 @@ jobs:
         id: app_version
         shell: bash
         run: |
-          VERSION_CODE=$(sed -nE "s/.*versionCode[[:space:]]+([0-9]+).*/\1/p" app/build.gradle | head -n1)
-          VERSION_NAME=$(sed -nE "s/.*versionName[[:space:]]+'([^']+)'.*/\1/p" app/build.gradle | head -n1)
+          VERSION_CODE=$(sed -nE "s/.*versionCode[[:space:]]+([0-9]+).*/\\1/p" app/build.gradle | head -n1)
+          VERSION_NAME=$(sed -nE "s/.*versionName[[:space:]]+'([^']+)'.*/\\1/p" app/build.gradle | head -n1)
           test -n "$VERSION_CODE" && test -n "$VERSION_NAME"
           echo "code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
           echo "name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
