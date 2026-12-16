@@ -1086,7 +1086,7 @@ private fun providerGlyph(agent: WorkspaceAgent): String {
     }
 }
 
-private fun providerLogoAsset(agent: WorkspaceAgent): String? {
+private fun providerLogoName(agent: WorkspaceAgent): String? {
     val provider = (agent.provider + " " + agent.modelMark + " " + agent.modelLabel + " " + agent.modelId).lowercase()
     return when {
         "groq" in provider -> "groq"
@@ -1108,7 +1108,7 @@ private fun providerLogoAsset(agent: WorkspaceAgent): String? {
 @Composable
 private fun ProviderLogo(agent: WorkspaceAgent, modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    val asset = providerLogoAsset(agent)
+    val asset = providerLogoName(agent)
     val logo = remember(asset) {
         asset?.let { name -> runCatching { SVG.getFromAsset(context.assets, "provider-logos/$name.svg") }.getOrNull() }
     }
