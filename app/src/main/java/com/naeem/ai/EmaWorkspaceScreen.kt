@@ -48,6 +48,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
@@ -610,47 +611,131 @@ fun EmaWorkspaceScreen(
                 }
             }
             "result" -> {
-                WorkspaceSectionTitle("نتیجهٔ نهایی مأموریت", "خروجی نهایی در این صفحه جدا از گفت‌وگوهای ایجنت‌ها نگهداری می‌شود.")
                 val finalText = taskDetail?.finalOutput.orEmpty()
-                if (finalText.isBlank()) {
-                    EmptyWorkspaceCard("خروجی نهایی هنوز آماده نیست", "پس از تکمیل مأموریت، نتیجهٔ نهایی اینجا نمایش داده می‌شود.")
-                } else {
-                    Card(colors = CardDefaults.cardColors(containerColor = WorkspacePanel), shape = RoundedCornerShape(16.dp)) {
-                        Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                            Text(projectTitle.ifBlank { projectType }, color = WorkspaceGold, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                            Text(finalText, color = Color.White, fontSize = 12.sp, lineHeight = 19.sp)
-                            OutlinedButton(onClick = { clipboardManager.setText(AnnotatedString(finalText)) }, modifier = Modifier.fillMaxWidth()) {
-                                Icon(Icons.Default.Storage, null); Spacer(Modifier.width(6.dp)); Text("کپی متن نتیجه")
+                val resultError = taskDetail?.errorMessage.orEmpty()
+                val taskStatus = taskDetail?.task?.status.orEmpty()
+                val isComplete = taskStatus == "succeeded" || taskStatus == "completed" || finalText.isNotBlank()
+                val isFailed = taskStatus == "failed" || resultError.isNotBlank()
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    // Layered command-center header: visual depth without changing task data or status.
+                    Box(
+                        Modifier.fillMaxWidth()
+                            .shadow(18.dp, RoundedCornerShape(28.dp))
+                            .clip(RoundedCornerShape(28.dp))
+                            .background(Brush.linearGradient(listOf(Color(0xFF25263A), Color(0xFF111923), Color(0xFF17131F))))
+                            .border(1.dp, Brush.linearGradient(listOf(Color(0x66E5C98F), Color(0x223D9DAB), Color(0x447C68B8))), RoundedCornerShape(28.dp))
+                            .padding(18.dp)
+                    ) {
+                        Canvas(Modifier.matchParentSize()) {
+                            drawCircle(Color(0x227E75D6), radius = size.minDimension * 0.43f, center = androidx.compose.ui.geometry.Offset(size.width * 0.92f, size.height * 0.06f))
+                            drawCircle(Color(0x1C4CC6C0), radius = size.minDimension * 0.30f, center = androidx.compose.ui.geometry.Offset(size.width * 0.08f, size.height * 0.96f))
+                            drawCircle(Color(0x66D6B77A), radius = size.minDimension * 0.19f, center = androidx.compose.ui.geometry.Offset(size.width * 0.83f, size.height * 0.18f), style = Stroke(width = 1.2.dp.toPx()))
+                            drawCircle(Color(0x33FFFFFF), radius = size.minDimension * 0.25f, center = androidx.compose.ui.geometry.Offset(size.width * 0.83f, size.height * 0.18f), style = Stroke(width = 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 7.dp.toPx()))))
+                        }
+                        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    Modifier.size(54.dp).shadow(12.dp, CircleShape).clip(CircleShape)
+                                        .background(Brush.radialGradient(listOf(Color(0xFFFFE6B0), Color(0xFFB88C4B), Color(0xFF59442E)))),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(Icons.Default.AutoAwesome, null, tint = Color(0xFF17120C), modifier = Modifier.size(27.dp))
+                                }
+                                Spacer(Modifier.width(12.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text("EMA · MISSION CONTROL", color = Color(0xFFE6C98E), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+                                    Text("مرکز فرماندهی مأموریت", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                                }
+                                Box(
+                                    Modifier.clip(RoundedCornerShape(50)).background(if (isComplete) Color(0x333CBA83) else if (isFailed) Color(0x33E07878) else Color(0x33D6B77A))
+                                        .border(1.dp, if (isComplete) Color(0x778AD5AE) else if (isFailed) Color(0x77E07878) else Color(0x77D6B77A), RoundedCornerShape(50))
+                                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                                ) {
+                                    Text(if (isComplete) "تکمیل‌شده" else if (isFailed) "نیازمند بررسی" else "در انتظار", color = if (isComplete) WorkspaceGreen else if (isFailed) Color(0xFFFFB5A9) else WorkspaceGold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                            Text(projectTitle.ifBlank { projectType }.ifBlank { "مأموریت هوشمند ایما" }, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            Text("خروجی نهایی، گزارش مسیر اجرا و نتیجهٔ تیم ایجنت‌ها در یک فضای یکپارچه.", color = Color(0xFFB8C0D0), fontSize = 11.sp, lineHeight = 18.sp)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                listOf("تیم چندایجنتی", "گزارش اجرا", "خروجی مستقل").forEach { label ->
+                                    Box(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(Color(0x22FFFFFF)).border(1.dp, Color(0x22FFFFFF), RoundedCornerShape(12.dp)).padding(vertical = 9.dp), contentAlignment = Alignment.Center) {
+                                        Text(label, color = Color(0xFFD8DCE5), fontSize = 9.sp, textAlign = TextAlign.Center)
+                                    }
+                                }
                             }
                         }
                     }
-                    taskDetail?.steps?.filter { it.output.isNotBlank() }?.forEach { step ->
-                        Card(colors = CardDefaults.cardColors(containerColor = WorkspacePanel), shape = RoundedCornerShape(14.dp)) {
-                            Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                                Text(step.title, color = WorkspaceGold, fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                                Text(step.output, color = Color.White, fontSize = 11.sp, lineHeight = 17.sp)
-                                OutlinedButton(
-                                    onClick = { clipboardManager.setText(AnnotatedString(step.output)) },
-                                    modifier = Modifier.fillMaxWidth()
-                                ) { Icon(Icons.Default.Storage, null); Spacer(Modifier.width(5.dp)); Text("کپی خروجی این ایجنت") }
+
+                    if (finalText.isBlank()) {
+                        Box(
+                            Modifier.fillMaxWidth().shadow(12.dp, RoundedCornerShape(22.dp)).clip(RoundedCornerShape(22.dp))
+                                .background(Brush.linearGradient(listOf(Color(0xFF202632), Color(0xFF141920))))
+                                .border(1.dp, Color(0x334D9EA9), RoundedCornerShape(22.dp)).padding(18.dp)
+                        ) {
+                            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Box(Modifier.size(76.dp).shadow(14.dp, CircleShape).clip(CircleShape).background(Brush.radialGradient(listOf(Color(0xFF4A526B), Color(0xFF202738), Color(0xFF111722)))), contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Default.Memory, null, tint = Color(0xFFE5C98F), modifier = Modifier.size(34.dp))
+                                }
+                                Text("خروجی نهایی هنوز آماده نیست", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                                Text("به‌محض ثبت نتیجهٔ معتبر از سوی تیم، گزارش نهایی اینجا نمایش داده می‌شود.", color = WorkspaceMuted, fontSize = 11.sp, lineHeight = 18.sp, textAlign = TextAlign.Center)
+                            }
+                        }
+                    } else {
+                        Card(
+                            modifier = Modifier.fillMaxWidth().shadow(14.dp, RoundedCornerShape(22.dp)).border(1.dp, Color(0x447CC7A4), RoundedCornerShape(22.dp)),
+                            colors = CardDefaults.cardColors(containerColor = Color(0xFF151E20)), shape = RoundedCornerShape(22.dp)
+                        ) {
+                            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                                Text("خروجی تأییدشدهٔ مأموریت", color = WorkspaceGreen, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                Text(finalText, color = Color.White, fontSize = 12.sp, lineHeight = 20.sp)
+                                OutlinedButton(onClick = { clipboardManager.setText(AnnotatedString(finalText)) }, modifier = Modifier.fillMaxWidth()) {
+                                    Icon(Icons.Default.Storage, null); Spacer(Modifier.width(6.dp)); Text("کپی متن نتیجه")
+                                }
+                            }
+                        }
+                        taskDetail?.steps?.filter { it.output.isNotBlank() }?.forEach { step ->
+                            Card(colors = CardDefaults.cardColors(containerColor = WorkspacePanel), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().border(1.dp, Color(0x223D9DAB), RoundedCornerShape(16.dp))) {
+                                Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                    Text(step.title, color = WorkspaceGold, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                                    Text(step.output, color = Color.White, fontSize = 11.sp, lineHeight = 18.sp)
+                                    OutlinedButton(onClick = { clipboardManager.setText(AnnotatedString(step.output)) }, modifier = Modifier.fillMaxWidth()) {
+                                        Icon(Icons.Default.Storage, null); Spacer(Modifier.width(5.dp)); Text("کپی خروجی این ایجنت")
+                                    }
+                                }
+                            }
+                        }
+                        taskDetail?.sources?.takeIf { it.isNotEmpty() }?.let { sources ->
+                            WorkspaceSectionTitle("منابع و مراجع", "منابع استفاده‌شده در تهیهٔ نتیجه")
+                            sources.forEach { source ->
+                                OutlinedButton(onClick = { uriHandler.openUri(source.url) }, modifier = Modifier.fillMaxWidth()) { Text(source.title, maxLines = 2) }
                             }
                         }
                     }
-                    taskDetail?.sources?.takeIf { it.isNotEmpty() }?.let { sources ->
-                        WorkspaceSectionTitle("منابع و مراجع", "منابع استفاده‌شده در تهیهٔ نتیجه")
-                        sources.forEach { source ->
-                            OutlinedButton(onClick = { uriHandler.openUri(source.url) }, modifier = Modifier.fillMaxWidth()) {
-                                Text(source.title, maxLines = 2)
+
+                    if (resultError.isNotBlank()) {
+                        Box(
+                            Modifier.fillMaxWidth().shadow(10.dp, RoundedCornerShape(20.dp)).clip(RoundedCornerShape(20.dp))
+                                .background(Brush.linearGradient(listOf(Color(0xFF30252C), Color(0xFF1D202A))))
+                                .border(1.dp, Color(0x66D69A78), RoundedCornerShape(20.dp)).padding(15.dp)
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Default.Warning, null, tint = Color(0xFFFFC58C), modifier = Modifier.size(20.dp))
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("گزارش وضعیت مسیر اجرا", color = Color(0xFFFFD29D), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                }
+                                Text(resultError, color = Color(0xFFE7DDE0), fontSize = 11.sp, lineHeight = 19.sp)
+                                Text("هیچ وضعیت یا هزینه‌ای در این بخش حدس زده نمی‌شود؛ این پیام بر اساس گزارش واقعی سرور نمایش داده شده است.", color = Color(0xFFB9AEB4), fontSize = 9.sp, lineHeight = 15.sp)
                             }
                         }
                     }
+
+                    OutlinedButton(
+                        onClick = { selectedTab = "office" }, modifier = Modifier.fillMaxWidth().height(52.dp),
+                        shape = RoundedCornerShape(18.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFE8D09B))
+                    ) { Text("بازگشت به دفتر ایجنت‌ها", fontWeight = FontWeight.Bold) }
                 }
-                taskDetail?.errorMessage?.takeIf { it.isNotBlank() }?.let {
-                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF321C20)), shape = RoundedCornerShape(12.dp)) {
-                        Text("گزارش خطا: $it", modifier = Modifier.padding(12.dp), color = Color(0xFFFFB8B0), fontSize = 11.sp)
-                    }
-                }
-                OutlinedButton(onClick = { selectedTab = "office" }, modifier = Modifier.fillMaxWidth()) { Text("بازگشت به دفتر ایجنت‌ها") }
             }
             "memory" -> {
                 WorkspaceSectionTitle("حافظهٔ دفتر کار", "اطلاعاتی که برای پروژه‌های بعدی نگه می‌داری")
