@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>دفتر فعالیت ایجنت‌ها</title>
+<style>
+  body { margin: 0; padding: 24px; background: #0b1020; font-family: Vazirmatn, Tahoma, system-ui, sans-serif; }
+</style>
+</head>
+<body>
+<div id="naeem-office"></div>
+<script>
+(function (global) {
+  'use strict';
+  var PALETTE = ['#38bdf8', '#a78bfa', '#f472b6', '#2dd4bf', '#fbbf24', '#fb923c', '#94a3b8', '#fb7185', '#4ade80', '#e879f9'];
+  var WORK = '#34d399', IDLE = '#fbbf24', IDLE_RING = '#64748b';
+  var ANGLE = -40, TILT = 58;
+  var DW = 124, DD = 62, COLGAP = 248, ROWGAP = 170, MX = 70, MTOP = 150;
+  var CSS = [
+    '.nof-root{position:relative;overflow:hidden;box-sizing:border-box;border-radius:20px;border:1px solid rgba(255,255,255,.08);background:radial-gradient(ellipse at 50% 40%,#1f2d52 0%,#111a38 55%,#0a0f20 100%);color:#e8edf7;direction:rtl;font-family:inherit}',
+    '.nof-root *{box-sizing:border-box}',
+    '.nof-scene{position:absolute;left:50%;width:0;height:0;transform-style:preserve-3d}',
+    '.nof-floor{position:absolute;transform-style:preserve-3d}',
+    '.nof-abs{position:absolute}',
+    '.nof-3d{position:absolute;transform-style:preserve-3d}',
+    '.nof-label{position:absolute;left:8px;top:28px;width:114px;height:44px;padding:0 9px;display:flex;align-items:center;gap:8px;cursor:pointer;border-radius:12px;background:rgba(11,16,32,.94);color:#e8edf7;font-family:inherit;text-align:right}',
+    '.nof-label:focus-visible{outline:2px solid #fbbf24;outline-offset:2px}',
+    '.nof-dot{flex:none;width:8px;height:8px;border-radius:50%}',
+    '.nof-name{font-size:13px;font-weight:800;line-height:1.2;display:block}',
+    '.nof-role{font-size:11px;color:#b3bfd6;line-height:1.2;display:block}',
+    '.nof-bubble{position:absolute;left:4px;top:0;width:122px;height:22px;padding:0 8px;border-radius:11px;background:#fff;color:#0b1020;font-size:11px;font-weight:600;line-height:22px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}',
+    '.nof-fig{position:absolute;left:37px;bottom:0;width:56px;height:90px}',
+    '.nof-fig.work{animation:nof-bob 2.4s ease-in-out infinite}',
+    '.nof-fig.idle{filter:grayscale(.9) brightness(.72)}',
+    '.nof-z{position:absolute;left:48px;top:-6px;font-size:15px;font-weight:800;color:#cbd5e1;animation:nof-z 2.2s ease-in-out infinite}',
+    '.nof-link{position:absolute;height:3px;transform-origin:0 50%}',
+    '.nof-link.on{background-image:repeating-linear-gradient(90deg,var(--c) 0 10px,transparent 10px 20px);animation:nof-flow 1.2s linear infinite}',
+    '.nof-link.off{background-image:repeating-linear-gradient(90deg,var(--c) 0 4px,transparent 4px 14px);opacity:.28}',
+    '.nof-pkt{position:absolute;left:0;top:-3px;width:9px;height:9px;border-radius:50%;background:var(--c);box-shadow:0 0 10px var(--c);animation:nof-run 1.8s linear infinite}',
+    '.nof-arrow{position:absolute;right:-2px;top:-5px;width:0;height:0;border-left:10px solid var(--c);border-top:6.5px solid transparent;border-bottom:6.5px solid transparent}',
+    '.nof-legend{position:absolute;right:14px;top:14px;display:flex;flex-direction:column;gap:6px;padding:10px 14px;border-radius:12px;background:rgba(11,16,32,.78);border:1px solid rgba(255,255,255,.08);font-size:12px;color:#b3bfd6}',
+    '.nof-legend div{display:flex;align-items:center;gap:8px}',
+    '@keyframes nof-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}',
+    '@keyframes nof-flow{to{background-position:20px 0}}',
+    '@keyframes nof-blink{0%,100%{opacity:.5}50%{opacity:1}}',
+    '@keyframes nof-run{from{transform:translateX(0)}to{transform:translateX(var(--len))}}',
+    '@keyframes nof-z{0%,100%{opacity:.35;transform:translateY(0)}50%{opacity:1;transform:translateY(-5px)}}',
+    '@media (prefers-reduced-motion:reduce){.nof-root *{animation:none!important}}'
+  ].join('\n');
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function fa(n) { try { return Number(n).toLocaleString('fa-IR'); } catch (e) { return String(n); } }
+  function shade(hex, f) {
+    var n = parseInt(hex.slice(1), 16);
+    var c = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(function (v) { return Math.max(0, Math.min(255, Math.round(v * f))); });
+    return '#' + c.map(function (v) { return ('0' + v.toString(16)).slice(-2); }).join('');
+  }
+  function ensureStyle() {
+    if (document.getElementById('nof-style')) return;
+    var s = document.createElement('style'); s.id = 'nof-style'; s.appendChild(document.createTextNode(CSS)); document.head.appendChild(s);
+  }
+  function layout(n) {
+    var cols = n > 9 ? 4 : 3, rows = Math.max(1, Math.ceil(n / cols));
+    var W = MX * 2 + (cols - 1) * COLGAP + DW, H = MTOP + (rows - 1) * ROWGAP + DD + 90, pos = [];
+    for (var i = 0; i < n; i++) {
+      var r = Math.floor(i / cols), c = i % cols, inRow = Math.min(cols, n - r * cols), off = (cols - inRow) * COLGAP / 2;
+      pos.push({ sx: MX + off + c * COLGAP, sy: MTOP + r * ROWGAP });
+    }
+    return { cols: cols, rows: rows, W: W, H: H, pos: pos };
+  }
+  function metrics(L) {
+    var a = Math.abs(ANGLE) * Math.PI / 180, t = TILT * Math.PI / 180;
+    var vert = (L.W * Math.sin(a) + L.H * Math.cos(a)) * Math.cos(t), wall = 170 * Math.sin(t);
+    return { width: L.W * Math.cos(a) + L.H * Math.sin(a) + 60, vert: vert, originY: vert / 2 + wall + 70, height: vert + wall + 150 };
+  }
+  function deskHtml(p, color, idle) {
+    var dot = idle ? '#475569' : color;
+    return '<div class="nof-abs" style="left:' + p.sx + 'px;top:' + p.sy + 'px;width:124px;height:62px;background:rgba(0,0,0,.5);filter:blur(8px);transform:translateZ(.5px)"></div>' +
+      '<div class="nof-3d" style="left:' + p.sx + 'px;top:' + p.sy + 'px;width:124px;height:62px">' +
+      '<div class="nof-abs" style="left:0;top:0;width:124px;height:62px;border-radius:3px;background:linear-gradient(135deg,#e6c8a2,#cfa77c);transform:translateZ(34px)"></div>' +
+      '<div class="nof-abs" style="left:0;top:62px;width:124px;height:34px;transform-origin:0 0;transform:translateZ(34px) rotateX(-90deg);background:#aa835b"><div class="nof-abs" style="left:10px;top:12px;width:26px;height:5px;border-radius:3px;background:' + dot + '"></div></div>' +
+      '<div class="nof-abs" style="left:0;top:0;width:62px;height:34px;transform-origin:0 0;transform:translateZ(34px) rotateZ(90deg) rotateX(-90deg);background:#86653f"></div>' +
+      '<div class="nof-abs" style="left:40px;top:22px;width:44px;height:30px;border-radius:3px;background:#2b3347;transform:translateZ(35px)"></div>' +
+      '<div class="nof-abs" style="left:40px;top:22px;width:44px;height:28px;border-radius:3px;background:#1d2436;transform-origin:0 0;transform:translateZ(63px) rotateX(-90deg);display:flex;align-items:center;justify-content:center"><div style="width:9px;height:9px;border-radius:50%;background:' + dot + ';' + (idle ? 'opacity:.5' : 'animation:nof-blink 2s ease-in-out infinite') + '"></div></div></div>';
+  }
+  function ringHtml(ax, ay, color, idle) {
+    var size = idle ? 74 : 82, c = idle ? IDLE_RING : color;
+    return '<div class="nof-abs" style="left:' + (ax - size / 2) + 'px;top:' + (ay - size / 2) + 'px;width:' + size + 'px;height:' + size + 'px;border:2px solid ' + c + ';border-radius:50%;opacity:' + (idle ? .45 : .9) + ';box-shadow:' + (idle ? 'none' : '0 0 18px ' + color + ',inset 0 0 12px ' + color + '66') + ';transform:translateZ(1px)"></div>';
+  }
+  function figureHtml(color, idle, delay) {
+    var dark = shade(color, .72);
+    return '<div class="nof-fig ' + (idle ? 'idle' : 'work') + '" style="animation-delay:' + delay + 's">' +
+      (idle ? '<span class="nof-z">zZ</span>' : '') +
+      '<div class="nof-abs" style="left:4px;bottom:0;width:48px;height:54px;border-radius:12px;background:#35405b"></div>' +
+      '<div class="nof-abs" style="left:2px;bottom:20px;width:10px;height:28px;border-radius:6px;background:' + dark + ';transform:rotate(10deg)"></div>' +
+      '<div class="nof-abs" style="left:44px;bottom:20px;width:10px;height:28px;border-radius:6px;background:' + dark + ';transform:rotate(-10deg)"></div>' +
+      '<div class="nof-abs" style="left:10px;bottom:8px;width:36px;height:40px;border-radius:15px 15px 6px 6px;background:' + color + '"></div>' +
+      '<div class="nof-abs" style="left:13px;bottom:44px;width:30px;height:28px;border-radius:11px;background:#e9eef7"><div class="nof-abs" style="left:3px;top:8px;width:24px;height:12px;border-radius:6px;background:#10162a"><div class="nof-abs" style="left:5px;top:4px;width:4px;height:4px;border-radius:50%;background:' + color + '"></div><div class="nof-abs" style="left:15px;top:4px;width:4px;height:4px;border-radius:50%;background:' + color + '"></div></div></div>' +
+      '<div class="nof-abs" style="left:27px;bottom:72px;width:2px;height:8px;background:#e9eef7"></div><div class="nof-abs" style="left:24px;bottom:80px;width:8px;height:8px;border-radius:50%;background:' + color + '"></div></div>';
+  }
+  function billboardHtml(a, p, color, idle, bubble, bb, delay) {
+    var ax = p.sx + 62, ay = p.sy - 22, border = idle ? '#475569' : color, statusColor = idle ? IDLE : WORK;
+    return '<div class="nof-abs" style="left:' + (ax - 65) + 'px;top:' + (ay - 170) + 'px;width:130px;height:170px;transform-origin:50% 100%;transform:' + bb + '">' +
+      (bubble ? '<div class="nof-bubble">' + esc(bubble) + '</div>' : '') +
+      '<button type="button" class="nof-label" data-nof-id="' + esc(a.id) + '" title="' + esc(a.task || '') + '" aria-label="' + esc(a.name) + '، ' + esc(a.role || '') + '، ' + (idle ? 'بیکار' : 'در حال کار') + '" style="border:1px solid ' + border + ';box-shadow:0 4px 12px rgba(0,0,0,.45)">' +
+      '<span class="nof-dot" style="background:' + statusColor + '"></span><span style="min-width:0;flex:1"><span class="nof-name">' + esc(a.name) + '</span><span class="nof-role">' + esc(idle ? 'بیکار' : (a.role || '')) + '</span></span>' +
+      (a.providerLogo ? '<img class="nof-provider-logo" alt="" src="file:///android_asset/' + esc(a.providerLogo) + '" style="width:18px;height:18px;object-fit:contain;flex:none" />' : '') +
+      '</button>' + figureHtml(color, idle, delay) + '</div>';
+  }
+  function wallsHtml(L, nWork, nIdle, nTotal) {
+    var out = '', wins = Math.max(2, Math.floor((L.W - 260) / 190));
+    var wA = '<div class="nof-abs" style="left:0;top:0;width:' + L.W + 'px;height:170px;transform-origin:0 0;transform:translateZ(170px) rotateX(-90deg);background:linear-gradient(#34456b,#26324f);border-bottom:8px solid #151c2e">';
+    for (var i = 0; i < wins; i++) wA += '<div class="nof-abs" style="left:' + (40 + i * 190) + 'px;top:34px;width:150px;height:96px;border-radius:6px;border:4px solid #151c2e;background:linear-gradient(#8ccfff,#3a6fb0)"><div class="nof-abs" style="left:50%;top:0;bottom:0;width:4px;background:#151c2e"></div></div>';
+    wA += '<div class="nof-abs" style="right:150px;top:40px;width:120px;height:84px;border-radius:10px;background:#0f1526;border:2px solid #fbbf24;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px"><span style="font-size:20px;font-weight:800;color:#fbbf24">Naeem AI</span><span style="font-size:12px;color:#e8edf7">دفتر ایجنت‌ها</span></div></div>';
+    var wB = '<div class="nof-abs" style="left:' + L.W + 'px;top:0;width:' + L.H + 'px;height:170px;transform-origin:0 0;transform:translateZ(170px) rotateZ(90deg) rotateX(-90deg);background:linear-gradient(#3a4c74,#2a3756);border-bottom:8px solid #151c2e">' +
+      '<div class="nof-abs" style="left:50px;top:24px;width:300px;height:108px;border-radius:8px;background:#0f1526;border:3px solid #4a5a80;padding:12px 18px;display:flex;align-items:center;justify-content:space-around;gap:10px">' +
+      '<div style="text-align:center"><div style="font-size:30px;font-weight:800;color:#34d399;line-height:1.1">' + fa(nWork) + '</div><div style="font-size:12px;color:#b3bfd6">در حال کار</div></div><div style="width:1px;height:56px;background:#2d3a5c"></div>' +
+      '<div style="text-align:center"><div style="font-size:30px;font-weight:800;color:#fbbf24;line-height:1.1">' + fa(nIdle) + '</div><div style="font-size:12px;color:#b3bfd6">بیکار</div></div><div style="width:1px;height:56px;background:#2d3a5c"></div>' +
+      '<div style="text-align:center"><div style="font-size:30px;font-weight:800;color:#e8edf7;line-height:1.1">' + fa(nTotal) + '</div><div style="font-size:12px;color:#b3bfd6">کل ایجنت‌ها</div></div></div>' +
+      '<div class="nof-abs" style="left:420px;top:34px;width:130px;height:96px;border-radius:6px;border:4px solid #151c2e;background:linear-gradient(#8ccfff,#3a6fb0)"><div class="nof-abs" style="left:50%;top:0;bottom:0;width:4px;background:#151c2e"></div></div></div>';
+    return wA + wB;
+  }
+  function mount(el, opts) {
+    ensureStyle(); opts = opts || {};
+    var state = { agents: (opts.agents || []).slice(0, 10), links: opts.links || [] }, L = null, M = null;
+    el.classList.add('nof-root');
+    function render() {
+      var agents = state.agents, n = agents.length; L = layout(n); M = metrics(L);
+      var byId = {};
+      agents.forEach(function (a, idx) { a._color = a.color || PALETTE[idx % PALETTE.length]; a._idle = a.status === 'idle'; a._pos = L.pos[idx]; byId[a.id] = a; });
+      var partners = {};
+      state.links.forEach(function (l) {
+        if (l.active === false) return;
+        var f = byId[l.from], t = byId[l.to]; if (!f || !t) return;
+        (partners[f.id] = partners[f.id] || []).push(t.name); (partners[t.id] = partners[t.id] || []).push(f.name);
+      });
+      var nIdle = agents.filter(function (a) { return a._idle; }).length, bb = 'rotateZ(' + (-ANGLE) + 'deg) rotateX(-' + TILT + 'deg)';
+      var html = '<div class="nof-scene" style="top:' + M.originY + 'px"><div class="nof-floor" style="left:' + (-L.W / 2) + 'px;top:' + (-L.H / 2) + 'px;width:' + L.W + 'px;height:' + L.H + 'px">' +
+        '<div class="nof-abs" style="left:0;top:0;width:' + L.W + 'px;height:' + L.H + 'px;border-radius:4px;background-color:#2a3654;background-image:radial-gradient(circle at 50% 50%,rgba(130,170,255,.22),transparent 62%),linear-gradient(rgba(255,255,255,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.06) 1px,transparent 1px);background-size:100% 100%,40px 40px,40px 40px"></div>' +
+        '<div class="nof-abs" style="left:0;top:' + L.H + 'px;width:' + L.W + 'px;height:16px;transform-origin:0 0;transform:rotateX(-90deg);background:#161d31"></div>' +
+        '<div class="nof-abs" style="left:0;top:0;width:' + L.H + 'px;height:16px;transform-origin:0 0;transform:rotateZ(90deg) rotateX(-90deg);background:#0f1424"></div>' + wallsHtml(L, n - nIdle, nIdle, n);
+      state.links.forEach(function (l) {
+        var f = byId[l.from], t = byId[l.to]; if (!f || !t) return;
+        var x1 = f._pos.sx + 62, y1 = f._pos.sy + 31, x2 = t._pos.sx + 62, y2 = t._pos.sy + 31;
+        var dx = x2 - x1, dy = y2 - y1, len = Math.round(Math.sqrt(dx * dx + dy * dy)), ang = (Math.atan2(dy, dx) * 180 / Math.PI).toFixed(2), on = l.active !== false;
+        html += '<div class="nof-link ' + (on ? 'on' : 'off') + '" style="left:' + x1 + 'px;top:' + (y1 - 1.5) + 'px;width:' + len + 'px;--c:' + f._color + ';--len:' + (len - 10) + 'px;transform:translateZ(1px) rotate(' + ang + 'deg)">' + (on ? '<i class="nof-pkt"></i><b class="nof-arrow"></b>' : '') + '</div>';
+      });
+      agents.forEach(function (a) { html += ringHtml(a._pos.sx + 62, a._pos.sy - 22, a._color, a._idle) + deskHtml(a._pos, a._color, a._idle); });
+      agents.forEach(function (a, idx) {
+        var pl = partners[a.id], bubble = '';
+        if (pl && pl.length) { var uniq = pl.filter(function (v, k) { return pl.indexOf(v) === k; }); bubble = 'گفت‌وگو با ' + uniq.slice(0, 2).join('، ') + (uniq.length > 2 ? '…' : ''); }
+        html += billboardHtml(a, a._pos, a._color, a._idle, bubble, bb, (idx * .37).toFixed(2));
+      });
+      html += '</div></div><div class="nof-legend"><div><span class="nof-dot" style="background:' + WORK + '"></span><span>در حال کار</span></div><div><span class="nof-dot" style="background:' + IDLE + '"></span><span>بیکار / منتظر وظیفه</span></div><div><span style="width:18px;height:3px;border-radius:2px;background:#fff"></span><span>ارتباط (فرستنده به گیرنده)</span></div></div>';
+      el.innerHTML = html; fit();
+    }
+    var sceneEl = null;
+    function fit() {
+      if (!M) return; sceneEl = el.querySelector('.nof-scene');
+      var w = el.clientWidth || 960, s = Math.max(.3, Math.min(1, w / M.width));
+      el.style.height = Math.round(M.height * s) + 'px';
+      var lg = el.querySelector('.nof-legend'); if (lg) lg.style.display = w < 560 ? 'none' : 'flex';
+      if (sceneEl) { sceneEl.style.top = Math.round(M.originY * s) + 'px'; sceneEl.style.transform = 'scale(' + s.toFixed(3) + ') rotateX(' + TILT + 'deg) rotateZ(' + ANGLE + 'deg)'; }
+    }
+    function onClick(e) {
+      var b = e.target.closest ? e.target.closest('[data-nof-id]') : null; if (!b || typeof opts.onSelect !== 'function') return;
+      var id = b.getAttribute('data-nof-id');
+      for (var i = 0; i < state.agents.length; i++) if (state.agents[i].id === id) { opts.onSelect(state.agents[i]); return; }
+    }
+    el.addEventListener('click', onClick);
+    var ro = null; if (global.ResizeObserver) { ro = new ResizeObserver(fit); ro.observe(el); } else { global.addEventListener('resize', fit); }
+    render();
+    return {
+      update: function (next) { next = next || {}; if (next.agents) state.agents = next.agents.slice(0, 10); if (next.links) state.links = next.links; render(); },
+      setStatus: function (id, status) { state.agents.forEach(function (a) { if (a.id === id) a.status = status; }); render(); },
+      setLinks: function (links) { state.links = links || []; render(); },
+      destroy: function () { el.removeEventListener('click', onClick); if (ro) ro.disconnect(); else global.removeEventListener('resize', fit); el.innerHTML = ''; }
+    };
+  }
+  global.NaeemOffice = { mount: mount };
+})(window);
+</script>
+</body>
+</html>
