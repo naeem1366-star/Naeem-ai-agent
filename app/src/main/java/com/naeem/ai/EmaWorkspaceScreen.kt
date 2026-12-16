@@ -1148,13 +1148,16 @@ private fun EmaHtmlOffice(
                 val capabilities = JSONArray().apply { agent.capabilities.forEach { put(it) } }
                 put(
                     org.json.JSONObject()
+                        .put("id", agent.key)
                         .put("key", agent.key)
                         .put("name", agent.name)
                         .put("role", agent.role)
                         .put("modelLabel", if (isManager) managerModelLabel.ifBlank { agent.modelLabel } else agent.modelLabel)
                         .put("provider", agent.provider)
+                        .put("providerLogo", providerLogoAsset(agent))
                         .put("task", if (isManager) "هماهنگی، تقسیم وظایف و جمع‌بندی خروجی اعضای تیم" else agent.capabilities.joinToString("، "))
                         .put("capabilities", capabilities)
+                        .put("status", if (isActive) "working" else "idle")
                         .put("active", isActive)
                         .put("progress", if (isActive) 48 else 0)
                         .put("color", if (isManager) "#fbbf24" else colors[(index - 1).coerceIn(0, colors.lastIndex)])
@@ -1191,7 +1194,7 @@ private fun EmaHtmlOffice(
                     override fun onPageFinished(view: WebView, url: String?) {
                         (view.tag as? String)?.let { data ->
                             view.evaluateJavascript(
-                                "window.EMA_AGENTS = $data; if (typeof window.emaSetAgents === 'function') { window.emaSetAgents($data); }",
+                                "window.EMA_AGENTS = $data; (function(){var p=$data;var links=[];var active=p.filter(function(a){return a.status==='working'&&a.id!=='manager';});active.forEach(function(a){links.push({from:'manager',to:a.id});});if(window.NaeemOffice&&document.getElementById('naeem-office')){if(!window.emaOfficeInstance){window.emaOfficeInstance=window.NaeemOffice.mount(document.getElementById('naeem-office'),{agents:p,links:links,onSelect:function(a){if(window.EmaBridge){window.EmaBridge.selectAgent(a.id);}}});}else{window.emaOfficeInstance.update({agents:p,links:links});}}else if(typeof window.emaSetAgents==='function'){window.emaSetAgents(p);}})();",
                                 null
                             )
                         }
