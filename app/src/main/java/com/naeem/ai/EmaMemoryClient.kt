@@ -199,7 +199,8 @@ class EmaMemoryClient {
                 .delete().build()
             http.newCall(request).execute().use { response ->
                 val raw = response.body?.string().orEmpty()
-                if (!response.isSuccessful) throw IllegalStateException(memoryError(response.code, raw))
+                // Deletion is idempotent: an already-removed item is a successful outcome.
+                if (!response.isSuccessful && response.code != 404) throw IllegalStateException(memoryError(response.code, raw))
             }
         }
 
