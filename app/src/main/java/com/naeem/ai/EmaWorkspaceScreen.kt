@@ -220,7 +220,7 @@ fun EmaWorkspaceScreen(
     var agentCapabilitiesDraft by remember { mutableStateOf("") }
     var selectedTab by remember { mutableStateOf(if (restoredProject != null) "office" else "setup") }
     var defaultAgentModelId by remember { mutableStateOf("") }
-    var costMode by remember { mutableStateOf("balanced") }
+    var costMode by remember { mutableStateOf("economy") }
     var communicationMode by remember { mutableStateOf("roundtable") }
     var memoryItems by remember { mutableStateOf(memoryStore.read()) }
     val memoryCloudIds = remember { mutableStateMapOf<String, String>() }
