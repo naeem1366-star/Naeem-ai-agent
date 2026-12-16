@@ -44,7 +44,7 @@ var CSS=`
 .nol-name{font-size:14px;font-weight:bold;margin-top:3px}.nol-role{font-size:10px;color:#a9c6c4;margin-top:3px}
 .nol-state{position:absolute;bottom:8px;left:8px;width:8px;height:8px;border-radius:50%;background:#34d399;box-shadow:0 0 10px #34d399}
 .nol-agent.idle .nol-state{background:#fbbf24;box-shadow:0 0 8px #fbbf24}
-.nol-links{position:absolute;inset:150px 0 0;pointer-events:none}
+.nol-links{position:absolute;inset:0;pointer-events:none}
 .nol-link{position:absolute;height:2px;transform-origin:left center;background:linear-gradient(90deg,transparent,#5eead4,#fff,#5eead4,transparent);filter:drop-shadow(0 0 5px #5eead4);animation:nol-flow 1s linear infinite}
 .nol-msg{position:absolute;top:-25px;left:40%;font-size:10px;color:#06202a;background:#c9fff5;border-radius:10px;padding:4px 8px;white-space:nowrap}
 .nol-agent button{position:absolute;inset:0;border:0;background:transparent;color:inherit;cursor:pointer}
@@ -70,10 +70,13 @@ function mount(el,opts){
  function render(){
   var a=state.agents,by={};a.forEach(function(x,i){by[x.id]=i});
   var h='<div class="nol-hud"><span>🟢 '+a.filter(function(x){return x.status==='working'}).length+' در حال کار</span><span>🟡 '+a.filter(function(x){return x.status==='idle'}).length+' بیکار</span><span>✦ '+state.links.length+' ارتباط فعال</span></div><div class="nol-stage"><div class="nol-wall"><div class="nol-logo">EMA</div></div><div class="nol-floor"></div><div class="nol-links">';
-  state.links.forEach(function(l){if(by[l.from]==null||by[l.to]==null)return;var i=by[l.from],j=by[l.to],cols=window.innerWidth<650?2:3;var x1=(i%cols+.5)/cols*100,y1=(Math.floor(i/cols)+.5)*220+40,x2=(j%cols+.5)/cols*100,y2=(Math.floor(j/cols)+.5)*220+40;var dx=(x2-x1)*el.clientWidth/100,dy=y2-y1,len=Math.sqrt(dx*dx+dy*dy),deg=Math.atan2(dy,dx)*180/Math.PI;h+='<div class="nol-link" style="left:'+x1+'%;top:'+y1+'px;width:'+len+'px;transform:rotate('+deg+'deg)">'+(l.message?'<span class="nol-msg">'+esc(String(l.message).slice(0,40))+'</span>':'')+'</div>'});
+  state.links.forEach(function(l){if(by[l.from]==null||by[l.to]==null)return;var i=by[l.from],j=by[l.to],mobile=window.innerWidth<650,cols=mobile?2:3,rowStep=mobile?219:242,baseY=mobile?237:265;var x1=(i%cols+.5)/cols*100,y1=Math.floor(i/cols)*rowStep+baseY,x2=(j%cols+.5)/cols*100,y2=Math.floor(j/cols)*rowStep+baseY;var dx=(x2-x1)*el.clientWidth/100,dy=y2-y1,len=Math.sqrt(dx*dx+dy*dy),deg=Math.atan2(dy,dx)*180/Math.PI;h+='<div class="nol-link" style="left:'+x1+'%;top:'+y1+'px;width:'+len+'px;transform:rotate('+deg+'deg)">'+(l.message?'<span class="nol-msg">'+esc(String(l.message).slice(0,40))+'</span>':'')+'</div>'});
   h+='</div><div class="nol-agents">';
   a.forEach(function(x,i){var idle=x.status==='idle',c=x.color||PALETTE[i%PALETTE.length],modelName=x.modelLabel||x.modelId||x.model||'AI',m=colorFor(modelName),seed=(i*17+31)%6,skin=['#f0c6a3','#d8a27a','#b57c55','#8a5a3a','#e6b48c','#c68f68'][seed];h+='<div class="nol-agent '+(idle?'idle':'')+'" style="--c:'+esc(c)+';--m:'+m+';--skin:'+skin+'"><div class="nol-model">'+esc(modelName)+'</div><div class="nol-monitor"><i style="--h:35%"></i><i style="--h:70%"></i><i style="--h:52%"></i><i style="--h:88%"></i><i style="--h:60%"></i></div><div class="nol-person"><i class="nol-head"></i><i class="nol-body"></i><i class="nol-arm a"></i><i class="nol-arm b"></i></div><div class="nol-name">'+esc(x.name||'Agent')+'</div><div class="nol-role">'+esc(idle?'بیکار':(x.role||x.task||'در حال کار'))+'</div><i class="nol-state"></i><button type="button" data-id="'+esc(x.id)+'" aria-label="'+esc(x.name||'Agent')+'"></button></div>'});
   h+='</div></div>';el.innerHTML=h;
+  var mobile=window.innerWidth<650,cols=mobile?2:3,rows=Math.ceil(a.length/cols),targetHeight=mobile?Math.max(900,165+rows*219+28):Math.max(520,185+rows*242+28);
+  el.style.height=targetHeight+'px';
+  if(global.EmaBridge&&global.EmaBridge.setOfficeHeight)global.EmaBridge.setOfficeHeight(targetHeight);
  }
  function onClick(e){var b=e.target.closest('[data-id]');if(!b)return;var a=state.agents.find(function(x){return x.id===b.getAttribute('data-id')});if(a&&typeof opts.onSelect==='function')opts.onSelect(a)}
  el.addEventListener('click',onClick);if(global.ResizeObserver){ro=new ResizeObserver(render);ro.observe(el)}
