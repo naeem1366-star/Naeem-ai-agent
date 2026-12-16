@@ -3850,7 +3850,7 @@ Deno.serve(async (request: Request) => {
     const containsImage = JSON.stringify(body.messages).includes("data:image/");
     // Text chat defaults to verified free providers. A paid Gisoo route is entered only after explicit client confirmation and server-side wallet checks.
     const requestedProvider = String(body?.provider || "auto").trim();
-    const validProviderChoices = new Set(["auto", "experiential_luna", "experiential_deepseek", "groq", "gisoo_free", "gemini", "zai", "netarz", "gapgpt", "gisoo"]);
+    const validProviderChoices = new Set(["auto", "experiential_luna", "experiential_deepseek", "groq", "gisoo_free", "gemini", "zai", "netarz", "gapgpt", "openrouter", "gisoo"]);
     // Super-admin status is verified server-side and bypasses the public free-chat cap.
     const superAdminChatAccess = await isSuperAdmin();
     if (requestedProvider === "gisoo") {
