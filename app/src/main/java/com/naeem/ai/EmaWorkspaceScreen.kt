@@ -803,7 +803,7 @@ fun EmaWorkspaceScreen(
                                 val paidCount = availableModels.count { !it.free && it.estimatedCredits > 0L }
                                 Text("کاتالوگ فعلی: $freeCount مدل رایگان · $paidCount مدل پولی با قیمت مشخص", color = WorkspaceMuted, fontSize = 9.sp)
                                 if (costMode == "economy" && freeCount == 0) {
-                                    Text("در حال حاضر مدل رایگان قابل‌استفاده‌ای از کاتالوگ دریافت نشده؛ انتخاب مدل‌های رایگان پس از تازه‌سازی ممکن می‌شود.", color = Color(0xFFFFC2A8), fontSize = 9.sp)
+                                    Text("در حال حاضر مدل رایگان قابل‌فراخوانی دریافت نشده؛ پس از تازه‌سازی دوباره بررسی کن.", color = Color(0xFFFFC2A8), fontSize = 9.sp)
                                 }
                                 if (costMode == "balanced" && paidCount == 0) {
                                     Text("مدل پولی با قیمت مشخص در کاتالوگ نیست؛ فعلاً از مدل‌های در دسترس استفاده می‌شود.", color = Color(0xFFFFC2A8), fontSize = 9.sp)
@@ -812,7 +812,7 @@ fun EmaWorkspaceScreen(
                         }
 
                     } else if (wizardStep == 2) {
-                        WorkspaceSectionTitle("۳. انتخاب مدل‌های تیم", "برای هر متخصص می‌توانی مدل را دستی انتخاب کنی یا روی انتخاب خودکار بگذاری. فهرست از کاتالوگ زندهٔ گیسو و مسیرهای رایگان متصل دریافت می‌شود.")
+                        WorkspaceSectionTitle("۳. انتخاب مدل‌های تیم", "برای هر متخصص می‌توانی مدل را دستی انتخاب کنی یا روی انتخاب خودکار بگذاری. فهرست مدل‌های قابل‌استفادهٔ متصل به حساب دریافت می‌شود.")
                         if (modelsLoading && availableModels.isEmpty()) {
                             LinearProgressIndicator(Modifier.fillMaxWidth(), color = WorkspacePurple)
                             Text("در حال دریافت فهرست مدل‌های قابل‌استفاده…", color = WorkspaceMuted, fontSize = 10.sp)
@@ -821,8 +821,8 @@ fun EmaWorkspaceScreen(
                             TextButton(onClick = { scope.launch { refreshWorkspaceModels() } }) { Text("تلاش دوباره") }
                         }
                         if (availableModels.isNotEmpty() && availableModels.none { it.provider.equals("Gisoo", ignoreCase = true) }) {
-                            Text("اتصال زندهٔ کاتالوگ گیسو پاسخ نداده است؛ فعلاً فقط مدل‌های جایگزین نمایش داده شده‌اند. برای انتخاب مدل‌های گیسو، فهرست را دوباره تازه‌سازی کن.", color = Color(0xFFFFC2A8), fontSize = 10.sp)
-                            TextButton(onClick = { scope.launch { refreshWorkspaceModels() } }) { Text("تازه‌سازی فهرست گیسو") }
+                            Text("فهرست اصلی مدل‌ها پاسخ نداده است؛ فعلاً فقط مدل‌های جایگزین نمایش داده شده‌اند. فهرست را دوباره تازه‌سازی کن.", color = Color(0xFFFFC2A8), fontSize = 10.sp)
+                            TextButton(onClick = { scope.launch { refreshWorkspaceModels() } }) { Text("تازه‌سازی فهرست مدل‌ها") }
                         }
                         val pickerAgents = listOf(
                             WorkspaceAgent(
@@ -844,7 +844,7 @@ fun EmaWorkspaceScreen(
                                     val chosen = availableModels.firstOrNull { it.id == chosenId }
                                     CompactWorkspaceAgentCard(
                                         agent = agent,
-                                        models = availableModels,
+                                        models = if (costMode == "economy") availableModels.filter { it.free } else availableModels,
                                         chosenModel = chosen,
                                         isManual = !manualAgentModelIds[agent.key].isNullOrBlank(),
                                         modifier = Modifier.weight(1f),
@@ -853,7 +853,7 @@ fun EmaWorkspaceScreen(
                                             if (isManager) defaultAgentModelId = ""
                                         },
                                         onChoose = { model ->
-                                            manualAgentModelIds[agent.key] = model.id
+                                            if (costMode != "economy" || model.free) manualAgentModelIds[agent.key] = model.id
                                             if (isManager) defaultAgentModelId = model.id
                                         }
                                     )
@@ -1253,9 +1253,10 @@ private fun providerGlyph(agent: WorkspaceAgent): String {
 }
 
 private fun providerLogoName(agent: WorkspaceAgent): String? {
+    if (agent.key == "manager") return "ema"
     val provider = (agent.provider + " " + agent.modelMark + " " + agent.modelLabel + " " + agent.modelId).lowercase()
     return when {
-        "groq" in provider -> "groq"
+        "groq" in provider -> "ema"
         "openai" in provider || "gpt" in provider -> "openai"
         "qwen" in provider || "alibaba" in provider -> "qwen"
         "deepseek" in provider -> "deepseek"
@@ -1295,6 +1296,7 @@ private fun ProviderLogo(agent: WorkspaceAgent, modifier: Modifier = Modifier) {
 }
 
 private fun providerLogoAsset(agent: WorkspaceAgent): String {
+    if (agent.key == "manager") return "provider-logos/ema.svg"
     val value = (agent.provider + " " + agent.modelMark + " " + agent.modelLabel + " " + agent.modelId).lowercase()
     return when {
         "anthropic" in value || "claude" in value -> "provider-logos/anthropic.svg"
