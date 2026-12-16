@@ -165,15 +165,20 @@ Deno.serve(async (request: Request) => {
   };
 
   const invokeModel = async (model: any, messages: any[], maxTokens = 1800) => {
-    const provider = String(model.id).startsWith("groq:") ? "groq" :
-      String(model.id).startsWith("gisoo:") ? (model.free === true ? "gisoo_free" : "gisoo") :
+    // Free models go through the gateway's central auto-router. It checks every
+    // currently configured free lane (Groq, verified Gisoo-free, Experiential)
+    // and returns the first valid answer, instead of pinning each agent to one stale model.
+    const isFree = model.free === true;
+    const provider = isFree ? "auto" :
+      String(model.id).startsWith("gisoo:") ? "gisoo" :
+      String(model.id).startsWith("groq:") ? "groq" :
       "experiential_model:" + model.modelId;
     const data = await gatewayFetch("/chat/completions", {
       method: "POST",
       body: JSON.stringify({
-        provider, model: model.modelId, messages, stream: false,
+        provider, ...(isFree ? {} : { model: model.modelId }), messages, stream: false,
         max_tokens: Math.max(256, Math.min(3000, maxTokens)), temperature: 0.35,
-        allow_paid: provider === "gisoo", app_version: "127",
+        allow_paid: false, app_version: "127",
       }),
     });
     const content = data?.choices?.[0]?.message?.content;
@@ -189,12 +194,10 @@ Deno.serve(async (request: Request) => {
   };
 
   const invokeWithFallback = async (primary: any, messages: any[], maxTokens = 1800, alternates: any[] = [], deadlineAt = Number.MAX_SAFE_INTEGER) => {
-    // Keep a user's chosen paid model as the primary. If it returns an empty body,
-    // retry it once, then recover with available free models rather than failing the task.
+    // A free primary is a request for automatic routing, not a request to pin
+    // the task to one provider/model. The gateway itself walks all verified free lanes.
     const freeAlternates = alternates.filter((item) => item?.free === true && item?.id && item.id !== primary?.id);
-    const candidates = primary?.free === true
-      ? [primary, ...freeAlternates].slice(0, 4)
-      : [primary, ...freeAlternates].slice(0, 3);
+    const candidates = primary?.free === true ? [primary] : [primary, ...freeAlternates].slice(0, 3);
     let lastError: unknown = null;
     for (let index = 0; index < candidates.length; index++) {
       if (Date.now() > deadlineAt - 5000) throw new Error("AGENT_TASK_DEADLINE_EXCEEDED");
@@ -204,15 +207,20 @@ Deno.serve(async (request: Request) => {
         if (Date.now() > deadlineAt - 5000) throw new Error("AGENT_TASK_DEADLINE_EXCEEDED");
         try {
           const result = await invokeModel(candidate, messages, maxTokens);
-          return { ...result, fallback_used: index > 0, retry_used: attempt > 0 };
+          return { ...result, fallback_used: index > 0 || (candidate.free === true && result.provider !== candidate.provider), retry_used: attempt > 0 };
         } catch (error) {
           lastError = error;
           const reason = error instanceof Error ? error.message : "MODEL_ERROR";
-          console.warn("EMA agent model attempt failed", candidate?.provider, candidate?.modelId, reason.slice(0, 120));
-          // Retry only empty responses. Other provider errors should move to a free
-          // alternate when available, without repeating a likely permanent failure.
-          if (reason !== "EMPTY_MODEL_RESPONSE") break;
-          if (attempt === 0) await new Promise((resolve) => setTimeout(resolve, 650));
+          const status = Number((error as any)?.status || 0);
+          console.warn("EMA automatic provider pass failed", candidate?.provider, candidate?.modelId, status, reason.slice(0, 160));
+          // The gateway already tried each configured free provider once. Repeat the
+          // complete automatic pass only for transient failures (rate limits, timeouts,
+          // provider outages or empty responses), never for auth/configuration errors.
+          const retryable = reason === "EMPTY_MODEL_RESPONSE" || status === 408 || status === 425 ||
+            status === 429 || status >= 500;
+          if (!retryable || attempt === maxAttempts - 1) break;
+          const delay = status === 429 ? 1800 : 900;
+          await new Promise((resolve) => setTimeout(resolve, delay));
         }
       }
     }
