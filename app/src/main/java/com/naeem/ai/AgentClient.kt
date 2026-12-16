@@ -26,7 +26,11 @@ class AgentClient {
     private suspend fun call(token:String,path:String="",method:String="GET",body:JSONObject?=null):JSONObject=withContext(Dispatchers.IO){
         require(token.isNotBlank()){"برای استفاده از ایجنت ابتدا وارد حساب شو."}
         val builder=Request.Builder().url(EmaSupabaseConfig.URL+"/functions/v1/agent-core"+path).header("apikey",EmaSupabaseConfig.PUBLISHABLE_KEY).header("Authorization","Bearer "+token).header("Accept","application/json")
-        if(method=="POST") builder.post((body?:JSONObject()).toString().toRequestBody("application/json; charset=utf-8".toMediaType())) else builder.get()
+        when (method) {
+            "POST" -> builder.post((body?:JSONObject()).toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
+            "DELETE" -> builder.delete()
+            else -> builder.get()
+        }
         http.newCall(builder.build()).execute().use{response->
             val raw=response.body?.string().orEmpty()
             val parsed=runCatching{JSONObject(raw)}.getOrElse{JSONObject()}
@@ -61,6 +65,12 @@ class AgentClient {
             else WebFinding(title,url,item.optString("snippet"))
         }
         return EmaAgentTaskDetail(parseTask(task),steps,events,result.optString("summary"),task.optString("error_message"),sources)
+    }
+    suspend fun finishTask(token: String, taskId: String) {
+        call(token, "/?action=finish&task_id=" + URLEncoder.encode(taskId, "UTF-8"), "POST")
+    }
+    suspend fun deleteTask(token: String, taskId: String) {
+        call(token, "/?task_id=" + URLEncoder.encode(taskId, "UTF-8"), "DELETE")
     }
     suspend fun createTask(token:String,title:String,goal:String,supervised:Boolean,agentModels:Map<String,String> = emptyMap(),defaultModelId:String = "",communicationMode:String = "sequential"):EmaAgentSubmitResult{
         val overrides = JSONObject()
