@@ -695,15 +695,16 @@ Deno.serve(async (request: Request) => {
     for (const [agentKey, requestedModel] of Object.entries(rawAgentModels)) {
       const modelId = cleanText(requestedModel, 220);
       if (modelId && callableModels.some((item: any) => item.id === modelId)) agentModels[cleanText(agentKey, 80)] = modelId;
-      else if (modelId) return reply({ error: { code: "MODEL_NOT_CALLABLE", message: "مدل انتخاب‌شده دیگر در فهرست مدل‌های قابل‌فراخوانی نیست؛ فهرست را تازه‌سازی کن." } }, 400);
+      else if (modelId) console.warn("EMA ignored stale agent model selection and will auto-assign a callable model.", cleanText(agentKey, 80), modelId);
     }
     if (requestedDefaultModelId) {
       if (!callableModels.some((item: any) => item.id === requestedDefaultModelId)) {
-        return reply({ error: { code: "DEFAULT_MODEL_NOT_CALLABLE", message: "مدل پیش‌فرض انتخاب‌شده دیگر قابل‌فراخوانی نیست؛ فهرست مدل‌ها را تازه‌سازی کن." } }, 400);
-      }
+        console.warn("EMA ignored stale manager model selection and will auto-assign a callable model.", requestedDefaultModelId);
+      } else {
       // The global default is the project manager's model only. Other agents keep
       // their own manual choices or receive a distinct automatic assignment.
       if (!agentModels.manager) agentModels.manager = requestedDefaultModelId;
+      }
     }
     const payload = {
       user_id: userId, title, goal, status: "queued",
