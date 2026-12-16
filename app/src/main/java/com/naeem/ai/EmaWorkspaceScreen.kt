@@ -162,6 +162,27 @@ private class WorkspaceMemoryStore(context: Context) {
             put("goal", prefs.getString("active_project_goal", "").orEmpty())
         }.takeIf { it.optString("title").isNotBlank() || it.optString("taskId").isNotBlank() }
     }.getOrNull()
+
+    fun clearProject() {
+        prefs.edit().remove("active_task_id").remove("active_project_title")
+            .remove("active_project_type").remove("active_project_goal").apply()
+    }
+
+    fun markCloudDelete(id: String) {
+        if (id.isBlank()) return
+        val ids = prefs.getStringSet("pending_cloud_memory_deletes", emptySet()).orEmpty().toMutableSet()
+        ids.add(id)
+        prefs.edit().putStringSet("pending_cloud_memory_deletes", ids).apply()
+    }
+
+    fun pendingCloudDeletes(): Set<String> =
+        prefs.getStringSet("pending_cloud_memory_deletes", emptySet()).orEmpty().toSet()
+
+    fun clearCloudDelete(id: String) {
+        val ids = pendingCloudDeletes().toMutableSet()
+        ids.remove(id)
+        prefs.edit().putStringSet("pending_cloud_memory_deletes", ids).apply()
+    }
 }
 
 @Composable
@@ -182,6 +203,7 @@ fun EmaWorkspaceScreen(
 
     var wizardStep by remember { mutableIntStateOf(0) }
     val restoredProject = remember(memoryStore) { memoryStore.readProject() }
+    var hasRestoredProject by remember { mutableStateOf(restoredProject != null) }
     var projectType by remember { mutableStateOf(restoredProject?.optString("type")?.takeIf { it.isNotBlank() } ?: "ساخت ویدیوی تبلیغاتی") }
     var projectTitle by remember { mutableStateOf(restoredProject?.optString("title").orEmpty()) }
     var projectGoal by remember { mutableStateOf(restoredProject?.optString("goal")?.takeIf { it.isNotBlank() } ?: "یک ویدیوی حرفه‌ای با متن، گویندگی فارسی، تصویر و تدوین نهایی آماده کن.") }
@@ -200,6 +222,7 @@ fun EmaWorkspaceScreen(
     var costMode by remember { mutableStateOf("balanced") }
     var communicationMode by remember { mutableStateOf("roundtable") }
     var memoryItems by remember { mutableStateOf(memoryStore.read()) }
+    val memoryCloudIds = remember { mutableStateMapOf<String, String>() }
     var memoryDraft by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
@@ -222,6 +245,26 @@ fun EmaWorkspaceScreen(
     var debateDetail by remember { mutableStateOf<EmaDebateDetail?>(null) }
     var debateBusy by remember { mutableStateOf(false) }
     var debateError by remember { mutableStateOf("") }
+
+    fun startFreshWorkspace() {
+        memoryStore.clearProject()
+        hasRestoredProject = false
+        projectType = "ساخت ویدیوی تبلیغاتی"
+        projectTitle = ""
+        projectGoal = "یک ویدیوی حرفه‌ای با متن، گویندگی فارسی، تصویر و تدوین نهایی آماده کن."
+        team = emptyList()
+        selectedAgent = null
+        activeTaskId = ""
+        taskDetail = null
+        activeAgentKey = null
+        taskSaved = false
+        error = ""
+        notice = ""
+        modelsError = ""
+        selectedTab = "setup"
+        wizardStep = 0
+        memorySyncMessage = "پروژهٔ قبلی از این دستگاه پاک شد؛ می‌توانی از صفر شروع کنی."
+    }
 
     val suggestedTeam = remember(projectGoal, projectType) { buildWorkspaceTeam("$projectType $projectGoal") }
     val assignedTeam = remember(suggestedTeam, availableModels, costMode, manualAgentRoles.toMap(), manualAgentCapabilities.toMap(), manualAgentModelIds.toMap()) {
@@ -304,11 +347,21 @@ fun EmaWorkspaceScreen(
         val token = runCatching { accessTokenProvider().ifBlank { accessToken } }.getOrDefault(accessToken)
         if (token.isNotBlank()) {
             runCatching {
+                memoryStore.pendingCloudDeletes().forEach { id ->
+                    runCatching {
+                        memoryClient.deleteMemory(BuildConfig.CHAT_GATEWAY_URL, token, id)
+                        memoryStore.clearCloudDelete(id)
+                    }
+                }
                 val cloud = memoryClient.listMemories(BuildConfig.CHAT_GATEWAY_URL, token)
-                val merged = (memoryStore.read() + cloud.map { it.content }).distinct().takeLast(100)
+                val pendingDeletes = memoryStore.pendingCloudDeletes()
+                memoryCloudIds.clear()
+                cloud.filterNot { it.id in pendingDeletes }.forEach { memoryCloudIds[it.content] = it.id }
+                val cloudItems = cloud.filterNot { it.id in pendingDeletes }.map { it.content }
+                val merged = (memoryStore.read() + cloudItems).distinct().takeLast(100)
                 memoryItems = merged
                 merged.forEach { item -> if (item !in memoryStore.read()) memoryStore.add(item) }
-                memorySyncMessage = "حافظهٔ حساب با این دستگاه همگام شد."
+                memorySyncMessage = "حافظهٔ حساب همگام شد؛ موارد حذف‌شده دوباره برنمی‌گردند."
             }.onFailure { memorySyncMessage = "حافظهٔ محلی فعال است؛ همگام‌سازی ابری در دسترس نیست." }
         }
     }
@@ -604,13 +657,18 @@ fun EmaWorkspaceScreen(
                 Card(colors = CardDefaults.cardColors(containerColor = WorkspacePanel), shape = RoundedCornerShape(18.dp)) {
                     Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                         Text("حافظهٔ محلی این دستگاه", color = WorkspaceGold, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                        if (restoredProject != null || projectTitle.isNotBlank() || activeTaskId.isNotBlank()) {
+                        if (hasRestoredProject || projectTitle.isNotBlank() || activeTaskId.isNotBlank()) {
                             OutlinedButton(
                                 onClick = { selectedTab = "office"; if (team.isEmpty()) team = buildWorkspaceTeam("$projectType $projectGoal") },
                                 modifier = Modifier.fillMaxWidth()
                             ) { Text(if (activeTaskId.isBlank()) "بازگشت به پروژهٔ آماده و شروع‌نشده" else "بازگشت به پروژه و ادامهٔ مأموریت") }
                         }
                         Text(memorySyncMessage.ifBlank { "یادداشت‌ها در دستگاه ذخیره می‌شوند و در صورت ورود به حساب، با حافظهٔ ابری همگام خواهند شد." }, color = WorkspaceMuted, fontSize = 11.sp)
+                        OutlinedButton(
+                            onClick = { startFreshWorkspace() },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFFFB8B0))
+                        ) { Text("پاک‌سازی پروژه و خطاهای قبلی · شروع از صفر") }
                         OutlinedTextField(
                             value = memoryDraft, onValueChange = { memoryDraft = it.take(1200) },
                             modifier = Modifier.fillMaxWidth(), minLines = 2, maxLines = 4,
@@ -644,7 +702,27 @@ fun EmaWorkspaceScreen(
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Icon(Icons.Default.Memory, null, tint = WorkspacePurple, modifier = Modifier.size(17.dp))
                                     Text(item, color = Color.White, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                                    TextButton(onClick = { memoryItems = memoryStore.remove(index) }) { Text("حذف", color = Color(0xFFFFA5A0), fontSize = 11.sp) }
+                                    TextButton(onClick = {
+                                        val cloudId = memoryCloudIds[item]
+                                        if (cloudId != null) memoryStore.markCloudDelete(cloudId)
+                                        memoryItems = memoryStore.remove(index)
+                                        memoryCloudIds.remove(item)
+                                        scope.launch {
+                                            val token = runCatching { accessTokenProvider().ifBlank { accessToken } }.getOrDefault(accessToken)
+                                            if (cloudId != null && token.isNotBlank()) {
+                                                runCatching {
+                                                    memoryClient.deleteMemory(BuildConfig.CHAT_GATEWAY_URL, token, cloudId)
+                                                    memoryStore.clearCloudDelete(cloudId)
+                                                }.onSuccess {
+                                                    memorySyncMessage = "یادداشت از حافظهٔ گوشی و حساب حذف شد."
+                                                }.onFailure {
+                                                    memorySyncMessage = "حذف برای همگام‌سازی بعدی ثبت شد؛ این یادداشت دوباره نمایش داده نمی‌شود."
+                                                }
+                                            } else if (cloudId != null) {
+                                                memorySyncMessage = "حذف ثبت شد و هنگام اتصال بعدی از حافظهٔ ابری هم پاک می‌شود."
+                                            }
+                                        }
+                                    }) { Text("حذف", color = Color(0xFFFFA5A0), fontSize = 11.sp) }
                                 }
                             }
                         }
