@@ -24,11 +24,11 @@
     '.nof-floor{position:absolute;transform-style:preserve-3d}',
     '.nof-abs{position:absolute}',
     '.nof-3d{position:absolute;transform-style:preserve-3d}',
-    '.nof-label{position:absolute;left:8px;top:28px;width:190px;min-height:64px;padding:7px 10px;display:flex;align-items:center;gap:9px;cursor:pointer;border-radius:13px;background:rgba(11,16,32,.97);color:#e8edf7;font-family:inherit;text-align:right;white-space:normal}',
+    '.nof-label{position:absolute;left:8px;top:28px;width:220px;min-height:76px;padding:9px 12px;display:flex;align-items:center;gap:10px;cursor:pointer;border-radius:13px;background:rgba(11,16,32,.97);color:#e8edf7;font-family:inherit;text-align:right;white-space:normal}',
     '.nof-label:focus-visible{outline:2px solid #fbbf24;outline-offset:2px}',
     '.nof-dot{flex:none;width:8px;height:8px;border-radius:50%}',
-    '.nof-name{font-size:23px;font-weight:900;line-height:1.25;display:block;white-space:normal}',
-    '.nof-role{font-size:17px;color:#c5d0e5;line-height:1.25;display:block;white-space:normal}',
+    '.nof-name{font-size:26px;font-weight:900;line-height:1.3;display:block;white-space:normal}',
+    '.nof-role{font-size:19px;color:#c5d0e5;line-height:1.3;display:block;white-space:normal}',
     '.nof-bubble{position:absolute;left:4px;top:0;width:190px;min-height:28px;padding:4px 8px;border-radius:11px;background:#fff;color:#0b1020;font-size:15px;font-weight:700;line-height:20px;white-space:normal;overflow:hidden;text-overflow:ellipsis;text-align:center}',
     '.nof-fig{position:absolute;left:37px;bottom:0;width:56px;height:90px}',
     '.nof-fig.work{animation:nof-bob 2.4s ease-in-out infinite}',
@@ -62,19 +62,23 @@
   }
   function layout(n) {
     var mobile = (global.innerWidth || 960) <= 560;
-    var cols = mobile ? 2 : (n > 9 ? 4 : 3), rows = Math.max(1, Math.ceil(n / cols));
-    var gapX = mobile ? 220 : COLGAP, gapY = mobile ? 150 : ROWGAP;
-    var W = MX * 2 + (cols - 1) * gapX + DW, H = MTOP + (rows - 1) * gapY + DD + 90, pos = [];
+    // Portrait phones use a true vertical office: one full-size workstation per row.
+    // Desktop keeps the original multi-column isometric room unchanged.
+    var cols = mobile ? 1 : (n > 9 ? 4 : 3), rows = Math.max(1, Math.ceil(n / cols));
+    var gapX = mobile ? 0 : COLGAP, gapY = mobile ? 195 : ROWGAP;
+    var W = mobile ? 264 : MX * 2 + (cols - 1) * gapX + DW;
+    var H = MTOP + (rows - 1) * gapY + DD + 110, pos = [];
     for (var i = 0; i < n; i++) {
       var r = Math.floor(i / cols), c = i % cols, inRow = Math.min(cols, n - r * cols), off = (cols - inRow) * gapX / 2;
       pos.push({ sx: MX + off + c * gapX, sy: MTOP + r * gapY });
     }
-    return { cols: cols, rows: rows, W: W, H: H, pos: pos };
+    return { cols: cols, rows: rows, W: W, H: H, pos: pos, mobile: mobile };
   }
   function metrics(L) {
-    var a = Math.abs(ANGLE) * Math.PI / 180, t = TILT * Math.PI / 180;
+    var viewAngle = L.mobile ? 0 : ANGLE;
+    var a = Math.abs(viewAngle) * Math.PI / 180, t = TILT * Math.PI / 180;
     var vert = (L.W * Math.sin(a) + L.H * Math.cos(a)) * Math.cos(t), wall = 170 * Math.sin(t);
-    return { width: L.W * Math.cos(a) + L.H * Math.sin(a) + 60, vert: vert, originY: vert / 2 + wall + 70, height: vert + wall + 150 };
+    return { width: L.W * Math.cos(a) + L.H * Math.sin(a) + 60, vert: vert, originY: vert / 2 + wall + 70, height: vert + wall + 170, angle: viewAngle };
   }
   function deskHtml(p, color, idle) {
     var dot = idle ? '#475569' : color;
@@ -137,7 +141,7 @@
         var f = byId[l.from], t = byId[l.to]; if (!f || !t) return;
         (partners[f.id] = partners[f.id] || []).push(t.name); (partners[t.id] = partners[t.id] || []).push(f.name);
       });
-      var nIdle = agents.filter(function (a) { return a._idle; }).length, bb = 'rotateZ(' + (-ANGLE) + 'deg) rotateX(-' + TILT + 'deg)';
+      var nIdle = agents.filter(function (a) { return a._idle; }).length, bb = 'rotateZ(' + (-M.angle) + 'deg) rotateX(-' + TILT + 'deg)';
       var html = '<div class="nof-scene" style="top:' + M.originY + 'px"><div class="nof-floor" style="left:' + (-L.W / 2) + 'px;top:' + (-L.H / 2) + 'px;width:' + L.W + 'px;height:' + L.H + 'px">' +
         '<div class="nof-abs" style="left:0;top:0;width:' + L.W + 'px;height:' + L.H + 'px;border-radius:4px;background-color:#2a3654;background-image:radial-gradient(circle at 50% 50%,rgba(130,170,255,.22),transparent 62%),linear-gradient(rgba(255,255,255,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.06) 1px,transparent 1px);background-size:100% 100%,40px 40px,40px 40px"></div>' +
         '<div class="nof-abs" style="left:0;top:' + L.H + 'px;width:' + L.W + 'px;height:16px;transform-origin:0 0;transform:rotateX(-90deg);background:#161d31"></div>' +
@@ -160,10 +164,11 @@
     var sceneEl = null;
     function fit() {
       if (!M) return; sceneEl = el.querySelector('.nof-scene');
-      var w = el.clientWidth || 960, s = Math.max(.3, Math.min(1, w / M.width));
+      var w = el.clientWidth || 960, s = Math.max(.85, Math.min(1, w / M.width));
       el.style.height = Math.round(M.height * s) + 'px';
       var lg = el.querySelector('.nof-legend'); if (lg) lg.style.display = w < 560 ? 'none' : 'flex';
-      if (sceneEl) { sceneEl.style.top = Math.round(M.originY * s) + 'px'; sceneEl.style.transform = 'scale(' + s.toFixed(3) + ') rotateX(' + TILT + 'deg) rotateZ(' + ANGLE + 'deg)'; }
+      if (sceneEl) { sceneEl.style.top = Math.round(M.originY * s) + 'px'; sceneEl.style.transform = 'scale(' + s.toFixed(3) + ') rotateX(' + TILT + 'deg) rotateZ(' + M.angle + 'deg)'; }
+      if (typeof global.EmaBridge !== 'undefined' && global.EmaBridge.setOfficeHeight) global.EmaBridge.setOfficeHeight(Math.ceil(el.offsetHeight));
     }
     function onClick(e) {
       var b = e.target.closest ? e.target.closest('[data-nof-id]') : null; if (!b || typeof opts.onSelect !== 'function') return;
