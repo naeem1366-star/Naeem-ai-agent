@@ -1374,8 +1374,6 @@ private fun EmaHtmlOffice(
         payload.replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
     }
     val assetName = if (officeVariant == "B") "ema_agents_office_B.html" else "ema_agents_office_N.html"
-    val officeApi = if (officeVariant == "B") "NaeemOfficeLiveB" else "NaeemOffice"
-    val officeElement = if (officeVariant == "B") "naeem-office-live" else "naeem-office"
 
     Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -1409,22 +1407,24 @@ private fun EmaHtmlOffice(
                     }, "EmaBridge")
                     webViewClient = object : WebViewClient() {
                         override fun onPageFinished(view: WebView, url: String?) {
-                            val data = view.tag as? String ?: return
-                            val js = "window.EMA_AGENTS = $data; (function(){var p=window.EMA_AGENTS;var links=$safeLinks;var host=document.getElementById('$officeElement');var api=window.$officeApi;if(host&&api){if(!window.emaOfficeInstance){window.emaOfficeInstance=api.mount(host,{agents:p,links:links,onSelect:function(a){if(window.EmaBridge){window.EmaBridge.selectAgent(a.id);}}});}else{window.emaOfficeInstance.update({agents:p,links:links});}}})();"
+                            val state = view.tag as? Pair<*, *> ?: return
+                            val data = state.first as? String ?: return
+                            val links = state.second as? String ?: "[]"
+                            val js = "window.EMA_AGENTS = $data; (function(){var p=window.EMA_AGENTS;var links=$links;var host=document.getElementById('naeem-office-live')||document.getElementById('naeem-office');var api=window.NaeemOfficeLiveB||window.NaeemOffice;if(host&&api){if(!window.emaOfficeInstance){window.emaOfficeInstance=api.mount(host,{agents:p,links:links,onSelect:function(a){if(window.EmaBridge){window.EmaBridge.selectAgent(a.id);}}});}else{window.emaOfficeInstance.update({agents:p,links:links});}}})();"
                             view.evaluateJavascript(js, null)
                         }
                     }
-                    setTag(safePayload)
+                    setTag(Pair(safePayload, safeLinks))
                     loadUrl("file:///android_asset/$assetName")
                 }
             },
             update = { webView ->
-                webView.tag = safePayload
+                webView.tag = Pair(safePayload, safeLinks)
                 val expectedUrl = "file:///android_asset/$assetName"
                 if (webView.url != expectedUrl) {
                     webView.loadUrl(expectedUrl)
                 } else {
-                    val js = "window.EMA_AGENTS = $safePayload; (function(){var p=window.EMA_AGENTS;var links=$safeLinks;var host=document.getElementById('$officeElement');var api=window.$officeApi;if(host&&api){if(!window.emaOfficeInstance){window.emaOfficeInstance=api.mount(host,{agents:p,links:links,onSelect:function(a){if(window.EmaBridge){window.EmaBridge.selectAgent(a.id);}}});}else{window.emaOfficeInstance.update({agents:p,links:links});}}})();"
+                    val js = "window.EMA_AGENTS = $safePayload; (function(){var p=window.EMA_AGENTS;var links=$safeLinks;var host=document.getElementById('naeem-office-live')||document.getElementById('naeem-office');var api=window.NaeemOfficeLiveB||window.NaeemOffice;if(host&&api){if(!window.emaOfficeInstance){window.emaOfficeInstance=api.mount(host,{agents:p,links:links,onSelect:function(a){if(window.EmaBridge){window.EmaBridge.selectAgent(a.id);}}});}else{window.emaOfficeInstance.update({agents:p,links:links});}}})();"
                     webView.evaluateJavascript(js, null)
                 }
             }
