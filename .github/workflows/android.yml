@@ -83,12 +83,16 @@ jobs:
               raise SystemExit("The original 3D office asset is not a valid GZIP stream.")
           # Recover the intact DEFLATE payload without trusting the damaged CRC trailer.
           html = zlib.decompress(data[10:-8], -zlib.MAX_WBITS)
-          text = html.decode("utf-8")
+          # Keep the original HTML bytes intact. The source bundle contains a few
+          # legacy non-UTF-8 bytes, so validate the document marker on a tolerant
+          # view while writing the exact recovered bytes to the Android asset.
+          text = html.decode("utf-8", errors="replace")
           if len(html) != int.from_bytes(data[-4:], "little") or "<html" not in text.lower():
               raise SystemExit("Recovered 3D office HTML failed integrity checks.")
+          invalid_utf8 = text.count("\\ufffd")
           target.write_bytes(html)
           source.unlink()
-          print(f"Recovered original 3D office HTML: {len(html)} bytes; invalid GZIP wrapper removed.")
+          print(f"Recovered original 3D office HTML: {len(html)} bytes; {invalid_utf8} legacy UTF-8 replacement markers; invalid GZIP wrapper removed.")
           PY
 
       - name: Decode protected release signing key
