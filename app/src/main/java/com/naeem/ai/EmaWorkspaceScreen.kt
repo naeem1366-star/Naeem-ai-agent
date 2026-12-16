@@ -1489,9 +1489,17 @@ private fun CompactWorkspaceAgentCard(
                     models.forEach { model ->
                         DropdownMenuItem(
                             text = {
-                                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                                    Text(model.name, color = Color.White, fontSize = 10.sp)
-                                    Text(if (model.free) "رایگان" else if (model.estimatedCredits > 0L) "${model.estimatedCredits * 4} کردیت" else "قیمت نامشخص", color = WorkspaceMuted, fontSize = 8.sp)
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Box(Modifier.size(22.dp).clip(CircleShape).background(Color.White).padding(3.dp), contentAlignment = Alignment.Center) {
+                                        ProviderLogo(
+                                            agent.copy(key = "model-picker", modelMark = model.maker, modelLabel = model.name, modelId = model.modelId, provider = model.provider),
+                                            Modifier.fillMaxSize()
+                                        )
+                                    }
+                                    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                        Text(model.name, color = Color.White, fontSize = 10.sp)
+                                        Text(if (model.free) "رایگان" else if (model.estimatedCredits > 0L) "${model.estimatedCredits * 4} کردیت" else "قیمت نامشخص", color = WorkspaceMuted, fontSize = 8.sp)
+                                    }
                                 }
                             },
                             onClick = { onChoose(model); expanded = false }
