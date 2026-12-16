@@ -6,6 +6,7 @@ on:
     branches:
       - "release/**"
       - "feature/ema-photo-office-live-agents"
+      - "feature/ema-office-clean-reset-memory-hires"
 
 permissions:
   contents: write
@@ -95,6 +96,23 @@ jobs:
                   raise SystemExit("Recovered legacy 3D office HTML failed integrity checks.")
               target.write_bytes(html)
               print(f"Recovered legacy office HTML: {len(html)} bytes.")
+          PY
+
+      - name: Fetch high-resolution EMA office background
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 --retry-all-errors \
+            "https://d8j0ntlcm91z4.cloudfront.net/user_3LJBYNPO9aE8CSFfEtbq4j6U6fY/hf_20261216_033550_74a1cd6a-166c-4138-91f1-5f693a697d89.png" \
+            --output app/src/main/assets/ema-office-bg.png
+          test -s app/src/main/assets/ema-office-bg.png
+          python3 - <<'PY'
+          from PIL import Image
+          from pathlib import Path
+          image = Image.open("app/src/main/assets/ema-office-bg.png")
+          if image.width < 1000 or image.height < 2000:
+              raise SystemExit(f"Office background is unexpectedly small: {image.width}x{image.height}")
+          print(f"High-resolution office background ready: {image.width}x{image.height}")
           PY
 
       - name: Validate original 3D office document before packaging
