@@ -112,7 +112,7 @@ jobs:
           import struct
           from pathlib import Path
           raw = Path("app/src/main/assets/ema-office-bg.png").read_bytes()
-          if raw[:8] != b"\\x89PNG\\r\\n\\x1a\\n" or raw[12:16] != b"IHDR":
+          if raw[:8] != b"\x89PNG\r\n\x1a\n" or raw[12:16] != b"IHDR":
               raise SystemExit("Office background download is not a valid PNG.")
           width, height = struct.unpack(">II", raw[16:24])
           if width < 1000 or height < 2000:
