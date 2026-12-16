@@ -136,6 +136,11 @@ jobs:
           parser.close()
           visible = " ".join(parser.visible_text).lower()
           scripts = "\\n".join(parser.script_text)
+          print("OFFICE_HTML_DIAGNOSTIC_HEAD_BEGIN")
+          print(repr(document[:6000]))
+          print("OFFICE_HTML_DIAGNOSTIC_VISIBLE_BEGIN")
+          print(repr(visible[:3000]))
+          print(f"OFFICE_HTML_DIAGNOSTIC_TAGS style={parser.style_blocks} script={parser.script_blocks}")
           if "<html" not in document.lower() or "<body" not in document.lower():
               raise SystemExit("3D office asset is missing a valid HTML/body document.")
           if parser.style_blocks == 0 or parser.script_blocks == 0:
