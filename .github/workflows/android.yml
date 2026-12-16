@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - "release/**"
+      - "feature/ema-photo-office-live-agents"
 
 permissions:
   contents: write
