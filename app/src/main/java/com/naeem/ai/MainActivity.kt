@@ -5544,7 +5544,8 @@ private fun PostLoginOrbWelcome(onFinished: () -> Unit) {
 
     // Fade only the EMA mark in gradually over the existing intro video timeline.
     // The video playback and its original presentation remain untouched.
-    val logoAlpha = (0.18f + videoProgress.coerceIn(0f, 1f) * 0.42f).coerceIn(0.18f, 0.60f)
+    val splashSeconds = (videoProgress.coerceIn(0f, 1f) * totalSeconds.coerceAtLeast(15)).coerceIn(0f, 15f)
+    val logoAlpha = if (splashSeconds < 10f) 0f else ((splashSeconds - 10f) / 5f).coerceIn(0f, 1f)
 
     Box(Modifier.fillMaxSize()) {
         AndroidView(
@@ -5568,7 +5569,7 @@ private fun PostLoginOrbWelcome(onFinished: () -> Unit) {
             contentDescription = "EMA",
             modifier = Modifier
                 .align(Alignment.Center)
-                .size(88.dp)
+                .size(176.dp)
                 .graphicsLayer { alpha = logoAlpha },
             contentScale = ContentScale.Fit
         )
