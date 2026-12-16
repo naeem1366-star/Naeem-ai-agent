@@ -1128,6 +1128,24 @@ private fun ProviderLogo(agent: WorkspaceAgent, modifier: Modifier = Modifier) {
     }
 }
 
+private fun providerLogoAsset(agent: WorkspaceAgent): String {
+    val value = (agent.provider + " " + agent.modelMark + " " + agent.modelLabel + " " + agent.modelId).lowercase()
+    return when {
+        "anthropic" in value || "claude" in value -> "provider-logos/anthropic.svg"
+        "openai" in value || "gpt" in value -> "provider-logos/openai.svg"
+        "google" in value || "gemini" in value -> "provider-logos/google.svg"
+        "deepseek" in value -> "provider-logos/deepseek.svg"
+        "qwen" in value || "alibaba" in value -> "provider-logos/qwen.svg"
+        "groq" in value -> "provider-logos/groq.svg"
+        "kimi" in value || "moonshot" in value -> "provider-logos/moonshotai.svg"
+        "mistral" in value -> "provider-logos/mistralai.svg"
+        "perplexity" in value -> "provider-logos/perplexity.svg"
+        "meta" in value || "llama" in value -> "provider-logos/meta.svg"
+        "grok" in value || "xai" in value -> "provider-logos/x.svg"
+        else -> ""
+    }
+}
+
 @Composable
 private fun EmaHtmlOffice(
     team: List<WorkspaceAgent>,
