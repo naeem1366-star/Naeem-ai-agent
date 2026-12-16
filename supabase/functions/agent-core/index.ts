@@ -5,7 +5,7 @@ declare const EdgeRuntime: { waitUntil(promise: Promise<unknown>): void };
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, idempotency-key",
-  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+  "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
   "Content-Type": "application/json; charset=utf-8",
 };
 const reply = (data: unknown, status = 200) =>
@@ -16,7 +16,7 @@ const json = (value: string) => { try { return value ? JSON.parse(value) : null;
 
 Deno.serve(async (request: Request) => {
   if (request.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
-  if (request.method !== "GET" && request.method !== "POST") return reply({ error: { code: "METHOD_NOT_ALLOWED" } }, 405);
+  if (request.method !== "GET" && request.method !== "POST" && request.method !== "DELETE") return reply({ error: { code: "METHOD_NOT_ALLOWED" } }, 405);
 
   const authorization = request.headers.get("Authorization") || "";
   if (!authorization.startsWith("Bearer ")) return reply({ error: { code: "UNAUTHORIZED", message: "برای استفاده از ایجنت ابتدا وارد حساب شو." } }, 401);
@@ -652,6 +652,29 @@ Deno.serve(async (request: Request) => {
       return reply({ session, models: { model_a: modelA, model_b: modelB } }, 202);
     }
 
+    if (request.method === "POST" && route === "/" && url.searchParams.get("action") === "finish") {
+      const taskId = cleanText(url.searchParams.get("task_id"), 80);
+      if (!taskId) return reply({ error: { code: "TASK_ID_REQUIRED" } }, 400);
+      const rows = await db("agent_tasks?id=eq." + encodeURIComponent(taskId) + "&user_id=eq." + encodeURIComponent(userId) + "&select=id,status", {
+        method: "PATCH", headers: { Prefer: "return=representation" },
+        body: JSON.stringify({ status: "succeeded", completed_at: new Date().toISOString(), error_code: null, error_message: null, result: { summary: "پروژه توسط کاربر پایان داده شد." } }),
+      });
+      if (!rows?.length) return reply({ error: { code: "TASK_NOT_FOUND" } }, 404);
+      await db("agent_events", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({
+        task_id: taskId, user_id: userId, event_type: "project_finished", message: "کاربر پروژه را پایان داد.", metadata: {},
+      }) }).catch(() => null);
+      return reply({ ok: true, task: rows[0] });
+    }
+
+    if (request.method === "DELETE" && route === "/") {
+      const taskId = cleanText(url.searchParams.get("task_id"), 80);
+      if (!taskId) return reply({ error: { code: "TASK_ID_REQUIRED" } }, 400);
+      const rows = await db("agent_tasks?id=eq." + encodeURIComponent(taskId) + "&user_id=eq." + encodeURIComponent(userId) + "&select=id", {
+        method: "DELETE", headers: { Prefer: "return=representation" },
+      });
+      if (!rows?.length) return reply({ error: { code: "TASK_NOT_FOUND" } }, 404);
+      return reply({ ok: true, deleted: true });
+    }
     if (request.method !== "POST" || route !== "/") return reply({ error: { code: "NOT_FOUND" } }, 404);
     const body = await request.json().catch(() => null);
     const title = cleanText(body?.title, 180);
