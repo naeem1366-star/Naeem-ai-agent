@@ -142,6 +142,24 @@ private class WorkspaceMemoryStore(context: Context) {
         prefs.edit().putString("items", array.toString()).apply()
         return next
     }
+
+    fun saveProject(taskId: String, title: String, type: String, goal: String) {
+        prefs.edit()
+            .putString("active_task_id", taskId)
+            .putString("active_project_title", title)
+            .putString("active_project_type", type)
+            .putString("active_project_goal", goal)
+            .apply()
+    }
+
+    fun readProject(): org.json.JSONObject? = runCatching {
+        org.json.JSONObject().apply {
+            put("taskId", prefs.getString("active_task_id", "").orEmpty())
+            put("title", prefs.getString("active_project_title", "").orEmpty())
+            put("type", prefs.getString("active_project_type", "").orEmpty())
+            put("goal", prefs.getString("active_project_goal", "").orEmpty())
+        }.takeIf { it.optString("title").isNotBlank() || it.optString("taskId").isNotBlank() }
+    }.getOrNull()
 }
 
 @Composable
@@ -160,12 +178,13 @@ fun EmaWorkspaceScreen(
     val scope = rememberCoroutineScope()
 
     var wizardStep by remember { mutableIntStateOf(0) }
-    var projectType by remember { mutableStateOf("ساخت ویدیوی تبلیغاتی") }
-    var projectTitle by remember { mutableStateOf("") }
-    var projectGoal by remember { mutableStateOf("یک ویدیوی حرفه‌ای با متن، گویندگی فارسی، تصویر و تدوین نهایی آماده کن.") }
+    val restoredProject = remember(memoryStore) { memoryStore.readProject() }
+    var projectType by remember { mutableStateOf(restoredProject?.optString("type")?.takeIf { it.isNotBlank() } ?: "ساخت ویدیوی تبلیغاتی") }
+    var projectTitle by remember { mutableStateOf(restoredProject?.optString("title").orEmpty()) }
+    var projectGoal by remember { mutableStateOf(restoredProject?.optString("goal")?.takeIf { it.isNotBlank() } ?: "یک ویدیوی حرفه‌ای با متن، گویندگی فارسی، تصویر و تدوین نهایی آماده کن.") }
     var outputType by remember { mutableStateOf("فایل نهایی و قابل دریافت") }
     var autonomy by remember { mutableStateOf("با تأیید من در مراحل حساس") }
-    var team by remember { mutableStateOf<List<WorkspaceAgent>>(emptyList()) }
+    var team by remember { mutableStateOf(restoredProject?.let { buildWorkspaceTeam(it.optString("type") + " " + it.optString("goal")) }.orEmpty()) }
     var selectedAgent by remember { mutableStateOf<WorkspaceAgent?>(null) }
     val manualAgentRoles = remember { mutableStateMapOf<String, String>() }
     val manualAgentCapabilities = remember { mutableStateMapOf<String, List<String>>() }
@@ -173,7 +192,7 @@ fun EmaWorkspaceScreen(
     var expandedModelAgentKey by remember { mutableStateOf<String?>(null) }
     var agentRoleDraft by remember { mutableStateOf("") }
     var agentCapabilitiesDraft by remember { mutableStateOf("") }
-    var selectedTab by remember { mutableStateOf("setup") }
+    var selectedTab by remember { mutableStateOf(if (restoredProject != null) "office" else "setup") }
     var defaultAgentModelId by remember { mutableStateOf("") }
     var costMode by remember { mutableStateOf("balanced") }
     var communicationMode by remember { mutableStateOf("roundtable") }
@@ -186,7 +205,7 @@ fun EmaWorkspaceScreen(
     var availableModels by remember { mutableStateOf<List<EmaAgentModel>>(emptyList()) }
     var modelsLoading by remember { mutableStateOf(false) }
     var modelsError by remember { mutableStateOf("") }
-    var activeTaskId by remember { mutableStateOf("") }
+    var activeTaskId by remember { mutableStateOf(restoredProject?.optString("taskId").orEmpty()) }
     var taskDetail by remember { mutableStateOf<EmaAgentTaskDetail?>(null) }
     var activeAgentKey by remember { mutableStateOf<String?>(null) }
     var memorySyncMessage by remember { mutableStateOf("") }
@@ -411,6 +430,7 @@ fun EmaWorkspaceScreen(
                                     val resolvedAgentModels = team.filter { it.key != "manager" && it.catalogModelId.isNotBlank() }.associate { it.key to it.catalogModelId }
                                     val result = client.createTask(token, title, "$projectType. $projectGoal", true, resolvedAgentModels, defaultAgentModelId, "roundtable")
                                     activeTaskId = result.task.id
+                                    memoryStore.saveProject(result.task.id, title, projectType, projectGoal)
                                     taskDetail = null
                                     taskSaved = false
                                     notice = "گروه شروع به کار کرد. شناسهٔ مأموریت: ${result.task.id.take(8)}"
@@ -529,6 +549,12 @@ fun EmaWorkspaceScreen(
                 Card(colors = CardDefaults.cardColors(containerColor = WorkspacePanel), shape = RoundedCornerShape(18.dp)) {
                     Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                         Text("حافظهٔ محلی این دستگاه", color = WorkspaceGold, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        if (restoredProject != null || projectTitle.isNotBlank() || activeTaskId.isNotBlank()) {
+                            OutlinedButton(
+                                onClick = { selectedTab = "office"; if (team.isEmpty()) team = buildWorkspaceTeam("$projectType $projectGoal") },
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text(if (activeTaskId.isBlank()) "بازگشت به پروژهٔ آماده و شروع‌نشده" else "بازگشت به پروژه و ادامهٔ مأموریت") }
+                        }
                         Text(memorySyncMessage.ifBlank { "یادداشت‌ها در دستگاه ذخیره می‌شوند و در صورت ورود به حساب، با حافظهٔ ابری همگام خواهند شد." }, color = WorkspaceMuted, fontSize = 11.sp)
                         OutlinedTextField(
                             value = memoryDraft, onValueChange = { memoryDraft = it.take(1200) },
@@ -916,6 +942,7 @@ fun EmaWorkspaceScreen(
                                             else { error = ""; wizardStep++ }
                                         } else {
                                             team = assignedTeam
+                                            memoryStore.saveProject("", projectTitle.ifBlank { projectType }, projectType, projectGoal)
                                             selectedAgent = null
                                             taskDetail = null
                                             activeTaskId = ""
