@@ -107,12 +107,15 @@ jobs:
             --output app/src/main/assets/ema-office-bg.png
           test -s app/src/main/assets/ema-office-bg.png
           python3 - <<'PY'
-          from PIL import Image
+          import struct
           from pathlib import Path
-          image = Image.open("app/src/main/assets/ema-office-bg.png")
-          if image.width < 1000 or image.height < 2000:
-              raise SystemExit(f"Office background is unexpectedly small: {image.width}x{image.height}")
-          print(f"High-resolution office background ready: {image.width}x{image.height}")
+          raw = Path("app/src/main/assets/ema-office-bg.png").read_bytes()
+          if raw[:8] != b"\\x89PNG\\r\\n\\x1a\\n" or raw[12:16] != b"IHDR":
+              raise SystemExit("Office background download is not a valid PNG.")
+          width, height = struct.unpack(">II", raw[16:24])
+          if width < 1000 or height < 2000:
+              raise SystemExit(f"Office background is unexpectedly small: {width}x{height}")
+          print(f"High-resolution office background ready: {width}x{height}")
           PY
 
       - name: Validate original 3D office document before packaging
