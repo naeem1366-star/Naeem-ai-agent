@@ -95,6 +95,58 @@ jobs:
           print(f"Recovered original 3D office HTML: {len(html)} bytes; {invalid_utf8} legacy UTF-8 replacement markers; invalid GZIP wrapper removed.")
           PY
 
+      - name: Validate original 3D office document before packaging
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+
+          raw = Path("app/src/main/assets/ema_agents_office.html").read_bytes()
+          document = raw.decode("utf-8", errors="replace")
+          class OfficeParser(HTMLParser):
+              def __init__(self):
+                  super().__init__(convert_charrefs=True)
+                  self.in_style = 0
+                  self.in_script = 0
+                  self.style_blocks = 0
+                  self.script_blocks = 0
+                  self.visible_text = []
+                  self.script_text = []
+              def handle_starttag(self, tag, attrs):
+                  if tag.lower() == "style":
+                      self.in_style += 1
+                      self.style_blocks += 1
+                  elif tag.lower() == "script":
+                      self.in_script += 1
+                      self.script_blocks += 1
+              def handle_endtag(self, tag):
+                  if tag.lower() == "style" and self.in_style:
+                      self.in_style -= 1
+                  elif tag.lower() == "script" and self.in_script:
+                      self.in_script -= 1
+              def handle_data(self, data):
+                  if self.in_script:
+                      self.script_text.append(data)
+                  elif not self.in_style:
+                      self.visible_text.append(data)
+          parser = OfficeParser()
+          parser.feed(document)
+          parser.close()
+          visible = " ".join(parser.visible_text).lower()
+          scripts = "\\n".join(parser.script_text)
+          if "<html" not in document.lower() or "<body" not in document.lower():
+              raise SystemExit("3D office asset is missing a valid HTML/body document.")
+          if parser.style_blocks == 0 or parser.script_blocks == 0:
+              raise SystemExit("3D office asset is missing its CSS or JavaScript blocks.")
+          if "font-face{" in visible or "box-sizing:border-box" in visible or "stage-wrap{" in visible:
+              raise SystemExit("3D office CSS is outside a style block and would render as visible text.")
+          if "emaSetAgents" not in document:
+              raise SystemExit("3D office asset does not expose the EMA live-agent update function.")
+          print(f"3D office HTML validated: {len(raw)} bytes, {parser.style_blocks} style blocks, {parser.script_blocks} script blocks.")
+          PY
+
       - name: Decode protected release signing key
         env:
           EMA_RELEASE_KEYSTORE_BASE64: ${{ secrets.EMA_RELEASE_KEYSTORE_BASE64 }}
