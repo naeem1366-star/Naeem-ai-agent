@@ -832,21 +832,35 @@ fun EmaWorkspaceScreen(
                                 },
                                 color = WorkspaceMuted, fontSize = 12.sp
                             )
-                            taskDetail?.events?.takeLast(5)?.forEach { event ->
-                                Text(
-                                    "• " + event.message + listOf(event.provider, event.model).filter { it.isNotBlank() }.joinToString(" · ", prefix = if (event.provider.isNotBlank() || event.model.isNotBlank()) " — " else ""),
-                                    color = WorkspaceMuted, fontSize = 9.sp
-                                )
-                            }
-                            taskDetail?.steps?.forEach { step ->
-                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(if (step.status == "succeeded" || step.status == "completed") Icons.Default.CheckCircle else Icons.Default.SmartToy, null, tint = if (step.status == "succeeded" || step.status == "completed") WorkspaceGreen else WorkspaceGold, modifier = Modifier.size(15.dp))
-                                    Spacer(Modifier.width(6.dp))
-                                    Column(Modifier.weight(1f)) {
-                                        Text(step.title, color = Color.White, fontSize = 11.sp)
-                                        Text(listOf(step.provider, step.model).filter { it.isNotBlank() }.joinToString(" · "), color = WorkspaceMuted, fontSize = 9.sp)
+                            if (!taskDetail?.events.isNullOrEmpty() || !taskDetail?.steps.isNullOrEmpty()) {
+                                Card(
+                                    modifier = Modifier.fillMaxWidth().heightIn(max = 154.dp),
+                                    colors = CardDefaults.cardColors(containerColor = Color(0xFF101419)),
+                                    shape = RoundedCornerShape(11.dp)
+                                ) {
+                                    Column(
+                                        Modifier.fillMaxWidth().heightIn(max = 154.dp).verticalScroll(rememberScrollState()).padding(8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                                    ) {
+                                        Text("آخرین گفت‌وگوها و رویدادهای گروه · برای خواندن بیشتر اسکرول کن", color = WorkspaceGold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                        taskDetail?.events?.takeLast(30)?.forEach { event ->
+                                            Text(
+                                                "• " + event.message + listOf(event.provider, event.model).filter { it.isNotBlank() }.joinToString(" · ", prefix = if (event.provider.isNotBlank() || event.model.isNotBlank()) " — " else ""),
+                                                color = WorkspaceMuted, fontSize = 9.sp, lineHeight = 13.sp
+                                            )
+                                        }
+                                        taskDetail?.steps?.forEach { step ->
+                                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                                Icon(if (step.status == "succeeded" || step.status == "completed") Icons.Default.CheckCircle else Icons.Default.SmartToy, null, tint = if (step.status == "succeeded" || step.status == "completed") WorkspaceGreen else WorkspaceGold, modifier = Modifier.size(14.dp))
+                                                Spacer(Modifier.width(5.dp))
+                                                Column(Modifier.weight(1f)) {
+                                                    Text(step.title, color = Color.White, fontSize = 10.sp)
+                                                    Text(listOf(step.provider, step.model).filter { it.isNotBlank() }.joinToString(" · "), color = WorkspaceMuted, fontSize = 8.sp)
+                                                }
+                                                Text(when (step.status) { "succeeded", "completed" -> "تمام شد"; "running" -> "در حال اجرا"; "failed" -> "خطا"; else -> "در صف" }, color = WorkspaceMuted, fontSize = 8.sp)
+                                            }
+                                        }
                                     }
-                                    Text(when (step.status) { "succeeded", "completed" -> "تمام شد"; "running" -> "در حال اجرا"; "failed" -> "خطا"; else -> "در صف" }, color = WorkspaceMuted, fontSize = 9.sp)
                                 }
                             }
                             taskDetail?.finalOutput?.takeIf { it.isNotBlank() }?.let { output ->
