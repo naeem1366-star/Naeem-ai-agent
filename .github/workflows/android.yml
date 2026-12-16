@@ -87,6 +87,16 @@ jobs:
           # legacy non-UTF-8 bytes, so validate the document marker on a tolerant
           # view while writing the exact recovered bytes to the Android asset.
           text = html.decode("utf-8", errors="replace")
+          print("3D HTML diagnostics:", {
+              "bytes": len(html),
+              "html_open": text.lower().find("<html"),
+              "head_open": text.lower().find("<head"),
+              "style_open": text.lower().find("<style"),
+              "style_close": text.lower().find("</style>"),
+              "body_open": text.lower().find("<body"),
+              "doctype": text.lower().find("<!doctype"),
+              "prefix": repr(text[:2200])
+          })
           if len(html) != int.from_bytes(data[-4:], "little") or "<html" not in text.lower():
               raise SystemExit("Recovered 3D office HTML failed integrity checks.")
           invalid_utf8 = text.count("\\ufffd")
