@@ -55,7 +55,7 @@ html,body{margin:0;padding:0;background:#090b13;color:#fff;font-family:Tahoma,Ar
 <script>
 (function(global){
 'use strict';
-var POS=[{x:52,y:44},{x:21,y:54},{x:79,y:55},{x:25,y:79},{x:76,y:80}];
+var POS=[{x:52,y:44},{x:21,y:54},{x:79,y:55},{x:25,y:79},{x:76,y:80}], SCREEN_POS=[{x:53,y:49},{x:31,y:58},{x:69,y:58},{x:10,y:70},{x:91,y:70}];
 var el=document.getElementById('naeem-office'), state={agents:[],links:[]}, observer=null;
 function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function fa(v){try{return Number(v).toLocaleString('fa-IR')}catch(e){return String(v)}}
@@ -72,13 +72,13 @@ function render(){
   var p=pos(i),isOn=a.status==='working'||a.active===true,color=a.color||'#9b83ff',logo=a.providerLogo?(a.providerLogo.indexOf('file://')===0?a.providerLogo:'file:///android_asset/'+a.providerLogo):'';
   if(i<5){
    if(logo){dh+='<div class="provider-sign" style="left:'+p.x+'%;top:'+(p.y-7)+'%"><img src="'+esc(logo)+'" alt=""><b>'+esc(a.provider||a.modelLabel||'AI')+'</b></div>';}
-   screens+='<div class="monitor-ui" style="left:'+p.x+'%;top:'+(p.y+6)+'%"><i></i><span class="screen-cursor"></span></div>';
    html+='<button type="button" class="agent-badge '+(isOn?'active':'')+'" data-agent="'+esc(a.id)+'" style="left:'+p.x+'%;top:'+p.y+'%;--agent-color:'+esc(color)+'" aria-label="'+esc(a.name)+'، '+esc(a.role)+'">'+
     '<span class="led"></span><span class="info"><strong>'+esc(a.name)+'</strong><small>'+esc(a.role||'ایجنت هوشمند')+'</small><small class="model-label">'+esc(a.provider||a.modelLabel||a.modelId||'مدل خودکار')+'</small><span class="state">'+(isOn?'● در حال کار':'○ آماده')+'</span></span>'+
     (logo?'<img src="'+esc(logo)+'" alt="'+esc(a.provider||'')+'" onerror="this.style.display=\'none\'">':'')+'</button>';
    lh+='<span class="desk-light '+(isOn?'active':'')+'" style="left:'+p.x+'%;top:'+(p.y+4)+'%;--agent-color:'+esc(color)+'"></span>';if(logo)dh+='<img class="desk-logo" src="'+esc(logo)+'" alt="'+esc(a.provider||'')+'" style="left:'+p.x+'%;top:'+(p.y+9)+'%" onerror="this.style.display=\'none\'">';
   }else{extras+='<span>'+esc(a.name)+' · '+esc(a.provider||a.modelLabel||'')}</span>';}
  });
+ SCREEN_POS.forEach(function(p){screens+='<div class="monitor-ui" style="left:'+p.x+'%;top:'+p.y+'%"><i></i><span class="screen-cursor"></span></div>';});
  host.innerHTML=html;lights.innerHTML=lh+dh+screens;extra.innerHTML=extras;
  var byId={};agents.forEach(function(a,i){byId[a.id]={agent:a,p:pos(i)}});
  var paths='';
