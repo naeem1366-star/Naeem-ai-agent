@@ -820,10 +820,6 @@ fun EmaWorkspaceScreen(
                             Text(modelsError.ifBlank { "مدل قابل‌فراخوانی پیدا نشد؛ اتصال حساب را بررسی کن." }, color = Color(0xFFFFA5A0), fontSize = 10.sp)
                             TextButton(onClick = { scope.launch { refreshWorkspaceModels() } }) { Text("تلاش دوباره") }
                         }
-                        if (availableModels.isNotEmpty() && availableModels.none { it.provider.equals("Gisoo", ignoreCase = true) }) {
-                            Text("فهرست اصلی مدل‌ها پاسخ نداده است؛ فعلاً فقط مدل‌های جایگزین نمایش داده شده‌اند. فهرست را دوباره تازه‌سازی کن.", color = Color(0xFFFFC2A8), fontSize = 10.sp)
-                            TextButton(onClick = { scope.launch { refreshWorkspaceModels() } }) { Text("تازه‌سازی فهرست مدل‌ها") }
-                        }
                         val pickerAgents = listOf(
                             WorkspaceAgent(
                                 "manager", "مدیر پروژه", "هماهنگی و تقسیم وظایف", "",
@@ -874,7 +870,7 @@ fun EmaWorkspaceScreen(
                                     model == null || (!model.free && model.estimatedCredits <= 0L)
                                 }
                                 Text(
-                                    if (unknownPaid) "هزینهٔ بعضی مدل‌ها از گیسو قابل محاسبه نیست؛ تا دریافت قیمت معتبر، شروع مأموریت غیرفعال است."
+                                    if (unknownPaid) "هزینهٔ بعضی مدل‌ها از کاتالوگ حساب قابل محاسبه نیست؛ تا دریافت قیمت معتبر، شروع مأموریت غیرفعال است."
                                     else "برآورد مصرف کل تیم: ${missionCost} کردیت. این مبلغ تخمینی است و مصرف نهایی بر اساس توکن واقعی محاسبه می‌شود. با زدن «شروع مأموریت»، همهٔ ایجنت‌ها یک‌جا شروع می‌کنند و تأیید جداگانه نمی‌خواهند.",
                                     color = WorkspaceMuted, fontSize = 9.sp, lineHeight = 14.sp
                                 )
@@ -1147,7 +1143,7 @@ fun EmaWorkspaceScreen(
                     Text("قابلیت‌های فعلی: ${agent.capabilities.size} مورد", color = WorkspaceMuted, fontSize = 9.sp)
                     HorizontalDivider(color = Color(0x334A5663))
                     Text("مدل فعلی: ${agent.modelLabel}", color = WorkspaceMuted, fontSize = 11.sp)
-                    Text("ارائه‌دهنده: ${agent.provider.ifBlank { agent.modelMark }}", color = WorkspaceMuted, fontSize = 10.sp)
+                    Text("مدل: ${agent.modelLabel}", color = WorkspaceMuted, fontSize = 10.sp)
                     Text("مدل این عضو به‌صورت خودکار و بر اساس نقش و مدل‌های فعال حساب تعیین می‌شود.", color = WorkspaceMuted, fontSize = 10.sp)
                     Text("مدل فعلی: ${agent.modelLabel}", color = Color(0xFFD8C7F5), fontSize = 10.sp)
 
@@ -1227,7 +1223,7 @@ private fun AgentDetailRow(agent: WorkspaceAgent, onClick: () -> Unit) {
                 Text(agent.role, color = WorkspaceMuted, fontSize = 10.sp)
                 Text(agent.capabilities.take(3).joinToString(" · "), color = WorkspaceMuted, fontSize = 9.sp)
                 Text("مدل: " + agent.modelLabel, color = Color(0xFFD8C7F5), fontSize = 9.sp, maxLines = 1)
-                Text("ارائه‌دهنده: " + agent.provider.ifBlank { agent.modelMark }, color = WorkspaceMuted, fontSize = 8.sp, maxLines = 1)
+                Text("مدل: " + agent.modelLabel, color = WorkspaceMuted, fontSize = 8.sp, maxLines = 1)
             }
             Surface(color = Color(0xFF292720), shape = RoundedCornerShape(8.dp)) {
                 Text(agent.modelMark, modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp), color = WorkspacePurple, fontSize = 8.sp, fontWeight = FontWeight.Bold)
