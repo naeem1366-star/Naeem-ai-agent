@@ -170,13 +170,13 @@ private class WorkspaceMemoryStore(context: Context) {
 
     fun markCloudDelete(id: String) {
         if (id.isBlank()) return
-        val ids = prefs.getStringSet("pending_cloud_memory_deletes", emptySet()).orEmpty().toMutableSet()
+        val ids = prefs.getStringSet("pending_cloud_memory_deletes", mutableSetOf<String>()).orEmpty().toMutableSet()
         ids.add(id)
         prefs.edit().putStringSet("pending_cloud_memory_deletes", ids).apply()
     }
 
     fun pendingCloudDeletes(): Set<String> =
-        prefs.getStringSet("pending_cloud_memory_deletes", emptySet()).orEmpty().toSet()
+        prefs.getStringSet("pending_cloud_memory_deletes", mutableSetOf<String>()).orEmpty().toSet()
 
     fun clearCloudDelete(id: String) {
         val ids = pendingCloudDeletes().toMutableSet()
