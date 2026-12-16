@@ -5544,10 +5544,10 @@ private fun PostLoginOrbWelcome(onFinished: () -> Unit) {
 
     val pulse = rememberInfiniteTransition(label = "emaIntroPulse")
     val logoScale by pulse.animateFloat(
-        initialValue = 0.94f,
-        targetValue = 1.06f,
+        initialValue = 0.92f,
+        targetValue = 1.04f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1050, easing = FastOutSlowInEasing),
+            animation = tween(durationMillis = 1750, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "emaLogoScale"
@@ -5560,15 +5560,6 @@ private fun PostLoginOrbWelcome(onFinished: () -> Unit) {
             repeatMode = RepeatMode.Reverse
         ),
         label = "emaLogoAlpha"
-    )
-    val logoScale by pulse.animateFloat(
-        initialValue = 0.92f,
-        targetValue = 1.04f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1750, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "emaLogoScale"
     )
 
     Box(Modifier.fillMaxSize()) {
