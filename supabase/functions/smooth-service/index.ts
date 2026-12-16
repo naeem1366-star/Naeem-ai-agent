@@ -3978,17 +3978,22 @@ Deno.serve(async (request: Request) => {
         message: "تعرفه و کسر اعتبار این موتور هنوز در کیف پول ایما تعریف نشده است؛ برای جلوگیری از استفاده بدون محاسبه هزینه، فعلاً اجرا نمی‌شود. از پلن رایگان ایما یا ابزار پولی دارای تعرفه استفاده کن."
       } }, 402);
     }
-    const candidates = aiProviderConfigs().filter((provider) =>
+    const configuredFreeProviders = aiProviderConfigs().filter((provider) =>
       provider.model && (!containsImage || !!provider.visionModel) &&
-      (superAdminChatAccess && paidProviderNames[requestedProvider]
-        ? provider.name === paidProviderNames[requestedProvider]
-        : (!provider.experiential || String(provider.model).endsWith(":free")) &&
-          (requestedProvider === "auto"
-            ? ["Groq", "Experiential Labs"].includes(provider.name)
-            : requestedProvider.startsWith("experiential_")
-              ? provider.name === "Experiential Labs"
-              : requestedProvider === "groq" && provider.name === "Groq"))
+      (!provider.experiential || String(provider.model).endsWith(":free")) &&
+      ["Groq", "Experiential Labs"].includes(provider.name)
     );
+    const selectedFreeProvider = requestedProvider.startsWith("experiential_")
+      ? "Experiential Labs"
+      : requestedProvider === "groq" ? "Groq" : "";
+    const candidates = superAdminChatAccess && paidProviderNames[requestedProvider]
+      ? aiProviderConfigs().filter((provider) => provider.name === paidProviderNames[requestedProvider])
+      : selectedFreeProvider
+        ? [
+            ...configuredFreeProviders.filter((provider) => provider.name === selectedFreeProvider),
+            ...configuredFreeProviders.filter((provider) => provider.name !== selectedFreeProvider),
+          ]
+        : requestedProvider === "auto" ? configuredFreeProviders : [];
     // Explicitly selected Gisoo models are callable here only when the live catalog
     // verifies that the exact model is free. Paid models remain on the separate
     // confirmed-and-billed "gisoo" route.
@@ -4030,7 +4035,8 @@ Deno.serve(async (request: Request) => {
 
     // Append only Gisoo chat models explicitly marked free by its live catalog.
     // Unknown or missing pricing is never assumed to be free.
-    if (requestedProvider === "auto" && !containsImage && gisooKey && gisooBaseAllowed) {
+    if (["auto", "groq"].includes(requestedProvider) || requestedProvider.startsWith("experiential_")) {
+      if (!containsImage && gisooKey && gisooBaseAllowed) {
       try {
         const catalog = await fetchGisooCatalog("chat");
         const pinnedFreeModel = String(Deno.env.get("GISOO_FREE_CHAT_MODEL") || "").trim();
@@ -4053,7 +4059,8 @@ Deno.serve(async (request: Request) => {
         const groqIndex = candidates.findIndex((provider) => provider.name === "Groq");
         candidates.splice(groqIndex >= 0 ? groqIndex + 1 : 0, 0, ...gisooFreeProviders);
       } catch (error) {
-        console.warn("EMA free Gisoo chat catalog unavailable; continuing with Groq and other free routes.", error instanceof Error ? error.message : "unknown");
+        console.warn("EMA free Gisoo chat catalog unavailable; continuing with other free routes.", error instanceof Error ? error.message : "unknown");
+      }
       }
     }
     if (!candidates.length) return reply({ error: { code: "FREE_CHAT_NOT_CONFIGURED", message: "کلیدهای سرویس گفت‌وگو روی سرور تنظیم نشده‌اند." } }, 503);
@@ -4178,9 +4185,14 @@ Deno.serve(async (request: Request) => {
         let modelCandidates = provider.experiential
           ? await resolveExperientialFreeModels(provider, containsImage)
           : [String(providerPayload.model || "")].filter(Boolean);
-        if (requestedProvider === "experiential_luna") modelCandidates = modelCandidates.filter((id) => /gpt-6-luna|luna/i.test(id));
-        if (requestedProvider === "experiential_deepseek") modelCandidates = modelCandidates.filter((id) => /deepseek/i.test(id));
-        if (requestedModelId) modelCandidates = modelCandidates.filter((id) => id === requestedModelId);
+        if (provider.experiential && requestedProvider === "experiential_luna") modelCandidates = modelCandidates.filter((id) => /gpt-6-luna|luna/i.test(id));
+        if (provider.experiential && requestedProvider === "experiential_deepseek") modelCandidates = modelCandidates.filter((id) => /deepseek/i.test(id));
+        if (provider.experiential && requestedModelId) {
+          const selectedFirst = modelCandidates.filter((id) => id === requestedModelId);
+          if (selectedFirst.length) {
+            modelCandidates = [...selectedFirst, ...modelCandidates.filter((id) => id !== requestedModelId)];
+          }
+        }
         if (!modelCandidates.length) {
           lastFailure = containsImage
             ? "Experiential_no_callable_free_vision_model"
@@ -4242,7 +4254,7 @@ Deno.serve(async (request: Request) => {
           usedModel = modelCandidate;
           break;
         }
-        if (result || stopFallbacks || requestedProvider !== "auto") break;
+        if (result || stopFallbacks) break;
       } catch (error) {
         lastFailure = error instanceof Error ? error.message : "network_error";
         console.warn("EMA chat provider unavailable; trying next provider", {
@@ -4273,7 +4285,7 @@ Deno.serve(async (request: Request) => {
             : experientialNoCallableModel
               ? "این مدل در فهرست قابل‌فراخوانی و رایگان حساب Experiential فعلاً موجود نیست؛ مدل دیگری را انتخاب کن. هیچ هزینه‌ای از کیف پول EMA کسر نشده است."
               : manualSelection
-                ? "موتور انتخاب‌شده پاسخ نداد یا مدل رایگان آن در فهرست حساب در دسترس نیست؛ موتور دیگری را دستی انتخاب و دوباره آزمایش کن. هیچ موتور جایگزینی خودکار استفاده نشد."
+                ? "موتور انتخاب‌شده و گزینه‌های رایگان جایگزین پاسخ ندادند؛ یک موتور رایگان دیگر را انتخاب کن و دوباره آزمایش کن. هیچ هزینه‌ای از کیف پول EMA کسر نشده است."
                 : authFailure
                   ? "کلید دسترسی یکی از موتورهای هوش مصنوعی معتبر نیست یا مجوز لازم را ندارد؛ تنظیم کلید در سرور باید اصلاح شود."
                   : "موتورهای هوش مصنوعی ایما موقتاً پاسخگو نیستند؛ لطفاً کمی بعد دوباره تلاش کن.";
