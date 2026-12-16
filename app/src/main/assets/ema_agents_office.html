@@ -25,7 +25,7 @@ html,body{margin:0;padding:0;background:#090b13;color:#fff;font-family:Tahoma,Ar
 .agent-badge strong{display:block;font-size:clamp(9px,2.7vw,12px);line-height:1.45;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .agent-badge small{display:block;font-size:clamp(7px,2.1vw,9px);line-height:1.45;color:#c5c8dc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .agent-badge img{width:18px;height:18px;object-fit:contain;flex:none;filter:drop-shadow(0 0 3px #fff4)}
-.agent-badge .state{display:block;color:#a8eacb;font-size:7px;margin-top:1px}
+.agent-badge .state{display:block;color:#a8eacb;font-size:7px;margin-top:1px}.agent-badge .model-label{color:#d9c9ff;font-size:7px;opacity:.92}
 @keyframes led{0%,100%{opacity:.45}50%{opacity:1;box-shadow:0 0 15px var(--green)}}
 .connection-layer{position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-events:none;overflow:visible}
 .connection{fill:none;stroke:var(--line,#9b83ff);stroke-width:2.2;stroke-linecap:round;stroke-dasharray:7 11;filter:drop-shadow(0 0 5px var(--line));animation:travel 1.25s linear infinite;opacity:.85}
@@ -61,7 +61,7 @@ function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){retur
 function fa(v){try{return Number(v).toLocaleString('fa-IR')}catch(e){return String(v)}}
 function pos(i){return POS[i%POS.length]}
 function render(){
- var agents=state.agents||[], links=(state.links||[]).filter(function(l){return l.active!==false}), active=agents.filter(function(a){return a.status==='working'||a.active===true});
+ var agents=state.agents||[], links=(state.links||[]).filter(function(l){return l.active!==false&&l.from&&l.to}), active=agents.filter(function(a){return a.status==='working'||a.active===true});
  document.getElementById('count-total').textContent=fa(agents.length);
  document.getElementById('count-active').textContent=fa(active.length);
  document.getElementById('count-idle').textContent=fa(agents.length-active.length);
@@ -69,10 +69,10 @@ function render(){
  var host=document.getElementById('office-agents'), lights=document.getElementById('office-lights'), extra=document.getElementById('office-extra');
  var html='',lh='',extras='';
  agents.forEach(function(a,i){
-  var p=pos(i),isOn=a.status==='working'||a.active===true,color=a.color||'#9b83ff',logo=a.providerLogo?'file:///android_asset/'+a.providerLogo:'';
+  var p=pos(i),isOn=a.status==='working'||a.active===true,color=a.color||'#9b83ff',logo=a.providerLogo?(a.providerLogo.indexOf('file://')===0?a.providerLogo:'file:///android_asset/'+a.providerLogo):'';
   if(i<5){
    html+='<button type="button" class="agent-badge '+(isOn?'active':'')+'" data-agent="'+esc(a.id)+'" style="left:'+p.x+'%;top:'+p.y+'%;--agent-color:'+esc(color)+'" aria-label="'+esc(a.name)+'، '+esc(a.role)+'">'+
-    '<span class="led"></span><span class="info"><strong>'+esc(a.name)+'</strong><small>'+esc(a.role||a.provider||'ایجنت هوشمند')+'</small><span class="state">'+(isOn?'● در حال کار':'○ آماده')+'</span></span>'+
+    '<span class="led"></span><span class="info"><strong>'+esc(a.name)+'</strong><small>'+esc(a.role||'ایجنت هوشمند')+'</small><small class="model-label">'+esc(a.provider||a.modelLabel||a.modelId||'مدل خودکار')+'</small><span class="state">'+(isOn?'● در حال کار':'○ آماده')+'</span></span>'+
     (logo?'<img src="'+esc(logo)+'" alt="'+esc(a.provider||'')+'" onerror="this.style.display=\'none\'">':'')+'</button>';
    lh+='<span class="desk-light '+(isOn?'active':'')+'" style="left:'+p.x+'%;top:'+(p.y+4)+'%;--agent-color:'+esc(color)+'"></span>';
   }else{extras+='<span>'+esc(a.name)+' · '+esc(a.provider||a.modelLabel||'')}</span>';}
