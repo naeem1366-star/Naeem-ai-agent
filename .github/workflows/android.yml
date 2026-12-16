@@ -70,29 +70,29 @@ jobs:
           console.log('Android particle orb and Amin avatar JavaScript validation passed.');
           NODE
 
-      - name: Recover and prepare original 3D office HTML asset
+      - name: Prepare 3D office HTML asset
         shell: bash
         run: |
           set -euo pipefail
           python3 <<'PY'
           import pathlib, zlib
-          source = pathlib.Path("app/src/main/assets/ema_agents_office.html.gz")
-          target = source.with_suffix("")
-          data = source.read_bytes()
-          if len(data) < 18 or data[:3] != bytes((0x1f, 0x8b, 0x08)):
-              raise SystemExit("The original 3D office asset is not a valid GZIP stream.")
-          # Recover the intact DEFLATE payload without trusting the damaged CRC trailer.
-          html = zlib.decompress(data[10:-8], -zlib.MAX_WBITS)
-          # Keep the original HTML bytes intact. The source bundle contains a few
-          # legacy non-UTF-8 bytes, so validate the document marker on a tolerant
-          # view while writing the exact recovered bytes to the Android asset.
-          text = html.decode("utf-8", errors="replace")
-          if len(html) != int.from_bytes(data[-4:], "little") or "<html" not in text.lower():
-              raise SystemExit("Recovered 3D office HTML failed integrity checks.")
-          invalid_utf8 = text.count("\\ufffd")
-          target.write_bytes(html)
-          source.unlink()
-          print(f"Recovered original 3D office HTML: {len(html)} bytes; {invalid_utf8} legacy UTF-8 replacement markers; invalid GZIP wrapper removed.")
+          assets = pathlib.Path("app/src/main/assets")
+          target = assets / "ema_agents_office.html"
+          source = assets / "ema_agents_office.html.gz"
+          if target.exists() and target.stat().st_size > 1000:
+              print(f"Using current source-controlled office HTML: {target.stat().st_size} bytes.")
+          else:
+              if not source.exists():
+                  raise SystemExit("Neither the current 3D office HTML nor its legacy compressed backup exists.")
+              data = source.read_bytes()
+              if len(data) < 18 or data[:3] != bytes((0x1f, 0x8b, 0x08)):
+                  raise SystemExit("The legacy 3D office backup is not a valid GZIP stream.")
+              html = zlib.decompress(data[10:-8], -zlib.MAX_WBITS)
+              text = html.decode("utf-8", errors="replace")
+              if len(html) != int.from_bytes(data[-4:], "little") or "<html" not in text.lower():
+                  raise SystemExit("Recovered legacy 3D office HTML failed integrity checks.")
+              target.write_bytes(html)
+              print(f"Recovered legacy office HTML: {len(html)} bytes.")
           PY
 
       - name: Validate original 3D office document before packaging
@@ -142,7 +142,7 @@ jobs:
               raise SystemExit("3D office asset is missing its CSS or JavaScript blocks.")
           if "font-face{" in visible or "box-sizing:border-box" in visible or "stage-wrap{" in visible:
               raise SystemExit("3D office CSS is outside a style block and would render as visible text.")
-          if "emaSetAgents" not in document and "NaeemOffice.mount" not in document:
+          if "emaSetAgents" not in document and not ("NaeemOffice" in document and "mount: mount" in document):
               raise SystemExit("3D office asset does not expose a supported EMA live-agent update API (emaSetAgents or NaeemOffice.mount).")
           print(f"3D office HTML validated: {len(raw)} bytes, {parser.style_blocks} style blocks, {parser.script_blocks} script blocks.")
           PY
