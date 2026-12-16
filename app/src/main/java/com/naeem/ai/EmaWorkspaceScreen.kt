@@ -228,6 +228,8 @@ fun EmaWorkspaceScreen(
     var error by remember { mutableStateOf("") }
     var notice by remember { mutableStateOf("") }
     var taskSaved by remember { mutableStateOf(false) }
+    var showDeleteProjectDialog by remember { mutableStateOf(false) }
+    var projectActionBusy by remember { mutableStateOf(false) }
     var availableModels by remember { mutableStateOf<List<EmaAgentModel>>(emptyList()) }
     var modelsLoading by remember { mutableStateOf(false) }
     var modelsError by remember { mutableStateOf("") }
@@ -966,6 +968,40 @@ fun EmaWorkspaceScreen(
                             taskDetail?.errorMessage?.takeIf { it.isNotBlank() }?.let { Text(it, color = Color(0xFFFFA5A0), fontSize = 10.sp) }
                         }
                     }
+                    if (activeTaskId.isNotBlank()) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(
+                                onClick = {
+                                    scope.launch {
+                                        projectActionBusy = true
+                                        error = ""
+                                        runCatching {
+                                            val token = runCatching { accessTokenProvider().ifBlank { accessToken } }.getOrDefault(accessToken)
+                                            client.finishTask(token, activeTaskId)
+                                            taskDetail = client.loadTaskDetail(token, activeTaskId)
+                                            taskSaved = true
+                                            notice = "پروژه با موفقیت پایان یافت."
+                                        }.onFailure { error = it.message ?: "پایان پروژه انجام نشد." }
+                                        projectActionBusy = false
+                                    }
+                                },
+                                enabled = !projectActionBusy && taskDetail?.task?.status !in setOf("succeeded", "completed"),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                if (projectActionBusy) CircularProgressIndicator(Modifier.size(15.dp), strokeWidth = 2.dp)
+                                else Icon(Icons.Default.CheckCircle, null)
+                                Spacer(Modifier.width(5.dp)); Text("پایان پروژه")
+                            }
+                            OutlinedButton(
+                                onClick = { showDeleteProjectDialog = true },
+                                enabled = !projectActionBusy,
+                                modifier = Modifier.weight(1f),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFFFA5A0))
+                            ) {
+                                Icon(Icons.Default.Delete, null); Spacer(Modifier.width(5.dp)); Text("حذف پروژه")
+                            }
+                        }
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = { selectedTab = "team" }, modifier = Modifier.weight(1f)) { Text("مشاهده اعضا") }
                         if (taskDetail?.task?.status == "succeeded" || taskDetail?.task?.status == "completed") {
@@ -982,7 +1018,46 @@ fun EmaWorkspaceScreen(
             }
         }
         }
-        if (team.isEmpty() && selectedTab == "setup") {
+        if (showDeleteProjectDialog) {
+        AlertDialog(
+            onDismissRequest = { if (!projectActionBusy) showDeleteProjectDialog = false },
+            title = { Text("حذف کامل پروژه؟") },
+            text = { Text("پروژه و سوابق مأموریت آن از حساب و این دستگاه حذف می‌شود. این کار قابل بازگشت نیست.") },
+            confirmButton = {
+                TextButton(
+                    enabled = !projectActionBusy,
+                    onClick = {
+                        scope.launch {
+                            projectActionBusy = true
+                            error = ""
+                            runCatching {
+                                val token = runCatching { accessTokenProvider().ifBlank { accessToken } }.getOrDefault(accessToken)
+                                client.deleteTask(token, activeTaskId)
+                                memoryStore.clearProject()
+                                activeTaskId = ""
+                                taskDetail = null
+                                activeAgentKey = null
+                                team = emptyList()
+                                selectedAgent = null
+                                taskSaved = false
+                                projectTitle = ""
+                                projectGoal = "یک ویدیوی حرفه‌ای با متن، گویندگی فارسی، تصویر و تدوین نهایی آماده کن."
+                                selectedTab = "setup"
+                                wizardStep = 0
+                                hasRestoredProject = false
+                                notice = "پروژه حذف شد؛ می‌توانی از صفر شروع کنی."
+                                showDeleteProjectDialog = false
+                            }.onFailure { error = it.message ?: "حذف پروژه انجام نشد." }
+                            projectActionBusy = false
+                        }
+                    }
+                ) { Text("حذف دائمی", color = Color(0xFFFF8E88)) }
+            },
+            dismissButton = { TextButton(onClick = { showDeleteProjectDialog = false }) { Text("انصراف") } }
+        )
+    }
+
+    if (team.isEmpty() && selectedTab == "setup") {
                             Surface(
                                 modifier = Modifier.fillMaxWidth().padding(bottom = 144.dp).zIndex(2f),
                                 color = WorkspaceBg,
