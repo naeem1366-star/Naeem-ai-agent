@@ -20,6 +20,7 @@ const jsonBody = async (request: Request) => {
 // free-tier eligibility lookups on every ordinary chat request.
 const gisooCatalogCache = new Map<string, { expiresAt: number; data: any }>();
 const experientialFreeModelCache = new Map<string, { expiresAt: number; models: string[] }>();
+const openrouterFreeModelCache = new Map<string, { expiresAt: number; models: string[] }>();
 const PROVIDER_CATALOG_TTL_MS = 60_000;
 
 Deno.serve(async (request: Request) => {
@@ -577,6 +578,266 @@ Deno.serve(async (request: Request) => {
         body: JSON.stringify({ user_id: userId, event_type: eventType, summary, status: "pending" }),
       });
       return reply({ event: rows?.[0] || null }, 201);
+    }
+
+    // OpenRouter live model catalog. Restricted to super-admin; API key never leaves the server.
+    if (route === "/v1/ai/openrouter/models" && request.method === "GET") {
+      if (!(await isSuperAdmin())) {
+        return reply({ error: { code: "ADMIN_REQUIRED", message: "دسترسی مدیر ارشد لازم است." } }, 403);
+      }
+      const key = Deno.env.get("OPENROUTER_API_KEY") || "";
+      if (!key) return reply({ error: { code: "OPENROUTER_NOT_CONFIGURED", message: "کلید OpenRouter روی سرور تنظیم نشده است." } }, 503);
+      const modalityParam = String(url.searchParams.get("output_modalities") || "text").trim();
+      const allowedModalities = new Set(["text", "image", "audio", "video", "speech", "transcription", "embeddings", "all"]);
+      const modality = allowedModalities.has(modalityParam) ? modalityParam : "text";
+      const q = String(url.searchParams.get("q") || "").trim().slice(0, 100);
+      const limit = Math.min(200, Math.max(1, Number(url.searchParams.get("limit") || 100)));
+      const offset = Math.max(0, Number(url.searchParams.get("offset") || 0));
+      const params = new URLSearchParams({ output_modalities: modality, limit: String(limit), offset: String(offset) });
+      if (q) params.set("q", q);
+      try {
+        const upstream = await fetch("https://openrouter.ai/api/v1/models?" + params.toString(), {
+          method: "GET",
+          headers: { Authorization: "Bearer " + key, Accept: "application/json" },
+          signal: AbortSignal.timeout(20000),
+        });
+        const raw = await upstream.text();
+        if (!upstream.ok) {
+          console.error("EMA OpenRouter catalog request failed", { status: upstream.status, detail: raw.slice(0, 240) });
+          return reply({ error: { code: "OPENROUTER_CATALOG_HTTP_" + upstream.status, message: "دریافت فهرست مدل‌های OpenRouter ناموفق بود." } }, upstream.status === 401 || upstream.status === 403 ? 502 : 503);
+        }
+        const catalog = JSON.parse(raw);
+        const rows = Array.isArray(catalog?.data) ? catalog.data : [];
+        return reply({
+          provider: "OpenRouter",
+          modality,
+          total_count: Number(catalog?.total_count || rows.length),
+          limit, offset,
+          models: rows.map((item: any) => ({
+            id: String(item?.id || ""),
+            name: String(item?.name || item?.id || ""),
+            description: String(item?.description || ""),
+            context_length: Number(item?.context_length || 0),
+            input_modalities: item?.architecture?.input_modalities || [],
+            output_modalities: item?.architecture?.output_modalities || [],
+            pricing: item?.pricing || {},
+            supported_parameters: item?.supported_parameters || [],
+            top_provider: item?.top_provider || null,
+          })).filter((item: any) => item.id),
+        });
+      } catch (error) {
+        console.error("EMA OpenRouter catalog request error", error instanceof Error ? error.message : "unknown");
+        return reply({ error: { code: "OPENROUTER_CATALOG_UNAVAILABLE", message: "ارتباط با فهرست مدل‌های OpenRouter برقرار نشد." } }, 502);
+      }
+    }
+
+    // OpenRouter account/key status. Exposes safe metadata only; never returns the API key.
+    if (route === "/v1/ai/openrouter/key-status" && request.method === "GET") {
+      if (!(await isSuperAdmin())) return reply({ error: { code: "ADMIN_REQUIRED", message: "دسترسی مدیر ارشد لازم است." } }, 403);
+      const key = Deno.env.get("OPENROUTER_API_KEY") || "";
+      if (!key) return reply({ error: { code: "OPENROUTER_NOT_CONFIGURED", message: "کلید OpenRouter روی سرور تنظیم نشده است." } }, 503);
+      try {
+        const upstream = await fetch("https://openrouter.ai/api/v1/key", {
+          headers: { Authorization: "Bearer " + key, Accept: "application/json" },
+          signal: AbortSignal.timeout(15000),
+        });
+        const raw = await upstream.text();
+        if (!upstream.ok) return reply({ error: { code: "OPENROUTER_KEY_STATUS_HTTP_" + upstream.status, message: "بررسی وضعیت کلید OpenRouter ناموفق بود." } }, 502);
+        const info = JSON.parse(raw)?.data || {};
+        return reply({
+          provider: "OpenRouter",
+          valid: true,
+          label: String(info.label || ""),
+          limit_usd: info.limit ?? null,
+          remaining_usd: info.limit_remaining ?? null,
+          usage_usd: info.usage ?? null,
+          expires_at: info.expires_at ?? null,
+          is_free_tier: info.is_free_tier ?? null,
+          free_model_daily_requests: info.free_model_daily_requests ?? null,
+        });
+      } catch (error) {
+        console.error("EMA OpenRouter key status error", error instanceof Error ? error.message : "unknown");
+        return reply({ error: { code: "OPENROUTER_KEY_STATUS_UNAVAILABLE", message: "بررسی وضعیت کلید OpenRouter ممکن نشد." } }, 502);
+      }
+    }
+
+    // OpenRouter dedicated video API. Super-admin only; the OpenRouter key never leaves the server.
+    // The initial manager lane is deliberately cost-capped to Wan 3.0, 5 seconds, 720p.
+    if (route === "/v1/ai/openrouter/video-models" && request.method === "GET") {
+      if (!(await isSuperAdmin())) return reply({ error: { code: "ADMIN_REQUIRED", message: "دسترسی مدیر ارشد لازم است." } }, 403);
+      const key = Deno.env.get("OPENROUTER_API_KEY") || "";
+      if (!key) return reply({ error: { code: "OPENROUTER_NOT_CONFIGURED", message: "کلید OpenRouter روی سرور تنظیم نشده است." } }, 503);
+      try {
+        const upstream = await fetch("https://openrouter.ai/api/v1/videos/models", {
+          headers: { Authorization: "Bearer " + key, Accept: "application/json" },
+          signal: AbortSignal.timeout(20000),
+        });
+        const raw = await upstream.text();
+        if (!upstream.ok) return reply({ error: { code: "OPENROUTER_VIDEO_CATALOG_HTTP_" + upstream.status, message: "دریافت فهرست مدل‌های ویدیو ناموفق بود." } }, 502);
+        const catalog = JSON.parse(raw);
+        const rows = Array.isArray(catalog?.data) ? catalog.data : [];
+        return reply({
+          provider: "OpenRouter",
+          total_count: rows.length,
+          recommended_model: "alibaba/wan-3.0",
+          manager_defaults: { model: "alibaba/wan-3.0", duration: 5, resolution: "720p", aspect_ratio: "9:16" },
+          models: rows.map((item: any) => ({
+            id: String(item?.id || ""),
+            name: String(item?.name || item?.id || ""),
+            description: String(item?.description || ""),
+            pricing: item?.pricing || null,
+            pricing_skus: item?.pricing_skus || null,
+            supported_durations: item?.supported_durations || [],
+            supported_resolutions: item?.supported_resolutions || [],
+            supported_aspect_ratios: item?.supported_aspect_ratios || [],
+            supported_frame_images: item?.supported_frame_images ?? null,
+            generate_audio: item?.generate_audio ?? null,
+            input_modalities: item?.architecture?.input_modalities || [],
+            output_modalities: item?.architecture?.output_modalities || ["video"],
+          })).filter((item: any) => item.id),
+        });
+      } catch (error) {
+        console.error("EMA OpenRouter video catalog error", error instanceof Error ? error.message : "unknown");
+        return reply({ error: { code: "OPENROUTER_VIDEO_CATALOG_UNAVAILABLE", message: "ارتباط با فهرست مدل‌های ویدیو برقرار نشد." } }, 502);
+      }
+    }
+
+    if (route === "/v1/ai/openrouter/videos" && request.method === "POST") {
+      if (!(await isSuperAdmin())) return reply({ error: { code: "ADMIN_REQUIRED", message: "دسترسی مدیر ارشد لازم است." } }, 403);
+      const key = Deno.env.get("OPENROUTER_API_KEY") || "";
+      if (!key) return reply({ error: { code: "OPENROUTER_NOT_CONFIGURED", message: "کلید OpenRouter روی سرور تنظیم نشده است." } }, 503);
+      try {
+        const body = await jsonBody(request);
+        const prompt = String(body?.prompt || "").trim().slice(0, 5000);
+        const aspectRatio = String(body?.aspect_ratio || "9:16");
+        if (prompt.length < 8) return reply({ error: { code: "VIDEO_PROMPT_INVALID", message: "توضیح ویدیو باید حداقل ۸ نویسه باشد." } }, 400);
+        if (!["9:16", "16:9", "1:1"].includes(aspectRatio)) {
+          return reply({ error: { code: "VIDEO_ASPECT_RATIO_INVALID", message: "نسبت تصویر پشتیبانی نمی‌شود." } }, 400);
+        }
+        // Fixed model and conservative generation settings protect the shared $100 key limit.
+        const payload = {
+          model: "alibaba/wan-3.0",
+          prompt,
+          duration: 5,
+          resolution: "720p",
+          aspect_ratio: aspectRatio,
+        };
+        const upstream = await fetch("https://openrouter.ai/api/v1/videos", {
+          method: "POST",
+          headers: {
+            Authorization: "Bearer " + key,
+            "Content-Type": "application/json",
+            Accept: "application/json",
+            "HTTP-Referer": Deno.env.get("OPENROUTER_HTTP_REFERER") || "https://ema.app",
+            "X-OpenRouter-Title": "EMA Manager Video",
+          },
+          body: JSON.stringify(payload),
+          signal: AbortSignal.timeout(30000),
+        });
+        const raw = await upstream.text();
+        let result: any = {};
+        try { result = raw ? JSON.parse(raw) : {}; } catch { result = {}; }
+        if (!upstream.ok) {
+          console.error("EMA OpenRouter video submit failed", upstream.status, raw.slice(0, 500));
+          return reply({ error: { code: "OPENROUTER_VIDEO_SUBMIT_HTTP_" + upstream.status, message: "ارسال درخواست تولید ویدیو به OpenRouter ناموفق بود.", detail: result?.error?.message || null } }, upstream.status === 400 ? 400 : 502);
+        }
+        return reply({
+          ok: true,
+          provider: "OpenRouter",
+          model: payload.model,
+          settings: { duration: payload.duration, resolution: payload.resolution, aspect_ratio: payload.aspect_ratio },
+          job: { id: result.id || null, status: result.status || "pending", polling_url: result.polling_url || null },
+          message: "درخواست ثبت شد؛ برای دریافت نتیجه وضعیت کار را پیگیری کن.",
+        }, 202);
+      } catch (error) {
+        console.error("EMA OpenRouter video submit error", error instanceof Error ? error.message : "unknown");
+        return reply({ error: { code: "OPENROUTER_VIDEO_SUBMIT_FAILED", message: "ثبت درخواست تولید ویدیو انجام نشد." } }, 502);
+      }
+    }
+
+    const openRouterVideoContentMatch = route.match(/^\/v1\/ai\/openrouter\/videos\/([A-Za-z0-9_-]{6,160})\/content$/);
+    if (openRouterVideoContentMatch && request.method === "GET") {
+      if (!(await isSuperAdmin())) return reply({ error: { code: "ADMIN_REQUIRED", message: "دسترسی مدیر ارشد لازم است." } }, 403);
+      const key = Deno.env.get("OPENROUTER_API_KEY") || "";
+      if (!key) return reply({ error: { code: "OPENROUTER_NOT_CONFIGURED", message: "کلید OpenRouter روی سرور تنظیم نشده است." } }, 503);
+      const upstream = await fetch("https://openrouter.ai/api/v1/videos/" + openRouterVideoContentMatch[1] + "/content?index=0", {
+        headers: { Authorization: "Bearer " + key },
+        signal: AbortSignal.timeout(60000),
+      }).catch(() => null);
+      if (!upstream) return reply({ error: { code: "OPENROUTER_VIDEO_DOWNLOAD_FAILED", message: "دریافت فایل ویدیو از OpenRouter ناموفق بود." } }, 502);
+      if (!upstream.ok) {
+        const detail = await upstream.text().catch(() => "");
+        return reply({ error: { code: "OPENROUTER_VIDEO_DOWNLOAD_HTTP_" + upstream.status, message: "فایل ویدیو هنوز آماده نیست یا قابل دریافت نیست.", detail: detail.slice(0, 300) } }, upstream.status);
+      }
+      return new Response(upstream.body, {
+        status: 200,
+        headers: {
+          ...corsHeaders,
+          "Content-Type": upstream.headers.get("Content-Type") || "video/mp4",
+          "Content-Disposition": 'attachment; filename="ema-openrouter-video.mp4"',
+          ...(upstream.headers.get("Content-Length") ? { "Content-Length": upstream.headers.get("Content-Length")! } : {}),
+        },
+      });
+    }
+
+    const openRouterVideoJobMatch = route.match(/^\/v1\/ai\/openrouter\/videos\/([A-Za-z0-9_-]{6,160})$/);
+    if (openRouterVideoJobMatch && request.method === "GET") {
+      if (!(await isSuperAdmin())) return reply({ error: { code: "ADMIN_REQUIRED", message: "دسترسی مدیر ارشد لازم است." } }, 403);
+      const key = Deno.env.get("OPENROUTER_API_KEY") || "";
+      if (!key) return reply({ error: { code: "OPENROUTER_NOT_CONFIGURED", message: "کلید OpenRouter روی سرور تنظیم نشده است." } }, 503);
+      try {
+        const upstream = await fetch("https://openrouter.ai/api/v1/videos/" + openRouterVideoJobMatch[1], {
+          headers: { Authorization: "Bearer " + key, Accept: "application/json" },
+          signal: AbortSignal.timeout(20000),
+        });
+        const raw = await upstream.text();
+        let status: any = {};
+        try { status = raw ? JSON.parse(raw) : {}; } catch { status = {}; }
+        if (!upstream.ok) return reply({ error: { code: "OPENROUTER_VIDEO_STATUS_HTTP_" + upstream.status, message: "خواندن وضعیت تولید ویدیو ناموفق بود." } }, 502);
+        return reply({
+          id: status.id || openRouterVideoJobMatch[1],
+          status: status.status || "unknown",
+          error: status.error || null,
+          usage: status.usage || null,
+          download_path: status.status === "completed" ? "/v1/ai/openrouter/videos/" + openRouterVideoJobMatch[1] + "/content" : null,
+        });
+      } catch (error) {
+        console.error("EMA OpenRouter video status error", error instanceof Error ? error.message : "unknown");
+        return reply({ error: { code: "OPENROUTER_VIDEO_STATUS_UNAVAILABLE", message: "بررسی وضعیت ویدیو ممکن نشد." } }, 502);
+      }
+    }
+
+    // Dedicated OpenRouter Image API catalog, with live provider capabilities.
+    if (route === "/v1/ai/openrouter/image-models" && request.method === "GET") {
+      if (!(await isSuperAdmin())) return reply({ error: { code: "ADMIN_REQUIRED", message: "دسترسی مدیر ارشد لازم است." } }, 403);
+      const key = Deno.env.get("OPENROUTER_API_KEY") || "";
+      if (!key) return reply({ error: { code: "OPENROUTER_NOT_CONFIGURED", message: "کلید OpenRouter روی سرور تنظیم نشده است." } }, 503);
+      try {
+        const upstream = await fetch("https://openrouter.ai/api/v1/images/models", {
+          headers: { Authorization: "Bearer " + key, Accept: "application/json" },
+          signal: AbortSignal.timeout(20000),
+        });
+        const raw = await upstream.text();
+        if (!upstream.ok) return reply({ error: { code: "OPENROUTER_IMAGE_CATALOG_HTTP_" + upstream.status, message: "دریافت فهرست مدل‌های تصویر ناموفق بود." } }, 502);
+        const catalog = JSON.parse(raw);
+        const rows = Array.isArray(catalog?.data) ? catalog.data : [];
+        return reply({
+          provider: "OpenRouter",
+          total_count: rows.length,
+          models: rows.map((item: any) => ({
+            id: String(item?.id || ""),
+            name: String(item?.name || item?.id || ""),
+            description: String(item?.description || ""),
+            input_modalities: item?.architecture?.input_modalities || [],
+            output_modalities: item?.architecture?.output_modalities || [],
+            supported_parameters: item?.supported_parameters || {},
+            endpoints: item?.endpoints || null,
+          })).filter((item: any) => item.id),
+        });
+      } catch (error) {
+        console.error("EMA OpenRouter image catalog error", error instanceof Error ? error.message : "unknown");
+        return reply({ error: { code: "OPENROUTER_IMAGE_CATALOG_UNAVAILABLE", message: "ارتباط با فهرست مدل‌های تصویر برقرار نشد." } }, 502);
+      }
     }
 
     if (route === "/v1/ai/providers" && request.method === "GET") {
@@ -4076,6 +4337,31 @@ Deno.serve(async (request: Request) => {
       }
       }
     }
+
+    // OpenRouter is an automatic fallback for ordinary text chat only.
+    // Fail closed: require a live :free model ID and explicit zero prompt/completion prices.
+    if (requestedProvider === "auto" && !containsImage) {
+      const openRouterKey = Deno.env.get("OPENROUTER_API_KEY") || "";
+      if (openRouterKey) {
+        const openRouterFreeProvider = {
+          name: "OpenRouter Free",
+          key: openRouterKey,
+          base: "https://openrouter.ai/api/v1",
+          model: "openrouter-free-catalog",
+          visionModel: "",
+          imageModel: "",
+          speechModel: "",
+          openrouterFree: true,
+          extraHeaders: {
+            "HTTP-Referer": Deno.env.get("OPENROUTER_HTTP_REFERER") || "https://ema.app",
+            "X-OpenRouter-Title": "EMA",
+          },
+        };
+        const groqIndex = candidates.findIndex((provider) => provider.name === "Groq");
+        candidates.splice(groqIndex >= 0 ? groqIndex + 1 : candidates.length, 0, openRouterFreeProvider);
+      }
+    }
+
     if (!candidates.length) return reply({ error: { code: "FREE_CHAT_NOT_CONFIGURED", message: "کلیدهای سرویس گفت‌وگو روی سرور تنظیم نشده‌اند." } }, 503);
 
     // Ordinary chat is free: no EMA wallet reservation and no artificial EMA daily cap.
@@ -4187,6 +4473,41 @@ Deno.serve(async (request: Request) => {
       return resolvedModels;
     };
 
+
+    const resolveOpenRouterFreeModels = async (
+      provider: typeof candidates[number],
+    ): Promise<string[]> => {
+      const cacheKey = provider.base + "|" + provider.key.slice(-6);
+      const cached = openrouterFreeModelCache.get(cacheKey);
+      if (cached && cached.expiresAt > Date.now()) return cached.models;
+      const response = await fetch(provider.base + "/models", {
+        method: "GET",
+        headers: { Authorization: "Bearer " + provider.key, Accept: "application/json" },
+        signal: AbortSignal.timeout(15000),
+      });
+      if (!response.ok) throw new Error("OpenRouter_free_catalog_http_" + response.status);
+      const catalog: any = await response.json();
+      const rows: any[] = Array.isArray(catalog?.data) ? catalog.data : [];
+      const models = rows.filter((item: any) => {
+        const id = String(item?.id || "").trim();
+        const pricing = item?.pricing || {};
+        const modalities = Array.isArray(item?.architecture?.input_modalities)
+          ? item.architecture.input_modalities.map((value: unknown) => String(value).toLowerCase())
+          : [];
+        const promptPrice = Number(pricing.prompt);
+        const completionPrice = Number(pricing.completion);
+        return id.toLowerCase().endsWith(":free") &&
+          modalities.includes("text") &&
+          Number.isFinite(promptPrice) && promptPrice === 0 &&
+          Number.isFinite(completionPrice) && completionPrice === 0;
+      }).map((item: any) => String(item.id).trim()).slice(0, 8);
+      openrouterFreeModelCache.set(cacheKey, {
+        expiresAt: Date.now() + PROVIDER_CATALOG_TTL_MS,
+        models,
+      });
+      return models;
+    };
+
     let result: any = null;
     let usedProvider = "";
     let usedModel = "";
@@ -4197,7 +4518,9 @@ Deno.serve(async (request: Request) => {
       try {
         let modelCandidates = provider.experiential
           ? await resolveExperientialFreeModels(provider, containsImage)
-          : [String(providerPayload.model || "")].filter(Boolean);
+          : provider.openrouterFree
+            ? await resolveOpenRouterFreeModels(provider)
+            : [String(providerPayload.model || "")].filter(Boolean);
         if (provider.experiential && requestedProvider === "experiential_luna") modelCandidates = modelCandidates.filter((id) => /gpt-6-luna|luna/i.test(id));
         if (provider.experiential && requestedProvider === "experiential_deepseek") modelCandidates = modelCandidates.filter((id) => /deepseek/i.test(id));
         if (provider.experiential && requestedModelId) {
@@ -4210,9 +4533,11 @@ Deno.serve(async (request: Request) => {
           // Do not overwrite a concrete upstream failure (for example Groq 429)
           // with a secondary "no Experiential model" result from a later lane.
           if (lastFailure === "provider_unavailable") {
-            lastFailure = containsImage
-              ? "Experiential_no_callable_free_vision_model"
-              : "Experiential_no_callable_free_only_model";
+            lastFailure = provider.openrouterFree
+              ? "OpenRouter_no_verified_free_text_model"
+              : containsImage
+                ? "Experiential_no_callable_free_vision_model"
+                : "Experiential_no_callable_free_only_model";
           }
           console.info("EMA skipped Experiential because no compatible free-only model was returned.", {
             modality: containsImage ? "vision" : "text",
@@ -4228,7 +4553,7 @@ Deno.serve(async (request: Request) => {
             const providerText = await upstream.text();
             const providerDetail = providerText.slice(0, 240);
             lastFailure = provider.name + "_http_" + upstream.status;
-            const isFreeRoute = provider.experiential || provider.name === "Groq" || provider.gisooFree;
+            const isFreeRoute = provider.experiential || provider.name === "Groq" || provider.gisooFree || provider.openrouterFree || provider.openrouterFree;
             const retryable = upstream.status === 408 || upstream.status === 425 ||
               upstream.status === 429 || upstream.status >= 500 ||
               (isFreeRoute && [400, 401, 402, 403, 404].includes(upstream.status));
@@ -4260,12 +4585,12 @@ Deno.serve(async (request: Request) => {
           try { result = JSON.parse(providerText); } catch {
             lastFailure = "invalid_json";
             console.warn("EMA chat provider returned invalid JSON", { provider: provider.name, model: modelCandidate });
-            if (provider.experiential || provider.name === "Groq" || provider.gisooFree) continue;
+            if (provider.experiential || provider.name === "Groq" || provider.gisooFree || provider.openrouterFree) continue;
             break;
           }
           if (!Array.isArray(result?.choices) || !result.choices.length) {
             lastFailure = "empty_choices";
-            if (provider.experiential || provider.name === "Groq" || provider.gisooFree) continue;
+            if (provider.experiential || provider.name === "Groq" || provider.gisooFree || provider.openrouterFree) continue;
             break;
           }
           usedProvider = provider.name;
