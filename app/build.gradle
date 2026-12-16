@@ -23,8 +23,8 @@ android {
         applicationId 'com.naeem.ai'
         minSdk 26
         targetSdk 35
-        versionCode 147
-        versionName '147-EMA-PORTRAIT-OFFICE-RETRY'
+        versionCode 148
+        versionName '148-EMA-PHOTO-OFFICE'
         buildConfigField 'String', 'CHAT_GATEWAY_URL', '"' + chatGatewayUrl.replace('\\', '\\\\').replace('"', '\\"') + '"'
     }
 
