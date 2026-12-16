@@ -370,21 +370,18 @@ fun EmaWorkspaceScreen(
     }
 
     LaunchedEffect(availableModels, manualAgentModelIds["manager"], costMode) {
-        if (manualAgentModelIds["manager"].isNullOrBlank() && availableModels.isNotEmpty()) {
-            val managerPool = when (costMode) {
-                "economy" -> availableModels.filter { it.free }
-                "balanced" -> availableModels.filter { !it.free && it.estimatedCredits > 0L }
-                else -> availableModels.filter { !it.free || it.supportsReasoning }
-            }.ifEmpty { if (costMode == "economy") emptyList() else availableModels }
-            val chosenManager = when (costMode) {
-                "economy" -> managerPool.sortedByDescending { it.supportsReasoning }.firstOrNull()
-                "balanced" -> managerPool.sortedWith(compareBy<EmaAgentModel> { it.estimatedCredits }.thenByDescending { it.supportsReasoning }).firstOrNull()
-                else -> managerPool.sortedWith(compareByDescending<EmaAgentModel> { it.supportsReasoning }.thenByDescending { it.estimatedCredits }).firstOrNull()
-            }
-            defaultAgentModelId = chosenManager?.id.orEmpty()
-        } else if (!manualAgentModelIds["manager"].isNullOrBlank()) {
-            defaultAgentModelId = manualAgentModelIds["manager"]!!
+        val managerPool = when (costMode) {
+            "economy" -> availableModels.filter { it.free }
+            "balanced" -> availableModels.filter { !it.free && it.estimatedCredits > 0L }
+            else -> availableModels.filter { !it.free || it.supportsReasoning }
+        }.ifEmpty { if (costMode == "economy") emptyList() else availableModels }
+        val manualManager = availableModels.firstOrNull { it.id == manualAgentModelIds["manager"] && (costMode != "economy" || it.free) }
+        val chosenManager = manualManager ?: when (costMode) {
+            "economy" -> managerPool.sortedByDescending { it.supportsReasoning }.firstOrNull()
+            "balanced" -> managerPool.sortedWith(compareBy<EmaAgentModel> { it.estimatedCredits }.thenByDescending { it.supportsReasoning }).firstOrNull()
+            else -> managerPool.sortedWith(compareByDescending<EmaAgentModel> { it.supportsReasoning }.thenByDescending { it.estimatedCredits }).firstOrNull()
         }
+        defaultAgentModelId = chosenManager?.id.orEmpty()
     }
 
     LaunchedEffect(activeTaskId, accessToken) {
