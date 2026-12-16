@@ -204,7 +204,7 @@ Deno.serve(async (request: Request) => {
         if (Date.now() > deadlineAt - 5000) throw new Error("AGENT_TASK_DEADLINE_EXCEEDED");
         try {
           const result = await invokeModel(candidate, messages, maxTokens);
-          return { ...result, fallback_used: index > 0 || attempt > 0 };
+          return { ...result, fallback_used: index > 0, retry_used: attempt > 0 };
         } catch (error) {
           lastError = error;
           const reason = error instanceof Error ? error.message : "MODEL_ERROR";
