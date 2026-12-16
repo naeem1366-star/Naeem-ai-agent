@@ -1305,7 +1305,7 @@ private fun providerLogoAsset(agent: WorkspaceAgent): String {
         "mistral" in value -> "provider-logos/mistralai.svg"
         "perplexity" in value -> "provider-logos/perplexity.svg"
         "meta" in value || "llama" in value -> "provider-logos/meta.svg"
-        "grok" in value || "xai" in value -> "provider-logos/x.svg"
+        "grok" in value || "xai" in value -> "provider-logos/ema.svg"
         else -> ""
     }
 }
