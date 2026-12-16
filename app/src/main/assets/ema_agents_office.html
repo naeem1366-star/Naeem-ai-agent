@@ -2,191 +2,97 @@
 <html lang="fa" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>دفتر فعالیت ایجنت‌ها</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>EMA AI Office</title>
 <style>
-  body { margin: 0; padding: 0; background: #0b1020; font-family: Vazirmatn, Tahoma, system-ui, sans-serif; }
+:root{color-scheme:dark;--gold:#d6b77a;--violet:#9b83ff;--cyan:#57cfff;--green:#55e3a0;--muted:#c5c8dc}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:#090b13;color:#fff;font-family:Tahoma,Arial,sans-serif}
+#naeem-office{position:relative;width:100%;overflow:hidden;border:1px solid #ffffff20;border-radius:18px;background:#090b13;isolation:isolate}
+.office-photo{display:block;width:100%;height:auto;user-select:none;-webkit-user-drag:none}
+.office-shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(5,7,15,.58),transparent 22%,transparent 68%,rgba(5,7,15,.72));pointer-events:none}
+.office-head{position:absolute;top:2.1%;left:4%;right:4%;display:flex;align-items:flex-start;justify-content:space-between;z-index:4;direction:ltr}
+.brand{font-size:clamp(17px,5vw,25px);font-weight:900;letter-spacing:2px;text-shadow:0 2px 12px #000}.brand b{color:#ae8aff}
+.tagline{font-size:8px;letter-spacing:1.6px;color:#d4d5e8;margin-top:3px}
+.live{direction:rtl;border:1px solid #8e80c7aa;background:#0b1024d9;border-radius:24px;padding:7px 10px;font-size:10px;box-shadow:0 0 15px #8e80c733;white-space:nowrap}
+.live i{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 10px var(--green);margin-left:5px}
+.agent-badge{position:absolute;z-index:5;transform:translate(-50%,-50%);width:29%;min-height:43px;max-width:155px;padding:6px 7px;border-radius:11px;background:linear-gradient(140deg,rgba(9,13,29,.96),rgba(17,21,42,.88));border:1px solid var(--agent-color,#9b83ff);box-shadow:0 5px 16px #0009,0 0 11px color-mix(in srgb,var(--agent-color) 25%,transparent);display:flex;align-items:center;gap:6px;text-align:right;direction:rtl;color:#fff;cursor:pointer;font:inherit;backdrop-filter:blur(7px)}
+.agent-badge:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.agent-badge.active{box-shadow:0 0 0 1px var(--agent-color),0 0 18px var(--agent-color),0 5px 18px #000a}
+.agent-badge .led{width:7px;height:7px;flex:none;border-radius:50%;background:#697187}
+.agent-badge.active .led{background:var(--green);box-shadow:0 0 11px var(--green);animation:led 1.1s ease-in-out infinite}
+.agent-badge .info{min-width:0;flex:1}
+.agent-badge strong{display:block;font-size:clamp(9px,2.7vw,12px);line-height:1.45;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.agent-badge small{display:block;font-size:clamp(7px,2.1vw,9px);line-height:1.45;color:#c5c8dc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.agent-badge img{width:18px;height:18px;object-fit:contain;flex:none;filter:drop-shadow(0 0 3px #fff4)}
+.agent-badge .state{display:block;color:#a8eacb;font-size:7px;margin-top:1px}
+@keyframes led{0%,100%{opacity:.45}50%{opacity:1;box-shadow:0 0 15px var(--green)}}
+.connection-layer{position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-events:none;overflow:visible}
+.connection{fill:none;stroke:var(--line,#9b83ff);stroke-width:2.2;stroke-linecap:round;stroke-dasharray:7 11;filter:drop-shadow(0 0 5px var(--line));animation:travel 1.25s linear infinite;opacity:.85}
+.connection.reverse{animation-direction:reverse;stroke:var(--cyan);opacity:.65}
+.packet{fill:#fff;filter:drop-shadow(0 0 5px var(--cyan))}
+@keyframes travel{to{stroke-dashoffset:-36}}
+.desk-light{position:absolute;z-index:4;width:12px;height:12px;border-radius:50%;transform:translate(-50%,-50%);background:#526071;box-shadow:none;pointer-events:none}
+.desk-light.active{background:var(--green);box-shadow:0 0 7px 3px #55e3a077,0 0 16px #55e3a0;animation:led 1.2s ease-in-out infinite}
+.office-stats{position:absolute;z-index:6;left:3%;right:3%;bottom:2.1%;display:grid;grid-template-columns:repeat(3,1fr);background:#0b1024e8;border:1px solid #9a8bcd77;border-radius:13px;box-shadow:0 8px 22px #0009;backdrop-filter:blur(8px);padding:8px 3px}
+.stat{text-align:center;border-left:1px solid #ffffff24}.stat:last-child{border:0}
+.stat b{display:block;font-size:15px;color:var(--gold)}.stat span{font-size:8px;color:#c6c8dd}
+.extra-agents{position:absolute;z-index:7;left:3%;right:3%;bottom:10%;display:flex;flex-wrap:wrap;justify-content:center;gap:4px;pointer-events:none}
+.extra-agents span{font-size:8px;background:#10152bdc;border:1px solid #8f81c877;border-radius:20px;padding:4px 7px;color:#e5e3f7}
+@media(min-width:560px){.agent-badge{max-width:180px;width:25%;padding:8px 10px}.agent-badge strong{font-size:13px}.agent-badge small{font-size:10px}.agent-badge img{width:21px;height:21px}.office-stats{padding:10px}.stat b{font-size:18px}.stat span{font-size:10px}}
+@media(prefers-reduced-motion:reduce){.connection,.packet,.agent-badge.active .led,.desk-light.active{animation:none!important}}
 </style>
 </head>
 <body>
-<div id="naeem-office"></div>
+<div id="naeem-office">
+<img class="office-photo" src="ema-office-bg.webp" alt="دفتر واقعی‌نمای EMA با پنج همکار در ایستگاه‌های کاری">
+<div class="office-shade"></div>
+<header class="office-head"><div><div class="brand">EM<b>A</b></div><div class="tagline">AI OFFICE · TEAM WORKSPACE</div></div><div class="live"><i></i><span id="office-live">آماده‌به‌کار</span></div></header>
+<svg class="connection-layer" id="office-connections" viewBox="0 0 100 100" preserveAspectRatio="none"></svg>
+<div id="office-agents"></div><div id="office-lights"></div><div id="office-extra" class="extra-agents"></div>
+<footer class="office-stats"><div class="stat"><b id="count-total">۰</b><span>اعضای تیم</span></div><div class="stat"><b id="count-active">۰</b><span>در حال فعالیت</span></div><div class="stat"><b id="count-idle">۰</b><span>در انتظار</span></div></footer>
+</div>
 <script>
-(function (global) {
-  'use strict';
-  var PALETTE = ['#38bdf8', '#a78bfa', '#f472b6', '#2dd4bf', '#fbbf24', '#fb923c', '#94a3b8', '#fb7185', '#4ade80', '#e879f9'];
-  var WORK = '#34d399', IDLE = '#fbbf24', IDLE_RING = '#64748b';
-  var ANGLE = -40, TILT = 58;
-  var DW = 124, DD = 62, COLGAP = 248, ROWGAP = 170, MX = 70, MTOP = 150;
-  var CSS = [
-    '.nof-root{position:relative;overflow:hidden;box-sizing:border-box;border-radius:20px;border:1px solid rgba(255,255,255,.08);background:radial-gradient(ellipse at 50% 40%,#1f2d52 0%,#111a38 55%,#0a0f20 100%);color:#e8edf7;direction:rtl;font-family:inherit}',
-    '.nof-root *{box-sizing:border-box}',
-    '.nof-scene{position:absolute;left:50%;width:0;height:0;transform-style:preserve-3d}',
-    '.nof-floor{position:absolute;transform-style:preserve-3d}',
-    '.nof-abs{position:absolute}',
-    '.nof-3d{position:absolute;transform-style:preserve-3d}',
-    '.nof-label{position:absolute;left:8px;top:28px;width:220px;min-height:76px;padding:9px 12px;display:flex;align-items:center;gap:10px;cursor:pointer;border-radius:13px;background:rgba(11,16,32,.97);color:#e8edf7;font-family:inherit;text-align:right;white-space:normal}',
-    '.nof-label:focus-visible{outline:2px solid #fbbf24;outline-offset:2px}',
-    '.nof-dot{flex:none;width:8px;height:8px;border-radius:50%}',
-    '.nof-name{font-size:26px;font-weight:900;line-height:1.3;display:block;white-space:normal}',
-    '.nof-role{font-size:19px;color:#c5d0e5;line-height:1.3;display:block;white-space:normal}',
-    '.nof-bubble{position:absolute;left:4px;top:0;width:190px;min-height:28px;padding:4px 8px;border-radius:11px;background:#fff;color:#0b1020;font-size:15px;font-weight:700;line-height:20px;white-space:normal;overflow:hidden;text-overflow:ellipsis;text-align:center}',
-    '.nof-fig{position:absolute;left:37px;bottom:0;width:56px;height:90px}',
-    '.nof-fig.work{animation:nof-bob 2.4s ease-in-out infinite}',
-    '.nof-fig.idle{filter:grayscale(.9) brightness(.72)}',
-    '.nof-z{position:absolute;left:48px;top:-6px;font-size:15px;font-weight:800;color:#cbd5e1;animation:nof-z 2.2s ease-in-out infinite}',
-    '.nof-link{position:absolute;height:3px;transform-origin:0 50%}',
-    '.nof-link.on{background-image:repeating-linear-gradient(90deg,var(--c) 0 10px,transparent 10px 20px);animation:nof-flow 1.2s linear infinite}',
-    '.nof-link.off{background-image:repeating-linear-gradient(90deg,var(--c) 0 4px,transparent 4px 14px);opacity:.28}',
-    '.nof-pkt{position:absolute;left:0;top:-3px;width:9px;height:9px;border-radius:50%;background:var(--c);box-shadow:0 0 10px var(--c);animation:nof-run 1.8s linear infinite}',
-    '.nof-arrow{position:absolute;right:-2px;top:-5px;width:0;height:0;border-left:10px solid var(--c);border-top:6.5px solid transparent;border-bottom:6.5px solid transparent}',
-    '.nof-legend{position:absolute;right:14px;top:14px;display:flex;flex-direction:column;gap:6px;padding:10px 14px;border-radius:12px;background:rgba(11,16,32,.78);border:1px solid rgba(255,255,255,.08);font-size:12px;color:#b3bfd6}',
-    '.nof-legend div{display:flex;align-items:center;gap:8px}',
-    '@keyframes nof-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}',
-    '@keyframes nof-flow{to{background-position:20px 0}}',
-    '@keyframes nof-blink{0%,100%{opacity:.5}50%{opacity:1}}',
-    '@keyframes nof-run{from{transform:translateX(0)}to{transform:translateX(var(--len))}}',
-    '@keyframes nof-z{0%,100%{opacity:.35;transform:translateY(0)}50%{opacity:1;transform:translateY(-5px)}}',
-    '@media (prefers-reduced-motion:reduce){.nof-root *{animation:none!important}}'
-  ].join('
-');
-  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  function fa(n) { try { return Number(n).toLocaleString('fa-IR'); } catch (e) { return String(n); } }
-  function shade(hex, f) {
-    var n = parseInt(hex.slice(1), 16);
-    var c = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(function (v) { return Math.max(0, Math.min(255, Math.round(v * f))); });
-    return '#' + c.map(function (v) { return ('0' + v.toString(16)).slice(-2); }).join('');
-  }
-  function ensureStyle() {
-    if (document.getElementById('nof-style')) return;
-    var s = document.createElement('style'); s.id = 'nof-style'; s.appendChild(document.createTextNode(CSS)); document.head.appendChild(s);
-  }
-  function layout(n) {
-    var mobile = (global.innerWidth || 960) <= 560;
-    // Portrait phones use a true vertical office: one full-size workstation per row.
-    // Desktop keeps the original multi-column isometric room unchanged.
-    var cols = mobile ? 1 : (n > 9 ? 4 : 3), rows = Math.max(1, Math.ceil(n / cols));
-    var gapX = mobile ? 0 : COLGAP, gapY = mobile ? 195 : ROWGAP;
-    var W = mobile ? 264 : MX * 2 + (cols - 1) * gapX + DW;
-    var H = MTOP + (rows - 1) * gapY + DD + 110, pos = [];
-    for (var i = 0; i < n; i++) {
-      var r = Math.floor(i / cols), c = i % cols, inRow = Math.min(cols, n - r * cols), off = (cols - inRow) * gapX / 2;
-      pos.push({ sx: MX + off + c * gapX, sy: MTOP + r * gapY });
-    }
-    return { cols: cols, rows: rows, W: W, H: H, pos: pos, mobile: mobile };
-  }
-  function metrics(L) {
-    var viewAngle = L.mobile ? 0 : ANGLE;
-    var a = Math.abs(viewAngle) * Math.PI / 180, t = TILT * Math.PI / 180;
-    var vert = (L.W * Math.sin(a) + L.H * Math.cos(a)) * Math.cos(t), wall = 170 * Math.sin(t);
-    return { width: L.W * Math.cos(a) + L.H * Math.sin(a) + 60, vert: vert, originY: vert / 2 + wall + 70, height: vert + wall + 170, angle: viewAngle };
-  }
-  function deskHtml(p, color, idle) {
-    var dot = idle ? '#475569' : color;
-    return '<div class="nof-abs" style="left:' + p.sx + 'px;top:' + p.sy + 'px;width:124px;height:62px;background:rgba(0,0,0,.5);filter:blur(8px);transform:translateZ(.5px)"></div>' +
-      '<div class="nof-3d" style="left:' + p.sx + 'px;top:' + p.sy + 'px;width:124px;height:62px">' +
-      '<div class="nof-abs" style="left:0;top:0;width:124px;height:62px;border-radius:3px;background:linear-gradient(135deg,#e6c8a2,#cfa77c);transform:translateZ(34px)"></div>' +
-      '<div class="nof-abs" style="left:0;top:62px;width:124px;height:34px;transform-origin:0 0;transform:translateZ(34px) rotateX(-90deg);background:#aa835b"><div class="nof-abs" style="left:10px;top:12px;width:26px;height:5px;border-radius:3px;background:' + dot + '"></div></div>' +
-      '<div class="nof-abs" style="left:0;top:0;width:62px;height:34px;transform-origin:0 0;transform:translateZ(34px) rotateZ(90deg) rotateX(-90deg);background:#86653f"></div>' +
-      '<div class="nof-abs" style="left:40px;top:22px;width:44px;height:30px;border-radius:3px;background:#2b3347;transform:translateZ(35px)"></div>' +
-      '<div class="nof-abs" style="left:40px;top:22px;width:44px;height:28px;border-radius:3px;background:#1d2436;transform-origin:0 0;transform:translateZ(63px) rotateX(-90deg);display:flex;align-items:center;justify-content:center"><div style="width:9px;height:9px;border-radius:50%;background:' + dot + ';' + (idle ? 'opacity:.5' : 'animation:nof-blink 2s ease-in-out infinite') + '"></div></div></div>';
-  }
-  function ringHtml(ax, ay, color, idle) {
-    var size = idle ? 74 : 82, c = idle ? IDLE_RING : color;
-    return '<div class="nof-abs" style="left:' + (ax - size / 2) + 'px;top:' + (ay - size / 2) + 'px;width:' + size + 'px;height:' + size + 'px;border:2px solid ' + c + ';border-radius:50%;opacity:' + (idle ? .45 : .9) + ';box-shadow:' + (idle ? 'none' : '0 0 18px ' + color + ',inset 0 0 12px ' + color + '66') + ';transform:translateZ(1px)"></div>';
-  }
-  function figureHtml(color, idle, delay) {
-    var dark = shade(color, .72);
-    return '<div class="nof-fig ' + (idle ? 'idle' : 'work') + '" style="animation-delay:' + delay + 's">' +
-      (idle ? '<span class="nof-z">zZ</span>' : '') +
-      '<div class="nof-abs" style="left:4px;bottom:0;width:48px;height:54px;border-radius:12px;background:#35405b"></div>' +
-      '<div class="nof-abs" style="left:2px;bottom:20px;width:10px;height:28px;border-radius:6px;background:' + dark + ';transform:rotate(10deg)"></div>' +
-      '<div class="nof-abs" style="left:44px;bottom:20px;width:10px;height:28px;border-radius:6px;background:' + dark + ';transform:rotate(-10deg)"></div>' +
-      '<div class="nof-abs" style="left:10px;bottom:8px;width:36px;height:40px;border-radius:15px 15px 6px 6px;background:' + color + '"></div>' +
-      '<div class="nof-abs" style="left:13px;bottom:44px;width:30px;height:28px;border-radius:11px;background:#e9eef7"><div class="nof-abs" style="left:3px;top:8px;width:24px;height:12px;border-radius:6px;background:#10162a"><div class="nof-abs" style="left:5px;top:4px;width:4px;height:4px;border-radius:50%;background:' + color + '"></div><div class="nof-abs" style="left:15px;top:4px;width:4px;height:4px;border-radius:50%;background:' + color + '"></div></div></div>' +
-      '<div class="nof-abs" style="left:27px;bottom:72px;width:2px;height:8px;background:#e9eef7"></div><div class="nof-abs" style="left:24px;bottom:80px;width:8px;height:8px;border-radius:50%;background:' + color + '"></div></div>';
-  }
-  function billboardHtml(a, p, color, idle, bubble, bb, delay) {
-    var ax = p.sx + 62, ay = p.sy - 22, border = idle ? '#475569' : color, statusColor = idle ? IDLE : WORK;
-    return '<div class="nof-abs" style="left:' + (ax - 65) + 'px;top:' + (ay - 170) + 'px;width:130px;height:170px;transform-origin:50% 100%;transform:' + bb + '">' +
-      (bubble ? '<div class="nof-bubble">' + esc(bubble) + '</div>' : '') +
-      '<button type="button" class="nof-label" data-nof-id="' + esc(a.id) + '" title="' + esc(a.task || '') + '" aria-label="' + esc(a.name) + '، ' + esc(a.role || '') + '، ' + (idle ? 'بیکار' : 'در حال کار') + '" style="border:1px solid ' + border + ';box-shadow:0 4px 12px rgba(0,0,0,.45)">' +
-      '<span class="nof-dot" style="background:' + statusColor + '"></span><span style="min-width:0;flex:1"><span class="nof-name">' + esc(a.name) + '</span><span class="nof-role">' + esc(idle ? 'بیکار' : (a.role || '')) + '</span></span>' +
-      (a.providerLogo ? '<img class="nof-provider-logo" alt="" src="file:///android_asset/' + esc(a.providerLogo) + '" style="width:18px;height:18px;object-fit:contain;flex:none" />' : '') +
-      '</button>' + figureHtml(color, idle, delay) + '</div>';
-  }
-  function wallsHtml(L, nWork, nIdle, nTotal) {
-    var out = '', wins = Math.max(2, Math.floor((L.W - 260) / 190));
-    var wA = '<div class="nof-abs" style="left:0;top:0;width:' + L.W + 'px;height:170px;transform-origin:0 0;transform:translateZ(170px) rotateX(-90deg);background:linear-gradient(#34456b,#26324f);border-bottom:8px solid #151c2e">';
-    for (var i = 0; i < wins; i++) wA += '<div class="nof-abs" style="left:' + (40 + i * 190) + 'px;top:34px;width:150px;height:96px;border-radius:6px;border:4px solid #151c2e;background:linear-gradient(#8ccfff,#3a6fb0)"><div class="nof-abs" style="left:50%;top:0;bottom:0;width:4px;background:#151c2e"></div></div>';
-    wA += '<div class="nof-abs" style="right:150px;top:40px;width:120px;height:84px;border-radius:10px;background:#0f1526;border:2px solid #fbbf24;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px"><span style="font-size:20px;font-weight:800;color:#fbbf24">Naeem AI</span><span style="font-size:12px;color:#e8edf7">دفتر ایجنت‌ها</span></div></div>';
-    var wB = '<div class="nof-abs" style="left:' + L.W + 'px;top:0;width:' + L.H + 'px;height:170px;transform-origin:0 0;transform:translateZ(170px) rotateZ(90deg) rotateX(-90deg);background:linear-gradient(#3a4c74,#2a3756);border-bottom:8px solid #151c2e">' +
-      '<div class="nof-abs" style="left:50px;top:24px;width:300px;height:108px;border-radius:8px;background:#0f1526;border:3px solid #4a5a80;padding:12px 18px;display:flex;align-items:center;justify-content:space-around;gap:10px">' +
-      '<div style="text-align:center"><div style="font-size:30px;font-weight:800;color:#34d399;line-height:1.1">' + fa(nWork) + '</div><div style="font-size:12px;color:#b3bfd6">در حال کار</div></div><div style="width:1px;height:56px;background:#2d3a5c"></div>' +
-      '<div style="text-align:center"><div style="font-size:30px;font-weight:800;color:#fbbf24;line-height:1.1">' + fa(nIdle) + '</div><div style="font-size:12px;color:#b3bfd6">بیکار</div></div><div style="width:1px;height:56px;background:#2d3a5c"></div>' +
-      '<div style="text-align:center"><div style="font-size:30px;font-weight:800;color:#e8edf7;line-height:1.1">' + fa(nTotal) + '</div><div style="font-size:12px;color:#b3bfd6">کل ایجنت‌ها</div></div></div>' +
-      '<div class="nof-abs" style="left:420px;top:34px;width:130px;height:96px;border-radius:6px;border:4px solid #151c2e;background:linear-gradient(#8ccfff,#3a6fb0)"><div class="nof-abs" style="left:50%;top:0;bottom:0;width:4px;background:#151c2e"></div></div></div>';
-    return wA + wB;
-  }
-  function mount(el, opts) {
-    ensureStyle(); opts = opts || {};
-    var state = { agents: (opts.agents || []).slice(0, 10), links: opts.links || [] }, L = null, M = null;
-    el.classList.add('nof-root');
-    function render() {
-      var agents = state.agents, n = agents.length; L = layout(n); M = metrics(L);
-      var byId = {};
-      agents.forEach(function (a, idx) { a._color = a.color || PALETTE[idx % PALETTE.length]; a._idle = a.status === 'idle'; a._pos = L.pos[idx]; byId[a.id] = a; });
-      var partners = {};
-      state.links.forEach(function (l) {
-        if (l.active === false) return;
-        var f = byId[l.from], t = byId[l.to]; if (!f || !t) return;
-        (partners[f.id] = partners[f.id] || []).push(t.name); (partners[t.id] = partners[t.id] || []).push(f.name);
-      });
-      var nIdle = agents.filter(function (a) { return a._idle; }).length, bb = 'rotateZ(' + (-M.angle) + 'deg) rotateX(-' + TILT + 'deg)';
-      var html = '<div class="nof-scene" style="top:' + M.originY + 'px"><div class="nof-floor" style="left:' + (-L.W / 2) + 'px;top:' + (-L.H / 2) + 'px;width:' + L.W + 'px;height:' + L.H + 'px">' +
-        '<div class="nof-abs" style="left:0;top:0;width:' + L.W + 'px;height:' + L.H + 'px;border-radius:4px;background-color:#2a3654;background-image:radial-gradient(circle at 50% 50%,rgba(130,170,255,.22),transparent 62%),linear-gradient(rgba(255,255,255,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.06) 1px,transparent 1px);background-size:100% 100%,40px 40px,40px 40px"></div>' +
-        '<div class="nof-abs" style="left:0;top:' + L.H + 'px;width:' + L.W + 'px;height:16px;transform-origin:0 0;transform:rotateX(-90deg);background:#161d31"></div>' +
-        '<div class="nof-abs" style="left:0;top:0;width:' + L.H + 'px;height:16px;transform-origin:0 0;transform:rotateZ(90deg) rotateX(-90deg);background:#0f1424"></div>' + wallsHtml(L, n - nIdle, nIdle, n);
-      state.links.forEach(function (l) {
-        var f = byId[l.from], t = byId[l.to]; if (!f || !t) return;
-        var x1 = f._pos.sx + 62, y1 = f._pos.sy + 31, x2 = t._pos.sx + 62, y2 = t._pos.sy + 31;
-        var dx = x2 - x1, dy = y2 - y1, len = Math.round(Math.sqrt(dx * dx + dy * dy)), ang = (Math.atan2(dy, dx) * 180 / Math.PI).toFixed(2), on = l.active !== false;
-        html += '<div class="nof-link ' + (on ? 'on' : 'off') + '" style="left:' + x1 + 'px;top:' + (y1 - 1.5) + 'px;width:' + len + 'px;--c:' + f._color + ';--len:' + (len - 10) + 'px;transform:translateZ(1px) rotate(' + ang + 'deg)">' + (on ? '<i class="nof-pkt"></i><b class="nof-arrow"></b>' : '') + '</div>';
-      });
-      agents.forEach(function (a) { html += ringHtml(a._pos.sx + 62, a._pos.sy - 22, a._color, a._idle) + deskHtml(a._pos, a._color, a._idle); });
-      agents.forEach(function (a, idx) {
-        var pl = partners[a.id], bubble = '';
-        if (pl && pl.length) { var uniq = pl.filter(function (v, k) { return pl.indexOf(v) === k; }); bubble = 'گفت‌وگو با ' + uniq.slice(0, 2).join('، ') + (uniq.length > 2 ? '…' : ''); }
-        html += billboardHtml(a, a._pos, a._color, a._idle, bubble, bb, (idx * .37).toFixed(2));
-      });
-      html += '</div></div><div class="nof-legend"><div><span class="nof-dot" style="background:' + WORK + '"></span><span>در حال کار</span></div><div><span class="nof-dot" style="background:' + IDLE + '"></span><span>بیکار / منتظر وظیفه</span></div><div><span style="width:18px;height:3px;border-radius:2px;background:#fff"></span><span>ارتباط (فرستنده به گیرنده)</span></div></div>';
-      el.innerHTML = html; fit();
-    }
-    var sceneEl = null;
-    function fit() {
-      if (!M) return; sceneEl = el.querySelector('.nof-scene');
-      var w = el.clientWidth || 960, s = Math.max(.85, Math.min(1, w / M.width));
-      el.style.height = Math.round(M.height * s) + 'px';
-      var lg = el.querySelector('.nof-legend'); if (lg) lg.style.display = w < 560 ? 'none' : 'flex';
-      if (sceneEl) { sceneEl.style.top = Math.round(M.originY * s) + 'px'; sceneEl.style.transform = 'scale(' + s.toFixed(3) + ') rotateX(' + TILT + 'deg) rotateZ(' + M.angle + 'deg)'; }
-      if (typeof global.EmaBridge !== 'undefined' && global.EmaBridge.setOfficeHeight) global.EmaBridge.setOfficeHeight(Math.ceil(el.offsetHeight));
-    }
-    function onClick(e) {
-      var b = e.target.closest ? e.target.closest('[data-nof-id]') : null; if (!b || typeof opts.onSelect !== 'function') return;
-      var id = b.getAttribute('data-nof-id');
-      for (var i = 0; i < state.agents.length; i++) if (state.agents[i].id === id) { opts.onSelect(state.agents[i]); return; }
-    }
-    el.addEventListener('click', onClick);
-    var ro = null; if (global.ResizeObserver) { ro = new ResizeObserver(fit); ro.observe(el); } else { global.addEventListener('resize', fit); }
-    render();
-    return {
-      update: function (next) { next = next || {}; if (next.agents) state.agents = next.agents.slice(0, 10); if (next.links) state.links = next.links; render(); },
-      setStatus: function (id, status) { state.agents.forEach(function (a) { if (a.id === id) a.status = status; }); render(); },
-      setLinks: function (links) { state.links = links || []; render(); },
-      destroy: function () { el.removeEventListener('click', onClick); if (ro) ro.disconnect(); else global.removeEventListener('resize', fit); el.innerHTML = ''; }
-    };
-  }
-  global.NaeemOffice = { mount: mount };
+(function(global){
+'use strict';
+var POS=[{x:52,y:44},{x:21,y:54},{x:79,y:55},{x:25,y:79},{x:76,y:80}];
+var el=document.getElementById('naeem-office'), state={agents:[],links:[]}, observer=null;
+function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function fa(v){try{return Number(v).toLocaleString('fa-IR')}catch(e){return String(v)}}
+function pos(i){return POS[i%POS.length]}
+function render(){
+ var agents=state.agents||[], links=(state.links||[]).filter(function(l){return l.active!==false}), active=agents.filter(function(a){return a.status==='working'||a.active===true});
+ document.getElementById('count-total').textContent=fa(agents.length);
+ document.getElementById('count-active').textContent=fa(active.length);
+ document.getElementById('count-idle').textContent=fa(agents.length-active.length);
+ document.getElementById('office-live').textContent=active.length?'تیم در حال اجرا':'آماده‌به‌کار';
+ var host=document.getElementById('office-agents'), lights=document.getElementById('office-lights'), extra=document.getElementById('office-extra');
+ var html='',lh='',extras='';
+ agents.forEach(function(a,i){
+  var p=pos(i),isOn=a.status==='working'||a.active===true,color=a.color||'#9b83ff',logo=a.providerLogo?'file:///android_asset/'+a.providerLogo:'';
+  if(i<5){
+   html+='<button type="button" class="agent-badge '+(isOn?'active':'')+'" data-agent="'+esc(a.id)+'" style="left:'+p.x+'%;top:'+p.y+'%;--agent-color:'+esc(color)+'" aria-label="'+esc(a.name)+'، '+esc(a.role)+'">'+
+    '<span class="led"></span><span class="info"><strong>'+esc(a.name)+'</strong><small>'+esc(a.role||a.provider||'ایجنت هوشمند')+'</small><span class="state">'+(isOn?'● در حال کار':'○ آماده')+'</span></span>'+
+    (logo?'<img src="'+esc(logo)+'" alt="'+esc(a.provider||'')+'" onerror="this.style.display=\'none\'">':'')+'</button>';
+   lh+='<span class="desk-light '+(isOn?'active':'')+'" style="left:'+p.x+'%;top:'+(p.y+4)+'%;--agent-color:'+esc(color)+'"></span>';
+  }else{extras+='<span>'+esc(a.name)+' · '+esc(a.provider||a.modelLabel||'')}</span>';}
+ });
+ host.innerHTML=html;lights.innerHTML=lh;extra.innerHTML=extras;
+ var byId={};agents.forEach(function(a,i){byId[a.id]={agent:a,p:pos(i)}});
+ var paths='';
+ links.forEach(function(l){
+  var f=byId[l.from],t=byId[l.to];if(!f||!t)return;
+  var x1=f.p.x,y1=f.p.y+3,x2=t.p.x,y2=t.p.y+3,mx=(x1+x2)/2,my=(y1+y2)/2-5;
+  paths+='<path class="connection" style="--line:'+(f.agent.color||'#9b83ff')+'" d="M '+x1+' '+y1+' Q '+mx+' '+my+' '+x2+' '+y2+'"/><path class="connection reverse" d="M '+x2+' '+y2+' Q '+mx+' '+my+' '+x1+' '+y1+'"/>';
+  paths+='<circle class="packet" r="0.8"><animateMotion dur="1.7s" repeatCount="indefinite" path="M '+x1+' '+y1+' Q '+mx+' '+my+' '+x2+' '+y2+'"/></circle>';
+ });
+ document.getElementById('office-connections').innerHTML=paths;
+ var h=el.offsetWidth*1.72;el.style.height=Math.ceil(h)+'px';
+ if(global.EmaBridge&&global.EmaBridge.setOfficeHeight)global.EmaBridge.setOfficeHeight(Math.ceil(h));
+}
+function onClick(e){var b=e.target.closest('[data-agent]');if(!b)return;var id=b.getAttribute('data-agent'),a=state.agents.find(function(x){return x.id===id});if(a&&typeof state.onSelect==='function')state.onSelect(a);}
+function mount(target,opts){state.agents=(opts.agents||[]).slice(0,8);state.links=opts.links||[];state.onSelect=opts.onSelect;target.addEventListener('click',onClick);if(global.ResizeObserver){observer=new ResizeObserver(render);observer.observe(target)}render();return{update:function(next){next=next||{};if(next.agents)state.agents=next.agents.slice(0,8);if(next.links)state.links=next.links;render()},setStatus:function(id,status){state.agents.forEach(function(a){if(a.id===id){a.status=status;a.active=status==='working'}});render()},setLinks:function(links){state.links=links||[];render()},destroy:function(){target.removeEventListener('click',onClick);if(observer)observer.disconnect();target.innerHTML=''}}}
+global.NaeemOffice={mount:mount};
 })(window);
 </script>
-</body>
-</html>
+</body></html>
