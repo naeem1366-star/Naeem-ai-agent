@@ -1193,7 +1193,7 @@ private fun EmaHtmlOffice(
     }
 
     AndroidView(
-        modifier = Modifier.fillMaxWidth().height(720.dp),
+        modifier = Modifier.fillMaxWidth().height(430.dp),
         factory = { context ->
             WebView(context).apply {
                 settings.javaScriptEnabled = true
