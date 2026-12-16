@@ -364,7 +364,10 @@ fun EmaWorkspaceScreen(
                 Text("EMA WORKSPACE", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, letterSpacing = 1.sp)
                 Text("دفتر کار هوشمند و تیم چندایجنتی", color = WorkspaceMuted, fontSize = 11.sp)
             }
-            Surface(color = WorkspacePanelAlt, shape = RoundedCornerShape(14.dp)) {
+            Surface(
+                modifier = Modifier.clickable { selectedTab = "memory" },
+                color = WorkspacePanelAlt, shape = RoundedCornerShape(14.dp)
+            ) {
                 Row(Modifier.padding(horizontal = 9.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.Memory, null, tint = WorkspacePurple, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(5.dp))
@@ -382,6 +385,52 @@ fun EmaWorkspaceScreen(
                 taskStatus = taskDetail?.task?.status.orEmpty(),
                 managerModelLabel = availableModels.firstOrNull { it.id == defaultAgentModelId }?.name ?: "انتخاب خودکار"
             )
+
+            Card(colors = CardDefaults.cardColors(containerColor = WorkspacePanelAlt), shape = RoundedCornerShape(16.dp)) {
+                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("آماده‌سازی مأموریت", color = WorkspaceGold, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text(
+                        "پروژه: ${projectTitle.ifBlank { projectType }}\nهدف: ${projectGoal}",
+                        color = WorkspaceMuted, fontSize = 10.sp, lineHeight = 15.sp
+                    )
+                    val estimated = (availableModels.firstOrNull { it.id == defaultAgentModelId }?.estimatedCredits ?: 0L) * 4L +
+                        team.filter { it.key != "manager" }.sumOf { (availableModels.firstOrNull { model -> model.id == it.catalogModelId }?.estimatedCredits ?: 0L) * 4L }
+                    Text("برآورد اولیهٔ مصرف: ${estimated} کردیت · مبلغ نهایی به مصرف واقعی مدل‌ها وابسته است.", color = WorkspaceMuted, fontSize = 10.sp)
+                    if (notice.isNotBlank()) Text(notice, color = WorkspaceGreen, fontSize = 10.sp)
+                    if (error.isNotBlank()) Text(error, color = Color(0xFFFFA5A0), fontSize = 10.sp)
+                    Button(
+                        onClick = {
+                            if (accessToken.isBlank()) onRequestLogin()
+                            else scope.launch {
+                                busy = true
+                                error = ""
+                                notice = ""
+                                try {
+                                    val token = accessTokenProvider().ifBlank { accessToken }
+                                    val title = projectTitle.ifBlank { projectType }
+                                    val resolvedAgentModels = team.filter { it.key != "manager" && it.catalogModelId.isNotBlank() }.associate { it.key to it.catalogModelId }
+                                    val result = client.createTask(token, title, "$projectType. $projectGoal", true, resolvedAgentModels, defaultAgentModelId, "roundtable")
+                                    activeTaskId = result.task.id
+                                    taskDetail = null
+                                    taskSaved = false
+                                    notice = "گروه شروع به کار کرد. شناسهٔ مأموریت: ${result.task.id.take(8)}"
+                                    val projectMemory = "پروژه: $title — هدف: $projectGoal — task_id: ${result.task.id}"
+                                    memoryItems = memoryStore.add(projectMemory)
+                                    runCatching { memoryClient.saveMemory(BuildConfig.CHAT_GATEWAY_URL, token, projectMemory, type = "project") }
+                                } catch (failure: Exception) {
+                                    error = failure.message ?: "شروع مأموریت ناموفق بود."
+                                } finally { busy = false }
+                            }
+                        },
+                        enabled = !busy && activeTaskId.isBlank() && team.isNotEmpty(),
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = WorkspaceGold, contentColor = Color(0xFF17191D))
+                    ) {
+                        if (busy) CircularProgressIndicator(Modifier.size(17.dp), strokeWidth = 2.dp, color = Color(0xFF17191D))
+                        else { Icon(Icons.Default.PlayArrow, null); Spacer(Modifier.width(7.dp)); Text("شروع کار گروه") }
+                    }
+                }
+            }
         }
 
         AgentThinkingIndicator(
@@ -852,36 +901,15 @@ fun EmaWorkspaceScreen(
                                             if (wizardStep == 1 && projectGoal.isBlank()) error = "شرح پروژه را وارد کن."
                                             else { error = ""; wizardStep++ }
                                         } else {
-                                            if (accessToken.isBlank()) {
-                                                onRequestLogin()
-                                            } else {
-                                                scope.launch {
-                                                    busy = true
-                                                    error = ""
-                                                    notice = ""
-                                                    try {
-                                                        val token = accessTokenProvider().ifBlank { accessToken }
-                                                        val title = projectTitle.ifBlank { projectType }
-                                                        val resolvedAgentModels = assignedTeam.filter { it.key != "manager" && it.catalogModelId.isNotBlank() }.associate { it.key to it.catalogModelId }
-                                                        val result = client.createTask(token, title, "$projectType. $projectGoal", true, resolvedAgentModels, defaultAgentModelId, "roundtable")
-                                                        team = assignedTeam
-                                                        activeTaskId = result.task.id
-                                                        taskDetail = null
-                                                        taskSaved = false
-                                                        notice = "مأموریت ثبت شد؛ گردش‌کار تخصصی تیم آغاز شد. شناسه: ${result.task.id.take(8)}"
-                                                        val projectMemory = "پروژه: $title — هدف: $projectGoal"
-                                                        memoryItems = memoryStore.add(projectMemory)
-                                                        scope.launch {
-                                                            runCatching { memoryClient.saveMemory(BuildConfig.CHAT_GATEWAY_URL, token, projectMemory, type = "project") }
-                                                        }
-                                                        wizardStep = 0
-                                                        selectedTab = "office"
-                                                    } catch (failure: Exception) {
-                                                        error = failure.message ?: "ثبت پروژه ناموفق بود."
-                                                    } finally {
-                                                        busy = false
-                                                    }
-                                                }
+                                            team = assignedTeam
+                                            selectedAgent = null
+                                            taskDetail = null
+                                            activeTaskId = ""
+                                            taskSaved = false
+                                            notice = "تیم آماده است. برای شروع واقعی مأموریت، دکمهٔ «شروع کار گروه» را در دفتر کار بزن."
+                                            error = ""
+                                            wizardStep = 0
+                                            selectedTab = "office"
                                             }
                                         }
                                     },
