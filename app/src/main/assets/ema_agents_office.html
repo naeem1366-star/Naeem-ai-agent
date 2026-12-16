@@ -47,7 +47,8 @@
     '@keyframes nof-run{from{transform:translateX(0)}to{transform:translateX(var(--len))}}',
     '@keyframes nof-z{0%,100%{opacity:.35;transform:translateY(0)}50%{opacity:1;transform:translateY(-5px)}}',
     '@media (prefers-reduced-motion:reduce){.nof-root *{animation:none!important}}'
-  ].join('\n');
+  ].join('
+');
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function fa(n) { try { return Number(n).toLocaleString('fa-IR'); } catch (e) { return String(n); } }
   function shade(hex, f) {
@@ -62,7 +63,8 @@
   function layout(n) {
     var mobile = (global.innerWidth || 960) <= 560;
     var cols = mobile ? 2 : (n > 9 ? 4 : 3), rows = Math.max(1, Math.ceil(n / cols));
-    var gapX = mobile ? 220 : COLGAP, gapY = mobile ? 150 : ROWGAP;\n    var W = MX * 2 + (cols - 1) * gapX + DW, H = MTOP + (rows - 1) * gapY + DD + 90, pos = [];
+    var gapX = mobile ? 220 : COLGAP, gapY = mobile ? 150 : ROWGAP;
+    var W = MX * 2 + (cols - 1) * gapX + DW, H = MTOP + (rows - 1) * gapY + DD + 90, pos = [];
     for (var i = 0; i < n; i++) {
       var r = Math.floor(i / cols), c = i % cols, inRow = Math.min(cols, n - r * cols), off = (cols - inRow) * gapX / 2;
       pos.push({ sx: MX + off + c * gapX, sy: MTOP + r * gapY });
