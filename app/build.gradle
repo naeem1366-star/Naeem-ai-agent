@@ -23,8 +23,8 @@ android {
         applicationId 'com.naeem.ai'
         minSdk 26
         targetSdk 35
-        versionCode 144
-        versionName '144-LIVE-GISOO-MODEL-PICKER-FINAL'
+        versionCode 145
+        versionName '145-EMA-WORKSPACE-FIXES'
         buildConfigField 'String', 'CHAT_GATEWAY_URL', '"' + chatGatewayUrl.replace('\\', '\\\\').replace('"', '\\"') + '"'
     }
 
