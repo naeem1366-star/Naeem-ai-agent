@@ -569,6 +569,26 @@ fun EmaWorkspaceScreen(
                             }
                         }
                     }
+                    taskDetail?.steps?.filter { it.output.isNotBlank() }?.forEach { step ->
+                        Card(colors = CardDefaults.cardColors(containerColor = WorkspacePanel), shape = RoundedCornerShape(14.dp)) {
+                            Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                Text(step.title, color = WorkspaceGold, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                                Text(step.output, color = Color.White, fontSize = 11.sp, lineHeight = 17.sp)
+                                OutlinedButton(
+                                    onClick = { clipboardManager.setText(AnnotatedString(step.output)) },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Icon(Icons.Default.Storage, null); Spacer(Modifier.width(5.dp)); Text("کپی خروجی این ایجنت") }
+                            }
+                        }
+                    }
+                    taskDetail?.sources?.takeIf { it.isNotEmpty() }?.let { sources ->
+                        WorkspaceSectionTitle("منابع و مراجع", "منابع استفاده‌شده در تهیهٔ نتیجه")
+                        sources.forEach { source ->
+                            OutlinedButton(onClick = { uriHandler.openUri(source.url) }, modifier = Modifier.fillMaxWidth()) {
+                                Text(source.title, maxLines = 2)
+                            }
+                        }
+                    }
                 }
                 taskDetail?.errorMessage?.takeIf { it.isNotBlank() }?.let {
                     Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF321C20)), shape = RoundedCornerShape(12.dp)) {
