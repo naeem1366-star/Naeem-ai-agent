@@ -5553,13 +5553,22 @@ private fun PostLoginOrbWelcome(onFinished: () -> Unit) {
         label = "emaLogoScale"
     )
     val logoAlpha by pulse.animateFloat(
-        initialValue = 0.72f,
-        targetValue = 1f,
+        initialValue = 0.10f,
+        targetValue = 0.82f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1050, easing = FastOutSlowInEasing),
+            animation = tween(durationMillis = 1750, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "emaLogoAlpha"
+    )
+    val logoScale by pulse.animateFloat(
+        initialValue = 0.92f,
+        targetValue = 1.04f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1750, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "emaLogoScale"
     )
 
     Box(Modifier.fillMaxSize()) {
@@ -5578,8 +5587,32 @@ private fun PostLoginOrbWelcome(onFinished: () -> Unit) {
             update = { view -> if (view.player !== player) view.player = player }
         )
 
-        // The EMA identity and progress stay visible over the intro, and the bar follows
-        // the actual ExoPlayer timeline rather than an independent guessed timer.
+        // Large centered EMA mark breathes in and out while the intro video loads.
+        Column(
+            modifier = Modifier.align(Alignment.Center),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Image(
+                painter = painterResource(R.drawable.ic_brain_mark),
+                contentDescription = "EMA",
+                modifier = Modifier.size(132.dp).graphicsLayer {
+                    scaleX = logoScale
+                    scaleY = logoScale
+                    alpha = logoAlpha
+                },
+                contentScale = ContentScale.Fit
+            )
+            Text(
+                "EMA",
+                color = Color.White.copy(alpha = logoAlpha),
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 8.sp
+            )
+        }
+
+        // Progress remains anchored at the bottom and follows the actual video timeline.
         Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -5589,23 +5622,6 @@ private fun PostLoginOrbWelcome(onFinished: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Image(
-                painter = painterResource(R.drawable.ic_brain_mark),
-                contentDescription = "EMA",
-                modifier = Modifier.size(42.dp).graphicsLayer {
-                    scaleX = logoScale
-                    scaleY = logoScale
-                    alpha = logoAlpha
-                },
-                contentScale = ContentScale.Fit
-            )
-            Text(
-                "EMA",
-                color = Color.White,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 3.sp
-            )
             LinearProgressIndicator(
                 progress = { videoProgress },
                 modifier = Modifier.fillMaxWidth(0.78f).height(3.dp),
