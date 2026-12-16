@@ -32,7 +32,7 @@ html,body{margin:0;padding:0;background:#090b13;color:#fff;font-family:Tahoma,Ar
 .connection.reverse{animation-direction:reverse;stroke:var(--cyan);opacity:.65}
 .packet{fill:#fff;filter:drop-shadow(0 0 5px var(--cyan))}
 @keyframes travel{to{stroke-dashoffset:-36}}
-.desk-light{position:absolute;z-index:4;width:12px;height:12px;border-radius:50%;transform:translate(-50%,-50%);background:#526071;box-shadow:none;pointer-events:none}
+.desk-logo{position:absolute;z-index:5;width:22px;height:22px;object-fit:contain;transform:translate(-50%,-50%);padding:3px;border-radius:6px;background:#fff;box-shadow:0 2px 9px #000b;pointer-events:none}.desk-light{position:absolute;z-index:4;width:12px;height:12px;border-radius:50%;transform:translate(-50%,-50%);background:#526071;box-shadow:none;pointer-events:none}
 .desk-light.active{background:var(--green);box-shadow:0 0 7px 3px #55e3a077,0 0 16px #55e3a0;animation:led 1.2s ease-in-out infinite}
 .office-stats{position:absolute;z-index:6;left:3%;right:3%;bottom:2.1%;display:grid;grid-template-columns:repeat(3,1fr);background:#0b1024e8;border:1px solid #9a8bcd77;border-radius:13px;box-shadow:0 8px 22px #0009;backdrop-filter:blur(8px);padding:8px 3px}
 .stat{text-align:center;border-left:1px solid #ffffff24}.stat:last-child{border:0}
@@ -67,23 +67,23 @@ function render(){
  document.getElementById('count-idle').textContent=fa(agents.length-active.length);
  document.getElementById('office-live').textContent=active.length?'تیم در حال اجرا':'آماده‌به‌کار';
  var host=document.getElementById('office-agents'), lights=document.getElementById('office-lights'), extra=document.getElementById('office-extra');
- var html='',lh='',extras='';
+ var html='',lh='',dh='',extras='';
  agents.forEach(function(a,i){
   var p=pos(i),isOn=a.status==='working'||a.active===true,color=a.color||'#9b83ff',logo=a.providerLogo?(a.providerLogo.indexOf('file://')===0?a.providerLogo:'file:///android_asset/'+a.providerLogo):'';
   if(i<5){
    html+='<button type="button" class="agent-badge '+(isOn?'active':'')+'" data-agent="'+esc(a.id)+'" style="left:'+p.x+'%;top:'+p.y+'%;--agent-color:'+esc(color)+'" aria-label="'+esc(a.name)+'، '+esc(a.role)+'">'+
     '<span class="led"></span><span class="info"><strong>'+esc(a.name)+'</strong><small>'+esc(a.role||'ایجنت هوشمند')+'</small><small class="model-label">'+esc(a.provider||a.modelLabel||a.modelId||'مدل خودکار')+'</small><span class="state">'+(isOn?'● در حال کار':'○ آماده')+'</span></span>'+
     (logo?'<img src="'+esc(logo)+'" alt="'+esc(a.provider||'')+'" onerror="this.style.display=\'none\'">':'')+'</button>';
-   lh+='<span class="desk-light '+(isOn?'active':'')+'" style="left:'+p.x+'%;top:'+(p.y+4)+'%;--agent-color:'+esc(color)+'"></span>';
+   lh+='<span class="desk-light '+(isOn?'active':'')+'" style="left:'+p.x+'%;top:'+(p.y+4)+'%;--agent-color:'+esc(color)+'"></span>';if(logo)dh+='<img class="desk-logo" src="'+esc(logo)+'" alt="'+esc(a.provider||'')+'" style="left:'+p.x+'%;top:'+(p.y+9)+'%" onerror="this.style.display=\'none\'">';
   }else{extras+='<span>'+esc(a.name)+' · '+esc(a.provider||a.modelLabel||'')}</span>';}
  });
- host.innerHTML=html;lights.innerHTML=lh;extra.innerHTML=extras;
+ host.innerHTML=html;lights.innerHTML=lh+dh;extra.innerHTML=extras;
  var byId={};agents.forEach(function(a,i){byId[a.id]={agent:a,p:pos(i)}});
  var paths='';
  links.forEach(function(l){
   var f=byId[l.from],t=byId[l.to];if(!f||!t)return;
   var x1=f.p.x,y1=f.p.y+3,x2=t.p.x,y2=t.p.y+3,mx=(x1+x2)/2,my=(y1+y2)/2-5;
-  paths+='<path class="connection" style="--line:'+(f.agent.color||'#9b83ff')+'" d="M '+x1+' '+y1+' Q '+mx+' '+my+' '+x2+' '+y2+'"/><path class="connection reverse" d="M '+x2+' '+y2+' Q '+mx+' '+my+' '+x1+' '+y1+'"/>';
+  paths+='<path class="connection" style="--line:'+(f.agent.color||'#9b83ff')+'" d="M '+x1+' '+y1+' Q '+mx+' '+my+' '+x2+' '+y2+'"/>';
   paths+='<circle class="packet" r="0.8"><animateMotion dur="1.7s" repeatCount="indefinite" path="M '+x1+' '+y1+' Q '+mx+' '+my+' '+x2+' '+y2+'"/></circle>';
  });
  document.getElementById('office-connections').innerHTML=paths;
