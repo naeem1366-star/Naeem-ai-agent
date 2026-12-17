@@ -290,10 +290,24 @@ class MainActivity : FragmentActivity() {
         }
     }
 
+    private fun handlePluginOAuthCallback(intent: Intent?) {
+        val callback = intent?.data ?: return
+        if (callback.scheme != "com.naeem.ai" || callback.host != "plugin-callback") return
+        setIntent(Intent(intent).apply { data = null })
+        lifecycleScope.launch {
+            runCatching { EmaMcpConnector.handleOAuthCallback(this@MainActivity, callback) }
+                .onFailure { failure ->
+                    Toast.makeText(this@MainActivity, failure.message ?: "اتصال پلاگین ناموفق بود.", Toast.LENGTH_LONG).show()
+                    EmaMcpConnector.reportFailure(failure.message ?: "اتصال پلاگین ناموفق بود.")
+                }
+        }
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         handleGoogleOAuthCallback(intent)
+        handlePluginOAuthCallback(intent)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -305,6 +319,7 @@ class MainActivity : FragmentActivity() {
         val store = SecureConfigStore(this)
         val auth = SupabaseAuthClient(this)
         googleAuthClient = auth
+        handlePluginOAuthCallback(intent)
         val authReady = mutableStateOf(false)
         val authSession = mutableStateOf<SupabaseSession?>(null)
         val loginGiftNotice = mutableStateOf(0)
