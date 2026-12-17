@@ -4378,7 +4378,7 @@ Deno.serve(async (request: Request) => {
             rateFields.every((value) => Number.isFinite(value) && value <= 0);
           return zeroRated || (explicitlyFree && noPositivePrice);
         });
-        const gisooFreeProviders = freeRows.filter((item: any) => String(item?.id || "").trim()).slice(0, 12).map((item: any) => ({
+        const gisooFreeProviders = freeRows.filter((item: any) => String(item?.id || "").trim()).slice(0, 1).map((item: any) => ({
           name: "Gisoo Free", key: gisooKey, base: gisooBase,
           model: String(item.id), visionModel: "", imageModel: "", speechModel: "",
           gisooFree: true,
@@ -4411,10 +4411,9 @@ Deno.serve(async (request: Request) => {
             "X-OpenRouter-Title": "EMA",
           },
         };
-        const gisooIndex = candidates.findIndex((provider) => provider.gisooFree);
-        const groqIndex = candidates.findIndex((provider) => provider.name === "Groq");
-        const insertAfter = gisooIndex >= 0 ? gisooIndex : groqIndex;
-        candidates.splice(insertAfter >= 0 ? insertAfter + 1 : candidates.length, 0, openRouterFreeProvider);
+        // Keep OpenRouter last: its catalog can contain many free endpoints
+        // with variable cold-start latency. Try the known fast lanes first.
+        candidates.push(openRouterFreeProvider);
       }
     }
 
@@ -4553,7 +4552,8 @@ Deno.serve(async (request: Request) => {
         return 2;
       };
       models.sort((a, b) => rank(a.id) - rank(b.id) || a.index - b.index);
-      const resolvedModels = models.map((item) => item.id);
+      // Luna first, DeepSeek second, then at most one extra free model per request.
+      const resolvedModels = models.slice(0, 3).map((item) => item.id);
       experientialFreeModelCache.set(cacheKey, {
         expiresAt: Date.now() + PROVIDER_CATALOG_TTL_MS,
         models: resolvedModels,
@@ -4592,7 +4592,7 @@ Deno.serve(async (request: Request) => {
           modalities.includes("text") &&
           Number.isFinite(promptPrice) && promptPrice === 0 &&
           Number.isFinite(completionPrice) && completionPrice === 0;
-      }).map((item: any) => String(item.id).trim()).slice(0, 100);
+      }).map((item: any) => String(item.id).trim()).slice(0, 2);
       openrouterFreeModelCache.set(cacheKey, {
         expiresAt: Date.now() + PROVIDER_CATALOG_TTL_MS,
         models,
@@ -4606,7 +4606,7 @@ Deno.serve(async (request: Request) => {
     let lastFailure = "provider_unavailable";
     let stopFallbacks = false;
     // Bound the entire fallback chain so a dead provider cannot hold the chat open indefinitely.
-    const fallbackDeadline = Date.now() + 120000;
+    const fallbackDeadline = Date.now() + 45000;
     let fallbackAttempts = 0;
     const fallbackSwitches: string[] = [];
     let lastAttemptLabel = "";
@@ -4657,7 +4657,9 @@ Deno.serve(async (request: Request) => {
           }
           lastAttemptLabel = currentAttemptLabel;
           providerPayload.model = modelCandidate;
-          const upstream = await callChatProvider(provider, providerPayload, 10000);
+          const attemptStartedAt = Date.now();
+          console.info("EMA free chat attempt started", { provider: provider.name, model: modelCandidate, attempt: fallbackAttempts });
+          const upstream = await callChatProvider(provider, providerPayload, 7000);
           if (!upstream.ok) {
             const providerText = await upstream.text();
             const providerDetail = providerText.slice(0, 240);
@@ -4750,7 +4752,7 @@ Deno.serve(async (request: Request) => {
               let timer: ReturnType<typeof setTimeout> | undefined;
               const readPromise = upstreamReader.read().then((value) => ({ kind: "read" as const, value }));
               const timeoutPromise = new Promise<{ kind: "timeout" }>((resolve) => {
-                timer = setTimeout(() => resolve({ kind: "timeout" }), 8000);
+                timer = setTimeout(() => resolve({ kind: "timeout" }), 5000);
               });
               const outcome = await Promise.race([readPromise, timeoutPromise]);
               if (timer) clearTimeout(timer);
@@ -4787,6 +4789,7 @@ Deno.serve(async (request: Request) => {
 
             usedProvider = provider.name;
             usedModel = modelCandidate;
+            console.info("EMA free chat provider selected", { provider: usedProvider, model: usedModel, first_token_ms: Date.now() - attemptStartedAt });
             const streamHeaders = {
               ...corsHeaders,
               "Content-Type": "text/event-stream; charset=utf-8",
@@ -4843,6 +4846,7 @@ Deno.serve(async (request: Request) => {
           }
           usedProvider = provider.name;
           usedModel = modelCandidate;
+          console.info("EMA free chat provider selected", { provider: usedProvider, model: usedModel, elapsed_ms: Date.now() - attemptStartedAt });
           break;
         }
         if (result || stopFallbacks) break;
