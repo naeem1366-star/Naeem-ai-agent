@@ -5,7 +5,8 @@ alter table public.ema_channel_messages
   add column if not exists owner_user_id uuid references auth.users(id) on delete cascade;
 
 alter table public.ema_channel_automation_settings
-  drop constraint if exists ema_channel_automation_settings_pkey;
+  drop constraint if exists ema_channel_automation_settings_pkey,
+  drop constraint if exists ema_channel_automation_settings_id_check;
 alter table public.ema_channel_automation_settings
   alter column id drop default;
 alter table public.ema_channel_automation_settings
