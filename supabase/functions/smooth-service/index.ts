@@ -2595,7 +2595,7 @@ Deno.serve(async (request: Request) => {
       const response = await fetch(gisooBase + catalogPath, {
         method: "GET",
         headers: { Authorization: "Bearer " + gisooKey, Accept: "application/json" },
-        signal: AbortSignal.timeout(type === "chat" ? 5000 : 25000),
+        signal: AbortSignal.timeout(25000),
       });
       const raw = await response.text();
       if (!response.ok) throw new Error("GISOO_CATALOG_HTTP_" + response.status + ":" + raw.slice(0, 180));
@@ -4090,6 +4090,7 @@ Deno.serve(async (request: Request) => {
           ?.map((group: any) => group.type + ": " + group.models.map((item: any) => item.name + " [" + item.id + "]").join(", "))
           .join("\n") || "";
         const capabilityContext = [
+          "RESPONSE STYLE PRIORITY: Answer briefly, directly, and practically by default. Avoid long introductions, repeated points, unnecessary background, and verbose explanations. Use a short answer for simple questions. Expand only when the user explicitly asks for detail, a long explanation, a full plan, or step-by-step instructions, or when safety/accuracy genuinely requires essential context. Match the user's language.",
           "CURRENT EMA CAPABILITY REGISTRY (freshly queried from configured provider APIs; treat as authoritative for this answer):",
           "EMA Android app version: " + (String(body.app_version || "56")),
           "Actual chat priority: " + (providerSummary || "No configured chat providers were verified."),
@@ -4157,9 +4158,11 @@ Deno.serve(async (request: Request) => {
     const containsImage = JSON.stringify(body.messages).includes("data:image/");
     // Text chat defaults to verified free providers. A paid Gisoo route is entered only after explicit client confirmation and server-side wallet checks.
     const requestedProvider = String(body?.provider || "auto").trim();
-    const validProviderChoices = new Set(["auto", "experiential_luna", "experiential_deepseek", "groq", "gisoo_free", "gemini", "zai", "netarz", "gapgpt", "openrouter", "gisoo"]);
-    // Super-admin status is verified server-side and bypasses the public free-chat cap.
-    const superAdminChatAccess = await isSuperAdmin();
+    const validProviderChoices = new Set(["auto", "experiential_luna", "experiential_deepseek", "groq", "gemini", "zai", "netarz", "gapgpt", "openrouter", "gisoo"]);
+    // Only check admin status for explicitly requested paid providers. Free Groq chat must not wait on an extra database round-trip.
+    const superAdminChatAccess = ["gemini", "zai", "netarz", "gapgpt", "openrouter", "gisoo"].includes(requestedProvider)
+      ? await isSuperAdmin()
+      : false;
     if (requestedProvider === "gisoo") {
       if (body?.allow_paid !== true) {
         return reply({ error: { code: "EXPLICIT_PAID_MODEL_CONFIRMATION_REQUIRED", message: "برای اجرای مدل پولی تحلیل تصویر، ابتدا هزینه را در سایت بررسی و صریحاً تأیید کن." } }, 409);
@@ -4319,105 +4322,6 @@ Deno.serve(async (request: Request) => {
             ...configuredFreeProviders.filter((provider) => provider.name !== selectedFreeProvider),
           ]
         : requestedProvider === "auto" ? orderedFreeProviders : [];
-    // Explicitly selected Gisoo models are callable here only when the live catalog
-    // verifies that the exact model is free. Paid models remain on the separate
-    // confirmed-and-billed "gisoo" route.
-    if (requestedProvider === "gisoo_free") {
-      if (containsImage) return reply({ error: { code: "GISOO_FREE_TEXT_ONLY", message: "مدل رایگان انتخاب‌شده فقط برای گفت‌وگوی متنی قابل استفاده است." } }, 400);
-      const requestedModel = String(body?.model || "").trim();
-      if (!requestedModel || !/^[a-zA-Z0-9._:/-]{1,180}$/.test(requestedModel)) {
-        return reply({ error: { code: "GISOO_FREE_MODEL_REQUIRED", message: "یک مدل رایگان گیسو را انتخاب کن." } }, 400);
-      }
-      if (!gisooKey || !gisooBaseAllowed) {
-        return reply({ error: { code: "GISOO_NOT_CONFIGURED", message: "اتصال گیسو روی سرور در دسترس نیست." } }, 503);
-      }
-      try {
-        const catalog = await fetchGisooCatalog("chat");
-        const freeRows = (catalog.data || []).filter((item: any) => {
-          const pricing = item?.pricing || {};
-          const rateFields = Object.entries(pricing).filter(([key, value]) =>
-            /input|output|prompt|completion|request|token|price|cost/i.test(String(key)) &&
-            (typeof value === "number" || (typeof value === "string" && value.trim() !== ""))
-          ).map(([, value]) => Number(value));
-          const zeroRated = rateFields.length > 0 && rateFields.every((value) => Number.isFinite(value) && value <= 0);
-          const explicitlyFree = item.free === true || item.is_free === true || item.isFree === true ||
-            pricing.free === true || pricing.is_free === true;
-          const noPositivePrice = rateFields.length === 0 ||
-            rateFields.every((value) => Number.isFinite(value) && value <= 0);
-          return zeroRated || (explicitlyFree && noPositivePrice);
-        });
-        const selected = freeRows.find((item: any) => String(item?.id || "") === requestedModel);
-        if (!selected) return reply({ error: { code: "GISOO_MODEL_NOT_FREE", message: "این مدل در کاتالوگ فعلی به‌عنوان رایگان تأیید نشده است." } }, 403);
-        candidates.push({
-          name: "Gisoo Free", key: gisooKey, base: gisooBase,
-          model: requestedModel, visionModel: "", imageModel: "", speechModel: "",
-          gisooFree: true,
-        });
-      } catch (error) {
-        console.warn("EMA explicit Gisoo free model lookup failed", error instanceof Error ? error.message : "unknown");
-        return reply({ error: { code: "GISOO_FREE_CATALOG_UNAVAILABLE", message: "فهرست مدل‌های رایگان گیسو دریافت نشد؛ بعداً دوباره تلاش کن." } }, 503);
-      }
-    }
-
-    // Prepend only Gisoo chat models explicitly marked free by its live catalog for automatic chat.
-    // Unknown or missing pricing is never assumed to be free.
-    if (["auto", "groq"].includes(requestedProvider) || requestedProvider.startsWith("experiential_")) {
-      console.info("EMA Gisoo-first route configuration", {
-        requested_provider: requestedProvider,
-        gisoo_key_configured: !!gisooKey,
-        gisoo_base_allowed: gisooBaseAllowed,
-        text_request: !containsImage,
-      });
-      if (!containsImage && gisooKey && gisooBaseAllowed) {
-      try {
-        const catalog = await fetchGisooCatalog("chat");
-        const freeRows = (catalog.data || []).filter((item: any) => {
-          const pricing = item?.pricing || {};
-          const rateFields = Object.entries(pricing).filter(([key, value]) =>
-            /input|output|prompt|completion|request|token|price|cost/i.test(String(key)) &&
-            (typeof value === "number" || (typeof value === "string" && value.trim() !== ""))
-          ).map(([, value]) => Number(value));
-          const zeroRated = rateFields.length > 0 && rateFields.every((value) => Number.isFinite(value) && value <= 0);
-          const explicitlyFree = item.free === true || item.is_free === true || item.isFree === true ||
-            pricing.free === true || pricing.is_free === true;
-          const noPositivePrice = rateFields.length === 0 ||
-            rateFields.every((value) => Number.isFinite(value) && value <= 0);
-          return zeroRated || (explicitlyFree && noPositivePrice);
-        });
-        const verifiedGisooFreeRows = freeRows.filter((item: any) => String(item?.id || "").trim());
-        console.info("EMA Gisoo free catalog inspected", {
-          chat_models: (catalog.data || []).length,
-          verified_free_models: verifiedGisooFreeRows.length,
-          luna_ids: verifiedGisooFreeRows.map((item: any) => String(item.id)).filter((id: string) => /luna/i.test(id)).slice(0, 5),
-          catalog_luna_ids: (catalog.data || []).map((item: any) => String(item?.id || "")).filter((id: string) => /luna/i.test(id)).slice(0, 5),
-        });
-        // Prefer the Luna model that has already returned a usable answer in EMA.
-        // If Luna is temporarily absent from Gisoo's verified-free catalog, use its first verified-free text model.
-        const preferredGisooRows = [
-          ...verifiedGisooFreeRows.filter((item: any) => /luna/i.test(String(item.id))),
-          ...verifiedGisooFreeRows.filter((item: any) => !/luna/i.test(String(item.id))),
-        ];
-        const gisooFreeProviders = preferredGisooRows.slice(0, 1).map((item: any) => ({
-          name: "Gisoo Free", key: gisooKey, base: gisooBase,
-          model: String(item.id), visionModel: "", imageModel: "", speechModel: "",
-          gisooFree: true,
-        }));
-        // Automatic order: verified-free Gisoo Luna first, Groq second, then other free routes.
-        candidates.splice(0, 0, ...gisooFreeProviders);
-        console.info("EMA automatic free provider order", {
-          candidates: candidates.map((provider: any) => provider.name),
-          gisoo_first_model: gisooFreeProviders[0]?.model || null,
-        });
-      } catch (error) {
-        console.warn("EMA free Gisoo chat catalog unavailable; continuing with other free routes.", error instanceof Error ? error.message : "unknown");
-      }
-      } else {
-        console.warn("EMA Gisoo first route unavailable; continuing to fallback providers", {
-          reason: containsImage ? "image_request_uses_image_provider" : !gisooKey ? "GISOO_API_KEY_MISSING" : "GISOO_BASE_URL_NOT_ALLOWED",
-        });
-      }
-    }
-
     // OpenRouter is an automatic fallback for ordinary text chat only.
     // Fail closed: require a live :free model ID and explicit zero prompt/completion prices.
     if (requestedProvider === "auto" && !containsImage) {
@@ -4677,7 +4581,7 @@ Deno.serve(async (request: Request) => {
         for (const modelCandidate of modelCandidates) {
           if (Date.now() >= fallbackDeadline || fallbackAttempts >= 150) break;
           fallbackAttempts++;
-          const currentAttemptLabel = (provider.gisooFree ? "مدل ایما" : provider.name) + " · " + modelCandidate;
+          const currentAttemptLabel = provider.name + " · " + modelCandidate;
           if (lastAttemptLabel && lastAttemptLabel !== currentAttemptLabel) {
             fallbackSwitches.push("این مدل پاسخ نداد؛ ایما به‌صورت خودکار مدل را به " + currentAttemptLabel + " تغییر داد.");
           }
@@ -4685,12 +4589,12 @@ Deno.serve(async (request: Request) => {
           providerPayload.model = modelCandidate;
           const attemptStartedAt = Date.now();
           console.info("EMA free chat attempt started", { provider: provider.name, model: modelCandidate, attempt: fallbackAttempts });
-          const upstream = await callChatProvider(provider, providerPayload, 5000);
+          const upstream = await callChatProvider(provider, providerPayload, provider.name === "Groq" ? 3000 : 5000);
           if (!upstream.ok) {
             const providerText = await upstream.text();
             const providerDetail = providerText.slice(0, 240);
             lastFailure = provider.name + "_http_" + upstream.status;
-            const isFreeRoute = provider.experiential || provider.name === "Groq" || provider.gisooFree || provider.openrouterFree;
+            const isFreeRoute = provider.experiential || provider.name === "Groq" || provider.openrouterFree;
             // A 413 from a free provider can mean its TPM/context ceiling is lower
             // than this conversation. Do not stop the automatic free chain: try
             // the next verified-free provider/model with the same user request.
@@ -4727,7 +4631,7 @@ Deno.serve(async (request: Request) => {
                 console.warn("EMA provider returned no text for a streaming request; trying the next free model", {
                   provider: provider.name, model: modelCandidate,
                 });
-                if (provider.experiential || provider.name === "Groq" || provider.gisooFree || provider.openrouterFree) continue;
+                if (provider.experiential || provider.name === "Groq" || provider.openrouterFree) continue;
                 break;
               }
               const frame1 = "data: " + JSON.stringify({ choices: [{ index: 0, delta: { content: completionText }, finish_reason: null }] }) + "\\n\\n";
@@ -4740,7 +4644,7 @@ Deno.serve(async (request: Request) => {
             if (!upstreamReader) {
               lastFailure = "empty_stream_body";
               console.warn("EMA provider returned HTTP 200 without a readable stream", { provider: provider.name, model: modelCandidate });
-              if (provider.experiential || provider.name === "Groq" || provider.gisooFree || provider.openrouterFree) continue;
+              if (provider.experiential || provider.name === "Groq" || provider.openrouterFree) continue;
               break;
             }
 
@@ -4778,7 +4682,7 @@ Deno.serve(async (request: Request) => {
               let timer: ReturnType<typeof setTimeout> | undefined;
               const readPromise = upstreamReader.read().then((value) => ({ kind: "read" as const, value }));
               const timeoutPromise = new Promise<{ kind: "timeout" }>((resolve) => {
-                timer = setTimeout(() => resolve({ kind: "timeout" }), 3500);
+                timer = setTimeout(() => resolve({ kind: "timeout" }), 1200);
               });
               const outcome = await Promise.race([readPromise, timeoutPromise]);
               if (timer) clearTimeout(timer);
@@ -4809,7 +4713,7 @@ Deno.serve(async (request: Request) => {
               console.warn("EMA provider stream produced no usable first token; trying the next free model", {
                 provider: provider.name, model: modelCandidate, timed_out: firstTokenTimedOut,
               });
-              if (provider.experiential || provider.name === "Groq" || provider.gisooFree || provider.openrouterFree) continue;
+              if (provider.experiential || provider.name === "Groq" || provider.openrouterFree) continue;
               break;
             }
 
@@ -4853,7 +4757,7 @@ Deno.serve(async (request: Request) => {
           try { result = JSON.parse(providerText); } catch {
             lastFailure = "invalid_json";
             console.warn("EMA chat provider returned invalid JSON", { provider: provider.name, model: modelCandidate });
-            if (provider.experiential || provider.name === "Groq" || provider.gisooFree || provider.openrouterFree) continue;
+            if (provider.experiential || provider.name === "Groq" || provider.openrouterFree) continue;
             break;
           }
           const firstChoice = result?.choices?.[0];
@@ -4867,7 +4771,7 @@ Deno.serve(async (request: Request) => {
           if (!Array.isArray(result?.choices) || !result.choices.length || (!hasResponseText && !hasToolCalls)) {
             lastFailure = "empty_choices_or_content";
             console.warn("EMA provider returned an empty completion; trying the next free model", { provider: provider.name, model: modelCandidate });
-            if (provider.experiential || provider.name === "Groq" || provider.gisooFree || provider.openrouterFree) continue;
+            if (provider.experiential || provider.name === "Groq" || provider.openrouterFree) continue;
             break;
           }
           usedProvider = provider.name;
