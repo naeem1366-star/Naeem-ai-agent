@@ -1245,6 +1245,7 @@ fun NaeemApp(
             val retentionCutoff = System.currentTimeMillis() - 10L * 24L * 60L * 60L * 1000L
             runCatching { conversationSyncClient.deleteOlderThan(token, retentionCutoff) }
             val remote = conversationSyncClient.loadAll(token, 100)
+                .filter { it.updatedAt >= retentionCutoff }
             val local = conversationStore.list(includeArchived = true)
             val localById = local.associateBy { it.id }
             val remoteById = remote.associateBy { it.id }
