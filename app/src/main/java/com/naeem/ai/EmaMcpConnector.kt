@@ -476,7 +476,7 @@ object EmaMcpConnector {
                 }
                 is String -> {
                     val clean = value.trim()
-                    if (clean.startsWith("https://", true) || clean.startsWith("http://", true)) {
+                    if (clean.startsWith("https://", true)) {
                         val lower = keyHint.lowercase()
                         val kind = when {
                             lower.contains("video") || lower.contains("mp4") -> "video"
@@ -485,7 +485,7 @@ object EmaMcpConnector {
                             clean.substringBefore('?').matches(Regex("(?i).*\\.(png|jpe?g|webp|gif)$")) -> "image"
                             else -> ""
                         }
-                        if (kind.isNotBlank()) candidates[clean] = kind
+                        candidates[clean] = kind.ifBlank { "unknown" }
                     } else if (clean.startsWith("{") || clean.startsWith("[")) {
                         runCatching {
                             if (clean.startsWith("{")) scan(JSONObject(clean), keyHint)
