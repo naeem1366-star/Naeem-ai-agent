@@ -273,13 +273,21 @@ fun EmaWorkspaceScreen(
         fun score(model: EmaAgentModel, agentKey: String): Int {
             val id = (model.modelId + " " + model.name + " " + model.maker + " " + model.provider).lowercase()
             return when (agentKey) {
-                "researcher" -> when { "perplexity" in id -> 0; "deepseek" in id -> 1; "qwen" in id -> 2; "google" in id || "gemini" in id -> 3; model.supportsReasoning -> 4; else -> 8 }
-                "writer", "script", "voice" -> when { "claude" in id || "anthropic" in id -> 0; "openai" in id || "gpt" in id -> 1; "qwen" in id -> 2; "deepseek" in id -> 3; else -> 7 }
-                "critic", "quality", "security" -> when { model.supportsReasoning && ("deepseek" in id || "claude" in id) -> 0; model.supportsReasoning -> 1; "deepseek" in id -> 2; "claude" in id || "anthropic" in id -> 3; "openai" in id || "gpt" in id -> 4; else -> 8 }
-                "editor", "revision" -> when { "claude" in id || "anthropic" in id -> 0; "deepseek" in id -> 1; "qwen" in id -> 2; model.supportsReasoning -> 3; else -> 8 }
-                "designer", "director" -> when { "google" in id || "gemini" in id -> 0; "claude" in id || "anthropic" in id -> 1; "openai" in id || "gpt" in id -> 2; "qwen" in id -> 3; else -> 8 }
+                "researcher" -> when { "perplexity" in id -> 0; "google" in id || "gemini" in id -> 1; "deepseek" in id -> 2; "claude" in id || "anthropic" in id -> 3; model.supportsReasoning -> 4; else -> 8 }
+                "writer", "script" -> when { "claude" in id || "anthropic" in id -> 0; "openai" in id || "gpt" in id -> 1; "google" in id || "gemini" in id -> 2; "deepseek" in id -> 3; else -> 8 }
+                "critic", "quality", "security", "revision", "editor" -> when { model.supportsReasoning && ("deepseek" in id || "claude" in id) -> 0; model.supportsReasoning -> 1; "deepseek" in id -> 2; "claude" in id || "anthropic" in id -> 3; else -> 8 }
+                "designer", "director" -> when { "google" in id || "gemini" in id -> 0; "openai" in id || "gpt" in id -> 1; "claude" in id || "anthropic" in id -> 2; else -> 8 }
+                "voice" -> when { "google" in id || "gemini" in id -> 0; "openai" in id || "gpt" in id -> 1; "claude" in id || "anthropic" in id -> 2; else -> 8 }
                 else -> if (model.supportsReasoning) 0 else 5
             }
+        }
+        fun modelRank(model: EmaAgentModel): Int {
+            val id = (model.modelId + " " + model.name).lowercase()
+            var rank = if (model.supportsReasoning) 2 else 0
+            if (listOf("opus", "gpt-6", "gpt-5", "o1", "o3", "o4", "gemini-pro", "gemini 2.5 pro", "grok-4", "deepseek-r1", "deepseek-r2", "reasoner", "thinking").any { it in id }) rank += 12
+            if (listOf("sonnet", "gpt-4.1", "gemini-2.5", "grok-3", "deepseek-v3", "mistral-large", "qwen-max").any { it in id }) rank += 6
+            if (listOf("flash", "mini", "haiku", "nano", "small", "lite", "instant").any { it in id }) rank -= 5
+            return rank
         }
         val makerUse = mutableMapOf<String, Int>()
         suggestedTeam.map { agent ->
@@ -291,8 +299,7 @@ fun EmaWorkspaceScreen(
                 val automaticPool = availableModels.filter { !it.free && it.estimatedCredits > 0L }.distinctBy { it.id }
                 val sortedPool = automaticPool.sortedWith(
                     compareBy<EmaAgentModel> { score(it, agent.key) }
-                        .thenByDescending { it.supportsReasoning }
-                        .thenByDescending { it.estimatedCredits }
+                        .thenByDescending { modelRank(it) }
                 )
                 val chosen = sortedPool.firstOrNull { model ->
                     val maker = model.maker.ifBlank { model.provider }.lowercase()
@@ -361,7 +368,7 @@ fun EmaWorkspaceScreen(
         val managerPool = availableModels.filter { !it.free && it.estimatedCredits > 0L }
         val chosenManager = managerPool.sortedWith(
             compareByDescending<EmaAgentModel> { it.supportsReasoning }
-                .thenByDescending { it.estimatedCredits }
+                .thenByDescending { modelRank(it) }
         ).firstOrNull()
         defaultAgentModelId = chosenManager?.id.orEmpty()
     }
@@ -447,7 +454,8 @@ fun EmaWorkspaceScreen(
                 onAgentClick = { selectedAgent = it; agentRoleDraft = it.role; agentCapabilitiesDraft = it.capabilities.joinToString("\n") },
                 activeAgentKey = activeAgentKey,
                 taskStatus = taskDetail?.task?.status.orEmpty(),
-                managerModelLabel = availableModels.firstOrNull { it.id == defaultAgentModelId }?.name ?: "انتخاب خودکار",
+                managerModelLabel = taskDetail?.steps?.firstOrNull { it.agentKey == "manager" }?.model
+                    ?: availableModels.firstOrNull { it.id == defaultAgentModelId }?.name ?: "انتخاب خودکار",
                 taskEvents = taskDetail?.events.orEmpty(),
                 taskSteps = taskDetail?.steps.orEmpty()
             )
