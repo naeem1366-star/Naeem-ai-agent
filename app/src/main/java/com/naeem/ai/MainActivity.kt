@@ -2454,68 +2454,57 @@ fun NaeemApp(
                         dataStore.addMemory(explicitMemory)
                         memories = dataStore.memories()
                     }
-                    val cloudProfile = if (accessTokenForMemory.isNotBlank()) {
-                        runCatching { cloudMemoryClient.getProfile(BuildConfig.CHAT_GATEWAY_URL, accessTokenForMemory) }.getOrNull()
-                    } else null
-                    val cloudSyncAllowed = dataStore.memorySyncEnabled() && cloudProfile?.memorySyncEnabled != false
-                    if (explicitMemory.isNotBlank() && accessTokenForMemory.isNotBlank() && cloudSyncAllowed) {
-                        runCatching {
-                            cloudMemoryClient.saveMemory(
-                                BuildConfig.CHAT_GATEWAY_URL, accessTokenForMemory,
-                                explicitMemory, type = "note", source = "user_explicit"
-                            )
-                        }
-                    }
-                    val cloudPreferences = cloudProfile?.preferences ?: org.json.JSONObject()
-                    val effectiveName = userName.ifBlank { cloudProfile?.displayName.orEmpty() }
-                    val effectiveInterests = userInterests.ifBlank { cloudPreferences.optString("interests") }
-                    val effectiveAbout = userAbout.ifBlank { cloudPreferences.optString("about") }
-                    val effectiveStyle = responseStyle.ifBlank { cloudPreferences.optString("responseStyle").ifBlank { "صمیمی و طبیعی" } }
-                    if (accessTokenForMemory.isNotBlank() && cloudSyncAllowed &&
-                        (userName.isNotBlank() || userInterests.isNotBlank() || userAbout.isNotBlank())) {
-                        val mergedPreferences = org.json.JSONObject(cloudPreferences.toString())
-                        if (userInterests.isNotBlank()) mergedPreferences.put("interests", userInterests)
-                        if (userAbout.isNotBlank()) mergedPreferences.put("about", userAbout)
-                        if (responseStyle.isNotBlank()) mergedPreferences.put("responseStyle", responseStyle)
-                        runCatching {
-                            cloudMemoryClient.saveProfile(
-                                BuildConfig.CHAT_GATEWAY_URL, accessTokenForMemory,
-                                effectiveName, mergedPreferences,
-                                cloudProfile?.memorySyncEnabled ?: true
-                            )
-                        }
+                    // Keep the main chat hot path local: never wait for cloud profile/memory
+                    // reads or writes before asking the model to start streaming.
+                    val cloudSyncAllowed = dataStore.memorySyncEnabled()
+                    val cachedCloudMemories = cloudMemoryItems.map { it.content }
+                    val allMemories = (memories + cachedCloudMemories).distinct().takeLast(40)
+                    val memoryContext = allMemories.takeIf { it.isNotEmpty() }?.joinToString("\n") { "- $it" }?.let { "\n\nاطلاعاتی که کاربر قبلاً برای یادآوری ذخیره کرده:\n$it" }.orEmpty()
+                    val profileContext = buildString {
+                        if (userName.isNotBlank()) append("\n\nنامی که کاربر دوست دارد با آن خطاب شود: $userName. در شروع گفت‌وگو و در صورت طبیعی بودن، او را با همین نام خطاب کن؛ از تکرار بیش از حد اسم خودداری کن.")
+                        if (userInterests.isNotBlank()) append("\nعلایق کاربر: $userInterests.")
+                        if (userAbout.isNotBlank()) append("\nدرباره کاربر: $userAbout.")
+                        append("\nلحن ترجیحی پاسخ: ${responseStyle.ifBlank { "صمیمی و طبیعی" }}.")
                     }
                     val learningType = when {
                         question.contains("از این به بعد") || question.contains("ترجیح می‌دم") || question.contains("ترجیح میدهم") -> "preference_signal"
                         question.trim().startsWith("نه") || question.contains("اشتباهه") || question.contains("منظورم این بود") || question.contains("اصلاحش کن") -> "correction"
                         else -> null
                     }
-                    if (learningType != null && accessTokenForMemory.isNotBlank() && cloudSyncAllowed) {
-                        runCatching {
-                            cloudMemoryClient.recordLearningEvent(
-                                BuildConfig.CHAT_GATEWAY_URL, accessTokenForMemory,
-                                learningType, question
-                            )
+                    if (accessTokenForMemory.isNotBlank() && cloudSyncAllowed) {
+                        // Cloud synchronization continues independently; it cannot delay first-token time.
+                        scope.launch(Dispatchers.IO) {
+                            runCatching {
+                                val cloudProfile = cloudMemoryClient.getProfile(BuildConfig.CHAT_GATEWAY_URL, accessTokenForMemory)
+                                if (cloudProfile?.memorySyncEnabled != false) {
+                                    if (explicitMemory.isNotBlank()) {
+                                        cloudMemoryClient.saveMemory(
+                                            BuildConfig.CHAT_GATEWAY_URL, accessTokenForMemory,
+                                            explicitMemory, type = "note", source = "user_explicit"
+                                        )
+                                    }
+                                    if (userName.isNotBlank() || userInterests.isNotBlank() || userAbout.isNotBlank()) {
+                                        val mergedPreferences = org.json.JSONObject(cloudProfile?.preferences?.toString() ?: "{}")
+                                        if (userInterests.isNotBlank()) mergedPreferences.put("interests", userInterests)
+                                        if (userAbout.isNotBlank()) mergedPreferences.put("about", userAbout)
+                                        if (responseStyle.isNotBlank()) mergedPreferences.put("responseStyle", responseStyle)
+                                        cloudMemoryClient.saveProfile(
+                                            BuildConfig.CHAT_GATEWAY_URL, accessTokenForMemory,
+                                            userName.ifBlank { cloudProfile?.displayName.orEmpty() },
+                                            mergedPreferences, cloudProfile?.memorySyncEnabled ?: true
+                                        )
+                                    }
+                                    if (learningType != null) {
+                                        cloudMemoryClient.recordLearningEvent(
+                                            BuildConfig.CHAT_GATEWAY_URL, accessTokenForMemory,
+                                            learningType, question
+                                        )
+                                    }
+                                    val refreshed = cloudMemoryClient.listMemories(BuildConfig.CHAT_GATEWAY_URL, accessTokenForMemory)
+                                    withContext(Dispatchers.Main) { cloudMemoryItems = refreshed }
+                                }
+                            }
                         }
-                    }
-                    val cloudMemories = if (accessTokenForMemory.isNotBlank() && cloudSyncAllowed) {
-                        runCatching { cloudMemoryClient.listMemories(BuildConfig.CHAT_GATEWAY_URL, accessTokenForMemory) }
-                            .getOrDefault(emptyList()).map { it.content }
-                    } else emptyList()
-                    val cloudLearning = if (accessTokenForMemory.isNotBlank() && cloudSyncAllowed) {
-                        runCatching { cloudMemoryClient.listLearningEvents(BuildConfig.CHAT_GATEWAY_URL, accessTokenForMemory) }
-                            .getOrDefault(emptyList())
-                    } else emptyList()
-                    val allMemories = (memories + cloudMemories).distinct().takeLast(40)
-                    val memoryContext = allMemories.takeIf { it.isNotEmpty() }?.joinToString("\n") { "- $it" }?.let { "\n\nاطلاعاتی که کاربر قبلاً برای یادآوری ذخیره کرده:\n$it" }.orEmpty()
-                    val learningContext = cloudLearning.takeIf { it.isNotEmpty() }?.take(12)
-                        ?.joinToString("\n") { "- $it" }
-                        ?.let { "\n\nبازخوردها و اصلاحات قبلی کاربر (برای رعایت بهتر؛ موارد تأییدنشده را حقیقت قطعی فرض نکن):\n$it" }.orEmpty()
-                    val profileContext = buildString {
-                        if (effectiveName.isNotBlank()) append("\n\nنامی که کاربر دوست دارد با آن خطاب شود: $effectiveName. در شروع گفت‌وگو و در صورت طبیعی بودن، او را با همین نام خطاب کن؛ از تکرار بیش از حد اسم خودداری کن.")
-                        if (effectiveInterests.isNotBlank()) append("\nعلایق کاربر: $effectiveInterests.")
-                        if (effectiveAbout.isNotBlank()) append("\nدرباره کاربر: $effectiveAbout.")
-                        append("\nلحن ترجیحی پاسخ: $effectiveStyle.")
                     }
                     val priorConversationContext = if (messages.count { it.fromUser } == 1 && accessTokenForMemory.isNotBlank()) {
                         runCatching {
