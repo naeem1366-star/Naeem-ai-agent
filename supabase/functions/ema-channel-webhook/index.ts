@@ -100,10 +100,16 @@ Deno.serve(async (req: Request) => {
         }
       }
       for (const event of events) {
+        const accountRows = await rest(
+          "ema_channel_accounts?select=owner_user_id,enabled&provider=eq." + provider +
+          "&external_account_id=eq." + encodeURIComponent(event.accountRef) + "&limit=1"
+        );
+        const account = Array.isArray(accountRows) ? accountRows[0] : null;
+        const ownerUserId = account?.owner_user_id ? String(account.owner_user_id) : null;
         await rest("ema_channel_webhook_events?on_conflict=provider,event_key", {
           method: "POST",
           headers: { Prefer: "resolution=ignore-duplicates,return=minimal" },
-          body: JSON.stringify({ provider, event_key: event.key, account_ref: event.accountRef, payload: { field: event.field, value: event.payload } }),
+          body: JSON.stringify({ provider, owner_user_id: ownerUserId, event_key: event.key, account_ref: event.accountRef, payload: { field: event.field, value: event.payload } }),
         });
         if (event.message) {
           const message = event.message;
@@ -111,7 +117,7 @@ Deno.serve(async (req: Request) => {
             method: "POST",
             headers: { Prefer: "resolution=ignore-duplicates,return=minimal" },
             body: JSON.stringify({
-              provider, external_message_id: event.key, external_account_id: event.accountRef,
+              provider, owner_user_id: ownerUserId, external_message_id: event.key, external_account_id: event.accountRef,
               external_conversation_id: event.conversationId || event.senderId || "",
               sender_id: event.senderId || "", direction: "inbound",
               message_type: message.attachments?.length ? "attachment" : String(message.type || "text"),
