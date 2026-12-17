@@ -276,20 +276,24 @@ private fun PluginBrandLogo(pluginId: String, displayName: String) {
     val context = LocalContext.current
     val drawable = remember(pluginId) {
         runCatching {
-            context.assets.open("provider-logos/${pluginLogoFile(pluginId)}").use { input ->
+            context.assets.open("provider-logos/\u0024{pluginLogoFile(pluginId)}").use { input ->
                 PictureDrawable(SVG.getFromInputStream(input).renderToPicture())
             }
         }.getOrNull()
     }
-    if (drawable != null) {
-        AndroidView(
-            factory = { ImageView(it).apply { scaleType = ImageView.ScaleType.FIT_CENTER; setImageDrawable(drawable) } },
-            modifier = Modifier.size(42.dp)
-        )
-    } else {
-        Surface(color = Color(0xFF26364A), shape = RoundedCornerShape(12.dp), modifier = Modifier.size(42.dp)) {
-            Box(contentAlignment = Alignment.Center) {
-                Text(displayName.take(1).uppercase(), color = Color.White, style = MaterialTheme.typography.titleMedium)
+    Surface(
+        color = Color.White,
+        shape = RoundedCornerShape(13.dp),
+        modifier = Modifier.size(46.dp)
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            if (drawable != null) {
+                AndroidView(
+                    factory = { ImageView(it).apply { scaleType = ImageView.ScaleType.FIT_CENTER; setImageDrawable(drawable) } },
+                    modifier = Modifier.size(34.dp)
+                )
+            } else {
+                Text(displayName.take(1).uppercase(), color = Color(0xFF202938), style = MaterialTheme.typography.titleMedium)
             }
         }
     }
