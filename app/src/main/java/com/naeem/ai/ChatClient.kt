@@ -202,7 +202,7 @@ class ChatClient {
         }
         conversation.put(JSONObject().put("role", "user").put("content", userContent))
         val payload = JSONObject()
-            .put("model", if (providerId == "gisoo") model else "default")
+            .put("model", if (providerId == "gisoo" || providerId == "gisoo_free") model else "default")
             .put("provider", providerId)
             .put("allow_paid", providerId == "gisoo" && allowPaid)
             .put("approved_max_credits", if (providerId == "gisoo" && allowPaid) approvedMaxCredits else 0L)
