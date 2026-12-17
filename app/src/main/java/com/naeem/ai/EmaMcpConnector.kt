@@ -57,6 +57,9 @@ object EmaMcpConnector {
     private const val KEY_EXPIRES_AT = "higgsfield_expires_at"
     private const val KEY_TOOLS = "higgsfield_tools"
     private const val KEY_SESSION = "higgsfield_mcp_session"
+    private const val KEY_SAVED_CLIENT_ID = "higgsfield_saved_client_id"
+    private const val KEY_SAVED_TOKEN_ENDPOINT = "higgsfield_saved_token_endpoint"
+    private const val KEY_SAVED_RESOURCE = "higgsfield_saved_resource"
 
     private val http = OkHttpClient.Builder()
         .connectTimeout(20, TimeUnit.SECONDS)
@@ -84,7 +87,9 @@ object EmaMcpConnector {
         runCatching {
             securePrefs(context).edit()
                 .remove(KEY_ACCESS_TOKEN).remove(KEY_REFRESH_TOKEN).remove(KEY_EXPIRES_AT)
-                .remove(KEY_TOOLS).apply()
+                .remove(KEY_TOOLS).remove(KEY_SESSION)
+                .remove(KEY_SAVED_CLIENT_ID).remove(KEY_SAVED_TOKEN_ENDPOINT).remove(KEY_SAVED_RESOURCE)
+                .apply()
             mutableState.value = EmaMcpConnectState(message = "اتصال Higgsfield قطع شد.")
         }.onFailure {
             mutableState.value = EmaMcpConnectState(message = "قطع اتصال انجام نشد: ${it.message ?: "خطای نامشخص"}")
@@ -240,6 +245,9 @@ object EmaMcpConnector {
         prefs.edit()
             .putString(KEY_ACCESS_TOKEN, accessToken)
             .putString(KEY_REFRESH_TOKEN, tokenResponse.optString("refresh_token").takeIf { it.isNotBlank() })
+            .putString(KEY_SAVED_CLIENT_ID, clientId)
+            .putString(KEY_SAVED_TOKEN_ENDPOINT, tokenEndpoint)
+            .putString(KEY_SAVED_RESOURCE, resource)
             .putLong(KEY_EXPIRES_AT, System.currentTimeMillis() + tokenResponse.optLong("expires_in", 3600L) * 1000L)
             .apply()
         clearPending(prefs)
@@ -354,11 +362,11 @@ object EmaMcpConnector {
     private suspend fun refreshAccessToken(prefs: android.content.SharedPreferences): String {
         val refresh = prefs.getString(KEY_REFRESH_TOKEN, null)
             ?: throw IllegalStateException("نشست Higgsfield منقضی شده؛ دوباره حساب را متصل کن.")
-        val clientId = prefs.getString(KEY_CLIENT_ID, null)
+        val clientId = prefs.getString(KEY_SAVED_CLIENT_ID, null)
             ?: throw IllegalStateException("شناسه کلاینت OAuth پیدا نشد؛ دوباره متصل شو.")
-        val tokenEndpoint = prefs.getString(KEY_TOKEN_ENDPOINT, null)
+        val tokenEndpoint = prefs.getString(KEY_SAVED_TOKEN_ENDPOINT, null)
             ?: throw IllegalStateException("نشانی توکن OAuth پیدا نشد؛ دوباره متصل شو.")
-        val resource = prefs.getString(KEY_RESOURCE, null)
+        val resource = prefs.getString(KEY_SAVED_RESOURCE, null)
         val body = FormBody.Builder()
             .add("grant_type", "refresh_token")
             .add("client_id", clientId)
