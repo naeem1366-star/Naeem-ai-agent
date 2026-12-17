@@ -1095,6 +1095,7 @@ fun NaeemApp(
     var higgsfieldQuoteRef by remember { mutableStateOf("") }
     var higgsfieldQuoteSummary by remember { mutableStateOf("") }
     var higgsfieldQuotedPrompt by remember { mutableStateOf("") }
+    var higgsfieldQuoteType by remember { mutableStateOf("") }
     var showFinance by remember { mutableStateOf(false) }
     var showHub by remember { mutableStateOf(false) }
     var showCommunicationHub by remember { mutableStateOf(false) }
@@ -1451,6 +1452,7 @@ fun NaeemApp(
             higgsfieldQuoteRef = ""
             higgsfieldQuoteSummary = ""
             higgsfieldQuotedPrompt = ""
+            higgsfieldQuoteType = ""
         }
         val gateway = BuildConfig.CHAT_GATEWAY_URL.trim()
         check(gateway.isNotBlank()) {
@@ -1485,6 +1487,7 @@ fun NaeemApp(
                             withContext(Dispatchers.Main) {
                                 higgsfieldQuoteRef = quoteRef
                                 higgsfieldQuotedPrompt = quotedPrompt
+                                higgsfieldQuoteType = call.name
                                 higgsfieldQuoteSummary = if (credits.isNotBlank()) "برآورد هزینه: $credits اعتبار Higgsfield" else payload.toString().take(900)
                             }
                             result.toString()
@@ -1492,8 +1495,9 @@ fun NaeemApp(
                         "generate_image", "generate_video" -> {
                             val quoteRef = higgsfieldQuoteRef
                             val requestedPrompt = call.arguments.optJSONObject("params")?.optString("prompt").orEmpty()
+                            val expectedQuoteType = if (call.name == "generate_image") "estimate_image_cost" else "estimate_video_cost"
                             val quoteMatchesRequest = requestedPrompt.isBlank() || higgsfieldQuotedPrompt.isBlank() || requestedPrompt == higgsfieldQuotedPrompt
-                            if (quoteRef.isBlank() || !quoteMatchesRequest) {
+                            if (quoteRef.isBlank() || higgsfieldQuoteType != expectedQuoteType || !quoteMatchesRequest) {
                                 "برای جلوگیری از اجرای بدون برآورد، ابتدا ابزار estimate_image_cost یا estimate_video_cost را اجرا کن و هزینه را به کاربر نشان بده."
                             } else {
                                 val completion = CompletableDeferred<Boolean>()
@@ -1507,7 +1511,7 @@ fun NaeemApp(
                                 val approved = completion.await()
                                 withContext(Dispatchers.Main) { pendingEmaPluginToolApproval = null }
                                 if (!approved) {
-                                    withContext(Dispatchers.Main) { higgsfieldQuoteRef = ""; higgsfieldQuoteSummary = ""; higgsfieldQuotedPrompt = "" }
+                                    withContext(Dispatchers.Main) { higgsfieldQuoteRef = ""; higgsfieldQuoteSummary = ""; higgsfieldQuotedPrompt = ""; higgsfieldQuoteType = "" }
                                     "کاربر اجرای تولید را لغو کرد؛ هیچ تصویری یا ویدئویی ساخته نشد و هزینه‌ای مصرف نشد."
                                 } else {
                                     val approvedArguments = JSONObject(call.arguments.toString())
