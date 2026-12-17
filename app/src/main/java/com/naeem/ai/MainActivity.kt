@@ -1710,7 +1710,9 @@ fun NaeemApp(
         costConfirmed: Boolean = false,
         localOnly: Boolean = false
     ) {
-        if (responseVoiceMode == "free" && !localOnly) {
+        // Chat answer playback is always on-device TTS. Never call paid/remote speech,
+        // never estimate or reserve wallet credits, and never show a payment prompt.
+        if (!localOnly) {
             playAnswer(text, continueListening, costConfirmed = true, localOnly = true)
             return
         }
@@ -5340,33 +5342,10 @@ fun NaeemApp(
                         }
                         Divider(color = SupraGlass.Edge, modifier = Modifier.padding(vertical = 5.dp))
                         Text(if (isEnglish) "Response voice" else "صدای پاسخ‌گو", color = Gold, fontWeight = FontWeight.SemiBold)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                            FilterChip(
-                                selected = responseVoiceMode == "paid",
-                                onClick = {
-                                    responseVoiceMode = "paid"
-                                    context.getSharedPreferences("ema_voice_preferences", Context.MODE_PRIVATE)
-                                        .edit().putString("response_voice_mode", "paid").apply()
-                                },
-                                label = { Text(if (isEnglish) "EMA voice" else "صدای روان ایما") }
-                            )
-                            FilterChip(
-                                selected = responseVoiceMode == "free",
-                                onClick = {
-                                    responseVoiceMode = "free"
-                                    context.getSharedPreferences("ema_voice_preferences", Context.MODE_PRIVATE)
-                                        .edit().putString("response_voice_mode", "free").apply()
-                                },
-                                label = { Text(if (isEnglish) "Phone voice" else "صدای گوشی") }
-                            )
-                        }
                         Text(
-                            if (isEnglish) {
-                                if (responseVoiceMode == "free") "Phone voice is free. No EMA credits are deducted." else "EMA voice uses credits. The estimated cost is shown and must be approved before playback."
-                            } else {
-                                if (responseVoiceMode == "free") "صدای گوشی رایگان است و هیچ کردیتی از ایما کم نمی‌شود." else "صدای روان ایما از کردیت استفاده می‌کند؛ هزینه قبل از پخش نمایش داده می‌شود و فقط با تأیید تو کسر خواهد شد."
-                            },
-                            color = if (responseVoiceMode == "free") Color(0xFF9ED8B0) else SupraGlass.Muted,
+                            if (isEnglish) "Answer playback always uses the free on-device phone voice. No EMA credits are ever deducted; if an online voice is unavailable, playback stays on the phone voice."
+                            else "پخش متن همیشه با صدای رایگان و داخلی گوشی انجام می‌شود؛ هیچ کردیتی از ایما کم نمی‌شود. اگر صدای آنلاین در دسترس نباشد، پخش به‌صورت خودکار با صدای گوشی ادامه پیدا می‌کند.",
+                            color = Color(0xFF9ED8B0),
                             style = MaterialTheme.typography.bodySmall
                         )
                         Text(if (isEnglish) "Voice type" else "نوع صدا", color = Gold, fontWeight = FontWeight.SemiBold)
