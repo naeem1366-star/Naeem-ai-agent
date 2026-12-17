@@ -198,9 +198,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          echo "=== EMA ANDROID SIGNING CERTIFICATE ==="
-          apksigner verify --print-certs EMA-Android.apk
-          echo "=== KEYSTORE CERTIFICATE (SHA-1) ==="
+          echo "=== EMA OFFICIAL RELEASE SIGNING CERTIFICATE SHA-1 ==="
           keytool -list -v -keystore "$EMA_RELEASE_STORE_FILE" -storepass "$EMA_RELEASE_STORE_PASSWORD" -alias "$EMA_RELEASE_KEY_ALIAS" | grep -E 'Alias name:|SHA1:|SHA-1:'
 
       - name: Publish versioned Android release
