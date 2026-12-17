@@ -250,8 +250,23 @@ fun EmaPluginCenter(onClose: () -> Unit) {
 
 private fun pluginLogoFile(pluginId: String): String = when (pluginId) {
     "chatgpt" -> "openai.svg"
-    "gemini", "gmail", "drive", "google-drive" -> "google.svg"
+    "gmail" -> "gmail.svg"
+    "google-drive" -> "googledrive.svg"
+    "google-docs" -> "googledocs.svg"
+    "google-sheets" -> "googlesheets.svg"
+    "google-slides" -> "googleslides.svg"
     "youtube" -> "youtube.svg"
+    "canva" -> "canva.svg"
+    "github" -> "github.svg"
+    "notion" -> "notion.svg"
+    "slack" -> "slack.svg"
+    "figma" -> "figma.svg"
+    "whatsapp" -> "whatsapp.svg"
+    "instagram" -> "instagram.svg"
+    "meta" -> "meta.svg"
+    "guitar" -> "guitar.svg"
+    "hoosha" -> "hoosha.svg"
+    "higgsfield" -> "higgsfield.svg"
     "claude" -> "anthropic.svg"
     else -> "$pluginId.svg"
 }
@@ -291,63 +306,91 @@ private data class EmaPluginEntry(
 
 @Composable
 private fun PluginCatalogSection() {
-    // User-approved catalog: no Telegram, n8n or Calendar.
-    // Cards are honest about readiness; catalog presence is not a live connection.
+    // Official OAuth/MCP connectors are listed separately from internal tools and web search.
     val plugins = remember {
         listOf(
             EmaPluginEntry("higgsfield", "Higgsfield", "تولید تصویر و ویدئو",
-                "ساخت ویدئو از متن و عکس، تبلیغات محصول، اجرای مدل‌های ویدیویی، پیگیری تولید و ذخیره خروجی در گالری ایما.",
-                "اتصال رسمی Higgsfield MCP با OAuth؛ بدون API Key و با حساب اشتراک فعلی",
-                "اولویت اول؛ اتصال MCP و OAuth باید در ایما پیاده‌سازی و با حساب واقعی آزمایش شود. توجه: مصرف MCP از اعتبار کسر می‌شود و Unlimited وب‌سایت شامل MCP نیست."),
+                "تولید تصویر و ویدئو، تبلیغات محصول، تغییر و بازسازی ویدئو، upscale، بررسی اعتبار و دارایی‌های حساب.",
+                "MCP رسمی + ورود OAuth؛ https://mcp.higgsfield.ai/mcp؛ بدون API Key",
+                "روش رسمی موجود است؛ کلاینت MCP و اتصال امن حساب در ایما هنوز باید پیاده‌سازی و آزمایش شود. هر تولید MCP از اعتبار حساب کم می‌کند؛ Unlimited وب‌سایت شامل MCP نیست."),
             EmaPluginEntry("gmail", "Gmail", "ایمیل و مکاتبات",
-                "جست‌وجو و خلاصه‌سازی ایمیل‌ها، نوشتن پیش‌نویس، پاسخ و ارسال ایمیل فقط پس از تأیید کاربر.",
-                "نیازمند Google OAuth، Gmail API و مجوزهای جداگانه خواندن/ارسال",
-                "اولویت اول؛ اتصال OAuth و ابزارهای واقعی Gmail باید تکمیل شود"),
-            EmaPluginEntry("canva", "Canva", "طراحی و تولید محتوا",
-                "ساخت و مدیریت طرح‌ها، استفاده از قالب‌ها و دریافت خروجی‌های طراحی در ایما.",
-                "نیازمند Canva Developer App، OAuth با PKCE و دسترسی API",
-                "اولویت اول؛ اتصال رسمی و دسترسی‌های مجاز باید راه‌اندازی شود"),
-            EmaPluginEntry("youtube", "YouTube", "جست‌وجو و تحلیل ویدئو",
-                "جست‌وجوی ویدئو و کانال، دریافت اطلاعات ویدئو، ساخت فهرست تماشا و خلاصه‌سازی محتوای قابل‌دسترسی.",
-                "جست‌وجوی عمومی با YouTube Data API؛ قابلیت‌های حسابی نیازمند OAuth",
-                "اتصال API و ابزارهای جست‌وجو هنوز باید پیاده‌سازی و آزمایش شوند"),
+                "جست‌وجو و خلاصه ایمیل‌ها، نوشتن پیش‌نویس، پاسخ و ارسال ایمیل با تأیید کاربر.",
+                "Google Workspace MCP + OAuth؛ https://gmailmcp.googleapis.com/mcp/v1",
+                "اتصال رسمی موجود است؛ OAuth Client ایما و کلاینت MCP لازم است. مجوز خواندن و ارسال جداگانه و حداقلی درخواست می‌شود."),
             EmaPluginEntry("google-drive", "Google Drive", "فایل‌ها و اسناد",
-                "جست‌وجو و فهرست‌کردن فایل‌ها، خواندن فایل‌های مجاز، خلاصه‌سازی و ذخیره خروجی در Drive.",
-                "نیازمند Google OAuth و Drive API با حداقل scope لازم",
-                "اتصال Drive هنوز باید پیاده‌سازی شود؛ ورود گوگل به‌تنهایی مجوز Drive نیست"),
+                "جست‌وجو، خواندن، بارگذاری، ویرایش و مدیریت فایل‌های مجاز.",
+                "Google Workspace MCP + OAuth؛ https://drivemcp.googleapis.com/mcp/v1",
+                "اتصال رسمی موجود است؛ ورود گوگل به‌تنهایی مجوز Drive نیست و اتصال MCP باید تکمیل شود."),
+            EmaPluginEntry("google-docs", "Google Docs", "اسناد متنی",
+                "خواندن، ایجاد و ویرایش سندها و آماده‌سازی گزارش و متن.",
+                "Google Workspace MCP + OAuth؛ https://docsmcp.googleapis.com/mcp/v1",
+                "اتصال رسمی موجود است؛ نیازمند OAuth و ابزارهای MCP در ایما."),
+            EmaPluginEntry("google-sheets", "Google Sheets", "صفحه‌گسترده",
+                "خواندن و به‌روزرسانی جدول‌ها، تحلیل داده و ساخت گزارش.",
+                "Google Workspace MCP + OAuth؛ https://sheetsmcp.googleapis.com/mcp/v1",
+                "اتصال رسمی موجود است؛ نیازمند OAuth و ابزارهای MCP در ایما."),
+            EmaPluginEntry("google-slides", "Google Slides", "ارائه و اسلاید",
+                "ساخت و ویرایش ارائه‌ها و آماده‌سازی اسلاید از متن و گزارش.",
+                "Google Workspace MCP + OAuth؛ https://slidesmcp.googleapis.com/mcp/v1",
+                "اتصال رسمی موجود است؛ نیازمند OAuth و ابزارهای MCP در ایما."),
+            EmaPluginEntry("canva", "Canva", "طراحی و تولید محتوا",
+                "ساخت طرح از توضیح متنی، جست‌وجوی طرح‌ها، ویرایش، مدیریت فایل‌ها و خروجی PDF/PNG/MP4.",
+                "Canva MCP + OAuth؛ https://api.canva.com/connect/v1/mcp",
+                "اتصال رسمی موجود است؛ یک‌بار باید اپ Canva Developer و OAuth client ایما ثبت شود؛ کاربر با حساب خودش وارد می‌شود."),
             EmaPluginEntry("github", "GitHub", "توسعه و برنامه‌نویسی",
-                "مرور مخازن، خواندن و ویرایش فایل، بررسی خطاها، مدیریت Issue و Pull Request با مجوز کاربر.",
-                "نیازمند GitHub App یا OAuth و انتخاب مخازن مجاز",
-                "اتصال در این فهرست به معنی اتصال حساب نیست؛ ابزارهای داخل چت باید تکمیل شوند"),
-            EmaPluginEntry("meta", "WhatsApp و Instagram", "ارتباط با مشتریان",
-                "دریافت و مدیریت پیام‌های حساب‌های تجاری، پاسخ‌نویسی و ارسال پیام با رعایت مجوزها و تأیید کاربر.",
-                "نیازمند Meta Developer App، OAuth و حساب‌های واجد شرایط",
-                "زیرساخت اولیه صندوق پیام وجود دارد؛ OAuth و ارسال/دریافت کامل هنوز آماده نیست"),
+                "مرور مخازن، فایل‌ها، Issue و Pull Request و اجرای عملیات مجاز با تأیید.",
+                "GitHub MCP رسمی + OAuth؛ https://api.githubcopilot.com/mcp/",
+                "سرور رسمی موجود است؛ احراز هویت و مجوز مخزن‌ها باید در کلاینت ایما تکمیل شود."),
+            EmaPluginEntry("whatsapp", "WhatsApp Business", "پیام‌رسانی کسب‌وکار",
+                "مدیریت پیام‌های مشتریان، قالب‌ها، صندوق ورودی و ارسال پاسخ با تأیید.",
+                "Meta WhatsApp Business Tools MCP + OAuth؛ https://mcp.facebook.com/whatsapp_business_tools",
+                "سرور رسمی Meta موجود است؛ دسترسی حساب تجاری، OAuth و بررسی مجوزهای Meta لازم است."),
+            EmaPluginEntry("instagram", "Instagram Professional", "شبکه اجتماعی و مشتریان",
+                "مدیریت پیام‌ها و تعاملات حساب حرفه‌ای و گردش‌کارهای مجاز Meta.",
+                "Meta OAuth و Instagram Messaging API؛ حساب Professional واجد شرایط",
+                "نیازمند اتصال رسمی Meta و تأیید دسترسی حساب؛ با WhatsApp یکی فرض نمی‌شود."),
+            EmaPluginEntry("notion", "Notion", "دانش و یادداشت‌ها",
+                "جست‌وجو در صفحات و پایگاه‌های داده، خلاصه‌سازی، ایجاد و به‌روزرسانی محتوای مجاز.",
+                "Notion MCP + OAuth؛ https://mcp.notion.com/mcp",
+                "سرور رسمی در دسترس است؛ اتصال OAuth و انتخاب صفحات/فضاهای مجاز باید تکمیل شود."),
+            EmaPluginEntry("slack", "Slack", "تیم و همکاری",
+                "جست‌وجوی پیام‌ها، خلاصه کانال‌ها، پیگیری گفتگو و ارسال پیام با تأیید.",
+                "Slack MCP + OAuth؛ https://mcp.slack.com/mcp",
+                "اتصال رسمی موجود است؛ مجوزهای فضای کاری و OAuth لازم است."),
+            EmaPluginEntry("figma", "Figma", "طراحی رابط و نمونه‌سازی",
+                "جست‌وجو و بررسی فایل‌های طراحی، استخراج اطلاعات و همکاری روی طرح‌ها.",
+                "Figma MCP + OAuth؛ https://mcp.figma.com/mcp",
+                "اتصال رسمی موجود است؛ دسترسی حساب و فایل‌های انتخاب‌شده باید تأیید شود."),
+            EmaPluginEntry("youtube", "YouTube", "جست‌وجو و تحلیل ویدئو",
+                "جست‌وجوی عمومی ویدئوها و خلاصه‌سازی محتوای قابل‌دسترسی با جست‌وجوی وب ایما.",
+                "فعلاً جست‌وجوی وب عمومی؛ اتصال رسمی حساب/MCP برای این کاربرد تأیید نشده",
+                "قابلیت جست‌وجوی عمومی است، نه اتصال حساب YouTube؛ آپلود یا مدیریت کانال فعال نیست."),
             EmaPluginEntry("guitar", "Guitar & Music Assistant", "موسیقی و گیتار",
-                "تحلیل فایل صوتی، تشخیص آکورد و ریتم، پیشنهاد آکورد و تمرین؛ قابلیت تیونر و مترونوم درون‌برنامه‌ای.",
-                "بخش‌های تیونر/مترونوم می‌توانند داخلی باشند؛ تحلیل صوت به موتور تشخیص نیاز دارد",
-                "نیازمند طراحی ابزار موسیقی و آزمایش با فایل‌های واقعی"),
+                "تیونر، مترونوم، تمرین، تحلیل صوت و تشخیص آکورد در فایل‌های انتخابی کاربر.",
+                "ابزار داخلی ایما؛ بدون حساب یا API خارجی برای تیونر و مترونوم",
+                "قابلیت داخلی است؛ تحلیل صوت و تشخیص آکورد باید جداگانه پیاده‌سازی و آزمایش شود."),
             EmaPluginEntry("hoosha", "Hoosha", "تولید محتوای هوش مصنوعی",
-                "دسترسی به امکانات تولید تصویر، ویدئو، موسیقی و گفتار هوشا از داخل چت ایما.",
-                "نیازمند تأیید API یا MCP رسمی، احراز هویت و شرایط استفاده",
-                "اختیاری و کم‌اولویت؛ تا تأیید اتصال رسمی فعال نمایش داده نمی‌شود")
+                "دسترسی به امکانات تولید تصویر، ویدئو، موسیقی و گفتار هوشا.",
+                "فقط در صورت ارائه MCP/OAuth رسمی و قابل استفاده برای اپ ثالث",
+                "فعلاً روش اتصال رسمی مناسب برای ایما تأیید نشده؛ در وضعیت آماده اتصال قرار نمی‌گیرد.")
         )
     }
     Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1A2635))) {
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("پلاگین‌های انتخاب‌شده", color = Color.White, style = MaterialTheme.typography.titleMedium)
+            Text("پلاگین‌ها و اتصال‌ها", color = Color.White, style = MaterialTheme.typography.titleMedium)
             Text(
-                "فقط سرویس‌های انتخاب‌شده در فهرست هستند؛ تلگرام، n8n و تقویم گوگل حذف شده‌اند. حضور در فهرست به معنی اتصال فعال نیست؛ تا تکمیل OAuth/API و آزمایش واقعی، دکمه اتصال نمایشی نشان داده نمی‌شود.",
+                "لوگوی اختصاصی هر سرویس نمایش داده می‌شود. اتصال رسمی یعنی روش OAuth/MCP از طرف سرویس وجود دارد؛ نه اینکه حساب شما همین حالا وصل شده باشد. اتصال واقعی، مدیریت مجوزها و اجرای ابزارها باید در ایما تکمیل و آزمایش شود.",
                 color = Color(0xFFADB8C8), style = MaterialTheme.typography.bodySmall
             )
             plugins.forEach { plugin ->
-                Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.Top) {
+                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.Top) {
                     PluginBrandLogo(plugin.id, plugin.name)
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(plugin.name, color = Color.White, style = MaterialTheme.typography.titleSmall)
+                        Text(plugin.category, color = Color(0xFFE7C77B), style = MaterialTheme.typography.labelSmall)
                         Text(plugin.description, color = Color(0xFFADB8C8), style = MaterialTheme.typography.bodySmall)
-                        Text("راه‌اندازی: " + plugin.setup, color = Color(0xFFE7C77B), style = MaterialTheme.typography.labelSmall)
+                        Text("روش اتصال: " + plugin.setup, color = Color(0xFFB7C9E2), style = MaterialTheme.typography.labelSmall)
                         Text(plugin.capability, color = Color(0xFFFFC98B), style = MaterialTheme.typography.labelSmall)
                     }
                 }
