@@ -91,7 +91,9 @@ private data class WorkspaceAgent(
     val modelLabel: String = "انتخاب خودکار مدل",
     val modelId: String = "",
     val provider: String = "",
-    val catalogModelId: String = ""
+    val catalogModelId: String = "",
+    val mediaModelLabel: String = "",
+    val mediaProvider: String = ""
 )
 
 private fun buildWorkspaceTeam(goal: String): List<WorkspaceAgent> {
@@ -170,6 +172,22 @@ private class WorkspaceMemoryStore(context: Context) {
             .remove("active_project_type").remove("active_project_goal").apply()
     }
 
+    fun videoJobId(taskId: String): String = prefs.getString("auto_video_job_$taskId", "").orEmpty()
+    fun videoModelName(taskId: String): String = prefs.getString("auto_video_model_$taskId", "").orEmpty()
+    fun videoSaved(taskId: String): Boolean = prefs.getBoolean("auto_video_saved_$taskId", false)
+
+    fun saveVideoJob(taskId: String, jobId: String, modelName: String) {
+        if (taskId.isBlank() || jobId.isBlank()) return
+        prefs.edit()
+            .putString("auto_video_job_$taskId", jobId)
+            .putString("auto_video_model_$taskId", modelName)
+            .apply()
+    }
+
+    fun markVideoSaved(taskId: String) {
+        if (taskId.isNotBlank()) prefs.edit().putBoolean("auto_video_saved_$taskId", true).apply()
+    }
+
     fun markCloudDelete(id: String) {
         if (id.isBlank()) return
         val ids = prefs.getStringSet("pending_cloud_memory_deletes", mutableSetOf<String>()).orEmpty().toMutableSet()
@@ -193,7 +211,8 @@ fun EmaWorkspaceScreen(
     accessTokenProvider: suspend () -> String,
     isEnglish: Boolean,
     onClose: () -> Unit,
-    onRequestLogin: () -> Unit
+    onRequestLogin: () -> Unit,
+    onVideoCreated: suspend (ByteArray, String, String) -> Unit = { _, _, _ -> }
 ) {
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
@@ -230,6 +249,9 @@ fun EmaWorkspaceScreen(
     var taskSaved by remember { mutableStateOf(false) }
     var showDeleteProjectDialog by remember { mutableStateOf(false) }
     var projectActionBusy by remember { mutableStateOf(false) }
+    var autoVideoGenerationTaskId by remember { mutableStateOf("") }
+    var autoVideoBusy by remember { mutableStateOf(false) }
+    var autoVideoProgress by remember { mutableIntStateOf(0) }
     var availableModels by remember { mutableStateOf<List<EmaAgentModel>>(emptyList()) }
     var modelsLoading by remember { mutableStateOf(false) }
     var modelsError by remember { mutableStateOf("") }
