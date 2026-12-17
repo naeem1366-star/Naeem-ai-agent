@@ -42,7 +42,7 @@ object ChatToolIntentRouter {
             .replace("‌", " ")
         fun has(vararg terms: String) = terms.any { q.contains(it) }
         val wantsCreate = has(
-            "بساز", "بسازم", "بسازید", "بسازیم", "ساخت", "تولید", "ایجاد", "درست کن",
+            "بساز", "بسازم", "بسازید", "بسازیم", "ساخت", "تولید", "ایجاد", "درست کن", "طراحی", "طراحی کن",
             "میخوام", "می خوام", "می‌خوام", "میخواهم", "می خواهم", "می‌خواهم",
             "create", "generate", "make", "build", "produce"
         )
@@ -67,7 +67,7 @@ object ChatToolIntentRouter {
         }
         if (wantsCreate && has("ویدیو", "ویدئو", "کلیپ", "video", "clip")) found += ChatToolIntentType.VIDEO
         if (wantsCreate && has("موسیقی", "موزیک", "آهنگ", "ترانه", "music", "song")) found += ChatToolIntentType.MUSIC
-        if (wantsCreate && has("عکس", "تصویر", "پوستر", "illustration", "image", "picture")) found += ChatToolIntentType.IMAGE
+        if (wantsCreate && has("عکس", "تصویر", "پوستر", "لوگو", "آرم", "نشان", "آیکون", "آیکن", "بنر", "کاور", "تصویرسازی", "illustration", "logo", "icon", "banner", "cover", "graphic", "image", "picture")) found += ChatToolIntentType.IMAGE
 
         return found.distinct()
     }
