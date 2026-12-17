@@ -4626,7 +4626,7 @@ Deno.serve(async (request: Request) => {
         }
 
         for (const modelCandidate of modelCandidates) {
-          if (Date.now() >= fallbackDeadline || fallbackAttempts >= 100) break;
+          if (Date.now() >= fallbackDeadline || fallbackAttempts >= 150) break;
           fallbackAttempts++;
           const currentAttemptLabel = (provider.gisooFree ? "مدل ایما" : provider.name) + " · " + modelCandidate;
           if (lastAttemptLabel && lastAttemptLabel !== currentAttemptLabel) {
