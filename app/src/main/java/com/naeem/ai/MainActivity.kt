@@ -999,6 +999,7 @@ fun NaeemApp(
     val deepSearchClient = remember { DeepSearchClient() }
     var memories by remember { mutableStateOf(dataStore.memories()) }
     var cloudMemoryItems by remember { mutableStateOf<List<EmaCloudMemory>>(emptyList()) }
+    var recentConversationContext by remember(activeConversationId) { mutableStateOf("") }
     var cloudMemorySyncEnabled by remember { mutableStateOf(dataStore.memorySyncEnabled()) }
     var cloudMemoryStatus by remember { mutableStateOf("") }
     var cloudMemoryLoading by remember { mutableStateOf(false) }
@@ -2508,14 +2509,18 @@ fun NaeemApp(
                             }
                         }
                     }
-                    val priorConversationContext = if (messages.count { it.fromUser } == 1 && accessTokenForMemory.isNotBlank()) {
-                        runCatching {
-                            conversationSyncClient.buildContext(
-                                conversationSyncClient.loadRecent(accessTokenForMemory, activeConversationId, 5)
-                            )
-                        }.getOrDefault("")
-                    } else ""
-                    val userContext = profileContext + memoryContext + learningContext + priorConversationContext
+                    if (messages.count { it.fromUser } == 1 && accessTokenForMemory.isNotBlank() && recentConversationContext.isBlank()) {
+                        // Warm cross-chat context for the next turn without delaying this reply.
+                        scope.launch(Dispatchers.IO) {
+                            val refreshedContext = runCatching {
+                                conversationSyncClient.buildContext(
+                                    conversationSyncClient.loadRecent(accessTokenForMemory, activeConversationId, 5)
+                                )
+                            }.getOrDefault("")
+                            withContext(Dispatchers.Main) { recentConversationContext = refreshedContext }
+                        }
+                    }
+                    val userContext = profileContext + memoryContext + learningContext + recentConversationContext
                     val assistantMessageIndex = messages.size
                     messages.add(ChatMessage("…", false))
                     val streamedReply = StringBuilder()
