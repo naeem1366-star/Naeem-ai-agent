@@ -199,6 +199,15 @@ jobs:
           set -euo pipefail
           keytool -list -v -keystore "$EMA_RELEASE_STORE_FILE" -storepass "$EMA_RELEASE_STORE_PASSWORD" -alias "$EMA_RELEASE_KEY_ALIAS" | grep -E 'Alias name:|SHA1:|SHA-1:'
 
+      - name: Upload Google sign-in test APK
+        if: ${{ startsWith(github.ref, 'refs/heads/feature/ema-google-signin-20261217') }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: EMA-Google-SignIn-Test-${{ github.run_number }}
+          path: EMA-Android.apk
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Publish versioned Android release
         if: ${{ !startsWith(github.ref, 'refs/heads/feature/ema-google-signin-20261217') }}
         env:
