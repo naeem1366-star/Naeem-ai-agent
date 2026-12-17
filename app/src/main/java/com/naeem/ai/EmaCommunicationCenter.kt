@@ -116,7 +116,6 @@ fun EmaCommunicationCenter(accessToken: String, onClose: () -> Unit) {
                 }
                 TextButton(onClick = onClose) { Text("بستن", color = Color(0xFFE7C77B)) }
             }
-            PluginCatalogSection()
             if (loading) {
                 Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Color(0xFFE7C77B)) }
             } else {
@@ -224,6 +223,23 @@ private fun ChannelStatusRow(name: String, connected: Boolean, enabled: Boolean)
             Text(if (connected) if (enabled) "متصل و فعال" else "متصل، غیرفعال" else "هنوز متصل نشده", color = Color(0xFFADB8C8), style = MaterialTheme.typography.labelSmall)
         }
         AssistChip(onClick = {}, enabled = false, label = { Text(if (connected) "متصل" else "قطع") })
+    }
+}
+
+@Composable
+fun EmaPluginCenter(onClose: () -> Unit) {
+    Surface(Modifier.fillMaxSize(), color = Color(0xFF101722)) {
+        Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                Column(Modifier.weight(1f)) {
+                    Text("مرکز پلاگین‌های ایما", color = Color(0xFFE7C77B), style = MaterialTheme.typography.titleLarge)
+                    Text("نصب، حذف و مدیریت ابزارهای متصل به ایما", color = Color(0xFFADB8C8), style = MaterialTheme.typography.bodySmall)
+                }
+                TextButton(onClick = onClose) { Text("بستن", color = Color(0xFFE7C77B)) }
+            }
+            Text("هر سرویس فقط پس از تکمیل اتصال رسمی و مجوزهای لازم قابل استفاده خواهد بود؛ انتخاب از فهرست به‌تنهایی به معنی اتصال حساب نیست.", color = Color(0xFFADB8C8), style = MaterialTheme.typography.bodySmall)
+            PluginCatalogSection()
+        }
     }
 }
 
