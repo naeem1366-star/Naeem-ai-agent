@@ -58,6 +58,7 @@ jobs:
           gh release upload ema-android-latest EMA-Android.apk --clobber
 
       - name: Write website download version
+        if: ${{ !startsWith(github.ref, 'refs/heads/feature/ema-google-sha1-diagnostic') }}
         env:
           VERSION_CODE: ${{ steps.app_version.outputs.code }}
           VERSION_NAME: ${{ steps.app_version.outputs.name }}
@@ -73,20 +74,24 @@ jobs:
           EOF
 
       - name: Use current website from main
+        if: ${{ !startsWith(github.ref, 'refs/heads/feature/ema-google-sha1-diagnostic') }}
         run: |
           git fetch origin main --depth=1
           git checkout origin/main -- website
 
       - name: Configure GitHub Pages
+        if: ${{ !startsWith(github.ref, 'refs/heads/feature/ema-google-sha1-diagnostic') }}
         uses: actions/configure-pages@v5
         with:
           enablement: true
 
       - name: Upload website
+        if: ${{ !startsWith(github.ref, 'refs/heads/feature/ema-google-sha1-diagnostic') }}
         uses: actions/upload-pages-artifact@v3
         with:
           path: website
 
       - name: Deploy website with new download version
+        if: ${{ !startsWith(github.ref, 'refs/heads/feature/ema-google-sha1-diagnostic') }}
         id: deployment
         uses: actions/deploy-pages@v4
