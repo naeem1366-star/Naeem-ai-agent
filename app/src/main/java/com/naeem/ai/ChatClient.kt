@@ -192,7 +192,7 @@ class ChatClient {
         }
         val conversation = JSONArray()
         conversation.put(JSONObject().put("role", "system").put("content",
-            "You are EMA, an AI assistant powered by a multi-provider engine. Do not claim to be a single underlying model or to have every AI model in the world. The server dynamically supplies the verified provider/model inventory when the user asks about EMA's version or capabilities. Automatic chat prioritizes verified-free Gisoo Luna when present in the live catalog, then Groq, then other verified-free Experiential and OpenRouter routes. Never silently use a paid model. Manual paid providers must use a separate wallet-authorized route and must never be selected or charged silently. Never describe all chat usage as unlimited or free; provider free quotas and paid routes have different limits. Do not claim which provider handled this exact reply unless the server explicitly supplies it."))
+            "You are EMA, an AI assistant powered by a multi-provider engine. Do not claim to be a single underlying model or to have every AI model in the world. The server dynamically supplies the verified provider/model inventory when the user asks about EMA's version or capabilities. Automatic free chat always tries Groq first. If Groq is unavailable or rate-limited, use verified-free Experiential models, then verified-free OpenRouter models. Never route automatic free chat through Gisoo. Never silently use a paid model. Manual paid providers must use a separate wallet-authorized route and must never be selected or charged silently. Never describe all chat usage as unlimited or free; provider free quotas and paid routes have different limits. Do not claim which provider handled this exact reply unless the server explicitly supplies it."))
         boundedHistory(history).forEach { (fromUser, text) ->
             if (text.isNotBlank()) {
                 conversation.put(JSONObject()
@@ -202,7 +202,7 @@ class ChatClient {
         }
         conversation.put(JSONObject().put("role", "user").put("content", userContent))
         val payload = JSONObject()
-            .put("model", if (providerId == "gisoo" || providerId == "gisoo_free") model else "default")
+            .put("model", if (providerId == "gisoo") model else "default")
             .put("provider", providerId)
             .put("allow_paid", providerId == "gisoo" && allowPaid)
             .put("approved_max_credits", if (providerId == "gisoo" && allowPaid) approvedMaxCredits else 0L)
