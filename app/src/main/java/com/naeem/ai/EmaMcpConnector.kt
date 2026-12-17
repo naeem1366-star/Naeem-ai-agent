@@ -301,6 +301,12 @@ object EmaMcpConnector {
      * Input schemas are retained so the assistant can construct valid calls rather
      * than guessing provider-specific argument names.
      */
+    fun isHiggsfieldConnected(context: Context): Boolean = runCatching {
+        val prefs = securePrefs(context)
+        !prefs.getString(KEY_ACCESS_TOKEN, null).isNullOrBlank() &&
+            JSONArray(prefs.getString(KEY_TOOLS, "[]") ?: "[]").length() > 0
+    }.getOrDefault(false)
+
     fun availableToolSchemas(context: Context): JSONArray {
         val raw = runCatching { securePrefs(context).getString(KEY_TOOLS, "[]") }.getOrNull() ?: "[]"
         return runCatching { JSONArray(raw) }.getOrDefault(JSONArray())
