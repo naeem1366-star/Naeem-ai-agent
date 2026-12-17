@@ -233,6 +233,10 @@ private fun ChannelStatusRow(name: String, connected: Boolean, enabled: Boolean)
 
 @Composable
 fun EmaPluginCenter(onClose: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val higgsfieldState by EmaMcpConnector.state.collectAsState()
+    LaunchedEffect(Unit) { EmaMcpConnector.refreshStatus(context) }
     Surface(Modifier.fillMaxSize(), color = Color(0xFF101722)) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
@@ -243,7 +247,16 @@ fun EmaPluginCenter(onClose: () -> Unit) {
                 TextButton(onClick = onClose) { Text("بستن", color = Color(0xFFE7C77B)) }
             }
             Text("هر سرویس فقط پس از تکمیل اتصال رسمی و مجوزهای لازم قابل استفاده خواهد بود؛ انتخاب از فهرست به‌تنهایی به معنی اتصال حساب نیست.", color = Color(0xFFADB8C8), style = MaterialTheme.typography.bodySmall)
-            PluginCatalogSection()
+            PluginCatalogSection(
+                higgsfieldState = higgsfieldState,
+                onConnectHiggsfield = {
+                    scope.launch {
+                        runCatching { EmaMcpConnector.beginHiggsfieldConnect(context) }
+                            .onFailure { EmaMcpConnector.reportFailure(it.message ?: "شروع ورود Higgsfield ناموفق بود.") }
+                    }
+                },
+                onDisconnectHiggsfield = { EmaMcpConnector.disconnectHiggsfield(context) }
+            )
         }
     }
 }
@@ -309,7 +322,11 @@ private data class EmaPluginEntry(
 )
 
 @Composable
-private fun PluginCatalogSection() {
+private fun PluginCatalogSection(
+    higgsfieldState: EmaMcpConnectState,
+    onConnectHiggsfield: () -> Unit,
+    onDisconnectHiggsfield: () -> Unit
+) {
     // Official OAuth/MCP connectors are listed separately from internal tools and web search.
     val plugins = remember {
         listOf(
@@ -396,6 +413,37 @@ private fun PluginCatalogSection() {
                         Text(plugin.description, color = Color(0xFFADB8C8), style = MaterialTheme.typography.bodySmall)
                         Text("روش اتصال: " + plugin.setup, color = Color(0xFFB7C9E2), style = MaterialTheme.typography.labelSmall)
                         Text(plugin.capability, color = Color(0xFFFFC98B), style = MaterialTheme.typography.labelSmall)
+                        if (plugin.id == "higgsfield") {
+                            Text(
+                                higgsfieldState.message,
+                                color = if (higgsfieldState.connected) Color(0xFF8DD9B0) else Color(0xFFFFC98B),
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                            if (higgsfieldState.tools.isNotEmpty()) {
+                                Text(
+                                    "ابزارهای شناسایی‌شده: " + higgsfieldState.tools.joinToString("، "),
+                                    color = Color(0xFFB7C9E2),
+                                    style = MaterialTheme.typography.labelSmall
+                                )
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Button(onClick = onConnectHiggsfield, enabled = !higgsfieldState.busy) {
+                                    if (higgsfieldState.busy) {
+                                        CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                                    } else {
+                                        Text(if (higgsfieldState.connected) "اتصال مجدد" else "اتصال حساب Higgsfield")
+                                    }
+                                }
+                                if (higgsfieldState.connected) {
+                                    TextButton(onClick = onDisconnectHiggsfield) { Text("قطع اتصال", color = Color(0xFFFFA6A6)) }
+                                }
+                            }
+                            Text(
+                                "این مرحله فقط ورود و فهرست ابزارها را آزمایش می‌کند و هیچ تصویر یا ویدئویی تولید نمی‌کند؛ تولید از MCP اعتبار Higgsfield مصرف می‌کند.",
+                                color = Color(0xFFADB8C8),
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                        }
                     }
                 }
                 HorizontalDivider(color = Color(0x334C617A))
