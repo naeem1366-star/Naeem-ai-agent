@@ -908,6 +908,7 @@ fun NaeemApp(
     var pendingSttEstimateCredits by remember { mutableStateOf(0L) }
     var pendingSttMinutes by remember { mutableStateOf(0) }
     var error by remember { mutableStateOf("") }
+    var providerSwitchNotice by remember { mutableStateOf("") }
     var providerTestStatus by remember { mutableStateOf("") }
     var selectedChatProvider by remember {
         val prefs = context.getSharedPreferences("ema_provider_preferences", Context.MODE_PRIVATE)
@@ -1293,7 +1294,8 @@ fun NaeemApp(
         paidFeature: String? = null,
         paidModelConfirmed: Boolean = false,
         approvedPaidCredits: Long = 0L,
-        onTextDelta: suspend (String) -> Unit = {}
+        onTextDelta: suspend (String) -> Unit = {},
+        onProviderSwitch: suspend (String) -> Unit = {}
     ): String {
         val gateway = BuildConfig.CHAT_GATEWAY_URL.trim()
         check(gateway.isNotBlank()) {
@@ -1310,7 +1312,8 @@ fun NaeemApp(
                 providerId = selectedChatProvider,
                 allowPaid = paidModelConfirmed,
                 approvedMaxCredits = approvedPaidCredits,
-                onTextDelta = onTextDelta
+                onTextDelta = onTextDelta,
+                onProviderSwitch = onProviderSwitch
             )
         }
         val currentAccessToken = chatAccessTokenProvider()
@@ -2514,15 +2517,24 @@ fun NaeemApp(
                             }
                         }
                     }
+                    val onProviderSwitch: suspend (String) -> Unit = { notice ->
+                        withContext(Dispatchers.Main) {
+                            providerSwitchNotice = notice
+                            scope.launch {
+                                delay(3500)
+                                if (providerSwitchNotice == notice) providerSwitchNotice = ""
+                            }
+                        }
+                    }
                     val answer = if (searchMode) {
                         val findings = deepSearchClient.search(finalQuestion, 8, BuildConfig.CHAT_GATEWAY_URL, accessTokenForMemory)
                         val sourceText = findings.mapIndexed { index, item -> "[$index] ${item.title}\n${item.snippet}\nURL: ${item.url}" }.joinToString("\n\n")
                         val researchPrompt = "برای پرسش زیر یک گزارش پژوهشی دقیق و فارسی بنویس. از منابع زیر استفاده کن، ادعاها را به شماره منبع ارجاع بده، اختلاف اطلاعات را مشخص کن و در پایان فهرست منابع را با URL کامل بیاور. اگر منابع کافی نیستند صادقانه بگو.\n\nپرسش: $finalQuestion\n\nمنابع وب:\n$sourceText$userContext"
-                        val report = sendChat(researchPrompt, image = imageToSend, imageAttachments = imageAttachmentsToSend, paidFeature = featureForThisMessage, paidModelConfirmed = chatModelConfirmed, approvedPaidCredits = approvedPaidCredits, onTextDelta = onTextDelta)
+                        val report = sendChat(researchPrompt, image = imageToSend, imageAttachments = imageAttachmentsToSend, paidFeature = featureForThisMessage, paidModelConfirmed = chatModelConfirmed, approvedPaidCredits = approvedPaidCredits, onTextDelta = onTextDelta, onProviderSwitch = onProviderSwitch)
                         report + "\n\nمنابع بررسی‌شده:\n" + findings.mapIndexed { index, item -> "[${index + 1}] ${item.title} — ${item.url}" }.joinToString("\n")
                     } else {
                         val memoryAwarePrompt = "زمینه کاربر:\n$userContext${twinStore.conversationContext(finalQuestion)}\n\nدرخواست کاربر:\n$finalQuestion"
-                        sendChat(memoryAwarePrompt, imageToSend, imageAttachments = imageAttachmentsToSend, paidFeature = featureForThisMessage, paidModelConfirmed = chatModelConfirmed, approvedPaidCredits = approvedPaidCredits, onTextDelta = onTextDelta)
+                        sendChat(memoryAwarePrompt, imageToSend, imageAttachments = imageAttachmentsToSend, paidFeature = featureForThisMessage, paidModelConfirmed = chatModelConfirmed, approvedPaidCredits = approvedPaidCredits, onTextDelta = onTextDelta, onProviderSwitch = onProviderSwitch)
                     }
                     learnDna(finalQuestion, answer)
                     messages[assistantMessageIndex] = ChatMessage(answer, false, provider = client.lastProviderLabel.takeIf { it.isNotBlank() })
@@ -3950,6 +3962,21 @@ fun NaeemApp(
                     contentPadding = PaddingValues(vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
+                    if (providerSwitchNotice.isNotBlank()) {
+                        item {
+                            Row(
+                                Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    providerSwitchNotice,
+                                    color = Color(0xFF9FC7E8),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    modifier = Modifier.background(Color(0x1A5B9BD5), RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 7.dp)
+                                )
+                            }
+                        }
+                    }
                     items(messages) { msg ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = if (msg.fromUser) Arrangement.End else Arrangement.Start) {
                             Column(
