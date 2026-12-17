@@ -1516,7 +1516,25 @@ fun NaeemApp(
                                 }
                             }
                         }
-                        else -> EmaMcpConnector.callHiggsfieldTool(context, call.name, call.arguments).toString()
+                        else -> {
+                            val result = EmaMcpConnector.callHiggsfieldTool(context, call.name, call.arguments)
+                            val media = EmaMcpConnector.saveMediaFromToolResult(context, result)
+                            if (media.isNotEmpty()) {
+                                withContext(Dispatchers.Main) {
+                                    media.forEach { item ->
+                                        messages.add(
+                                            ChatMessage(
+                                                text = if (item.kind == "video") "ویدئوی ساخته‌شده با Higgsfield" else "تصویر ساخته‌شده با Higgsfield",
+                                                fromUser = false,
+                                                mediaPath = item.path,
+                                                mediaKind = item.kind
+                                            )
+                                        )
+                                    }
+                                }
+                            }
+                            result.toString()
+                        }
                     }
                 },
                 onTextDelta = onTextDelta,
