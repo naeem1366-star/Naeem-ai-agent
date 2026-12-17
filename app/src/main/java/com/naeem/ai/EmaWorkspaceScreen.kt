@@ -405,9 +405,12 @@ fun EmaWorkspaceScreen(
 
     LaunchedEffect(activeTaskId, accessToken) {
         if (activeTaskId.isBlank()) return@LaunchedEffect
+        var completedDetail: EmaAgentTaskDetail? = null
+        var sessionToken = accessToken
         while (true) {
             val token = runCatching { accessTokenProvider().ifBlank { accessToken } }.getOrDefault(accessToken)
             if (token.isBlank()) break
+            sessionToken = token
             val detail = runCatching { client.loadTaskDetail(token, activeTaskId) }.getOrNull()
             if (detail != null) {
                 taskDetail = detail
@@ -417,10 +420,91 @@ fun EmaWorkspaceScreen(
                 } else null
                 if (detail.task.status == "succeeded" || detail.task.status == "completed" || detail.task.status == "failed") {
                     taskSaved = detail.task.status == "succeeded" || detail.task.status == "completed"
+                    completedDetail = detail
                     break
                 }
             }
             delay(2200)
+        }
+
+        val finished = completedDetail
+        val taskText = (projectType + " " + projectGoal).lowercase()
+        val isVideoRequest = Regex("ویدیو|ویدئو|فیلم|کلیپ|video|reel").containsMatchIn(taskText) &&
+            Regex("بساز|ساخت|تولید|آماده کن|ایجاد کن|create|generate|make|render").containsMatchIn(taskText)
+        if (finished != null &&
+            finished.task.status in setOf("succeeded", "completed") &&
+            isVideoRequest &&
+            !memoryStore.videoSaved(activeTaskId) &&
+            autoVideoGenerationTaskId != activeTaskId
+        ) {
+            autoVideoGenerationTaskId = activeTaskId
+            autoVideoBusy = true
+            autoVideoProgress = 0
+            error = ""
+            notice = "تیم سناریو را آماده کرد؛ در حال انتخاب خودکار بهترین مدل ویدیویی…"
+            try {
+                val directorOutput = finished.steps.firstOrNull { it.agentKey == "director" }?.output.orEmpty()
+                val markerStart = directorOutput.indexOf("VIDEO_PROMPT_START")
+                val markerEnd = if (markerStart >= 0) directorOutput.indexOf("VIDEO_PROMPT_END", markerStart) else -1
+                val videoPrompt = if (markerStart >= 0 && markerEnd > markerStart) {
+                    directorOutput.substring(markerStart + "VIDEO_PROMPT_START".length, markerEnd).trim()
+                } else directorOutput.trim()
+                require(videoPrompt.isNotBlank()) { "پرامپت نهایی ویدیو از کارگردان دریافت نشد." }
+
+                val api = NetArzMediaGatewayClient(BuildConfig.CHAT_GATEWAY_URL, sessionToken)
+                var jobId = memoryStore.videoJobId(activeTaskId)
+                var modelName = memoryStore.videoModelName(activeTaskId)
+                if (jobId.isBlank()) {
+                    val pricedModels = api.videoModelCatalog().filter { model ->
+                        model.id.startsWith("gisoo:") &&
+                            (model.pricePerSecondCredits > 0.0 || model.pricePerMinuteCredits > 0.0 || model.pricePerRequestCredits > 0.0)
+                    }
+                    val selectedModel = pricedModels.maxByOrNull { model ->
+                        val key = (model.name + " " + model.id).lowercase()
+                        when {
+                            key.contains("veo 3.1") || key.contains("veo3.1") || key.contains("veo-3.1") -> 100
+                            key.contains("seedance 2.5") || key.contains("seedance25") -> 95
+                            key.contains("kling 3") -> 90
+                            key.contains("gemini omni") -> 88
+                            key.contains("seedance 2") -> 85
+                            key.contains("veo") -> 80
+                            key.contains("sora") -> 78
+                            key.contains("kling") -> 70
+                            else -> 50
+                        }
+                    } ?: throw IllegalStateException("هیچ مدل ویدیویی پولی با قیمت معتبر در کاتالوگ زنده پیدا نشد.")
+                    modelName = selectedModel.name
+                    team = team.map { agent ->
+                        if (agent.key == "director") agent.copy(mediaModelLabel = modelName, mediaProvider = "Gisoo") else agent
+                    }
+                    val seconds = selectedModel.seconds.firstOrNull() ?: 4
+                    val size = selectedModel.sizes.firstOrNull() ?: "720x1280"
+                    val job = api.createVideo(selectedModel.id, videoPrompt.take(3900), seconds, size)
+                    jobId = job.id
+                    require(jobId.isNotBlank()) { "شناسه درخواست ساخت ویدیو از سرور دریافت نشد." }
+                    memoryStore.saveVideoJob(activeTaskId, jobId, modelName)
+                    notice = "ویدیو با مدل $modelName ثبت شد؛ در حال تولید…"
+                } else {
+                    modelName = modelName.ifBlank { "مدل ویدیویی EMA" }
+                    team = team.map { agent ->
+                        if (agent.key == "director") agent.copy(mediaModelLabel = modelName, mediaProvider = "Gisoo") else agent
+                    }
+                    notice = "در حال ادامه تولید ویدیوی ثبت‌شده با مدل $modelName…"
+                }
+
+                val videoBytes = api.waitForVideo(jobId) { progress ->
+                    autoVideoProgress = progress.progress
+                    notice = "در حال تولید ویدیو با $modelName… ${progress.progress}%"
+                }
+                onVideoCreated(videoBytes, videoPrompt.take(3900), modelName)
+                memoryStore.markVideoSaved(activeTaskId)
+                notice = "ویدیو با مدل $modelName ساخته و در گالری EMA ذخیره شد."
+            } catch (failure: Exception) {
+                error = failure.message ?: "تولید خودکار ویدیو ناموفق بود."
+                notice = "ساخت متن و سناریو تمام شد؛ تولید فایل ویدیو نیاز به بررسی دارد."
+            } finally {
+                autoVideoBusy = false
+            }
         }
     }
 
