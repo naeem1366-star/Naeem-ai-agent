@@ -302,7 +302,7 @@ Deno.serve(async (request: Request) => {
     return reply({ ok: true, message: inserted?.[0] || null });
   }
 
-  // Provider registry. Automatic chat prioritizes verified free Experiential/Luna, then Groq; paid routes stay blocked.
+  // Provider registry. Automatic chat uses Groq, verified-free EMA/Gisoo, OpenRouter Free, then other verified-free routes. Paid routes stay blocked.
   // Paid providers are never used by automatic chat; their credentials stay in Edge Function secrets.
   const aiProviderConfigs = (): any[] => {
     const experientialKey = Deno.env.get("EXPLABS_API_KEY") || "";
@@ -315,7 +315,7 @@ Deno.serve(async (request: Request) => {
     const openRouterBase = "https://openrouter.ai/api/v1";
     const openRouterModel = Deno.env.get("OPENROUTER_CHAT_MODEL") || "openai/gpt-4o";
     return [
-      // Experiential free-only is the primary automatic text route; the resolver ranks Luna first.
+      // Experiential/Luna remains a verified-free fallback after Groq, EMA/Gisoo and OpenRouter.
       ...(experientialKey ? [{
         name: "Experiential Labs", key: experientialKey,
         base: "https://api.experientiallabs.ai/v1",
@@ -323,7 +323,7 @@ Deno.serve(async (request: Request) => {
         visionModel: experientialFreeModel,
         imageModel: "", speechModel: "", experiential: true,
       }] : []),
-      // Groq is the first fallback after Experiential/Luna. Never bill the EMA wallet for this lane.
+      // Groq is the first automatic route. Never bill the EMA wallet for this lane.
       {
         name: "Groq", key: Deno.env.get("GROQ_API_KEY") || "",
         base: "https://api.groq.com/openai/v1",
@@ -4614,11 +4614,15 @@ Deno.serve(async (request: Request) => {
           if (lastFailure === "provider_unavailable") {
             lastFailure = provider.openrouterFree
               ? "OpenRouter_no_verified_free_text_model"
-              : containsImage
-                ? "Experiential_no_callable_free_vision_model"
-                : "Experiential_no_callable_free_only_model";
+              : provider.name === "Groq"
+                ? "Groq_no_callable_text_model"
+                : provider.experiential && containsImage
+                  ? "Experiential_no_callable_free_vision_model"
+                  : provider.experiential
+                    ? "Experiential_no_callable_free_only_model"
+                    : "Free_provider_no_compatible_model";
           }
-          console.info("EMA skipped Experiential because no compatible free-only model was returned.", {
+          console.info("EMA skipped free provider because no compatible verified-free model was returned.", {
             modality: containsImage ? "vision" : "text",
             previous_failure: lastFailure,
           });
