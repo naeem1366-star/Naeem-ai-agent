@@ -23,8 +23,8 @@ android {
         applicationId 'com.naeem.ai'
         minSdk 26
         targetSdk 35
-        versionCode 151
-        versionName '151-EMA-COMMAND-CENTER'
+        versionCode 152
+        versionName '152-EMA-PLUGIN-CENTER-TEST'
         buildConfigField 'String', 'CHAT_GATEWAY_URL', '"' + chatGatewayUrl.replace('\\', '\\\\').replace('"', '\\"') + '"'
     }
 
