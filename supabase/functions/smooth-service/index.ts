@@ -4538,7 +4538,7 @@ Deno.serve(async (request: Request) => {
         .filter((item: any) => item?.active !== false && /^[a-zA-Z0-9._:/-]{1,180}$/.test(String(item?.id || "")))
         .map((item: any) => String(item.id).trim());
       const preferred = String(provider.model || "").trim();
-      const models = [...new Set([preferred, ...available].filter(Boolean))].slice(0, 100);
+      const models = [...new Set([preferred, ...available].filter(Boolean))].slice(0, 12);
       groqFreeModelCache.set(cacheKey, {
         expiresAt: Date.now() + PROVIDER_CATALOG_TTL_MS,
         models,
