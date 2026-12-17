@@ -3,12 +3,13 @@ on:
   push:
     branches:
       - "feature/ema-auto-studio-20261217"
+      - "feature/ema-smart-history-updates-20261217"
 
 permissions:
   contents: read
 
 concurrency:
-  group: ema-auto-studio-preview
+  group: ema-preview-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -75,7 +76,7 @@ jobs:
       - name: Upload signed preview APK
         uses: actions/upload-artifact@v4
         with:
-          name: EMA-Auto-Studio-${{ github.run_number }}
+          name: EMA-Android-Preview-${{ github.run_number }}
           path: EMA-Auto-Studio.apk
           if-no-files-found: error
           retention-days: 7
