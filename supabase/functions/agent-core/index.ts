@@ -91,7 +91,9 @@ Deno.serve(async (request: Request) => {
       const inventory = await gatewayFetch("/v1/ai/capabilities", { method: "GET" });
       const models: any[] = [];
       const inferMaker = (item: any) => {
-        const raw = String(item?.maker || item?.provider || item?.owned_by || item?.publisher || item?.id || item?.name || "").toLowerCase();
+        const raw = [item?.maker, item?.provider, item?.owned_by, item?.publisher, item?.id, item?.name]
+          .filter((value) => typeof value === "string" && value.trim())
+          .join(" ").toLowerCase();
         if (/astra/.test(raw)) return "Astra";
         if (/claude|anthropic/.test(raw)) return "Anthropic";
         if (/gpt|openai|o[134]/.test(raw)) return "OpenAI";
