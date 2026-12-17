@@ -4642,7 +4642,19 @@ fun NaeemApp(
                             accessTokenProvider = chatAccessTokenProvider,
                             isEnglish = isEnglish,
                             onClose = { showWorkspace = false },
-                            onRequestLogin = { showWorkspace = false; onRequestLogin() }
+                            onRequestLogin = { showWorkspace = false; onRequestLogin() },
+                            onVideoCreated = { bytes, videoPrompt, modelName ->
+                                val saved = withContext(Dispatchers.IO) { dataStore.saveVideo(bytes, videoPrompt, modelName) }
+                                albumVideos = dataStore.videos()
+                                messages.add(ChatMessage(
+                                    "ویدیوی پروژه با مدل «$modelName» ساخته شد و در گالری EMA ذخیره شد.",
+                                    false,
+                                    mediaPath = saved.file.absolutePath,
+                                    mediaKind = "video"
+                                ))
+                                conversationStore.save(activeConversationId, messages)
+                                conversationRefresh++
+                            }
                         )
                     }
                 }
