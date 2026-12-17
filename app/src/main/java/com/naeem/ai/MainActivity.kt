@@ -1442,8 +1442,9 @@ fun NaeemApp(
         onTextDelta: suspend (String) -> Unit = {},
         onProviderSwitch: suspend (String) -> Unit = {}
     ): String {
-        val isShortConfirmation = Regex("(?i)^(?:بله|آره|اره|تأیید|تایید|انجام بده|بساز|اجرا کن|yes|y|confirm|approved|do it|go ahead)[.!؟ ]*$")
-            .matches(text.trim())
+        val confirmationText = text.trim().lowercase()
+        val isShortConfirmation = listOf("بله", "آره", "اره", "تأیید", "تایید", "باشه", "اوکی", "انجام بده", "بساز", "اجرا کن", "yes", "y", "confirm", "approved", "do it", "go ahead")
+            .any { confirmationText == it || confirmationText.startsWith("$it ") || confirmationText.startsWith("$it،") || confirmationText.startsWith("$it,") }
         if (!isShortConfirmation) {
             higgsfieldQuoteRef = ""
             higgsfieldQuoteSummary = ""
