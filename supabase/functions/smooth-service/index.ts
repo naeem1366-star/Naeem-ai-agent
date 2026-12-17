@@ -4317,7 +4317,6 @@ Deno.serve(async (request: Request) => {
       }
       try {
         const catalog = await fetchGisooCatalog("chat");
-        const pinnedFreeModel = String(Deno.env.get("GISOO_FREE_CHAT_MODEL") || "").trim();
         const freeRows = (catalog.data || []).filter((item: any) => {
           const pricing = item?.pricing || {};
           const rateFields = Object.entries(pricing).filter(([key, value]) =>
@@ -4325,9 +4324,11 @@ Deno.serve(async (request: Request) => {
             (typeof value === "number" || (typeof value === "string" && value.trim() !== ""))
           ).map(([, value]) => Number(value));
           const zeroRated = rateFields.length > 0 && rateFields.every((value) => Number.isFinite(value) && value <= 0);
-          return item.free === true || item.is_free === true || item.isFree === true ||
-            pricing.free === true || pricing.is_free === true || zeroRated ||
-            (!!pinnedFreeModel && item.id === pinnedFreeModel);
+          const explicitlyFree = item.free === true || item.is_free === true || item.isFree === true ||
+            pricing.free === true || pricing.is_free === true;
+          const noPositivePrice = rateFields.length === 0 ||
+            rateFields.every((value) => Number.isFinite(value) && value <= 0);
+          return zeroRated || (explicitlyFree && noPositivePrice);
         });
         const selected = freeRows.find((item: any) => String(item?.id || "") === requestedModel);
         if (!selected) return reply({ error: { code: "GISOO_MODEL_NOT_FREE", message: "این مدل در کاتالوگ فعلی به‌عنوان رایگان تأیید نشده است." } }, 403);
@@ -4348,7 +4349,6 @@ Deno.serve(async (request: Request) => {
       if (!containsImage && gisooKey && gisooBaseAllowed) {
       try {
         const catalog = await fetchGisooCatalog("chat");
-        const pinnedFreeModel = String(Deno.env.get("GISOO_FREE_CHAT_MODEL") || "").trim();
         const freeRows = (catalog.data || []).filter((item: any) => {
           const pricing = item?.pricing || {};
           const rateFields = Object.entries(pricing).filter(([key, value]) =>
@@ -4356,9 +4356,11 @@ Deno.serve(async (request: Request) => {
             (typeof value === "number" || (typeof value === "string" && value.trim() !== ""))
           ).map(([, value]) => Number(value));
           const zeroRated = rateFields.length > 0 && rateFields.every((value) => Number.isFinite(value) && value <= 0);
-          return item.free === true || item.is_free === true || item.isFree === true ||
-            pricing.free === true || pricing.is_free === true || zeroRated ||
-            (!!pinnedFreeModel && item.id === pinnedFreeModel);
+          const explicitlyFree = item.free === true || item.is_free === true || item.isFree === true ||
+            pricing.free === true || pricing.is_free === true;
+          const noPositivePrice = rateFields.length === 0 ||
+            rateFields.every((value) => Number.isFinite(value) && value <= 0);
+          return zeroRated || (explicitlyFree && noPositivePrice);
         });
         const gisooFreeProviders = freeRows.map((item: any) => ({
           name: "Gisoo Free", key: gisooKey, base: gisooBase,
