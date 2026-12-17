@@ -4585,12 +4585,12 @@ Deno.serve(async (request: Request) => {
     let usedModel = "";
     let lastFailure = "provider_unavailable";
     let stopFallbacks = false;
-    const fallbackDeadline = Date.now() + 90000;
+    const fallbackDeadline = Date.now() + 120000;
     let fallbackAttempts = 0;
     const fallbackSwitches: string[] = [];
     let lastAttemptLabel = "";
     for (const provider of candidates) {
-      if (Date.now() >= fallbackDeadline || fallbackAttempts >= 100) break;
+      if (Date.now() >= fallbackDeadline || fallbackAttempts >= 150) break;
       const providerPayload = payloadFor(provider);
       try {
         let modelCandidates = provider.experiential
