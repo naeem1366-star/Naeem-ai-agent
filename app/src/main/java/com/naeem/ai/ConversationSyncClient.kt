@@ -55,7 +55,10 @@ class ConversationSyncClient {
             val role = item.optString("role")
             if (role != "user" && role != "assistant") return@mapNotNull null
             val text = textContent(item.opt("content")).trim()
-            if (text.isBlank()) null else StoredChatMessage(text.take(12000), role == "user")
+            if (text.isBlank()) null else StoredChatMessage(
+                text.take(12000), role == "user",
+                provider = item.optString("provider").takeIf { it.isNotBlank() && it != "null" }
+            )
         }
     }
 
@@ -121,7 +124,8 @@ class ConversationSyncClient {
                 if (message.text.isNotBlank()) {
                     messages.put(JSONObject()
                         .put("role", if (message.fromUser) "user" else "assistant")
-                        .put("content", message.text.take(12000)))
+                        .put("content", message.text.take(12000))
+                        .put("provider", message.provider ?: JSONObject.NULL))
                 }
             }
             val payload = JSONObject()
