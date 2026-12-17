@@ -332,9 +332,30 @@ Deno.serve(async (request: Request) => {
     return reply({ ok: true, message: inserted?.[0] || null });
   }
 
-  // Provider registry. Automatic chat prioritizes verified-free Gisoo Luna, then Groq, then other verified-free routes. Paid routes stay blocked.
-  // Paid providers are never used by automatic chat; their credentials stay in Edge Function secrets.
+  // Automatic chat prioritizes APInex free-category Claude Opus, GPT-6 Luna and DeepSeek; existing free routes remain fallbacks.
+  // Never silently select a paid model. APInex credentials remain server-side.
+  const displayModelName = (modelId: string): string => {
+    const raw = String(modelId || "");
+    const id = raw.replace(/^free\//i, "");
+    const known: Record<string, string> = {
+      "claude-opus-4.6": "Claude Opus 4.6",
+      "claude-sonnet-4.6": "Claude Sonnet 4.6",
+      "gpt-6-luna": "GPT-6 Luna",
+      "deepseek-v4.1-flash": "DeepSeek V4.1 Flash",
+      "openai/gpt-oss-120b": "GPT OSS 120B",
+      "gpt-oss-120b": "GPT OSS 120B",
+    };
+    return known[id.toLowerCase()] || known[raw.toLowerCase()] ||
+      id.replace(/[._-]+/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
+  };
   const aiProviderConfigs = (): any[] => {
+    const apinexKey = Deno.env.get("APINEX_API_KEY") || "";
+    const apinexBase = "https://api.apinex.bond/v1";
+    const apinexModels = [
+      { id: "free/claude-opus-4.6", priority: 1 },
+      { id: "free/gpt-6-luna", priority: 2 },
+      { id: "free/deepseek-v4.1-flash", priority: 3 },
+    ];
     const experientialKey = Deno.env.get("EXPLABS_API_KEY") || "";
     const experientialFreeModel = (Deno.env.get("EXPLABS_FREE_CHAT_MODEL") || "gpt-6-luna").replace(/:free$/i, "") + ":free";
     const netarzKey = Deno.env.get("NETARZ_API_KEY") || Deno.env.get("CHAT_PRIMARY_API_KEY") || Deno.env.get("Netarz") || "";
@@ -345,7 +366,13 @@ Deno.serve(async (request: Request) => {
     const openRouterBase = "https://openrouter.ai/api/v1";
     const openRouterModel = Deno.env.get("OPENROUTER_CHAT_MODEL") || "openai/gpt-4o";
     return [
-      // Experiential/Luna is a later verified-free fallback; Gisoo Luna is the first route when present.
+      ...(apinexKey ? apinexModels.map((item) => ({
+        name: displayModelName(item.id), key: apinexKey, base: apinexBase,
+        model: item.id, visionModel: item.id,
+        imageModel: "", speechModel: "",
+        apinexFree: true, apinexPriority: item.priority,
+      })) : []),
+      // Experiential free models remain available after the APInex routes.
       ...(experientialKey ? [{
         name: "Experiential Labs", key: experientialKey,
         base: "https://api.experientiallabs.ai/v1",
@@ -885,9 +912,14 @@ Deno.serve(async (request: Request) => {
       const providers = aiProviderConfigs();
       const paidChatFallbacksEnabled = Deno.env.get("EMA_CHAT_PAID_FALLBACK_ENABLED") === "true";
       const chatOrder = providers.filter((provider) =>
-        ["Experiential Labs", "Groq"].includes(provider.name) ||
+        provider.name === "Groq" || provider.apinexFree === true || provider.name === "Experiential Labs" ||
         (paidChatFallbacksEnabled && ["Z.ai", "Gemini", "NetArz", "GapGPT", "OpenRouter"].includes(provider.name))
-      );
+      ).sort((a, b) => {
+        const rank = (provider: any) => provider.name === "Groq" ? 1
+          : provider.apinexFree === true ? Number(provider.apinexPriority || 0) + 1
+          : provider.name === "Experiential Labs" ? 5 : 10;
+        return rank(a) - rank(b);
+      });
       const roleFor = (index: number) => index === 0 ? "primary" : `fallback_${index}`;
       const byName = (name: string) => providers.find((provider) => provider.name === name);
       const netarz = byName("NetArz");
@@ -2545,7 +2577,7 @@ Deno.serve(async (request: Request) => {
       }));
       const paidChatFallbacksEnabled = Deno.env.get("EMA_CHAT_PAID_FALLBACK_ENABLED") === "true";
       const chatRoute = configuredProviders.filter((item) =>
-        ["Experiential Labs", "Groq"].includes(item.name) ||
+        (item.apinexFree === true) || ["Experiential Labs", "Groq"].includes(item.name) ||
         (paidChatFallbacksEnabled && ["Z.ai", "Gemini", "NetArz", "GapGPT"].includes(item.name))
       );
       return {
@@ -2594,7 +2626,7 @@ Deno.serve(async (request: Request) => {
         },
         notes: [
           "Only models returned by the authenticated callable-model endpoint are listed as accessible through this Experiential key.",
-          "EMA tries only callable Experiential Labs model IDs ending in :free, in this order: GPT-6 Luna, DeepSeek, then the remaining free-only models returned by the live catalog. For image analysis it additionally requires image input modality. If no compatible free model is callable, EMA falls back to Groq for text only and never silently uses a paid model.",
+          "Automatic chat tries APInex free-category Claude Opus 4.6, GPT-6 Luna and DeepSeek V4.1 Flash first. If a model is unavailable or not entitled for the account, EMA tries the next free route, then existing Experiential Labs and Groq fallbacks. Paid models are never silently selected.",
           "Paid chat fallbacks (Z.ai, Gemini, NetArz, GapGPT) are disabled by default to avoid hidden provider charges. They are enabled only when the server secret EMA_CHAT_PAID_FALLBACK_ENABLED is exactly true.",
           "Image and video generation use Experiential :free model IDs first. NetArz media models are shown as paid alternatives and are never selected automatically.",
           "Catalog presence does not mean every modality is already wired into the EMA user interface.",
@@ -4334,13 +4366,15 @@ Deno.serve(async (request: Request) => {
     const configuredFreeProviders = aiProviderConfigs().filter((provider) =>
       provider.model && (!containsImage || !!provider.visionModel) &&
       (!provider.experiential || String(provider.model).endsWith(":free")) &&
-      ["Groq", "Experiential Labs"].includes(provider.name)
+      (provider.apinexFree === true || ["Groq", "Experiential Labs"].includes(provider.name))
     );
     const selectedFreeProvider = requestedProvider.startsWith("experiential_")
       ? "Experiential Labs"
       : requestedProvider === "groq" ? "Groq" : "";
     const freeProviderPriority = (provider: any) =>
-      provider.name === "Groq" ? 1 : provider.name === "Experiential Labs" ? 2 : 9;
+      provider.name === "Groq" ? 1
+        : provider.apinexFree === true ? Number(provider.apinexPriority || 0) + 1
+        : provider.name === "Experiential Labs" ? 5 : 9;
     const orderedFreeProviders = [...configuredFreeProviders].sort((a, b) =>
       freeProviderPriority(a) - freeProviderPriority(b)
     );
@@ -4624,7 +4658,7 @@ Deno.serve(async (request: Request) => {
             const providerText = await upstream.text();
             const providerDetail = providerText.slice(0, 240);
             lastFailure = provider.name + "_http_" + upstream.status;
-            const isFreeRoute = provider.experiential || provider.name === "Groq" || provider.openrouterFree;
+            const isFreeRoute = provider.apinexFree || provider.experiential || provider.name === "Groq" || provider.openrouterFree;
             // A 413 from a free provider can mean its TPM/context ceiling is lower
             // than this conversation. Do not stop the automatic free chain: try
             // the next verified-free provider/model with the same user request.
@@ -4661,7 +4695,7 @@ Deno.serve(async (request: Request) => {
                 console.warn("EMA provider returned no text for a streaming request; trying the next free model", {
                   provider: provider.name, model: modelCandidate,
                 });
-                if (provider.experiential || provider.name === "Groq" || provider.openrouterFree) continue;
+                if (provider.apinexFree || provider.experiential || provider.name === "Groq" || provider.openrouterFree) continue;
                 break;
               }
               const frame1 = "data: " + JSON.stringify({ choices: [{ index: 0, delta: { content: completionText }, finish_reason: null }] }) + "\\n\\n";
@@ -4674,7 +4708,7 @@ Deno.serve(async (request: Request) => {
             if (!upstreamReader) {
               lastFailure = "empty_stream_body";
               console.warn("EMA provider returned HTTP 200 without a readable stream", { provider: provider.name, model: modelCandidate });
-              if (provider.experiential || provider.name === "Groq" || provider.openrouterFree) continue;
+              if (provider.apinexFree || provider.experiential || provider.name === "Groq" || provider.openrouterFree) continue;
               break;
             }
 
@@ -4712,7 +4746,8 @@ Deno.serve(async (request: Request) => {
               let timer: ReturnType<typeof setTimeout> | undefined;
               const readPromise = upstreamReader.read().then((value) => ({ kind: "read" as const, value }));
               const timeoutPromise = new Promise<{ kind: "timeout" }>((resolve) => {
-                timer = setTimeout(() => resolve({ kind: "timeout" }), 1200);
+                const firstTokenWaitMs = provider.apinexFree && /claude-opus-4\.6/i.test(modelCandidate) ? 3500 : 1200;
+                timer = setTimeout(() => resolve({ kind: "timeout" }), firstTokenWaitMs);
               });
               const outcome = await Promise.race([readPromise, timeoutPromise]);
               if (timer) clearTimeout(timer);
@@ -4743,7 +4778,7 @@ Deno.serve(async (request: Request) => {
               console.warn("EMA provider stream produced no usable first token; trying the next free model", {
                 provider: provider.name, model: modelCandidate, timed_out: firstTokenTimedOut,
               });
-              if (provider.experiential || provider.name === "Groq" || provider.openrouterFree) continue;
+              if (provider.apinexFree || provider.experiential || provider.name === "Groq" || provider.openrouterFree) continue;
               break;
             }
 
@@ -4757,7 +4792,7 @@ Deno.serve(async (request: Request) => {
               "Connection": "keep-alive",
               "X-Accel-Buffering": "no",
               "X-EMA-Provider": provider.name,
-              "X-EMA-Model": modelCandidate,
+              "X-EMA-Model": displayModelName(modelCandidate),
             };
             const encoder = new TextEncoder();
             const wrappedStream = new ReadableStream<Uint8Array>({
@@ -4787,7 +4822,7 @@ Deno.serve(async (request: Request) => {
           try { result = JSON.parse(providerText); } catch {
             lastFailure = "invalid_json";
             console.warn("EMA chat provider returned invalid JSON", { provider: provider.name, model: modelCandidate });
-            if (provider.experiential || provider.name === "Groq" || provider.openrouterFree) continue;
+            if (provider.apinexFree || provider.experiential || provider.name === "Groq" || provider.openrouterFree) continue;
             break;
           }
           const firstChoice = result?.choices?.[0];
@@ -4801,7 +4836,7 @@ Deno.serve(async (request: Request) => {
           if (!Array.isArray(result?.choices) || !result.choices.length || (!hasResponseText && !hasToolCalls)) {
             lastFailure = "empty_choices_or_content";
             console.warn("EMA provider returned an empty completion; trying the next free model", { provider: provider.name, model: modelCandidate });
-            if (provider.experiential || provider.name === "Groq" || provider.openrouterFree) continue;
+            if (provider.apinexFree || provider.experiential || provider.name === "Groq" || provider.openrouterFree) continue;
             break;
           }
           usedProvider = provider.name;
@@ -4856,7 +4891,7 @@ Deno.serve(async (request: Request) => {
     console.log("EMA free chat completed", { provider: usedProvider, model: usedModel, user_id: userId });
     return reply({
       ...result,
-      ema_provider: { name: usedProvider === "Groq" ? "ایما" : usedProvider, model: usedModel },
+      ema_provider: { name: "ایما", model: displayModelName(usedModel) },
     });
 
   } catch (error) {
