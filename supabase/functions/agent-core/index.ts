@@ -371,7 +371,7 @@ Deno.serve(async (request: Request) => {
           case "writer": case "script": return has("claude", "anthropic") ? 0 : has("gpt", "openai") ? 1 : has("gemini", "google") ? 2 : has("deepseek") ? 3 : 8;
           case "critic": case "quality": case "security": case "revision": return reasoning && has("deepseek", "claude", "anthropic") ? 0 : reasoning ? 1 : has("deepseek") ? 2 : has("claude", "anthropic") ? 3 : 8;
           case "designer": case "director": return has("gemini", "google") ? 0 : has("gpt", "openai") ? 1 : has("claude", "anthropic") ? 2 : 8;
-          case "voice": return has("elevenlabs", "audio", "tts") ? 0 : has("openai", "gpt") ? 1 : has("google", "gemini") ? 2 : 8;
+          case "voice": return has("google", "gemini") ? 0 : has("openai", "gpt") ? 1 : has("claude", "anthropic") ? 2 : 8;
           default: return reasoning ? 0 : 5;
         }
       };
