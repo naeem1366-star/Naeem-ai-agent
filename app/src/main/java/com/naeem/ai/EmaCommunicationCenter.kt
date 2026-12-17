@@ -8,6 +8,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
+import android.graphics.drawable.PictureDrawable
+import android.widget.ImageView
+import com.caverock.androidsvg.SVG
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -108,7 +112,7 @@ fun EmaCommunicationCenter(accessToken: String, onClose: () -> Unit) {
     LaunchedEffect(accessToken) { if (accessToken.isNotBlank()) load() else { loading = false; error = "برای استفاده از مرکز ارتباطات ابتدا وارد حساب ایما شو." } }
 
     Surface(Modifier.fillMaxSize(), color = Color(0xFF101722)) {
-        Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Column(Modifier.weight(1f)) {
                     Text("مرکز ارتباطات ایما", color = Color(0xFFE7C77B), style = MaterialTheme.typography.titleLarge)
@@ -243,6 +247,37 @@ fun EmaPluginCenter(onClose: () -> Unit) {
     }
 }
 
+private fun pluginLogoFile(pluginId: String): String = when (pluginId) {
+    "chatgpt" -> "openai.svg"
+    "gemini", "gmail", "drive", "calendar" -> "google.svg"
+    "claude" -> "anthropic.svg"
+    else -> "$pluginId.svg"
+}
+
+@Composable
+private fun PluginBrandLogo(pluginId: String, displayName: String) {
+    val context = LocalContext.current
+    val drawable = remember(pluginId) {
+        runCatching {
+            context.assets.open("provider-logos/${pluginLogoFile(pluginId)}").use { input ->
+                PictureDrawable(SVG.getFromInputStream(input).renderToPicture())
+            }
+        }.getOrNull()
+    }
+    if (drawable != null) {
+        AndroidView(
+            factory = { ImageView(it).apply { scaleType = ImageView.ScaleType.FIT_CENTER; setImageDrawable(drawable) } },
+            modifier = Modifier.size(42.dp)
+        )
+    } else {
+        Surface(color = Color(0xFF26364A), shape = RoundedCornerShape(12.dp), modifier = Modifier.size(42.dp)) {
+            Box(contentAlignment = Alignment.Center) {
+                Text(displayName.take(1).uppercase(), color = Color.White, style = MaterialTheme.typography.titleMedium)
+            }
+        }
+    }
+}
+
 private data class EmaPluginEntry(val id:String,val name:String,val category:String,val description:String,val connection:String)
 
 @Composable
@@ -270,14 +305,14 @@ private fun PluginCatalogSection() {
             EmaPluginEntry("discord","Discord","پیام‌رسان‌ها","ربات و اتصال فضای کاری","OAuth رسمی")
         )
     }
-    var installed by remember { mutableStateOf(plugins.filter { prefs.getBoolean("installed_" + it.id, false) }.map { it.id }.toSet()) }
+    var selected by remember { mutableStateOf(plugins.filter { prefs.getBoolean("selected_" + it.id, false) }.map { it.id }.toSet()) }
     var expanded by remember { mutableStateOf(false) }
     Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1A2635))) {
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Column(Modifier.weight(1f)) {
                     Text("فروشگاه پلاگین‌ها", color = Color.White, style = MaterialTheme.typography.titleMedium)
-                    Text("${installed.size} پلاگین انتخاب شده · ${plugins.size} قابلیت در فهرست", color = Color(0xFFADB8C8), style = MaterialTheme.typography.labelSmall)
+                    Text("${selected.size} پلاگین در فهرست · ${plugins.size} قابلیت قابل اتصال", color = Color(0xFFADB8C8), style = MaterialTheme.typography.labelSmall)
                 }
                 TextButton(onClick = { expanded = !expanded }) { Text(if (expanded) "جمع‌کردن" else "مشاهده فهرست", color = Color(0xFFE7C77B)) }
             }
@@ -286,23 +321,25 @@ private fun PluginCatalogSection() {
                     Text(category, color = Color(0xFFE7C77B), style = MaterialTheme.typography.labelLarge)
                     entries.forEach { plugin ->
                         Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                            PluginBrandLogo(plugin.id, plugin.name)
+                            Spacer(Modifier.width(10.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(plugin.name, color = Color.White, style = MaterialTheme.typography.bodyMedium)
                                 Text(plugin.description, color = Color(0xFFADB8C8), style = MaterialTheme.typography.bodySmall)
                                 Text(plugin.connection, color = Color(0xFF91A9C6), style = MaterialTheme.typography.labelSmall)
                             }
-                            val isInstalled = installed.contains(plugin.id)
+                            val isSelected = selected.contains(plugin.id)
                             TextButton(onClick = {
-                                val next = installed.toMutableSet()
-                                if (isInstalled) next.remove(plugin.id) else next.add(plugin.id)
-                                installed = next
-                                prefs.edit().putBoolean("installed_" + plugin.id, !isInstalled).apply()
-                            }) { Text(if (isInstalled) "حذف" else "نصب", color = if (isInstalled) Color(0xFFFFA0A0) else Color(0xFFE7C77B)) }
+                                val next = selected.toMutableSet()
+                                if (isSelected) next.remove(plugin.id) else next.add(plugin.id)
+                                selected = next
+                                prefs.edit().putBoolean("selected_" + plugin.id, !isSelected).remove("installed_" + plugin.id).apply()
+                            }) { Text(if (isSelected) "برداشتن از فهرست" else "افزودن به فهرست", color = if (isSelected) Color(0xFFFFA0A0) else Color(0xFFE7C77B)) }
                         }
                         HorizontalDivider(color = Color(0x334C617A))
                     }
                 }
-                Text("نصب در این نسخه، انتخاب پلاگین را در فهرست ایما ذخیره می‌کند. اتصال حساب و اجرای واقعی هر سرویس پس از پیاده‌سازی OAuth/API همان سرویس فعال می‌شود.", color = Color(0xFFFFD18A), style = MaterialTheme.typography.bodySmall)
+                Text("این دکمه فقط پلاگین را به فهرست انتخابی ایما اضافه یا از آن کم می‌کند؛ اتصال حساب یا نصب واقعی انجام نمی‌شود. هر سرویس پس از تکمیل اتصال رسمی OAuth/API در همین‌جا وضعیت «متصل» می‌گیرد.", color = Color(0xFFFFD18A), style = MaterialTheme.typography.bodySmall)
             }
         }
     }
