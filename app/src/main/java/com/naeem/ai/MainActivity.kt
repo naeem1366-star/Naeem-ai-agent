@@ -116,6 +116,7 @@ import com.naeem.ai.core.assistant.*
 import java.io.File
 import java.text.NumberFormat
 import java.util.Locale
+import org.json.JSONObject
 
 internal fun cleanEmaModelName(rawName: String): String {
     val pricingStart = Regex(
@@ -270,6 +271,12 @@ data class ChatMessage(
     val provider: String? = null,
     val mediaPath: String? = null,
     val mediaKind: String? = null
+)
+
+private data class PendingEmaPluginToolApproval(
+    val call: EmaMcpToolCall,
+    val quoteSummary: String,
+    val completion: CompletableDeferred<Boolean>
 )
 
 class MainActivity : FragmentActivity() {
@@ -1082,6 +1089,9 @@ fun NaeemApp(
     }
     var pendingAssistantAction by remember { mutableStateOf<AssistantAction?>(null) }
     var pendingJournalDetail by remember { mutableStateOf<String?>(null) }
+    var pendingEmaPluginToolApproval by remember { mutableStateOf<PendingEmaPluginToolApproval?>(null) }
+    var higgsfieldQuoteRef by remember { mutableStateOf("") }
+    var higgsfieldQuoteSummary by remember { mutableStateOf("") }
     var showFinance by remember { mutableStateOf(false) }
     var showHub by remember { mutableStateOf(false) }
     var showCommunicationHub by remember { mutableStateOf(false) }
@@ -1446,6 +1456,57 @@ fun NaeemApp(
                 providerId = selectedChatProvider,
                 allowPaid = paidModelConfirmed,
                 approvedMaxCredits = approvedPaidCredits,
+                mcpTools = EmaMcpConnector.openAiToolDefinitionsForChat(context)
+                    .takeIf { EmaMcpConnector.isHiggsfieldConnected(context) && it.length() > 0 },
+                onMcpToolCall = { call ->
+                    when (call.name) {
+                        "estimate_image_cost", "estimate_video_cost" -> {
+                            val result = EmaMcpConnector.callHiggsfieldTool(context, call.name, call.arguments)
+                            val payload = result.optJSONObject("result")
+                                ?.optJSONObject("structuredContent")
+                                ?: result.optJSONObject("result")
+                                ?: result
+                            val quoteRef = payload.optString("quote_ref")
+                            val cost = payload.optJSONObject("cost")
+                            val credits = if (cost != null && cost.has("credits")) cost.optString("credits") else ""
+                            withContext(Dispatchers.Main) {
+                                higgsfieldQuoteRef = quoteRef
+                                higgsfieldQuoteSummary = if (credits.isNotBlank()) "برآورد هزینه: $credits اعتبار Higgsfield" else payload.toString().take(900)
+                            }
+                            result.toString()
+                        }
+                        "generate_image", "generate_video" -> {
+                            val quoteRef = higgsfieldQuoteRef
+                            if (quoteRef.isBlank()) {
+                                "برای جلوگیری از اجرای بدون برآورد، ابتدا ابزار estimate_image_cost یا estimate_video_cost را اجرا کن و هزینه را به کاربر نشان بده."
+                            } else {
+                                val completion = CompletableDeferred<Boolean>()
+                                withContext(Dispatchers.Main) {
+                                    pendingEmaPluginToolApproval = PendingEmaPluginToolApproval(
+                                        call = call,
+                                        quoteSummary = higgsfieldQuoteSummary.ifBlank { "هزینه این عملیات باید پیش از اجرا تأیید شود." },
+                                        completion = completion
+                                    )
+                                }
+                                val approved = completion.await()
+                                withContext(Dispatchers.Main) { pendingEmaPluginToolApproval = null }
+                                if (!approved) {
+                                    withContext(Dispatchers.Main) { higgsfieldQuoteRef = ""; higgsfieldQuoteSummary = "" }
+                                    "کاربر اجرای تولید را لغو کرد؛ هیچ تصویری یا ویدئویی ساخته نشد و هزینه‌ای مصرف نشد."
+                                } else {
+                                    val approvedArguments = JSONObject(call.arguments.toString())
+                                    approvedArguments.put("params", JSONObject().put("ref", quoteRef))
+                                    val result = EmaMcpConnector.callHiggsfieldTool(
+                                        context, call.name, approvedArguments, userApprovedWrite = true
+                                    )
+                                    withContext(Dispatchers.Main) { higgsfieldQuoteRef = ""; higgsfieldQuoteSummary = "" }
+                                    result.toString()
+                                }
+                            }
+                        }
+                        else -> EmaMcpConnector.callHiggsfieldTool(context, call.name, call.arguments).toString()
+                    }
+                },
                 onTextDelta = onTextDelta,
                 onProviderSwitch = onProviderSwitch
             )
@@ -4073,6 +4134,36 @@ fun NaeemApp(
                                 Modifier.fillMaxWidth().padding(top = 2.dp),
                                 color = SupraGlass.Loading, trackColor = SupraGlass.LoadingTrack
                             )
+                        }
+                    }
+                }
+                pendingEmaPluginToolApproval?.let { pending ->
+                    Card(
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                        colors = CardDefaults.cardColors(containerColor = SupraGlass.Glass),
+                        shape = RoundedCornerShape(18.dp)
+                    ) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("تأیید اجرای ابزار Higgsfield", color = Gold, fontWeight = FontWeight.Bold)
+                            Text(
+                                if (pending.call.name == "generate_image") "ساخت تصویر با حساب Higgsfield"
+                                else "ساخت ویدئو با حساب Higgsfield",
+                                color = Color.White,
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                            Text(pending.quoteSummary, color = Muted, style = MaterialTheme.typography.bodySmall)
+                            Text("فقط با تأیید تو اجرا می‌شود. در صورت لغو، هیچ تولیدی ثبت نمی‌شود.", color = Muted, style = MaterialTheme.typography.labelSmall)
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                                Button(
+                                    onClick = { pending.completion.complete(true) },
+                                    colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Ink),
+                                    modifier = Modifier.weight(1f)
+                                ) { Text("تأیید و تولید") }
+                                OutlinedButton(
+                                    onClick = { pending.completion.complete(false) },
+                                    modifier = Modifier.weight(1f)
+                                ) { Text("لغو", color = Color.White) }
+                            }
                         }
                     }
                 }
