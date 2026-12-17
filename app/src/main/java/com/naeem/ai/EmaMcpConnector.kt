@@ -74,6 +74,21 @@ object EmaMcpConnector {
             EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
         )
 
+    fun reportFailure(message: String) {
+        mutableState.value = EmaMcpConnectState(message = message)
+    }
+
+    fun disconnectHiggsfield(context: Context) {
+        runCatching {
+            securePrefs(context).edit()
+                .remove(KEY_ACCESS_TOKEN).remove(KEY_REFRESH_TOKEN).remove(KEY_EXPIRES_AT)
+                .remove(KEY_TOOLS).apply()
+            mutableState.value = EmaMcpConnectState(message = "اتصال Higgsfield قطع شد.")
+        }.onFailure {
+            mutableState.value = EmaMcpConnectState(message = "قطع اتصال انجام نشد: ${it.message ?: "خطای نامشخص"}")
+        }
+    }
+
     fun refreshStatus(context: Context) {
         runCatching {
             val prefs = securePrefs(context)
