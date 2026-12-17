@@ -23,8 +23,8 @@ android {
         applicationId 'com.naeem.ai'
         minSdk 26
         targetSdk 35
-        versionCode 155
-        versionName '155-EMA-HIGGSFIELD-CHAT-TOOLS'
+        versionCode 156
+        versionName '156-EMA-GITHUB-META-MCP'
         buildConfigField 'String', 'CHAT_GATEWAY_URL', '"' + chatGatewayUrl.replace('\\', '\\\\').replace('"', '\\"') + '"'
     }
 
