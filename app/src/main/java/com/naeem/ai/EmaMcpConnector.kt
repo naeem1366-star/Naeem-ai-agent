@@ -51,6 +51,7 @@ object EmaMcpConnector {
     private const val KEY_AUTH_ENDPOINT = "higgsfield_auth_endpoint"
     private const val KEY_TOKEN_ENDPOINT = "higgsfield_token_endpoint"
     private const val KEY_RESOURCE = "higgsfield_resource"
+    private const val KEY_ISSUER = "higgsfield_issuer"
     private const val KEY_ACCESS_TOKEN = "higgsfield_access_token"
     private const val KEY_REFRESH_TOKEN = "higgsfield_refresh_token"
     private const val KEY_EXPIRES_AT = "higgsfield_expires_at"
@@ -127,6 +128,10 @@ object EmaMcpConnector {
         }
 
         val redirect = REDIRECT_URI
+        val supportedScopes = protected.optJSONArray("scopes_supported") ?: JSONArray()
+        val requestedScopes = (0 until supportedScopes.length())
+            .map { supportedScopes.optString(it) }
+            .filter { it.isNotBlank() }
         val registration = JSONObject()
             .put("client_name", "EMA Android")
             .put("redirect_uris", JSONArray().put(redirect))
@@ -134,7 +139,7 @@ object EmaMcpConnector {
             .put("response_types", JSONArray().put("code"))
             .put("token_endpoint_auth_method", "none")
             .put("application_type", "native")
-            .put("scope", "openid")
+            .apply { if (requestedScopes.isNotEmpty()) put("scope", requestedScopes.joinToString(" ")) }
         val registered = postJson(registrationEndpoint, registration)
         val clientId = registered.optString("client_id")
         if (clientId.isBlank()) throw IllegalStateException("ثبت کلاینت OAuth در Higgsfield شناسه‌ای برنگرداند.")
@@ -154,6 +159,7 @@ object EmaMcpConnector {
             .putString(KEY_AUTH_ENDPOINT, authorizationEndpoint)
             .putString(KEY_TOKEN_ENDPOINT, tokenEndpoint)
             .putString(KEY_RESOURCE, resource)
+            .putString(KEY_ISSUER, issuer)
             .apply()
 
         val authUri = Uri.parse(authorizationEndpoint).buildUpon()
@@ -164,6 +170,7 @@ object EmaMcpConnector {
             .appendQueryParameter("code_challenge_method", "S256")
             .appendQueryParameter("state", state)
             .appendQueryParameter("resource", resource)
+            .apply { if (requestedScopes.isNotEmpty()) appendQueryParameter("scope", requestedScopes.joinToString(" ")) }
             .build()
         withContext(Dispatchers.Main) {
             val intent = Intent(Intent.ACTION_VIEW, authUri)
@@ -195,6 +202,13 @@ object EmaMcpConnector {
         val clientId = prefs.getString(KEY_CLIENT_ID, null)
         val tokenEndpoint = prefs.getString(KEY_TOKEN_ENDPOINT, null)
         val resource = prefs.getString(KEY_RESOURCE, null)
+        val expectedIssuer = prefs.getString(KEY_ISSUER, null)
+        val returnedIssuer = callback.getQueryParameter("iss")
+        if (!returnedIssuer.isNullOrBlank() && !expectedIssuer.isNullOrBlank() && returnedIssuer.trimEnd('/') != expectedIssuer.trimEnd('/')) {
+            clearPending(prefs)
+            mutableState.value = EmaMcpConnectState(message = "شناسه صادرکننده OAuth با سرور مجوز مطابقت ندارد؛ برای امنیت اتصال متوقف شد.")
+            return@withContext
+        }
         if (code.isNullOrBlank() || verifier.isNullOrBlank() || clientId.isNullOrBlank() || tokenEndpoint.isNullOrBlank()) {
             clearPending(prefs)
             mutableState.value = EmaMcpConnectState(message = "اطلاعات بازگشت از ورود کامل نیست؛ دوباره متصل شو.")
@@ -351,7 +365,7 @@ object EmaMcpConnector {
     private fun clearPending(prefs: android.content.SharedPreferences) {
         prefs.edit()
             .remove(KEY_STATE).remove(KEY_VERIFIER).remove(KEY_CLIENT_ID)
-            .remove(KEY_AUTH_ENDPOINT).remove(KEY_TOKEN_ENDPOINT).remove(KEY_RESOURCE)
+            .remove(KEY_AUTH_ENDPOINT).remove(KEY_TOKEN_ENDPOINT).remove(KEY_RESOURCE).remove(KEY_ISSUER)
             .apply()
     }
 }
