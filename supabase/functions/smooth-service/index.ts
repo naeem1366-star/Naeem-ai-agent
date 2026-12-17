@@ -4416,7 +4416,6 @@ Deno.serve(async (request: Request) => {
           reason: containsImage ? "image_request_uses_image_provider" : !gisooKey ? "GISOO_API_KEY_MISSING" : "GISOO_BASE_URL_NOT_ALLOWED",
         });
       }
-      }
     }
 
     // OpenRouter is an automatic fallback for ordinary text chat only.
