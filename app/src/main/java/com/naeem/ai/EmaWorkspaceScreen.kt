@@ -1735,6 +1735,15 @@ private fun AgentDeskStation(
                 }
                 Text(agent.name, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1, textAlign = TextAlign.Center)
                 Text(agent.modelLabel, color = Color(0xFFE6D8BD), fontSize = 7.sp, maxLines = 2, lineHeight = 8.sp, textAlign = TextAlign.Center, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                if (agent.mediaModelLabel.isNotBlank()) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                        Box(Modifier.size(11.dp).clip(CircleShape).background(Color.White).padding(1.dp), contentAlignment = Alignment.Center) {
+                            ProviderLogo(agent.copy(modelMark = agent.mediaProvider, modelLabel = agent.mediaModelLabel, provider = agent.mediaProvider), Modifier.fillMaxSize())
+                        }
+                        Spacer(Modifier.width(2.dp))
+                        Text("ویدیو · " + agent.mediaModelLabel, color = Color(0xFFB8D5F2), fontSize = 5.5.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    }
+                }
                 Text(if (active) "در حال کار" else "آماده‌به‌کار", color = if (active) Color(0xFFFFD88A) else WorkspaceMuted, fontSize = 6.5.sp)
             }
         }
