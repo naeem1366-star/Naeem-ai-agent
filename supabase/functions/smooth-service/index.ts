@@ -302,7 +302,7 @@ Deno.serve(async (request: Request) => {
     return reply({ ok: true, message: inserted?.[0] || null });
   }
 
-  // Provider registry. Automatic chat prioritizes verified free Experiential/Luna, then Groq; paid routes stay blocked.
+  // Provider registry. Automatic chat uses Groq, verified-free EMA/Gisoo, OpenRouter Free, then other verified-free routes. Paid routes stay blocked.
   // Paid providers are never used by automatic chat; their credentials stay in Edge Function secrets.
   const aiProviderConfigs = (): any[] => {
     const experientialKey = Deno.env.get("EXPLABS_API_KEY") || "";
@@ -315,7 +315,7 @@ Deno.serve(async (request: Request) => {
     const openRouterBase = "https://openrouter.ai/api/v1";
     const openRouterModel = Deno.env.get("OPENROUTER_CHAT_MODEL") || "openai/gpt-4o";
     return [
-      // Experiential free-only is the primary automatic text route; the resolver ranks Luna first.
+      // Experiential/Luna remains a verified-free fallback after Groq, EMA/Gisoo and OpenRouter.
       ...(experientialKey ? [{
         name: "Experiential Labs", key: experientialKey,
         base: "https://api.experientiallabs.ai/v1",
@@ -323,7 +323,7 @@ Deno.serve(async (request: Request) => {
         visionModel: experientialFreeModel,
         imageModel: "", speechModel: "", experiential: true,
       }] : []),
-      // Groq is the first fallback after Experiential/Luna. Never bill the EMA wallet for this lane.
+      // Groq is the first automatic route. Never bill the EMA wallet for this lane.
       {
         name: "Groq", key: Deno.env.get("GROQ_API_KEY") || "",
         base: "https://api.groq.com/openai/v1",
@@ -408,12 +408,23 @@ Deno.serve(async (request: Request) => {
 
   const callChatProvider = async (provider: any, payload: any, timeoutMs: number) => {
     if (!provider.gemini) {
-      return await fetch(provider.base + "/chat/completions", {
-        method: "POST",
-        headers: { Authorization: "Bearer " + provider.key, "Content-Type": "application/json", Accept: "application/json", ...(provider.extraHeaders || {}) },
-        body: JSON.stringify(payload),
-        signal: AbortSignal.timeout(timeoutMs),
-      });
+      // Apply the timeout only until response headers arrive. Keeping the request
+      // signal alive would abort a healthy SSE body while Android is still reading it.
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        const response = await fetch(provider.base + "/chat/completions", {
+          method: "POST",
+          headers: { Authorization: "Bearer " + provider.key, "Content-Type": "application/json", Accept: "application/json", ...(provider.extraHeaders || {}) },
+          body: JSON.stringify(payload),
+          signal: controller.signal,
+        });
+        clearTimeout(timeout);
+        return response;
+      } catch (error) {
+        clearTimeout(timeout);
+        throw error;
+      }
     }
     const converted = geminiContentsFromMessages(payload.messages || []);
     const generationConfig: any = {
@@ -4295,6 +4306,11 @@ Deno.serve(async (request: Request) => {
     const selectedFreeProvider = requestedProvider.startsWith("experiential_")
       ? "Experiential Labs"
       : requestedProvider === "groq" ? "Groq" : "";
+    const freeProviderPriority = (provider: any) =>
+      provider.name === "Groq" ? 0 : provider.name === "Experiential Labs" ? 2 : 9;
+    const orderedFreeProviders = [...configuredFreeProviders].sort((a, b) =>
+      freeProviderPriority(a) - freeProviderPriority(b)
+    );
     const candidates = superAdminChatAccess && paidProviderNames[requestedProvider]
       ? aiProviderConfigs().filter((provider) => provider.name === paidProviderNames[requestedProvider])
       : selectedFreeProvider
@@ -4302,7 +4318,7 @@ Deno.serve(async (request: Request) => {
             ...configuredFreeProviders.filter((provider) => provider.name === selectedFreeProvider),
             ...configuredFreeProviders.filter((provider) => provider.name !== selectedFreeProvider),
           ]
-        : requestedProvider === "auto" ? configuredFreeProviders : [];
+        : requestedProvider === "auto" ? orderedFreeProviders : [];
     // Explicitly selected Gisoo models are callable here only when the live catalog
     // verifies that the exact model is free. Paid models remain on the separate
     // confirmed-and-billed "gisoo" route.
@@ -4362,15 +4378,14 @@ Deno.serve(async (request: Request) => {
             rateFields.every((value) => Number.isFinite(value) && value <= 0);
           return zeroRated || (explicitlyFree && noPositivePrice);
         });
-        const gisooFreeProviders = freeRows.map((item: any) => ({
+        const gisooFreeProviders = freeRows.filter((item: any) => String(item?.id || "").trim()).slice(0, 12).map((item: any) => ({
           name: "Gisoo Free", key: gisooKey, base: gisooBase,
           model: String(item.id), visionModel: "", imageModel: "", speechModel: "",
           gisooFree: true,
         }));
-        // Put verified zero-cost Gisoo models first for automatic text chat.
-        // If Gisoo is unavailable or rejects a model, the existing free-only
-        // fallback loop continues to Luna/Experiential, Groq, then OpenRouter Free.
-        candidates.unshift(...gisooFreeProviders);
+        // Order: Groq first, then verified-free EMA/Gisoo models, then later free routes.
+        const groqIndex = candidates.findIndex((provider) => provider.name === "Groq");
+        candidates.splice(groqIndex >= 0 ? groqIndex + 1 : 0, 0, ...gisooFreeProviders);
       } catch (error) {
         console.warn("EMA free Gisoo chat catalog unavailable; continuing with other free routes.", error instanceof Error ? error.message : "unknown");
       }
@@ -4396,8 +4411,10 @@ Deno.serve(async (request: Request) => {
             "X-OpenRouter-Title": "EMA",
           },
         };
+        const gisooIndex = candidates.findIndex((provider) => provider.gisooFree);
         const groqIndex = candidates.findIndex((provider) => provider.name === "Groq");
-        candidates.splice(groqIndex >= 0 ? groqIndex + 1 : candidates.length, 0, openRouterFreeProvider);
+        const insertAfter = gisooIndex >= 0 ? gisooIndex : groqIndex;
+        candidates.splice(insertAfter >= 0 ? insertAfter + 1 : candidates.length, 0, openRouterFreeProvider);
       }
     }
 
@@ -4539,7 +4556,7 @@ Deno.serve(async (request: Request) => {
           modalities.includes("text") &&
           Number.isFinite(promptPrice) && promptPrice === 0 &&
           Number.isFinite(completionPrice) && completionPrice === 0;
-      }).map((item: any) => String(item.id).trim()).slice(0, 8);
+      }).map((item: any) => String(item.id).trim()).slice(0, 100);
       openrouterFreeModelCache.set(cacheKey, {
         expiresAt: Date.now() + PROVIDER_CATALOG_TTL_MS,
         models,
@@ -4552,7 +4569,13 @@ Deno.serve(async (request: Request) => {
     let usedModel = "";
     let lastFailure = "provider_unavailable";
     let stopFallbacks = false;
+    // Bound the entire fallback chain so a dead provider cannot hold the chat open indefinitely.
+    const fallbackDeadline = Date.now() + 120000;
+    let fallbackAttempts = 0;
+    const fallbackSwitches: string[] = [];
+    let lastAttemptLabel = "";
     for (const provider of candidates) {
+      if (Date.now() >= fallbackDeadline || fallbackAttempts >= 150) break;
       const providerPayload = payloadFor(provider);
       try {
         let modelCandidates = provider.experiential
@@ -4574,11 +4597,15 @@ Deno.serve(async (request: Request) => {
           if (lastFailure === "provider_unavailable") {
             lastFailure = provider.openrouterFree
               ? "OpenRouter_no_verified_free_text_model"
-              : containsImage
-                ? "Experiential_no_callable_free_vision_model"
-                : "Experiential_no_callable_free_only_model";
+              : provider.name === "Groq"
+                ? "Groq_no_callable_text_model"
+                : provider.experiential && containsImage
+                  ? "Experiential_no_callable_free_vision_model"
+                  : provider.experiential
+                    ? "Experiential_no_callable_free_only_model"
+                    : "Free_provider_no_compatible_model";
           }
-          console.info("EMA skipped Experiential because no compatible free-only model was returned.", {
+          console.info("EMA skipped free provider because no compatible verified-free model was returned.", {
             modality: containsImage ? "vision" : "text",
             previous_failure: lastFailure,
           });
@@ -4586,8 +4613,15 @@ Deno.serve(async (request: Request) => {
         }
 
         for (const modelCandidate of modelCandidates) {
+          if (Date.now() >= fallbackDeadline || fallbackAttempts >= 150) break;
+          fallbackAttempts++;
+          const currentAttemptLabel = (provider.gisooFree ? "مدل ایما" : provider.name) + " · " + modelCandidate;
+          if (lastAttemptLabel && lastAttemptLabel !== currentAttemptLabel) {
+            fallbackSwitches.push("این مدل پاسخ نداد؛ ایما به‌صورت خودکار مدل را به " + currentAttemptLabel + " تغییر داد.");
+          }
+          lastAttemptLabel = currentAttemptLabel;
           providerPayload.model = modelCandidate;
-          const upstream = await callChatProvider(provider, providerPayload, 45000);
+          const upstream = await callChatProvider(provider, providerPayload, 10000);
           if (!upstream.ok) {
             const providerText = await upstream.text();
             const providerDetail = providerText.slice(0, 240);
@@ -4610,18 +4644,145 @@ Deno.serve(async (request: Request) => {
             break;
           }
           if (body?.stream === true) {
+            let streamBody = upstream.body;
+            const upstreamContentType = upstream.headers.get("content-type") || "";
+            if (!upstreamContentType.toLowerCase().includes("text/event-stream")) {
+              // Some compatible gateways ignore stream=true and return one JSON completion.
+              // Normalize that response into SSE so Android still receives incremental events.
+              const rawCompletion = await upstream.text();
+              let completionJson: any = null;
+              try { completionJson = JSON.parse(rawCompletion); } catch { completionJson = null; }
+              const completionContent = completionJson?.choices?.[0]?.message?.content;
+              const completionText = typeof completionContent === "string"
+                ? completionContent
+                : Array.isArray(completionContent)
+                  ? completionContent.map((part: any) => typeof part?.text === "string" ? part.text : "").join("")
+                  : "";
+              if (!completionText.trim()) {
+                lastFailure = "non_streaming_empty_completion";
+                console.warn("EMA provider returned no text for a streaming request; trying the next free model", {
+                  provider: provider.name, model: modelCandidate,
+                });
+                if (provider.experiential || provider.name === "Groq" || provider.gisooFree || provider.openrouterFree) continue;
+                break;
+              }
+              const frame1 = "data: " + JSON.stringify({ choices: [{ index: 0, delta: { content: completionText }, finish_reason: null }] }) + "\\n\\n";
+              const frame2 = "data: " + JSON.stringify({ choices: [{ index: 0, delta: {}, finish_reason: "stop" }] }) + "\\n\\n";
+              streamBody = new Response(frame1 + frame2 + "data: [DONE]\\n\\n", {
+                headers: { "Content-Type": "text/event-stream; charset=utf-8" },
+              }).body;
+            }
+            const upstreamReader = streamBody?.getReader();
+            if (!upstreamReader) {
+              lastFailure = "empty_stream_body";
+              console.warn("EMA provider returned HTTP 200 without a readable stream", { provider: provider.name, model: modelCandidate });
+              if (provider.experiential || provider.name === "Groq" || provider.gisooFree || provider.openrouterFree) continue;
+              break;
+            }
+
+            // Do not commit the response to Android until the provider emits a real text token.
+            // This lets EMA retry an HTTP-200 stream that is empty, malformed, or stalls before its first token.
+            const probeChunks: Uint8Array[] = [];
+            const probeDecoder = new TextDecoder();
+            let probeRemainder = "";
+            let firstTextToken = false;
+            let streamEndedBeforeText = false;
+            let firstTokenTimedOut = false;
+            const inspectSseLine = (line: string): boolean => {
+              if (!line.startsWith("data:")) return false;
+              const data = line.slice(5).trim();
+              if (!data || data === "[DONE]") return false;
+              try {
+                const packet = JSON.parse(data);
+                const choice = packet?.choices?.[0];
+                const value = choice?.delta?.content ?? choice?.message?.content;
+                const textValue = typeof value === "string"
+                  ? value
+                  : Array.isArray(value)
+                    ? value.map((part: any) => typeof part?.text === "string" ? part.text : "").join("")
+                    : "";
+                if (textValue.trim()) return true;
+                const finishReason = String(choice?.finish_reason || "");
+                if (finishReason && finishReason !== "null") streamEndedBeforeText = true;
+              } catch {
+                // Ignore non-JSON keepalives and continue probing until the first usable token.
+              }
+              return false;
+            };
+
+            while (!firstTextToken && !streamEndedBeforeText && Date.now() < fallbackDeadline) {
+              let timer: ReturnType<typeof setTimeout> | undefined;
+              const readPromise = upstreamReader.read().then((value) => ({ kind: "read" as const, value }));
+              const timeoutPromise = new Promise<{ kind: "timeout" }>((resolve) => {
+                timer = setTimeout(() => resolve({ kind: "timeout" }), 8000);
+              });
+              const outcome = await Promise.race([readPromise, timeoutPromise]);
+              if (timer) clearTimeout(timer);
+              if (outcome.kind === "timeout") {
+                firstTokenTimedOut = true;
+                break;
+              }
+              if (outcome.value.done) {
+                streamEndedBeforeText = true;
+                break;
+              }
+              probeChunks.push(outcome.value.value);
+              probeRemainder += probeDecoder.decode(outcome.value.value, { stream: true });
+              const lines = probeRemainder.split(/\r?\n/);
+              probeRemainder = lines.pop() || "";
+              for (const line of lines) {
+                if (inspectSseLine(line)) {
+                  firstTextToken = true;
+                  break;
+                }
+              }
+            }
+
+            if (!firstTextToken && probeRemainder && inspectSseLine(probeRemainder)) firstTextToken = true;
+            if (!firstTextToken) {
+              await upstreamReader.cancel("Provider produced no usable text before stream handoff").catch(() => undefined);
+              lastFailure = firstTokenTimedOut ? "stream_first_token_timeout" : "stream_empty_before_first_token";
+              console.warn("EMA provider stream produced no usable first token; trying the next free model", {
+                provider: provider.name, model: modelCandidate, timed_out: firstTokenTimedOut,
+              });
+              if (provider.experiential || provider.name === "Groq" || provider.gisooFree || provider.openrouterFree) continue;
+              break;
+            }
+
             usedProvider = provider.name;
             usedModel = modelCandidate;
             const streamHeaders = {
               ...corsHeaders,
-              "Content-Type": upstream.headers.get("content-type") || "text/event-stream; charset=utf-8",
+              "Content-Type": "text/event-stream; charset=utf-8",
               "Cache-Control": "no-cache, no-transform",
               "Connection": "keep-alive",
               "X-Accel-Buffering": "no",
               "X-EMA-Provider": provider.name,
               "X-EMA-Model": modelCandidate,
             };
-            return new Response(upstream.body, { status: 200, headers: streamHeaders });
+            const encoder = new TextEncoder();
+            const wrappedStream = new ReadableStream<Uint8Array>({
+              async start(controller) {
+                for (const message of fallbackSwitches) {
+                  controller.enqueue(encoder.encode("data: " + JSON.stringify({ ema_status: { message } }) + "\n\n"));
+                }
+                try {
+                  for (const chunk of probeChunks) controller.enqueue(chunk);
+                  while (true) {
+                    const chunk = await upstreamReader.read();
+                    if (chunk.done) break;
+                    controller.enqueue(chunk.value);
+                  }
+                  controller.close();
+                } catch (error) {
+                  controller.error(error);
+                }
+              },
+              cancel(reason) {
+                upstreamReader.cancel(reason).catch(() => undefined);
+              },
+            });
+            return new Response(wrappedStream, { status: 200, headers: streamHeaders });
           }
           const providerText = await upstream.text();
           try { result = JSON.parse(providerText); } catch {
@@ -4630,8 +4791,17 @@ Deno.serve(async (request: Request) => {
             if (provider.experiential || provider.name === "Groq" || provider.gisooFree || provider.openrouterFree) continue;
             break;
           }
-          if (!Array.isArray(result?.choices) || !result.choices.length) {
-            lastFailure = "empty_choices";
+          const firstChoice = result?.choices?.[0];
+          const responseContent = firstChoice?.message?.content;
+          const hasResponseText = typeof responseContent === "string"
+            ? responseContent.trim().length > 0
+            : Array.isArray(responseContent)
+              ? responseContent.some((part: any) => typeof part?.text === "string" && part.text.trim().length > 0)
+              : false;
+          const hasToolCalls = Array.isArray(firstChoice?.message?.tool_calls) && firstChoice.message.tool_calls.length > 0;
+          if (!Array.isArray(result?.choices) || !result.choices.length || (!hasResponseText && !hasToolCalls)) {
+            lastFailure = "empty_choices_or_content";
+            console.warn("EMA provider returned an empty completion; trying the next free model", { provider: provider.name, model: modelCandidate });
             if (provider.experiential || provider.name === "Groq" || provider.gisooFree || provider.openrouterFree) continue;
             break;
           }
