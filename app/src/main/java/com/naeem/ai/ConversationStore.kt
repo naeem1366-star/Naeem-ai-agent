@@ -5,7 +5,13 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
 
-data class StoredChatMessage(val text: String, val fromUser: Boolean, val mediaPath: String? = null, val mediaKind: String? = null)
+data class StoredChatMessage(
+    val text: String,
+    val fromUser: Boolean,
+    val mediaPath: String? = null,
+    val mediaKind: String? = null,
+    val provider: String? = null
+)
 data class StoredConversation(
     val id: String,
     val title: String,
@@ -88,7 +94,9 @@ class ConversationStore(context: Context, accountId: String? = null) {
         val all = readAll().toMutableList()
         val index = all.indexOfFirst { it.id == conversationId }
         if (index < 0) return
-        val stored = messages.filter { it.text.isNotBlank() }.map { StoredChatMessage(it.text, it.fromUser, it.mediaPath, it.mediaKind) }
+        val stored = messages.filter { it.text.isNotBlank() }.map {
+            StoredChatMessage(it.text, it.fromUser, it.mediaPath, it.mediaKind, it.provider)
+        }
         val current = all[index]
         val firstUser = stored.firstOrNull { it.fromUser }?.text?.trim().orEmpty()
         val title = if (current.title == "گفت‌وگوی تازه" && firstUser.isNotBlank()) smartConversationTitle(firstUser) else current.title
@@ -220,7 +228,8 @@ class ConversationStore(context: Context, accountId: String? = null) {
                 if (text.isBlank()) null else StoredChatMessage(
                     text, m.optBoolean("fromUser"),
                     m.optString("mediaPath").takeIf { it.isNotBlank() && it != "null" },
-                    m.optString("mediaKind").takeIf { it.isNotBlank() && it != "null" }
+                    m.optString("mediaKind").takeIf { it.isNotBlank() && it != "null" },
+                    m.optString("provider").takeIf { it.isNotBlank() && it != "null" }
                 )
             }
             StoredConversation(
@@ -236,7 +245,8 @@ class ConversationStore(context: Context, accountId: String? = null) {
         items.forEach { thread ->
             val messages = JSONArray()
             thread.messages.forEach { messages.put(JSONObject().put("text", it.text).put("fromUser", it.fromUser)
-                .put("mediaPath", it.mediaPath ?: JSONObject.NULL).put("mediaKind", it.mediaKind ?: JSONObject.NULL)) }
+                .put("mediaPath", it.mediaPath ?: JSONObject.NULL).put("mediaKind", it.mediaKind ?: JSONObject.NULL)
+                .put("provider", it.provider ?: JSONObject.NULL)) }
             array.put(JSONObject().put("id", thread.id).put("title", thread.title)
                 .put("createdAt", thread.createdAt).put("updatedAt", thread.updatedAt)
                 .put("archivedAt", thread.archivedAt ?: JSONObject.NULL).put("messages", messages))
