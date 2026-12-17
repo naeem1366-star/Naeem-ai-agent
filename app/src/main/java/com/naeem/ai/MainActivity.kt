@@ -1030,6 +1030,7 @@ fun NaeemApp(
     var showFinance by remember { mutableStateOf(false) }
     var showHub by remember { mutableStateOf(false) }
     var showCommunicationHub by remember { mutableStateOf(false) }
+    var showPluginCenter by remember { mutableStateOf(false) }
     var showEmaSocial by remember { mutableStateOf(false) }
     var showLiveConversation by remember { mutableStateOf(false) }
     var showGisooStudio by remember { mutableStateOf(false) }
@@ -2814,6 +2815,9 @@ fun NaeemApp(
                         NavigationDrawerItem(label = { Text(appText("شبکه اجتماعی ایما", isEnglish), fontSize = 12.sp) }, selected = false,
                             icon = { Icon(Icons.Default.Groups, contentDescription = null) },
                             onClick = { scope.launch { drawerState.close(); showEmaSocial = true } })
+                        NavigationDrawerItem(label = { Text(appText("مرکز پلاگین‌ها", isEnglish), fontSize = 12.sp) }, selected = false,
+                            icon = { Icon(Icons.Default.Apps, contentDescription = null, tint = Gold) },
+                            onClick = { scope.launch { drawerState.close(); showPluginCenter = true } })
                         NavigationDrawerItem(label = { Text(appText("مرکز ارتباطات هوشمند", isEnglish), fontSize = 12.sp) }, selected = false,
                             icon = { Icon(Icons.Default.Forum, contentDescription = null, tint = Gold) },
                             onClick = { scope.launch { drawerState.close(); showCommunicationHub = true } })
@@ -4288,6 +4292,16 @@ fun NaeemApp(
                 Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = SupraGlass.Night) {
                     ModuleScreenBackdrop("hub") {
                         EmaCommunicationCenter(accessToken = chatAccessToken, onClose = { showCommunicationHub = false })
+                    }
+                }
+            }
+        }
+
+        if (showPluginCenter) {
+            Dialog(onDismissRequest = { showPluginCenter = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = SupraGlass.Night) {
+                    ModuleScreenBackdrop("hub") {
+                        EmaPluginCenter(onClose = { showPluginCenter = false })
                     }
                 }
             }
