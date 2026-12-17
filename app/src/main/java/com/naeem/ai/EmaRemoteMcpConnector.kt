@@ -267,7 +267,7 @@ object EmaRemoteMcpConnector {
         arguments: JSONObject,
         userApprovedWrite: Boolean = false
     ): JSONObject = withContext(Dispatchers.IO) {
-        val writeOperation = Regex("(?i)(send|publish|delete|update|upload|create|merge|close|comment|issue|pull_request|commit|push|execute|write)")
+        val writeOperation = Regex("(?i)^(create|update|delete|send|publish|upload|merge|close|comment|commit|push|execute|write|submit|add|remove|fork|dispatch|release|review|star|unstar|enable|disable|archive|restore|rename|transfer|assign)(?:_|$)")
             .containsMatchIn(toolName)
         if (writeOperation && !userApprovedWrite) {
             throw IllegalStateException("این عملیات ${provider.title} باید قبل از اجرا تأیید شود.")
