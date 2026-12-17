@@ -215,13 +215,11 @@ fun EmaWorkspaceScreen(
     var selectedAgent by remember { mutableStateOf<WorkspaceAgent?>(null) }
     val manualAgentRoles = remember { mutableStateMapOf<String, String>() }
     val manualAgentCapabilities = remember { mutableStateMapOf<String, List<String>>() }
-    val manualAgentModelIds = remember { mutableStateMapOf<String, String>() }
     var expandedModelAgentKey by remember { mutableStateOf<String?>(null) }
     var agentRoleDraft by remember { mutableStateOf("") }
     var agentCapabilitiesDraft by remember { mutableStateOf("") }
     var selectedTab by remember { mutableStateOf(if (restoredProject != null) "office" else "setup") }
     var defaultAgentModelId by remember { mutableStateOf("") }
-    var costMode by remember { mutableStateOf("advanced") }
     var communicationMode by remember { mutableStateOf("roundtable") }
     var memoryItems by remember { mutableStateOf(memoryStore.read()) }
     val memoryCloudIds = remember { mutableStateMapOf<String, String>() }
@@ -271,7 +269,7 @@ fun EmaWorkspaceScreen(
     }
 
     val suggestedTeam = remember(projectGoal, projectType) { buildWorkspaceTeam("$projectType $projectGoal") }
-    val assignedTeam = remember(suggestedTeam, availableModels, costMode, manualAgentRoles.toMap(), manualAgentCapabilities.toMap(), manualAgentModelIds.toMap()) {
+    val assignedTeam = remember(suggestedTeam, availableModels, manualAgentRoles.toMap(), manualAgentCapabilities.toMap()) {
         fun score(model: EmaAgentModel, agentKey: String): Int {
             val id = (model.modelId + " " + model.name + " " + model.maker + " " + model.provider).lowercase()
             return when (agentKey) {
@@ -290,27 +288,16 @@ fun EmaWorkspaceScreen(
                 role = manualAgentRoles[agent.key] ?: agent.role,
                 capabilities = manualAgentCapabilities[agent.key] ?: agent.capabilities
             ) else {
-                val manualId = manualAgentModelIds[agent.key]
-                val automaticPool = when (costMode) {
-                    "economy" -> availableModels.filter { it.free }
-                    "balanced" -> if (agent.key in setOf("researcher", "designer", "director", "critic", "quality")) {
-                        availableModels.filter { !it.free && it.estimatedCredits > 0L }
-                    } else {
-                        availableModels.filter { it.free }
-                    }
-                    else -> availableModels
-                }.ifEmpty { if (costMode == "economy") emptyList() else availableModels }
-                val chosen = automaticPool.firstOrNull { it.id == manualId } ?: automaticPool.distinctBy { it.id }.let { pool ->
-                    if (costMode == "balanced") pool.sortedWith(
-                        compareBy<EmaAgentModel> { it.estimatedCredits }
-                            .thenBy { score(it, agent.key) }
-                            .thenBy { makerUse[(it.maker.ifBlank { it.provider }).lowercase()] ?: 0 }
-                    ).firstOrNull() else pool.sortedWith(
-                        compareBy<EmaAgentModel> { score(it, agent.key) }
-                            .thenBy { makerUse[(it.maker.ifBlank { it.provider }).lowercase()] ?: 0 }
-                            .thenByDescending { it.supportsReasoning }
-                    ).firstOrNull()
-                }
+                val automaticPool = availableModels.filter { !it.free && it.estimatedCredits > 0L }.distinctBy { it.id }
+                val sortedPool = automaticPool.sortedWith(
+                    compareBy<EmaAgentModel> { score(it, agent.key) }
+                        .thenByDescending { it.supportsReasoning }
+                        .thenByDescending { it.estimatedCredits }
+                )
+                val chosen = sortedPool.firstOrNull { model ->
+                    val maker = model.maker.ifBlank { model.provider }.lowercase()
+                    (makerUse[maker] ?: 0) == 0
+                } ?: sortedPool.firstOrNull()
                 if (chosen == null) agent.copy(
                     modelMark = "AUTO", modelLabel = "مدل خودکار پس از اتصال",
                     role = manualAgentRoles[agent.key] ?: agent.role,
@@ -370,18 +357,12 @@ fun EmaWorkspaceScreen(
         }
     }
 
-    LaunchedEffect(availableModels, manualAgentModelIds["manager"], costMode) {
-        val managerPool = when (costMode) {
-            "economy" -> availableModels.filter { it.free }
-            "balanced" -> availableModels.filter { !it.free && it.estimatedCredits > 0L }
-            else -> availableModels.filter { !it.free || it.supportsReasoning }
-        }.ifEmpty { if (costMode == "economy") emptyList() else availableModels }
-        val manualManager = availableModels.firstOrNull { it.id == manualAgentModelIds["manager"] && (costMode != "economy" || it.free) }
-        val chosenManager = manualManager ?: when (costMode) {
-            "economy" -> managerPool.sortedByDescending { it.supportsReasoning }.firstOrNull()
-            "balanced" -> managerPool.sortedWith(compareBy<EmaAgentModel> { it.estimatedCredits }.thenByDescending { it.supportsReasoning }).firstOrNull()
-            else -> managerPool.sortedWith(compareByDescending<EmaAgentModel> { it.supportsReasoning }.thenByDescending { it.estimatedCredits }).firstOrNull()
-        }
+    LaunchedEffect(availableModels) {
+        val managerPool = availableModels.filter { !it.free && it.estimatedCredits > 0L }
+        val chosenManager = managerPool.sortedWith(
+            compareByDescending<EmaAgentModel> { it.supportsReasoning }
+                .thenByDescending { it.estimatedCredits }
+        ).firstOrNull()
         defaultAgentModelId = chosenManager?.id.orEmpty()
     }
 
@@ -493,8 +474,8 @@ fun EmaWorkspaceScreen(
                                 try {
                                     val token = accessTokenProvider().ifBlank { accessToken }
                                     val title = projectTitle.ifBlank { projectType }
-                                    val resolvedAgentModels = team.filter { it.key != "manager" && it.catalogModelId.isNotBlank() }.associate { it.key to it.catalogModelId }
-                                    val result = client.createTask(token, title, "$projectType. $projectGoal", true, resolvedAgentModels, defaultAgentModelId, "roundtable")
+                                    // Server-side automatic assignment is authoritative; UI never sends model overrides.
+                                    val result = client.createTask(token, title, "$projectType. $projectGoal", true, emptyMap(), "", "roundtable")
                                     activeTaskId = result.task.id
                                     memoryStore.saveProject(result.task.id, title, projectType, projectGoal)
                                     taskDetail = null
@@ -832,10 +813,10 @@ fun EmaWorkspaceScreen(
             }
             else -> {
                 if (team.isEmpty()) {
-                    WorkspaceSectionTitle("شروع مأموریت جدید", "سه مرحلهٔ کوتاه را کامل کن؛ سپس وارد دفتر زندهٔ ایجنت‌ها می‌شوی.")
+                    WorkspaceSectionTitle("شروع مأموریت جدید", "دو مرحلهٔ کوتاه را کامل کن؛ سپس وارد دفتر زندهٔ ایجنت‌ها می‌شوی.")
                     Card(colors = CardDefaults.cardColors(containerColor = WorkspacePanelAlt), shape = RoundedCornerShape(14.dp)) {
                         Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                            Text("مرحله ${wizardStep + 1} از ۳", color = WorkspaceGold, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            Text("مرحله ${wizardStep + 1} از ۲", color = WorkspaceGold, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                             LinearProgressIndicator(
                                 progress = { (wizardStep + 1) / 2f },
                                 modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(8.dp)),
@@ -879,76 +860,6 @@ fun EmaWorkspaceScreen(
                             }
                         }
 
-                    } else if (wizardStep == 2) {
-                        WorkspaceSectionTitle("۳. انتخاب مدل‌های تیم", "برای هر متخصص می‌توانی مدل را دستی انتخاب کنی یا روی انتخاب خودکار بگذاری. فهرست مدل‌های قابل‌استفادهٔ متصل به حساب دریافت می‌شود.")
-                        if (modelsLoading && availableModels.isEmpty()) {
-                            LinearProgressIndicator(Modifier.fillMaxWidth(), color = WorkspacePurple)
-                            Text("در حال دریافت فهرست مدل‌های قابل‌استفاده…", color = WorkspaceMuted, fontSize = 10.sp)
-                        } else if (availableModels.isEmpty()) {
-                            Text(modelsError.ifBlank { "مدل قابل‌فراخوانی پیدا نشد؛ اتصال حساب را بررسی کن." }, color = Color(0xFFFFA5A0), fontSize = 10.sp)
-                            TextButton(onClick = { scope.launch { refreshWorkspaceModels() } }) { Text("تلاش دوباره") }
-                        }
-                        val pickerAgents = listOf(
-                            WorkspaceAgent(
-                                "manager", "مدیر پروژه", "هماهنگی و تقسیم وظایف", "",
-                                emptyList(),
-                                availableModels.firstOrNull { it.id == defaultAgentModelId }?.maker ?: "EMA",
-                                availableModels.firstOrNull { it.id == defaultAgentModelId }?.name ?: "انتخاب خودکار",
-                                availableModels.firstOrNull { it.id == defaultAgentModelId }?.modelId.orEmpty(),
-                                availableModels.firstOrNull { it.id == defaultAgentModelId }?.provider.orEmpty(),
-                                defaultAgentModelId
-                            )
-                        ) + assignedTeam.filter { it.key != "manager" }
-                        Text("اعضای تیم · کارت‌ها را برای تغییر مدل لمس کن", color = WorkspaceMuted, fontSize = 9.sp)
-                        pickerAgents.chunked(4).forEach { rowAgents ->
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                rowAgents.forEach { agent ->
-                                    val isManager = agent.key == "manager"
-                                    val chosenId = if (isManager) defaultAgentModelId else agent.catalogModelId
-                                    val chosen = availableModels.firstOrNull { it.id == chosenId }
-                                    CompactWorkspaceAgentCard(
-                                        agent = agent,
-                                        models = if (costMode == "economy") availableModels.filter { it.free } else availableModels,
-                                        chosenModel = chosen,
-                                        isManual = !manualAgentModelIds[agent.key].isNullOrBlank(),
-                                        modifier = Modifier.weight(1f),
-                                        onAuto = {
-                                            manualAgentModelIds.remove(agent.key)
-                                            if (isManager) defaultAgentModelId = ""
-                                        },
-                                        onChoose = { model ->
-                                            if (costMode != "economy" || model.free) manualAgentModelIds[agent.key] = model.id
-                                            if (isManager) defaultAgentModelId = model.id
-                                        }
-                                    )
-                                }
-                                repeat(4 - rowAgents.size) { Spacer(Modifier.weight(1f)) }
-                            }
-                        }
-                        Card(colors = CardDefaults.cardColors(containerColor = WorkspacePanelAlt), shape = RoundedCornerShape(13.dp)) {
-                            Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text("هزینه و شروع یک‌جای مأموریت", color = WorkspaceGold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                val missionCost = (availableModels.firstOrNull { it.id == defaultAgentModelId }?.estimatedCredits ?: 0L) * 4L +
-                                    assignedTeam.filter { it.key != "manager" }.sumOf { agent ->
-                                        (availableModels.firstOrNull { it.id == agent.catalogModelId }?.estimatedCredits ?: 0L) * 4L
-                                    }
-                                val unknownManagerPrice = availableModels.firstOrNull { it.id == defaultAgentModelId }?.let { !it.free && it.estimatedCredits <= 0L } ?: true
-                                val unknownPaid = unknownManagerPrice || assignedTeam.filter { it.key != "manager" }.any { agent ->
-                                    val model = availableModels.firstOrNull { it.id == agent.catalogModelId }
-                                    model == null || (!model.free && model.estimatedCredits <= 0L)
-                                }
-                                Text(
-                                    if (unknownPaid) "هزینهٔ بعضی مدل‌ها از کاتالوگ حساب قابل محاسبه نیست؛ تا دریافت قیمت معتبر، شروع مأموریت غیرفعال است."
-                                    else "برآورد مصرف کل تیم: ${missionCost} کردیت. این مبلغ تخمینی است و مصرف نهایی بر اساس توکن واقعی محاسبه می‌شود. با زدن «شروع مأموریت»، همهٔ ایجنت‌ها یک‌جا شروع می‌کنند و تأیید جداگانه نمی‌خواهند.",
-                                    color = WorkspaceMuted, fontSize = 9.sp, lineHeight = 14.sp
-                                )
-                                if (projectType.contains("ویدیو") || projectType.contains("ویدئو")) {
-                                    Text("برای تولید ویدیو، ابزار ویدیو از کاتالوگ زندهٔ مدل‌های رسانه‌ای استفاده می‌کند و قابلیت‌ها و هزینهٔ هر مدل را جداگانه بررسی می‌کند.", color = WorkspaceMuted, fontSize = 9.sp)
-                                } else if (projectType.contains("تصویر") || projectType.contains("طراحی")) {
-                                    Text("برای تولید تصویر، موتور تصویر در ابزار تخصصی خودش انتخاب می‌شود؛ مدل گفت‌وگوی ایجنت با موتور تصویر اشتباه گرفته نمی‌شود.", color = WorkspaceMuted, fontSize = 9.sp)
-                                }
-                            }
-                        }
                     }
                     if (error.isNotBlank()) Text(error, color = Color(0xFFFFA5A0), fontSize = 12.sp)
                 } else {
