@@ -4633,7 +4633,35 @@ Deno.serve(async (request: Request) => {
             break;
           }
           if (body?.stream === true) {
-            const upstreamReader = upstream.body?.getReader();
+            let streamBody = upstream.body;
+            const upstreamContentType = upstream.headers.get("content-type") || "";
+            if (!upstreamContentType.toLowerCase().includes("text/event-stream")) {
+              // Some compatible gateways ignore stream=true and return one JSON completion.
+              // Normalize that response into SSE so Android still receives incremental events.
+              const rawCompletion = await upstream.text();
+              let completionJson: any = null;
+              try { completionJson = JSON.parse(rawCompletion); } catch { completionJson = null; }
+              const completionContent = completionJson?.choices?.[0]?.message?.content;
+              const completionText = typeof completionContent === "string"
+                ? completionContent
+                : Array.isArray(completionContent)
+                  ? completionContent.map((part: any) => typeof part?.text === "string" ? part.text : "").join("")
+                  : "";
+              if (!completionText.trim()) {
+                lastFailure = "non_streaming_empty_completion";
+                console.warn("EMA provider returned no text for a streaming request; trying the next free model", {
+                  provider: provider.name, model: modelCandidate,
+                });
+                if (provider.experiential || provider.name === "Groq" || provider.gisooFree || provider.openrouterFree) continue;
+                break;
+              }
+              const frame1 = "data: " + JSON.stringify({ choices: [{ index: 0, delta: { content: completionText }, finish_reason: null }] }) + "\\n\\n";
+              const frame2 = "data: " + JSON.stringify({ choices: [{ index: 0, delta: {}, finish_reason: "stop" }] }) + "\\n\\n";
+              streamBody = new Response(frame1 + frame2 + "data: [DONE]\\n\\n", {
+                headers: { "Content-Type": "text/event-stream; charset=utf-8" },
+              }).body;
+            }
+            const upstreamReader = streamBody?.getReader();
             if (!upstreamReader) {
               lastFailure = "empty_stream_body";
               console.warn("EMA provider returned HTTP 200 without a readable stream", { provider: provider.name, model: modelCandidate });
@@ -4714,7 +4742,7 @@ Deno.serve(async (request: Request) => {
             usedModel = modelCandidate;
             const streamHeaders = {
               ...corsHeaders,
-              "Content-Type": upstream.headers.get("content-type") || "text/event-stream; charset=utf-8",
+              "Content-Type": "text/event-stream; charset=utf-8",
               "Cache-Control": "no-cache, no-transform",
               "Connection": "keep-alive",
               "X-Accel-Buffering": "no",
