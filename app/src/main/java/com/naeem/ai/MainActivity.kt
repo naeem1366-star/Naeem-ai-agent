@@ -1511,7 +1511,22 @@ fun NaeemApp(
                                     val result = EmaMcpConnector.callHiggsfieldTool(
                                         context, call.name, approvedArguments, userApprovedWrite = true
                                     )
-                                    withContext(Dispatchers.Main) { higgsfieldQuoteRef = ""; higgsfieldQuoteSummary = ""; higgsfieldQuotedPrompt = "" }
+                                    val media = EmaMcpConnector.saveMediaFromToolResult(context, result)
+                                    withContext(Dispatchers.Main) {
+                                        media.forEach { item ->
+                                            messages.add(
+                                                ChatMessage(
+                                                    text = if (item.kind == "video") "ویدئوی ساخته‌شده با Higgsfield" else "تصویر ساخته‌شده با Higgsfield",
+                                                    fromUser = false,
+                                                    mediaPath = item.path,
+                                                    mediaKind = item.kind
+                                                )
+                                            )
+                                        }
+                                        higgsfieldQuoteRef = ""
+                                        higgsfieldQuoteSummary = ""
+                                        higgsfieldQuotedPrompt = ""
+                                    }
                                     result.toString()
                                 }
                             }
