@@ -92,6 +92,7 @@ Deno.serve(async (request: Request) => {
       const models: any[] = [];
       const inferMaker = (item: any) => {
         const raw = String(item?.maker || item?.provider || item?.owned_by || item?.publisher || item?.id || item?.name || "").toLowerCase();
+        if (/astra/.test(raw)) return "Astra";
         if (/claude|anthropic/.test(raw)) return "Anthropic";
         if (/gpt|openai|o[134]/.test(raw)) return "OpenAI";
         if (/gemini|google/.test(raw)) return "Google";
@@ -241,7 +242,7 @@ Deno.serve(async (request: Request) => {
     });
   };
 
-  const runTask = async (taskId: string, title: string, goal: string, modelOverrides: Record<string, string> = {}, communicationMode = "sequential") => {
+  const runTask = async (taskId: string, title: string, goal: string, communicationMode = "sequential") => {
     const deadlineAt = Date.now() + 140000;
     try {
       await updateTask(taskId, { status: "running", started_at: new Date().toISOString(), attempt_count: 1 });
@@ -253,21 +254,25 @@ Deno.serve(async (request: Request) => {
       if (!models.length) throw new Error("NO_PAID_GISOO_MODELS");
       const uniqueCallableModels = [...new Map(models.map((item: any) => [item.id, item])).values()];
       const providerGroups = new Map<string, any[]>();
-      const modelRank = (model: any) => /luna|gpt-6/i.test(String(model.modelId)) ? 0 : /deepseek/i.test(String(model.modelId)) ? 1 : /groq/i.test(String(model.provider)) ? 3 : 2;
-      for (const model of uniqueCallableModels.sort((a: any, b: any) => modelRank(a) - modelRank(b))) {
+      // Keep one strongest currently callable premium model per real provider family.
+      // This gives the team a diverse default roster instead of filling every role
+      // with the first provider returned by the catalog.
+      const modelRank = (model: any) => {
+        const identity = (String(model.modelId || "") + " " + String(model.name || "")).toLowerCase();
+        let score = model.supportsReasoning === true ? 2 : 0;
+        if (/opus|gpt[-_. ]?6|gpt[-_. ]?5|o[134]|gemini.*pro|pro.*gemini|grok[-_. ]?4|deepseek[-_. ]?r[12]|reasoner|thinking/.test(identity)) score += 12;
+        if (/sonnet|gpt[-_. ]?4\.1|gemini.*2\.5|grok[-_. ]?3|deepseek.*v3|mistral.*large|qwen.*max/.test(identity)) score += 6;
+        if (/flash|mini|haiku|nano|small|lite|instant/.test(identity)) score -= 5;
+        return score;
+      };
+      for (const model of uniqueCallableModels) {
         const maker = String(model.maker || model.provider || model.modelId).toLowerCase();
         if (!providerGroups.has(maker)) providerGroups.set(maker, []);
         providerGroups.get(maker)!.push(model);
       }
-      const preferred: any[] = [];
-      const modelGroups = [...providerGroups.values()];
-      const maxModelsPerMaker = Math.max(0, ...modelGroups.map((group) => group.length));
-      for (let modelIndex = 0; modelIndex < maxModelsPerMaker; modelIndex++) {
-        for (const group of modelGroups) {
-          const candidate = group[modelIndex];
-          if (candidate) preferred.push(candidate);
-        }
-      }
+      const preferred: any[] = [...providerGroups.values()]
+        .map((group) => [...group].sort((a: any, b: any) => modelRank(b) - modelRank(a))[0])
+        .filter(Boolean);
       const video = /ویدیو|ویدئو|فیلم|کلیپ|video|reel/i.test(goal);
       const design = /طراحی|تصویر|لوگو|گرافیک|design|image/i.test(goal);
       const researchIntent = /تحقیق|پژوهش|مقاله|منبع|اطلاعات|بررسی|جست.?وجو|پیدا کن|به.?روز|آخرین|قیمت|مقایسه|رقبا|بازار|آمار|اخبار|خبر|راهنما|مستندات|research|article|source|search|latest|current|price|compare|competitor|market|statistics|news|guide|documentation|review/i.test(title + " " + goal);
@@ -372,17 +377,19 @@ Deno.serve(async (request: Request) => {
       };
       const makerUse = new Map<string, number>();
       const chosen = roles.map((role, index) => {
-        const requestedId = cleanText(modelOverrides[role.key], 220);
-        const exact = requestedId ? preferred.find((item: any) => item.id === requestedId) : null;
-        if (requestedId && !exact) console.warn("EMA ignored unavailable manual model; automatic premium selection will be used.", requestedId);
         const sorted = [...preferred].sort((a: any, b: any) => {
-          const score = roleScore(a, role.key) - roleScore(b, role.key);
-          if (score !== 0) return score;
           const aMaker = String(a.maker || a.provider).toLowerCase();
           const bMaker = String(b.maker || b.provider).toLowerCase();
-          return (makerUse.get(aMaker) || 0) - (makerUse.get(bMaker) || 0);
+          const aUsed = makerUse.get(aMaker) || 0;
+          const bUsed = makerUse.get(bMaker) || 0;
+          // Prefer an unused provider first, then the best role-specific model.
+          if (aUsed !== bUsed) return aUsed - bUsed;
+          const score = roleScore(a, role.key) - roleScore(b, role.key);
+          if (score !== 0) return score;
+          return modelRank(b) - modelRank(a);
         });
-        const selected = exact || sorted[0] || preferred[index] || preferred[0];
+        const selected = sorted[0] || preferred[index] || preferred[0];
+        if (!selected) throw new Error("NO_CALLABLE_PREMIUM_MODEL_FOR_AGENT");
         const maker = String(selected.maker || selected.provider).toLowerCase();
         makerUse.set(maker, (makerUse.get(maker) || 0) + 1);
         return selected;
@@ -717,25 +724,9 @@ Deno.serve(async (request: Request) => {
       const existing = await db("agent_tasks?select=id,title,goal,status,autonomy_mode,scope,created_at,updated_at&user_id=eq." + encodeURIComponent(userId) + "&idempotency_key=eq." + encodeURIComponent(idempotencyKey) + "&limit=1");
       if (existing?.[0]) return reply({ task: existing[0], engine: { version: "0.3.0", stage: existing[0].status } }, 200);
     }
-    const rawAgentModels = body?.agent_models && typeof body.agent_models === "object" && !Array.isArray(body.agent_models) ? body.agent_models : {};
-    const requestedDefaultModelId = cleanText(body?.default_model_id, 220);
+    // Agent model IDs are intentionally not accepted from the client.
+    // The server selects a provider-diverse premium roster from the live callable catalog.
     const communicationMode = body?.communication_mode === "roundtable" ? "roundtable" : "sequential";
-    const agentModels: Record<string, string> = {};
-    const callableModels = await getModels();
-    for (const [agentKey, requestedModel] of Object.entries(rawAgentModels)) {
-      const modelId = cleanText(requestedModel, 220);
-      if (modelId && callableModels.some((item: any) => item.id === modelId)) agentModels[cleanText(agentKey, 80)] = modelId;
-      else if (modelId) console.warn("EMA ignored stale agent model selection and will auto-assign a callable model.", cleanText(agentKey, 80), modelId);
-    }
-    if (requestedDefaultModelId) {
-      if (!callableModels.some((item: any) => item.id === requestedDefaultModelId)) {
-        console.warn("EMA ignored stale manager model selection and will auto-assign a callable model.", requestedDefaultModelId);
-      } else {
-      // The global default is the project manager's model only. Other agents keep
-      // their own manual choices or receive a distinct automatic assignment.
-      if (!agentModels.manager) agentModels.manager = requestedDefaultModelId;
-      }
-    }
     const payload = {
       user_id: userId, title, goal, status: "queued",
       autonomy_mode: body?.autonomy_mode === "supervised" ? "supervised" : "autonomous",
@@ -748,7 +739,7 @@ Deno.serve(async (request: Request) => {
     const task = rows?.[0];
     if (!task?.id) return reply({ error: { code: "TASK_CREATE_FAILED" } }, 502);
     await event(task.id, "task_queued", "مأموریت در صف اجرای واقعی تیم قرار گرفت.");
-    EdgeRuntime.waitUntil(runTask(task.id, title, goal, agentModels, communicationMode));
+    EdgeRuntime.waitUntil(runTask(task.id, title, goal, communicationMode));
     return reply({ task, engine: { version: "0.3.0", stage: "execution_started", search_pipeline: "auto" } }, 202);
   } catch (error) {
     const status = Number((error as any)?.status) || 500;
