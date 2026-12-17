@@ -4800,6 +4800,9 @@ Deno.serve(async (request: Request) => {
                 for (const message of fallbackSwitches) {
                   controller.enqueue(encoder.encode("data: " + JSON.stringify({ ema_status: { message } }) + "\n\n"));
                 }
+                controller.enqueue(encoder.encode("data: " + JSON.stringify({
+                  ema_provider: { name: usedProvider, model: displayModelName(usedModel) },
+                }) + "\n\n"));
                 try {
                   for (const chunk of probeChunks) controller.enqueue(chunk);
                   while (true) {
@@ -4891,7 +4894,7 @@ Deno.serve(async (request: Request) => {
     console.log("EMA free chat completed", { provider: usedProvider, model: usedModel, user_id: userId });
     return reply({
       ...result,
-      ema_provider: { name: "ایما", model: displayModelName(usedModel) },
+      ema_provider: { name: usedProvider, model: displayModelName(usedModel) },
     });
 
   } catch (error) {
