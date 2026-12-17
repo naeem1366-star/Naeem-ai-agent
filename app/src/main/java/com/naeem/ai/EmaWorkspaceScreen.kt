@@ -227,7 +227,7 @@ fun EmaWorkspaceScreen(
     var hasRestoredProject by remember { mutableStateOf(restoredProject != null) }
     var projectType by remember { mutableStateOf(restoredProject?.optString("type")?.takeIf { it.isNotBlank() } ?: "ساخت ویدیوی تبلیغاتی") }
     var projectTitle by remember { mutableStateOf(restoredProject?.optString("title").orEmpty()) }
-    var projectGoal by remember { mutableStateOf(restoredProject?.optString("goal")?.takeIf { it.isNotBlank() } ?: "یک ویدیوی حرفه‌ای با متن، گویندگی فارسی، تصویر و تدوین نهایی آماده کن.") }
+    var projectGoal by remember { mutableStateOf(restoredProject?.optString("goal")?.takeIf { it.isNotBlank() } ?: "یک ویدیوی حرفه‌ای با متن و گویندگی فارسی بساز و فایل MP4 نهایی را تحویل بده.") }
     var outputType by remember { mutableStateOf("فایل نهایی و قابل دریافت") }
     var autonomy by remember { mutableStateOf("با تأیید من در مراحل حساس") }
     var team by remember { mutableStateOf(restoredProject?.let { buildWorkspaceTeam(it.optString("type") + " " + it.optString("goal")) }.orEmpty()) }
@@ -428,9 +428,11 @@ fun EmaWorkspaceScreen(
         }
 
         val finished = completedDetail
-        val taskText = (projectType + " " + projectGoal).lowercase()
-        val isVideoRequest = Regex("ویدیو|ویدئو|فیلم|کلیپ|video|reel").containsMatchIn(taskText) &&
-            Regex("بساز|ساخت|تولید|آماده کن|ایجاد کن|create|generate|make|render").containsMatchIn(taskText)
+        val taskText = projectGoal.lowercase()
+        val videoProject = Regex("ویدیو|ویدئو|فیلم|کلیپ|video|reel").containsMatchIn((projectType + " " + projectGoal).lowercase())
+        val explicitlyRequestsVideoFile = !Regex("فقط|صرفاً|تنها").containsMatchIn(taskText) &&
+            Regex("بساز|تولید کن|تولیدش کن|فایل mp4|خروجی ویدیو|create|generate|render|make a video").containsMatchIn(taskText)
+        val isVideoRequest = videoProject && explicitlyRequestsVideoFile
         if (finished != null &&
             finished.task.status in setOf("succeeded", "completed") &&
             isVideoRequest &&
