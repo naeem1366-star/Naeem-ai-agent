@@ -205,6 +205,18 @@ private class WorkspaceMemoryStore(context: Context) {
     }
 }
 
+private fun videoProviderLabel(modelName: String): String {
+    val key = modelName.lowercase()
+    return when {
+        "veo" in key || "gemini" in key -> "Google"
+        "sora" in key || "openai" in key -> "OpenAI"
+        "seedance" in key || "dreamina" in key -> "ByteDance"
+        "kling" in key -> "Kuaishou"
+        "wan" in key -> "Alibaba"
+        else -> "Gisoo"
+    }
+}
+
 @Composable
 fun EmaWorkspaceScreen(
     accessToken: String,
@@ -477,7 +489,7 @@ fun EmaWorkspaceScreen(
                     } ?: throw IllegalStateException("هیچ مدل ویدیویی پولی با قیمت معتبر در کاتالوگ زنده پیدا نشد.")
                     modelName = selectedModel.name
                     team = team.map { agent ->
-                        if (agent.key == "director") agent.copy(mediaModelLabel = modelName, mediaProvider = "Gisoo") else agent
+                        if (agent.key == "director") agent.copy(mediaModelLabel = modelName, mediaProvider = videoProviderLabel(modelName)) else agent
                     }
                     val seconds = selectedModel.seconds.firstOrNull() ?: 4
                     val size = selectedModel.sizes.firstOrNull() ?: "720x1280"
