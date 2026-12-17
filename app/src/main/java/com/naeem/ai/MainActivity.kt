@@ -3539,7 +3539,7 @@ fun NaeemApp(
                                 },
                                 containerColor = Panel,
                                 title = { Text("تأیید هزینه صدای فارسی", color = Gold) },
-                                text = { Text("مدل: " + store.speechModel() + "\nحداکثر هزینه‌ای که تأیید می‌کنی: " + java.text.NumberFormat.getNumberInstance(java.util.Locale.US).format(pendingSpeechEstimateCredits) + " کردیت. اگر هزینه واقعی از این سقف بیشتر شود، ساخت صدا متوقف خواهد شد." + if (pendingSpeechCanAfford) "" else "\n\nموجودی کیف پول برای این سقف کافی نیست؛ ابتدا آن را شارژ کن.") },
+                                text = { Text("این روش از کردیت کیف پول کم می‌کند و فقط پس از تأیید تو شروع می‌شود.\nمدل: " + store.speechModel() + "\nحداکثر هزینه: " + java.text.NumberFormat.getNumberInstance(java.util.Locale.US).format(pendingSpeechEstimateCredits) + " کردیت. اگر هزینه واقعی از این سقف بیشتر شود، ساخت صدا متوقف خواهد شد." + if (pendingSpeechCanAfford) "" else "\n\nموجودی کیف پول برای این سقف کافی نیست؛ ابتدا آن را شارژ کن.") },
                                 confirmButton = { TextButton(enabled = pendingSpeechCanAfford, onClick = {
                                     showSpeechCostConfirm = false
                                     playAnswer(pendingSpeechText, pendingSpeechContinueListening, costConfirmed = true)
@@ -5360,6 +5360,15 @@ fun NaeemApp(
                                 label = { Text(if (isEnglish) "Phone voice" else "صدای گوشی") }
                             )
                         }
+                        Text(
+                            if (isEnglish) {
+                                if (responseVoiceMode == "free") "Phone voice is free. No EMA credits are deducted." else "EMA voice uses credits. The estimated cost is shown and must be approved before playback."
+                            } else {
+                                if (responseVoiceMode == "free") "صدای گوشی رایگان است و هیچ کردیتی از ایما کم نمی‌شود." else "صدای روان ایما از کردیت استفاده می‌کند؛ هزینه قبل از پخش نمایش داده می‌شود و فقط با تأیید تو کسر خواهد شد."
+                            },
+                            color = if (responseVoiceMode == "free") Color(0xFF9ED8B0) else SupraGlass.Muted,
+                            style = MaterialTheme.typography.bodySmall
+                        )
                         Text(if (isEnglish) "Voice type" else "نوع صدا", color = Gold, fontWeight = FontWeight.SemiBold)
                         Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                             listOf(
