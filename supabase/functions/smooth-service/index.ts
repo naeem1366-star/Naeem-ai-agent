@@ -4342,7 +4342,7 @@ Deno.serve(async (request: Request) => {
       }
     }
 
-    // Append only Gisoo chat models explicitly marked free by its live catalog, after Luna/Groq/OpenRouter.
+    // Prepend only Gisoo chat models explicitly marked free by its live catalog for automatic chat.
     // Unknown or missing pricing is never assumed to be free.
     if (["auto", "groq"].includes(requestedProvider) || requestedProvider.startsWith("experiential_")) {
       if (!containsImage && gisooKey && gisooBaseAllowed) {
@@ -4365,8 +4365,10 @@ Deno.serve(async (request: Request) => {
           model: String(item.id), visionModel: "", imageModel: "", speechModel: "",
           gisooFree: true,
         }));
-        const groqIndex = candidates.findIndex((provider) => provider.name === "Groq");
-        candidates.splice(groqIndex >= 0 ? groqIndex + 1 : 0, 0, ...gisooFreeProviders);
+        // Put verified zero-cost Gisoo models first for automatic text chat.
+        // If Gisoo is unavailable or rejects a model, the existing free-only
+        // fallback loop continues to Luna/Experiential, Groq, then OpenRouter Free.
+        candidates.unshift(...gisooFreeProviders);
       } catch (error) {
         console.warn("EMA free Gisoo chat catalog unavailable; continuing with other free routes.", error instanceof Error ? error.message : "unknown");
       }
