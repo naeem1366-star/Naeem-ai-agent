@@ -199,3 +199,90 @@ This audit supersedes the older version-83 baseline above for determining what i
 - Fixed gateway routing that previously rejected NetArz music/video and free Experiential video before their provider handlers could run. Corrected per-second/per-minute/request cost estimation and normalized successful video job states before download settlement.
 - Paid requests continue through the existing wallet reservation and settlement paths; free video is only shown when the provider returns a callable free model. These integrations still require live account/provider end-to-end testing with available model catalogues and wallet conditions.
 - Supabase `smooth-service` deployed successfully as version 132. GitHub Pages deployment succeeded on workflow run 48948059788.
+
+
+## Source-of-truth audit — 2026-12-14 (Android release candidate 118-N)
+
+This audit supersedes the older release-83 and release-108 inventories above. The comparison source is Android branch release/ema-118-N-20261214 (versionCode 118 / versionName 118-N), final compile-fix commit f76914394c23ac589ea6641c9521dd23c0e8772c. Android Actions run #2333 failed at Kotlin compilation in InlineVideoPlayer (a PlayerView property-shadowing error); the code was corrected to use this.player. Run #2334 (GitHub Actions run ID 49199587537) completed successfully: signed release APK build, package-size and bundled-intro verification, versioned Android release publication, and GitHub Pages website deployment all passed. This confirms the build/deploy workflow; it does not certify end-to-end behavior of all 38 tools.
+
+### Current Android tool inventory
+
+The EmaPlusUnifiedHub.kt source contains 38 tool IDs:
+
+- Leisure: music, cinema, podcast, games.
+- Smart: thinkroom, appbuilder, semantic, safety, markets, finance, instagram, news, settings, dna, planner, future, productlens, pccontrol.
+- Create: image, professionalvideo, freevideo, video, musiccreation, album.
+- Voice: chat, live, stt, tts, voicechanger.
+- Life: health, medication, sport, travel, trail, journal, memory, emasocial, wrapped.
+
+The web app maps all 38 IDs: 9 are served by core web views (cinema routes into Discover's movie mode; games, finance, settings, image, album, chat, health, and memory use dedicated core views), and the other 29 use ema-modules.js. A matching ID or screen is only UI coverage; it is not proof of behavioral parity.
+
+### Web work started on 2026-12-14
+
+Branch: feature/ema-web-tools-parity-20261214.
+
+- Think Room: added web research through the authenticated /v1/search/web gateway, multi-angle AI analysis grounded in returned source snippets, visible source links, and saved output.
+- Market Pulse: added a live public Binance 24-hour ticker view for BTC, ETH, BNB, SOL, XRP and DOGE, plus Frankfurter / ECB reference exchange rates for USD against EUR, GBP, CHF and JPY. It shows price/change, high/low, quote volume, source and capture time; the user can explicitly request an EMA analysis afterward. This is partial parity only: Yahoo, TGJU, TSETMC feeds and historical charts remain to be ported.
+- News: added a web-search-backed result list through the authenticated /v1/search/web gateway, with source links and an explicit follow-up action for EMA summarization. This is not a continuous push feed or background news alert.
+- Naeem Trail: added foreground browser GPS recording with permission handling, timestamped coordinates, accuracy, approximate distance calculation and workspace persistence. Browser background tracking and offline map tile support remain unavailable in this web implementation.
+- Bumped the service-worker cache from v60 to v61 so existing web clients fetch the updated module script after deployment.
+- Result persistence for Market Pulse, News, Think Room, AI-generated media, voice conversion, TTS, and saved podcast/music items is non-destructive: saving history no longer rerenders away the current result or preview.
+
+### Current parity status (source review, not end-to-end certification)
+
+- **Web core screens present; runtime parity still needs testing:** chat, finance, health, smart memory, image studio, image album, games, Discover/cinema, and settings.
+- **Connected web actions present; provider/account testing still required:** image identification, video generation routes, free/pro video model catalogues, AI music generation, voice changer, Persian TTS, podcast catalogue/RSS playback, and EMA Social profile/consent/connection routes.
+- **Partial web workflows:** Think Room (now has source search and saved analysis, but lacks Android's full project-management tabs), App Builder, Semantic Search, Content Safety, Instagram Analytics (manual metrics; no official Meta connection), Digital DNA, Planner/reminders, Future Lab, Product Lens price search, Sports, Travel, Journal, Wrapped, and the newly improved Market Pulse, News, and Trail.
+- **Known material gaps:** PC Control does not yet reproduce Android's QR/PIN/certificate-fingerprint pairing and live WebSocket control; the web video editor previews clips but does not export a merged multi-clip MP4; Live Conversation is browser speech recognition plus server TTS rather than native full-duplex audio; Trail has no background GPS/offline maps; Market Pulse lacks several Android sources and history charts; News is search-on-demand rather than a verified continuous feed.
+- Browser reminders depend on notification permission and the page remaining active. Web persistence must be tested with a signed-in account on a second browser/device before cloud-sync parity is declared.
+- Paid media calls must preserve explicit model selection, cost disclosure and user confirmation. A tool must never trigger a paid provider request merely because its panel was opened.
+
+### Acceptance gate for declaring migration complete
+
+For each of the 38 tools, verify: entry/navigation, all inputs and validation, loading/progress, success result, failure and empty states, permissions, model/provider routing, explicit billing confirmation where applicable, save/edit/delete behavior, account sync across a second device, mobile layout, and real provider operation. Keep each tool marked partial until its relevant checks pass; do not infer completion from source code alone.
+
+
+### Tool-by-tool migration tracker — 38 Android tools
+
+| Android tool | Current web implementation | Status / remaining work |
+|---|---|---|
+| Music | Music discovery, search and previews | Partial; playback/favorites and signed-in testing |
+| Cinema | Discover view in movie mode | Partial; title catalog, playback and region checks |
+| Podcasts | Podcast search, RSS save, episode listing/playback | Partial; external RSS/CORS and account sync tests |
+| Games | Dedicated Games core view | Partial; compare all Android game modes and saved sessions |
+| Think Room | Web research, multi-angle AI analysis, source links, saved output | Partial; project tabs and project/task editing |
+| App Builder | AI-generated product/technical brief | Partial; build/artifact workflow |
+| Semantic Search | AI semantic analysis prompt | Partial; dedicated indexed corpus and ranked retrieval |
+| Content Safety | AI safety review workflow | Partial; structured severity/report and media checks |
+| Market Pulse | Live Binance ticker for six crypto assets plus Frankfurter / ECB reference FX | Partial; Yahoo, Frankfurter, TGJU, TSETMC, history charts and refresh tests |
+| Finance | Dedicated Finance core view | Partial; ledger parity and cross-device sync |
+| Instagram Analytics | Manual metrics and engagement analysis | Partial; official Meta connection remains absent |
+| News | Source-linked on-demand web search and optional EMA summary | Partial; verified continuous feed and alerts |
+| EMA Settings | Dedicated Settings core view | Partial; provider/model/privacy/diagnostics parity tests |
+| Digital DNA | User-entered interests, skills and goals | Partial; Android source/confidence review and edit/delete parity |
+| Notebook & Planner | Task records and browser reminders | Partial; reminder behavior requires active page and permission |
+| Future Lab | AI thought-experiment workflow | Partial; all 12 experiences and saved-session parity |
+| Product Lens / Real Price | Image identification and web price search | Partial; verified offer matching and currency normalization |
+| PC Control | Connection settings only | Gap; QR/PIN pairing, certificate pinning and live remote control |
+| Image Studio | Dedicated Image Studio core view | Partial; model catalog, reference inputs, costs and result save tests |
+| Advanced Video Studio | Gateway model catalog, job submit/poll and MP4 retrieval | Connected; live provider/wallet test pending |
+| Free Beginner Video | Free model filtering and gateway generation | Connected; real free quota/provider test pending |
+| EMA Video Editor | Local clip preview | Gap; merged multi-clip MP4 export |
+| AI Music Creation | NetArz model catalog and generation route | Connected; live provider/wallet/result persistence test pending |
+| Image Album | Dedicated Album core view | Partial; delete/manage and cross-device parity |
+| Text Chat | Dedicated Chat core view | Partial; history, attachments, model routing and mobile parity tests |
+| Live Conversation | Browser speech recognition plus authenticated Persian TTS | Partial; not full-duplex live audio |
+| Speech to Text | Browser speech recognition | Partial; file transcription and browser compatibility |
+| Text to Speech | Authenticated Persian speech endpoint | Connected; voice catalog and download parity tests |
+| Voice Changer | Gisoo model catalog and voice-change endpoint | Connected; live account/provider test pending |
+| Health & Nutrition | Dedicated Health core view | Partial; nutrition accuracy, history and sync tests |
+| Medication Reminders | Schedule records and browser notifications | Partial; active-page limitation and reminder history |
+| Sports & Fitness | Activity records and AI assistance | Partial; detailed workout metrics and charts |
+| Travel & Companions | Trip planning and saved travel records | Partial; expense/member parity and live travel data |
+| Naeem Trail | Foreground GPS track recording, point accuracy and distance save | Partial; background GPS and offline maps |
+| Daily Journal | Journal records, edit and delete | Partial; Android category/timeline and cloud-sync parity |
+| Smart Memory | Dedicated Memory core view | Partial; approval, retention and account sync tests |
+| EMA Social | Authenticated profile, consent, discovery and connection requests | Connected; multi-account consent-based E2E test pending |
+| Weekly & Monthly Wrapped | AI summary over locally available finance/health/planner/sport/journal data | Partial; shared cloud dataset and calculation parity |
+
+No row is marked complete yet: the full acceptance gate requires real signed-in account, provider, permission, billing and second-device tests. "Connected" means a web route and service integration are present in source, not that live operation has been certified.

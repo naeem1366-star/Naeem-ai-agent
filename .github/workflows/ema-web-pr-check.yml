@@ -20,6 +20,14 @@ jobs:
           node --check website/ema-particle-welcome.js
           node --check website/ema-particle-orb.js
           node --check app/src/main/assets/ema-particle-orb.js
+          node <<'NODE'
+          const fs = require('node:fs');
+          const html = fs.readFileSync('website/app.html', 'utf8');
+          const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)]
+            .map(match => match[1]).filter(source => source.trim());
+          fs.writeFileSync('/tmp/ema-app-inline.js', scripts.join('\n;\n'));
+          NODE
+          node --check /tmp/ema-app-inline.js
       - name: Validate orb placement and intro preservation
         run: |
           node <<'NODE'
