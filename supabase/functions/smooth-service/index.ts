@@ -4519,33 +4519,6 @@ Deno.serve(async (request: Request) => {
     };
 
 
-    const groqFreeModelCache = new Map<string, { expiresAt: number; models: string[] }>();
-    const resolveGroqChatModels = async (
-      provider: typeof candidates[number],
-    ): Promise<string[]> => {
-      const cacheKey = provider.base + "|" + provider.key.slice(-6);
-      const cached = groqFreeModelCache.get(cacheKey);
-      if (cached && cached.expiresAt > Date.now()) return cached.models;
-      const response = await fetch(provider.base + "/models", {
-        method: "GET",
-        headers: { Authorization: "Bearer " + provider.key, Accept: "application/json" },
-        signal: AbortSignal.timeout(10000),
-      });
-      if (!response.ok) throw new Error("Groq_models_http_" + response.status);
-      const catalog: any = await response.json();
-      const rows: any[] = Array.isArray(catalog?.data) ? catalog.data : [];
-      const available = rows
-        .filter((item: any) => item?.active !== false && /^[a-zA-Z0-9._:/-]{1,180}$/.test(String(item?.id || "")))
-        .map((item: any) => String(item.id).trim());
-      const preferred = String(provider.model || "").trim();
-      const models = [...new Set([preferred, ...available].filter(Boolean))].slice(0, 12);
-      groqFreeModelCache.set(cacheKey, {
-        expiresAt: Date.now() + PROVIDER_CATALOG_TTL_MS,
-        models,
-      });
-      return models;
-    };
-
     const resolveOpenRouterFreeModels = async (
       provider: typeof candidates[number],
     ): Promise<string[]> => {
@@ -4585,6 +4558,7 @@ Deno.serve(async (request: Request) => {
     let usedModel = "";
     let lastFailure = "provider_unavailable";
     let stopFallbacks = false;
+    // Bound the entire fallback chain so a dead provider cannot hold the chat open indefinitely.
     const fallbackDeadline = Date.now() + 120000;
     let fallbackAttempts = 0;
     const fallbackSwitches: string[] = [];
@@ -4597,9 +4571,7 @@ Deno.serve(async (request: Request) => {
           ? await resolveExperientialFreeModels(provider, containsImage)
           : provider.openrouterFree
             ? await resolveOpenRouterFreeModels(provider)
-            : provider.name === "Groq" && requestedProvider === "auto" && !containsImage
-              ? await resolveGroqChatModels(provider)
-              : [String(providerPayload.model || "")].filter(Boolean);
+            : [String(providerPayload.model || "")].filter(Boolean);
         if (provider.experiential && requestedProvider === "experiential_luna") modelCandidates = modelCandidates.filter((id) => /gpt-6-luna|luna/i.test(id));
         if (provider.experiential && requestedProvider === "experiential_deepseek") modelCandidates = modelCandidates.filter((id) => /deepseek/i.test(id));
         if (provider.experiential && requestedModelId) {
@@ -4638,7 +4610,7 @@ Deno.serve(async (request: Request) => {
           }
           lastAttemptLabel = currentAttemptLabel;
           providerPayload.model = modelCandidate;
-          const upstream = await callChatProvider(provider, providerPayload, 20000);
+          const upstream = await callChatProvider(provider, providerPayload, 10000);
           if (!upstream.ok) {
             const providerText = await upstream.text();
             const providerDetail = providerText.slice(0, 240);
@@ -4661,6 +4633,83 @@ Deno.serve(async (request: Request) => {
             break;
           }
           if (body?.stream === true) {
+            const upstreamReader = upstream.body?.getReader();
+            if (!upstreamReader) {
+              lastFailure = "empty_stream_body";
+              console.warn("EMA provider returned HTTP 200 without a readable stream", { provider: provider.name, model: modelCandidate });
+              if (provider.experiential || provider.name === "Groq" || provider.gisooFree || provider.openrouterFree) continue;
+              break;
+            }
+
+            // Do not commit the response to Android until the provider emits a real text token.
+            // This lets EMA retry an HTTP-200 stream that is empty, malformed, or stalls before its first token.
+            const probeChunks: Uint8Array[] = [];
+            const probeDecoder = new TextDecoder();
+            let probeRemainder = "";
+            let firstTextToken = false;
+            let streamEndedBeforeText = false;
+            let firstTokenTimedOut = false;
+            const inspectSseLine = (line: string): boolean => {
+              if (!line.startsWith("data:")) return false;
+              const data = line.slice(5).trim();
+              if (!data || data === "[DONE]") return false;
+              try {
+                const packet = JSON.parse(data);
+                const choice = packet?.choices?.[0];
+                const value = choice?.delta?.content ?? choice?.message?.content;
+                const textValue = typeof value === "string"
+                  ? value
+                  : Array.isArray(value)
+                    ? value.map((part: any) => typeof part?.text === "string" ? part.text : "").join("")
+                    : "";
+                if (textValue.trim()) return true;
+                const finishReason = String(choice?.finish_reason || "");
+                if (finishReason && finishReason !== "null") streamEndedBeforeText = true;
+              } catch {
+                // Ignore non-JSON keepalives and continue probing until the first usable token.
+              }
+              return false;
+            };
+
+            while (!firstTextToken && !streamEndedBeforeText && Date.now() < fallbackDeadline) {
+              let timer: ReturnType<typeof setTimeout> | undefined;
+              const readPromise = upstreamReader.read().then((value) => ({ kind: "read" as const, value }));
+              const timeoutPromise = new Promise<{ kind: "timeout" }>((resolve) => {
+                timer = setTimeout(() => resolve({ kind: "timeout" }), 8000);
+              });
+              const outcome = await Promise.race([readPromise, timeoutPromise]);
+              if (timer) clearTimeout(timer);
+              if (outcome.kind === "timeout") {
+                firstTokenTimedOut = true;
+                break;
+              }
+              if (outcome.value.done) {
+                streamEndedBeforeText = true;
+                break;
+              }
+              probeChunks.push(outcome.value.value);
+              probeRemainder += probeDecoder.decode(outcome.value.value, { stream: true });
+              const lines = probeRemainder.split(/\r?\n/);
+              probeRemainder = lines.pop() || "";
+              for (const line of lines) {
+                if (inspectSseLine(line)) {
+                  firstTextToken = true;
+                  break;
+                }
+              }
+            }
+
+            if (!firstTextToken && probeRemainder && inspectSseLine(probeRemainder)) firstTextToken = true;
+            if (!firstTextToken) {
+              await upstreamReader.cancel("Provider produced no usable text before stream handoff").catch(() => undefined);
+              lastFailure = firstTokenTimedOut ? "stream_first_token_timeout" : "stream_empty_before_first_token";
+              console.warn("EMA provider stream produced no usable first token; trying the next free model", {
+                provider: provider.name, model: modelCandidate, timed_out: firstTokenTimedOut,
+              });
+              if (provider.experiential || provider.name === "Groq" || provider.gisooFree || provider.openrouterFree) continue;
+              break;
+            }
+
             usedProvider = provider.name;
             usedModel = modelCandidate;
             const streamHeaders = {
@@ -4673,19 +4722,17 @@ Deno.serve(async (request: Request) => {
               "X-EMA-Model": modelCandidate,
             };
             const encoder = new TextEncoder();
-            const upstreamReader = upstream.body?.getReader();
             const wrappedStream = new ReadableStream<Uint8Array>({
               async start(controller) {
                 for (const message of fallbackSwitches) {
                   controller.enqueue(encoder.encode("data: " + JSON.stringify({ ema_status: { message } }) + "\n\n"));
                 }
                 try {
-                  if (upstreamReader) {
-                    while (true) {
-                      const chunk = await upstreamReader.read();
-                      if (chunk.done) break;
-                      controller.enqueue(chunk.value);
-                    }
+                  for (const chunk of probeChunks) controller.enqueue(chunk);
+                  while (true) {
+                    const chunk = await upstreamReader.read();
+                    if (chunk.done) break;
+                    controller.enqueue(chunk.value);
                   }
                   controller.close();
                 } catch (error) {
@@ -4693,7 +4740,7 @@ Deno.serve(async (request: Request) => {
                 }
               },
               cancel(reason) {
-                upstreamReader?.cancel(reason).catch(() => undefined);
+                upstreamReader.cancel(reason).catch(() => undefined);
               },
             });
             return new Response(wrappedStream, { status: 200, headers: streamHeaders });
@@ -4705,8 +4752,17 @@ Deno.serve(async (request: Request) => {
             if (provider.experiential || provider.name === "Groq" || provider.gisooFree || provider.openrouterFree) continue;
             break;
           }
-          if (!Array.isArray(result?.choices) || !result.choices.length) {
-            lastFailure = "empty_choices";
+          const firstChoice = result?.choices?.[0];
+          const responseContent = firstChoice?.message?.content;
+          const hasResponseText = typeof responseContent === "string"
+            ? responseContent.trim().length > 0
+            : Array.isArray(responseContent)
+              ? responseContent.some((part: any) => typeof part?.text === "string" && part.text.trim().length > 0)
+              : false;
+          const hasToolCalls = Array.isArray(firstChoice?.message?.tool_calls) && firstChoice.message.tool_calls.length > 0;
+          if (!Array.isArray(result?.choices) || !result.choices.length || (!hasResponseText && !hasToolCalls)) {
+            lastFailure = "empty_choices_or_content";
+            console.warn("EMA provider returned an empty completion; trying the next free model", { provider: provider.name, model: modelCandidate });
             if (provider.experiential || provider.name === "Groq" || provider.gisooFree || provider.openrouterFree) continue;
             break;
           }
