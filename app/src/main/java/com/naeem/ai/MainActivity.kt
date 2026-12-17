@@ -1029,6 +1029,7 @@ fun NaeemApp(
     var pendingJournalDetail by remember { mutableStateOf<String?>(null) }
     var showFinance by remember { mutableStateOf(false) }
     var showHub by remember { mutableStateOf(false) }
+    var showCommunicationHub by remember { mutableStateOf(false) }
     var showEmaSocial by remember { mutableStateOf(false) }
     var showLiveConversation by remember { mutableStateOf(false) }
     var showGisooStudio by remember { mutableStateOf(false) }
@@ -2813,6 +2814,9 @@ fun NaeemApp(
                         NavigationDrawerItem(label = { Text(appText("شبکه اجتماعی ایما", isEnglish), fontSize = 12.sp) }, selected = false,
                             icon = { Icon(Icons.Default.Groups, contentDescription = null) },
                             onClick = { scope.launch { drawerState.close(); showEmaSocial = true } })
+                        NavigationDrawerItem(label = { Text(appText("مرکز ارتباطات هوشمند", isEnglish), fontSize = 12.sp) }, selected = false,
+                            icon = { Icon(Icons.Default.Forum, contentDescription = null, tint = Gold) },
+                            onClick = { scope.launch { drawerState.close(); showCommunicationHub = true } })
                         NavigationDrawerItem(label = { Text(appText("اتصال به کامپیوتر", isEnglish), fontSize = 12.sp) }, selected = false,
                             icon = { Icon(Icons.Default.Computer, contentDescription = null) },
                             onClick = { scope.launch { drawerState.close(); showPcControl = true } })
@@ -4274,6 +4278,16 @@ fun NaeemApp(
                             model = model,
                             apiKey = apiKey
                         )
+                    }
+                }
+            }
+        }
+
+        if (showCommunicationHub) {
+            Dialog(onDismissRequest = { showCommunicationHub = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = SupraGlass.Night) {
+                    ModuleScreenBackdrop("hub") {
+                        EmaCommunicationCenter(accessToken = chatAccessToken, onClose = { showCommunicationHub = false })
                     }
                 }
             }
