@@ -155,7 +155,7 @@ Deno.serve(async (request: Request) => {
         });
       }
       const seen = new Set<string>();
-      const uniqueModels = models.filter((item) => !seen.has(item.id) && seen.add(item.id));
+      const uniqueModels = models.filter((item) => item.id.startsWith("gisoo:") && item.free !== true && (Number(item.inputRate || 0) > 0 || Number(item.outputRate || 0) > 0) && !seen.has(item.id) && seen.add(item.id));
       if (uniqueModels.length) modelCatalogCache.set(userId, { models: uniqueModels, fetchedAt: Date.now() });
       return uniqueModels;
     } catch (error) {
@@ -178,7 +178,7 @@ Deno.serve(async (request: Request) => {
       body: JSON.stringify({
         provider, ...(isFree ? {} : { model: model.modelId }), messages, stream: false,
         max_tokens: Math.max(256, Math.min(3000, maxTokens)), temperature: 0.35,
-        allow_paid: false, app_version: "127",
+        allow_paid: !isFree, app_version: "127",
       }),
     });
     const content = data?.choices?.[0]?.message?.content;
@@ -250,7 +250,7 @@ Deno.serve(async (request: Request) => {
         collaboration_policy: communicationMode === "roundtable" ? "bounded_peer_handoff_and_review" : "ordered_handoff",
       });
       const models = await getModels();
-      if (!models.length) throw new Error("NO_CALLABLE_FREE_MODELS");
+      if (!models.length) throw new Error("NO_PAID_GISOO_MODELS");
       const uniqueCallableModels = [...new Map(models.map((item: any) => [item.id, item])).values()];
       const providerGroups = new Map<string, any[]>();
       const modelRank = (model: any) => /luna|gpt-6/i.test(String(model.modelId)) ? 0 : /deepseek/i.test(String(model.modelId)) ? 1 : /groq/i.test(String(model.provider)) ? 3 : 2;
@@ -357,13 +357,35 @@ Deno.serve(async (request: Request) => {
         { key: "security", title: "بازبین امنیت و ریسک", task: "حریم خصوصی، امنیت، ایمنی، هزینه و ریسک‌های حقوقی را بررسی کن و اصلاح‌های لازم را پیشنهاد بده." },
         { key: "quality", title: "کنترل کیفیت و تحویل", task: "همه خروجی‌ها، نقد، اصلاح و ریسک‌ها را جمع‌بندی کن و نسخه نهایی قابل تحویل را همراه منابع، محدودیت‌ها و کارهای انجام‌نشده ارائه بده." },
       );
+      const roleScore = (model: any, roleKey: string) => {
+        const identity = (String(model.modelId || "") + " " + String(model.name || "") + " " + String(model.maker || "")).toLowerCase();
+        const reasoning = model.supportsReasoning === true;
+        const has = (...terms: string[]) => terms.some((term) => identity.includes(term));
+        switch (roleKey) {
+          case "researcher": return has("perplexity") ? 0 : has("gemini", "google") ? 1 : has("deepseek") ? 2 : has("claude", "anthropic") ? 3 : reasoning ? 4 : 8;
+          case "writer": case "script": return has("claude", "anthropic") ? 0 : has("gpt", "openai") ? 1 : has("gemini", "google") ? 2 : has("deepseek") ? 3 : 8;
+          case "critic": case "quality": case "security": case "revision": return reasoning && has("deepseek", "claude", "anthropic") ? 0 : reasoning ? 1 : has("deepseek") ? 2 : has("claude", "anthropic") ? 3 : 8;
+          case "designer": case "director": return has("gemini", "google") ? 0 : has("gpt", "openai") ? 1 : has("claude", "anthropic") ? 2 : 8;
+          case "voice": return has("elevenlabs", "audio", "tts") ? 0 : has("openai", "gpt") ? 1 : has("google", "gemini") ? 2 : 8;
+          default: return reasoning ? 0 : 5;
+        }
+      };
+      const makerUse = new Map<string, number>();
       const chosen = roles.map((role, index) => {
         const requestedId = cleanText(modelOverrides[role.key], 220);
         const exact = requestedId ? preferred.find((item: any) => item.id === requestedId) : null;
-        if (requestedId && !exact) {
-          console.warn("EMA selected model is no longer in the live account catalog; using a callable catalog fallback.", requestedId);
-        }
-        return exact || preferred[index] || preferred[0];
+        if (requestedId && !exact) console.warn("EMA ignored unavailable manual model; automatic premium selection will be used.", requestedId);
+        const sorted = [...preferred].sort((a: any, b: any) => {
+          const score = roleScore(a, role.key) - roleScore(b, role.key);
+          if (score !== 0) return score;
+          const aMaker = String(a.maker || a.provider).toLowerCase();
+          const bMaker = String(b.maker || b.provider).toLowerCase();
+          return (makerUse.get(aMaker) || 0) - (makerUse.get(bMaker) || 0);
+        });
+        const selected = exact || sorted[0] || preferred[index] || preferred[0];
+        const maker = String(selected.maker || selected.provider).toLowerCase();
+        makerUse.set(maker, (makerUse.get(maker) || 0) + 1);
+        return selected;
       });
       const plan = roles.map((role, index) => ({
         step_order: index + 1, agent_key: role.key, title: role.title,
@@ -607,7 +629,7 @@ Deno.serve(async (request: Request) => {
         return { ...model, estimatedCredits: model.free ? 0 : estimate,
           pricingAvailable: model.free || (Number(model.inputRate || 0) > 0 || Number(model.outputRate || 0) > 0) };
       });
-      return reply({ models: enriched, refreshed_at: new Date().toISOString(), source: "live_provider_catalog", free_only: false,
+      return reply({ models: enriched, refreshed_at: new Date().toISOString(), source: "live_provider_catalog", free_only: false, automatic_premium_only: true, billing: "ema_wallet_balance",
         engine: { version: "0.3.0", agent_roles: 8, bounded_model_fallback: true, review_revision: true, execution_budget_ms: 140000 },
         web_search: { configured: !!Deno.env.get("EMA_SEARCH_API_KEY"), provider: Deno.env.get("EMA_SEARCH_PROVIDER") || "brave" } });
     }
