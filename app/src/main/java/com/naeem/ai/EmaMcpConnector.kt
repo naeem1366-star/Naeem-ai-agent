@@ -311,6 +311,38 @@ object EmaMcpConnector {
      * Write/generation tools are blocked unless the caller has collected explicit
      * user approval. The caller must show any quoted credit cost before approval.
      */
+    private val chatToolAllowlist = setOf(
+        "balance",
+        "estimate_image_cost",
+        "generate_image",
+        "estimate_video_cost",
+        "generate_video",
+        "models_list",
+        "jobs_wait",
+        "show_result"
+    )
+
+    fun isHiggsfieldWriteTool(toolName: String): Boolean =
+        Regex("(?i)(generate|create|send|publish|delete|update|upload|register|remove|execute|render)")
+            .containsMatchIn(toolName)
+
+    fun openAiToolDefinitionsForChat(context: Context): JSONArray {
+        val descriptors = availableToolSchemas(context)
+        val output = JSONArray()
+        for (index in 0 until descriptors.length()) {
+            val descriptor = descriptors.optJSONObject(index) ?: continue
+            val name = descriptor.optString("name")
+            if (name !in chatToolAllowlist) continue
+            val schema = descriptor.optJSONObject("inputSchema") ?: continue
+            val function = JSONObject()
+                .put("name", name)
+                .put("description", descriptor.optString("description").take(1200))
+                .put("parameters", schema)
+            output.put(JSONObject().put("type", "function").put("function", function))
+        }
+        return output
+    }
+
     suspend fun callHiggsfieldTool(
         context: Context,
         toolName: String,
@@ -318,8 +350,7 @@ object EmaMcpConnector {
         userApprovedWrite: Boolean = false
     ): JSONObject = withContext(Dispatchers.IO) {
         require(toolName.matches(Regex("[A-Za-z0-9_.-]{1,128}"))) { "نام ابزار MCP معتبر نیست." }
-        val writeOperation = Regex("(?i)(generate|create|send|publish|delete|update|upload|register|remove|execute|render)")
-            .containsMatchIn(toolName)
+        val writeOperation = isHiggsfieldWriteTool(toolName)
         if (writeOperation && !userApprovedWrite) {
             throw IllegalStateException("برای اجرای این ابزار باید ابتدا جزئیات و هزینه احتمالی را به کاربر نشان بدهی و تأیید صریح بگیری.")
         }
