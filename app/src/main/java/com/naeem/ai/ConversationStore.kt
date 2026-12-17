@@ -156,7 +156,7 @@ class ConversationStore(context: Context, accountId: String? = null) {
         val expiredIds = expired.map { it.id }.toSet()
         val remaining = all.filterNot { it.id in expiredIds }
         persist(remaining)
-        if (prefs.getString("active_id", null) in expiredIds) {
+        if (prefs.getString("active_id", null)?.let { it in expiredIds } == true) {
             val next = remaining.filter { it.archivedAt == null }.maxByOrNull { it.updatedAt }?.id
             if (next == null) create() else prefs.edit().putString("active_id", next).apply()
         }
