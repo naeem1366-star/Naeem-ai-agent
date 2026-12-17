@@ -4410,6 +4410,7 @@ Deno.serve(async (request: Request) => {
         });
       } catch (error) {
         console.warn("EMA free Gisoo chat catalog unavailable; continuing with other free routes.", error instanceof Error ? error.message : "unknown");
+      }
       } else {
         console.warn("EMA Gisoo first route unavailable; continuing to fallback providers", {
           reason: containsImage ? "image_request_uses_image_provider" : !gisooKey ? "GISOO_API_KEY_MISSING" : "GISOO_BASE_URL_NOT_ALLOWED",
