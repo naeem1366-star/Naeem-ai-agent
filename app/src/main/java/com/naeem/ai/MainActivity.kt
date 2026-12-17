@@ -1710,57 +1710,8 @@ fun NaeemApp(
         costConfirmed: Boolean = false,
         localOnly: Boolean = false
     ) {
-        // Chat answer playback is always on-device TTS. Never call paid/remote speech,
-        // never estimate or reserve wallet credits, and never show a payment prompt.
-        if (!localOnly) {
-            playAnswer(text, continueListening, costConfirmed = true, localOnly = true)
-            return
-        }
-        if (!costConfirmed && !localOnly) {
-            if (speechEstimateLoading) return
-            pendingSpeechText = text
-            pendingSpeechContinueListening = continueListening
-            speechEstimateLoading = true
-            error = ""
-            scope.launch {
-                try {
-                    val token = chatAccessTokenProvider()
-                    check(token.isNotBlank()) { "برای برآورد هزینه صدای فارسی وارد حساب شو." }
-                    val chunks = audioClient.splitText(text)
-                    check(chunks.isNotEmpty()) { "متنی برای تبدیل به گفتار وجود ندارد." }
-                    val budgets = mutableListOf<Long>()
-                    var balance = Long.MAX_VALUE
-                    var selectedModel = store.speechModel()
-                    chunks.forEachIndexed { index, chunk ->
-                        val estimate = audioClient.estimateViaGateway(
-                            BuildConfig.CHAT_GATEWAY_URL, token, chunk, selectedModel
-                        )
-                        val returnedModel = estimate.optString("model").ifBlank { selectedModel }
-                        if (index == 0 && returnedModel.isNotBlank() && returnedModel != selectedModel) {
-                            selectedModel = returnedModel
-                            store.saveModelFor("audio_tts", selectedModel)
-                        }
-                        val baseCredits = estimate.optLong("estimatedCredits", 0L)
-                        if (baseCredits <= 0L) throw IllegalStateException("تعرفه مدل گفتار قابل برآورد نیست؛ هیچ صدایی ساخته نشد.")
-                        budgets.add(kotlin.math.ceil(baseCredits * 1.15).toLong().coerceAtLeast(1L))
-                        balance = minOf(balance, estimate.optLong("balanceCredits", 0L))
-                    }
-                    val totalApproved = budgets.sum()
-                    pendingSpeechChunkBudgets = budgets
-                    pendingSpeechEstimateCredits = totalApproved
-                    pendingSpeechCanAfford = balance >= totalApproved
-                    showSpeechCostConfirm = true
-                } catch (e: Exception) {
-                    pendingSpeechChunkBudgets = emptyList()
-                    pendingSpeechEstimateCredits = 0L
-                    pendingSpeechCanAfford = false
-                    error = e.message ?: "برآورد هزینه صدای فارسی ناموفق بود."
-                } finally {
-                    speechEstimateLoading = false
-                }
-            }
-            return
-        }
+        // Premium Gemini TTS is the default. Billing is handled automatically by
+        // smooth-service; when balance/provider is unavailable, fall back to device TTS.
         stopSpeech()
         speechJob = scope.launch {
             speechPlaying = true
@@ -1769,35 +1720,45 @@ fun NaeemApp(
             speechCaptionVisibleWords = 0
             try {
                 val textChunks = audioClient.splitText(text)
-                for ((chunkIndex, textChunk) in textChunks.withIndex()) {
+                var useFreeFallback = localOnly
+                val token = if (!useFreeFallback) runCatching { chatAccessTokenProvider() }.getOrDefault("") else ""
+                if (token.isBlank()) useFreeFallback = true
+
+                for (textChunk in textChunks) {
                     if (!isActive) break
-                    if (localOnly) {
+                    var audioBytes: ByteArray? = null
+                    if (!useFreeFallback) {
+                        try {
+                            val modelId = store.speechModel().ifBlank { "gemini-3.8-flash-tts" }
+                            val estimate = audioClient.estimateViaGateway(
+                                BuildConfig.CHAT_GATEWAY_URL, token, textChunk, modelId
+                            )
+                            val estimatedCredits = estimate.optLong("estimatedCredits", 0L)
+                            val availableCredits = estimate.optLong("balanceCredits", 0L)
+                            if (estimatedCredits <= 0L || availableCredits < estimatedCredits) {
+                                useFreeFallback = true
+                            } else {
+                                audioBytes = audioClient.synthesizeViaGateway(
+                                    BuildConfig.CHAT_GATEWAY_URL, token, textChunk, modelId,
+                                    responseVoiceId, kotlin.math.ceil(estimatedCredits * 1.15).toLong().coerceAtLeast(1L)
+                                )
+                            }
+                        } catch (_: Exception) {
+                            // Includes insufficient wallet credits, expired session, and provider outage.
+                            // Never interrupt playback and never retry through another paid route.
+                            useFreeFallback = true
+                        }
+                    }
+
+                    if (useFreeFallback || audioBytes == null) {
+                        useFreeFallback = true
                         speakWithDeviceTts(textChunk)
-                        speechCaptionVisibleWords = (speechCaptionVisibleWords + textChunk.trim().split(Regex("\\s+")).size)
+                        speechCaptionVisibleWords = (speechCaptionVisibleWords +
+                            textChunk.trim().split(Regex("\\s+")).size)
                             .coerceAtMost(speechCaption.split(Regex("\\s+")).size)
                         continue
                     }
-                    // Paid speech is sent only after the estimate dialog has approved a per-chunk ceiling.
-                    val approvedChunkCredits = pendingSpeechChunkBudgets.getOrNull(chunkIndex) ?: 0L
-                    if (approvedChunkCredits <= 0L) throw IllegalStateException("سقف هزینه این بخش از گفتار تأیید نشده است.")
-                    val audioBytes = try {
-                        val freshToken = chatAccessTokenProvider()
-                        if (freshToken.isBlank()) {
-                            throw IllegalStateException("برای صدای روان ایما وارد حساب شو؛ یا در تنظیمات حالت صدای رایگان گوشی را انتخاب کن.")
-                        }
-                        audioClient.synthesizeViaGateway(BuildConfig.CHAT_GATEWAY_URL, freshToken, textChunk, store.speechModel(), responseVoiceId, approvedChunkCredits)
-                    } catch (first: Exception) {
-                        if (!first.message.orEmpty().contains("HTTP 401")) throw first
-                        val refreshedToken = chatAccessTokenRefreshProvider()
-                        if (refreshedToken.isBlank()) {
-                            throw IllegalStateException("نشست حساب منقضی شده است؛ دوباره وارد حساب شو.")
-                        }
-                        try {
-                            audioClient.synthesizeViaGateway(BuildConfig.CHAT_GATEWAY_URL, refreshedToken, textChunk, store.speechModel(), responseVoiceId, approvedChunkCredits)
-                        } catch (retry: Exception) {
-                            throw retry
-                        }
-                    }
+
                     val generatedFile = File(context.cacheDir, "naeem_tts_${System.currentTimeMillis()}.mp3")
                     generatedFile.writeBytes(audioBytes)
                     val player = MediaPlayer()
@@ -1823,7 +1784,9 @@ fun NaeemApp(
                             releasePlaybackVisualizer()
                             failed.release()
                             generatedFile.delete()
-                            if (continuation.isActive) continuation.resumeWithException(IllegalStateException("پخش یکی از بخش‌های صدای فارسی ناموفق بود."))
+                            if (continuation.isActive) continuation.resumeWithException(
+                                IllegalStateException("پخش صدای آنلاین ناموفق بود.")
+                            )
                             true
                         }
                         player.setOnPreparedListener { prepared ->
@@ -1832,10 +1795,12 @@ fun NaeemApp(
                                 attachPlaybackVisualizer(prepared)
                                 val wordsInChunk = textChunk.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
                                 scope.launch {
-                                    val wordDelay = (prepared.duration.toLong() / wordsInChunk.size.coerceAtLeast(1)).coerceIn(110L, 650L)
+                                    val wordDelay = (prepared.duration.toLong() /
+                                        wordsInChunk.size.coerceAtLeast(1)).coerceIn(110L, 650L)
                                     wordsInChunk.forEach {
                                         if (!isActive || !speechPlaying) return@launch
-                                        speechCaptionVisibleWords = (speechCaptionVisibleWords + 1).coerceAtMost(speechCaption.split(Regex("\\s+")).size)
+                                        speechCaptionVisibleWords = (speechCaptionVisibleWords + 1)
+                                            .coerceAtMost(speechCaption.split(Regex("\\s+")).size)
                                         delay(wordDelay)
                                     }
                                 }
@@ -1851,7 +1816,12 @@ fun NaeemApp(
                 }
                 if (continueListening && currentConversationMode && !busy) startVoiceCapture?.invoke()
             } catch (e: Exception) {
-                if (isActive) error = e.message ?: "ساخت یا پخش صدای فارسی ناموفق بود."
+                if (isActive) {
+                    // A playback/stream error also falls back to the free local voice.
+                    runCatching {
+                        speakWithDeviceTts(text)
+                    }.onFailure { error = it.message ?: "پخش صدای گوشی ناموفق بود." }
+                }
             } finally {
                 mediaPlayer?.runCatching { release() }
                 mediaPlayer = null
@@ -1862,6 +1832,7 @@ fun NaeemApp(
                 pendingSpeechChunkBudgets = emptyList()
                 pendingSpeechEstimateCredits = 0L
                 pendingSpeechCanAfford = false
+                showSpeechCostConfirm = false
             }
         }
     }
