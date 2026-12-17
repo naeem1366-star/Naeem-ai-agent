@@ -4090,6 +4090,7 @@ Deno.serve(async (request: Request) => {
           ?.map((group: any) => group.type + ": " + group.models.map((item: any) => item.name + " [" + item.id + "]").join(", "))
           .join("\n") || "";
         const capabilityContext = [
+          "RESPONSE STYLE PRIORITY: Answer briefly, directly, and practically by default. Avoid long introductions, repeated points, unnecessary background, and verbose explanations. Use a short answer for simple questions. Expand only when the user explicitly asks for detail, a long explanation, a full plan, or step-by-step instructions, or when safety/accuracy genuinely requires essential context. Match the user's language.",
           "CURRENT EMA CAPABILITY REGISTRY (freshly queried from configured provider APIs; treat as authoritative for this answer):",
           "EMA Android app version: " + (String(body.app_version || "56")),
           "Actual chat priority: " + (providerSummary || "No configured chat providers were verified."),
@@ -4402,11 +4403,13 @@ Deno.serve(async (request: Request) => {
           model: String(item.id), visionModel: "", imageModel: "", speechModel: "",
           gisooFree: true,
         }));
-        // Automatic order: verified-free Gisoo Luna first, Groq second, then other free routes.
-        candidates.splice(0, 0, ...gisooFreeProviders);
+        // Automatic order: Groq first, verified-free Gisoo Luna second, then other free routes.
+        const groqIndex = candidates.findIndex((provider: any) => provider.name === "Groq");
+        const gisooInsertIndex = groqIndex >= 0 ? groqIndex + 1 : 0;
+        candidates.splice(gisooInsertIndex, 0, ...gisooFreeProviders);
         console.info("EMA automatic free provider order", {
           candidates: candidates.map((provider: any) => provider.name),
-          gisoo_first_model: gisooFreeProviders[0]?.model || null,
+          gisoo_second_model: gisooFreeProviders[0]?.model || null,
         });
       } catch (error) {
         console.warn("EMA free Gisoo chat catalog unavailable; continuing with other free routes.", error instanceof Error ? error.message : "unknown");
