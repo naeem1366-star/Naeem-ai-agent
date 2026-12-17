@@ -1442,6 +1442,13 @@ fun NaeemApp(
         onTextDelta: suspend (String) -> Unit = {},
         onProviderSwitch: suspend (String) -> Unit = {}
     ): String {
+        val isShortConfirmation = Regex("(?i)^(?:بله|آره|اره|تأیید|تایید|انجام بده|بساز|اجرا کن|yes|y|confirm|approved|do it|go ahead)[.!؟ ]*$")
+            .matches(text.trim())
+        if (!isShortConfirmation) {
+            higgsfieldQuoteRef = ""
+            higgsfieldQuoteSummary = ""
+            higgsfieldQuotedPrompt = ""
+        }
         val gateway = BuildConfig.CHAT_GATEWAY_URL.trim()
         check(gateway.isNotBlank()) {
             if (isEnglish) "EMA secure chat service is not configured. Please try again later."
