@@ -302,7 +302,7 @@ Deno.serve(async (request: Request) => {
     return reply({ ok: true, message: inserted?.[0] || null });
   }
 
-  // Provider registry. Automatic chat uses Groq, verified-free EMA/Gisoo, OpenRouter Free, then other verified-free routes. Paid routes stay blocked.
+  // Provider registry. Automatic chat prioritizes verified-free Gisoo Luna, then Groq, then other verified-free routes. Paid routes stay blocked.
   // Paid providers are never used by automatic chat; their credentials stay in Edge Function secrets.
   const aiProviderConfigs = (): any[] => {
     const experientialKey = Deno.env.get("EXPLABS_API_KEY") || "";
@@ -315,7 +315,7 @@ Deno.serve(async (request: Request) => {
     const openRouterBase = "https://openrouter.ai/api/v1";
     const openRouterModel = Deno.env.get("OPENROUTER_CHAT_MODEL") || "openai/gpt-4o";
     return [
-      // Experiential/Luna remains a verified-free fallback after Groq, EMA/Gisoo and OpenRouter.
+      // Experiential/Luna is a later verified-free fallback; Gisoo Luna is the first route when present.
       ...(experientialKey ? [{
         name: "Experiential Labs", key: experientialKey,
         base: "https://api.experientiallabs.ai/v1",
@@ -4378,14 +4378,20 @@ Deno.serve(async (request: Request) => {
             rateFields.every((value) => Number.isFinite(value) && value <= 0);
           return zeroRated || (explicitlyFree && noPositivePrice);
         });
-        const gisooFreeProviders = freeRows.filter((item: any) => String(item?.id || "").trim()).slice(0, 1).map((item: any) => ({
+        const verifiedGisooFreeRows = freeRows.filter((item: any) => String(item?.id || "").trim());
+        // Prefer the Luna model that has already returned a usable answer in EMA.
+        // If Luna is temporarily absent from Gisoo's verified-free catalog, use its first verified-free text model.
+        const preferredGisooRows = [
+          ...verifiedGisooFreeRows.filter((item: any) => /luna/i.test(String(item.id))),
+          ...verifiedGisooFreeRows.filter((item: any) => !/luna/i.test(String(item.id))),
+        ];
+        const gisooFreeProviders = preferredGisooRows.slice(0, 1).map((item: any) => ({
           name: "Gisoo Free", key: gisooKey, base: gisooBase,
           model: String(item.id), visionModel: "", imageModel: "", speechModel: "",
           gisooFree: true,
         }));
-        // Order: Groq first, then verified-free EMA/Gisoo models, then later free routes.
-        const groqIndex = candidates.findIndex((provider) => provider.name === "Groq");
-        candidates.splice(groqIndex >= 0 ? groqIndex + 1 : 0, 0, ...gisooFreeProviders);
+        // Automatic order: verified-free Gisoo Luna first, Groq second, then other free routes.
+        candidates.splice(0, 0, ...gisooFreeProviders);
       } catch (error) {
         console.warn("EMA free Gisoo chat catalog unavailable; continuing with other free routes.", error instanceof Error ? error.message : "unknown");
       }
