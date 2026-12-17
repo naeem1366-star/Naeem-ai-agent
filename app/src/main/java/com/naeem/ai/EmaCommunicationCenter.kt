@@ -276,7 +276,7 @@ private fun PluginBrandLogo(pluginId: String, displayName: String) {
     val context = LocalContext.current
     val drawable = remember(pluginId) {
         runCatching {
-            context.assets.open("provider-logos/\u0024{pluginLogoFile(pluginId)}").use { input ->
+            context.assets.open("provider-logos/" + pluginLogoFile(pluginId)).use { input ->
                 PictureDrawable(SVG.getFromInputStream(input).renderToPicture())
             }
         }.getOrNull()
