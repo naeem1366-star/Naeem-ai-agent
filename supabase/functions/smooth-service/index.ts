@@ -4090,6 +4090,7 @@ Deno.serve(async (request: Request) => {
           ?.map((group: any) => group.type + ": " + group.models.map((item: any) => item.name + " [" + item.id + "]").join(", "))
           .join("\n") || "";
         const capabilityContext = [
+          "RESPONSE STYLE PRIORITY: Answer briefly, directly, and practically by default. Avoid long introductions, repeated points, unnecessary background, and verbose explanations. Use a short answer for simple questions. Expand only when the user explicitly asks for detail, a long explanation, a full plan, or step-by-step instructions, or when safety/accuracy genuinely requires essential context. Match the user's language.",
           "CURRENT EMA CAPABILITY REGISTRY (freshly queried from configured provider APIs; treat as authoritative for this answer):",
           "EMA Android app version: " + (String(body.app_version || "56")),
           "Actual chat priority: " + (providerSummary || "No configured chat providers were verified."),
