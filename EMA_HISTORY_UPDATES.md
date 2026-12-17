@@ -9,3 +9,5 @@ This feature branch adds the following behavior without changing the FastStream 
 - On app entry, asynchronously check the current EMA release manifest and the live model catalog. Compare model IDs against the previously saved catalog snapshot and show a centered in-app notice only for newly detected models or a newer app release.
 - Run update checks in background coroutines. They must not block first render, chat input, or message streaming.
 - The initial catalog fetch establishes a baseline and does not announce every existing model as new.
+
+Preview APKs are built in isolation by `.github/workflows/ema-agent-preview.yml`; this workflow uploads an artifact only and never publishes a release or deploys the website.
