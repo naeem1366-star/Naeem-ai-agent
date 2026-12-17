@@ -907,10 +907,6 @@ fun NaeemApp(
         mutableStateOf(context.getSharedPreferences("naeem_app_state", Context.MODE_PRIVATE)
             .getBoolean("welcome_audio_enabled", true))
     }
-    var responseVoiceMode by remember {
-        mutableStateOf(context.getSharedPreferences("ema_voice_preferences", Context.MODE_PRIVATE)
-            .getString("response_voice_mode", "paid") ?: "paid")
-    }
     var responseVoiceId by remember {
         mutableStateOf(context.getSharedPreferences("ema_voice_preferences", Context.MODE_PRIVATE)
             .getString("response_voice_id", "Charon") ?: "Charon")
@@ -3501,27 +3497,6 @@ fun NaeemApp(
                                         onLoginGiftNoticeShown()
                                     }) { Text(if (isEnglish) "Great" else "متوجه شدم", color = Gold) }
                                 }
-                            )
-                        }
-                        if (showSpeechCostConfirm) {
-                            AlertDialog(
-                                onDismissRequest = {
-                                    showSpeechCostConfirm = false
-                                    pendingSpeechChunkBudgets = emptyList()
-                                    pendingSpeechEstimateCredits = 0L
-                                },
-                                containerColor = Panel,
-                                title = { Text("تأیید هزینه صدای فارسی", color = Gold) },
-                                text = { Text("این روش از کردیت کیف پول کم می‌کند و فقط پس از تأیید تو شروع می‌شود.\nمدل: " + store.speechModel() + "\nحداکثر هزینه: " + java.text.NumberFormat.getNumberInstance(java.util.Locale.US).format(pendingSpeechEstimateCredits) + " کردیت. اگر هزینه واقعی از این سقف بیشتر شود، ساخت صدا متوقف خواهد شد." + if (pendingSpeechCanAfford) "" else "\n\nموجودی کیف پول برای این سقف کافی نیست؛ ابتدا آن را شارژ کن.") },
-                                confirmButton = { TextButton(enabled = pendingSpeechCanAfford, onClick = {
-                                    showSpeechCostConfirm = false
-                                    playAnswer(pendingSpeechText, pendingSpeechContinueListening, costConfirmed = true)
-                                }) { Text("تأیید و پخش", color = if (pendingSpeechCanAfford) Gold else Muted) } },
-                                dismissButton = { TextButton(onClick = {
-                                    showSpeechCostConfirm = false
-                                    pendingSpeechChunkBudgets = emptyList()
-                                    pendingSpeechEstimateCredits = 0L
-                                }) { Text("انصراف") } }
                             )
                         }
                         if (showPaidCostConfirm) {
