@@ -20,7 +20,11 @@ import org.json.JSONObject
 import java.net.URLEncoder
 import java.security.MessageDigest
 import java.security.SecureRandom
+import java.util.UUID
+import java.io.File
 import java.util.concurrent.TimeUnit
+
+data class EmaMcpDownloadedMedia(val path: String, val kind: String)
 
 data class EmaMcpConnectState(
     val connected: Boolean = false,
@@ -325,7 +329,9 @@ object EmaMcpConnector {
         "generate_video",
         "models_list",
         "jobs_wait",
-        "show_result"
+        "show_result",
+        "show_generations",
+        "show_generation_by_ids"
     )
 
     fun isHiggsfieldWriteTool(toolName: String): Boolean =
@@ -449,6 +455,96 @@ object EmaMcpConnector {
             .put("aspect_ratio", aspectRatio)
         if (durationSeconds != null) params.put("duration", durationSeconds)
         return callHiggsfieldTool(context, "generate_video", JSONObject().put("params", params), userApprovedWrite = true)
+    }
+
+    suspend fun saveMediaFromToolResult(
+        context: Context,
+        response: JSONObject
+    ): List<EmaMcpDownloadedMedia> = withContext(Dispatchers.IO) {
+        val candidates = linkedMapOf<String, String>()
+        fun scan(value: Any?, keyHint: String = "") {
+            when (value) {
+                is JSONObject -> {
+                    val keys = value.keys()
+                    while (keys.hasNext()) {
+                        val key = keys.next()
+                        scan(value.opt(key), key)
+                    }
+                }
+                is JSONArray -> {
+                    for (index in 0 until value.length()) scan(value.opt(index), keyHint)
+                }
+                is String -> {
+                    val clean = value.trim()
+                    if (clean.startsWith("https://", true) || clean.startsWith("http://", true)) {
+                        val lower = keyHint.lowercase()
+                        val kind = when {
+                            lower.contains("video") || lower.contains("mp4") -> "video"
+                            lower.contains("image") || lower.contains("thumbnail") || lower.contains("preview") -> "image"
+                            clean.substringBefore('?').matches(Regex("(?i).*\\.(mp4|mov|webm|m4v)$")) -> "video"
+                            clean.substringBefore('?').matches(Regex("(?i).*\\.(png|jpe?g|webp|gif)$")) -> "image"
+                            else -> ""
+                        }
+                        if (kind.isNotBlank()) candidates[clean] = kind
+                    } else if (clean.startsWith("{") || clean.startsWith("[")) {
+                        runCatching {
+                            if (clean.startsWith("{")) scan(JSONObject(clean), keyHint)
+                            else scan(JSONArray(clean), keyHint)
+                        }
+                    }
+                }
+            }
+        }
+        scan(response)
+        val output = mutableListOf<EmaMcpDownloadedMedia>()
+        val directory = File(context.filesDir, "ema-mcp-media").apply { mkdirs() }
+        for ((url, hintedKind) in candidates.entries.take(5)) {
+            try {
+                val request = Request.Builder().url(url).header("Accept", "image/*,video/*").get().build()
+                http.newCall(request).execute().use { result ->
+                    if (!result.isSuccessful) return@use
+                    val body = result.body ?: return@use
+                    val mime = result.header("Content-Type").orEmpty().substringBefore(';').lowercase()
+                    val kind = when {
+                        mime.startsWith("video/") -> "video"
+                        mime.startsWith("image/") -> "image"
+                        else -> hintedKind
+                    }
+                    if (kind !in setOf("image", "video")) return@use
+                    val ext = when (mime) {
+                        "image/jpeg" -> "jpg"
+                        "image/png" -> "png"
+                        "image/webp" -> "webp"
+                        "image/gif" -> "gif"
+                        "video/mp4" -> "mp4"
+                        "video/webm" -> "webm"
+                        "video/quicktime" -> "mov"
+                        else -> if (kind == "video") "mp4" else "jpg"
+                    }
+                    val length = body.contentLength()
+                    if (length > 120L * 1024L * 1024L) return@use
+                    val file = File(directory, "higgsfield-${UUID.randomUUID()}.$ext")
+                    body.byteStream().use { input ->
+                        file.outputStream().use { outputStream ->
+                            val buffer = ByteArray(64 * 1024)
+                            var total = 0L
+                            while (true) {
+                                val count = input.read(buffer)
+                                if (count < 0) break
+                                total += count
+                                if (total > 120L * 1024L * 1024L) throw IllegalStateException("فایل خروجی بیش از حد بزرگ است.")
+                                outputStream.write(buffer, 0, count)
+                            }
+                        }
+                    }
+                    if (file.length() > 0L) output += EmaMcpDownloadedMedia(file.absolutePath, kind)
+                    else file.delete()
+                }
+            } catch (_: Exception) {
+                // A failed media download should not discard the MCP text result.
+            }
+        }
+        output
     }
 
     private suspend fun validAccessToken(prefs: android.content.SharedPreferences): String {
