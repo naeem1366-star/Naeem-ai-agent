@@ -4367,7 +4367,7 @@ Deno.serve(async (request: Request) => {
             rateFields.every((value) => Number.isFinite(value) && value <= 0);
           return zeroRated || (explicitlyFree && noPositivePrice);
         });
-        const gisooFreeProviders = freeRows.map((item: any) => ({
+        const gisooFreeProviders = freeRows.slice(0, 12).map((item: any) => ({
           name: "Gisoo Free", key: gisooKey, base: gisooBase,
           model: String(item.id), visionModel: "", imageModel: "", speechModel: "",
           gisooFree: true,
