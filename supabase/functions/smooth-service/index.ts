@@ -4444,6 +4444,9 @@ Deno.serve(async (request: Request) => {
         ? Math.min(900, Math.max(1, Number(body.max_tokens) || 900))
         : Math.min(4096, Math.max(1, Number(body.max_tokens) || 1400)),
       temperature: typeof body.temperature === "number" ? Math.min(1, Math.max(0, body.temperature)) : 0.65,
+      ...(provider.name === "Groq" && Array.isArray(body.tools) && body.tools.length > 0
+        ? { tools: body.tools.slice(0, 12), tool_choice: body.tool_choice === "none" ? "none" : "auto" }
+        : {}),
     });
 
     const resolveExperientialFreeModels = async (
