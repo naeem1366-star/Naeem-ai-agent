@@ -236,7 +236,12 @@ fun EmaPluginCenter(onClose: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val higgsfieldState by EmaMcpConnector.state.collectAsState()
-    LaunchedEffect(Unit) { EmaMcpConnector.refreshStatus(context) }
+    val githubState by EmaRemoteMcpConnector.githubState.collectAsState()
+    val whatsappMcpState by EmaRemoteMcpConnector.whatsappState.collectAsState()
+    LaunchedEffect(Unit) {
+        EmaMcpConnector.refreshStatus(context)
+        EmaRemoteMcpConnector.refreshStatus(context)
+    }
     Surface(Modifier.fillMaxSize(), color = Color(0xFF101722)) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
@@ -249,13 +254,29 @@ fun EmaPluginCenter(onClose: () -> Unit) {
             Text("هر سرویس فقط پس از تکمیل اتصال رسمی و مجوزهای لازم قابل استفاده خواهد بود؛ انتخاب از فهرست به‌تنهایی به معنی اتصال حساب نیست.", color = Color(0xFFADB8C8), style = MaterialTheme.typography.bodySmall)
             PluginCatalogSection(
                 higgsfieldState = higgsfieldState,
+                githubState = githubState,
+                whatsappState = whatsappMcpState,
                 onConnectHiggsfield = {
                     scope.launch {
                         runCatching { EmaMcpConnector.beginHiggsfieldConnect(context) }
                             .onFailure { EmaMcpConnector.reportFailure(it.message ?: "شروع ورود Higgsfield ناموفق بود.") }
                     }
                 },
-                onDisconnectHiggsfield = { EmaMcpConnector.disconnectHiggsfield(context) }
+                onDisconnectHiggsfield = { EmaMcpConnector.disconnectHiggsfield(context) },
+                onConnectGitHub = {
+                    scope.launch {
+                        runCatching { EmaRemoteMcpConnector.beginConnect(context, EmaRemoteMcpProvider.GITHUB) }
+                            .onFailure { /* StateFlow shows the exact connection error in the card. */ }
+                    }
+                },
+                onDisconnectGitHub = { EmaRemoteMcpConnector.disconnect(context, EmaRemoteMcpProvider.GITHUB) },
+                onConnectWhatsApp = {
+                    scope.launch {
+                        runCatching { EmaRemoteMcpConnector.beginConnect(context, EmaRemoteMcpProvider.WHATSAPP) }
+                            .onFailure { /* StateFlow shows the exact connection error in the card. */ }
+                    }
+                },
+                onDisconnectWhatsApp = { EmaRemoteMcpConnector.disconnect(context, EmaRemoteMcpProvider.WHATSAPP) }
             )
         }
     }
@@ -282,6 +303,41 @@ private fun pluginLogoFile(pluginId: String): String = when (pluginId) {
     "higgsfield" -> "higgsfield.svg"
     "claude" -> "anthropic.svg"
     else -> "$pluginId.svg"
+}
+
+@Composable
+private fun RemoteMcpConnectionControls(
+    state: EmaRemoteMcpState,
+    connectLabel: String,
+    onConnect: () -> Unit,
+    onDisconnect: () -> Unit
+) {
+    Text(
+        state.message,
+        color = if (state.connected) Color(0xFF8DD9B0) else Color(0xFFFFC98B),
+        style = MaterialTheme.typography.labelSmall
+    )
+    if (state.tools.isNotEmpty()) {
+        Text(
+            "ابزارهای شناسایی‌شده: " + state.tools.joinToString("، "),
+            color = Color(0xFFB7C9E2),
+            style = MaterialTheme.typography.labelSmall
+        )
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Button(onClick = onConnect, enabled = !state.busy) {
+            if (state.busy) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+            else Text(if (state.connected) "اتصال مجدد" else connectLabel)
+        }
+        if (state.connected) {
+            TextButton(onClick = onDisconnect) { Text("قطع اتصال", color = Color(0xFFFFA6A6)) }
+        }
+    }
+    Text(
+        "پس از ورود، فهرست ابزارهای رسمی سرور بررسی می‌شود؛ اتصال حساب به‌تنهایی مجوز اجرای عملیات نوشتنی نیست.",
+        color = Color(0xFFADB8C8),
+        style = MaterialTheme.typography.labelSmall
+    )
 }
 
 @Composable
@@ -324,8 +380,14 @@ private data class EmaPluginEntry(
 @Composable
 private fun PluginCatalogSection(
     higgsfieldState: EmaMcpConnectState,
+    githubState: EmaRemoteMcpState,
+    whatsappState: EmaRemoteMcpState,
     onConnectHiggsfield: () -> Unit,
-    onDisconnectHiggsfield: () -> Unit
+    onDisconnectHiggsfield: () -> Unit,
+    onConnectGitHub: () -> Unit,
+    onDisconnectGitHub: () -> Unit,
+    onConnectWhatsApp: () -> Unit,
+    onDisconnectWhatsApp: () -> Unit
 ) {
     // Official OAuth/MCP connectors are listed separately from internal tools and web search.
     val plugins = remember {
@@ -333,7 +395,7 @@ private fun PluginCatalogSection(
             EmaPluginEntry("higgsfield", "Higgsfield", "تولید تصویر و ویدئو",
                 "تولید تصویر و ویدئو، تبلیغات محصول، تغییر و بازسازی ویدئو، upscale، بررسی اعتبار و دارایی‌های حساب.",
                 "MCP رسمی + ورود OAuth؛ https://mcp.higgsfield.ai/mcp؛ بدون API Key",
-                "روش رسمی موجود است؛ کلاینت MCP و اتصال امن حساب در ایما هنوز باید پیاده‌سازی و آزمایش شود. هر تولید MCP از اعتبار حساب کم می‌کند؛ Unlimited وب‌سایت شامل MCP نیست."),
+                "اتصال OAuth/MCP و مسیر ابزارهای تصویر و ویدئو در نسخه آزمایشی ایما پیاده‌سازی شده و باید با حساب واقعی آزمایش شود. هر تولید MCP از اعتبار حساب کم می‌کند؛ Unlimited وب‌سایت شامل MCP نیست."),
             EmaPluginEntry("gmail", "Gmail", "ایمیل و مکاتبات",
                 "جست‌وجو و خلاصه ایمیل‌ها، نوشتن پیش‌نویس، پاسخ و ارسال ایمیل با تأیید کاربر.",
                 "Google Workspace MCP + OAuth؛ https://gmailmcp.googleapis.com/mcp/v1",
@@ -361,11 +423,11 @@ private fun PluginCatalogSection(
             EmaPluginEntry("github", "GitHub", "توسعه و برنامه‌نویسی",
                 "مرور مخازن، فایل‌ها، Issue و Pull Request و اجرای عملیات مجاز با تأیید.",
                 "GitHub MCP رسمی + OAuth؛ https://api.githubcopilot.com/mcp/",
-                "سرور رسمی موجود است؛ احراز هویت و مجوز مخزن‌ها باید در کلاینت ایما تکمیل شود."),
+                "ورود OAuth و دریافت فهرست ابزارها از داخل ایما پیاده‌سازی شده؛ اجرای عملیات مخزن باید با مجوز و تأیید کاربر آزمایش شود."),
             EmaPluginEntry("whatsapp", "WhatsApp Business", "پیام‌رسانی کسب‌وکار",
                 "مدیریت پیام‌های مشتریان، قالب‌ها، صندوق ورودی و ارسال پاسخ با تأیید.",
                 "Meta WhatsApp Business Tools MCP + OAuth؛ https://mcp.facebook.com/whatsapp_business_tools",
-                "سرور رسمی Meta موجود است؛ دسترسی حساب تجاری، OAuth و بررسی مجوزهای Meta لازم است."),
+                "ورود OAuth و دریافت فهرست ابزارها از داخل ایما در حال پیاده‌سازی است؛ دسترسی حساب تجاری و مجوزهای Meta باید با حساب واقعی آزمایش شود."),
             EmaPluginEntry("instagram", "Instagram Professional", "شبکه اجتماعی و مشتریان",
                 "مدیریت پیام‌ها و تعاملات حساب حرفه‌ای و گردش‌کارهای مجاز Meta.",
                 "Meta OAuth و Instagram Messaging API؛ حساب Professional واجد شرایط",
@@ -400,7 +462,7 @@ private fun PluginCatalogSection(
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("پلاگین‌ها و اتصال‌ها", color = Color.White, style = MaterialTheme.typography.titleMedium)
             Text(
-                "لوگوی اختصاصی هر سرویس نمایش داده می‌شود. اتصال رسمی یعنی روش OAuth/MCP از طرف سرویس وجود دارد؛ نه اینکه حساب شما همین حالا وصل شده باشد. اتصال واقعی، مدیریت مجوزها و اجرای ابزارها باید در ایما تکمیل و آزمایش شود.",
+                "لوگوی اختصاصی هر سرویس نمایش داده می‌شود. فقط وقتی ورود حساب و آزمایش ابزار موفق باشد، وضعیت «متصل» نمایش داده می‌شود؛ بعضی عملیات نوشتنی همچنان تأیید جداگانه می‌خواهند.",
                 color = Color(0xFFADB8C8), style = MaterialTheme.typography.bodySmall
             )
             plugins.forEach { plugin ->
@@ -413,6 +475,22 @@ private fun PluginCatalogSection(
                         Text(plugin.description, color = Color(0xFFADB8C8), style = MaterialTheme.typography.bodySmall)
                         Text("روش اتصال: " + plugin.setup, color = Color(0xFFB7C9E2), style = MaterialTheme.typography.labelSmall)
                         Text(plugin.capability, color = Color(0xFFFFC98B), style = MaterialTheme.typography.labelSmall)
+                        if (plugin.id == "github") {
+                            RemoteMcpConnectionControls(
+                                state = githubState,
+                                connectLabel = "اتصال حساب GitHub",
+                                onConnect = onConnectGitHub,
+                                onDisconnect = onDisconnectGitHub
+                            )
+                        }
+                        if (plugin.id == "whatsapp") {
+                            RemoteMcpConnectionControls(
+                                state = whatsappState,
+                                connectLabel = "اتصال WhatsApp Business",
+                                onConnect = onConnectWhatsApp,
+                                onDisconnect = onDisconnectWhatsApp
+                            )
+                        }
                         if (plugin.id == "higgsfield") {
                             Text(
                                 higgsfieldState.message,
