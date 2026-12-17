@@ -349,6 +349,71 @@ object EmaMcpConnector {
         }
     }
 
+    suspend fun quoteHiggsfieldImage(
+        context: Context,
+        prompt: String,
+        useCase: String = "other",
+        aspectRatio: String = "auto"
+    ): JSONObject {
+        require(prompt.isNotBlank()) { "برای برآورد تصویر، توضیح تصویر لازم است." }
+        require(useCase in setOf("ugc", "ads_social", "info_ui", "product", "characters", "illustration", "portrait_fashion", "people_lifestyle", "film_story", "places", "nature_animals", "other")) {
+            "نوع کاربرد تصویر معتبر نیست."
+        }
+        val args = JSONObject().put("params", JSONObject()
+            .put("model", "auto")
+            .put("prompt", prompt)
+            .put("use_case", useCase)
+            .put("aspect_ratio", aspectRatio))
+        return callHiggsfieldTool(context, "estimate_image_cost", args)
+    }
+
+    suspend fun generateHiggsfieldImage(
+        context: Context,
+        prompt: String,
+        useCase: String = "other",
+        aspectRatio: String = "auto",
+        approved: Boolean
+    ): JSONObject {
+        require(approved) { "ساخت تصویر فقط پس از تأیید صریح کاربر مجاز است." }
+        val args = JSONObject().put("params", JSONObject()
+            .put("model", "auto")
+            .put("prompt", prompt)
+            .put("use_case", useCase)
+            .put("aspect_ratio", aspectRatio))
+        return callHiggsfieldTool(context, "generate_image", args, userApprovedWrite = true)
+    }
+
+    suspend fun quoteHiggsfieldVideo(
+        context: Context,
+        prompt: String,
+        durationSeconds: Int? = null,
+        aspectRatio: String = "auto"
+    ): JSONObject {
+        require(prompt.isNotBlank()) { "برای برآورد ویدئو، توضیح ویدئو لازم است." }
+        val params = JSONObject()
+            .put("model", "auto")
+            .put("prompt", prompt)
+            .put("aspect_ratio", aspectRatio)
+        if (durationSeconds != null) params.put("duration", durationSeconds)
+        return callHiggsfieldTool(context, "estimate_video_cost", JSONObject().put("params", params))
+    }
+
+    suspend fun generateHiggsfieldVideo(
+        context: Context,
+        prompt: String,
+        durationSeconds: Int? = null,
+        aspectRatio: String = "auto",
+        approved: Boolean
+    ): JSONObject {
+        require(approved) { "ساخت ویدئو فقط پس از تأیید صریح کاربر مجاز است." }
+        val params = JSONObject()
+            .put("model", "auto")
+            .put("prompt", prompt)
+            .put("aspect_ratio", aspectRatio)
+        if (durationSeconds != null) params.put("duration", durationSeconds)
+        return callHiggsfieldTool(context, "generate_video", JSONObject().put("params", params), userApprovedWrite = true)
+    }
+
     private suspend fun validAccessToken(prefs: android.content.SharedPreferences): String {
         val token = prefs.getString(KEY_ACCESS_TOKEN, null)
         val expiry = prefs.getLong(KEY_EXPIRES_AT, 0L)
