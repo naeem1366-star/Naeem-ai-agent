@@ -409,6 +409,20 @@ fun EmaWorkspaceScreen(
         }
     }
 
+    LaunchedEffect(taskDetail?.steps) {
+        val actualSteps = taskDetail?.steps.orEmpty()
+        if (actualSteps.isNotEmpty() && team.isNotEmpty()) {
+            team = team.map { agent ->
+                val actual = actualSteps.firstOrNull { it.agentKey == agent.key }
+                if (actual == null) agent else agent.copy(
+                    modelMark = actual.provider.ifBlank { agent.modelMark }.take(12),
+                    modelLabel = actual.model.ifBlank { agent.modelLabel },
+                    provider = actual.provider.ifBlank { agent.provider }
+                )
+            }
+        }
+    }
+
     LaunchedEffect(debateSession?.id, accessToken) {
         val sessionId = debateSession?.id ?: return@LaunchedEffect
         while (true) {
