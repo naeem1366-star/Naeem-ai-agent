@@ -8,6 +8,7 @@ on:
       - "feature/ema-photo-office-live-agents"
       - "feature/ema-office-clean-reset-memory-hires"
       - "feature/ema-office-clean-reset-memory-hires-build"
+      - "feature/ema-google-signin-20261217"
 
 permissions:
   contents: write
@@ -192,7 +193,14 @@ jobs:
           echo "Bundled intro MP4 size: ${INTRO_BYTES} bytes"
           test "$INTRO_BYTES" -gt 1000000
 
+      - name: Report EMA official signing certificate SHA-1
+        shell: bash
+        run: |
+          set -euo pipefail
+          keytool -list -v -keystore "$EMA_RELEASE_STORE_FILE" -storepass "$EMA_RELEASE_STORE_PASSWORD" -alias "$EMA_RELEASE_KEY_ALIAS" | grep -E 'Alias name:|SHA1:|SHA-1:'
+
       - name: Publish versioned Android release
+        if: ${{ !startsWith(github.ref, 'refs/heads/feature/ema-google-signin-20261217') }}
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION_NAME: ${{ steps.app_version.outputs.name }}
@@ -213,17 +221,20 @@ jobs:
           gh release upload "${RELEASE_TAG}" EMA-Android.apk --clobber
 
       - name: Use current website from main
+        if: ${{ !startsWith(github.ref, 'refs/heads/feature/ema-google-signin-20261217') }}
         run: |
           git fetch origin main --depth=1
           git checkout origin/main -- website
 
       - name: Include original intro video in website artifact
+        if: ${{ !startsWith(github.ref, 'refs/heads/feature/ema-google-signin-20261217') }}
         run: |
           test -s preview60fps.mp4
           cp preview60fps.mp4 website/preview60fps.mp4
           test -s website/preview60fps.mp4
 
       - name: Write website download version
+        if: ${{ !startsWith(github.ref, 'refs/heads/feature/ema-google-signin-20261217') }}
         env:
           VERSION_CODE: ${{ steps.app_version.outputs.code }}
           VERSION_NAME: ${{ steps.app_version.outputs.name }}
@@ -238,20 +249,24 @@ jobs:
           EOF
 
       - name: Configure GitHub Pages
+        if: ${{ !startsWith(github.ref, 'refs/heads/feature/ema-google-signin-20261217') }}
         uses: actions/configure-pages@v5
         with:
           enablement: true
 
       - name: Upload website
+        if: ${{ !startsWith(github.ref, 'refs/heads/feature/ema-google-signin-20261217') }}
         uses: actions/upload-pages-artifact@v3
         with:
           name: github-pages-${{ github.run_attempt }}
           path: website
 
       - name: Wait for Pages artifact indexing
+        if: ${{ !startsWith(github.ref, 'refs/heads/feature/ema-google-signin-20261217') }}
         run: sleep 10
 
       - name: Deploy website with new download version
+        if: ${{ !startsWith(github.ref, 'refs/heads/feature/ema-google-signin-20261217') }}
         id: deployment
         uses: actions/deploy-pages@v4
         with:
