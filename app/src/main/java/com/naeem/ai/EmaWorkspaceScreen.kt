@@ -221,7 +221,7 @@ fun EmaWorkspaceScreen(
     var agentCapabilitiesDraft by remember { mutableStateOf("") }
     var selectedTab by remember { mutableStateOf(if (restoredProject != null) "office" else "setup") }
     var defaultAgentModelId by remember { mutableStateOf("") }
-    var costMode by remember { mutableStateOf("economy") }
+    var costMode by remember { mutableStateOf("advanced") }
     var communicationMode by remember { mutableStateOf("roundtable") }
     var memoryItems by remember { mutableStateOf(memoryStore.read()) }
     val memoryCloudIds = remember { mutableStateMapOf<String, String>() }
@@ -837,7 +837,7 @@ fun EmaWorkspaceScreen(
                         Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                             Text("مرحله ${wizardStep + 1} از ۳", color = WorkspaceGold, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                             LinearProgressIndicator(
-                                progress = { (wizardStep + 1) / 3f },
+                                progress = { (wizardStep + 1) / 2f },
                                 modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(8.dp)),
                                 color = WorkspaceGold,
                                 trackColor = Color(0xFF3B414A)
@@ -873,23 +873,9 @@ fun EmaWorkspaceScreen(
 
                         Card(colors = CardDefaults.cardColors(containerColor = WorkspacePanelAlt), shape = RoundedCornerShape(14.dp)) {
                             Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                                Text("سطح هوشمندی و هزینه", color = WorkspaceGold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                Text("انتخاب کن ایجنت‌ها با چه ترکیبی از مدل‌های رایگان و پولی کار کنند. انتخاب دستی هر مدل، در صورت انجام، بر این حالت اولویت دارد.", color = WorkspaceMuted, fontSize = 9.sp, lineHeight = 14.sp)
-                                WorkspaceChoice("اقتصادی", costMode == "economy") { costMode = "economy"; manualAgentModelIds.clear() }
-                                Text("تمام ایجنت‌ها فقط از مدل‌های رایگان استفاده می‌کنند؛ مناسب کارهای روزمره و زمانی که می‌خواهی مصرف اعتبار به حداقل برسد.", color = WorkspaceMuted, fontSize = 9.sp, lineHeight = 14.sp, modifier = Modifier.padding(start = 10.dp, end = 8.dp, bottom = 3.dp))
-                                WorkspaceChoice("پیشرفته · ترکیبی", costMode == "balanced") { costMode = "balanced"; manualAgentModelIds.clear() }
-                                Text("ایجنت‌های کلیدی مثل پژوهشگر، طراح و کنترل کیفیت از مدل‌های پولیِ مناسب استفاده می‌کنند و بقیه با مدل رایگان کار می‌کنند؛ تعادل بین کیفیت و هزینه.", color = WorkspaceMuted, fontSize = 9.sp, lineHeight = 14.sp, modifier = Modifier.padding(start = 10.dp, end = 8.dp, bottom = 3.dp))
-                                WorkspaceChoice("فوق‌پیشرفته", costMode == "advanced") { costMode = "advanced"; manualAgentModelIds.clear() }
-                                Text("برای هر نقش، قوی‌ترین مدل‌های موجود انتخاب می‌شوند؛ مناسب کارهای پیچیده و حساس، با بیشترین کیفیت و مصرف اعتبار بالاتر.", color = WorkspaceMuted, fontSize = 9.sp, lineHeight = 14.sp, modifier = Modifier.padding(start = 10.dp, end = 8.dp, bottom = 3.dp))
-                                val freeCount = availableModels.count { it.free }
-                                val paidCount = availableModels.count { !it.free && it.estimatedCredits > 0L }
-                                Text("کاتالوگ فعلی: $freeCount مدل رایگان · $paidCount مدل پولی با قیمت مشخص", color = WorkspaceMuted, fontSize = 9.sp)
-                                if (costMode == "economy" && freeCount == 0) {
-                                    Text("در حال حاضر مدل رایگان قابل‌فراخوانی دریافت نشده؛ پس از تازه‌سازی دوباره بررسی کن.", color = Color(0xFFFFC2A8), fontSize = 9.sp)
-                                }
-                                if (costMode == "balanced" && paidCount == 0) {
-                                    Text("مدل پولی با قیمت مشخص در کاتالوگ نیست؛ فعلاً از مدل‌های در دسترس استفاده می‌شود.", color = Color(0xFFFFC2A8), fontSize = 9.sp)
-                                }
+                                Text("EMA Auto Studio · حالت فوق‌پیشرفته", color = WorkspaceGold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                Text("ایما بر اساس هدف پروژه، بهترین مدل‌های پولیِ در دسترس از کاتالوگ Gisu را برای هر نقش انتخاب می‌کند. هزینهٔ واقعی از اعتبار باقی‌ماندهٔ کیف پولت کسر می‌شود؛ اگر اعتبار کافی نباشد، اجرای همان درخواست متوقف می‌شود. هیچ مدل یا قیمتی حدس زده نمی‌شود.", color = WorkspaceMuted, fontSize = 10.sp, lineHeight = 16.sp)
+                                Text("نیازی به انتخاب سطح، مدل یا ترکیب ایجنت‌ها نیست؛ فقط هدف پروژه را توضیح بده.", color = WorkspaceGreen, fontSize = 10.sp)
                             }
                         }
 
@@ -1156,10 +1142,10 @@ fun EmaWorkspaceScreen(
                                 Button(
                                     onClick = {
                                         when {
-                                            wizardStep < 2 && wizardStep == 1 && projectGoal.isBlank() -> {
+                                            wizardStep < 1 && wizardStep == 0 && projectGoal.isBlank() -> {
                                                 error = "شرح پروژه را وارد کن."
                                             }
-                                            wizardStep < 2 -> {
+                                            wizardStep < 1 -> {
                                                 error = ""
                                                 wizardStep++
                                             }
@@ -1177,19 +1163,15 @@ fun EmaWorkspaceScreen(
                                             }
                                         }
                                     },
-                                    enabled = !busy && (wizardStep != 1 || projectGoal.isNotBlank()) && (wizardStep != 2 || (availableModels.isNotEmpty() && (availableModels.firstOrNull { it.id == defaultAgentModelId }?.let { it.free || it.estimatedCredits > 0L } == true) &&
-                                    assignedTeam.filter { it.key != "manager" }.all { agent ->
-                                        val model = availableModels.firstOrNull { it.id == agent.catalogModelId }
-                                        model != null && (model.free || model.estimatedCredits > 0L)
-                                    })),
+                                    enabled = !busy && (wizardStep != 1 || projectGoal.isNotBlank()),
                                     modifier = Modifier.weight(2f),
                                     colors = ButtonDefaults.buttonColors(containerColor = WorkspaceGold, contentColor = Color(0xFF17191D))
                                 ) {
                                     if (busy) CircularProgressIndicator(Modifier.size(17.dp), strokeWidth = 2.dp, color = Color(0xFF17191D))
                                     else {
-                                        Icon(if (wizardStep == 2) Icons.Default.Groups else Icons.Default.PlayArrow, null)
+                                        Icon(if (wizardStep == 1) Icons.Default.Groups else Icons.Default.PlayArrow, null)
                                         Spacer(Modifier.width(6.dp))
-                                        Text(if (wizardStep == 2) "ساخت تیم و ورود به دفتر" else "مرحله بعد")
+                                        Text(if (wizardStep == 1) "ساخت تیم هوشمند و ورود به دفتر" else "مرحله بعد")
                                     }
                                 }
                             }
