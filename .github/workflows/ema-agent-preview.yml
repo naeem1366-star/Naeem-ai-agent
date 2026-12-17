@@ -1,0 +1,81 @@
+name: EMA Auto Studio Preview APK
+on:
+  push:
+    branches:
+      - "feature/ema-auto-studio-20261217"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ema-auto-studio-preview
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Fetch shared intro video from main
+        run: |
+          git fetch origin main --depth=1
+          git checkout origin/main -- preview60fps.mp4
+          test -s preview60fps.mp4
+
+      - name: Decode protected release signing key
+        env:
+          EMA_RELEASE_KEYSTORE_BASE64: ${{ secrets.EMA_RELEASE_KEYSTORE_BASE64 }}
+          EMA_RELEASE_STORE_PASSWORD: ${{ secrets.EMA_RELEASE_STORE_PASSWORD }}
+          EMA_RELEASE_KEY_ALIAS: ${{ secrets.EMA_RELEASE_KEY_ALIAS }}
+          EMA_RELEASE_KEY_PASSWORD: ${{ secrets.EMA_RELEASE_KEY_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$EMA_RELEASE_KEYSTORE_BASE64"
+          test -n "$EMA_RELEASE_STORE_PASSWORD"
+          test -n "$EMA_RELEASE_KEY_ALIAS"
+          test -n "$EMA_RELEASE_KEY_PASSWORD"
+          KEYSTORE_PATH="$RUNNER_TEMP/ema-release.jks"
+          printf '%s' "$EMA_RELEASE_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > "$KEYSTORE_PATH"
+          test -s "$KEYSTORE_PATH"
+          chmod 600 "$KEYSTORE_PATH"
+          echo "EMA_RELEASE_STORE_FILE=$KEYSTORE_PATH" >> "$GITHUB_ENV"
+          echo "EMA_RELEASE_STORE_PASSWORD=$EMA_RELEASE_STORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "EMA_RELEASE_KEY_ALIAS=$EMA_RELEASE_KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "EMA_RELEASE_KEY_PASSWORD=$EMA_RELEASE_KEY_PASSWORD" >> "$GITHUB_ENV"
+          keytool -list -keystore "$KEYSTORE_PATH" -storepass "$EMA_RELEASE_STORE_PASSWORD" -alias "$EMA_RELEASE_KEY_ALIAS" >/dev/null
+
+      - name: Build signed release APK
+        run: gradle --no-daemon --stacktrace --console=plain assembleRelease
+
+      - name: Prepare and verify preview APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp app/build/outputs/apk/release/app-release.apk EMA-Auto-Studio.apk
+          APK_BYTES=$(stat -c%s EMA-Auto-Studio.apk)
+          echo "EMA Auto Studio APK size: ${APK_BYTES} bytes"
+          test "$APK_BYTES" -gt 41943040
+          test -s app/src/main/assets/preview60fps.mp4
+
+      - name: Upload signed preview APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: EMA-Auto-Studio-${{ github.run_number }}
+          path: EMA-Auto-Studio.apk
+          if-no-files-found: error
+          retention-days: 7
