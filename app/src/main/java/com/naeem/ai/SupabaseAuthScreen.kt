@@ -25,7 +25,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 
 @Composable
-fun SupabaseAuthScreen(auth: SupabaseAuthClient, isEnglish: Boolean = false, onAuthenticated: (SupabaseSession) -> Unit, onGuestAccess: () -> Unit = {}) {
+fun SupabaseAuthScreen(auth: SupabaseAuthClient, isEnglish: Boolean = false, onAuthenticated: (SupabaseSession) -> Unit, onGuestAccess: () -> Unit = {}, onGoogleSignIn: () -> Unit = {}) {
     var mode by remember { mutableStateOf("login") }
     var email by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
@@ -73,6 +73,20 @@ fun SupabaseAuthScreen(auth: SupabaseAuthClient, isEnglish: Boolean = false, onA
                 color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Text(if (isEnglish) "Sign in with your email or mobile number and password" else "با ایمیل یا شماره موبایل و رمز عبور وارد حساب شو", color = SupraGlass.Muted, fontSize = 13.sp)
             Spacer(Modifier.height(8.dp))
+            if (!isSignup && !isRecovery) {
+                OutlinedButton(
+                    onClick = onGoogleSignIn,
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth().height(50.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
+                ) {
+                    Text("G", color = Color(0xFF8AB4F8), fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.width(10.dp))
+                    Text(if (isEnglish) "Continue with Google" else "ورود با حساب گوگل", fontWeight = FontWeight.SemiBold)
+                }
+                Text(if (isEnglish) "or use email / mobile" else "یا با ایمیل و شماره موبایل وارد شو", color = SupraGlass.Muted, fontSize = 11.sp)
+            }
             val authFieldColors = OutlinedTextFieldDefaults.colors(
                 focusedTextColor = Color.White, unfocusedTextColor = Color(0xFFF1F4F8),
                 focusedContainerColor = Color(0x1AFFFFFF), unfocusedContainerColor = Color(0x12FFFFFF),
