@@ -974,7 +974,7 @@ fun NaeemApp(
     val conversationStore = remember(chatUserId) { ConversationStore(context, chatUserId.takeIf { it.isNotBlank() }) }
     val conversationSyncClient = remember { ConversationSyncClient() }
     // Each app entry starts a fresh, empty chat; previous threads remain stored and accessible in History.
-    var activeConversationId by rememberSaveable(conversationStore) { mutableStateOf(conversationStore.create()) }
+    var activeConversationId by remember(conversationStore) { mutableStateOf(conversationStore.create()) }
     var conversationReload by remember(conversationStore) { mutableStateOf(0) }
     var conversationCloudReady by remember(chatUserId) { mutableStateOf(chatUserId.isBlank()) }
     var conversationCloudSyncStatus by remember(chatUserId) { mutableStateOf("") }
@@ -989,6 +989,9 @@ fun NaeemApp(
     var conversationSearch by remember(chatUserId) { mutableStateOf("") }
     var showArchivedConversations by remember(chatUserId) { mutableStateOf(false) }
     var conversationRefresh by remember(chatUserId) { mutableStateOf(0) }
+    var showDrawerChatHistory by remember(chatUserId) { mutableStateOf(false) }
+    var updateNoticeLines by remember { mutableStateOf<List<String>>(emptyList()) }
+    var showUpdateNotice by remember { mutableStateOf(false) }
     var renameConversationId by remember(chatUserId) { mutableStateOf<String?>(null) }
     var deleteConversationTarget by remember(chatUserId) { mutableStateOf<StoredConversation?>(null) }
     var renameConversationDraft by remember(chatUserId) { mutableStateOf("") }
@@ -1179,6 +1182,56 @@ fun NaeemApp(
         conversationSyncClient.delete(token, conversationId)
     }
 
+    LaunchedEffect(conversationStore) {
+        val cutoff = System.currentTimeMillis() - 10L * 24L * 60L * 60L * 1000L
+        withContext(Dispatchers.IO) { conversationStore.pruneOlderThan(cutoff) }
+        conversationRefresh++
+    }
+
+    LaunchedEffect(chatUserId, isEnglish) {
+        val notices = mutableListOf<String>()
+        val latestVersion = runCatching { EmaReleaseUpdateClient().latestVersionCode() }.getOrNull()
+        if (latestVersion != null && latestVersion > BuildConfig.VERSION_CODE) {
+            notices += if (isEnglish) "EMA version $latestVersion is available." else "نسخهٔ جدید ایما، شمارهٔ $latestVersion، آمادهٔ دریافت است."
+        }
+
+        val token = runCatching { chatAccessTokenProvider() }.getOrDefault("")
+        if (token.isNotBlank()) {
+            val catalog = runCatching {
+                GisooCatalogClient(BuildConfig.CHAT_GATEWAY_URL, token).models("all")
+            }.getOrNull().orEmpty()
+            if (catalog.isNotEmpty()) {
+                val prefs = context.getSharedPreferences("ema_model_catalog_updates", Context.MODE_PRIVATE)
+                val snapshotKey = "catalog_snapshot_v1"
+                val hasSnapshot = prefs.contains(snapshotKey)
+                val previous = runCatching {
+                    org.json.JSONObject(prefs.getString(snapshotKey, "{}") ?: "{}")
+                }.getOrDefault(org.json.JSONObject())
+                val added = if (hasSnapshot) catalog.filterNot { previous.has(it.id) } else emptyList()
+                val snapshot = org.json.JSONObject()
+                catalog.forEach { item ->
+                    snapshot.put(item.id, org.json.JSONObject()
+                        .put("name", item.name)
+                        .put("provider", item.provider))
+                }
+                prefs.edit().putString(snapshotKey, snapshot.toString())
+                    .putLong("last_checked_at", System.currentTimeMillis()).apply()
+                if (added.isNotEmpty()) {
+                    val lines = added.take(6).joinToString("\n") { "• ${it.name} — ${it.provider}" }
+                    val more = if (added.size > 6) {
+                        if (isEnglish) "\n…and ${added.size - 6} more." else "\nو ${added.size - 6} مدل دیگر."
+                    } else ""
+                    notices += if (isEnglish) "New AI models were added to EMA:\n$lines$more"
+                        else "مدل‌های هوش مصنوعی جدید به فهرست ایما اضافه شدند:\n$lines$more"
+                }
+            }
+        }
+        if (notices.isNotEmpty()) {
+            updateNoticeLines = notices
+            showUpdateNotice = true
+        }
+    }
+
     LaunchedEffect(chatUserId, conversationStore) {
         conversationCloudReady = chatUserId.isBlank()
         if (chatUserId.isBlank()) {
@@ -1189,6 +1242,8 @@ fun NaeemApp(
         try {
             val token = chatAccessTokenProvider()
             check(token.isNotBlank()) { "نشست حساب برای دریافت تاریخچه در دسترس نیست." }
+            val retentionCutoff = System.currentTimeMillis() - 10L * 24L * 60L * 60L * 1000L
+            runCatching { conversationSyncClient.deleteOlderThan(token, retentionCutoff) }
             val remote = conversationSyncClient.loadAll(token, 100)
             val local = conversationStore.list(includeArchived = true)
             val localById = local.associateBy { it.id }
@@ -2677,61 +2732,67 @@ fun NaeemApp(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text(if (isEnglish) "Chat history" else "تاریخچهٔ گفتگوها", color = Gold, fontWeight = FontWeight.Bold)
+                            Row(
+                                Modifier.weight(1f).clickable { showDrawerChatHistory = !showDrawerChatHistory },
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    if (showDrawerChatHistory) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                    contentDescription = null, tint = Gold, modifier = Modifier.size(19.dp)
+                                )
+                                Text(if (isEnglish) "Previous chats" else "چت‌های پیشین", color = Gold, fontWeight = FontWeight.Bold)
+                            }
                             TextButton(onClick = { scope.launch { drawerState.close(); showConversationManager = true } }) {
                                 Text(if (isEnglish) "All" else "همه", color = SupraGlass.Ice)
                             }
                         }
-                        val recentDrawerThreads = conversationStore.list(includeArchived = false)
-                            .filter { thread -> thread.messages.any { it.fromUser } }
-                            .take(8)
-                        if (recentDrawerThreads.isEmpty()) {
-                            Text(if (isEnglish) "No previous chats yet." else "هنوز گفتگوی قبلی‌ای ثبت نشده است.", color = Muted, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
-                        } else {
-                            LazyColumn(
-                                modifier = Modifier.fillMaxWidth().heightIn(max = 235.dp),
-                                verticalArrangement = Arrangement.spacedBy(3.dp)
-                            ) {
-                                items(recentDrawerThreads, key = { it.id }) { thread ->
-                                    NavigationDrawerItem(
-                                        label = {
-                                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                                Text(thread.title, maxLines = 1, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                                            }
-                                        },
-                                        selected = thread.id == activeConversationId,
-                                        icon = { Icon(Icons.Default.ChatBubbleOutline, contentDescription = null, tint = if (thread.id == activeConversationId) Gold else Muted) },
-                                        onClick = {
-                                            if (!busy) {
-                                                val previousId = activeConversationId
-                                                scope.launch {
-                                                    conversationStore.save(previousId, messages)
-                                                    if (conversationCloudReady && chatUserId.isNotBlank() && messages.any { it.fromUser }) {
-                                                        runCatching { syncConversationToCloud(previousId) }
-                                                    }
-                                                    if (conversationStore.switchTo(thread.id)) {
-                                                        activeConversationId = thread.id
-                                                        selectedChatProvider = "auto"
-                                                        model = store.model()
-                                                        context.getSharedPreferences("ema_provider_preferences", Context.MODE_PRIVATE)
-                                                            .edit().putString("chat_provider", "auto").apply()
-                                                        conversationReload++
-                                                        conversationRefresh++
-                                                        drawerState.close()
+                        if (showDrawerChatHistory) {
+                            val recentDrawerThreads = conversationStore.list(includeArchived = false)
+                                .filter { thread -> thread.messages.any { it.fromUser } }
+                                .take(8)
+                            if (recentDrawerThreads.isEmpty()) {
+                                Text(if (isEnglish) "No previous chats yet." else "هنوز گفتگوی قبلی‌ای ثبت نشده است.", color = Muted, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
+                            } else {
+                                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    recentDrawerThreads.forEach { thread ->
+                                        NavigationDrawerItem(
+                                            label = {
+                                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                    Text(thread.title, maxLines = 1, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                                                    val preview = thread.messages.lastOrNull { !it.fromUser }?.text
+                                                        ?: thread.messages.lastOrNull()?.text.orEmpty()
+                                                    Text(preview.replace(Regex("\\s+"), " "), maxLines = 1, color = Muted, fontSize = 10.sp)
+                                                }
+                                            },
+                                            selected = thread.id == activeConversationId,
+                                            icon = { Icon(Icons.Default.ChatBubbleOutline, contentDescription = null, tint = if (thread.id == activeConversationId) Gold else Muted) },
+                                            onClick = {
+                                                if (!busy) {
+                                                    val previousId = activeConversationId
+                                                    scope.launch {
+                                                        conversationStore.save(previousId, messages)
+                                                        if (conversationCloudReady && chatUserId.isNotBlank() && messages.any { it.fromUser }) {
+                                                            runCatching { syncConversationToCloud(previousId) }
+                                                        }
+                                                        if (conversationStore.switchTo(thread.id)) {
+                                                            activeConversationId = thread.id
+                                                            selectedChatProvider = "auto"
+                                                            model = store.model()
+                                                            context.getSharedPreferences("ema_provider_preferences", Context.MODE_PRIVATE)
+                                                                .edit().putString("chat_provider", "auto").apply()
+                                                            conversationReload++
+                                                            conversationRefresh++
+                                                            drawerState.close()
+                                                        }
                                                     }
                                                 }
                                             }
-                                        }
-                                    )
+                                        )
+                                    }
                                 }
                             }
                         }
-                        NavigationDrawerItem(
-                            label = { Text(if (isEnglish) "Manage all conversations" else "مدیریت کامل تاریخچه", fontSize = 11.sp) },
-                            selected = false,
-                            icon = { Icon(Icons.Default.History, contentDescription = null, tint = SupraGlass.Ice) },
-                            onClick = { scope.launch { drawerState.close(); showConversationManager = true } }
-                        )
                         NavigationDrawerItem(
                             label = { Text(if (isEnglish) "Gallery" else "گالری", fontSize = 12.sp) },
                             selected = false,
@@ -5078,6 +5139,29 @@ fun NaeemApp(
             )
         }
 
+        if (showUpdateNotice && updateNoticeLines.isNotEmpty()) {
+            AlertDialog(
+                onDismissRequest = { showUpdateNotice = false },
+                containerColor = Panel,
+                title = { Text(if (isEnglish) "What's new in EMA" else "خبرهای تازهٔ ایما", color = Gold, fontWeight = FontWeight.Bold) },
+                text = {
+                    Column(
+                        Modifier.fillMaxWidth().heightIn(max = 300.dp).verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        updateNoticeLines.forEach { line ->
+                            Text(line, color = Color.White, style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { showUpdateNotice = false }) {
+                        Text(if (isEnglish) "Got it" else "متوجه شدم", color = Gold)
+                    }
+                }
+            )
+        }
+
         if (showConversationManager) {
             val visibleThreads = remember(conversationStore, conversationSearch, showArchivedConversations, conversationRefresh) {
                 conversationStore.search(conversationSearch, showArchivedConversations)
@@ -5122,7 +5206,10 @@ fun NaeemApp(
                                     Card(colors = CardDefaults.cardColors(containerColor = SupraGlass.Glass)) {
                                         Column(Modifier.fillMaxWidth().padding(horizontal = 7.dp, vertical = 5.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                                             Text(thread.title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1)
-                                            Text(thread.messages.size.toString() + " پیام" + if (thread.id == activeConversationId) " • گفت‌وگوی فعلی" else "", color = Muted, fontSize = 10.sp)
+                                            val preview = thread.messages.lastOrNull { !it.fromUser }?.text
+                                                ?: thread.messages.lastOrNull()?.text.orEmpty()
+                                            Text(preview.replace(Regex("\\s+"), " "), color = Muted, fontSize = 10.sp, maxLines = 1)
+                                            Text(thread.messages.size.toString() + " پیام" + if (thread.id == activeConversationId) " • گفت‌وگوی فعلی" else "", color = Muted, fontSize = 9.sp)
                                             Row(horizontalArrangement = Arrangement.spacedBy(1.dp), verticalAlignment = Alignment.CenterVertically) {
                                                 if (thread.archivedAt == null) {
                                                     TextButton(onClick = {
