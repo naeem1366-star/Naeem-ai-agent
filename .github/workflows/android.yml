@@ -10,6 +10,7 @@ on:
       - "feature/ema-office-clean-reset-memory-hires-build"
       - "feature/ema-auto-studio-20261217"
       - "feature/ema-integrated-plugin-center-20261217"
+      - "feature/ema-apinex-claude-label-20261217"
 
 permissions:
   contents: write
@@ -199,6 +200,15 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: EMA-Integrated-151-Signed-Preview-${{ github.run_number }}
+          path: EMA-Android.apk
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload APInex Claude test APK
+        if: github.ref == 'refs/heads/feature/ema-apinex-claude-label-20261217'
+        uses: actions/upload-artifact@v4
+        with:
+          name: EMA-APInex-Claude-Signed-Preview-${{ github.run_number }}
           path: EMA-Android.apk
           if-no-files-found: error
           retention-days: 7

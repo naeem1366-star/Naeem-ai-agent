@@ -981,7 +981,7 @@ fun NaeemApp(
     val messages = remember(conversationStore, activeConversationId, conversationReload) {
         mutableStateListOf<ChatMessage>().apply {
             addAll(conversationStore.load(activeConversationId).map {
-                ChatMessage(it.text, it.fromUser, mediaPath = it.mediaPath, mediaKind = it.mediaKind)
+                ChatMessage(it.text, it.fromUser, mediaPath = it.mediaPath, mediaKind = it.mediaKind, provider = it.provider)
             })
         }
     }
@@ -4095,6 +4095,26 @@ fun NaeemApp(
                                     } else {
                                         SelectionContainer {
                                             Text(msg.text, color = SupraGlass.Silver, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 20.sp))
+                                        }
+                                    }
+                                    if (!msg.fromUser && !msg.provider.isNullOrBlank()) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth().padding(top = 5.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.Start
+                                        ) {
+                                            Icon(
+                                                Icons.Default.AutoAwesome,
+                                                contentDescription = null,
+                                                tint = Color(0xFF91B7D8),
+                                                modifier = Modifier.size(12.dp)
+                                            )
+                                            Spacer(Modifier.width(5.dp))
+                                            Text(
+                                                "پاسخ از ${msg.provider}",
+                                                color = SupraGlass.Muted,
+                                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp)
+                                            )
                                         }
                                     }
                                     if (msg.fromUser && msg.dnaSaved) {
