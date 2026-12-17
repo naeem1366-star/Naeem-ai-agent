@@ -999,6 +999,7 @@ fun NaeemApp(
     val deepSearchClient = remember { DeepSearchClient() }
     var memories by remember { mutableStateOf(dataStore.memories()) }
     var cloudMemoryItems by remember { mutableStateOf<List<EmaCloudMemory>>(emptyList()) }
+    var cloudLearningContextCache by remember(chatUserId) { mutableStateOf("") }
     var recentConversationContext by remember(activeConversationId) { mutableStateOf("") }
     var cloudMemorySyncEnabled by remember { mutableStateOf(dataStore.memorySyncEnabled()) }
     var cloudMemoryStatus by remember { mutableStateOf("") }
@@ -2461,8 +2462,7 @@ fun NaeemApp(
                     val cachedCloudMemories = if (cloudSyncAllowed) cloudMemoryItems.map { it.content } else emptyList()
                     val allMemories = (memories + cachedCloudMemories).distinct().takeLast(40)
                     val memoryContext = allMemories.takeIf { it.isNotEmpty() }?.joinToString("\n") { "- $it" }?.let { "\n\nاطلاعاتی که کاربر قبلاً برای یادآوری ذخیره کرده:\n$it" }.orEmpty()
-                    // Remote learning history is refreshed off-path; keep this turn non-blocking.
-                    val learningContext = ""
+                    val learningContext = cloudLearningContextCache
                     val profileContext = buildString {
                         if (userName.isNotBlank()) append("\n\nنامی که کاربر دوست دارد با آن خطاب شود: $userName. در شروع گفت‌وگو و در صورت طبیعی بودن، او را با همین نام خطاب کن؛ از تکرار بیش از حد اسم خودداری کن.")
                         if (userInterests.isNotBlank()) append("\nعلایق کاربر: $userInterests.")
@@ -2503,8 +2503,19 @@ fun NaeemApp(
                                             learningType, question
                                         )
                                     }
-                                    val refreshed = cloudMemoryClient.listMemories(BuildConfig.CHAT_GATEWAY_URL, accessTokenForMemory)
-                                    withContext(Dispatchers.Main) { cloudMemoryItems = refreshed }
+                                    val refreshed = runCatching {
+                                        cloudMemoryClient.listMemories(BuildConfig.CHAT_GATEWAY_URL, accessTokenForMemory)
+                                    }.getOrNull()
+                                    val learningItems = runCatching {
+                                        cloudMemoryClient.listLearningEvents(BuildConfig.CHAT_GATEWAY_URL, accessTokenForMemory)
+                                    }.getOrDefault(emptyList())
+                                    val refreshedLearningContext = learningItems.take(12)
+                                        .joinToString("\n") { "- $it" }
+                                        .let { value -> if (value.isBlank()) "" else "\n\nبازخوردها و اصلاحات قبلی کاربر (برای رعایت بهتر؛ موارد تأییدنشده را حقیقت قطعی فرض نکن):\n$value" }
+                                    withContext(Dispatchers.Main) {
+                                        if (refreshed != null) cloudMemoryItems = refreshed
+                                        cloudLearningContextCache = refreshedLearningContext
+                                    }
                                 }
                             }
                         }
