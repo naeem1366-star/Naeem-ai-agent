@@ -1729,13 +1729,15 @@ fun NaeemApp(
                             val estimate = audioClient.estimateViaGateway(
                                 BuildConfig.CHAT_GATEWAY_URL, token, textChunk, modelId
                             )
+                            val selectedModel = estimate.optString("model").ifBlank { modelId }
+                            if (selectedModel != modelId) store.saveModelFor("audio_tts", selectedModel)
                             val estimatedCredits = estimate.optLong("estimatedCredits", 0L)
                             val availableCredits = estimate.optLong("balanceCredits", 0L)
                             if (estimatedCredits <= 0L || availableCredits < estimatedCredits) {
                                 useFreeFallback = true
                             } else {
                                 audioBytes = audioClient.synthesizeViaGateway(
-                                    BuildConfig.CHAT_GATEWAY_URL, token, textChunk, modelId,
+                                    BuildConfig.CHAT_GATEWAY_URL, token, textChunk, selectedModel,
                                     responseVoiceId, kotlin.math.ceil(estimatedCredits * 1.15).toLong().coerceAtLeast(1L)
                                 )
                             }
