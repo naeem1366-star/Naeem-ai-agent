@@ -302,11 +302,13 @@ class MainActivity : FragmentActivity() {
         if (callback.scheme != "com.naeem.ai" || callback.host != "plugin-callback") return
         setIntent(Intent(intent).apply { data = null })
         lifecycleScope.launch {
-            runCatching { EmaMcpConnector.handleOAuthCallback(this@MainActivity, callback) }
-                .onFailure { failure ->
-                    Toast.makeText(this@MainActivity, failure.message ?: "اتصال پلاگین ناموفق بود.", Toast.LENGTH_LONG).show()
-                    EmaMcpConnector.reportFailure(failure.message ?: "اتصال پلاگین ناموفق بود.")
-                }
+            runCatching {
+                EmaMcpConnector.handleOAuthCallback(this@MainActivity, callback)
+                EmaRemoteMcpConnector.handleOAuthCallback(this@MainActivity, callback)
+            }.onFailure { failure ->
+                Toast.makeText(this@MainActivity, failure.message ?: "اتصال پلاگین ناموفق بود.", Toast.LENGTH_LONG).show()
+                EmaMcpConnector.reportFailure(failure.message ?: "اتصال پلاگین ناموفق بود.")
+            }
         }
     }
 
