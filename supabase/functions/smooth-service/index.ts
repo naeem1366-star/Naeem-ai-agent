@@ -349,13 +349,6 @@ Deno.serve(async (request: Request) => {
       id.replace(/[._-]+/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
   };
   const aiProviderConfigs = (): any[] => {
-    const apinexKey = Deno.env.get("APINEX_API_KEY") || "";
-    const apinexBase = "https://api.apinex.bond/v1";
-    const apinexModels = [
-      { id: "free/claude-opus-4.6", priority: 1 },
-      { id: "free/gpt-6-luna", priority: 2 },
-      { id: "free/deepseek-v4.1-flash", priority: 3 },
-    ];
     const experientialKey = Deno.env.get("EXPLABS_API_KEY") || "";
     const experientialFreeModel = (Deno.env.get("EXPLABS_FREE_CHAT_MODEL") || "gpt-6-luna").replace(/:free$/i, "") + ":free";
     const netarzKey = Deno.env.get("NETARZ_API_KEY") || Deno.env.get("CHAT_PRIMARY_API_KEY") || Deno.env.get("Netarz") || "";
@@ -366,13 +359,8 @@ Deno.serve(async (request: Request) => {
     const openRouterBase = "https://openrouter.ai/api/v1";
     const openRouterModel = Deno.env.get("OPENROUTER_CHAT_MODEL") || "openai/gpt-4o";
     return [
-      ...(apinexKey ? apinexModels.map((item) => ({
-        name: displayModelName(item.id), key: apinexKey, base: apinexBase,
-        model: item.id, visionModel: item.id,
-        imageModel: "", speechModel: "",
-        apinexFree: true, apinexPriority: item.priority,
-      })) : []),
-      // Experiential free models remain available after the APInex routes.
+      // Restore the pre-APInex automatic routing configuration.
+      // APInex stays out of automatic chat until billing eligibility is confirmed.
       ...(experientialKey ? [{
         name: "Experiential Labs", key: experientialKey,
         base: "https://api.experientiallabs.ai/v1",
@@ -912,12 +900,11 @@ Deno.serve(async (request: Request) => {
       const providers = aiProviderConfigs();
       const paidChatFallbacksEnabled = Deno.env.get("EMA_CHAT_PAID_FALLBACK_ENABLED") === "true";
       const chatOrder = providers.filter((provider) =>
-        provider.name === "Groq" || provider.apinexFree === true || provider.name === "Experiential Labs" ||
+        provider.name === "Groq" || provider.name === "Experiential Labs" ||
         (paidChatFallbacksEnabled && ["Z.ai", "Gemini", "NetArz", "GapGPT", "OpenRouter"].includes(provider.name))
       ).sort((a, b) => {
         const rank = (provider: any) => provider.name === "Groq" ? 1
-          : provider.apinexFree === true ? Number(provider.apinexPriority || 0) + 1
-          : provider.name === "Experiential Labs" ? 5 : 10;
+          : provider.name === "Experiential Labs" ? 2 : 10;
         return rank(a) - rank(b);
       });
       const roleFor = (index: number) => index === 0 ? "primary" : `fallback_${index}`;
@@ -4366,15 +4353,13 @@ Deno.serve(async (request: Request) => {
     const configuredFreeProviders = aiProviderConfigs().filter((provider) =>
       provider.model && (!containsImage || !!provider.visionModel) &&
       (!provider.experiential || String(provider.model).endsWith(":free")) &&
-      (provider.apinexFree === true || ["Groq", "Experiential Labs"].includes(provider.name))
+      ["Groq", "Experiential Labs"].includes(provider.name)
     );
     const selectedFreeProvider = requestedProvider.startsWith("experiential_")
       ? "Experiential Labs"
       : requestedProvider === "groq" ? "Groq" : "";
     const freeProviderPriority = (provider: any) =>
-      provider.name === "Groq" ? 1
-        : provider.apinexFree === true ? Number(provider.apinexPriority || 0) + 1
-        : provider.name === "Experiential Labs" ? 5 : 9;
+      provider.name === "Groq" ? 1 : provider.name === "Experiential Labs" ? 2 : 9;
     const orderedFreeProviders = [...configuredFreeProviders].sort((a, b) =>
       freeProviderPriority(a) - freeProviderPriority(b)
     );
