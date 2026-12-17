@@ -909,6 +909,16 @@ fun NaeemApp(
     var pendingSttMinutes by remember { mutableStateOf(0) }
     var error by remember { mutableStateOf("") }
     var providerSwitchNotice by remember { mutableStateOf("") }
+    var providerSwitchQueue by remember { mutableStateOf<List<String>>(emptyList()) }
+    LaunchedEffect(providerSwitchQueue) {
+        if (providerSwitchQueue.isNotEmpty()) {
+            providerSwitchNotice = providerSwitchQueue.first()
+            delay(2200)
+            providerSwitchQueue = providerSwitchQueue.drop(1)
+        } else {
+            providerSwitchNotice = ""
+        }
+    }
     var providerTestStatus by remember { mutableStateOf("") }
     var selectedChatProvider by remember {
         val prefs = context.getSharedPreferences("ema_provider_preferences", Context.MODE_PRIVATE)
@@ -2519,11 +2529,7 @@ fun NaeemApp(
                     }
                     val onProviderSwitch: suspend (String) -> Unit = { notice ->
                         withContext(Dispatchers.Main) {
-                            providerSwitchNotice = notice
-                            scope.launch {
-                                delay(3500)
-                                if (providerSwitchNotice == notice) providerSwitchNotice = ""
-                            }
+                            providerSwitchQueue = providerSwitchQueue + notice
                         }
                     }
                     val answer = if (searchMode) {
