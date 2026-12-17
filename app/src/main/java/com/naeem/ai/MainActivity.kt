@@ -2457,7 +2457,7 @@ fun NaeemApp(
                     // Keep the main chat hot path local: never wait for cloud profile/memory
                     // reads or writes before asking the model to start streaming.
                     val cloudSyncAllowed = dataStore.memorySyncEnabled()
-                    val cachedCloudMemories = cloudMemoryItems.map { it.content }
+                    val cachedCloudMemories = if (cloudSyncAllowed) cloudMemoryItems.map { it.content } else emptyList()
                     val allMemories = (memories + cachedCloudMemories).distinct().takeLast(40)
                     val memoryContext = allMemories.takeIf { it.isNotEmpty() }?.joinToString("\n") { "- $it" }?.let { "\n\nاطلاعاتی که کاربر قبلاً برای یادآوری ذخیره کرده:\n$it" }.orEmpty()
                     // Remote learning history is refreshed off-path; keep this turn non-blocking.
