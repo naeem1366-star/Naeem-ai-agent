@@ -1471,10 +1471,11 @@ fun NaeemApp(
                     when (call.name) {
                         "estimate_image_cost", "estimate_video_cost" -> {
                             val result = EmaMcpConnector.callHiggsfieldTool(context, call.name, call.arguments)
-                            val payload = result.optJSONObject("result")
-                                ?.optJSONObject("structuredContent")
-                                ?: result.optJSONObject("result")
-                                ?: result
+                            val resultBody = result.optJSONObject("result")
+                            val structured = resultBody?.optJSONObject("structuredContent")
+                            val contentText = resultBody?.optJSONArray("content")?.optJSONObject(0)?.optString("text").orEmpty()
+                            val parsedContent = runCatching { JSONObject(contentText) }.getOrNull()
+                            val payload = structured ?: parsedContent ?: resultBody ?: result
                             val quoteRef = payload.optString("quote_ref")
                             val quotedPrompt = call.arguments.optJSONObject("params")?.optString("prompt").orEmpty()
                             val cost = payload.optJSONObject("cost")
