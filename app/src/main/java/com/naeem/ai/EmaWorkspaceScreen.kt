@@ -275,7 +275,7 @@ fun EmaWorkspaceScreen(
         hasRestoredProject = false
         projectType = "ساخت ویدیوی تبلیغاتی"
         projectTitle = ""
-        projectGoal = "یک ویدیوی حرفه‌ای با متن، گویندگی فارسی، تصویر و تدوین نهایی آماده کن."
+        projectGoal = "یک ویدیوی حرفه‌ای با متن و گویندگی فارسی بساز و فایل MP4 نهایی را تحویل بده."
         team = emptyList()
         selectedAgent = null
         activeTaskId = ""
@@ -978,7 +978,7 @@ fun EmaWorkspaceScreen(
                             WorkspaceChoice(option, projectType == option) {
                                 projectType = option
                                 projectGoal = when (option) {
-                                    "ساخت ویدیوی تبلیغاتی" -> "یک ویدیوی حرفه‌ای با متن، گویندگی فارسی، تصویر و تدوین نهایی آماده کن."
+                                    "ساخت ویدیوی تبلیغاتی" -> "یک ویدیوی حرفه‌ای با متن و گویندگی فارسی بساز و فایل MP4 نهایی را تحویل بده."
                                     "تحقیق و آماده‌سازی مقاله" -> "یک موضوع معتبر پیدا کن، منابع را بررسی کن، مقاله را بنویس و برای انتشار آماده کن."
                                     "طراحی و تولید تصویر" -> "برای موضوع موردنظر یک طرح بصری حرفه‌ای بساز و فایل خروجی را آماده کن."
                                     "ساخت وب‌سایت یا اپلیکیشن" -> "نیازمندی‌ها را تحلیل کن، طراحی و پیاده‌سازی را برنامه‌ریزی کن و خروجی قابل اجرا تحویل بده."
@@ -1166,7 +1166,7 @@ fun EmaWorkspaceScreen(
                                 selectedAgent = null
                                 taskSaved = false
                                 projectTitle = ""
-                                projectGoal = "یک ویدیوی حرفه‌ای با متن، گویندگی فارسی، تصویر و تدوین نهایی آماده کن."
+                                projectGoal = "یک ویدیوی حرفه‌ای با متن و گویندگی فارسی بساز و فایل MP4 نهایی را تحویل بده."
                                 selectedTab = "setup"
                                 wizardStep = 0
                                 hasRestoredProject = false
