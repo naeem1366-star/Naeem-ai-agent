@@ -275,3 +275,5 @@ jobs:
         uses: actions/deploy-pages@v4
         with:
           artifact_name: github-pages-${{ github.run_attempt }}
+
+# Diagnostic-only branch: extract the permanent EMA release certificate fingerprint without publishing a release.
