@@ -221,6 +221,9 @@ class ChatClient {
         http.newCall(request).execute().use { response ->
             val contentType = response.header("Content-Type").orEmpty()
             if (response.isSuccessful && contentType.contains("text/event-stream", ignoreCase = true)) {
+                // The gateway selects the provider before handing off the first token.
+                // Read the model header so the final assistant message can show the exact model.
+                lastProviderLabel = response.header("X-EMA-Model")?.trim().orEmpty()
                 val source = response.body?.source() ?: throw IllegalStateException("جریان پاسخ از سرور دریافت نشد.")
                 val accumulated = StringBuilder()
                 var streamCompleted = false
@@ -292,11 +295,8 @@ class ChatClient {
             }
             val responseJson = JSONObject(raw)
             val providerInfo = responseJson.optJSONObject("ema_provider")
-            val providerName = providerInfo?.optString("name").orEmpty()
             val providerModel = providerInfo?.optString("model").orEmpty()
-            lastProviderLabel = if (providerName.isNotBlank() && !providerName.equals("Gisoo", ignoreCase = true)) {
-                if (providerModel.isNotBlank()) "$providerName · $providerModel" else providerName
-            } else ""
+            lastProviderLabel = providerModel.takeIf { it.isNotBlank() && !it.equals("null", ignoreCase = true) }.orEmpty()
             val content = responseJson.getJSONArray("choices").getJSONObject(0)
                 .getJSONObject("message").opt("content")
             when (content) {
