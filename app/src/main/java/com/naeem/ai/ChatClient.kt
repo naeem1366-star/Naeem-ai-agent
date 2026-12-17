@@ -235,6 +235,15 @@ class ChatClient {
                         break
                     }
                     val packet = runCatching { JSONObject(data) }.getOrNull() ?: continue
+                    val providerInfo = packet.optJSONObject("ema_provider")
+                    if (providerInfo != null) {
+                        val providerName = providerInfo.optString("name")
+                        val providerModel = providerInfo.optString("model")
+                        lastProviderLabel = if (providerName.isNotBlank()) {
+                            if (providerModel.isNotBlank()) "$providerName · $providerModel" else providerName
+                        } else ""
+                        continue
+                    }
                     val statusNotice = packet.optJSONObject("ema_status")?.optString("message").orEmpty()
                     if (statusNotice.isNotBlank()) {
                         onProviderSwitch(statusNotice)
