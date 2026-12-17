@@ -295,6 +295,10 @@ private fun PluginCatalogSection() {
     // authorization, credential vault, adapter and end-to-end test exist.
     val plugins = remember {
         listOf(
+            EmaPluginEntry("gmail", "Gmail", "دستیار مکاتبات",
+                "جست‌وجو و خلاصه‌سازی ایمیل‌ها، نوشتن پیش‌نویس و ارسال ایمیل به مخاطب با تأیید کاربر.",
+                "نیازمند Google OAuth و Gmail API؛ مجوز ارسال جداگانه",
+                "اتصال واقعی هنوز در حال پیاده‌سازی است"),
             EmaPluginEntry("telegram", "Telegram", "پیام‌رسان و اتوماسیون",
                 "ربات اختصاصی ایما برای دریافت و ارسال پیام و فایل و اعلان وضعیت کارها.",
                 "نیازمند ساخت ربات در BotFather و ثبت امن توکن",
