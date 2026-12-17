@@ -424,6 +424,10 @@ class MainActivity : FragmentActivity() {
                             auth,
                             isEnglish = appLanguage.value == "en",
                             onAuthenticated = { session -> authSession.value = session; guestMode.value = false; appPrefs.edit().putBoolean("guest_mode", false).apply(); showAuthScreen.value = false },
+                            onGoogleSignIn = {
+                                runCatching { startActivity(Intent(Intent.ACTION_VIEW, auth.googleOAuthUrl())) }
+                                    .onFailure { Toast.makeText(this@MainActivity, it.message ?: "باز کردن ورود گوگل ممکن نشد.", Toast.LENGTH_LONG).show() }
+                            },
                             onGuestAccess = {
                                 authScope.launch {
                                     runCatching { auth.signInAnonymously() }
