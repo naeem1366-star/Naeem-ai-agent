@@ -4587,6 +4587,8 @@ Deno.serve(async (request: Request) => {
     let stopFallbacks = false;
     const fallbackDeadline = Date.now() + 90000;
     let fallbackAttempts = 0;
+    const fallbackSwitches: string[] = [];
+    let lastAttemptLabel = "";
     for (const provider of candidates) {
       if (Date.now() >= fallbackDeadline || fallbackAttempts >= 100) break;
       const providerPayload = payloadFor(provider);
@@ -4626,6 +4628,11 @@ Deno.serve(async (request: Request) => {
         for (const modelCandidate of modelCandidates) {
           if (Date.now() >= fallbackDeadline || fallbackAttempts >= 100) break;
           fallbackAttempts++;
+          const currentAttemptLabel = (provider.gisooFree ? "مدل ایما" : provider.name) + " · " + modelCandidate;
+          if (lastAttemptLabel && lastAttemptLabel !== currentAttemptLabel) {
+            fallbackSwitches.push("این مدل پاسخ نداد؛ ایما به‌صورت خودکار مدل را به " + currentAttemptLabel + " تغییر داد.");
+          }
+          lastAttemptLabel = currentAttemptLabel;
           providerPayload.model = modelCandidate;
           const upstream = await callChatProvider(provider, providerPayload, 10000);
           if (!upstream.ok) {
@@ -4661,7 +4668,31 @@ Deno.serve(async (request: Request) => {
               "X-EMA-Provider": provider.name,
               "X-EMA-Model": modelCandidate,
             };
-            return new Response(upstream.body, { status: 200, headers: streamHeaders });
+            const encoder = new TextEncoder();
+            const upstreamReader = upstream.body?.getReader();
+            const wrappedStream = new ReadableStream<Uint8Array>({
+              async start(controller) {
+                for (const message of fallbackSwitches) {
+                  controller.enqueue(encoder.encode("data: " + JSON.stringify({ ema_status: { message } }) + "\n\n"));
+                }
+                try {
+                  if (upstreamReader) {
+                    while (true) {
+                      const chunk = await upstreamReader.read();
+                      if (chunk.done) break;
+                      controller.enqueue(chunk.value);
+                    }
+                  }
+                  controller.close();
+                } catch (error) {
+                  controller.error(error);
+                }
+              },
+              cancel(reason) {
+                upstreamReader?.cancel(reason).catch(() => undefined);
+              },
+            });
+            return new Response(wrappedStream, { status: 200, headers: streamHeaders });
           }
           const providerText = await upstream.text();
           try { result = JSON.parse(providerText); } catch {
