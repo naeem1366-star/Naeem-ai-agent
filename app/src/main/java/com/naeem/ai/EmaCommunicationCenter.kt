@@ -250,7 +250,8 @@ fun EmaPluginCenter(onClose: () -> Unit) {
 
 private fun pluginLogoFile(pluginId: String): String = when (pluginId) {
     "chatgpt" -> "openai.svg"
-    "gemini", "gmail", "drive", "calendar" -> "google.svg"
+    "gemini", "gmail", "drive", "google-drive" -> "google.svg"
+    "youtube" -> "youtube.svg"
     "claude" -> "anthropic.svg"
     else -> "$pluginId.svg"
 }
@@ -290,46 +291,53 @@ private data class EmaPluginEntry(
 
 @Composable
 private fun PluginCatalogSection() {
-    // Only the six connectors explicitly selected by the owner are shown.
-    // None is advertised as connected/installed until its provider-specific
-    // authorization, credential vault, adapter and end-to-end test exist.
+    // User-approved catalog: no Telegram, n8n or Calendar.
+    // Cards are honest about readiness; catalog presence is not a live connection.
     val plugins = remember {
         listOf(
-            EmaPluginEntry("gmail", "Gmail", "دستیار مکاتبات",
-                "جست‌وجو و خلاصه‌سازی ایمیل‌ها، نوشتن پیش‌نویس و ارسال ایمیل به مخاطب با تأیید کاربر.",
-                "نیازمند Google OAuth و Gmail API؛ مجوز ارسال جداگانه",
-                "اتصال واقعی هنوز در حال پیاده‌سازی است"),
-            EmaPluginEntry("telegram", "Telegram", "پیام‌رسان و اتوماسیون",
-                "ربات اختصاصی ایما برای دریافت و ارسال پیام و فایل و اعلان وضعیت کارها.",
-                "نیازمند ساخت ربات در BotFather و ثبت امن توکن",
-                "اتصال واقعی هنوز در حال پیاده‌سازی است"),
-            EmaPluginEntry("github", "GitHub", "توسعه و برنامه‌نویسی",
-                "دسترسی محدود به مخازن، خواندن و ویرایش فایل، مدیریت Issue و Pull Request و اجرای Workflow.",
-                "نیازمند ثبت GitHub App و تنظیم OAuth",
-                "اتصال واقعی هنوز در حال پیاده‌سازی است"),
-            EmaPluginEntry("n8n", "n8n", "اتوماسیون",
-                "اجرای گردش‌کارها و اتصال سرویس‌ها از طریق Webhook و API.",
-                "نیازمند آدرس نمونه n8n و API key",
-                "اتصال واقعی هنوز در حال پیاده‌سازی است"),
-            EmaPluginEntry("canva", "Canva", "طراحی و تولید محتوا",
-                "ساخت و مدیریت طرح‌ها و دریافت خروجی‌های طراحی در ایما.",
-                "نیازمند Canva Developer App و OAuth",
-                "اتصال واقعی هنوز در حال پیاده‌سازی است"),
             EmaPluginEntry("higgsfield", "Higgsfield", "تولید تصویر و ویدئو",
-                "ارسال درخواست تولید تصویر و ویدئو، پیگیری وضعیت و ذخیره خروجی در گالری ایما.",
-                "نیازمند API key اختصاصی و موجودی API",
-                "API جدا از اشتراک وب‌سایت Higgsfield است"),
+                "ساخت ویدئو از متن و عکس، تبلیغات محصول، اجرای مدل‌های ویدیویی، پیگیری تولید و ذخیره خروجی در گالری ایما.",
+                "نیازمند API key و اعتبار API مستقل از اشتراک وب‌سایت",
+                "اولویت اول؛ اتصال API و گردش‌کار تولید باید تکمیل و آزمایش شود"),
+            EmaPluginEntry("gmail", "Gmail", "ایمیل و مکاتبات",
+                "جست‌وجو و خلاصه‌سازی ایمیل‌ها، نوشتن پیش‌نویس، پاسخ و ارسال ایمیل فقط پس از تأیید کاربر.",
+                "نیازمند Google OAuth، Gmail API و مجوزهای جداگانه خواندن/ارسال",
+                "اولویت اول؛ اتصال OAuth و ابزارهای واقعی Gmail باید تکمیل شود"),
+            EmaPluginEntry("canva", "Canva", "طراحی و تولید محتوا",
+                "ساخت و مدیریت طرح‌ها، استفاده از قالب‌ها و دریافت خروجی‌های طراحی در ایما.",
+                "نیازمند Canva Developer App، OAuth با PKCE و دسترسی API",
+                "اولویت اول؛ اتصال رسمی و دسترسی‌های مجاز باید راه‌اندازی شود"),
+            EmaPluginEntry("youtube", "YouTube", "جست‌وجو و تحلیل ویدئو",
+                "جست‌وجوی ویدئو و کانال، دریافت اطلاعات ویدئو، ساخت فهرست تماشا و خلاصه‌سازی محتوای قابل‌دسترسی.",
+                "جست‌وجوی عمومی با YouTube Data API؛ قابلیت‌های حسابی نیازمند OAuth",
+                "اتصال API و ابزارهای جست‌وجو هنوز باید پیاده‌سازی و آزمایش شوند"),
+            EmaPluginEntry("google-drive", "Google Drive", "فایل‌ها و اسناد",
+                "جست‌وجو و فهرست‌کردن فایل‌ها، خواندن فایل‌های مجاز، خلاصه‌سازی و ذخیره خروجی در Drive.",
+                "نیازمند Google OAuth و Drive API با حداقل scope لازم",
+                "اتصال Drive هنوز باید پیاده‌سازی شود؛ ورود گوگل به‌تنهایی مجوز Drive نیست"),
+            EmaPluginEntry("github", "GitHub", "توسعه و برنامه‌نویسی",
+                "مرور مخازن، خواندن و ویرایش فایل، بررسی خطاها، مدیریت Issue و Pull Request با مجوز کاربر.",
+                "نیازمند GitHub App یا OAuth و انتخاب مخازن مجاز",
+                "اتصال در این فهرست به معنی اتصال حساب نیست؛ ابزارهای داخل چت باید تکمیل شوند"),
             EmaPluginEntry("meta", "WhatsApp و Instagram", "ارتباط با مشتریان",
-                "دریافت پیام‌های تجاری، پاسخ‌گویی تأییدشده و مدیریت صندوق پیام حساب حرفه‌ای.",
-                "نیازمند Meta Developer App، OAuth و حساب واجد شرایط",
-                "زیرساخت اولیه موجود است؛ اتصال حساب و ارسال پیام کامل نیست")
+                "دریافت و مدیریت پیام‌های حساب‌های تجاری، پاسخ‌نویسی و ارسال پیام با رعایت مجوزها و تأیید کاربر.",
+                "نیازمند Meta Developer App، OAuth و حساب‌های واجد شرایط",
+                "زیرساخت اولیه صندوق پیام وجود دارد؛ OAuth و ارسال/دریافت کامل هنوز آماده نیست"),
+            EmaPluginEntry("guitar", "Guitar & Music Assistant", "موسیقی و گیتار",
+                "تحلیل فایل صوتی، تشخیص آکورد و ریتم، پیشنهاد آکورد و تمرین؛ قابلیت تیونر و مترونوم درون‌برنامه‌ای.",
+                "بخش‌های تیونر/مترونوم می‌توانند داخلی باشند؛ تحلیل صوت به موتور تشخیص نیاز دارد",
+                "نیازمند طراحی ابزار موسیقی و آزمایش با فایل‌های واقعی"),
+            EmaPluginEntry("hoosha", "Hoosha", "تولید محتوای هوش مصنوعی",
+                "دسترسی به امکانات تولید تصویر، ویدئو، موسیقی و گفتار هوشا از داخل چت ایما.",
+                "نیازمند تأیید API یا MCP رسمی، احراز هویت و شرایط استفاده",
+                "اختیاری و کم‌اولویت؛ تا تأیید اتصال رسمی فعال نمایش داده نمی‌شود")
         )
     }
     Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1A2635))) {
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("شش پلاگین انتخاب‌شده", color = Color.White, style = MaterialTheme.typography.titleMedium)
+            Text("پلاگین‌های انتخاب‌شده", color = Color.White, style = MaterialTheme.typography.titleMedium)
             Text(
-                "فقط همین شش سرویس در فهرست هستند. وضعیت هرکدام شفاف است؛ تا وقتی اتصال و آزمایش واقعی کامل نشده، دکمه نصب یا اتصال نمایشی نشان داده نمی‌شود.",
+                "فقط سرویس‌های انتخاب‌شده در فهرست هستند؛ تلگرام، n8n و تقویم گوگل حذف شده‌اند. حضور در فهرست به معنی اتصال فعال نیست؛ تا تکمیل OAuth/API و آزمایش واقعی، دکمه اتصال نمایشی نشان داده نمی‌شود.",
                 color = Color(0xFFADB8C8), style = MaterialTheme.typography.bodySmall
             )
             plugins.forEach { plugin ->
