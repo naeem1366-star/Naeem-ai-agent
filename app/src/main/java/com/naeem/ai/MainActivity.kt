@@ -2409,7 +2409,10 @@ fun NaeemApp(
                 imageGeneration = shouldGenerateImage,
                 imageEdit = shouldEditImage,
                 searchMode = searchMode
-            ).filter { it != ChatToolIntentType.IMAGE }
+            ).filter {
+                it != ChatToolIntentType.IMAGE &&
+                    !(it == ChatToolIntentType.VIDEO && EmaMcpConnector.isHiggsfieldConnected(context))
+            }
             if (toolIntents.isNotEmpty()) {
                 if (toolIntents.size > 1) {
                     openChatToolChoices(toolIntents, finalQuestion, imageToSend)
@@ -2471,7 +2474,7 @@ fun NaeemApp(
             }
             return
         }
-        if (shouldGenerateImage && !imageConfirmed) {
+        if (shouldGenerateImage && !imageConfirmed && !EmaMcpConnector.isHiggsfieldConnected(context)) {
             busy = true
             error = ""
             scope.launch {
