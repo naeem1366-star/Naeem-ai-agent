@@ -4585,7 +4585,10 @@ Deno.serve(async (request: Request) => {
     let usedModel = "";
     let lastFailure = "provider_unavailable";
     let stopFallbacks = false;
+    const fallbackDeadline = Date.now() + 90000;
+    let fallbackAttempts = 0;
     for (const provider of candidates) {
+      if (Date.now() >= fallbackDeadline || fallbackAttempts >= 100) break;
       const providerPayload = payloadFor(provider);
       try {
         let modelCandidates = provider.experiential
@@ -4621,8 +4624,10 @@ Deno.serve(async (request: Request) => {
         }
 
         for (const modelCandidate of modelCandidates) {
+          if (Date.now() >= fallbackDeadline || fallbackAttempts >= 100) break;
+          fallbackAttempts++;
           providerPayload.model = modelCandidate;
-          const upstream = await callChatProvider(provider, providerPayload, 45000);
+          const upstream = await callChatProvider(provider, providerPayload, 10000);
           if (!upstream.ok) {
             const providerText = await upstream.text();
             const providerDetail = providerText.slice(0, 240);
