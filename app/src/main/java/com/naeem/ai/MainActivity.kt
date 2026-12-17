@@ -4137,6 +4137,14 @@ fun NaeemApp(
                                             Text(msg.text, color = SupraGlass.Silver, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 20.sp))
                                         }
                                     }
+                                    if (!msg.fromUser && !msg.provider.isNullOrBlank() && msg.text != "…") {
+                                        Text(
+                                            msg.provider,
+                                            color = SupraGlass.Muted,
+                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                            modifier = Modifier.padding(top = 4.dp)
+                                        )
+                                    }
                                     if (msg.fromUser && msg.dnaSaved) {
                                         var showDnaBadge by remember(msg.text) { mutableStateOf(true) }
                                         val dnaBadgeAlpha by animateFloatAsState(
