@@ -335,7 +335,7 @@ private fun PluginCatalogSection() {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(plugin.name, color = Color.White, style = MaterialTheme.typography.titleSmall)
                         Text(plugin.description, color = Color(0xFFADB8C8), style = MaterialTheme.typography.bodySmall)
-                        Text("راه‌اندازی: \${plugin.setup}", color = Color(0xFFE7C77B), style = MaterialTheme.typography.labelSmall)
+                        Text("راه‌اندازی: " + plugin.setup, color = Color(0xFFE7C77B), style = MaterialTheme.typography.labelSmall)
                         Text(plugin.capability, color = Color(0xFFFFC98B), style = MaterialTheme.typography.labelSmall)
                     }
                 }
