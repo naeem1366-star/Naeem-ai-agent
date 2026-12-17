@@ -56,6 +56,7 @@ object EmaMcpConnector {
     private const val KEY_REFRESH_TOKEN = "higgsfield_refresh_token"
     private const val KEY_EXPIRES_AT = "higgsfield_expires_at"
     private const val KEY_TOOLS = "higgsfield_tools"
+    private const val KEY_SESSION = "higgsfield_mcp_session"
 
     private val http = OkHttpClient.Builder()
         .connectTimeout(20, TimeUnit.SECONDS)
@@ -97,7 +98,14 @@ object EmaMcpConnector {
             val names = prefs.getString(KEY_TOOLS, "[]") ?: "[]"
             val tools = runCatching {
                 val array = JSONArray(names)
-                (0 until array.length()).map { array.optString(it) }.filter { it.isNotBlank() }
+                (0 until array.length()).mapNotNull { index ->
+                    val item = array.opt(index)
+                    when (item) {
+                        is JSONObject -> item.optString("name").takeIf { it.isNotBlank() }
+                        is String -> item.takeIf { it.isNotBlank() }
+                        else -> null
+                    }
+                }
             }.getOrDefault(emptyList())
             mutableState.value = EmaMcpConnectState(
                 connected = !token.isNullOrBlank() && tools.isNotEmpty(),
@@ -236,8 +244,14 @@ object EmaMcpConnector {
             .apply()
         clearPending(prefs)
         try {
-            val toolNames = discoverTools(accessToken)
-            prefs.edit().putString(KEY_TOOLS, JSONArray(toolNames).toString()).apply()
+            val discovery = discoverTools(accessToken)
+            val toolNames = (0 until discovery.first.length()).mapNotNull { index ->
+                discovery.first.optJSONObject(index)?.optString("name")?.takeIf { it.isNotBlank() }
+            }
+            prefs.edit()
+                .putString(KEY_TOOLS, discovery.first.toString())
+                .putString(KEY_SESSION, discovery.second.orEmpty())
+                .apply()
             mutableState.value = EmaMcpConnectState(
                 connected = toolNames.isNotEmpty(),
                 message = if (toolNames.isNotEmpty()) "حساب متصل و آزمایش MCP موفق بود؛ ${toolNames.size} ابزار شناسایی شد."
@@ -252,7 +266,7 @@ object EmaMcpConnector {
         }
     }
 
-    private suspend fun discoverTools(accessToken: String): List<String> {
+    private suspend fun discoverTools(accessToken: String): Pair<JSONArray, String?> {
         val init = JSONObject()
             .put("jsonrpc", "2.0")
             .put("id", 1)
@@ -271,9 +285,111 @@ object EmaMcpConnector {
             .put("method", "tools/list").put("params", JSONObject())
         val result = postMcp(HIGGSFIELD_SERVER, accessToken, list, sessionId).first
         val tools = result.optJSONObject("result")?.optJSONArray("tools") ?: JSONArray()
-        return (0 until tools.length()).mapNotNull { index ->
-            tools.optJSONObject(index)?.optString("name")?.takeIf { !it.isNullOrBlank() }
+        return tools to sessionId
+    }
+
+    /**
+     * Return the exact MCP tool descriptors advertised by the authenticated server.
+     * Input schemas are retained so the assistant can construct valid calls rather
+     * than guessing provider-specific argument names.
+     */
+    fun availableToolSchemas(context: Context): JSONArray {
+        val raw = runCatching { securePrefs(context).getString(KEY_TOOLS, "[]") }.getOrNull() ?: "[]"
+        return runCatching { JSONArray(raw) }.getOrDefault(JSONArray())
+    }
+
+    /**
+     * Execute one tool from the authenticated Higgsfield MCP server.
+     * Write/generation tools are blocked unless the caller has collected explicit
+     * user approval. The caller must show any quoted credit cost before approval.
+     */
+    suspend fun callHiggsfieldTool(
+        context: Context,
+        toolName: String,
+        arguments: JSONObject,
+        userApprovedWrite: Boolean = false
+    ): JSONObject = withContext(Dispatchers.IO) {
+        require(toolName.matches(Regex("[A-Za-z0-9_.-]{1,128}"))) { "نام ابزار MCP معتبر نیست." }
+        val writeOperation = Regex("(?i)(generate|create|send|publish|delete|update|upload|register|remove|execute|render)")
+            .containsMatchIn(toolName)
+        if (writeOperation && !userApprovedWrite) {
+            throw IllegalStateException("برای اجرای این ابزار باید ابتدا جزئیات و هزینه احتمالی را به کاربر نشان بدهی و تأیید صریح بگیری.")
         }
+        val prefs = securePrefs(context)
+        val schemas = availableToolSchemas(context)
+        val known = (0 until schemas.length()).any { schemas.optJSONObject(it)?.optString("name") == toolName }
+        require(known) { "این ابزار در فهرست مجاز Higgsfield پیدا نشد؛ اتصال را دوباره آزمایش کن." }
+        var token = validAccessToken(prefs)
+        var sessionId = prefs.getString(KEY_SESSION, null)
+        if (sessionId.isNullOrBlank()) {
+            sessionId = initializeMcpSession(token)
+            prefs.edit().putString(KEY_SESSION, sessionId.orEmpty()).apply()
+        }
+        val payload = JSONObject()
+            .put("jsonrpc", "2.0")
+            .put("id", System.currentTimeMillis())
+            .put("method", "tools/call")
+            .put("params", JSONObject().put("name", toolName).put("arguments", arguments))
+        try {
+            postMcp(HIGGSFIELD_SERVER, token, payload, sessionId).first
+        } catch (failure: Exception) {
+            if (!failure.message.orEmpty().contains("HTTP 401")) throw failure
+            token = refreshAccessToken(prefs)
+            sessionId = initializeMcpSession(token)
+            prefs.edit().putString(KEY_SESSION, sessionId.orEmpty()).apply()
+            postMcp(HIGGSFIELD_SERVER, token, payload, sessionId).first
+        }
+    }
+
+    private suspend fun validAccessToken(prefs: android.content.SharedPreferences): String {
+        val token = prefs.getString(KEY_ACCESS_TOKEN, null)
+        val expiry = prefs.getLong(KEY_EXPIRES_AT, 0L)
+        return if (!token.isNullOrBlank() && expiry > System.currentTimeMillis() + 60_000L) {
+            token
+        } else {
+            refreshAccessToken(prefs)
+        }
+    }
+
+    private suspend fun refreshAccessToken(prefs: android.content.SharedPreferences): String {
+        val refresh = prefs.getString(KEY_REFRESH_TOKEN, null)
+            ?: throw IllegalStateException("نشست Higgsfield منقضی شده؛ دوباره حساب را متصل کن.")
+        val clientId = prefs.getString(KEY_CLIENT_ID, null)
+            ?: throw IllegalStateException("شناسه کلاینت OAuth پیدا نشد؛ دوباره متصل شو.")
+        val tokenEndpoint = prefs.getString(KEY_TOKEN_ENDPOINT, null)
+            ?: throw IllegalStateException("نشانی توکن OAuth پیدا نشد؛ دوباره متصل شو.")
+        val resource = prefs.getString(KEY_RESOURCE, null)
+        val body = FormBody.Builder()
+            .add("grant_type", "refresh_token")
+            .add("client_id", clientId)
+            .add("refresh_token", refresh)
+            .apply { if (!resource.isNullOrBlank()) add("resource", resource) }
+            .build()
+        val response = postForm(tokenEndpoint, body)
+        val access = response.optString("access_token")
+        if (access.isBlank()) throw IllegalStateException("تازه‌سازی نشست Higgsfield توکن معتبر برنگرداند.")
+        prefs.edit()
+            .putString(KEY_ACCESS_TOKEN, access)
+            .putString(KEY_REFRESH_TOKEN, response.optString("refresh_token").takeIf { it.isNotBlank() } ?: refresh)
+            .putLong(KEY_EXPIRES_AT, System.currentTimeMillis() + response.optLong("expires_in", 3600L) * 1000L)
+            .apply()
+        return access
+    }
+
+    private suspend fun initializeMcpSession(accessToken: String): String? {
+        val init = JSONObject()
+            .put("jsonrpc", "2.0")
+            .put("id", System.currentTimeMillis())
+            .put("method", "initialize")
+            .put("params", JSONObject()
+                .put("protocolVersion", "2025-03-26")
+                .put("capabilities", JSONObject())
+                .put("clientInfo", JSONObject().put("name", "EMA Android").put("version", "155")))
+        val initialized = postMcp(HIGGSFIELD_SERVER, accessToken, init, null)
+        val sessionId = initialized.second
+        val notification = JSONObject().put("jsonrpc", "2.0").put("method", "notifications/initialized")
+        postMcp(HIGGSFIELD_SERVER, accessToken, notification, sessionId, allowEmpty = true)
+        return sessionId
     }
 
     private suspend fun postMcp(
@@ -365,7 +481,7 @@ object EmaMcpConnector {
     private fun clearPending(prefs: android.content.SharedPreferences) {
         prefs.edit()
             .remove(KEY_STATE).remove(KEY_VERIFIER).remove(KEY_CLIENT_ID)
-            .remove(KEY_AUTH_ENDPOINT).remove(KEY_TOKEN_ENDPOINT).remove(KEY_RESOURCE).remove(KEY_ISSUER)
+            .remove(KEY_AUTH_ENDPOINT).remove(KEY_TOKEN_ENDPOINT).remove(KEY_RESOURCE).remove(KEY_ISSUER).remove(KEY_SESSION)
             .apply()
     }
 }
