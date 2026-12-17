@@ -21,6 +21,7 @@ import android.speech.tts.UtteranceProgressListener
 import android.os.Handler
 import android.os.Looper
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.lifecycleScope
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.activity.compose.setContent
@@ -272,6 +273,29 @@ data class ChatMessage(
 )
 
 class MainActivity : FragmentActivity() {
+    private var googleAuthClient: SupabaseAuthClient? = null
+    private var googleOAuthSessionHandler: ((SupabaseSession) -> Unit)? = null
+
+    private fun handleGoogleOAuthCallback(intent: Intent?) {
+        val callback = intent?.data ?: return
+        if (callback.scheme != "com.naeem.ai" || callback.host != "login-callback") return
+        setIntent(Intent(intent).apply { data = null })
+        val client = googleAuthClient ?: return
+        lifecycleScope.launch {
+            runCatching { client.completeGoogleOAuthCallback(callback) }
+                .onSuccess { session -> googleOAuthSessionHandler?.invoke(session) }
+                .onFailure { failure ->
+                    Toast.makeText(this@MainActivity, failure.message ?: "ورود با گوگل ناموفق بود.", Toast.LENGTH_LONG).show()
+                }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleGoogleOAuthCallback(intent)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
@@ -280,6 +304,7 @@ class MainActivity : FragmentActivity() {
         DailyPulseReminder.scheduleToday(this)
         val store = SecureConfigStore(this)
         val auth = SupabaseAuthClient(this)
+        googleAuthClient = auth
         val authReady = mutableStateOf(false)
         val authSession = mutableStateOf<SupabaseSession?>(null)
         val loginGiftNotice = mutableStateOf(0)
@@ -287,6 +312,12 @@ class MainActivity : FragmentActivity() {
         val appPrefs = getSharedPreferences("naeem_app_state", Context.MODE_PRIVATE)
         val guestMode = mutableStateOf(appPrefs.getBoolean("guest_mode", false))
         val showAuthScreen = mutableStateOf(false)
+        googleOAuthSessionHandler = { session ->
+            authSession.value = session
+            guestMode.value = false
+            appPrefs.edit().putBoolean("guest_mode", false).apply()
+            showAuthScreen.value = false
+        }
         val introVideoPending = mutableStateOf(true) // Replay the EMA intro video on every fresh app launch.
         val orbWelcomeCompleted = mutableStateOf(appPrefs.getBoolean("ema_orb_welcome_completed_v1", false))
         val savedProfileName = profilePrefs.getString("user_name", "").orEmpty().trim()
@@ -364,6 +395,10 @@ class MainActivity : FragmentActivity() {
                             auth,
                             isEnglish = appLanguage.value == "en",
                             onAuthenticated = { session -> authSession.value = session; guestMode.value = false; appPrefs.edit().putBoolean("guest_mode", false).apply(); showAuthScreen.value = false },
+                            onGoogleSignIn = {
+                                runCatching { startActivity(Intent(Intent.ACTION_VIEW, auth.googleOAuthUrl())) }
+                                    .onFailure { Toast.makeText(this@MainActivity, it.message ?: "باز کردن ورود گوگل ممکن نشد.", Toast.LENGTH_LONG).show() }
+                            },
                             onGuestAccess = {
                                 authScope.launch {
                                     runCatching { auth.signInAnonymously() }
@@ -461,6 +496,7 @@ class MainActivity : FragmentActivity() {
                 }
             }
         }
+        handleGoogleOAuthCallback(intent)
     }
 }
 
