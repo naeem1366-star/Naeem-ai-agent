@@ -237,10 +237,15 @@ private fun isRecommendedFlagshipChatModel(provider: String, name: String, id: S
 }
 
 private fun isImageGenerationRequest(text: String): Boolean {
-    val normalized = text.lowercase().replace('ي', 'ی').replace('ك', 'ک')
-    val imageWords = "(?:تصویر|عکس|عکسی|image|picture|photo)"
-    val generationVerbs = "(?:بساز|بسازید|تولید\\s*کن|ایجاد\\s*کن|خلق\\s*کن|generate|create|make)"
-    return Regex("$imageWords.{0,45}$generationVerbs|$generationVerbs.{0,35}$imageWords")
+    val normalized = text.lowercase()
+        .replace('ي', 'ی')
+        .replace('ك', 'ک')
+        .replace("‌", " ")
+    // Catch design briefs such as "یه لوگو می‌خوام طراحی کنی" without requiring
+    // the literal words photo, image, or picture.
+    val visualWords = "(?:تصویر|عکس|عکسی|لوگو|آرم|نشان(?:ه)?|آیکون|آیکن|پوستر|بنر|کاور|تصویرسازی|illustration|logo|icon|poster|banner|cover|image|picture|photo|graphic)"
+    val generationVerbs = "(?:بساز(?:ی|ید)?|تولید\\s*کن(?:ی|ید)?|ایجاد\\s*کن(?:ی|ید)?|خلق\\s*کن(?:ی|ید)?|طراحی\\s*کن(?:ی|ید)?|طراحی|طراحیش\\s*کن|درست\\s*کن(?:ی|ید)?|generate|create|design|make)"
+    return Regex("$visualWords.{0,65}$generationVerbs|$generationVerbs.{0,50}$visualWords")
         .containsMatchIn(normalized)
 }
 

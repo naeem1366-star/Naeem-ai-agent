@@ -4379,6 +4379,12 @@ Deno.serve(async (request: Request) => {
           return zeroRated || (explicitlyFree && noPositivePrice);
         });
         const verifiedGisooFreeRows = freeRows.filter((item: any) => String(item?.id || "").trim());
+        console.info("EMA Gisoo free catalog inspected", {
+          chat_models: (catalog.data || []).length,
+          verified_free_models: verifiedGisooFreeRows.length,
+          luna_ids: verifiedGisooFreeRows.map((item: any) => String(item.id)).filter((id: string) => /luna/i.test(id)).slice(0, 5),
+          catalog_luna_ids: (catalog.data || []).map((item: any) => String(item?.id || "")).filter((id: string) => /luna/i.test(id)).slice(0, 5),
+        });
         // Prefer the Luna model that has already returned a usable answer in EMA.
         // If Luna is temporarily absent from Gisoo's verified-free catalog, use its first verified-free text model.
         const preferredGisooRows = [
