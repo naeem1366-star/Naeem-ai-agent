@@ -5348,25 +5348,6 @@ fun NaeemApp(
                             color = Color(0xFF9ED8B0),
                             style = MaterialTheme.typography.bodySmall
                         )
-                        Text(if (isEnglish) "Voice type" else "نوع صدا", color = Gold, fontWeight = FontWeight.SemiBold)
-                        Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                            listOf(
-                                "Aoede" to (if (isEnglish) "Female voice" else "صدای زنانه"),
-                                "Charon" to (if (isEnglish) "Male voice" else "صدای مردانه"),
-                                "Orus" to (if (isEnglish) "Deeper, mature voice" else "صدای بم‌تر و پخته‌تر")
-                            ).forEach { (voiceId, label) ->
-                                FilterChip(
-                                    selected = responseVoiceId == voiceId,
-                                    onClick = {
-                                        responseVoiceId = voiceId
-                                        context.getSharedPreferences("ema_voice_preferences", Context.MODE_PRIVATE)
-                                            .edit().putString("response_voice_id", voiceId).apply()
-                                    },
-                                    label = { Text(label) }
-                                )
-                            }
-                        }
-                        Divider(color = SupraGlass.Edge, modifier = Modifier.padding(vertical = 5.dp))
                         Text(if (isEnglish) "EMA account" else "حساب کاربری ایما", color = Gold, fontWeight = FontWeight.SemiBold)
                         if (userEmail.isBlank()) {
                             Text(if (isEnglish) "You are using EMA as a guest. Available tools remain accessible without email verification. Sign in only for purchases, wallet top-ups, and account features." else "در حال استفاده از ایما به‌صورت میهمان هستی. بدون تأیید ایمیل می‌توانی از ابزارهای در دسترس استفاده کنی. فقط برای خرید، شارژ کیف پول و امکانات حساب وارد شو.", color = Muted, style = MaterialTheme.typography.bodySmall)
