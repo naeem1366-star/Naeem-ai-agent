@@ -4422,6 +4422,36 @@ Deno.serve(async (request: Request) => {
 
     // Ordinary chat is free: no EMA wallet reservation and no artificial EMA daily cap.
     let freeChatQuotaReserved = false;
+    // Groq's free/on-demand tier can have a much smaller TPM budget than the
+    // other routes. Keep a compact request copy for Groq only; persisted chat
+    // history and the full context sent to later providers remain untouched.
+    const compactMessagesForGroq = (messages: any[]) => {
+      const systems = messages.filter((message: any) => message.role === "system");
+      const turns = messages.filter((message: any) => message.role !== "system");
+      let systemBudget = 3200;
+      const compactSystems = systems.map((message: any) => {
+        const value = typeof message.content === "string" ? message.content : "";
+        const kept = value.slice(0, systemBudget);
+        systemBudget = Math.max(0, systemBudget - kept.length);
+        return { ...message, content: kept };
+      }).filter((message: any) => typeof message.content === "string" && message.content.length > 0);
+      let turnBudget = 6200;
+      const compactTurns: any[] = [];
+      for (let index = turns.length - 1; index >= 0; index--) {
+        const message = turns[index];
+        const content = typeof message.content === "string" ? message.content : "";
+        if (!compactTurns.length) {
+          compactTurns.push({ ...message, content: content.length > turnBudget ? content.slice(-turnBudget) : content });
+          turnBudget = Math.max(0, turnBudget - Math.min(content.length, 6200));
+          continue;
+        }
+        if (content.length > turnBudget) break;
+        compactTurns.push(message);
+        turnBudget -= content.length;
+        if (turnBudget <= 0) break;
+      }
+      return [...compactSystems, ...compactTurns.reverse()];
+    };
     const payloadFor = (provider: typeof candidates[number]) => ({
       model: containsImage
         ? provider.visionModel
@@ -4430,9 +4460,11 @@ Deno.serve(async (request: Request) => {
               ? provider.model
               : String(body.model).trim())
           : provider.model,
-      messages: body.messages,
+      messages: provider.name === "Groq" ? compactMessagesForGroq(body.messages) : body.messages,
       stream: body?.stream === true,
-      max_tokens: Math.min(4096, Math.max(1, Number(body.max_tokens) || 2400)),
+      max_tokens: provider.name === "Groq"
+        ? Math.min(900, Math.max(1, Number(body.max_tokens) || 900))
+        : Math.min(4096, Math.max(1, Number(body.max_tokens) || 2400)),
       temperature: typeof body.temperature === "number" ? Math.min(1, Math.max(0, body.temperature)) : 0.65,
     });
 
@@ -4552,7 +4584,11 @@ Deno.serve(async (request: Request) => {
           : [];
         const promptPrice = Number(pricing.prompt);
         const completionPrice = Number(pricing.completion);
+        // Some catalogs label tool-only models as free text models. They
+        // reject ordinary chat unless a tools array is supplied, so exclude them.
+        const toolOnlyModel = /tool.?call|function.?call/i.test(id);
         return id.toLowerCase().endsWith(":free") &&
+          !toolOnlyModel &&
           modalities.includes("text") &&
           Number.isFinite(promptPrice) && promptPrice === 0 &&
           Number.isFinite(completionPrice) && completionPrice === 0;
