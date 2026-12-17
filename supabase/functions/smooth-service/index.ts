@@ -4715,7 +4715,11 @@ Deno.serve(async (request: Request) => {
               try {
                 const packet = JSON.parse(data);
                 const choice = packet?.choices?.[0];
-                const value = choice?.delta?.content ?? choice?.message?.content;
+                const delta = choice?.delta;
+                // Tool-call-only streams are valid first output too. Without this,
+                // the first-token probe would discard a Groq function call as empty.
+                if (Array.isArray(delta?.tool_calls) && delta.tool_calls.length > 0) return true;
+                const value = delta?.content ?? choice?.message?.content;
                 const textValue = typeof value === "string"
                   ? value
                   : Array.isArray(value)
