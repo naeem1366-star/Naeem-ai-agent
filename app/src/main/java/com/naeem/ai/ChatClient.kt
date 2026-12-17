@@ -140,7 +140,7 @@ class ChatClient {
 
     private fun boundedHistory(
         history: List<Pair<Boolean, String>>,
-        maxChars: Int = 5000
+        maxChars: Int = 9000
     ): List<Pair<Boolean, String>> {
         var remaining = maxChars
         val newestFirst = mutableListOf<Pair<Boolean, String>>()
@@ -191,7 +191,7 @@ class ChatClient {
         }
         val conversation = JSONArray()
         conversation.put(JSONObject().put("role", "system").put("content",
-            "You are EMA, an AI assistant powered by a multi-provider engine. Do not claim to be a single underlying model or to have every AI model in the world. The server dynamically supplies the verified provider/model inventory when the user asks about EMA's version or capabilities. Automatic chat prefers verified free Gisoo models, then Groq, then Experiential Labs free-core/:free. Manual paid providers must use a separate wallet-authorized route and must never be selected or charged silently. Never describe all chat usage as unlimited or free; provider free quotas and paid routes have different limits. Do not claim which provider handled this exact reply unless the server explicitly supplies it."))
+            "You are EMA, an AI assistant powered by a multi-provider engine. Do not claim to be a single underlying model or to have every AI model in the world. The server dynamically supplies the verified provider/model inventory when the user asks about EMA's version or capabilities. Automatic chat prioritizes verified free Experiential Labs models with Luna first, then Groq, then verified OpenRouter :free models, followed by explicitly verified free Gisoo models. Manual paid providers must use a separate wallet-authorized route and must never be selected or charged silently. Never describe all chat usage as unlimited or free; provider free quotas and paid routes have different limits. Do not claim which provider handled this exact reply unless the server explicitly supplies it."))
         boundedHistory(history).forEach { (fromUser, text) ->
             if (text.isNotBlank()) {
                 conversation.put(JSONObject()
@@ -207,7 +207,7 @@ class ChatClient {
             .put("approved_max_credits", if (providerId == "gisoo" && allowPaid) approvedMaxCredits else 0L)
             .put("app_version", BuildConfig.VERSION_NAME)
             .put("messages", conversation)
-            .put("max_tokens", 1600)
+            .put("max_tokens", 2800)
             .put("stream", true)
         val request = Request.Builder()
             .url("$root/v1/chat/completions")
@@ -222,28 +222,42 @@ class ChatClient {
             if (response.isSuccessful && contentType.contains("text/event-stream", ignoreCase = true)) {
                 val source = response.body?.source() ?: throw IllegalStateException("جریان پاسخ از سرور دریافت نشد.")
                 val accumulated = StringBuilder()
+                var streamCompleted = false
+                var finishReason = ""
                 while (!source.exhausted()) {
                     val line = source.readUtf8Line() ?: break
                     if (!line.startsWith("data:")) continue
                     val data = line.removePrefix("data:").trim()
                     if (data.isBlank()) continue
-                    if (data == "[DONE]") break
-                    val delta = runCatching {
-                        val packet = JSONObject(data)
-                        val choice = packet.optJSONArray("choices")?.optJSONObject(0)
-                        val value = choice?.optJSONObject("delta")?.opt("content")
-                        when (value) {
-                            is String -> value
-                            is JSONArray -> buildString {
-                                for (i in 0 until value.length()) append(value.optJSONObject(i)?.optString("text").orEmpty())
-                            }
-                            else -> ""
+                    if (data == "[DONE]") {
+                        streamCompleted = true
+                        break
+                    }
+                    val packet = runCatching { JSONObject(data) }.getOrNull() ?: continue
+                    val choice = packet.optJSONArray("choices")?.optJSONObject(0)
+                    val reason = choice?.optString("finish_reason").orEmpty()
+                    if (reason.isNotBlank() && reason != "null") {
+                        finishReason = reason
+                        streamCompleted = true
+                    }
+                    val value = choice?.optJSONObject("delta")?.opt("content")
+                    val delta = when (value) {
+                        is String -> value
+                        is JSONArray -> buildString {
+                            for (i in 0 until value.length()) append(value.optJSONObject(i)?.optString("text").orEmpty())
                         }
-                    }.getOrDefault("")
+                        else -> ""
+                    }
                     if (delta.isNotEmpty()) {
                         accumulated.append(delta)
                         onTextDelta(delta)
                     }
+                }
+                if (!streamCompleted) {
+                    throw ChatGatewayException(502, "جریان پاسخ پیش از پایان طبیعی قطع شد؛ متن ناقص به‌عنوان پاسخ نهایی ثبت نشد.")
+                }
+                if (finishReason == "length") {
+                    throw ChatGatewayException(502, "پاسخ به سقف طول رسید و احتمالاً کامل نیست؛ لطفاً درخواست را کوتاه‌تر کن یا ادامه پاسخ را بخواه.")
                 }
                 return@use accumulated.toString().ifBlank { "پاسخی دریافت نشد." }
             }

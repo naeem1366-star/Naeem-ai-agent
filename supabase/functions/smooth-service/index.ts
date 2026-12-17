@@ -302,7 +302,7 @@ Deno.serve(async (request: Request) => {
     return reply({ ok: true, message: inserted?.[0] || null });
   }
 
-  // Provider registry. Automatic chat is restricted to verified free routes (Experiential Labs -> Groq).
+  // Provider registry. Automatic chat prioritizes verified free Experiential/Luna, then Groq; paid routes stay blocked.
   // Paid providers are never used by automatic chat; their credentials stay in Edge Function secrets.
   const aiProviderConfigs = (): any[] => {
     const experientialKey = Deno.env.get("EXPLABS_API_KEY") || "";
@@ -315,15 +315,7 @@ Deno.serve(async (request: Request) => {
     const openRouterBase = "https://openrouter.ai/api/v1";
     const openRouterModel = Deno.env.get("OPENROUTER_CHAT_MODEL") || "openai/gpt-4o";
     return [
-      // Groq is the first free chat route. Never bill the EMA wallet for this lane.
-      {
-        name: "Groq", key: Deno.env.get("GROQ_API_KEY") || "",
-        base: "https://api.groq.com/openai/v1",
-        model: Deno.env.get("GROQ_CHAT_MODEL") || "openai/gpt-oss-120b",
-        visionModel: Deno.env.get("GROQ_VISION_MODEL") || "",
-        imageModel: "", speechModel: "",
-      },
-      // Experiential is retained as a tertiary free-only fallback; :free is fail-closed.
+      // Experiential free-only is the primary automatic text route; the resolver ranks Luna first.
       ...(experientialKey ? [{
         name: "Experiential Labs", key: experientialKey,
         base: "https://api.experientiallabs.ai/v1",
@@ -331,6 +323,14 @@ Deno.serve(async (request: Request) => {
         visionModel: experientialFreeModel,
         imageModel: "", speechModel: "", experiential: true,
       }] : []),
+      // Groq is the first fallback after Experiential/Luna. Never bill the EMA wallet for this lane.
+      {
+        name: "Groq", key: Deno.env.get("GROQ_API_KEY") || "",
+        base: "https://api.groq.com/openai/v1",
+        model: Deno.env.get("GROQ_CHAT_MODEL") || "openai/gpt-oss-120b",
+        visionModel: Deno.env.get("GROQ_VISION_MODEL") || "",
+        imageModel: "", speechModel: "",
+      },
       // Z.ai standard API remains available after the requested Experiential -> Groq order.
       ...((Deno.env.get("ZAI_API_KEY") || "") && Deno.env.get("ZAI_CHAT_ENABLED") !== "false" ? [{
         name: "Z.ai", key: Deno.env.get("ZAI_API_KEY") || "",
@@ -4108,6 +4108,41 @@ Deno.serve(async (request: Request) => {
       }
     }
 
+    // Bound only the request copy of chat history. Persisted EMA history/memory is untouched.
+    // Keep system instructions and the newest turns; image payloads are not counted as text.
+    const countChatTextChars = (value: any): number => {
+      if (typeof value === "string") return value.startsWith("data:image/") ? 0 : value.length;
+      if (Array.isArray(value)) return value.reduce((total: number, item: any) => total + countChatTextChars(item), 0);
+      if (value && typeof value === "object") {
+        if (value.type === "image_url" || value.image_url) return 0;
+        if (value.type === "text" && typeof value.text === "string") return value.text.length;
+      }
+      return 0;
+    };
+    const originalTurnMessages = body.messages.filter((message: any) => message.role !== "system");
+    const systemMessages = body.messages.filter((message: any) => message.role === "system");
+    const retainedTurns: any[] = [];
+    let remainingChatChars = 18000;
+    for (let index = originalTurnMessages.length - 1; index >= 0 && retainedTurns.length < 18; index--) {
+      const message = originalTurnMessages[index];
+      const messageChars = countChatTextChars(message.content);
+      // Always preserve the current/latest user message, even if it alone exceeds the budget.
+      if (retainedTurns.length === 0 || messageChars <= remainingChatChars) {
+        retainedTurns.push(message);
+        remainingChatChars = Math.max(0, remainingChatChars - messageChars);
+      } else {
+        break;
+      }
+    }
+    body.messages = [...systemMessages, ...retainedTurns.reverse()];
+    if (body.messages.length < systemMessages.length + originalTurnMessages.length) {
+      console.info("EMA compacted request-only chat context", {
+        received_turns: originalTurnMessages.length,
+        retained_turns: retainedTurns.length,
+        text_budget: 18000,
+      });
+    }
+
     const containsImage = JSON.stringify(body.messages).includes("data:image/");
     // Text chat defaults to verified free providers. A paid Gisoo route is entered only after explicit client confirmation and server-side wallet checks.
     const requestedProvider = String(body?.provider || "auto").trim();
@@ -4307,7 +4342,7 @@ Deno.serve(async (request: Request) => {
       }
     }
 
-    // Append only Gisoo chat models explicitly marked free by its live catalog.
+    // Append only Gisoo chat models explicitly marked free by its live catalog, after Luna/Groq/OpenRouter.
     // Unknown or missing pricing is never assumed to be free.
     if (["auto", "groq"].includes(requestedProvider) || requestedProvider.startsWith("experiential_")) {
       if (!containsImage && gisooKey && gisooBaseAllowed) {
