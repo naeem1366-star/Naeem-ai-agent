@@ -2460,6 +2460,8 @@ fun NaeemApp(
                     val cachedCloudMemories = cloudMemoryItems.map { it.content }
                     val allMemories = (memories + cachedCloudMemories).distinct().takeLast(40)
                     val memoryContext = allMemories.takeIf { it.isNotEmpty() }?.joinToString("\n") { "- $it" }?.let { "\n\nاطلاعاتی که کاربر قبلاً برای یادآوری ذخیره کرده:\n$it" }.orEmpty()
+                    // Remote learning history is refreshed off-path; keep this turn non-blocking.
+                    val learningContext = ""
                     val profileContext = buildString {
                         if (userName.isNotBlank()) append("\n\nنامی که کاربر دوست دارد با آن خطاب شود: $userName. در شروع گفت‌وگو و در صورت طبیعی بودن، او را با همین نام خطاب کن؛ از تکرار بیش از حد اسم خودداری کن.")
                         if (userInterests.isNotBlank()) append("\nعلایق کاربر: $userInterests.")
