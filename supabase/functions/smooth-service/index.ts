@@ -4367,7 +4367,7 @@ Deno.serve(async (request: Request) => {
             rateFields.every((value) => Number.isFinite(value) && value <= 0);
           return zeroRated || (explicitlyFree && noPositivePrice);
         });
-        const gisooFreeProviders = freeRows.slice(0, 12).map((item: any) => ({
+        const gisooFreeProviders = freeRows.filter((item: any) => String(item?.id || "").trim()).slice(0, 12).map((item: any) => ({
           name: "Gisoo Free", key: gisooKey, base: gisooBase,
           model: String(item.id), visionModel: "", imageModel: "", speechModel: "",
           gisooFree: true,
@@ -4638,7 +4638,7 @@ Deno.serve(async (request: Request) => {
           }
           lastAttemptLabel = currentAttemptLabel;
           providerPayload.model = modelCandidate;
-          const upstream = await callChatProvider(provider, providerPayload, 10000);
+          const upstream = await callChatProvider(provider, providerPayload, 20000);
           if (!upstream.ok) {
             const providerText = await upstream.text();
             const providerDetail = providerText.slice(0, 240);
