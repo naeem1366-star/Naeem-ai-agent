@@ -2595,7 +2595,7 @@ Deno.serve(async (request: Request) => {
       const response = await fetch(gisooBase + catalogPath, {
         method: "GET",
         headers: { Authorization: "Bearer " + gisooKey, Accept: "application/json" },
-        signal: AbortSignal.timeout(25000),
+        signal: AbortSignal.timeout(type === "chat" ? 5000 : 25000),
       });
       const raw = await response.text();
       if (!response.ok) throw new Error("GISOO_CATALOG_HTTP_" + response.status + ":" + raw.slice(0, 180));
