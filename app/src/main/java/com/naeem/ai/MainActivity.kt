@@ -21,6 +21,7 @@ import android.speech.tts.UtteranceProgressListener
 import android.os.Handler
 import android.os.Looper
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.lifecycleScope
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.activity.compose.setContent
@@ -272,6 +273,29 @@ data class ChatMessage(
 )
 
 class MainActivity : FragmentActivity() {
+    private var googleAuthClient: SupabaseAuthClient? = null
+    private var googleOAuthSessionHandler: ((SupabaseSession) -> Unit)? = null
+
+    private fun handleGoogleOAuthCallback(intent: Intent?) {
+        val callback = intent?.data ?: return
+        if (callback.scheme != "com.naeem.ai" || callback.host != "login-callback") return
+        setIntent(Intent(intent).apply { data = null })
+        val client = googleAuthClient ?: return
+        lifecycleScope.launch {
+            runCatching { client.completeGoogleOAuthCallback(callback) }
+                .onSuccess { session -> googleOAuthSessionHandler?.invoke(session) }
+                .onFailure { failure ->
+                    Toast.makeText(this@MainActivity, failure.message ?: "ورود با گوگل ناموفق بود.", Toast.LENGTH_LONG).show()
+                }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleGoogleOAuthCallback(intent)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
@@ -280,6 +304,7 @@ class MainActivity : FragmentActivity() {
         DailyPulseReminder.scheduleToday(this)
         val store = SecureConfigStore(this)
         val auth = SupabaseAuthClient(this)
+        googleAuthClient = auth
         val authReady = mutableStateOf(false)
         val authSession = mutableStateOf<SupabaseSession?>(null)
         val loginGiftNotice = mutableStateOf(0)
@@ -287,6 +312,12 @@ class MainActivity : FragmentActivity() {
         val appPrefs = getSharedPreferences("naeem_app_state", Context.MODE_PRIVATE)
         val guestMode = mutableStateOf(appPrefs.getBoolean("guest_mode", false))
         val showAuthScreen = mutableStateOf(false)
+        googleOAuthSessionHandler = { session ->
+            authSession.value = session
+            guestMode.value = false
+            appPrefs.edit().putBoolean("guest_mode", false).apply()
+            showAuthScreen.value = false
+        }
         val introVideoPending = mutableStateOf(true) // Replay the EMA intro video on every fresh app launch.
         val orbWelcomeCompleted = mutableStateOf(appPrefs.getBoolean("ema_orb_welcome_completed_v1", false))
         val savedProfileName = profilePrefs.getString("user_name", "").orEmpty().trim()
@@ -364,6 +395,10 @@ class MainActivity : FragmentActivity() {
                             auth,
                             isEnglish = appLanguage.value == "en",
                             onAuthenticated = { session -> authSession.value = session; guestMode.value = false; appPrefs.edit().putBoolean("guest_mode", false).apply(); showAuthScreen.value = false },
+                            onGoogleSignIn = {
+                                runCatching { startActivity(Intent(Intent.ACTION_VIEW, auth.googleOAuthUrl())) }
+                                    .onFailure { Toast.makeText(this@MainActivity, it.message ?: "باز کردن ورود گوگل ممکن نشد.", Toast.LENGTH_LONG).show() }
+                            },
                             onGuestAccess = {
                                 authScope.launch {
                                     runCatching { auth.signInAnonymously() }
@@ -389,6 +424,10 @@ class MainActivity : FragmentActivity() {
                             auth,
                             isEnglish = appLanguage.value == "en",
                             onAuthenticated = { session -> authSession.value = session; guestMode.value = false; appPrefs.edit().putBoolean("guest_mode", false).apply(); showAuthScreen.value = false },
+                            onGoogleSignIn = {
+                                runCatching { startActivity(Intent(Intent.ACTION_VIEW, auth.googleOAuthUrl())) }
+                                    .onFailure { Toast.makeText(this@MainActivity, it.message ?: "باز کردن ورود گوگل ممکن نشد.", Toast.LENGTH_LONG).show() }
+                            },
                             onGuestAccess = {
                                 authScope.launch {
                                     runCatching { auth.signInAnonymously() }
@@ -461,6 +500,7 @@ class MainActivity : FragmentActivity() {
                 }
             }
         }
+        handleGoogleOAuthCallback(intent)
     }
 }
 
@@ -866,10 +906,6 @@ fun NaeemApp(
     var welcomeAudioEnabled by remember {
         mutableStateOf(context.getSharedPreferences("naeem_app_state", Context.MODE_PRIVATE)
             .getBoolean("welcome_audio_enabled", true))
-    }
-    var responseVoiceMode by remember {
-        mutableStateOf(context.getSharedPreferences("ema_voice_preferences", Context.MODE_PRIVATE)
-            .getString("response_voice_mode", "paid") ?: "paid")
     }
     var responseVoiceId by remember {
         mutableStateOf(context.getSharedPreferences("ema_voice_preferences", Context.MODE_PRIVATE)
@@ -1670,55 +1706,8 @@ fun NaeemApp(
         costConfirmed: Boolean = false,
         localOnly: Boolean = false
     ) {
-        if (responseVoiceMode == "free" && !localOnly) {
-            playAnswer(text, continueListening, costConfirmed = true, localOnly = true)
-            return
-        }
-        if (!costConfirmed && !localOnly) {
-            if (speechEstimateLoading) return
-            pendingSpeechText = text
-            pendingSpeechContinueListening = continueListening
-            speechEstimateLoading = true
-            error = ""
-            scope.launch {
-                try {
-                    val token = chatAccessTokenProvider()
-                    check(token.isNotBlank()) { "برای برآورد هزینه صدای فارسی وارد حساب شو." }
-                    val chunks = audioClient.splitText(text)
-                    check(chunks.isNotEmpty()) { "متنی برای تبدیل به گفتار وجود ندارد." }
-                    val budgets = mutableListOf<Long>()
-                    var balance = Long.MAX_VALUE
-                    var selectedModel = store.speechModel()
-                    chunks.forEachIndexed { index, chunk ->
-                        val estimate = audioClient.estimateViaGateway(
-                            BuildConfig.CHAT_GATEWAY_URL, token, chunk, selectedModel
-                        )
-                        val returnedModel = estimate.optString("model").ifBlank { selectedModel }
-                        if (index == 0 && returnedModel.isNotBlank() && returnedModel != selectedModel) {
-                            selectedModel = returnedModel
-                            store.saveModelFor("audio_tts", selectedModel)
-                        }
-                        val baseCredits = estimate.optLong("estimatedCredits", 0L)
-                        if (baseCredits <= 0L) throw IllegalStateException("تعرفه مدل گفتار قابل برآورد نیست؛ هیچ صدایی ساخته نشد.")
-                        budgets.add(kotlin.math.ceil(baseCredits * 1.15).toLong().coerceAtLeast(1L))
-                        balance = minOf(balance, estimate.optLong("balanceCredits", 0L))
-                    }
-                    val totalApproved = budgets.sum()
-                    pendingSpeechChunkBudgets = budgets
-                    pendingSpeechEstimateCredits = totalApproved
-                    pendingSpeechCanAfford = balance >= totalApproved
-                    showSpeechCostConfirm = true
-                } catch (e: Exception) {
-                    pendingSpeechChunkBudgets = emptyList()
-                    pendingSpeechEstimateCredits = 0L
-                    pendingSpeechCanAfford = false
-                    error = e.message ?: "برآورد هزینه صدای فارسی ناموفق بود."
-                } finally {
-                    speechEstimateLoading = false
-                }
-            }
-            return
-        }
+        // Premium Gemini TTS is the default. Billing is handled automatically by
+        // smooth-service; when balance/provider is unavailable, fall back to device TTS.
         stopSpeech()
         speechJob = scope.launch {
             speechPlaying = true
@@ -1727,35 +1716,47 @@ fun NaeemApp(
             speechCaptionVisibleWords = 0
             try {
                 val textChunks = audioClient.splitText(text)
-                for ((chunkIndex, textChunk) in textChunks.withIndex()) {
+                var useFreeFallback = localOnly
+                val token = if (!useFreeFallback) runCatching { chatAccessTokenProvider() }.getOrDefault("") else ""
+                if (token.isBlank()) useFreeFallback = true
+
+                for (textChunk in textChunks) {
                     if (!isActive) break
-                    if (localOnly) {
+                    var audioBytes: ByteArray? = null
+                    if (!useFreeFallback) {
+                        try {
+                            val modelId = store.speechModel().ifBlank { "gemini-3.8-flash-tts" }
+                            val estimate = audioClient.estimateViaGateway(
+                                BuildConfig.CHAT_GATEWAY_URL, token, textChunk, modelId
+                            )
+                            val selectedModel = estimate.optString("model").ifBlank { modelId }
+                            if (selectedModel != modelId) store.saveModelFor("audio_tts", selectedModel)
+                            val estimatedCredits = estimate.optLong("estimatedCredits", 0L)
+                            val availableCredits = estimate.optLong("balanceCredits", 0L)
+                            if (estimatedCredits <= 0L || availableCredits < estimatedCredits) {
+                                useFreeFallback = true
+                            } else {
+                                audioBytes = audioClient.synthesizeViaGateway(
+                                    BuildConfig.CHAT_GATEWAY_URL, token, textChunk, selectedModel,
+                                    responseVoiceId, kotlin.math.ceil(estimatedCredits * 1.15).toLong().coerceAtLeast(1L)
+                                )
+                            }
+                        } catch (_: Exception) {
+                            // Includes insufficient wallet credits, expired session, and provider outage.
+                            // Never interrupt playback and never retry through another paid route.
+                            useFreeFallback = true
+                        }
+                    }
+
+                    if (useFreeFallback || audioBytes == null) {
+                        useFreeFallback = true
                         speakWithDeviceTts(textChunk)
-                        speechCaptionVisibleWords = (speechCaptionVisibleWords + textChunk.trim().split(Regex("\\s+")).size)
+                        speechCaptionVisibleWords = (speechCaptionVisibleWords +
+                            textChunk.trim().split(Regex("\\s+")).size)
                             .coerceAtMost(speechCaption.split(Regex("\\s+")).size)
                         continue
                     }
-                    // Paid speech is sent only after the estimate dialog has approved a per-chunk ceiling.
-                    val approvedChunkCredits = pendingSpeechChunkBudgets.getOrNull(chunkIndex) ?: 0L
-                    if (approvedChunkCredits <= 0L) throw IllegalStateException("سقف هزینه این بخش از گفتار تأیید نشده است.")
-                    val audioBytes = try {
-                        val freshToken = chatAccessTokenProvider()
-                        if (freshToken.isBlank()) {
-                            throw IllegalStateException("برای صدای روان ایما وارد حساب شو؛ یا در تنظیمات حالت صدای رایگان گوشی را انتخاب کن.")
-                        }
-                        audioClient.synthesizeViaGateway(BuildConfig.CHAT_GATEWAY_URL, freshToken, textChunk, store.speechModel(), responseVoiceId, approvedChunkCredits)
-                    } catch (first: Exception) {
-                        if (!first.message.orEmpty().contains("HTTP 401")) throw first
-                        val refreshedToken = chatAccessTokenRefreshProvider()
-                        if (refreshedToken.isBlank()) {
-                            throw IllegalStateException("نشست حساب منقضی شده است؛ دوباره وارد حساب شو.")
-                        }
-                        try {
-                            audioClient.synthesizeViaGateway(BuildConfig.CHAT_GATEWAY_URL, refreshedToken, textChunk, store.speechModel(), responseVoiceId, approvedChunkCredits)
-                        } catch (retry: Exception) {
-                            throw retry
-                        }
-                    }
+
                     val generatedFile = File(context.cacheDir, "naeem_tts_${System.currentTimeMillis()}.mp3")
                     generatedFile.writeBytes(audioBytes)
                     val player = MediaPlayer()
@@ -1781,7 +1782,9 @@ fun NaeemApp(
                             releasePlaybackVisualizer()
                             failed.release()
                             generatedFile.delete()
-                            if (continuation.isActive) continuation.resumeWithException(IllegalStateException("پخش یکی از بخش‌های صدای فارسی ناموفق بود."))
+                            if (continuation.isActive) continuation.resumeWithException(
+                                IllegalStateException("پخش صدای آنلاین ناموفق بود.")
+                            )
                             true
                         }
                         player.setOnPreparedListener { prepared ->
@@ -1790,10 +1793,12 @@ fun NaeemApp(
                                 attachPlaybackVisualizer(prepared)
                                 val wordsInChunk = textChunk.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
                                 scope.launch {
-                                    val wordDelay = (prepared.duration.toLong() / wordsInChunk.size.coerceAtLeast(1)).coerceIn(110L, 650L)
+                                    val wordDelay = (prepared.duration.toLong() /
+                                        wordsInChunk.size.coerceAtLeast(1)).coerceIn(110L, 650L)
                                     wordsInChunk.forEach {
                                         if (!isActive || !speechPlaying) return@launch
-                                        speechCaptionVisibleWords = (speechCaptionVisibleWords + 1).coerceAtMost(speechCaption.split(Regex("\\s+")).size)
+                                        speechCaptionVisibleWords = (speechCaptionVisibleWords + 1)
+                                            .coerceAtMost(speechCaption.split(Regex("\\s+")).size)
                                         delay(wordDelay)
                                     }
                                 }
@@ -1809,7 +1814,12 @@ fun NaeemApp(
                 }
                 if (continueListening && currentConversationMode && !busy) startVoiceCapture?.invoke()
             } catch (e: Exception) {
-                if (isActive) error = e.message ?: "ساخت یا پخش صدای فارسی ناموفق بود."
+                if (isActive) {
+                    // A playback/stream error also falls back to the free local voice.
+                    runCatching {
+                        speakWithDeviceTts(text)
+                    }.onFailure { error = it.message ?: "پخش صدای گوشی ناموفق بود." }
+                }
             } finally {
                 mediaPlayer?.runCatching { release() }
                 mediaPlayer = null
@@ -1820,6 +1830,7 @@ fun NaeemApp(
                 pendingSpeechChunkBudgets = emptyList()
                 pendingSpeechEstimateCredits = 0L
                 pendingSpeechCanAfford = false
+                showSpeechCostConfirm = false
             }
         }
     }
@@ -3488,27 +3499,6 @@ fun NaeemApp(
                                         onLoginGiftNoticeShown()
                                     }) { Text(if (isEnglish) "Great" else "متوجه شدم", color = Gold) }
                                 }
-                            )
-                        }
-                        if (showSpeechCostConfirm) {
-                            AlertDialog(
-                                onDismissRequest = {
-                                    showSpeechCostConfirm = false
-                                    pendingSpeechChunkBudgets = emptyList()
-                                    pendingSpeechEstimateCredits = 0L
-                                },
-                                containerColor = Panel,
-                                title = { Text("تأیید هزینه صدای فارسی", color = Gold) },
-                                text = { Text("مدل: " + store.speechModel() + "\nحداکثر هزینه‌ای که تأیید می‌کنی: " + java.text.NumberFormat.getNumberInstance(java.util.Locale.US).format(pendingSpeechEstimateCredits) + " کردیت. اگر هزینه واقعی از این سقف بیشتر شود، ساخت صدا متوقف خواهد شد." + if (pendingSpeechCanAfford) "" else "\n\nموجودی کیف پول برای این سقف کافی نیست؛ ابتدا آن را شارژ کن.") },
-                                confirmButton = { TextButton(enabled = pendingSpeechCanAfford, onClick = {
-                                    showSpeechCostConfirm = false
-                                    playAnswer(pendingSpeechText, pendingSpeechContinueListening, costConfirmed = true)
-                                }) { Text("تأیید و پخش", color = if (pendingSpeechCanAfford) Gold else Muted) } },
-                                dismissButton = { TextButton(onClick = {
-                                    showSpeechCostConfirm = false
-                                    pendingSpeechChunkBudgets = emptyList()
-                                    pendingSpeechEstimateCredits = 0L
-                                }) { Text("انصراف") } }
                             )
                         }
                         if (showPaidCostConfirm) {
@@ -5300,45 +5290,12 @@ fun NaeemApp(
                         }
                         Divider(color = SupraGlass.Edge, modifier = Modifier.padding(vertical = 5.dp))
                         Text(if (isEnglish) "Response voice" else "صدای پاسخ‌گو", color = Gold, fontWeight = FontWeight.SemiBold)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                            FilterChip(
-                                selected = responseVoiceMode == "paid",
-                                onClick = {
-                                    responseVoiceMode = "paid"
-                                    context.getSharedPreferences("ema_voice_preferences", Context.MODE_PRIVATE)
-                                        .edit().putString("response_voice_mode", "paid").apply()
-                                },
-                                label = { Text(if (isEnglish) "EMA voice" else "صدای روان ایما") }
-                            )
-                            FilterChip(
-                                selected = responseVoiceMode == "free",
-                                onClick = {
-                                    responseVoiceMode = "free"
-                                    context.getSharedPreferences("ema_voice_preferences", Context.MODE_PRIVATE)
-                                        .edit().putString("response_voice_mode", "free").apply()
-                                },
-                                label = { Text(if (isEnglish) "Phone voice" else "صدای گوشی") }
-                            )
-                        }
-                        Text(if (isEnglish) "Voice type" else "نوع صدا", color = Gold, fontWeight = FontWeight.SemiBold)
-                        Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                            listOf(
-                                "Aoede" to (if (isEnglish) "Female voice" else "صدای زنانه"),
-                                "Charon" to (if (isEnglish) "Male voice" else "صدای مردانه"),
-                                "Orus" to (if (isEnglish) "Deeper, mature voice" else "صدای بم‌تر و پخته‌تر")
-                            ).forEach { (voiceId, label) ->
-                                FilterChip(
-                                    selected = responseVoiceId == voiceId,
-                                    onClick = {
-                                        responseVoiceId = voiceId
-                                        context.getSharedPreferences("ema_voice_preferences", Context.MODE_PRIVATE)
-                                            .edit().putString("response_voice_id", voiceId).apply()
-                                    },
-                                    label = { Text(label) }
-                                )
-                            }
-                        }
-                        Divider(color = SupraGlass.Edge, modifier = Modifier.padding(vertical = 5.dp))
+                        Text(
+                            if (isEnglish) "Premium Gemini voice is used by default and billed automatically from your EMA wallet without confirmation. If your balance is insufficient or the service is unavailable, playback switches to the free phone voice."
+                            else "به‌صورت پیش‌فرض از صدای باکیفیت Gemini استفاده می‌شود و هزینه خودکار از کیف پول ایما کم می‌شود؛ بدون سؤال و تأیید. اگر اعتبار کافی نباشد یا سرویس در دسترس نباشد، پخش خودکار به صدای رایگان گوشی منتقل می‌شود.",
+                            color = Color(0xFF9ED8B0),
+                            style = MaterialTheme.typography.bodySmall
+                        )
                         Text(if (isEnglish) "EMA account" else "حساب کاربری ایما", color = Gold, fontWeight = FontWeight.SemiBold)
                         if (userEmail.isBlank()) {
                             Text(if (isEnglish) "You are using EMA as a guest. Available tools remain accessible without email verification. Sign in only for purchases, wallet top-ups, and account features." else "در حال استفاده از ایما به‌صورت میهمان هستی. بدون تأیید ایمیل می‌توانی از ابزارهای در دسترس استفاده کنی. فقط برای خرید، شارژ کیف پول و امکانات حساب وارد شو.", color = Muted, style = MaterialTheme.typography.bodySmall)
