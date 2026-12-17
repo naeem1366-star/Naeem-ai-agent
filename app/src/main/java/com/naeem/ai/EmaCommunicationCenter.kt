@@ -236,7 +236,12 @@ fun EmaPluginCenter(onClose: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val higgsfieldState by EmaMcpConnector.state.collectAsState()
-    LaunchedEffect(Unit) { EmaMcpConnector.refreshStatus(context) }
+    val githubState by EmaRemoteMcpConnector.githubState.collectAsState()
+    val whatsappMcpState by EmaRemoteMcpConnector.whatsappState.collectAsState()
+    LaunchedEffect(Unit) {
+        EmaMcpConnector.refreshStatus(context)
+        EmaRemoteMcpConnector.refreshStatus(context)
+    }
     Surface(Modifier.fillMaxSize(), color = Color(0xFF101722)) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
@@ -249,13 +254,29 @@ fun EmaPluginCenter(onClose: () -> Unit) {
             Text("هر سرویس فقط پس از تکمیل اتصال رسمی و مجوزهای لازم قابل استفاده خواهد بود؛ انتخاب از فهرست به‌تنهایی به معنی اتصال حساب نیست.", color = Color(0xFFADB8C8), style = MaterialTheme.typography.bodySmall)
             PluginCatalogSection(
                 higgsfieldState = higgsfieldState,
+                githubState = githubState,
+                whatsappState = whatsappMcpState,
                 onConnectHiggsfield = {
                     scope.launch {
                         runCatching { EmaMcpConnector.beginHiggsfieldConnect(context) }
                             .onFailure { EmaMcpConnector.reportFailure(it.message ?: "شروع ورود Higgsfield ناموفق بود.") }
                     }
                 },
-                onDisconnectHiggsfield = { EmaMcpConnector.disconnectHiggsfield(context) }
+                onDisconnectHiggsfield = { EmaMcpConnector.disconnectHiggsfield(context) },
+                onConnectGitHub = {
+                    scope.launch {
+                        runCatching { EmaRemoteMcpConnector.beginConnect(context, EmaRemoteMcpProvider.GITHUB) }
+                            .onFailure { /* StateFlow shows the exact connection error in the card. */ }
+                    }
+                },
+                onDisconnectGitHub = { EmaRemoteMcpConnector.disconnect(context, EmaRemoteMcpProvider.GITHUB) },
+                onConnectWhatsApp = {
+                    scope.launch {
+                        runCatching { EmaRemoteMcpConnector.beginConnect(context, EmaRemoteMcpProvider.WHATSAPP) }
+                            .onFailure { /* StateFlow shows the exact connection error in the card. */ }
+                    }
+                },
+                onDisconnectWhatsApp = { EmaRemoteMcpConnector.disconnect(context, EmaRemoteMcpProvider.WHATSAPP) }
             )
         }
     }
@@ -324,8 +345,14 @@ private data class EmaPluginEntry(
 @Composable
 private fun PluginCatalogSection(
     higgsfieldState: EmaMcpConnectState,
+    githubState: EmaRemoteMcpState,
+    whatsappState: EmaRemoteMcpState,
     onConnectHiggsfield: () -> Unit,
-    onDisconnectHiggsfield: () -> Unit
+    onDisconnectHiggsfield: () -> Unit,
+    onConnectGitHub: () -> Unit,
+    onDisconnectGitHub: () -> Unit,
+    onConnectWhatsApp: () -> Unit,
+    onDisconnectWhatsApp: () -> Unit
 ) {
     // Official OAuth/MCP connectors are listed separately from internal tools and web search.
     val plugins = remember {
@@ -413,6 +440,22 @@ private fun PluginCatalogSection(
                         Text(plugin.description, color = Color(0xFFADB8C8), style = MaterialTheme.typography.bodySmall)
                         Text("روش اتصال: " + plugin.setup, color = Color(0xFFB7C9E2), style = MaterialTheme.typography.labelSmall)
                         Text(plugin.capability, color = Color(0xFFFFC98B), style = MaterialTheme.typography.labelSmall)
+                        if (plugin.id == "github") {
+                            RemoteMcpConnectionControls(
+                                state = githubState,
+                                connectLabel = "اتصال حساب GitHub",
+                                onConnect = onConnectGitHub,
+                                onDisconnect = onDisconnectGitHub
+                            )
+                        }
+                        if (plugin.id == "whatsapp") {
+                            RemoteMcpConnectionControls(
+                                state = whatsappState,
+                                connectLabel = "اتصال WhatsApp Business",
+                                onConnect = onConnectWhatsApp,
+                                onDisconnect = onDisconnectWhatsApp
+                            )
+                        }
                         if (plugin.id == "higgsfield") {
                             Text(
                                 higgsfieldState.message,
