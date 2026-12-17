@@ -26,10 +26,6 @@ function getProvider(body: any): "whatsapp" | "instagram" | null {
   if (body?.object === "instagram" || body?.object === "page") return "instagram";
   return null;
 }
-function eventKey(value: any) {
-  const id = value?.messages?.[0]?.id || value?.message?.mid || value?.id || value?.statuses?.[0]?.id;
-  return String(id || crypto.randomUUID());
-}
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   const url = new URL(req.url);
@@ -76,42 +72,50 @@ Deno.serve(async (req: Request) => {
     const entries = Array.isArray(body.entry) ? body.entry : [body];
     let stored = 0;
     for (const entry of entries) {
-      const changes = Array.isArray(entry.changes) ? entry.changes : [{ field: "messages", value: entry }];
-      for (const change of changes) {
-        const value = change?.value || {};
-        const key = eventKey(value);
-        const accountRef = String(entry.id || value.metadata?.phone_number_id || value.recipient?.id || "");
+      const events: Array<{ key: string; accountRef: string; field: string; payload: any; message?: any; senderId?: string; conversationId?: string }> = [];
+      const accountRef = String(entry.id || "");
+      if (provider === "whatsapp") {
+        for (const change of (Array.isArray(entry.changes) ? entry.changes : [])) {
+          const value = change?.value || {};
+          const phoneId = String(value.metadata?.phone_number_id || accountRef);
+          for (const message of (Array.isArray(value.messages) ? value.messages : [])) {
+            events.push({ key: String(message.id || crypto.randomUUID()), accountRef: phoneId, field: String(change.field || "messages"), payload: value, message, senderId: String(message.from || ""), conversationId: String(message.from || "") });
+          }
+          if (!Array.isArray(value.messages) || value.messages.length === 0) {
+            events.push({ key: String(value.statuses?.[0]?.id || crypto.randomUUID()), accountRef: phoneId, field: String(change.field || "statuses"), payload: value });
+          }
+        }
+      } else {
+        // Instagram Graph webhooks use entry[].messaging[] for DMs.
+        const messaging = Array.isArray(entry.messaging) ? entry.messaging : [];
+        for (const item of messaging) {
+          const message = item.message || null;
+          if (!message?.mid || item.message?.is_echo === true) continue;
+          const senderId = String(item.sender?.id || "");
+          events.push({ key: String(message.mid), accountRef, field: "messaging", payload: item, message, senderId, conversationId: senderId });
+        }
+        // Preserve other Instagram change notifications for later processing.
+        for (const change of (Array.isArray(entry.changes) ? entry.changes : [])) {
+          events.push({ key: String(change?.value?.id || crypto.randomUUID()), accountRef, field: String(change.field || "change"), payload: change?.value || change });
+        }
+      }
+      for (const event of events) {
         await rest("ema_channel_webhook_events?on_conflict=provider,event_key", {
           method: "POST",
           headers: { Prefer: "resolution=ignore-duplicates,return=minimal" },
-          body: JSON.stringify({ provider, event_key: key, account_ref: accountRef, payload: { field: change.field || "", value } }),
+          body: JSON.stringify({ provider, event_key: event.key, account_ref: event.accountRef, payload: { field: event.field, value: event.payload } }),
         });
-        if (provider === "whatsapp" && Array.isArray(value.messages)) {
-          for (const msg of value.messages) {
-            await rest("ema_channel_messages?on_conflict=provider,external_message_id", {
-              method: "POST",
-              headers: { Prefer: "resolution=ignore-duplicates,return=minimal" },
-              body: JSON.stringify({
-                provider, external_message_id: String(msg.id), external_account_id: accountRef,
-                external_conversation_id: String(msg.from || ""), sender_id: String(msg.from || ""),
-                direction: "inbound", message_type: String(msg.type || "unknown"),
-                text_body: String(msg.text?.body || ""), media_payload: msg, status: "received",
-              }),
-            });
-            stored++;
-          }
-        }
-        if (provider === "instagram" && value?.message?.mid) {
-          const message = value.message;
+        if (event.message) {
+          const message = event.message;
           await rest("ema_channel_messages?on_conflict=provider,external_message_id", {
             method: "POST",
             headers: { Prefer: "resolution=ignore-duplicates,return=minimal" },
             body: JSON.stringify({
-              provider, external_message_id: String(message.mid), external_account_id: accountRef,
-              external_conversation_id: String(value.sender?.id || ""),
-              sender_id: String(value.sender?.id || ""), direction: "inbound",
-              message_type: message.attachments?.length ? "attachment" : "text",
-              text_body: String(message.text || ""), media_payload: message, status: "received",
+              provider, external_message_id: event.key, external_account_id: event.accountRef,
+              external_conversation_id: event.conversationId || event.senderId || "",
+              sender_id: event.senderId || "", direction: "inbound",
+              message_type: message.attachments?.length ? "attachment" : String(message.type || "text"),
+              text_body: String(message.text?.body || message.text || ""), media_payload: message, status: "received",
             }),
           });
           stored++;
