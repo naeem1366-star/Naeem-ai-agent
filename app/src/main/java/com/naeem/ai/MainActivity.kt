@@ -910,7 +910,7 @@ fun NaeemApp(
     var error by remember { mutableStateOf("") }
     var providerSwitchNotice by remember { mutableStateOf("") }
     var providerSwitchQueue by remember { mutableStateOf<List<String>>(emptyList()) }
-    LaunchedEffect(providerSwitchQueue) {
+    LaunchedEffect(providerSwitchQueue.firstOrNull()) {
         if (providerSwitchQueue.isNotEmpty()) {
             providerSwitchNotice = providerSwitchQueue.first()
             delay(2200)
