@@ -306,6 +306,41 @@ private fun pluginLogoFile(pluginId: String): String = when (pluginId) {
 }
 
 @Composable
+private fun RemoteMcpConnectionControls(
+    state: EmaRemoteMcpState,
+    connectLabel: String,
+    onConnect: () -> Unit,
+    onDisconnect: () -> Unit
+) {
+    Text(
+        state.message,
+        color = if (state.connected) Color(0xFF8DD9B0) else Color(0xFFFFC98B),
+        style = MaterialTheme.typography.labelSmall
+    )
+    if (state.tools.isNotEmpty()) {
+        Text(
+            "ابزارهای شناسایی‌شده: " + state.tools.joinToString("، "),
+            color = Color(0xFFB7C9E2),
+            style = MaterialTheme.typography.labelSmall
+        )
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Button(onClick = onConnect, enabled = !state.busy) {
+            if (state.busy) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+            else Text(if (state.connected) "اتصال مجدد" else connectLabel)
+        }
+        if (state.connected) {
+            TextButton(onClick = onDisconnect) { Text("قطع اتصال", color = Color(0xFFFFA6A6)) }
+        }
+    }
+    Text(
+        "پس از ورود، فهرست ابزارهای رسمی سرور بررسی می‌شود؛ اتصال حساب به‌تنهایی مجوز اجرای عملیات نوشتنی نیست.",
+        color = Color(0xFFADB8C8),
+        style = MaterialTheme.typography.labelSmall
+    )
+}
+
+@Composable
 private fun PluginBrandLogo(pluginId: String, displayName: String) {
     val context = LocalContext.current
     val drawable = remember(pluginId) {
