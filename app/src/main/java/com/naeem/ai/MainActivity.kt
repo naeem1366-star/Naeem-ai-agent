@@ -5289,8 +5289,8 @@ fun NaeemApp(
                         Divider(color = SupraGlass.Edge, modifier = Modifier.padding(vertical = 5.dp))
                         Text(if (isEnglish) "Response voice" else "صدای پاسخ‌گو", color = Gold, fontWeight = FontWeight.SemiBold)
                         Text(
-                            if (isEnglish) "Answer playback always uses the free on-device phone voice. No EMA credits are ever deducted; if an online voice is unavailable, playback stays on the phone voice."
-                            else "پخش متن همیشه با صدای رایگان و داخلی گوشی انجام می‌شود؛ هیچ کردیتی از ایما کم نمی‌شود. اگر صدای آنلاین در دسترس نباشد، پخش به‌صورت خودکار با صدای گوشی ادامه پیدا می‌کند.",
+                            if (isEnglish) "Premium Gemini voice is used by default and billed automatically from your EMA wallet without confirmation. If your balance is insufficient or the service is unavailable, playback switches to the free phone voice."
+                            else "به‌صورت پیش‌فرض از صدای باکیفیت Gemini استفاده می‌شود و هزینه خودکار از کیف پول ایما کم می‌شود؛ بدون سؤال و تأیید. اگر اعتبار کافی نباشد یا سرویس در دسترس نباشد، پخش خودکار به صدای رایگان گوشی منتقل می‌شود.",
                             color = Color(0xFF9ED8B0),
                             style = MaterialTheme.typography.bodySmall
                         )
