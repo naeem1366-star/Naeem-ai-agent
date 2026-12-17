@@ -408,12 +408,23 @@ Deno.serve(async (request: Request) => {
 
   const callChatProvider = async (provider: any, payload: any, timeoutMs: number) => {
     if (!provider.gemini) {
-      return await fetch(provider.base + "/chat/completions", {
-        method: "POST",
-        headers: { Authorization: "Bearer " + provider.key, "Content-Type": "application/json", Accept: "application/json", ...(provider.extraHeaders || {}) },
-        body: JSON.stringify(payload),
-        signal: AbortSignal.timeout(timeoutMs),
-      });
+      // Apply the timeout only until response headers arrive. Keeping the request
+      // signal alive would abort a healthy SSE body while Android is still reading it.
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        const response = await fetch(provider.base + "/chat/completions", {
+          method: "POST",
+          headers: { Authorization: "Bearer " + provider.key, "Content-Type": "application/json", Accept: "application/json", ...(provider.extraHeaders || {}) },
+          body: JSON.stringify(payload),
+          signal: controller.signal,
+        });
+        clearTimeout(timeout);
+        return response;
+      } catch (error) {
+        clearTimeout(timeout);
+        throw error;
+      }
     }
     const converted = geminiContentsFromMessages(payload.messages || []);
     const generationConfig: any = {
