@@ -395,7 +395,7 @@ private fun PluginCatalogSection(
             EmaPluginEntry("higgsfield", "Higgsfield", "تولید تصویر و ویدئو",
                 "تولید تصویر و ویدئو، تبلیغات محصول، تغییر و بازسازی ویدئو، upscale، بررسی اعتبار و دارایی‌های حساب.",
                 "MCP رسمی + ورود OAuth؛ https://mcp.higgsfield.ai/mcp؛ بدون API Key",
-                "روش رسمی موجود است؛ کلاینت MCP و اتصال امن حساب در ایما هنوز باید پیاده‌سازی و آزمایش شود. هر تولید MCP از اعتبار حساب کم می‌کند؛ Unlimited وب‌سایت شامل MCP نیست."),
+                "اتصال OAuth/MCP و مسیر ابزارهای تصویر و ویدئو در نسخه آزمایشی ایما پیاده‌سازی شده و باید با حساب واقعی آزمایش شود. هر تولید MCP از اعتبار حساب کم می‌کند؛ Unlimited وب‌سایت شامل MCP نیست."),
             EmaPluginEntry("gmail", "Gmail", "ایمیل و مکاتبات",
                 "جست‌وجو و خلاصه ایمیل‌ها، نوشتن پیش‌نویس، پاسخ و ارسال ایمیل با تأیید کاربر.",
                 "Google Workspace MCP + OAuth؛ https://gmailmcp.googleapis.com/mcp/v1",
@@ -423,11 +423,11 @@ private fun PluginCatalogSection(
             EmaPluginEntry("github", "GitHub", "توسعه و برنامه‌نویسی",
                 "مرور مخازن، فایل‌ها، Issue و Pull Request و اجرای عملیات مجاز با تأیید.",
                 "GitHub MCP رسمی + OAuth؛ https://api.githubcopilot.com/mcp/",
-                "سرور رسمی موجود است؛ احراز هویت و مجوز مخزن‌ها باید در کلاینت ایما تکمیل شود."),
+                "ورود OAuth و دریافت فهرست ابزارها از داخل ایما پیاده‌سازی شده؛ اجرای عملیات مخزن باید با مجوز و تأیید کاربر آزمایش شود."),
             EmaPluginEntry("whatsapp", "WhatsApp Business", "پیام‌رسانی کسب‌وکار",
                 "مدیریت پیام‌های مشتریان، قالب‌ها، صندوق ورودی و ارسال پاسخ با تأیید.",
                 "Meta WhatsApp Business Tools MCP + OAuth؛ https://mcp.facebook.com/whatsapp_business_tools",
-                "سرور رسمی Meta موجود است؛ دسترسی حساب تجاری، OAuth و بررسی مجوزهای Meta لازم است."),
+                "ورود OAuth و دریافت فهرست ابزارها از داخل ایما در حال پیاده‌سازی است؛ دسترسی حساب تجاری و مجوزهای Meta باید با حساب واقعی آزمایش شود."),
             EmaPluginEntry("instagram", "Instagram Professional", "شبکه اجتماعی و مشتریان",
                 "مدیریت پیام‌ها و تعاملات حساب حرفه‌ای و گردش‌کارهای مجاز Meta.",
                 "Meta OAuth و Instagram Messaging API؛ حساب Professional واجد شرایط",
@@ -462,7 +462,7 @@ private fun PluginCatalogSection(
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("پلاگین‌ها و اتصال‌ها", color = Color.White, style = MaterialTheme.typography.titleMedium)
             Text(
-                "لوگوی اختصاصی هر سرویس نمایش داده می‌شود. اتصال رسمی یعنی روش OAuth/MCP از طرف سرویس وجود دارد؛ نه اینکه حساب شما همین حالا وصل شده باشد. اتصال واقعی، مدیریت مجوزها و اجرای ابزارها باید در ایما تکمیل و آزمایش شود.",
+                "لوگوی اختصاصی هر سرویس نمایش داده می‌شود. فقط وقتی ورود حساب و آزمایش ابزار موفق باشد، وضعیت «متصل» نمایش داده می‌شود؛ بعضی عملیات نوشتنی همچنان تأیید جداگانه می‌خواهند.",
                 color = Color(0xFFADB8C8), style = MaterialTheme.typography.bodySmall
             )
             plugins.forEach { plugin ->
