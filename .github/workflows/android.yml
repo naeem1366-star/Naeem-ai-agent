@@ -10,6 +10,7 @@ on:
       - "feature/ema-office-clean-reset-memory-hires-build"
       - "feature/ema-auto-studio-20261217"
       - "feature/ema-integrated-plugin-center-20261217"
+      - "feature/ema-apinex-claude-label-20261217"
 
 permissions:
   contents: write
