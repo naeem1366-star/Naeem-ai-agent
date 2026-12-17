@@ -599,6 +599,15 @@ fun EmaWorkspaceScreen(
                         team.filter { it.key != "manager" }.sumOf { (availableModels.firstOrNull { model -> model.id == it.catalogModelId }?.estimatedCredits ?: 0L) * 4L }
                     Text("برآورد اولیهٔ مصرف: ${estimated} کردیت · مبلغ نهایی به مصرف واقعی مدل‌ها وابسته است.", color = WorkspaceMuted, fontSize = 10.sp)
                     if (notice.isNotBlank()) Text(notice, color = WorkspaceGreen, fontSize = 10.sp)
+                    if (autoVideoBusy) {
+                        Text("تولید خودکار ویدیو · $autoVideoProgress%", color = Color(0xFFB8D5F2), fontSize = 9.sp)
+                        LinearProgressIndicator(
+                            progress = { autoVideoProgress.coerceIn(0, 100) / 100f },
+                            modifier = Modifier.fillMaxWidth(),
+                            color = WorkspaceGold,
+                            trackColor = Color(0xFF293444)
+                        )
+                    }
                     if (error.isNotBlank()) Text(error, color = Color(0xFFFFA5A0), fontSize = 10.sp)
                     Button(
                         onClick = {
