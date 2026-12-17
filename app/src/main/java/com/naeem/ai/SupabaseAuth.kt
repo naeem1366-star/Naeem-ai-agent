@@ -1,6 +1,7 @@
 package com.naeem.ai
 
 import android.content.Context
+import android.net.Uri
 import android.content.SharedPreferences
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
@@ -49,6 +50,63 @@ class SupabaseAuthClient(context: Context) {
         )
     }.getOrElse {
         context.getSharedPreferences("supabase_auth_session_fallback", Context.MODE_PRIVATE)
+    }
+
+    companion object {
+        const val GOOGLE_REDIRECT_URI = "com.naeem.ai://login-callback"
+    }
+
+    fun googleOAuthUrl(): Uri = Uri.parse(EmaSupabaseConfig.URL).buildUpon()
+        .appendPath("auth")
+        .appendPath("v1")
+        .appendPath("authorize")
+        .appendQueryParameter("provider", "google")
+        .appendQueryParameter("redirect_to", GOOGLE_REDIRECT_URI)
+        .build()
+
+    suspend fun completeGoogleOAuthCallback(callback: Uri): SupabaseSession = withContext(Dispatchers.IO) {
+        val fragmentParams = callback.fragment?.let { Uri.parse("https://ema.invalid/?$it") }
+        fun parameter(name: String): String =
+            callback.getQueryParameter(name).orEmpty().ifBlank { fragmentParams?.getQueryParameter(name).orEmpty() }
+
+        val oauthError = parameter("error_description").ifBlank { parameter("error") }
+        if (oauthError.isNotBlank()) throw IOException("ورود با گوگل انجام نشد: $oauthError")
+
+        val accessToken = parameter("access_token")
+        val refreshToken = parameter("refresh_token")
+        if (accessToken.isBlank() || refreshToken.isBlank()) {
+            throw IOException("پاسخ ورود گوگل ناقص بود؛ دوباره تلاش کن.")
+        }
+
+        val request = Request.Builder()
+            .url(EmaSupabaseConfig.URL + "/auth/v1/user")
+            .header("apikey", EmaSupabaseConfig.PUBLISHABLE_KEY)
+            .header("Authorization", "Bearer $accessToken")
+            .header("Accept", "application/json")
+            .get()
+            .build()
+
+        val user = http.newCall(request).execute().use { response ->
+            val raw = response.body?.string().orEmpty()
+            if (!response.isSuccessful) {
+                val detail = runCatching { JSONObject(raw).optString("message") }.getOrNull().orEmpty()
+                throw IOException(detail.ifBlank { "اعتبارسنجی حساب گوگل در Supabase ناموفق بود (HTTP ${response.code})." })
+            }
+            JSONObject(raw)
+        }
+        val userId = user.optString("id")
+        if (userId.isBlank()) throw IOException("شناسه حساب از گوگل دریافت نشد.")
+        val now = System.currentTimeMillis() / 1000
+        val expiresIn = parameter("expires_in").toLongOrNull()?.coerceAtLeast(60) ?: 3600L
+        val session = SupabaseSession(
+            userId = userId,
+            email = user.optString("email"),
+            accessToken = accessToken,
+            refreshToken = refreshToken,
+            expiresAt = now + expiresIn
+        )
+        save(session)
+        session
     }
 
     suspend fun claimLoginGift(accessToken: String): JSONObject = withContext(Dispatchers.IO) {
