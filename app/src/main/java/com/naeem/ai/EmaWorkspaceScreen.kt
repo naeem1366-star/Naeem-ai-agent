@@ -366,9 +366,17 @@ fun EmaWorkspaceScreen(
 
     LaunchedEffect(availableModels) {
         val managerPool = availableModels.filter { !it.free && it.estimatedCredits > 0L }
+        val managerRank: (EmaAgentModel) -> Int = { model ->
+            val id = (model.modelId + " " + model.name).lowercase()
+            var rank = if (model.supportsReasoning) 2 else 0
+            if (listOf("opus", "gpt-6", "gpt-5", "o1", "o3", "o4", "gemini-pro", "gemini 2.5 pro", "grok-4", "deepseek-r1", "deepseek-r2", "reasoner", "thinking").any { it in id }) rank += 12
+            if (listOf("sonnet", "gpt-4.1", "gemini-2.5", "grok-3", "deepseek-v3", "mistral-large", "qwen-max").any { it in id }) rank += 6
+            if (listOf("flash", "mini", "haiku", "nano", "small", "lite", "instant").any { it in id }) rank -= 5
+            rank
+        }
         val chosenManager = managerPool.sortedWith(
             compareByDescending<EmaAgentModel> { it.supportsReasoning }
-                .thenByDescending { modelRank(it) }
+                .thenByDescending { managerRank(it) }
         ).firstOrNull()
         defaultAgentModelId = chosenManager?.id.orEmpty()
     }
