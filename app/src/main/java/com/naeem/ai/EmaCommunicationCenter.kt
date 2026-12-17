@@ -7,6 +7,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -115,6 +116,7 @@ fun EmaCommunicationCenter(accessToken: String, onClose: () -> Unit) {
                 }
                 TextButton(onClick = onClose) { Text("بستن", color = Color(0xFFE7C77B)) }
             }
+            PluginCatalogSection()
             if (loading) {
                 Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Color(0xFFE7C77B)) }
             } else {
@@ -222,5 +224,70 @@ private fun ChannelStatusRow(name: String, connected: Boolean, enabled: Boolean)
             Text(if (connected) if (enabled) "متصل و فعال" else "متصل، غیرفعال" else "هنوز متصل نشده", color = Color(0xFFADB8C8), style = MaterialTheme.typography.labelSmall)
         }
         AssistChip(onClick = {}, enabled = false, label = { Text(if (connected) "متصل" else "قطع") })
+    }
+}
+
+private data class EmaPluginEntry(val id:String,val name:String,val category:String,val description:String,val connection:String)
+
+@Composable
+private fun PluginCatalogSection() {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("ema_plugin_store", android.content.Context.MODE_PRIVATE) }
+    val plugins = remember {
+        listOf(
+            EmaPluginEntry("higgsfield","Higgsfield","هوش مصنوعی و تولید محتوا","ساخت تصویر و ویدیو؛ اتصال رسمی حساب/API","اتصال رسمی"),
+            EmaPluginEntry("canva","Canva","هوش مصنوعی و تولید محتوا","ساخت و ویرایش طرح","OAuth رسمی"),
+            EmaPluginEntry("hoosha","Hoosha","هوش مصنوعی و تولید محتوا","تصویر، ویدیو، موسیقی و گفتار","اتصال حساب/API"),
+            EmaPluginEntry("chatgpt","ChatGPT","دستیارهای هوشمند","ارسال و اشتراک‌گذاری با اپ؛ API جدا از اشتراک اپ","بازکردن و اشتراک‌گذاری"),
+            EmaPluginEntry("gemini","Gemini","دستیارهای هوشمند","ارسال و اشتراک‌گذاری با اپ؛ API جداگانه","بازکردن و اشتراک‌گذاری"),
+            EmaPluginEntry("claude","Claude","دستیارهای هوشمند","ارسال و اشتراک‌گذاری با اپ؛ API جداگانه","بازکردن و اشتراک‌گذاری"),
+            EmaPluginEntry("whatsapp","WhatsApp Business","پیام‌رسان‌ها","صندوق پیام و پاسخ‌گویی تجاری","نیازمند تأیید Meta"),
+            EmaPluginEntry("instagram","Instagram Professional","پیام‌رسان‌ها","مدیریت پیام‌های حساب حرفه‌ای","نیازمند تأیید Meta"),
+            EmaPluginEntry("telegram","Telegram","پیام‌رسان‌ها","ربات و اعلان‌ها","اتصال ربات"),
+            EmaPluginEntry("gmail","Gmail","کار و بهره‌وری","جست‌وجو، پیش‌نویس و ارسال با مجوز","Google OAuth"),
+            EmaPluginEntry("drive","Google Drive","کار و بهره‌وری","دسترسی به فایل‌های مجاز","Google OAuth"),
+            EmaPluginEntry("calendar","Google Calendar","کار و بهره‌وری","مدیریت رویدادهای تقویم","Google OAuth"),
+            EmaPluginEntry("notion","Notion","کار و بهره‌وری","جست‌وجو و مدیریت صفحات مجاز","Notion OAuth"),
+            EmaPluginEntry("github","GitHub","توسعه و برنامه‌نویسی","مخازن، Issues و Pull Requests","GitHub OAuth"),
+            EmaPluginEntry("dropbox","Dropbox","کار و بهره‌وری","دسترسی به فایل‌های مجاز","Dropbox OAuth"),
+            EmaPluginEntry("slack","Slack","پیام‌رسان‌ها","پیام‌ها و اقدامات مجاز فضای کاری","OAuth رسمی"),
+            EmaPluginEntry("discord","Discord","پیام‌رسان‌ها","ربات و اتصال فضای کاری","OAuth رسمی")
+        )
+    }
+    var installed by remember { mutableStateOf(plugins.filter { prefs.getBoolean("installed_" + it.id, false) }.map { it.id }.toSet()) }
+    var expanded by remember { mutableStateOf(false) }
+    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1A2635))) {
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                Column(Modifier.weight(1f)) {
+                    Text("فروشگاه پلاگین‌ها", color = Color.White, style = MaterialTheme.typography.titleMedium)
+                    Text("${installed.size} پلاگین انتخاب شده · ${plugins.size} قابلیت در فهرست", color = Color(0xFFADB8C8), style = MaterialTheme.typography.labelSmall)
+                }
+                TextButton(onClick = { expanded = !expanded }) { Text(if (expanded) "جمع‌کردن" else "مشاهده فهرست", color = Color(0xFFE7C77B)) }
+            }
+            if (expanded) {
+                plugins.groupBy { it.category }.forEach { (category, entries) ->
+                    Text(category, color = Color(0xFFE7C77B), style = MaterialTheme.typography.labelLarge)
+                    entries.forEach { plugin ->
+                        Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(plugin.name, color = Color.White, style = MaterialTheme.typography.bodyMedium)
+                                Text(plugin.description, color = Color(0xFFADB8C8), style = MaterialTheme.typography.bodySmall)
+                                Text(plugin.connection, color = Color(0xFF91A9C6), style = MaterialTheme.typography.labelSmall)
+                            }
+                            val isInstalled = installed.contains(plugin.id)
+                            TextButton(onClick = {
+                                val next = installed.toMutableSet()
+                                if (isInstalled) next.remove(plugin.id) else next.add(plugin.id)
+                                installed = next
+                                prefs.edit().putBoolean("installed_" + plugin.id, !isInstalled).apply()
+                            }) { Text(if (isInstalled) "حذف" else "نصب", color = if (isInstalled) Color(0xFFFFA0A0) else Color(0xFFE7C77B)) }
+                        }
+                        HorizontalDivider(color = Color(0x334C617A))
+                    }
+                }
+                Text("نصب در این نسخه، انتخاب پلاگین را در فهرست ایما ذخیره می‌کند. اتصال حساب و اجرای واقعی هر سرویس پس از پیاده‌سازی OAuth/API همان سرویس فعال می‌شود.", color = Color(0xFFFFD18A), style = MaterialTheme.typography.bodySmall)
+            }
+        }
     }
 }
