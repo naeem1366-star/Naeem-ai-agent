@@ -279,14 +279,13 @@ object EmaMcpConnector {
         http.newCall(builder.build()).execute().use { response ->
             val raw = response.body?.string().orEmpty()
             if (!response.isSuccessful) throw IllegalStateException("MCP HTTP ${response.code}: ${raw.take(220)}")
-            val body = parseJsonOrSse(raw)
-            if (body == null && allowEmpty) JSONObject() else body
-                ?: throw IllegalStateException("پاسخ MCP قابل خواندن نبود.")
-            val parsed = body ?: JSONObject()
-            parsed.optJSONObject("error")?.let {
+            val parsed = parseJsonOrSse(raw)
+            if (parsed == null && !allowEmpty) throw IllegalStateException("پاسخ MCP قابل خواندن نبود.")
+            val body = parsed ?: JSONObject()
+            body.optJSONObject("error")?.let {
                 throw IllegalStateException(it.optString("message", "MCP request failed"))
             }
-            parsed to (response.header("Mcp-Session-Id") ?: sessionId)
+            body to (response.header("Mcp-Session-Id") ?: sessionId)
         }
     }
 
