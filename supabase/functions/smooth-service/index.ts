@@ -4307,7 +4307,7 @@ Deno.serve(async (request: Request) => {
       ? "Experiential Labs"
       : requestedProvider === "groq" ? "Groq" : "";
     const freeProviderPriority = (provider: any) =>
-      provider.name === "Groq" ? 0 : provider.name === "Experiential Labs" ? 2 : 9;
+      provider.name === "Groq" ? 1 : provider.name === "Experiential Labs" ? 2 : 9;
     const orderedFreeProviders = [...configuredFreeProviders].sort((a, b) =>
       freeProviderPriority(a) - freeProviderPriority(b)
     );
@@ -4362,6 +4362,12 @@ Deno.serve(async (request: Request) => {
     // Prepend only Gisoo chat models explicitly marked free by its live catalog for automatic chat.
     // Unknown or missing pricing is never assumed to be free.
     if (["auto", "groq"].includes(requestedProvider) || requestedProvider.startsWith("experiential_")) {
+      console.info("EMA Gisoo-first route configuration", {
+        requested_provider: requestedProvider,
+        gisoo_key_configured: !!gisooKey,
+        gisoo_base_allowed: gisooBaseAllowed,
+        text_request: !containsImage,
+      });
       if (!containsImage && gisooKey && gisooBaseAllowed) {
       try {
         const catalog = await fetchGisooCatalog("chat");
@@ -4398,8 +4404,16 @@ Deno.serve(async (request: Request) => {
         }));
         // Automatic order: verified-free Gisoo Luna first, Groq second, then other free routes.
         candidates.splice(0, 0, ...gisooFreeProviders);
+        console.info("EMA automatic free provider order", {
+          candidates: candidates.map((provider: any) => provider.name),
+          gisoo_first_model: gisooFreeProviders[0]?.model || null,
+        });
       } catch (error) {
         console.warn("EMA free Gisoo chat catalog unavailable; continuing with other free routes.", error instanceof Error ? error.message : "unknown");
+      } else {
+        console.warn("EMA Gisoo first route unavailable; continuing to fallback providers", {
+          reason: containsImage ? "image_request_uses_image_provider" : !gisooKey ? "GISOO_API_KEY_MISSING" : "GISOO_BASE_URL_NOT_ALLOWED",
+        });
       }
       }
     }
@@ -4475,7 +4489,7 @@ Deno.serve(async (request: Request) => {
       stream: body?.stream === true,
       max_tokens: provider.name === "Groq"
         ? Math.min(900, Math.max(1, Number(body.max_tokens) || 900))
-        : Math.min(4096, Math.max(1, Number(body.max_tokens) || 2400)),
+        : Math.min(4096, Math.max(1, Number(body.max_tokens) || 1400)),
       temperature: typeof body.temperature === "number" ? Math.min(1, Math.max(0, body.temperature)) : 0.65,
     });
 
@@ -4618,7 +4632,7 @@ Deno.serve(async (request: Request) => {
     let lastFailure = "provider_unavailable";
     let stopFallbacks = false;
     // Bound the entire fallback chain so a dead provider cannot hold the chat open indefinitely.
-    const fallbackDeadline = Date.now() + 45000;
+    const fallbackDeadline = Date.now() + 30000;
     let fallbackAttempts = 0;
     const fallbackSwitches: string[] = [];
     let lastAttemptLabel = "";
@@ -4671,7 +4685,7 @@ Deno.serve(async (request: Request) => {
           providerPayload.model = modelCandidate;
           const attemptStartedAt = Date.now();
           console.info("EMA free chat attempt started", { provider: provider.name, model: modelCandidate, attempt: fallbackAttempts });
-          const upstream = await callChatProvider(provider, providerPayload, 7000);
+          const upstream = await callChatProvider(provider, providerPayload, 5000);
           if (!upstream.ok) {
             const providerText = await upstream.text();
             const providerDetail = providerText.slice(0, 240);
@@ -4764,7 +4778,7 @@ Deno.serve(async (request: Request) => {
               let timer: ReturnType<typeof setTimeout> | undefined;
               const readPromise = upstreamReader.read().then((value) => ({ kind: "read" as const, value }));
               const timeoutPromise = new Promise<{ kind: "timeout" }>((resolve) => {
-                timer = setTimeout(() => resolve({ kind: "timeout" }), 5000);
+                timer = setTimeout(() => resolve({ kind: "timeout" }), 3500);
               });
               const outcome = await Promise.race([readPromise, timeoutPromise]);
               if (timer) clearTimeout(timer);

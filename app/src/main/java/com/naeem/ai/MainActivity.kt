@@ -241,11 +241,15 @@ private fun isImageGenerationRequest(text: String): Boolean {
         .replace('ي', 'ی')
         .replace('ك', 'ک')
         .replace("‌", " ")
-    // Catch design briefs such as "یه لوگو می‌خوام طراحی کنی" without requiring
-    // the literal words photo, image, or picture.
-    val visualWords = "(?:تصویر|عکس|عکسی|لوگو|آرم|نشان(?:ه)?|آیکون|آیکن|پوستر|بنر|کاور|تصویرسازی|illustration|logo|icon|poster|banner|cover|image|picture|photo|graphic)"
-    val generationVerbs = "(?:بساز(?:ی|ید)?|تولید\\s*کن(?:ی|ید)?|ایجاد\\s*کن(?:ی|ید)?|خلق\\s*کن(?:ی|ید)?|طراحی\\s*کن(?:ی|ید)?|طراحی|طراحیش\\s*کن|درست\\s*کن(?:ی|ید)?|generate|create|design|make)"
-    return Regex("$visualWords.{0,65}$generationVerbs|$generationVerbs.{0,50}$visualWords")
+        .replace(Regex("\\s+"), " ")
+        .trim()
+    // Route natural design requests directly to the image workflow. Users should
+    // not need to say "create an image": "یه لوگو می‌خوام", "برام لوگو طراحی کن"
+    // and "می‌خوام یه پوستر داشته باشم" are all image-generation intent.
+    val visualWords = "(?:تصویر|عکس|عکسی|لوگو|آرم|نشان(?:ه)?|آیکون|آیکن|پوستر|بنر|کاور|تصویرسازی|طرح گرافیکی|illustration|logo|icon|poster|banner|cover|image|picture|photo|graphic)"
+    val generationVerbs = "(?:بساز(?:ی|ید)?|تولید\\s*کن(?:ی|ید)?|ایجاد\\s*کن(?:ی|ید)?|خلق\\s*کن(?:ی|ید)?|طراحی(?:\\s*کن(?:ی|ید)?)?|طراحیش\\s*کن|درست\\s*کن(?:ی|ید)?|generate|create|design|make)"
+    val desireTerms = "(?:می\\s*خوام|می\\s*خواهم|می\\s*خواهیم|می\\s*خوای|می\\s*خواهی|برام|واسم|برای\\s*من|احتیاج\\s*دارم|لازم\\s*دارم)"
+    return Regex("$visualWords.{0,90}(?:$generationVerbs|$desireTerms)|(?:$generationVerbs|$desireTerms).{0,70}$visualWords")
         .containsMatchIn(normalized)
 }
 
