@@ -4295,6 +4295,11 @@ Deno.serve(async (request: Request) => {
     const selectedFreeProvider = requestedProvider.startsWith("experiential_")
       ? "Experiential Labs"
       : requestedProvider === "groq" ? "Groq" : "";
+    const freeProviderPriority = (provider: any) =>
+      provider.name === "Groq" ? 0 : provider.name === "Experiential Labs" ? 2 : 9;
+    const orderedFreeProviders = [...configuredFreeProviders].sort((a, b) =>
+      freeProviderPriority(a) - freeProviderPriority(b)
+    );
     const candidates = superAdminChatAccess && paidProviderNames[requestedProvider]
       ? aiProviderConfigs().filter((provider) => provider.name === paidProviderNames[requestedProvider])
       : selectedFreeProvider
@@ -4302,7 +4307,7 @@ Deno.serve(async (request: Request) => {
             ...configuredFreeProviders.filter((provider) => provider.name === selectedFreeProvider),
             ...configuredFreeProviders.filter((provider) => provider.name !== selectedFreeProvider),
           ]
-        : requestedProvider === "auto" ? configuredFreeProviders : [];
+        : requestedProvider === "auto" ? orderedFreeProviders : [];
     // Explicitly selected Gisoo models are callable here only when the live catalog
     // verifies that the exact model is free. Paid models remain on the separate
     // confirmed-and-billed "gisoo" route.
@@ -4367,10 +4372,9 @@ Deno.serve(async (request: Request) => {
           model: String(item.id), visionModel: "", imageModel: "", speechModel: "",
           gisooFree: true,
         }));
-        // Put verified zero-cost Gisoo models first for automatic text chat.
-        // If Gisoo is unavailable or rejects a model, the existing free-only
-        // fallback loop continues to Luna/Experiential, Groq, then OpenRouter Free.
-        candidates.unshift(...gisooFreeProviders);
+        // Order: Groq first, then verified-free EMA/Gisoo models, then later free routes.
+        const groqIndex = candidates.findIndex((provider) => provider.name === "Groq");
+        candidates.splice(groqIndex >= 0 ? groqIndex + 1 : 0, 0, ...gisooFreeProviders);
       } catch (error) {
         console.warn("EMA free Gisoo chat catalog unavailable; continuing with other free routes.", error instanceof Error ? error.message : "unknown");
       }
@@ -4396,8 +4400,10 @@ Deno.serve(async (request: Request) => {
             "X-OpenRouter-Title": "EMA",
           },
         };
+        const gisooIndex = candidates.findIndex((provider) => provider.gisooFree);
         const groqIndex = candidates.findIndex((provider) => provider.name === "Groq");
-        candidates.splice(groqIndex >= 0 ? groqIndex + 1 : candidates.length, 0, openRouterFreeProvider);
+        const insertAfter = gisooIndex >= 0 ? gisooIndex : groqIndex;
+        candidates.splice(insertAfter >= 0 ? insertAfter + 1 : candidates.length, 0, openRouterFreeProvider);
       }
     }
 
@@ -4513,6 +4519,33 @@ Deno.serve(async (request: Request) => {
     };
 
 
+    const groqFreeModelCache = new Map<string, { expiresAt: number; models: string[] }>();
+    const resolveGroqChatModels = async (
+      provider: typeof candidates[number],
+    ): Promise<string[]> => {
+      const cacheKey = provider.base + "|" + provider.key.slice(-6);
+      const cached = groqFreeModelCache.get(cacheKey);
+      if (cached && cached.expiresAt > Date.now()) return cached.models;
+      const response = await fetch(provider.base + "/models", {
+        method: "GET",
+        headers: { Authorization: "Bearer " + provider.key, Accept: "application/json" },
+        signal: AbortSignal.timeout(10000),
+      });
+      if (!response.ok) throw new Error("Groq_models_http_" + response.status);
+      const catalog: any = await response.json();
+      const rows: any[] = Array.isArray(catalog?.data) ? catalog.data : [];
+      const available = rows
+        .filter((item: any) => item?.active !== false && /^[a-zA-Z0-9._:/-]{1,180}$/.test(String(item?.id || "")))
+        .map((item: any) => String(item.id).trim());
+      const preferred = String(provider.model || "").trim();
+      const models = [...new Set([preferred, ...available].filter(Boolean))].slice(0, 100);
+      groqFreeModelCache.set(cacheKey, {
+        expiresAt: Date.now() + PROVIDER_CATALOG_TTL_MS,
+        models,
+      });
+      return models;
+    };
+
     const resolveOpenRouterFreeModels = async (
       provider: typeof candidates[number],
     ): Promise<string[]> => {
@@ -4539,7 +4572,7 @@ Deno.serve(async (request: Request) => {
           modalities.includes("text") &&
           Number.isFinite(promptPrice) && promptPrice === 0 &&
           Number.isFinite(completionPrice) && completionPrice === 0;
-      }).map((item: any) => String(item.id).trim()).slice(0, 8);
+      }).map((item: any) => String(item.id).trim()).slice(0, 100);
       openrouterFreeModelCache.set(cacheKey, {
         expiresAt: Date.now() + PROVIDER_CATALOG_TTL_MS,
         models,
@@ -4559,7 +4592,9 @@ Deno.serve(async (request: Request) => {
           ? await resolveExperientialFreeModels(provider, containsImage)
           : provider.openrouterFree
             ? await resolveOpenRouterFreeModels(provider)
-            : [String(providerPayload.model || "")].filter(Boolean);
+            : provider.name === "Groq" && requestedProvider === "auto" && !containsImage
+              ? await resolveGroqChatModels(provider)
+              : [String(providerPayload.model || "")].filter(Boolean);
         if (provider.experiential && requestedProvider === "experiential_luna") modelCandidates = modelCandidates.filter((id) => /gpt-6-luna|luna/i.test(id));
         if (provider.experiential && requestedProvider === "experiential_deepseek") modelCandidates = modelCandidates.filter((id) => /deepseek/i.test(id));
         if (provider.experiential && requestedModelId) {
