@@ -112,6 +112,13 @@ object EmaMcpRegistryDiscovery {
         }
         val checkedAt = System.currentTimeMillis()
         result.onSuccess { servers ->
+            servers.forEach { server ->
+                EmaCapabilityInstaller.registerDiscovered(
+                    app, "mcp:${server.id}", server.id, "connector",
+                    "https://registry.modelcontextprotocol.io/",
+                    server.description
+                )
+            }
             val array = JSONArray()
             servers.forEach { array.put(JSONObject().put("id", it.id).put("description", it.description)) }
             app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
