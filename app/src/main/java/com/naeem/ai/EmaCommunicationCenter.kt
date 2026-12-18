@@ -247,11 +247,10 @@ fun EmaPluginCenter(onClose: () -> Unit) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Column(Modifier.weight(1f)) {
                     Text("کانکتور پلاگین", color = Color(0xFFE7C77B), style = MaterialTheme.typography.titleLarge)
-                    Text("اتصال حساب‌ها، ابزارها و دسترسی‌های رایگان", color = Color(0xFFADB8C8), style = MaterialTheme.typography.bodySmall)
+                    Text("ابزارها را ببین و حساب خودت را متصل کن.", color = Color(0xFFADB8C8), style = MaterialTheme.typography.bodySmall)
                 }
                 TextButton(onClick = onClose) { Text("بستن", color = Color(0xFFE7C77B)) }
             }
-            Text("هر سرویس فقط پس از تکمیل اتصال رسمی و مجوزهای لازم قابل استفاده خواهد بود؛ انتخاب از فهرست به‌تنهایی به معنی اتصال حساب نیست.", color = Color(0xFFADB8C8), style = MaterialTheme.typography.bodySmall)
             FreeAccessMarketplace(state = freeAccessState)
             PluginCatalogSection(
                 higgsfieldState = higgsfieldState,
@@ -456,10 +455,6 @@ private fun PluginCatalogSection(
     Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1A2635))) {
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("کانکتورهای ایما", color = Color.White, style = MaterialTheme.typography.titleMedium)
-            Text(
-                "لوگوی اختصاصی هر سرویس نمایش داده می‌شود. اتصال رسمی یعنی روش OAuth/MCP از طرف سرویس وجود دارد؛ نه اینکه حساب شما همین حالا وصل شده باشد. اتصال واقعی، مدیریت مجوزها و اجرای ابزارها باید در ایما تکمیل و آزمایش شود.",
-                color = Color(0xFFADB8C8), style = MaterialTheme.typography.bodySmall
-            )
             plugins.forEach { plugin ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.Top) {
                     PluginBrandLogo(plugin.id, plugin.name)
@@ -468,11 +463,9 @@ private fun PluginCatalogSection(
                         Text(plugin.name, color = Color.White, style = MaterialTheme.typography.titleSmall)
                         Text(plugin.category, color = Color(0xFFE7C77B), style = MaterialTheme.typography.labelSmall)
                         Text(plugin.description, color = Color(0xFFADB8C8), style = MaterialTheme.typography.bodySmall)
-                        Text("روش اتصال: " + plugin.setup, color = Color(0xFFB7C9E2), style = MaterialTheme.typography.labelSmall)
-                        Text(plugin.capability, color = Color(0xFFFFC98B), style = MaterialTheme.typography.labelSmall)
                         if (plugin.id == "higgsfield") {
                             Text(
-                                higgsfieldState.message,
+                                if (higgsfieldState.connected) "متصل" else "آماده اتصال",
                                 color = if (higgsfieldState.connected) Color(0xFF8DD9B0) else Color(0xFFFFC98B),
                                 style = MaterialTheme.typography.labelSmall
                             )
@@ -488,18 +481,15 @@ private fun PluginCatalogSection(
                                     if (higgsfieldState.busy) {
                                         CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
                                     } else {
-                                        Text(if (higgsfieldState.connected) "اتصال مجدد" else "اتصال حساب Higgsfield")
+                                        Text(if (higgsfieldState.connected) "اتصال مجدد" else "اتصال")
                                     }
                                 }
                                 if (higgsfieldState.connected) {
                                     TextButton(onClick = onDisconnectHiggsfield) { Text("قطع اتصال", color = Color(0xFFFFA6A6)) }
                                 }
                             }
-                            Text(
-                                "این مرحله فقط ورود و فهرست ابزارها را آزمایش می‌کند و هیچ تصویر یا ویدئویی تولید نمی‌کند؛ تولید از MCP اعتبار Higgsfield مصرف می‌کند.",
-                                color = Color(0xFFADB8C8),
-                                style = MaterialTheme.typography.labelSmall
-                            )
+                        } else {
+                            Text("اتصال حساب به‌زودی", color = Color(0xFFADB8C8), style = MaterialTheme.typography.labelSmall)
                         }
                     }
                 }
