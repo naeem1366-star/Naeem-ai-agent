@@ -1120,7 +1120,10 @@ fun NaeemApp(
     var toolbarSendBounds by remember { mutableStateOf<Rect?>(null) }
     LaunchedEffect(Unit) {
         // Refresh the public free-model catalog once when EMA starts; no user content or credentials are sent.
-        launch { runCatching { EmaFreeAccessDiscovery.refresh(context) } }
+        launch {
+            runCatching { EmaFreeAccessDiscovery.refresh(context) }
+            runCatching { EmaMcpRegistryDiscovery.refresh(context) }
+        }
         // The toolbar tutorial is intentionally disabled; the intro video is the only launch presentation.
         showToolbarTutorial = false
         toolbarTutorialPrefs.edit().putBoolean("top_toolbar_tutorial_v5_done", true).apply()
