@@ -1548,7 +1548,13 @@ fun NaeemApp(
                     for (i in 0 until remote.length()) put(remote.getJSONObject(i))
                 }.takeIf { it.length() > 0 },
                 onMcpToolCall = { call ->
-                    withContext(Dispatchers.Main) { activeThinkingConnector = "higgsfield" }
+                    withContext(Dispatchers.Main) {
+                        activeThinkingConnector = when {
+                            call.name.startsWith("github__") -> "github"
+                            call.name.startsWith("whatsapp__") -> "whatsapp"
+                            else -> "higgsfield"
+                        }
+                    }
                     try {
                     when (call.name) {
                         "estimate_image_cost", "estimate_video_cost" -> {
