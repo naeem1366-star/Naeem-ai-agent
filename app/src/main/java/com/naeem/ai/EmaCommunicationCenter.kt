@@ -237,6 +237,8 @@ fun EmaPluginCenter(onClose: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val higgsfieldState by EmaMcpConnector.state.collectAsState()
+    var higgsfieldBalanceText by remember { mutableStateOf("") }
+    var higgsfieldBalanceBusy by remember { mutableStateOf(false) }
     val githubState by EmaRemoteMcpConnector.githubState.collectAsState()
     val whatsappState by EmaRemoteMcpConnector.whatsappState.collectAsState()
     val freeAccessState by EmaFreeAccessDiscovery.state.collectAsState()
@@ -268,7 +270,23 @@ fun EmaPluginCenter(onClose: () -> Unit) {
                             .onFailure { EmaMcpConnector.reportFailure(it.message ?: "شروع ورود Higgsfield ناموفق بود.") }
                     }
                 },
-                onDisconnectHiggsfield = { EmaMcpConnector.disconnectHiggsfield(context) },
+                onDisconnectHiggsfield = { EmaMcpConnector.disconnectHiggsfield(context); higgsfieldBalanceText = "" },
+                onCheckHiggsfieldBalance = {
+                    scope.launch {
+                        higgsfieldBalanceBusy = true
+                        runCatching { EmaMcpConnector.callHiggsfieldTool(context, "balance", JSONObject()) }
+                            .onSuccess { result ->
+                                val body = result.optJSONObject("result")
+                                val structured = body?.optJSONObject("structuredContent")
+                                val textValue = body?.optJSONArray("content")?.optJSONObject(0)?.optString("text").orEmpty()
+                                higgsfieldBalanceText = (structured?.toString() ?: textValue.ifBlank { result.toString() }).take(1200)
+                            }
+                            .onFailure { higgsfieldBalanceText = "دریافت اعتبار ناموفق بود: ${it.message ?: "خطای نامشخص"}" }
+                        higgsfieldBalanceBusy = false
+                    }
+                },
+                higgsfieldBalanceText = higgsfieldBalanceText,
+                higgsfieldBalanceBusy = higgsfieldBalanceBusy,
                 onConnectGitHub = {
                     scope.launch { runCatching { EmaRemoteMcpConnector.beginConnect(context, EmaRemoteMcpProvider.GITHUB) } }
                 },
@@ -467,6 +485,9 @@ private fun PluginCatalogSection(
     whatsappState: EmaRemoteMcpState,
     onConnectHiggsfield: () -> Unit,
     onDisconnectHiggsfield: () -> Unit,
+    onCheckHiggsfieldBalance: () -> Unit,
+    higgsfieldBalanceText: String,
+    higgsfieldBalanceBusy: Boolean,
     onConnectGitHub: () -> Unit,
     onDisconnectGitHub: () -> Unit,
     onConnectWhatsApp: () -> Unit,
@@ -478,7 +499,7 @@ private fun PluginCatalogSection(
             EmaPluginEntry("higgsfield", "Higgsfield", "تولید تصویر و ویدئو",
                 "تولید تصویر و ویدئو، تبلیغات محصول، تغییر و بازسازی ویدئو، upscale، بررسی اعتبار و دارایی‌های حساب.",
                 "MCP رسمی + ورود OAuth؛ https://mcp.higgsfield.ai/mcp؛ بدون API Key",
-                "روش رسمی موجود است؛ کلاینت MCP و اتصال امن حساب در ایما هنوز باید پیاده‌سازی و آزمایش شود. هر تولید MCP از اعتبار حساب کم می‌کند؛ Unlimited وب‌سایت شامل MCP نیست."),
+                "اتصال MCP حساب؛ نمایش اعتبار از ابزار balance و اجرای تولید فقط پس از تأیید هزینه. اعتبار وب‌سایت با اعتبار مصرف MCP یکی فرض نمی‌شود."),
             EmaPluginEntry("gmail", "Gmail", "ایمیل و مکاتبات",
                 "جست‌وجو و خلاصه ایمیل‌ها، نوشتن پیش‌نویس، پاسخ و ارسال ایمیل با تأیید کاربر.",
                 "Google Workspace MCP + OAuth؛ https://gmailmcp.googleapis.com/mcp/v1",
@@ -568,7 +589,15 @@ private fun PluginCatalogSection(
                                 }
                                 if (higgsfieldState.connected) {
                                     TextButton(onClick = onDisconnectHiggsfield) { Text("قطع اتصال", color = Color(0xFFFFA6A6)) }
+                                    OutlinedButton(onClick = onCheckHiggsfieldBalance, enabled = !higgsfieldBalanceBusy) {
+                                        if (higgsfieldBalanceBusy) CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
+                                        else Text("اعتبار حساب")
+                                    }
                                 }
+                            }
+                            if (higgsfieldBalanceText.isNotBlank()) {
+                                Text("اعتبار واقعی حساب Higgsfield:", color = Color(0xFFE7C77B), style = MaterialTheme.typography.labelSmall)
+                                Text(higgsfieldBalanceText, color = Color(0xFFBFD3EA), style = MaterialTheme.typography.bodySmall)
                             }
                         } else if (plugin.id == "github" || plugin.id == "whatsapp") {
                             val remoteState = if (plugin.id == "github") githubState else whatsappState

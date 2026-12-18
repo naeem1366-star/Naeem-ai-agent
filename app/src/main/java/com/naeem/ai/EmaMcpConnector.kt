@@ -66,6 +66,7 @@ object EmaMcpConnector {
     private const val KEY_SAVED_RESOURCE = "higgsfield_saved_resource"
 
     private val http = OkHttpClient.Builder()
+        .dns(EmaFallbackDns)
         .connectTimeout(20, TimeUnit.SECONDS)
         .readTimeout(45, TimeUnit.SECONDS)
         .writeTimeout(20, TimeUnit.SECONDS)

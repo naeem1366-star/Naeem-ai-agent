@@ -374,6 +374,7 @@ class MainActivity : FragmentActivity() {
         val store = SecureConfigStore(this)
         val auth = SupabaseAuthClient(this)
         googleAuthClient = auth
+        handleGoogleOAuthCallback(intent)
         handlePluginOAuthCallback(intent)
         val authReady = mutableStateOf(false)
         val authSession = mutableStateOf<SupabaseSession?>(null)
