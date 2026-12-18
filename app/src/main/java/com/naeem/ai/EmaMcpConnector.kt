@@ -605,6 +605,13 @@ object EmaMcpConnector {
         sessionId: String?,
         allowEmpty: Boolean = false
     ): Pair<JSONObject, String?> = withContext(Dispatchers.IO) {
+        val method = payload.optString("method")
+        val toolName = payload.optJSONObject("params")?.optString("name").orEmpty()
+        // Retry only operations that cannot create billable media. A generation call
+        // is never retried automatically because a 503 may arrive after the provider
+        // accepted the job, and retrying could create a duplicate charge.
+        val safeToRetryUnavailable = method != "tools/call" ||
+            toolName in setOf("balance", "estimate_image_cost", "estimate_video_cost", "models_list", "show_result", "show_generations", "show_generation_by_ids")
         val builder = Request.Builder().url(url)
             .header("Authorization", "Bearer $token")
             .header("Content-Type", "application/json")
@@ -612,17 +619,39 @@ object EmaMcpConnector {
             .header("MCP-Protocol-Version", "2025-03-26")
             .post(payload.toString().toRequestBody(jsonType))
         if (!sessionId.isNullOrBlank()) builder.header("Mcp-Session-Id", sessionId)
-        http.newCall(builder.build()).execute().use { response ->
-            val raw = response.body?.string().orEmpty()
-            if (!response.isSuccessful) throw IllegalStateException("MCP HTTP ${response.code}: ${raw.take(220)}")
-            val parsed = parseJsonOrSse(raw)
-            if (parsed == null && !allowEmpty) throw IllegalStateException("پاسخ MCP قابل خواندن نبود.")
-            val body = parsed ?: JSONObject()
-            body.optJSONObject("error")?.let {
-                throw IllegalStateException(it.optString("message", "MCP request failed"))
+
+        var unavailableAttempts = 0
+        while (true) {
+            var retryUnavailable = false
+            val parsedResult = http.newCall(builder.build()).execute().use { response ->
+                val raw = response.body?.string().orEmpty()
+                if (response.code == 503 && safeToRetryUnavailable && unavailableAttempts < 2) {
+                    retryUnavailable = true
+                    null
+                } else {
+                    if (!response.isSuccessful) {
+                        val hint = if (response.code == 503) {
+                            "سرویس Higgsfield موقتاً در دسترس نیست (503). عملیات تولید دوباره‌فرستاده نشد تا هزینه تکراری ایجاد نشود."
+                        } else {
+                            "MCP HTTP ${response.code}: ${raw.take(220)}"
+                        }
+                        throw IllegalStateException(hint)
+                    }
+                    val parsed = parseJsonOrSse(raw)
+                    if (parsed == null && !allowEmpty) throw IllegalStateException("پاسخ MCP قابل خواندن نبود.")
+                    val body = parsed ?: JSONObject()
+                    body.optJSONObject("error")?.let {
+                        throw IllegalStateException(it.optString("message", "MCP request failed"))
+                    }
+                    body to (response.header("Mcp-Session-Id") ?: sessionId)
+                }
             }
-            body to (response.header("Mcp-Session-Id") ?: sessionId)
+            if (!retryUnavailable) return@withContext parsedResult!!
+            unavailableAttempts += 1
+            Thread.sleep(700L * unavailableAttempts)
         }
+        @Suppress("UNREACHABLE_CODE")
+        JSONObject() to sessionId
     }
 
     private fun parseJsonOrSse(raw: String): JSONObject? {
