@@ -120,6 +120,7 @@ import java.io.File
 import java.text.NumberFormat
 import java.util.Locale
 import org.json.JSONObject
+import org.json.JSONArray
 
 internal fun cleanEmaModelName(rawName: String): String {
     val pricingStart = Regex(
