@@ -307,10 +307,10 @@ private fun EmaThinkingBrandLogo(providerLabel: String, connectorId: String = ""
         }.getOrNull()
     }
     if (drawable != null) {
-        Surface(color = Color.White, shape = RoundedCornerShape(6.dp), modifier = Modifier.size(20.dp)) {
+        Surface(color = Color.White, shape = RoundedCornerShape(50.dp), modifier = Modifier.size(22.dp)) {
             AndroidView(
                 factory = { ImageView(it).apply { scaleType = ImageView.ScaleType.FIT_CENTER; setImageDrawable(drawable) } },
-                modifier = Modifier.padding(2.dp).size(16.dp)
+                modifier = Modifier.padding(3.dp).size(16.dp)
             )
         }
     } else if (connectorId == "web") {
@@ -1582,7 +1582,9 @@ fun NaeemApp(
                                     "کاربر اجرای تولید را لغو کرد؛ هیچ تصویری یا ویدئویی ساخته نشد و هزینه‌ای مصرف نشد."
                                 } else {
                                     val approvedArguments = JSONObject(call.arguments.toString())
-                                    approvedArguments.put("params", JSONObject().put("ref", quoteRef))
+                                    val approvedParams = JSONObject(approvedArguments.optJSONObject("params")?.toString() ?: "{}")
+                                    approvedParams.put("ref", quoteRef)
+                                    approvedArguments.put("params", approvedParams)
                                     val result = EmaMcpConnector.callHiggsfieldTool(
                                         context, call.name, approvedArguments, userApprovedWrite = true
                                     )
