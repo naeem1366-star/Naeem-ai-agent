@@ -3508,7 +3508,7 @@ fun NaeemApp(
                                                     showMediaRouteChooser = false
                                                     higgsfieldMediaMode = true
                                                     prompt = request
-                                                    sendMessage(toolIntentConfirmed = true)
+                                                    sendMessage(toolIntentConfirmed = true, questionOverride = request)
                                                 }
                                             },
                                             enabled = higgsfieldConnected,
