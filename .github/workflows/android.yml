@@ -2,12 +2,20 @@ name: Android APK
 # Rebuild after removing the obsolete duplicate compressed office asset.
 on:
   workflow_dispatch:
+  pull_request:
+    types: [opened, synchronize, reopened]
   push:
     branches:
       - "release/**"
       - "feature/ema-photo-office-live-agents"
       - "feature/ema-office-clean-reset-memory-hires"
       - "feature/ema-office-clean-reset-memory-hires-build"
+      - "feature/ema-auto-studio-20261217"
+      - "feature/ema-integrated-plugin-center-20261217"
+      - "feature/ema-six-real-connectors-20261217"
+      - "feature/ema-plugin-tool-execution-20261218"
+      - "feature/ema-156-preview-20261218"
+      - "feature/ema-next-stable-installer-ui-20261218"
 
 permissions:
   contents: write
@@ -192,7 +200,17 @@ jobs:
           echo "Bundled intro MP4 size: ${INTRO_BYTES} bytes"
           test "$INTRO_BYTES" -gt 1000000
 
+      - name: Upload Auto Studio test APK
+        if: github.ref == 'refs/heads/feature/ema-auto-studio-20261217' || github.ref == 'refs/heads/feature/ema-integrated-plugin-center-20261217' || github.ref == 'refs/heads/feature/ema-six-real-connectors-20261217' || github.ref == 'refs/heads/feature/ema-plugin-tool-execution-20261218' || github.head_ref == 'feature/ema-plugin-tool-execution-20261218' || github.ref == 'refs/heads/feature/ema-156-preview-20261218' || github.head_ref == 'feature/ema-156-preview-20261218' || github.ref == 'refs/heads/feature/ema-next-stable-installer-ui-20261218' || github.head_ref == 'feature/ema-next-stable-installer-ui-20261218' || github.head_ref == 'feature/ema-156-preview-20261218'
+        uses: actions/upload-artifact@v4
+        with:
+          name: EMA-${{ steps.app_version.outputs.code }}-Plugin-Tools-Signed-Preview-${{ github.run_number }}
+          path: EMA-Android.apk
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Publish versioned Android release
+        if: startsWith(github.ref, 'refs/heads/release/')
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION_NAME: ${{ steps.app_version.outputs.name }}
@@ -213,17 +231,20 @@ jobs:
           gh release upload "${RELEASE_TAG}" EMA-Android.apk --clobber
 
       - name: Use current website from main
+        if: startsWith(github.ref, 'refs/heads/release/')
         run: |
           git fetch origin main --depth=1
           git checkout origin/main -- website
 
       - name: Include original intro video in website artifact
+        if: startsWith(github.ref, 'refs/heads/release/')
         run: |
           test -s preview60fps.mp4
           cp preview60fps.mp4 website/preview60fps.mp4
           test -s website/preview60fps.mp4
 
       - name: Write website download version
+        if: startsWith(github.ref, 'refs/heads/release/')
         env:
           VERSION_CODE: ${{ steps.app_version.outputs.code }}
           VERSION_NAME: ${{ steps.app_version.outputs.name }}
@@ -238,20 +259,24 @@ jobs:
           EOF
 
       - name: Configure GitHub Pages
+        if: startsWith(github.ref, 'refs/heads/release/')
         uses: actions/configure-pages@v5
         with:
           enablement: true
 
       - name: Upload website
+        if: startsWith(github.ref, 'refs/heads/release/')
         uses: actions/upload-pages-artifact@v3
         with:
           name: github-pages-${{ github.run_attempt }}
           path: website
 
       - name: Wait for Pages artifact indexing
+        if: startsWith(github.ref, 'refs/heads/release/')
         run: sleep 10
 
       - name: Deploy website with new download version
+        if: startsWith(github.ref, 'refs/heads/release/')
         id: deployment
         uses: actions/deploy-pages@v4
         with:

@@ -346,7 +346,7 @@ fun BillingScreen(accessToken:String,gatewayUrl:String,isEnglish:Boolean,onClose
                                 Text(NumberFormat.getNumberInstance(Locale.US).format(credits)+" کردیت",color=Color.White,fontWeight=FontWeight.ExtraBold,style=MaterialTheme.typography.titleLarge)
                                 HorizontalDivider(color=Color(0x33536B86))
                                 Text("شماره کارت مقصد",color=accent,fontWeight=FontWeight.Bold)
-                                Text("5022 2910 6720 7397",color=Color.White,fontWeight=FontWeight.ExtraBold,style=MaterialTheme.typography.titleLarge)
+                                Text("5022 2910 6720 7397",modifier=Modifier.fillMaxWidth(),color=Color.White,fontWeight=FontWeight.ExtraBold,textAlign=TextAlign.Center,style=MaterialTheme.typography.titleLarge.copy(textDirection=androidx.compose.ui.text.style.TextDirection.Ltr))
                                 Text("به نام نعیم دهقانی · بانک پاسارگاد",color=Color.LightGray)
                                 OutlinedButton(onClick={
                                     val clipboard=context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager

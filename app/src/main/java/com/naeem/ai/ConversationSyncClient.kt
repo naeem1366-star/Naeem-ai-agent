@@ -143,6 +143,16 @@ class ConversationSyncClient {
             }
         }
 
+    suspend fun deleteOlderThan(accessToken: String, cutoffMillis: Long) = withContext(Dispatchers.IO) {
+        require(accessToken.isNotBlank()) { "برای پاک‌سازی تاریخچه وارد حساب EMA شو." }
+        val cutoff = URLEncoder.encode(Instant.ofEpochMilli(cutoffMillis).toString(), "UTF-8")
+        val request = builder("/rest/v1/ema_conversations?updated_at=lt.$cutoff", accessToken).delete().build()
+        http.newCall(request).execute().use { response ->
+            val raw = response.body?.string().orEmpty()
+            if (!response.isSuccessful) throw IllegalStateException("پاک‌سازی تاریخچهٔ قدیمی ناموفق بود (HTTP ${response.code}): ${raw.take(250)}")
+        }
+    }
+
     suspend fun delete(accessToken: String, conversationId: String) = withContext(Dispatchers.IO) {
         val id = URLEncoder.encode(conversationId, "UTF-8")
         val request = builder("/rest/v1/ema_conversations?id=eq.$id", accessToken).delete().build()

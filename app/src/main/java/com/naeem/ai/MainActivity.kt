@@ -21,6 +21,7 @@ import android.speech.tts.UtteranceProgressListener
 import android.os.Handler
 import android.os.Looper
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.lifecycleScope
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.activity.compose.setContent
@@ -115,6 +116,7 @@ import com.naeem.ai.core.assistant.*
 import java.io.File
 import java.text.NumberFormat
 import java.util.Locale
+import org.json.JSONObject
 
 internal fun cleanEmaModelName(rawName: String): String {
     val pricingStart = Regex(
@@ -271,7 +273,50 @@ data class ChatMessage(
     val mediaKind: String? = null
 )
 
+private data class PendingEmaPluginToolApproval(
+    val call: EmaMcpToolCall,
+    val quoteSummary: String,
+    val completion: CompletableDeferred<Boolean>
+)
+
 class MainActivity : FragmentActivity() {
+    private var googleAuthClient: SupabaseAuthClient? = null
+    private var googleOAuthSessionHandler: ((SupabaseSession) -> Unit)? = null
+
+    private fun handleGoogleOAuthCallback(intent: Intent?) {
+        val callback = intent?.data ?: return
+        if (callback.scheme != "com.naeem.ai" || callback.host != "login-callback") return
+        setIntent(Intent(intent).apply { data = null })
+        val client = googleAuthClient ?: return
+        lifecycleScope.launch {
+            runCatching { client.completeGoogleOAuthCallback(callback) }
+                .onSuccess { session -> googleOAuthSessionHandler?.invoke(session) }
+                .onFailure { failure ->
+                    Toast.makeText(this@MainActivity, failure.message ?: "ورود با گوگل ناموفق بود.", Toast.LENGTH_LONG).show()
+                }
+        }
+    }
+
+    private fun handlePluginOAuthCallback(intent: Intent?) {
+        val callback = intent?.data ?: return
+        if (callback.scheme != "com.naeem.ai" || callback.host != "plugin-callback") return
+        setIntent(Intent(intent).apply { data = null })
+        lifecycleScope.launch {
+            runCatching { EmaMcpConnector.handleOAuthCallback(this@MainActivity, callback) }
+                .onFailure { failure ->
+                    Toast.makeText(this@MainActivity, failure.message ?: "اتصال پلاگین ناموفق بود.", Toast.LENGTH_LONG).show()
+                    EmaMcpConnector.reportFailure(failure.message ?: "اتصال پلاگین ناموفق بود.")
+                }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleGoogleOAuthCallback(intent)
+        handlePluginOAuthCallback(intent)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
@@ -280,6 +325,8 @@ class MainActivity : FragmentActivity() {
         DailyPulseReminder.scheduleToday(this)
         val store = SecureConfigStore(this)
         val auth = SupabaseAuthClient(this)
+        googleAuthClient = auth
+        handlePluginOAuthCallback(intent)
         val authReady = mutableStateOf(false)
         val authSession = mutableStateOf<SupabaseSession?>(null)
         val loginGiftNotice = mutableStateOf(0)
@@ -287,6 +334,12 @@ class MainActivity : FragmentActivity() {
         val appPrefs = getSharedPreferences("naeem_app_state", Context.MODE_PRIVATE)
         val guestMode = mutableStateOf(appPrefs.getBoolean("guest_mode", false))
         val showAuthScreen = mutableStateOf(false)
+        googleOAuthSessionHandler = { session ->
+            authSession.value = session
+            guestMode.value = false
+            appPrefs.edit().putBoolean("guest_mode", false).apply()
+            showAuthScreen.value = false
+        }
         val introVideoPending = mutableStateOf(true) // Replay the EMA intro video on every fresh app launch.
         val orbWelcomeCompleted = mutableStateOf(appPrefs.getBoolean("ema_orb_welcome_completed_v1", false))
         val savedProfileName = profilePrefs.getString("user_name", "").orEmpty().trim()
@@ -364,6 +417,10 @@ class MainActivity : FragmentActivity() {
                             auth,
                             isEnglish = appLanguage.value == "en",
                             onAuthenticated = { session -> authSession.value = session; guestMode.value = false; appPrefs.edit().putBoolean("guest_mode", false).apply(); showAuthScreen.value = false },
+                            onGoogleSignIn = {
+                                runCatching { startActivity(Intent(Intent.ACTION_VIEW, auth.googleOAuthUrl())) }
+                                    .onFailure { Toast.makeText(this@MainActivity, it.message ?: "باز کردن ورود گوگل ممکن نشد.", Toast.LENGTH_LONG).show() }
+                            },
                             onGuestAccess = {
                                 authScope.launch {
                                     runCatching { auth.signInAnonymously() }
@@ -389,6 +446,10 @@ class MainActivity : FragmentActivity() {
                             auth,
                             isEnglish = appLanguage.value == "en",
                             onAuthenticated = { session -> authSession.value = session; guestMode.value = false; appPrefs.edit().putBoolean("guest_mode", false).apply(); showAuthScreen.value = false },
+                            onGoogleSignIn = {
+                                runCatching { startActivity(Intent(Intent.ACTION_VIEW, auth.googleOAuthUrl())) }
+                                    .onFailure { Toast.makeText(this@MainActivity, it.message ?: "باز کردن ورود گوگل ممکن نشد.", Toast.LENGTH_LONG).show() }
+                            },
                             onGuestAccess = {
                                 authScope.launch {
                                     runCatching { auth.signInAnonymously() }
@@ -461,6 +522,7 @@ class MainActivity : FragmentActivity() {
                 }
             }
         }
+        handleGoogleOAuthCallback(intent)
     }
 }
 
@@ -953,6 +1015,11 @@ fun NaeemApp(
     var pendingChatToolLoading by remember { mutableStateOf(false) }
     var pendingChatToolError by remember { mutableStateOf("") }
     var pendingChatToolShowDetails by remember { mutableStateOf(false) }
+    var showMediaRouteChooser by remember { mutableStateOf(false) }
+    var pendingMediaRouteType by remember { mutableStateOf<ChatToolIntentType?>(null) }
+    var pendingMediaRoutePrompt by remember { mutableStateOf("") }
+    var pendingMediaRouteReference by remember { mutableStateOf<String?>(null) }
+    var higgsfieldMediaMode by remember { mutableStateOf(false) }
     val emaChatCatalog = remember { GisooCatalogClient(BuildConfig.CHAT_GATEWAY_URL, chatAccessToken) }
     var showExperientialModelsDialog by remember { mutableStateOf(false) }
     var experientialModels by remember { mutableStateOf<List<ChatModelOption>>(emptyList()) }
@@ -974,7 +1041,7 @@ fun NaeemApp(
     val conversationStore = remember(chatUserId) { ConversationStore(context, chatUserId.takeIf { it.isNotBlank() }) }
     val conversationSyncClient = remember { ConversationSyncClient() }
     // Each app entry starts a fresh, empty chat; previous threads remain stored and accessible in History.
-    var activeConversationId by rememberSaveable(conversationStore) { mutableStateOf(conversationStore.create()) }
+    var activeConversationId by remember(conversationStore) { mutableStateOf(conversationStore.create()) }
     var conversationReload by remember(conversationStore) { mutableStateOf(0) }
     var conversationCloudReady by remember(chatUserId) { mutableStateOf(chatUserId.isBlank()) }
     var conversationCloudSyncStatus by remember(chatUserId) { mutableStateOf("") }
@@ -989,6 +1056,9 @@ fun NaeemApp(
     var conversationSearch by remember(chatUserId) { mutableStateOf("") }
     var showArchivedConversations by remember(chatUserId) { mutableStateOf(false) }
     var conversationRefresh by remember(chatUserId) { mutableStateOf(0) }
+    var showDrawerChatHistory by remember(chatUserId) { mutableStateOf(false) }
+    var updateNoticeLines by remember { mutableStateOf<List<String>>(emptyList()) }
+    var showUpdateNotice by remember { mutableStateOf(false) }
     var renameConversationId by remember(chatUserId) { mutableStateOf<String?>(null) }
     var deleteConversationTarget by remember(chatUserId) { mutableStateOf<StoredConversation?>(null) }
     var renameConversationDraft by remember(chatUserId) { mutableStateOf("") }
@@ -1024,8 +1094,14 @@ fun NaeemApp(
     }
     var pendingAssistantAction by remember { mutableStateOf<AssistantAction?>(null) }
     var pendingJournalDetail by remember { mutableStateOf<String?>(null) }
+    var pendingEmaPluginToolApproval by remember { mutableStateOf<PendingEmaPluginToolApproval?>(null) }
+    var higgsfieldQuoteRef by remember { mutableStateOf("") }
+    var higgsfieldQuoteSummary by remember { mutableStateOf("") }
+    var higgsfieldQuotedPrompt by remember { mutableStateOf("") }
     var showFinance by remember { mutableStateOf(false) }
     var showHub by remember { mutableStateOf(false) }
+    var showCommunicationHub by remember { mutableStateOf(false) }
+    var showPluginCenter by remember { mutableStateOf(false) }
     var showEmaSocial by remember { mutableStateOf(false) }
     var showLiveConversation by remember { mutableStateOf(false) }
     var showGisooStudio by remember { mutableStateOf(false) }
@@ -1179,6 +1255,56 @@ fun NaeemApp(
         conversationSyncClient.delete(token, conversationId)
     }
 
+    LaunchedEffect(conversationStore) {
+        val cutoff = System.currentTimeMillis() - 10L * 24L * 60L * 60L * 1000L
+        withContext(Dispatchers.IO) { conversationStore.pruneOlderThan(cutoff) }
+        conversationRefresh++
+    }
+
+    LaunchedEffect(chatUserId, isEnglish) {
+        val notices = mutableListOf<String>()
+        val latestVersion = runCatching { EmaReleaseUpdateClient().latestVersionCode() }.getOrNull()
+        if (latestVersion != null && latestVersion > BuildConfig.VERSION_CODE) {
+            notices += if (isEnglish) "EMA version $latestVersion is available." else "نسخهٔ جدید ایما، شمارهٔ $latestVersion، آمادهٔ دریافت است."
+        }
+
+        val token = runCatching { chatAccessTokenProvider() }.getOrDefault("")
+        if (token.isNotBlank()) {
+            val catalog = runCatching {
+                GisooCatalogClient(BuildConfig.CHAT_GATEWAY_URL, token).models("all")
+            }.getOrNull().orEmpty()
+            if (catalog.isNotEmpty()) {
+                val prefs = context.getSharedPreferences("ema_model_catalog_updates", Context.MODE_PRIVATE)
+                val snapshotKey = "catalog_snapshot_v1"
+                val hasSnapshot = prefs.contains(snapshotKey)
+                val previous = runCatching {
+                    org.json.JSONObject(prefs.getString(snapshotKey, "{}") ?: "{}")
+                }.getOrDefault(org.json.JSONObject())
+                val added = if (hasSnapshot) catalog.filterNot { previous.has(it.id) } else emptyList()
+                val snapshot = org.json.JSONObject()
+                catalog.forEach { item ->
+                    snapshot.put(item.id, org.json.JSONObject()
+                        .put("name", item.name)
+                        .put("provider", item.provider))
+                }
+                prefs.edit().putString(snapshotKey, snapshot.toString())
+                    .putLong("last_checked_at", System.currentTimeMillis()).apply()
+                if (added.isNotEmpty()) {
+                    val lines = added.take(6).joinToString("\n") { "• ${it.name} — ${it.provider}" }
+                    val more = if (added.size > 6) {
+                        if (isEnglish) "\n…and ${added.size - 6} more." else "\nو ${added.size - 6} مدل دیگر."
+                    } else ""
+                    notices += if (isEnglish) "New AI models were added to EMA:\n$lines$more"
+                        else "مدل‌های هوش مصنوعی جدید به فهرست ایما اضافه شدند:\n$lines$more"
+                }
+            }
+        }
+        if (notices.isNotEmpty()) {
+            updateNoticeLines = notices
+            showUpdateNotice = true
+        }
+    }
+
     LaunchedEffect(chatUserId, conversationStore) {
         conversationCloudReady = chatUserId.isBlank()
         if (chatUserId.isBlank()) {
@@ -1189,7 +1315,10 @@ fun NaeemApp(
         try {
             val token = chatAccessTokenProvider()
             check(token.isNotBlank()) { "نشست حساب برای دریافت تاریخچه در دسترس نیست." }
+            val retentionCutoff = System.currentTimeMillis() - 10L * 24L * 60L * 60L * 1000L
+            runCatching { conversationSyncClient.deleteOlderThan(token, retentionCutoff) }
             val remote = conversationSyncClient.loadAll(token, 100)
+                .filter { it.updatedAt >= retentionCutoff }
             val local = conversationStore.list(includeArchived = true)
             val localById = local.associateBy { it.id }
             val remoteById = remote.associateBy { it.id }
@@ -1318,6 +1447,14 @@ fun NaeemApp(
         onTextDelta: suspend (String) -> Unit = {},
         onProviderSwitch: suspend (String) -> Unit = {}
     ): String {
+        val confirmationText = text.trim().lowercase()
+        val isShortConfirmation = listOf("بله", "آره", "اره", "تأیید", "تایید", "باشه", "اوکی", "انجام بده", "بساز", "اجرا کن", "yes", "y", "confirm", "approved", "do it", "go ahead")
+            .any { confirmationText == it || confirmationText.startsWith("$it ") || confirmationText.startsWith("$it،") || confirmationText.startsWith("$it,") }
+        if (!isShortConfirmation) {
+            higgsfieldQuoteRef = ""
+            higgsfieldQuoteSummary = ""
+            higgsfieldQuotedPrompt = ""
+        }
         val gateway = BuildConfig.CHAT_GATEWAY_URL.trim()
         check(gateway.isNotBlank()) {
             if (isEnglish) "EMA secure chat service is not configured. Please try again later."
@@ -1333,6 +1470,95 @@ fun NaeemApp(
                 providerId = selectedChatProvider,
                 allowPaid = paidModelConfirmed,
                 approvedMaxCredits = approvedPaidCredits,
+                mcpTools = EmaMcpConnector.openAiToolDefinitionsForChat(context)
+                    .takeIf { EmaMcpConnector.isHiggsfieldConnected(context) && it.length() > 0 },
+                onMcpToolCall = { call ->
+                    when (call.name) {
+                        "estimate_image_cost", "estimate_video_cost" -> {
+                            val result = EmaMcpConnector.callHiggsfieldTool(context, call.name, call.arguments)
+                            val resultBody = result.optJSONObject("result")
+                            val structured = resultBody?.optJSONObject("structuredContent")
+                            val contentText = resultBody?.optJSONArray("content")?.optJSONObject(0)?.optString("text").orEmpty()
+                            val parsedContent = runCatching { JSONObject(contentText) }.getOrNull()
+                            val payload = structured ?: parsedContent ?: resultBody ?: result
+                            val quoteRef = payload.optString("quote_ref")
+                            val quotedPrompt = call.arguments.optJSONObject("params")?.optString("prompt").orEmpty()
+                            val cost = payload.optJSONObject("cost")
+                            val credits = if (cost != null && cost.has("credits")) cost.optString("credits") else ""
+                            withContext(Dispatchers.Main) {
+                                higgsfieldQuoteRef = quoteRef
+                                higgsfieldQuotedPrompt = quotedPrompt
+                                higgsfieldQuoteSummary = if (credits.isNotBlank()) "برآورد هزینه: $credits اعتبار Higgsfield" else payload.toString().take(900)
+                            }
+                            result.toString()
+                        }
+                        "generate_image", "generate_video" -> {
+                            val quoteRef = higgsfieldQuoteRef
+                            val requestedPrompt = call.arguments.optJSONObject("params")?.optString("prompt").orEmpty()
+                            val quoteMatchesRequest = requestedPrompt.isBlank() || higgsfieldQuotedPrompt.isBlank() || requestedPrompt == higgsfieldQuotedPrompt
+                            if (quoteRef.isBlank() || !quoteMatchesRequest) {
+                                "برای جلوگیری از اجرای بدون برآورد، ابتدا ابزار estimate_image_cost یا estimate_video_cost را اجرا کن و هزینه را به کاربر نشان بده."
+                            } else {
+                                val completion = CompletableDeferred<Boolean>()
+                                withContext(Dispatchers.Main) {
+                                    pendingEmaPluginToolApproval = PendingEmaPluginToolApproval(
+                                        call = call,
+                                        quoteSummary = higgsfieldQuoteSummary.ifBlank { "هزینه این عملیات باید پیش از اجرا تأیید شود." },
+                                        completion = completion
+                                    )
+                                }
+                                val approved = completion.await()
+                                withContext(Dispatchers.Main) { pendingEmaPluginToolApproval = null }
+                                if (!approved) {
+                                    withContext(Dispatchers.Main) { higgsfieldQuoteRef = ""; higgsfieldQuoteSummary = ""; higgsfieldQuotedPrompt = "" }
+                                    "کاربر اجرای تولید را لغو کرد؛ هیچ تصویری یا ویدئویی ساخته نشد و هزینه‌ای مصرف نشد."
+                                } else {
+                                    val approvedArguments = JSONObject(call.arguments.toString())
+                                    approvedArguments.put("params", JSONObject().put("ref", quoteRef))
+                                    val result = EmaMcpConnector.callHiggsfieldTool(
+                                        context, call.name, approvedArguments, userApprovedWrite = true
+                                    )
+                                    val media = EmaMcpConnector.saveMediaFromToolResult(context, result)
+                                    withContext(Dispatchers.Main) {
+                                        media.forEach { item ->
+                                            messages.add(
+                                                ChatMessage(
+                                                    text = if (item.kind == "video") "ویدئوی ساخته‌شده با Higgsfield" else "تصویر ساخته‌شده با Higgsfield",
+                                                    fromUser = false,
+                                                    mediaPath = item.path,
+                                                    mediaKind = item.kind
+                                                )
+                                            )
+                                        }
+                                        higgsfieldQuoteRef = ""
+                                        higgsfieldQuoteSummary = ""
+                                        higgsfieldQuotedPrompt = ""
+                                    }
+                                    result.toString()
+                                }
+                            }
+                        }
+                        else -> {
+                            val result = EmaMcpConnector.callHiggsfieldTool(context, call.name, call.arguments)
+                            val media = EmaMcpConnector.saveMediaFromToolResult(context, result)
+                            if (media.isNotEmpty()) {
+                                withContext(Dispatchers.Main) {
+                                    media.forEach { item ->
+                                        messages.add(
+                                            ChatMessage(
+                                                text = if (item.kind == "video") "ویدئوی ساخته‌شده با Higgsfield" else "تصویر ساخته‌شده با Higgsfield",
+                                                fromUser = false,
+                                                mediaPath = item.path,
+                                                mediaKind = item.kind
+                                            )
+                                        )
+                                    }
+                                }
+                            }
+                            result.toString()
+                        }
+                    }
+                },
                 onTextDelta = onTextDelta,
                 onProviderSwitch = onProviderSwitch
             )
@@ -2151,7 +2377,7 @@ fun NaeemApp(
                     throw IllegalStateException("برای دریافت مدل‌های زنده ابتدا وارد حساب EMA شو.")
                 }
                 val catalog = GisooCatalogClient(BuildConfig.CHAT_GATEWAY_URL, token)
-                var available = catalog.models(type.catalogType).filter { !it.isFree && it.price.isNotBlank() }
+                var available = catalog.models(type.catalogType).sortedWith(compareBy<GisooCatalogModel> { if (it.isFree) 0 else 1 }.thenBy { it.name })
                 if (!referenceBase64.isNullOrBlank() && (type == ChatToolIntentType.IMAGE || type == ChatToolIntentType.VIDEO)) {
                     available = available.filter { item ->
                         val caps = item.capabilitiesJson
@@ -2214,16 +2440,26 @@ fun NaeemApp(
         val explicitVideoRequest = Regex(
             "(?:video|clip|ویدیو|ویدئو|کلیپ|فیلم).{0,55}(?:بساز|تولید|ایجاد|ساخت|generate|create|make)|(?:بساز|تولید|ایجاد|ساخت|generate|create|make).{0,55}(?:video|clip|ویدیو|ویدئو|کلیپ|فیلم)"
         ).containsMatchIn(finalQuestion.lowercase())
-        val shouldEditImage = !explicitVideoRequest && imageAttachmentsToSend.isNotEmpty() && (isImageEditRequest(finalQuestion) || imageMode)
-        val shouldGenerateImage = !explicitVideoRequest && !shouldEditImage && (imageMode || isImageGenerationRequest(finalQuestion))
-        if (!toolIntentConfirmed) {
+        val useHiggsfieldForThisRequest = higgsfieldMediaMode
+        if (useHiggsfieldForThisRequest) higgsfieldMediaMode = false
+        val shouldEditImage = !useHiggsfieldForThisRequest && !explicitVideoRequest && imageAttachmentsToSend.isNotEmpty() && (isImageEditRequest(finalQuestion) || imageMode)
+        val shouldGenerateImage = !useHiggsfieldForThisRequest && !explicitVideoRequest && !shouldEditImage && (imageMode || isImageGenerationRequest(finalQuestion))
+        if (!toolIntentConfirmed && !useHiggsfieldForThisRequest) {
             val toolIntents = ChatToolIntentRouter.detectAll(
                 finalQuestion,
                 imageMode = imageMode && !explicitVideoRequest,
                 imageGeneration = shouldGenerateImage,
                 imageEdit = shouldEditImage,
                 searchMode = searchMode
-            ).filter { it != ChatToolIntentType.IMAGE }
+            )
+            val mediaIntent = toolIntents.firstOrNull { it == ChatToolIntentType.IMAGE || it == ChatToolIntentType.VIDEO }
+            if (mediaIntent != null) {
+                pendingMediaRouteType = mediaIntent
+                pendingMediaRoutePrompt = finalQuestion
+                pendingMediaRouteReference = imageToSend
+                showMediaRouteChooser = true
+                return
+            }
             if (toolIntents.isNotEmpty()) {
                 if (toolIntents.size > 1) {
                     openChatToolChoices(toolIntents, finalQuestion, imageToSend)
@@ -2285,7 +2521,7 @@ fun NaeemApp(
             }
             return
         }
-        if (shouldGenerateImage && !imageConfirmed) {
+        if (shouldGenerateImage && !imageConfirmed && !EmaMcpConnector.isHiggsfieldConnected(context)) {
             busy = true
             error = ""
             scope.launch {
@@ -2677,61 +2913,67 @@ fun NaeemApp(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text(if (isEnglish) "Chat history" else "تاریخچهٔ گفتگوها", color = Gold, fontWeight = FontWeight.Bold)
+                            Row(
+                                Modifier.weight(1f).clickable { showDrawerChatHistory = !showDrawerChatHistory },
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    if (showDrawerChatHistory) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                    contentDescription = null, tint = Gold, modifier = Modifier.size(19.dp)
+                                )
+                                Text(if (isEnglish) "Previous chats" else "چت‌های پیشین", color = Gold, fontWeight = FontWeight.Bold)
+                            }
                             TextButton(onClick = { scope.launch { drawerState.close(); showConversationManager = true } }) {
                                 Text(if (isEnglish) "All" else "همه", color = SupraGlass.Ice)
                             }
                         }
-                        val recentDrawerThreads = conversationStore.list(includeArchived = false)
-                            .filter { thread -> thread.messages.any { it.fromUser } }
-                            .take(8)
-                        if (recentDrawerThreads.isEmpty()) {
-                            Text(if (isEnglish) "No previous chats yet." else "هنوز گفتگوی قبلی‌ای ثبت نشده است.", color = Muted, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
-                        } else {
-                            LazyColumn(
-                                modifier = Modifier.fillMaxWidth().heightIn(max = 235.dp),
-                                verticalArrangement = Arrangement.spacedBy(3.dp)
-                            ) {
-                                items(recentDrawerThreads, key = { it.id }) { thread ->
-                                    NavigationDrawerItem(
-                                        label = {
-                                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                                Text(thread.title, maxLines = 1, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                                            }
-                                        },
-                                        selected = thread.id == activeConversationId,
-                                        icon = { Icon(Icons.Default.ChatBubbleOutline, contentDescription = null, tint = if (thread.id == activeConversationId) Gold else Muted) },
-                                        onClick = {
-                                            if (!busy) {
-                                                val previousId = activeConversationId
-                                                scope.launch {
-                                                    conversationStore.save(previousId, messages)
-                                                    if (conversationCloudReady && chatUserId.isNotBlank() && messages.any { it.fromUser }) {
-                                                        runCatching { syncConversationToCloud(previousId) }
-                                                    }
-                                                    if (conversationStore.switchTo(thread.id)) {
-                                                        activeConversationId = thread.id
-                                                        selectedChatProvider = "auto"
-                                                        model = store.model()
-                                                        context.getSharedPreferences("ema_provider_preferences", Context.MODE_PRIVATE)
-                                                            .edit().putString("chat_provider", "auto").apply()
-                                                        conversationReload++
-                                                        conversationRefresh++
-                                                        drawerState.close()
+                        if (showDrawerChatHistory) {
+                            val recentDrawerThreads = conversationStore.list(includeArchived = false)
+                                .filter { thread -> thread.messages.any { it.fromUser } }
+                                .take(8)
+                            if (recentDrawerThreads.isEmpty()) {
+                                Text(if (isEnglish) "No previous chats yet." else "هنوز گفتگوی قبلی‌ای ثبت نشده است.", color = Muted, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
+                            } else {
+                                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    recentDrawerThreads.forEach { thread ->
+                                        NavigationDrawerItem(
+                                            label = {
+                                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                    Text(thread.title, maxLines = 1, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                                                    val preview = thread.messages.lastOrNull { !it.fromUser }?.text
+                                                        ?: thread.messages.lastOrNull()?.text.orEmpty()
+                                                    Text(preview.replace(Regex("\\s+"), " "), maxLines = 1, color = Muted, fontSize = 10.sp)
+                                                }
+                                            },
+                                            selected = thread.id == activeConversationId,
+                                            icon = { Icon(Icons.Default.ChatBubbleOutline, contentDescription = null, tint = if (thread.id == activeConversationId) Gold else Muted) },
+                                            onClick = {
+                                                if (!busy) {
+                                                    val previousId = activeConversationId
+                                                    scope.launch {
+                                                        conversationStore.save(previousId, messages)
+                                                        if (conversationCloudReady && chatUserId.isNotBlank() && messages.any { it.fromUser }) {
+                                                            runCatching { syncConversationToCloud(previousId) }
+                                                        }
+                                                        if (conversationStore.switchTo(thread.id)) {
+                                                            activeConversationId = thread.id
+                                                            selectedChatProvider = "auto"
+                                                            model = store.model()
+                                                            context.getSharedPreferences("ema_provider_preferences", Context.MODE_PRIVATE)
+                                                                .edit().putString("chat_provider", "auto").apply()
+                                                            conversationReload++
+                                                            conversationRefresh++
+                                                            drawerState.close()
+                                                        }
                                                     }
                                                 }
                                             }
-                                        }
-                                    )
+                                        )
+                                    }
                                 }
                             }
                         }
-                        NavigationDrawerItem(
-                            label = { Text(if (isEnglish) "Manage all conversations" else "مدیریت کامل تاریخچه", fontSize = 11.sp) },
-                            selected = false,
-                            icon = { Icon(Icons.Default.History, contentDescription = null, tint = SupraGlass.Ice) },
-                            onClick = { scope.launch { drawerState.close(); showConversationManager = true } }
-                        )
                         NavigationDrawerItem(
                             label = { Text(if (isEnglish) "Gallery" else "گالری", fontSize = 12.sp) },
                             selected = false,
@@ -2751,6 +2993,12 @@ fun NaeemApp(
                         NavigationDrawerItem(label = { Text(appText("شبکه اجتماعی ایما", isEnglish), fontSize = 12.sp) }, selected = false,
                             icon = { Icon(Icons.Default.Groups, contentDescription = null) },
                             onClick = { scope.launch { drawerState.close(); showEmaSocial = true } })
+                        NavigationDrawerItem(label = { Text(appText("ایجنت‌های هوشمند", isEnglish), fontSize = 12.sp) }, selected = false,
+                            icon = { Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = Color(0xFF9B8CFF)) },
+                            onClick = { scope.launch { drawerState.close(); showAgent = true } })
+                        NavigationDrawerItem(label = { Text(appText("مرکز ارتباطات هوشمند", isEnglish), fontSize = 12.sp) }, selected = false,
+                            icon = { Icon(Icons.Default.Forum, contentDescription = null, tint = Gold) },
+                            onClick = { scope.launch { drawerState.close(); showCommunicationHub = true } })
                         NavigationDrawerItem(label = { Text(appText("اتصال به کامپیوتر", isEnglish), fontSize = 12.sp) }, selected = false,
                             icon = { Icon(Icons.Default.Computer, contentDescription = null) },
                             onClick = { scope.launch { drawerState.close(); showPcControl = true } })
@@ -2820,8 +3068,8 @@ fun NaeemApp(
                         }
                     },
                     actions = {
-                        IconButton(onClick = { showWorkspace = true }) {
-                            Icon(Icons.Default.Groups, contentDescription = if (isEnglish) "AI Workspace" else "دفتر کار هوشمند EMA", tint = Color(0xFF9B8CFF))
+                        IconButton(onClick = { showPluginCenter = true }) {
+                            Icon(Icons.Default.Extension, contentDescription = if (isEnglish) "Connector plugins" else "کانکتور پلاگین", tint = Color(0xFF9B8CFF))
                         }
                         IconButton(onClick = { showSettings = true }) {
                             Icon(Icons.Default.Settings, contentDescription = if (isEnglish) "Settings" else "تنظیمات", tint = Gold)
@@ -3216,6 +3464,73 @@ fun NaeemApp(
                                 }
                             )
                         }
+
+                        if (showMediaRouteChooser) {
+                            val routeType = pendingMediaRouteType
+                            val higgsfieldConnected = EmaMcpConnector.isHiggsfieldConnected(context)
+                            Box(
+                                modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.62f))
+                                    .clickable { showMediaRouteChooser = false },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(0.92f).widthIn(max = 440.dp).padding(12.dp).clickable { },
+                                    shape = RoundedCornerShape(22.dp), color = Panel,
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x665E8F99))
+                                ) {
+                                    Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                        Text(if (routeType == ChatToolIntentType.VIDEO) "برای ساخت ویدئو از کدام مسیر استفاده کنیم؟" else "برای ساخت تصویر از کدام مسیر استفاده کنیم؟",
+                                            color = Gold, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                                        Text("ایما دو مسیر جدا دارد. انتخاب با توست؛ قبل از اجرا اعتبار و هزینهٔ مسیر انتخابی بررسی می‌شود.",
+                                            color = Color.White, style = MaterialTheme.typography.bodySmall)
+                                        Surface(
+                                            onClick = {
+                                                val type = routeType
+                                                val request = pendingMediaRoutePrompt
+                                                val reference = pendingMediaRouteReference
+                                                showMediaRouteChooser = false
+                                                higgsfieldMediaMode = false
+                                                if (type != null) openChatToolChooser(type, request, reference)
+                                            },
+                                            color = Color(0xFF263746), shape = RoundedCornerShape(14.dp),
+                                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x665E8F99))
+                                        ) {
+                                            Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                                Text("استودیوی خود ایما", color = Color.White, fontWeight = FontWeight.SemiBold)
+                                                Text("انتخاب از مدل‌های رایگان و پولی؛ بررسی موجودی کیف پول و نمایش هزینه پیش از تولید.",
+                                                    color = Muted, style = MaterialTheme.typography.labelSmall)
+                                            }
+                                        }
+                                        Surface(
+                                            onClick = {
+                                                if (higgsfieldConnected) {
+                                                    val request = pendingMediaRoutePrompt
+                                                    showMediaRouteChooser = false
+                                                    higgsfieldMediaMode = true
+                                                    prompt = request
+                                                    sendMessage(toolIntentConfirmed = true, questionOverride = request)
+                                                }
+                                            },
+                                            enabled = higgsfieldConnected,
+                                            color = if (higgsfieldConnected) Color(0xFF263746) else Color(0xFF20252C),
+                                            shape = RoundedCornerShape(14.dp),
+                                            border = androidx.compose.foundation.BorderStroke(1.dp, if (higgsfieldConnected) Gold.copy(alpha = 0.7f) else Color(0x334F6B8C))
+                                        ) {
+                                            Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                                Text("پلاگین Higgsfield", color = if (higgsfieldConnected) Color.White else Muted, fontWeight = FontWeight.SemiBold)
+                                                Text(if (higgsfieldConnected)
+                                                    "با حساب متصل خودت؛ ابتدا دسترسی و اعتبار سرویس بررسی و سپس برای اجرا تأیید گرفته می‌شود."
+                                                    else "هنوز به حساب Higgsfield متصل نیستی. از کانکتور پلاگین آن را متصل کن.",
+                                                    color = Muted, style = MaterialTheme.typography.labelSmall)
+                                            }
+                                        }
+                                        TextButton(onClick = { showMediaRouteChooser = false }, modifier = Modifier.align(Alignment.End)) {
+                                            Text("فعلاً نه", color = Muted)
+                                        }
+                                    }
+                                }
+                            }
+                        }
                         if (showChatToolChooser) {
                             val tool = pendingChatToolType
                             Box(
@@ -3318,6 +3633,7 @@ fun NaeemApp(
                                                         ) {
                                                             Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                                                 Text(cleanEmaModelName(option.name), color = Color.White, fontWeight = FontWeight.SemiBold)
+                                                                Text(if (option.isFree) "رایگان" else option.price.ifBlank { "هزینه پیش از اجرا برآورد می‌شود" }, color = if (option.isFree) Color(0xFF9ED8B0) else Gold, style = MaterialTheme.typography.labelSmall)
                                                                 if (option.description.isNotBlank()) Text(cleanEmaModelName(option.description), color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 2)
                                                             }
                                                         }
@@ -3387,7 +3703,8 @@ fun NaeemApp(
                                                                 startVoiceCapture?.invoke()
                                                             }
                                                             ChatToolIntentType.IMAGE -> {
-                                                                // Image generation/editing uses the dedicated in-chat model and cost-confirmation flow.
+                                                                // Respect the selected EMA Studio model before starting its wallet quote flow.
+                                                                selectedModel?.let { imageModel = "gisoo:" + it.id; store.saveImageModel(imageModel) }
                                                                 prompt = requestText
                                                                 sendMessage(toolIntentConfirmed = true)
                                                             }
@@ -3951,6 +4268,36 @@ fun NaeemApp(
                         }
                     }
                 }
+                pendingEmaPluginToolApproval?.let { pending ->
+                    Card(
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                        colors = CardDefaults.cardColors(containerColor = SupraGlass.Glass),
+                        shape = RoundedCornerShape(18.dp)
+                    ) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("تأیید اجرای ابزار Higgsfield", color = Gold, fontWeight = FontWeight.Bold)
+                            Text(
+                                if (pending.call.name == "generate_image") "ساخت تصویر با حساب Higgsfield"
+                                else "ساخت ویدئو با حساب Higgsfield",
+                                color = Color.White,
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                            Text(pending.quoteSummary, color = Muted, style = MaterialTheme.typography.bodySmall)
+                            Text("فقط با تأیید تو اجرا می‌شود. در صورت لغو، هیچ تولیدی ثبت نمی‌شود.", color = Muted, style = MaterialTheme.typography.labelSmall)
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                                Button(
+                                    onClick = { pending.completion.complete(true) },
+                                    colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Ink),
+                                    modifier = Modifier.weight(1f)
+                                ) { Text("تأیید و تولید") }
+                                OutlinedButton(
+                                    onClick = { pending.completion.complete(false) },
+                                    modifier = Modifier.weight(1f)
+                                ) { Text("لغو", color = Color.White) }
+                            }
+                        }
+                    }
+                }
                 pendingAssistantAction?.let { action ->
                     Card(
                         modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
@@ -4026,6 +4373,14 @@ fun NaeemApp(
                                         SelectionContainer {
                                             Text(msg.text, color = SupraGlass.Silver, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 20.sp))
                                         }
+                                    }
+                                    if (!msg.fromUser && !msg.provider.isNullOrBlank() && msg.text != "…") {
+                                        Text(
+                                            msg.provider,
+                                            color = SupraGlass.Muted,
+                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                            modifier = Modifier.padding(top = 4.dp)
+                                        )
                                     }
                                     if (msg.fromUser && msg.dnaSaved) {
                                         var showDnaBadge by remember(msg.text) { mutableStateOf(true) }
@@ -4212,6 +4567,26 @@ fun NaeemApp(
                             model = model,
                             apiKey = apiKey
                         )
+                    }
+                }
+            }
+        }
+
+        if (showCommunicationHub) {
+            Dialog(onDismissRequest = { showCommunicationHub = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = SupraGlass.Night) {
+                    ModuleScreenBackdrop("hub") {
+                        EmaCommunicationCenter(accessToken = chatAccessToken, onClose = { showCommunicationHub = false })
+                    }
+                }
+            }
+        }
+
+        if (showPluginCenter) {
+            Dialog(onDismissRequest = { showPluginCenter = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = SupraGlass.Night) {
+                    ModuleScreenBackdrop("hub") {
+                        EmaPluginCenter(onClose = { showPluginCenter = false })
                     }
                 }
             }
@@ -4642,7 +5017,19 @@ fun NaeemApp(
                             accessTokenProvider = chatAccessTokenProvider,
                             isEnglish = isEnglish,
                             onClose = { showWorkspace = false },
-                            onRequestLogin = { showWorkspace = false; onRequestLogin() }
+                            onRequestLogin = { showWorkspace = false; onRequestLogin() },
+                            onVideoCreated = { bytes, videoPrompt, modelName ->
+                                val saved = withContext(Dispatchers.IO) { dataStore.saveVideo(bytes, videoPrompt, modelName) }
+                                albumVideos = dataStore.videos()
+                                messages.add(ChatMessage(
+                                    "ویدیوی پروژه با مدل «$modelName» ساخته شد و در گالری EMA ذخیره شد.",
+                                    false,
+                                    mediaPath = saved.file.absolutePath,
+                                    mediaKind = "video"
+                                ))
+                                conversationStore.save(activeConversationId, messages)
+                                conversationRefresh++
+                            }
                         )
                     }
                 }
@@ -5078,6 +5465,29 @@ fun NaeemApp(
             )
         }
 
+        if (showUpdateNotice && updateNoticeLines.isNotEmpty()) {
+            AlertDialog(
+                onDismissRequest = { showUpdateNotice = false },
+                containerColor = Panel,
+                title = { Text(if (isEnglish) "What's new in EMA" else "خبرهای تازهٔ ایما", color = Gold, fontWeight = FontWeight.Bold) },
+                text = {
+                    Column(
+                        Modifier.fillMaxWidth().heightIn(max = 300.dp).verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        updateNoticeLines.forEach { line ->
+                            Text(line, color = Color.White, style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { showUpdateNotice = false }) {
+                        Text(if (isEnglish) "Got it" else "متوجه شدم", color = Gold)
+                    }
+                }
+            )
+        }
+
         if (showConversationManager) {
             val visibleThreads = remember(conversationStore, conversationSearch, showArchivedConversations, conversationRefresh) {
                 conversationStore.search(conversationSearch, showArchivedConversations)
@@ -5122,7 +5532,10 @@ fun NaeemApp(
                                     Card(colors = CardDefaults.cardColors(containerColor = SupraGlass.Glass)) {
                                         Column(Modifier.fillMaxWidth().padding(horizontal = 7.dp, vertical = 5.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                                             Text(thread.title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1)
-                                            Text(thread.messages.size.toString() + " پیام" + if (thread.id == activeConversationId) " • گفت‌وگوی فعلی" else "", color = Muted, fontSize = 10.sp)
+                                            val preview = thread.messages.lastOrNull { !it.fromUser }?.text
+                                                ?: thread.messages.lastOrNull()?.text.orEmpty()
+                                            Text(preview.replace(Regex("\\s+"), " "), color = Muted, fontSize = 10.sp, maxLines = 1)
+                                            Text(thread.messages.size.toString() + " پیام" + if (thread.id == activeConversationId) " • گفت‌وگوی فعلی" else "", color = Muted, fontSize = 9.sp)
                                             Row(horizontalArrangement = Arrangement.spacedBy(1.dp), verticalAlignment = Alignment.CenterVertically) {
                                                 if (thread.archivedAt == null) {
                                                     TextButton(onClick = {
