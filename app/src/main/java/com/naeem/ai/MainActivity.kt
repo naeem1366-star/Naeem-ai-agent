@@ -4336,11 +4336,10 @@ fun NaeemApp(
                                 fontWeight = FontWeight.SemiBold,
                                 style = MaterialTheme.typography.labelMedium
                             )
-                            if (busy && activeThinkingConnector == "web") {
-                                EmaThinkingBrandLogo("", "web")
-                            } else if (busy && activeThinkingConnector.isNotBlank()) {
+                            if (busy && activeThinkingConnector.isNotBlank()) {
                                 EmaThinkingBrandLogo("", activeThinkingConnector)
-                            } else if (busy && thinkingProviderLabel.isNotBlank()) {
+                            }
+                            if (busy && thinkingProviderLabel.isNotBlank()) {
                                 EmaThinkingBrandLogo(thinkingProviderLabel)
                             }
                         }
