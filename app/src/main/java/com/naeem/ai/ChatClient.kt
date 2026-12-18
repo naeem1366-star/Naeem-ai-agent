@@ -371,7 +371,21 @@ class ChatClient {
                 }
                 throw ChatGatewayException(response.code, "خطای چت (HTTP ${response.code}): $detail ${hint}".trim())
             }
-            val responseJson = JSONObject(raw)
+            if (raw.isBlank()) {
+                throw ChatGatewayException(
+                    502,
+                    "درگاه چت پاسخ خالی برگرداند (HTTP ${response.code}، نوع پاسخ: ${contentType.ifBlank { "نامشخص" }}). این پاسخ قابل پردازش نیست؛ لطفاً دوباره تلاش کن."
+                )
+            }
+            if (!raw.trimStart().startsWith("{")) {
+                throw ChatGatewayException(
+                    502,
+                    "درگاه چت به‌جای پاسخ JSON، پاسخ نامعتبر برگرداند (HTTP ${response.code}، نوع پاسخ: ${contentType.ifBlank { "نامشخص" }})."
+                )
+            }
+            val responseJson = runCatching { JSONObject(raw) }.getOrElse { error ->
+                throw ChatGatewayException(502, "ساختار پاسخ درگاه چت ناقص یا خراب است: ${error.message ?: "JSON نامعتبر"}")
+            }
             val providerInfo = responseJson.optJSONObject("ema_provider")
             val providerName = providerInfo?.optString("name").orEmpty()
             val providerModel = providerInfo?.optString("model").orEmpty()
