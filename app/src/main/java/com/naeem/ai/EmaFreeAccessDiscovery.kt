@@ -114,6 +114,13 @@ object EmaFreeAccessDiscovery {
         }
         val checkedAt = System.currentTimeMillis()
         result.onSuccess { models ->
+            models.forEach { model ->
+                EmaCapabilityInstaller.registerDiscovered(
+                    app, "openrouter:${model.id}", model.name, "model",
+                    "https://openrouter.ai/models/${model.id}",
+                    "مدل رایگان شناسایی‌شده از کاتالوگ عمومی OpenRouter"
+                )
+            }
             val array = org.json.JSONArray()
             models.forEach { model ->
                 array.put(JSONObject().put("id", model.id).put("name", model.name).put("provider", model.provider))
