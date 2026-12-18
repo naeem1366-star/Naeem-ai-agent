@@ -71,6 +71,14 @@ object EmaFreeAccessDiscovery {
     suspend fun refresh(context: Context) = lock.withLock {
         val app = context.applicationContext
         restore(app)
+        val lastCheck = mutableState.value.checkedAt
+        if (lastCheck > 0L && System.currentTimeMillis() - lastCheck < TimeUnit.DAYS.toMillis(1)) {
+            mutableState.value = mutableState.value.copy(
+                loading = false,
+                message = "فهرست امروز به‌روز است؛ بررسی بعدی حداکثر تا ۲۴ ساعت آینده انجام می‌شود."
+            )
+            return@withLock
+        }
         mutableState.value = mutableState.value.copy(loading = true, message = "در حال بررسی مدل‌های رایگان فعال…")
         val result = withContext(Dispatchers.IO) {
             runCatching {
