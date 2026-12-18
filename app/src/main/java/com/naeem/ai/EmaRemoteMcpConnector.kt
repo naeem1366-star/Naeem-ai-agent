@@ -49,6 +49,7 @@ data class EmaRemoteMcpState(
 object EmaRemoteMcpConnector {
     private const val PREFS_NAME = "ema_remote_mcp_secure_v1"
     private val http = OkHttpClient.Builder()
+        .dns(EmaFallbackDns)
         .connectTimeout(20, TimeUnit.SECONDS)
         .readTimeout(45, TimeUnit.SECONDS)
         .writeTimeout(20, TimeUnit.SECONDS)
