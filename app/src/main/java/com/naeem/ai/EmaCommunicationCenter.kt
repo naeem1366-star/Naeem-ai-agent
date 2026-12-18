@@ -293,6 +293,7 @@ fun EmaPluginCenter(accessToken: String, onClose: () -> Unit) {
             FreeAccessMarketplace(state = freeAccessState)
             NewlyDiscoveredPlugins(state = registryState)
             PluginCatalogSection(
+                accessToken = accessToken,
                 higgsfieldState = higgsfieldState,
                 telegramConnected = telegramConnected,
                 telegramBusy = telegramBusy,
@@ -545,6 +546,7 @@ private fun NewlyDiscoveredPlugins(state: EmaMcpRegistryState) {
 
 @Composable
 private fun PluginCatalogSection(
+    accessToken: String,
     higgsfieldState: EmaMcpConnectState,
     telegramConnected: Boolean,
     telegramBusy: Boolean,
