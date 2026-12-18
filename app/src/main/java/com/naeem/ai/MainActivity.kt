@@ -4359,7 +4359,20 @@ fun NaeemApp(
                     Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF3A2425)), modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
                         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(error, color = Color(0xFFFFC4C4), style = MaterialTheme.typography.bodySmall)
-                            if (error.contains("403") || error.contains("مدل گفت‌وگو") || error.contains("تشخیص گفتار")) {
+                            if (error.contains("503") && messages.lastOrNull { it.fromUser } != null) {
+                                OutlinedButton(
+                                    onClick = {
+                                        val lastRequest = messages.lastOrNull { it.fromUser }?.text.orEmpty()
+                                        error = ""
+                                        openChatToolChooser(ChatToolIntentType.IMAGE, lastRequest, null)
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Icon(Icons.Default.AutoAwesome, contentDescription = null)
+                                    Spacer(Modifier.width(7.dp))
+                                    Text("ادامه ساخت با ابزارهای استودیوی ایما")
+                                }
+                            } else if (error.contains("403") || error.contains("مدل گفت‌وگو") || error.contains("تشخیص گفتار")) {
                                 OutlinedButton(
                                     onClick = {
                                         gisooInitialCategory = "audio_stt"
