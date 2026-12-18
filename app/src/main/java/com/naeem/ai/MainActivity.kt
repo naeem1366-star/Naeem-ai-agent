@@ -7,6 +7,9 @@ import androidx.media3.ui.PlayerView
 import android.content.Context
 import android.content.Intent
 import android.widget.Toast
+import android.widget.ImageView
+import android.graphics.drawable.PictureDrawable
+import com.caverock.androidsvg.SVG
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.Base64
@@ -272,6 +275,48 @@ data class ChatMessage(
     val mediaPath: String? = null,
     val mediaKind: String? = null
 )
+
+@Composable
+private fun EmaThinkingBrandLogo(providerLabel: String, connectorId: String = "") {
+    val context = LocalContext.current
+    val normalized = (connectorId.ifBlank { providerLabel }).lowercase()
+    val asset = when {
+        normalized.contains("higgsfield") -> "higgsfield.svg"
+        normalized.contains("anthropic") || normalized.contains("claude") -> "anthropic.svg"
+        normalized.contains("openai") || normalized.contains("gpt") || normalized.contains("chatgpt") -> "openai.svg"
+        normalized.contains("groq") -> "groq.svg"
+        normalized.contains("deepseek") -> "deepseek.svg"
+        normalized.contains("google") || normalized.contains("gemini") -> "google.svg"
+        normalized.contains("perplexity") -> "perplexity.svg"
+        normalized.contains("qwen") || normalized.contains("alibaba") -> "qwen.svg"
+        normalized.contains("mistral") -> "mistralai.svg"
+        normalized.contains("kimi") || normalized.contains("moonshot") -> "moonshotai.svg"
+        normalized.contains("canva") -> "canva.svg"
+        normalized.contains("github") -> "github.svg"
+        normalized.contains("gmail") -> "gmail.svg"
+        normalized.contains("notion") -> "notion.svg"
+        normalized.contains("figma") -> "figma.svg"
+        normalized.contains("slack") -> "slack.svg"
+        else -> ""
+    }
+    val drawable = remember(asset) {
+        if (asset.isBlank()) null else runCatching {
+            context.assets.open("provider-logos/$asset").use { input ->
+                PictureDrawable(SVG.getFromInputStream(input).renderToPicture())
+            }
+        }.getOrNull()
+    }
+    if (drawable != null) {
+        Surface(color = Color.White, shape = RoundedCornerShape(6.dp), modifier = Modifier.size(20.dp)) {
+            AndroidView(
+                factory = { ImageView(it).apply { scaleType = ImageView.ScaleType.FIT_CENTER; setImageDrawable(drawable) } },
+                modifier = Modifier.padding(2.dp).size(16.dp)
+            )
+        }
+    } else if (connectorId == "web") {
+        Icon(Icons.Default.TravelExplore, contentDescription = "جست‌وجوی وب", tint = SupraGlass.Ice, modifier = Modifier.size(18.dp))
+    }
+}
 
 private data class PendingEmaPluginToolApproval(
     val call: EmaMcpToolCall,
@@ -971,6 +1016,20 @@ fun NaeemApp(
     var selectedFileText by remember { mutableStateOf<String?>(null) }
     var selectedFileName by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
+    var thinkingProviderLabel by remember { mutableStateOf("") }
+    var activeThinkingConnector by remember { mutableStateOf("") }
+    LaunchedEffect(busy) {
+        if (!busy) {
+            thinkingProviderLabel = ""
+            activeThinkingConnector = ""
+        } else {
+            while (isActive && busy) {
+                val label = client.lastProviderLabel
+                if (label.isNotBlank()) thinkingProviderLabel = label
+                delay(250)
+            }
+        }
+    }
     var listening by remember { mutableStateOf(false) }
     var showSttCostConfirm by remember { mutableStateOf(false) }
     var pendingSttFile by remember { mutableStateOf<java.io.File?>(null) }
@@ -1478,6 +1537,8 @@ fun NaeemApp(
                 mcpTools = EmaMcpConnector.openAiToolDefinitionsForChat(context)
                     .takeIf { EmaMcpConnector.isHiggsfieldConnected(context) && it.length() > 0 },
                 onMcpToolCall = { call ->
+                    withContext(Dispatchers.Main) { activeThinkingConnector = "higgsfield" }
+                    try {
                     when (call.name) {
                         "estimate_image_cost", "estimate_video_cost" -> {
                             val result = EmaMcpConnector.callHiggsfieldTool(context, call.name, call.arguments)
@@ -1562,6 +1623,9 @@ fun NaeemApp(
                             }
                             result.toString()
                         }
+                    }
+                    } finally {
+                        withContext(Dispatchers.Main) { activeThinkingConnector = "" }
                     }
                 },
                 onTextDelta = onTextDelta,
@@ -2790,7 +2854,9 @@ fun NaeemApp(
                         }
                     }
                     val answer = if (searchMode) {
+                        withContext(Dispatchers.Main) { activeThinkingConnector = "web" }
                         val findings = deepSearchClient.search(finalQuestion, 8, BuildConfig.CHAT_GATEWAY_URL, accessTokenForMemory)
+                        withContext(Dispatchers.Main) { activeThinkingConnector = "" }
                         val sourceText = findings.mapIndexed { index, item -> "[$index] ${item.title}\n${item.snippet}\nURL: ${item.url}" }.joinToString("\n\n")
                         val researchPrompt = "برای پرسش زیر یک گزارش پژوهشی دقیق و فارسی بنویس. از منابع زیر استفاده کن، ادعاها را به شماره منبع ارجاع بده، اختلاف اطلاعات را مشخص کن و در پایان فهرست منابع را با URL کامل بیاور. اگر منابع کافی نیستند صادقانه بگو.\n\nپرسش: $finalQuestion\n\nمنابع وب:\n$sourceText$userContext"
                         val report = sendChat(researchPrompt, image = imageToSend, imageAttachments = imageAttachmentsToSend, paidFeature = featureForThisMessage, paidModelConfirmed = chatModelConfirmed, approvedPaidCredits = approvedPaidCredits, onTextDelta = onTextDelta, onProviderSwitch = onProviderSwitch)
@@ -4252,19 +4318,31 @@ fun NaeemApp(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Text(
-                            appText(when {
-                                speechPlaying -> "در حال صحبت با تو"
-                                listening -> "در حال شنیدن صدای تو"
-                                searchMode && busy -> "در حال جست‌وجو و بررسی منابع…"
-                                imageMode && busy -> "در حال ساخت تصویر…"
-                                busy -> "دارم فکر می‌کنم…"
-                                else -> "حالت مکالمه فعال است"
-                            }, isEnglish),
-                            color = Gold,
-                            fontWeight = FontWeight.SemiBold,
-                            style = MaterialTheme.typography.labelMedium
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(7.dp)
+                        ) {
+                            Text(
+                                appText(when {
+                                    speechPlaying -> "در حال صحبت با تو"
+                                    listening -> "در حال شنیدن صدای تو"
+                                    searchMode && busy -> "در حال جست‌وجو و بررسی منابع…"
+                                    imageMode && busy -> "در حال ساخت تصویر…"
+                                    busy -> "دارم فکر می‌کنم…"
+                                    else -> "حالت مکالمه فعال است"
+                                }, isEnglish),
+                                color = Gold,
+                                fontWeight = FontWeight.SemiBold,
+                                style = MaterialTheme.typography.labelMedium
+                            )
+                            if (busy && activeThinkingConnector == "web") {
+                                EmaThinkingBrandLogo("", "web")
+                            } else if (busy && activeThinkingConnector.isNotBlank()) {
+                                EmaThinkingBrandLogo("", activeThinkingConnector)
+                            } else if (busy && thinkingProviderLabel.isNotBlank()) {
+                                EmaThinkingBrandLogo(thinkingProviderLabel)
+                            }
+                        }
                         if (busy && (searchMode || imageMode)) {
                             LinearProgressIndicator(
                                 Modifier.fillMaxWidth().padding(top = 2.dp),
