@@ -2464,6 +2464,29 @@ fun NaeemApp(
                         supportsReference
                     }
                 }
+                if (type == ChatToolIntentType.IMAGE) {
+                    // Show only models that EMA can actually quote and run. If a
+                    // reference image is attached, keep only models advertising image input.
+                    available = available.filter { candidate ->
+                        val rates = candidate.pricingRates
+                        val hasPrice = listOf(
+                            "per_image", "image_per_image", "price_per_image", "usd_per_image",
+                            "output_per_image", "image_output_per_image", "per_request",
+                            "price_per_request", "usd_per_request", "output_per_million",
+                            "image_output_per_million", "output_usd_per_million", "usd_output_per_million",
+                            "completion_per_million", "output_tokens_per_million", "image_output_tokens_per_million",
+                            "input_per_million", "image_input_per_million", "input_usd_per_million",
+                            "usd_input_per_million", "prompt_per_million", "input_tokens_per_million",
+                            "image_input_tokens_per_million"
+                        ).any { (rates[it] ?: 0.0) > 0.0 }
+                        val caps = runCatching { org.json.JSONObject(candidate.capabilitiesJson) }.getOrDefault(org.json.JSONObject())
+                        val acceptsReference = caps.optBoolean("image_input") || caps.optBoolean("input_image") ||
+                            caps.optBoolean("reference_images") || caps.optBoolean("supports_reference_images") ||
+                            candidate.id.contains("nano-banana", true) ||
+                            candidate.id in setOf("gemini-3.1-flash-image", "gemini-3-pro-image", "gemini-3.1-flash-lite-image")
+                        hasPrice && (referenceBase64.isNullOrBlank() || acceptsReference)
+                    }
+                }
                 pendingChatToolModels = available
                 val preferredId = when (type) {
                     ChatToolIntentType.IMAGE -> imageModel.removePrefix("gisoo:")
@@ -2600,7 +2623,7 @@ fun NaeemApp(
             }
             return
         }
-        if (shouldGenerateImage && !imageConfirmed && !EmaMcpConnector.isHiggsfieldConnected(context)) {
+        if (shouldGenerateImage && !imageConfirmed && !useHiggsfieldForThisRequest) {
             busy = true
             error = ""
             scope.launch {
