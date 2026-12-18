@@ -23,8 +23,8 @@ android {
         applicationId 'com.naeem.ai'
         minSdk 26
         targetSdk 35
-        versionCode 151
-        versionName '151-EMA-COMMAND-CENTER'
+        versionCode 155
+        versionName '155-EMA-HIGGSFIELD-CHAT-TOOLS'
         buildConfigField 'String', 'CHAT_GATEWAY_URL', '"' + chatGatewayUrl.replace('\\', '\\\\').replace('"', '\\"') + '"'
     }
 
@@ -208,7 +208,16 @@ def providerLogoFiles = [
     "google.svg": "https://cdn.jsdelivr.net/npm/simple-icons@v15/icons/google.svg",
     "x.svg": "https://cdn.jsdelivr.net/npm/simple-icons@v15/icons/x.svg",
     "mistralai.svg": "https://cdn.jsdelivr.net/npm/simple-icons@v15/icons/mistralai.svg",
-    "moonshotai.svg": "https://cdn.jsdelivr.net/npm/simple-icons@v15/icons/moonshot.svg"
+    "moonshotai.svg": "https://cdn.jsdelivr.net/npm/simple-icons@v15/icons/moonshot.svg",
+    "canva.svg": "https://cdn.jsdelivr.net/npm/simple-icons@v15/icons/canva.svg",
+    "whatsapp.svg": "https://cdn.jsdelivr.net/npm/simple-icons@v15/icons/whatsapp.svg",
+    "instagram.svg": "https://cdn.jsdelivr.net/npm/simple-icons@v15/icons/instagram.svg",
+    "telegram.svg": "https://cdn.jsdelivr.net/npm/simple-icons@v15/icons/telegram.svg",
+    "notion.svg": "https://cdn.jsdelivr.net/npm/simple-icons@v15/icons/notion.svg",
+    "github.svg": "https://cdn.jsdelivr.net/npm/simple-icons@v15/icons/github.svg",
+    "dropbox.svg": "https://cdn.jsdelivr.net/npm/simple-icons@v15/icons/dropbox.svg",
+    "slack.svg": "https://cdn.jsdelivr.net/npm/simple-icons@v15/icons/slack.svg",
+    "discord.svg": "https://cdn.jsdelivr.net/npm/simple-icons@v15/icons/discord.svg"
 ]
 tasks.register("downloadProviderLogos") {
     outputs.files(providerLogoFiles.keySet().collect { file("$projectDir/src/main/assets/provider-logos/" + it) })
