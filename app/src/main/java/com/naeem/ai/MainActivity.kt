@@ -1015,6 +1015,11 @@ fun NaeemApp(
     var pendingChatToolLoading by remember { mutableStateOf(false) }
     var pendingChatToolError by remember { mutableStateOf("") }
     var pendingChatToolShowDetails by remember { mutableStateOf(false) }
+    var showMediaRouteChooser by remember { mutableStateOf(false) }
+    var pendingMediaRouteType by remember { mutableStateOf<ChatToolIntentType?>(null) }
+    var pendingMediaRoutePrompt by remember { mutableStateOf("") }
+    var pendingMediaRouteReference by remember { mutableStateOf<String?>(null) }
+    var higgsfieldMediaMode by remember { mutableStateOf(false) }
     val emaChatCatalog = remember { GisooCatalogClient(BuildConfig.CHAT_GATEWAY_URL, chatAccessToken) }
     var showExperientialModelsDialog by remember { mutableStateOf(false) }
     var experientialModels by remember { mutableStateOf<List<ChatModelOption>>(emptyList()) }
@@ -2372,7 +2377,7 @@ fun NaeemApp(
                     throw IllegalStateException("برای دریافت مدل‌های زنده ابتدا وارد حساب EMA شو.")
                 }
                 val catalog = GisooCatalogClient(BuildConfig.CHAT_GATEWAY_URL, token)
-                var available = catalog.models(type.catalogType).filter { !it.isFree && it.price.isNotBlank() }
+                var available = catalog.models(type.catalogType).sortedWith(compareBy<GisooCatalogModel> { if (it.isFree) 0 else 1 }.thenBy { it.name })
                 if (!referenceBase64.isNullOrBlank() && (type == ChatToolIntentType.IMAGE || type == ChatToolIntentType.VIDEO)) {
                     available = available.filter { item ->
                         val caps = item.capabilitiesJson
@@ -2435,18 +2440,25 @@ fun NaeemApp(
         val explicitVideoRequest = Regex(
             "(?:video|clip|ویدیو|ویدئو|کلیپ|فیلم).{0,55}(?:بساز|تولید|ایجاد|ساخت|generate|create|make)|(?:بساز|تولید|ایجاد|ساخت|generate|create|make).{0,55}(?:video|clip|ویدیو|ویدئو|کلیپ|فیلم)"
         ).containsMatchIn(finalQuestion.lowercase())
-        val shouldEditImage = !explicitVideoRequest && imageAttachmentsToSend.isNotEmpty() && (isImageEditRequest(finalQuestion) || imageMode)
-        val shouldGenerateImage = !explicitVideoRequest && !shouldEditImage && (imageMode || isImageGenerationRequest(finalQuestion))
-        if (!toolIntentConfirmed) {
+        val useHiggsfieldForThisRequest = higgsfieldMediaMode
+        if (useHiggsfieldForThisRequest) higgsfieldMediaMode = false
+        val shouldEditImage = !useHiggsfieldForThisRequest && !explicitVideoRequest && imageAttachmentsToSend.isNotEmpty() && (isImageEditRequest(finalQuestion) || imageMode)
+        val shouldGenerateImage = !useHiggsfieldForThisRequest && !explicitVideoRequest && !shouldEditImage && (imageMode || isImageGenerationRequest(finalQuestion))
+        if (!toolIntentConfirmed && !useHiggsfieldForThisRequest) {
             val toolIntents = ChatToolIntentRouter.detectAll(
                 finalQuestion,
                 imageMode = imageMode && !explicitVideoRequest,
                 imageGeneration = shouldGenerateImage,
                 imageEdit = shouldEditImage,
                 searchMode = searchMode
-            ).filter {
-                it != ChatToolIntentType.IMAGE &&
-                    !(it == ChatToolIntentType.VIDEO && EmaMcpConnector.isHiggsfieldConnected(context))
+            )
+            val mediaIntent = toolIntents.firstOrNull { it == ChatToolIntentType.IMAGE || it == ChatToolIntentType.VIDEO }
+            if (mediaIntent != null) {
+                pendingMediaRouteType = mediaIntent
+                pendingMediaRoutePrompt = finalQuestion
+                pendingMediaRouteReference = imageToSend
+                showMediaRouteChooser = true
+                return
             }
             if (toolIntents.isNotEmpty()) {
                 if (toolIntents.size > 1) {
@@ -3452,6 +3464,73 @@ fun NaeemApp(
                                 }
                             )
                         }
+
+                        if (showMediaRouteChooser) {
+                            val routeType = pendingMediaRouteType
+                            val higgsfieldConnected = EmaMcpConnector.isHiggsfieldConnected(context)
+                            Box(
+                                modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.62f))
+                                    .clickable { showMediaRouteChooser = false },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(0.92f).widthIn(max = 440.dp).padding(12.dp).clickable { },
+                                    shape = RoundedCornerShape(22.dp), color = Panel,
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x665E8F99))
+                                ) {
+                                    Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                        Text(if (routeType == ChatToolIntentType.VIDEO) "برای ساخت ویدئو از کدام مسیر استفاده کنیم؟" else "برای ساخت تصویر از کدام مسیر استفاده کنیم؟",
+                                            color = Gold, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                                        Text("ایما دو مسیر جدا دارد. انتخاب با توست؛ قبل از اجرا اعتبار و هزینهٔ مسیر انتخابی بررسی می‌شود.",
+                                            color = Color.White, style = MaterialTheme.typography.bodySmall)
+                                        Surface(
+                                            onClick = {
+                                                val type = routeType
+                                                val request = pendingMediaRoutePrompt
+                                                val reference = pendingMediaRouteReference
+                                                showMediaRouteChooser = false
+                                                higgsfieldMediaMode = false
+                                                if (type != null) openChatToolChooser(type, request, reference)
+                                            },
+                                            color = Color(0xFF263746), shape = RoundedCornerShape(14.dp),
+                                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x665E8F99))
+                                        ) {
+                                            Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                                Text("استودیوی خود ایما", color = Color.White, fontWeight = FontWeight.SemiBold)
+                                                Text("انتخاب از مدل‌های رایگان و پولی؛ بررسی موجودی کیف پول و نمایش هزینه پیش از تولید.",
+                                                    color = Muted, style = MaterialTheme.typography.labelSmall)
+                                            }
+                                        }
+                                        Surface(
+                                            onClick = {
+                                                if (higgsfieldConnected) {
+                                                    val request = pendingMediaRoutePrompt
+                                                    showMediaRouteChooser = false
+                                                    higgsfieldMediaMode = true
+                                                    prompt = request
+                                                    sendMessage(toolIntentConfirmed = true)
+                                                }
+                                            },
+                                            enabled = higgsfieldConnected,
+                                            color = if (higgsfieldConnected) Color(0xFF263746) else Color(0xFF20252C),
+                                            shape = RoundedCornerShape(14.dp),
+                                            border = androidx.compose.foundation.BorderStroke(1.dp, if (higgsfieldConnected) Gold.copy(alpha = 0.7f) else Color(0x334F6B8C))
+                                        ) {
+                                            Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                                Text("پلاگین Higgsfield", color = if (higgsfieldConnected) Color.White else Muted, fontWeight = FontWeight.SemiBold)
+                                                Text(if (higgsfieldConnected)
+                                                    "با حساب متصل خودت؛ ابتدا دسترسی و اعتبار سرویس بررسی و سپس برای اجرا تأیید گرفته می‌شود."
+                                                    else "هنوز به حساب Higgsfield متصل نیستی. از مرکز پلاگین‌ها آن را متصل کن.",
+                                                    color = Muted, style = MaterialTheme.typography.labelSmall)
+                                            }
+                                        }
+                                        TextButton(onClick = { showMediaRouteChooser = false }, modifier = Modifier.align(Alignment.End)) {
+                                            Text("فعلاً نه", color = Muted)
+                                        }
+                                    }
+                                }
+                            }
+                        }
                         if (showChatToolChooser) {
                             val tool = pendingChatToolType
                             Box(
@@ -3623,7 +3702,8 @@ fun NaeemApp(
                                                                 startVoiceCapture?.invoke()
                                                             }
                                                             ChatToolIntentType.IMAGE -> {
-                                                                // Image generation/editing uses the dedicated in-chat model and cost-confirmation flow.
+                                                                // Respect the selected EMA Studio model before starting its wallet quote flow.
+                                                                selectedModel?.let { imageModel = "gisoo:" + it.id; store.saveImageModel(imageModel) }
                                                                 prompt = requestText
                                                                 sendMessage(toolIntentConfirmed = true)
                                                             }
