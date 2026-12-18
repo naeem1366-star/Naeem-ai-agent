@@ -1018,18 +1018,6 @@ fun NaeemApp(
     var busy by remember { mutableStateOf(false) }
     var thinkingProviderLabel by remember { mutableStateOf("") }
     var activeThinkingConnector by remember { mutableStateOf("") }
-    LaunchedEffect(busy) {
-        if (!busy) {
-            thinkingProviderLabel = ""
-            activeThinkingConnector = ""
-        } else {
-            while (isActive && busy) {
-                val label = client.lastProviderLabel
-                if (label.isNotBlank()) thinkingProviderLabel = label
-                delay(250)
-            }
-        }
-    }
     var listening by remember { mutableStateOf(false) }
     var showSttCostConfirm by remember { mutableStateOf(false) }
     var pendingSttFile by remember { mutableStateOf<java.io.File?>(null) }
@@ -1472,6 +1460,19 @@ fun NaeemApp(
     }
     val listState = rememberLazyListState()
     val client = remember { ChatClient() }
+    LaunchedEffect(busy) {
+        if (!busy) {
+            thinkingProviderLabel = ""
+            activeThinkingConnector = ""
+        } else {
+            thinkingProviderLabel = ""
+            while (isActive && busy) {
+                val label = client.lastProviderLabel
+                if (label.isNotBlank()) thinkingProviderLabel = label
+                delay(250)
+            }
+        }
+    }
     val twinAnalyzer = remember { DigitalTwinAnalyzer(client) }
     suspend fun learnDna(userText: String, assistantText: String) {
         // Persist concrete life events locally before optional AI enrichment.
