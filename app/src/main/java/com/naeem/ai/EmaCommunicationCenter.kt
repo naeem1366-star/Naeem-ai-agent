@@ -236,17 +236,22 @@ fun EmaPluginCenter(onClose: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val higgsfieldState by EmaMcpConnector.state.collectAsState()
-    LaunchedEffect(Unit) { EmaMcpConnector.refreshStatus(context) }
+    val freeAccessState by EmaFreeAccessDiscovery.state.collectAsState()
+    LaunchedEffect(Unit) {
+        EmaMcpConnector.refreshStatus(context)
+        EmaFreeAccessDiscovery.restore(context)
+    }
     Surface(Modifier.fillMaxSize(), color = Color(0xFF101722)) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Column(Modifier.weight(1f)) {
-                    Text("مرکز پلاگین‌های ایما", color = Color(0xFFE7C77B), style = MaterialTheme.typography.titleLarge)
-                    Text("نصب، حذف و مدیریت ابزارهای متصل به ایما", color = Color(0xFFADB8C8), style = MaterialTheme.typography.bodySmall)
+                    Text("کانکتور پلاگین", color = Color(0xFFE7C77B), style = MaterialTheme.typography.titleLarge)
+                    Text("اتصال حساب‌ها، ابزارها و دسترسی‌های رایگان", color = Color(0xFFADB8C8), style = MaterialTheme.typography.bodySmall)
                 }
                 TextButton(onClick = onClose) { Text("بستن", color = Color(0xFFE7C77B)) }
             }
             Text("هر سرویس فقط پس از تکمیل اتصال رسمی و مجوزهای لازم قابل استفاده خواهد بود؛ انتخاب از فهرست به‌تنهایی به معنی اتصال حساب نیست.", color = Color(0xFFADB8C8), style = MaterialTheme.typography.bodySmall)
+            FreeAccessMarketplace(state = freeAccessState)
             PluginCatalogSection(
                 higgsfieldState = higgsfieldState,
                 onConnectHiggsfield = {
@@ -320,6 +325,57 @@ private data class EmaPluginEntry(
     val setup: String,
     val capability: String
 )
+
+
+@Composable
+private fun FreeAccessMarketplace(state: EmaFreeAccessState) {
+    val freeAccounts = listOf(
+        Triple("Google AI Studio", "سهمیه رایگان مدل‌های Gemini برای توسعه‌دهندگان", "محدودیت‌ها و مدل‌های مجاز ممکن است تغییر کنند."),
+        Triple("Groq", "دسترسی رایگان محدود به برخی مدل‌ها", "سهمیه به مدل، حساب و محدودیت سرویس بستگی دارد."),
+        Triple("Hugging Face", "اعتبار محدود استنتاج برای حساب‌های رایگان", "مقدار اعتبار با وضعیت حساب و ارائه‌دهنده تغییر می‌کند.")
+    )
+    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1A2635))) {
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("دسترسی رایگان و اعتبارهای هدیه", color = Color(0xFFE7C77B), style = MaterialTheme.typography.titleMedium)
+            Text(
+                "ایما هنگام شروع برنامه فهرست عمومی مدل‌های رایگان را بررسی می‌کند. سهمیه حساب، اعتبار آزمایشی و هدیه جداگانه‌اند؛ فقط وقتی موجودی یا سهمیه از خود سرویس قابل تأیید باشد، عدد دقیق نمایش داده می‌شود.",
+                color = Color(0xFFADB8C8), style = MaterialTheme.typography.bodySmall
+            )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (state.loading) CircularProgressIndicator(Modifier.size(15.dp), strokeWidth = 2.dp, color = Color(0xFFE7C77B))
+                Text(state.message, color = if (state.models.isNotEmpty()) Color(0xFF8DD9B0) else Color(0xFFFFC98B), style = MaterialTheme.typography.labelSmall)
+            }
+            Text("مدل‌های رایگان شناسایی‌شده", color = Color.White, fontWeight = FontWeight.SemiBold)
+            if (state.models.isEmpty()) {
+                Text("پس از بررسی آنلاین، مدل‌هایی که قیمت ورودی و خروجی آن‌ها صفر باشد اینجا نمایش داده می‌شوند.", color = Color(0xFFADB8C8), style = MaterialTheme.typography.bodySmall)
+            } else {
+                state.models.forEach { model ->
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(model.name, color = Color.White, style = MaterialTheme.typography.bodySmall, maxLines = 2)
+                            Text(model.id, color = Color(0xFFADB8C8), style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                        }
+                        Text("رایگان", color = Color(0xFF8DD9B0), style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+            }
+            Text("آخرین بررسی: " + EmaFreeAccessDiscovery.formatCheckedAt(state.checkedAt), color = Color(0xFFADB8C8), style = MaterialTheme.typography.labelSmall)
+            HorizontalDivider(color = Color(0x334C617A))
+            Text("سهمیه رایگان حساب‌ها", color = Color.White, fontWeight = FontWeight.SemiBold)
+            freeAccounts.forEach { item ->
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(item.first, color = Color(0xFFE7C77B), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                    Text(item.second, color = Color.White, style = MaterialTheme.typography.bodySmall)
+                    Text(item.third, color = Color(0xFFADB8C8), style = MaterialTheme.typography.labelSmall)
+                }
+            }
+            Text(
+                "اعتبار هدیه یا آزمایشی سرویس‌های پولی: پس از اتصال حساب، ایما فقط اعتبار واقعی و قابل‌تأیید همان حساب را نشان می‌دهد؛ داشتن اشتراک به‌تنهایی به معنی قابل‌استفاده‌بودن اعتبار در ایما نیست.",
+                color = Color(0xFFFFC98B), style = MaterialTheme.typography.labelSmall
+            )
+        }
+    }
+}
 
 @Composable
 private fun PluginCatalogSection(
