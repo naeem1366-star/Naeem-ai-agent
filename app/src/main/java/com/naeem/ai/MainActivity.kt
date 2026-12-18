@@ -1119,6 +1119,8 @@ fun NaeemApp(
     var toolbarInputBounds by remember { mutableStateOf<Rect?>(null) }
     var toolbarSendBounds by remember { mutableStateOf<Rect?>(null) }
     LaunchedEffect(Unit) {
+        // Refresh the public free-model catalog once when EMA starts; no user content or credentials are sent.
+        launch { runCatching { EmaFreeAccessDiscovery.refresh(context) } }
         // The toolbar tutorial is intentionally disabled; the intro video is the only launch presentation.
         showToolbarTutorial = false
         toolbarTutorialPrefs.edit().putBoolean("top_toolbar_tutorial_v5_done", true).apply()
@@ -2993,7 +2995,7 @@ fun NaeemApp(
                         NavigationDrawerItem(label = { Text(appText("شبکه اجتماعی ایما", isEnglish), fontSize = 12.sp) }, selected = false,
                             icon = { Icon(Icons.Default.Groups, contentDescription = null) },
                             onClick = { scope.launch { drawerState.close(); showEmaSocial = true } })
-                        NavigationDrawerItem(label = { Text(appText("مرکز پلاگین‌ها", isEnglish), fontSize = 12.sp) }, selected = false,
+                        NavigationDrawerItem(label = { Text(appText("کانکتور پلاگین", isEnglish), fontSize = 12.sp) }, selected = false,
                             icon = { Icon(Icons.Default.Apps, contentDescription = null, tint = Gold) },
                             onClick = { scope.launch { drawerState.close(); showPluginCenter = true } })
                         NavigationDrawerItem(label = { Text(appText("مرکز ارتباطات هوشمند", isEnglish), fontSize = 12.sp) }, selected = false,
