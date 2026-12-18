@@ -4505,10 +4505,21 @@ fun NaeemApp(
                                             verticalArrangement = Arrangement.spacedBy(5.dp)
                                         ) {
                                             Text(
-                                                appText("دارم فکر می‌کنم…", isEnglish),
+                                                appText(mediaGenerationLabel.ifBlank { "دارم فکر می‌کنم…" }, isEnglish),
                                                 color = SupraGlass.Muted,
                                                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp)
                                             )
+                                            if (activeThinkingConnector.isNotBlank()) {
+                                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                    EmaThinkingBrandLogo("", activeThinkingConnector)
+                                                    Text("در حال کار با Higgsfield", color = SupraGlass.Muted, style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp))
+                                                }
+                                            } else if (thinkingProviderLabel.isNotBlank()) {
+                                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                    EmaThinkingBrandLogo(thinkingProviderLabel)
+                                                    Text(thinkingProviderLabel, color = SupraGlass.Muted, style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp), maxLines = 1)
+                                                }
+                                            }
                                             LinearProgressIndicator(
                                                 modifier = Modifier.width(92.dp).height(2.dp),
                                                 color = Gold,
@@ -4521,12 +4532,18 @@ fun NaeemApp(
                                         }
                                     }
                                     if (!msg.fromUser && !msg.provider.isNullOrBlank() && msg.text != "…") {
-                                        Text(
-                                            msg.provider,
-                                            color = SupraGlass.Muted,
-                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                                            modifier = Modifier.padding(top = 4.dp)
-                                        )
+                                        Row(
+                                            modifier = Modifier.padding(top = 5.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            EmaThinkingBrandLogo(msg.provider)
+                                            Text(
+                                                msg.provider,
+                                                color = SupraGlass.Muted,
+                                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp)
+                                            )
+                                        }
                                     }
                                     if (msg.fromUser && msg.dnaSaved) {
                                         var showDnaBadge by remember(msg.text) { mutableStateOf(true) }
