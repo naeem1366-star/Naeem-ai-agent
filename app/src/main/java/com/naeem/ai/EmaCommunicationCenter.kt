@@ -238,9 +238,11 @@ fun EmaPluginCenter(onClose: () -> Unit) {
     val scope = rememberCoroutineScope()
     val higgsfieldState by EmaMcpConnector.state.collectAsState()
     val freeAccessState by EmaFreeAccessDiscovery.state.collectAsState()
+    val registryState by EmaMcpRegistryDiscovery.state.collectAsState()
     LaunchedEffect(Unit) {
         EmaMcpConnector.refreshStatus(context)
         EmaFreeAccessDiscovery.restore(context)
+        EmaMcpRegistryDiscovery.restore(context)
     }
     Surface(Modifier.fillMaxSize(), color = Color(0xFF101722)) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -252,6 +254,7 @@ fun EmaPluginCenter(onClose: () -> Unit) {
                 TextButton(onClick = onClose) { Text("بستن", color = Color(0xFFE7C77B)) }
             }
             FreeAccessMarketplace(state = freeAccessState)
+            NewlyDiscoveredPlugins(state = registryState)
             PluginCatalogSection(
                 higgsfieldState = higgsfieldState,
                 onConnectHiggsfield = {
@@ -373,6 +376,35 @@ private fun FreeAccessMarketplace(state: EmaFreeAccessState) {
                 "اعتبار هدیه یا آزمایشی سرویس‌های پولی: پس از اتصال حساب، ایما فقط اعتبار واقعی و قابل‌تأیید همان حساب را نشان می‌دهد؛ داشتن اشتراک به‌تنهایی به معنی قابل‌استفاده‌بودن اعتبار در ایما نیست.",
                 color = Color(0xFFFFC98B), style = MaterialTheme.typography.labelSmall
             )
+        }
+    }
+}
+
+
+@Composable
+private fun NewlyDiscoveredPlugins(state: EmaMcpRegistryState) {
+    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1A2635))) {
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Text("پلاگین‌های تازه پیدا‌شده", color = Color(0xFFE7C77B), style = MaterialTheme.typography.titleMedium)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (state.loading) CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp, color = Color(0xFFE7C77B))
+                Text(state.message, color = Color(0xFFADB8C8), style = MaterialTheme.typography.labelSmall)
+            }
+            if (state.servers.isEmpty()) {
+                Text("ابزارهای تازه پس از بررسی روزانه اینجا نمایش داده می‌شوند.", color = Color(0xFFADB8C8), style = MaterialTheme.typography.bodySmall)
+            } else {
+                state.servers.take(12).forEach { server ->
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(server.id.substringAfterLast('/'), color = Color.White, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                        if (server.description.isNotBlank()) {
+                            Text(server.description, color = Color(0xFFADB8C8), style = MaterialTheme.typography.bodySmall, maxLines = 2)
+                        }
+                        Text("در صف بررسی و آماده‌سازی اتصال", color = Color(0xFFFFC98B), style = MaterialTheme.typography.labelSmall)
+                    }
+                    HorizontalDivider(color = Color(0x334C617A))
+                }
+            }
+            Text("آخرین بررسی: " + EmaMcpRegistryDiscovery.formatCheckedAt(state.checkedAt), color = Color(0xFFADB8C8), style = MaterialTheme.typography.labelSmall)
         }
     }
 }
