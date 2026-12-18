@@ -307,10 +307,10 @@ private fun EmaThinkingBrandLogo(providerLabel: String, connectorId: String = ""
         }.getOrNull()
     }
     if (drawable != null) {
-        Surface(color = Color.White, shape = RoundedCornerShape(6.dp), modifier = Modifier.size(20.dp)) {
+        Surface(color = Color.White, shape = RoundedCornerShape(50.dp), modifier = Modifier.size(22.dp)) {
             AndroidView(
                 factory = { ImageView(it).apply { scaleType = ImageView.ScaleType.FIT_CENTER; setImageDrawable(drawable) } },
-                modifier = Modifier.padding(2.dp).size(16.dp)
+                modifier = Modifier.padding(3.dp).size(16.dp)
             )
         }
     } else if (connectorId == "web") {
@@ -1016,6 +1016,7 @@ fun NaeemApp(
     var selectedFileText by remember { mutableStateOf<String?>(null) }
     var selectedFileName by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
+    var mediaGenerationLabel by remember { mutableStateOf("") }
     var thinkingProviderLabel by remember { mutableStateOf("") }
     var activeThinkingConnector by remember { mutableStateOf("") }
     var listening by remember { mutableStateOf(false) }
@@ -1581,7 +1582,9 @@ fun NaeemApp(
                                     "کاربر اجرای تولید را لغو کرد؛ هیچ تصویری یا ویدئویی ساخته نشد و هزینه‌ای مصرف نشد."
                                 } else {
                                     val approvedArguments = JSONObject(call.arguments.toString())
-                                    approvedArguments.put("params", JSONObject().put("ref", quoteRef))
+                                    val approvedParams = JSONObject(approvedArguments.optJSONObject("params")?.toString() ?: "{}")
+                                    approvedParams.put("ref", quoteRef)
+                                    approvedArguments.put("params", approvedParams)
                                     val result = EmaMcpConnector.callHiggsfieldTool(
                                         context, call.name, approvedArguments, userApprovedWrite = true
                                     )
@@ -1626,7 +1629,8 @@ fun NaeemApp(
                         }
                     }
                     } finally {
-                        withContext(Dispatchers.Main) { activeThinkingConnector = "" }
+                        // Keep the connector badge visible for the full assistant/tool turn.
+                        // LaunchedEffect(busy) clears it when the complete turn finishes.
                     }
                 },
                 onTextDelta = onTextDelta,
@@ -2460,6 +2464,29 @@ fun NaeemApp(
                         supportsReference
                     }
                 }
+                if (type == ChatToolIntentType.IMAGE) {
+                    // Show only models that EMA can actually quote and run. If a
+                    // reference image is attached, keep only models advertising image input.
+                    available = available.filter { candidate ->
+                        val rates = candidate.pricingRates
+                        val hasPrice = listOf(
+                            "per_image", "image_per_image", "price_per_image", "usd_per_image",
+                            "output_per_image", "image_output_per_image", "per_request",
+                            "price_per_request", "usd_per_request", "output_per_million",
+                            "image_output_per_million", "output_usd_per_million", "usd_output_per_million",
+                            "completion_per_million", "output_tokens_per_million", "image_output_tokens_per_million",
+                            "input_per_million", "image_input_per_million", "input_usd_per_million",
+                            "usd_input_per_million", "prompt_per_million", "input_tokens_per_million",
+                            "image_input_tokens_per_million"
+                        ).any { (rates[it] ?: 0.0) > 0.0 }
+                        val caps = runCatching { org.json.JSONObject(candidate.capabilitiesJson) }.getOrDefault(org.json.JSONObject())
+                        val acceptsReference = caps.optBoolean("image_input") || caps.optBoolean("input_image") ||
+                            caps.optBoolean("reference_images") || caps.optBoolean("supports_reference_images") ||
+                            candidate.id.contains("nano-banana", true) ||
+                            candidate.id in setOf("gemini-3.1-flash-image", "gemini-3-pro-image", "gemini-3.1-flash-lite-image")
+                        hasPrice && (referenceBase64.isNullOrBlank() || acceptsReference)
+                    }
+                }
                 pendingChatToolModels = available
                 val preferredId = when (type) {
                     ChatToolIntentType.IMAGE -> imageModel.removePrefix("gisoo:")
@@ -2539,6 +2566,11 @@ fun NaeemApp(
                 return
             }
         }
+        mediaGenerationLabel = when {
+            explicitVideoRequest -> "در حال ساخت ویدئو…"
+            shouldGenerateImage || shouldEditImage -> "در حال ساخت تصویر…"
+            else -> ""
+        }
         if (shouldEditImage && !imageConfirmed) {
             busy = true
             error = ""
@@ -2591,7 +2623,7 @@ fun NaeemApp(
             }
             return
         }
-        if (shouldGenerateImage && !imageConfirmed && !EmaMcpConnector.isHiggsfieldConnected(context)) {
+        if (shouldGenerateImage && !imageConfirmed && !useHiggsfieldForThisRequest) {
             busy = true
             error = ""
             scope.launch {
@@ -2875,7 +2907,7 @@ fun NaeemApp(
                     messages.removeAt(messages.lastIndex)
                 }
                 error = e.message ?: "خطای نامشخص"
-            } finally { busy = false }
+            } finally { busy = false; mediaGenerationLabel = "" }
         }
     }
 
@@ -3609,7 +3641,7 @@ fun NaeemApp(
                                 modifier = Modifier.fillMaxSize()
                                     .background(Color.Black.copy(alpha = 0.54f))
                                     .clickable { showChatToolChooser = false },
-                                contentAlignment = Alignment.BottomCenter
+                                contentAlignment = Alignment.Center
                             ) {
                                 Surface(
                                     modifier = Modifier.fillMaxWidth(0.94f).widthIn(max = 430.dp)
@@ -3723,8 +3755,38 @@ fun NaeemApp(
                                                         Modifier.fillMaxWidth().background(Color(0xFF242B35), RoundedCornerShape(12.dp)).padding(12.dp),
                                                         verticalArrangement = Arrangement.spacedBy(4.dp)
                                                     ) {
-                                                        Text(cleanEmaModelName(recommended.name), color = Color.White, fontWeight = FontWeight.SemiBold)
+                                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                            EmaThinkingBrandLogo("", recommended.id)
+                                                            Column(Modifier.weight(1f)) {
+                                                                Text(cleanEmaModelName(recommended.name), color = Color.White, fontWeight = FontWeight.SemiBold)
+                                                                Text("پیشنهاد ایما", color = Gold, style = MaterialTheme.typography.labelSmall)
+                                                            }
+                                                            Text(if (recommended.isFree) "رایگان" else recommended.price.ifBlank { "پولی" }, color = if (recommended.isFree) Color(0xFF9ED8B0) else Gold, style = MaterialTheme.typography.labelSmall)
+                                                        }
                                                         if (recommended.description.isNotBlank()) Text(cleanEmaModelName(recommended.description), color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 2)
+                                                    }
+                                                }
+                                                if (tool == ChatToolIntentType.IMAGE && pendingChatToolModels.size > 1) {
+                                                    Text("یا خودت یکی از ابزارهای دیگر را انتخاب کن:", color = Color.White, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelSmall)
+                                                    LazyColumn(Modifier.fillMaxWidth().heightIn(max = 230.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                        items(pendingChatToolModels.filter { it.id != recommended?.id }, key = { it.id }) { option ->
+                                                            val selected = pendingChatToolSelectedModel?.id == option.id
+                                                            Surface(
+                                                                onClick = { pendingChatToolSelectedModel = option },
+                                                                color = if (selected) Color(0xFF34424D) else Color(0xFF242B35),
+                                                                shape = RoundedCornerShape(11.dp),
+                                                                border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) Gold else Color(0x334F6B8C))
+                                                            ) {
+                                                                Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                                                                    EmaThinkingBrandLogo("", option.id)
+                                                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                                        Text(cleanEmaModelName(option.name), color = Color.White, fontWeight = FontWeight.Medium)
+                                                                        Text(if (option.isFree) "رایگان" else option.price.ifBlank { "هزینه پیش از اجرا برآورد می‌شود" }, color = if (option.isFree) Color(0xFF9ED8B0) else Gold, style = MaterialTheme.typography.labelSmall)
+                                                                    }
+                                                                    if (selected) Icon(Icons.Default.CheckCircle, null, tint = Gold)
+                                                                }
+                                                            }
+                                                        }
                                                     }
                                                 }
                                             } else if (!pendingChatToolLoading && pendingChatToolError.isBlank()) {
@@ -4297,7 +4359,20 @@ fun NaeemApp(
                     Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF3A2425)), modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
                         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(error, color = Color(0xFFFFC4C4), style = MaterialTheme.typography.bodySmall)
-                            if (error.contains("403") || error.contains("مدل گفت‌وگو") || error.contains("تشخیص گفتار")) {
+                            if (error.contains("503") && messages.lastOrNull { it.fromUser } != null) {
+                                OutlinedButton(
+                                    onClick = {
+                                        val lastRequest = messages.lastOrNull { it.fromUser }?.text.orEmpty()
+                                        error = ""
+                                        openChatToolChooser(ChatToolIntentType.IMAGE, lastRequest, null)
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Icon(Icons.Default.AutoAwesome, contentDescription = null)
+                                    Spacer(Modifier.width(7.dp))
+                                    Text("ادامه ساخت با ابزارهای استودیوی ایما")
+                                }
+                            } else if (error.contains("403") || error.contains("مدل گفت‌وگو") || error.contains("تشخیص گفتار")) {
                                 OutlinedButton(
                                     onClick = {
                                         gisooInitialCategory = "audio_stt"
@@ -4313,7 +4388,7 @@ fun NaeemApp(
                         }
                     }
                 }
-                if (conversationMode || listening || speechPlaying || (busy && (searchMode || imageMode))) {
+                if (conversationMode || listening || speechPlaying || busy) {
                     Column(
                         Modifier.fillMaxWidth().padding(vertical = 4.dp, horizontal = 4.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -4328,6 +4403,7 @@ fun NaeemApp(
                                     speechPlaying -> "در حال صحبت با تو"
                                     listening -> "در حال شنیدن صدای تو"
                                     searchMode && busy -> "در حال جست‌وجو و بررسی منابع…"
+                                    mediaGenerationLabel.isNotBlank() && busy -> mediaGenerationLabel
                                     imageMode && busy -> "در حال ساخت تصویر…"
                                     busy -> "دارم فکر می‌کنم…"
                                     else -> "حالت مکالمه فعال است"
@@ -4343,7 +4419,7 @@ fun NaeemApp(
                                 EmaThinkingBrandLogo(thinkingProviderLabel)
                             }
                         }
-                        if (busy && (searchMode || imageMode)) {
+                        if (busy) {
                             LinearProgressIndicator(
                                 Modifier.fillMaxWidth().padding(top = 2.dp),
                                 color = SupraGlass.Loading, trackColor = SupraGlass.LoadingTrack
@@ -4442,10 +4518,21 @@ fun NaeemApp(
                                             verticalArrangement = Arrangement.spacedBy(5.dp)
                                         ) {
                                             Text(
-                                                appText("دارم فکر می‌کنم…", isEnglish),
+                                                appText(mediaGenerationLabel.ifBlank { "دارم فکر می‌کنم…" }, isEnglish),
                                                 color = SupraGlass.Muted,
                                                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp)
                                             )
+                                            if (activeThinkingConnector.isNotBlank()) {
+                                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                    EmaThinkingBrandLogo("", activeThinkingConnector)
+                                                    Text("در حال کار با Higgsfield", color = SupraGlass.Muted, style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp))
+                                                }
+                                            } else if (thinkingProviderLabel.isNotBlank()) {
+                                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                    EmaThinkingBrandLogo(thinkingProviderLabel)
+                                                    Text(thinkingProviderLabel, color = SupraGlass.Muted, style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp), maxLines = 1)
+                                                }
+                                            }
                                             LinearProgressIndicator(
                                                 modifier = Modifier.width(92.dp).height(2.dp),
                                                 color = Gold,
@@ -4458,12 +4545,18 @@ fun NaeemApp(
                                         }
                                     }
                                     if (!msg.fromUser && !msg.provider.isNullOrBlank() && msg.text != "…") {
-                                        Text(
-                                            msg.provider,
-                                            color = SupraGlass.Muted,
-                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                                            modifier = Modifier.padding(top = 4.dp)
-                                        )
+                                        Row(
+                                            modifier = Modifier.padding(top = 5.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            EmaThinkingBrandLogo(msg.provider)
+                                            Text(
+                                                msg.provider,
+                                                color = SupraGlass.Muted,
+                                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp)
+                                            )
+                                        }
                                     }
                                     if (msg.fromUser && msg.dnaSaved) {
                                         var showDnaBadge by remember(msg.text) { mutableStateOf(true) }
