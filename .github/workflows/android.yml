@@ -15,6 +15,7 @@ on:
       - "feature/ema-six-real-connectors-20261217"
       - "feature/ema-plugin-tool-execution-20261218"
       - "feature/ema-free-access-discovery-20261218"
+      - "feature/ema-157-stable-candidate-20261218"
 
 permissions:
   contents: write
