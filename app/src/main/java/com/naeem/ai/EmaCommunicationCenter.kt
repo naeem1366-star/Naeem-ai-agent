@@ -411,7 +411,7 @@ private fun discoveredPluginIdentity(rawId: String): Pair<String, String> {
 private fun NewlyDiscoveredPlugins(state: EmaMcpRegistryState) {
     Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1A2635))) {
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-            Text("اپلیکیشن‌ها و ابزارهای تازه", color = Color(0xFFE7C77B), style = MaterialTheme.typography.titleMedium)
+            Text("سرویس‌های شناسایی‌شده", color = Color(0xFFE7C77B), style = MaterialTheme.typography.titleMedium)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (state.loading) CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp, color = Color(0xFFE7C77B))
                 Text(
@@ -420,7 +420,7 @@ private fun NewlyDiscoveredPlugins(state: EmaMcpRegistryState) {
                 )
             }
             if (state.servers.isEmpty()) {
-                Text("موارد تازه پس از شناسایی اینجا نمایش داده می‌شوند.", color = Color(0xFFADB8C8), style = MaterialTheme.typography.bodySmall)
+                Text("این فهرست فقط گزینه‌های پیدا‌شده برای بررسی را نشان می‌دهد؛ نمایش نام به معنی نصب یا فعال بودن نیست.", color = Color(0xFFADB8C8), style = MaterialTheme.typography.bodySmall)
             } else {
                 state.servers.take(12).forEach { server ->
                     val (displayName, logoId) = discoveredPluginIdentity(server.id)
@@ -429,13 +429,13 @@ private fun NewlyDiscoveredPlugins(state: EmaMcpRegistryState) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                                 Text(displayName, color = Color.White, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                                Text("تازه", color = Color(0xFF8DD9B0), style = MaterialTheme.typography.labelSmall)
+                                Text("کشف‌شده", color = Color(0xFF8DD9B0), style = MaterialTheme.typography.labelSmall)
                             }
                             if (server.description.isNotBlank()) {
                                 Text(server.description, color = Color(0xFFADB8C8), style = MaterialTheme.typography.bodySmall, maxLines = 2)
                             }
                             Text(
-                                "وضعیت دسترسی: فعلاً فقط شناسایی شده؛ برای استفاده باید اتصال ایمن و مجوز حساب در ایما فعال شود.",
+                                "وضعیت: فقط در فهرست عمومی پیدا شده؛ هنوز به ایما وصل یا قابل اجرا نیست. برای استفاده، اتصال رسمی، مجوز حساب و آداپتور تأییدشده لازم است.",
                                 color = Color(0xFFFFC98B), style = MaterialTheme.typography.labelSmall
                             )
                         }
