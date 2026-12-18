@@ -120,6 +120,7 @@ import java.io.File
 import java.text.NumberFormat
 import java.util.Locale
 import org.json.JSONObject
+import org.json.JSONArray
 
 internal fun cleanEmaModelName(rawName: String): String {
     val pricingStart = Regex(
@@ -347,8 +348,10 @@ class MainActivity : FragmentActivity() {
         if (callback.scheme != "com.naeem.ai" || callback.host != "plugin-callback") return
         setIntent(Intent(intent).apply { data = null })
         lifecycleScope.launch {
-            runCatching { EmaMcpConnector.handleOAuthCallback(this@MainActivity, callback) }
-                .onFailure { failure ->
+            runCatching {
+                EmaMcpConnector.handleOAuthCallback(this@MainActivity, callback)
+                EmaRemoteMcpConnector.handleOAuthCallback(this@MainActivity, callback)
+            }.onFailure { failure ->
                     Toast.makeText(this@MainActivity, failure.message ?: "اتصال پلاگین ناموفق بود.", Toast.LENGTH_LONG).show()
                     EmaMcpConnector.reportFailure(failure.message ?: "اتصال پلاگین ناموفق بود.")
                 }
@@ -1536,10 +1539,22 @@ fun NaeemApp(
                 providerId = selectedChatProvider,
                 allowPaid = paidModelConfirmed,
                 approvedMaxCredits = approvedPaidCredits,
-                mcpTools = EmaMcpConnector.openAiToolDefinitionsForChat(context)
-                    .takeIf { EmaMcpConnector.isHiggsfieldConnected(context) && it.length() > 0 },
+                mcpTools = JSONArray().apply {
+                    if (EmaMcpConnector.isHiggsfieldConnected(context)) {
+                        val higgsfield = EmaMcpConnector.openAiToolDefinitionsForChat(context)
+                        for (i in 0 until higgsfield.length()) put(higgsfield.getJSONObject(i))
+                    }
+                    val remote = EmaRemoteMcpConnector.openAiToolDefinitionsForChat(context)
+                    for (i in 0 until remote.length()) put(remote.getJSONObject(i))
+                }.takeIf { it.length() > 0 },
                 onMcpToolCall = { call ->
-                    withContext(Dispatchers.Main) { activeThinkingConnector = "higgsfield" }
+                    withContext(Dispatchers.Main) {
+                        activeThinkingConnector = when {
+                            call.name.startsWith("github__") -> "github"
+                            call.name.startsWith("whatsapp__") -> "whatsapp"
+                            else -> "higgsfield"
+                        }
+                    }
                     try {
                     when (call.name) {
                         "estimate_image_cost", "estimate_video_cost" -> {
@@ -1609,7 +1624,18 @@ fun NaeemApp(
                             }
                         }
                         else -> {
-                            val result = EmaMcpConnector.callHiggsfieldTool(context, call.name, call.arguments)
+                            val remoteProvider = when {
+                                call.name.startsWith("github__") -> EmaRemoteMcpProvider.GITHUB
+                                call.name.startsWith("whatsapp__") -> EmaRemoteMcpProvider.WHATSAPP
+                                else -> null
+                            }
+                            val result = if (remoteProvider != null) {
+                                EmaRemoteMcpConnector.callTool(
+                                    context, remoteProvider, call.name.substringAfter("__"), call.arguments
+                                )
+                            } else {
+                                EmaMcpConnector.callHiggsfieldTool(context, call.name, call.arguments)
+                            }
                             val media = EmaMcpConnector.saveMediaFromToolResult(context, result)
                             if (media.isNotEmpty()) {
                                 withContext(Dispatchers.Main) {

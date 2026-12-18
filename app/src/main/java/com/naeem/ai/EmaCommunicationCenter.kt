@@ -237,10 +237,13 @@ fun EmaPluginCenter(onClose: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val higgsfieldState by EmaMcpConnector.state.collectAsState()
+    val githubState by EmaRemoteMcpConnector.githubState.collectAsState()
+    val whatsappState by EmaRemoteMcpConnector.whatsappState.collectAsState()
     val freeAccessState by EmaFreeAccessDiscovery.state.collectAsState()
     val registryState by EmaMcpRegistryDiscovery.state.collectAsState()
     LaunchedEffect(Unit) {
         EmaMcpConnector.refreshStatus(context)
+        EmaRemoteMcpConnector.refreshStatus(context)
         EmaFreeAccessDiscovery.restore(context)
         EmaMcpRegistryDiscovery.restore(context)
     }
@@ -257,13 +260,23 @@ fun EmaPluginCenter(onClose: () -> Unit) {
             NewlyDiscoveredPlugins(state = registryState)
             PluginCatalogSection(
                 higgsfieldState = higgsfieldState,
+                githubState = githubState,
+                whatsappState = whatsappState,
                 onConnectHiggsfield = {
                     scope.launch {
                         runCatching { EmaMcpConnector.beginHiggsfieldConnect(context) }
                             .onFailure { EmaMcpConnector.reportFailure(it.message ?: "شروع ورود Higgsfield ناموفق بود.") }
                     }
                 },
-                onDisconnectHiggsfield = { EmaMcpConnector.disconnectHiggsfield(context) }
+                onDisconnectHiggsfield = { EmaMcpConnector.disconnectHiggsfield(context) },
+                onConnectGitHub = {
+                    scope.launch { runCatching { EmaRemoteMcpConnector.beginConnect(context, EmaRemoteMcpProvider.GITHUB) } }
+                },
+                onDisconnectGitHub = { EmaRemoteMcpConnector.disconnect(context, EmaRemoteMcpProvider.GITHUB) },
+                onConnectWhatsApp = {
+                    scope.launch { runCatching { EmaRemoteMcpConnector.beginConnect(context, EmaRemoteMcpProvider.WHATSAPP) } }
+                },
+                onDisconnectWhatsApp = { EmaRemoteMcpConnector.disconnect(context, EmaRemoteMcpProvider.WHATSAPP) }
             )
         }
     }
@@ -450,8 +463,14 @@ private fun NewlyDiscoveredPlugins(state: EmaMcpRegistryState) {
 @Composable
 private fun PluginCatalogSection(
     higgsfieldState: EmaMcpConnectState,
+    githubState: EmaRemoteMcpState,
+    whatsappState: EmaRemoteMcpState,
     onConnectHiggsfield: () -> Unit,
-    onDisconnectHiggsfield: () -> Unit
+    onDisconnectHiggsfield: () -> Unit,
+    onConnectGitHub: () -> Unit,
+    onDisconnectGitHub: () -> Unit,
+    onConnectWhatsApp: () -> Unit,
+    onDisconnectWhatsApp: () -> Unit
 ) {
     // Official OAuth/MCP connectors are listed separately from internal tools and web search.
     val plugins = remember {
@@ -551,8 +570,21 @@ private fun PluginCatalogSection(
                                     TextButton(onClick = onDisconnectHiggsfield) { Text("قطع اتصال", color = Color(0xFFFFA6A6)) }
                                 }
                             }
+                        } else if (plugin.id == "github" || plugin.id == "whatsapp") {
+                            val remoteState = if (plugin.id == "github") githubState else whatsappState
+                            val connect = if (plugin.id == "github") onConnectGitHub else onConnectWhatsApp
+                            val disconnect = if (plugin.id == "github") onDisconnectGitHub else onDisconnectWhatsApp
+                            Text(remoteState.message, color = if (remoteState.connected) Color(0xFF8DD9B0) else Color(0xFFFFC98B), style = MaterialTheme.typography.labelSmall)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Button(onClick = connect, enabled = !remoteState.busy) {
+                                    if (remoteState.busy) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                                    else Text(if (remoteState.connected) "اتصال مجدد" else "نصب و اتصال")
+                                }
+                                if (remoteState.connected) TextButton(onClick = disconnect) { Text("قطع اتصال", color = Color(0xFFFFA6A6)) }
+                            }
+                            if (remoteState.connected) Text("${remoteState.tools.size} ابزار آماده از حساب متصل", color = Color(0xFF8DD9B0), style = MaterialTheme.typography.labelSmall)
                         } else {
-                            Text("اتصال حساب به‌زودی", color = Color(0xFFADB8C8), style = MaterialTheme.typography.labelSmall)
+                            Text("اتصال نیازمند پیکربندی رسمی سرویس است", color = Color(0xFFADB8C8), style = MaterialTheme.typography.labelSmall)
                         }
                     }
                 }
