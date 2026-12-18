@@ -1,6 +1,10 @@
 package com.naeem.ai
 
 import android.content.Context
+import android.net.Uri
+import android.util.Base64
+import java.security.MessageDigest
+import java.security.SecureRandom
 import android.content.SharedPreferences
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
@@ -49,6 +53,76 @@ class SupabaseAuthClient(context: Context) {
         )
     }.getOrElse {
         context.getSharedPreferences("supabase_auth_session_fallback", Context.MODE_PRIVATE)
+    }
+
+    companion object {
+        const val GOOGLE_REDIRECT_URI = "com.naeem.ai://login-callback"
+        private const val GOOGLE_PKCE_VERIFIER = "google_oauth_code_verifier"
+    }
+
+    fun googleOAuthUrl(): Uri {
+        val verifierBytes = ByteArray(32).also { SecureRandom().nextBytes(it) }
+        val verifier = Base64.encodeToString(verifierBytes, Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)
+        val challenge = Base64.encodeToString(
+            MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray(Charsets.US_ASCII)),
+            Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP
+        )
+        preferences.edit().putString(GOOGLE_PKCE_VERIFIER, verifier).apply()
+        return Uri.parse(EmaSupabaseConfig.URL).buildUpon()
+            .appendPath("auth").appendPath("v1").appendPath("authorize")
+            .appendQueryParameter("provider", "google")
+            .appendQueryParameter("redirect_to", GOOGLE_REDIRECT_URI)
+            .appendQueryParameter("code_challenge", challenge)
+            .appendQueryParameter("code_challenge_method", "s256")
+            .build()
+    }
+
+    suspend fun completeGoogleOAuthCallback(callback: Uri): SupabaseSession = withContext(Dispatchers.IO) {
+        val fragmentParams = callback.fragment?.let { Uri.parse("https://ema.invalid/?$it") }
+        fun parameter(name: String): String =
+            callback.getQueryParameter(name).orEmpty().ifBlank { fragmentParams?.getQueryParameter(name).orEmpty() }
+        val oauthError = parameter("error_description").ifBlank { parameter("error") }
+        if (oauthError.isNotBlank()) {
+            preferences.edit().remove(GOOGLE_PKCE_VERIFIER).apply()
+            throw IOException("ورود با گوگل انجام نشد: $oauthError")
+        }
+
+        val code = callback.getQueryParameter("code").orEmpty()
+        if (code.isNotBlank()) {
+            val verifier = preferences.getString(GOOGLE_PKCE_VERIFIER, "").orEmpty()
+            if (verifier.isBlank()) throw IOException("کد امنیتی ورود گوگل پیدا نشد؛ دوباره تلاش کن.")
+            val data = post("/auth/v1/token?grant_type=pkce",
+                JSONObject().put("auth_code", code).put("code_verifier", verifier))
+            val session = parseSession(data) ?: throw IOException("تبادل امن کد گوگل نشست معتبری برنگرداند.")
+            save(session)
+            preferences.edit().remove(GOOGLE_PKCE_VERIFIER).apply()
+            return@withContext session
+        }
+
+        val accessToken = parameter("access_token")
+        val refreshToken = parameter("refresh_token")
+        if (accessToken.isBlank() || refreshToken.isBlank()) {
+            throw IOException("پاسخ ورود گوگل فاقد کد یا توکن نشست بود؛ تنظیم OAuth در Supabase را بررسی کن.")
+        }
+        val request = Request.Builder()
+            .url(EmaSupabaseConfig.URL + "/auth/v1/user")
+            .header("apikey", EmaSupabaseConfig.PUBLISHABLE_KEY)
+            .header("Authorization", "Bearer " + accessToken)
+            .header("Accept", "application/json")
+            .get().build()
+        val user = http.newCall(request).execute().use { response ->
+            val raw = response.body?.string().orEmpty()
+            if (!response.isSuccessful) throw IOException("اعتبارسنجی حساب گوگل در Supabase ناموفق بود (HTTP " + response.code + ").")
+            JSONObject(raw)
+        }
+        val userId = user.optString("id")
+        if (userId.isBlank()) throw IOException("شناسه حساب از گوگل دریافت نشد.")
+        val now = System.currentTimeMillis() / 1000
+        val session = SupabaseSession(userId = userId, email = user.optString("email"),
+            accessToken = accessToken, refreshToken = refreshToken,
+            expiresAt = now + (parameter("expires_in").toLongOrNull() ?: 3600L))
+        save(session)
+        session
     }
 
     suspend fun claimLoginGift(accessToken: String): JSONObject = withContext(Dispatchers.IO) {
