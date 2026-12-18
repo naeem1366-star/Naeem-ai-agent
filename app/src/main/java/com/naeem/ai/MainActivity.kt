@@ -4415,7 +4415,7 @@ fun NaeemApp(
                         }
                     }
                 }
-                if (conversationMode || listening || speechPlaying || busy) {
+                if (conversationMode || listening || speechPlaying) {
                     Column(
                         Modifier.fillMaxWidth().padding(vertical = 4.dp, horizontal = 4.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
