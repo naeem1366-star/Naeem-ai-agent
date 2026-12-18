@@ -381,30 +381,68 @@ private fun FreeAccessMarketplace(state: EmaFreeAccessState) {
 }
 
 
+private fun discoveredPluginIdentity(rawId: String): Pair<String, String> {
+    val tail = rawId.substringAfterLast('/').substringAfterLast(':')
+        .substringBefore('@').trim()
+    val key = tail.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-')
+    val known = mapOf(
+        "github" to ("GitHub" to "github"),
+        "gmail" to ("Gmail" to "gmail"),
+        "google-drive" to ("Google Drive" to "google-drive"),
+        "google-maps" to ("Google Maps" to "google"),
+        "slack" to ("Slack" to "slack"),
+        "notion" to ("Notion" to "notion"),
+        "figma" to ("Figma" to "figma"),
+        "canva" to ("Canva" to "canva"),
+        "linear" to ("Linear" to "linear"),
+        "stripe" to ("Stripe" to "stripe"),
+        "cloudflare" to ("Cloudflare" to "cloudflare"),
+        "playwright" to ("Playwright" to "playwright"),
+        "filesystem" to ("مدیریت فایل" to "filesystem"),
+        "brave-search" to ("Brave Search" to "brave"),
+        "fetch" to ("ابزار وب" to "web")
+    )
+    return known[key] ?: (tail.replace('-', ' ').replace('_', ' ')
+        .split(' ').filter { it.isNotBlank() }.joinToString(" ") { it.replaceFirstChar { c -> c.uppercase() } }
+        .ifBlank { "ابزار تازه" } to key)
+}
+
 @Composable
 private fun NewlyDiscoveredPlugins(state: EmaMcpRegistryState) {
     Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1A2635))) {
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-            Text("پلاگین‌های تازه پیدا‌شده", color = Color(0xFFE7C77B), style = MaterialTheme.typography.titleMedium)
+            Text("اپلیکیشن‌ها و ابزارهای تازه", color = Color(0xFFE7C77B), style = MaterialTheme.typography.titleMedium)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (state.loading) CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp, color = Color(0xFFE7C77B))
-                Text(state.message, color = Color(0xFFADB8C8), style = MaterialTheme.typography.labelSmall)
+                Text(
+                    if (state.loading) "در حال بررسی موارد تازه…" else state.message,
+                    color = Color(0xFFADB8C8), style = MaterialTheme.typography.labelSmall
+                )
             }
             if (state.servers.isEmpty()) {
-                Text("ابزارهای تازه پس از بررسی روزانه اینجا نمایش داده می‌شوند.", color = Color(0xFFADB8C8), style = MaterialTheme.typography.bodySmall)
+                Text("موارد تازه پس از شناسایی اینجا نمایش داده می‌شوند.", color = Color(0xFFADB8C8), style = MaterialTheme.typography.bodySmall)
             } else {
                 state.servers.take(12).forEach { server ->
-                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(server.id.substringAfterLast('/'), color = Color.White, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
-                        if (server.description.isNotBlank()) {
-                            Text(server.description, color = Color(0xFFADB8C8), style = MaterialTheme.typography.bodySmall, maxLines = 2)
+                    val (displayName, logoId) = discoveredPluginIdentity(server.id)
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        PluginBrandLogo(logoId, displayName)
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                Text(displayName, color = Color.White, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                                Text("تازه", color = Color(0xFF8DD9B0), style = MaterialTheme.typography.labelSmall)
+                            }
+                            if (server.description.isNotBlank()) {
+                                Text(server.description, color = Color(0xFFADB8C8), style = MaterialTheme.typography.bodySmall, maxLines = 2)
+                            }
+                            Text(
+                                "وضعیت دسترسی: فعلاً فقط شناسایی شده؛ برای استفاده باید اتصال ایمن و مجوز حساب در ایما فعال شود.",
+                                color = Color(0xFFFFC98B), style = MaterialTheme.typography.labelSmall
+                            )
                         }
-                        Text("در صف بررسی و آماده‌سازی اتصال", color = Color(0xFFFFC98B), style = MaterialTheme.typography.labelSmall)
                     }
                     HorizontalDivider(color = Color(0x334C617A))
                 }
             }
-            Text("آخرین بررسی: " + EmaMcpRegistryDiscovery.formatCheckedAt(state.checkedAt), color = Color(0xFFADB8C8), style = MaterialTheme.typography.labelSmall)
         }
     }
 }
@@ -501,13 +539,6 @@ private fun PluginCatalogSection(
                                 color = if (higgsfieldState.connected) Color(0xFF8DD9B0) else Color(0xFFFFC98B),
                                 style = MaterialTheme.typography.labelSmall
                             )
-                            if (higgsfieldState.tools.isNotEmpty()) {
-                                Text(
-                                    "ابزارهای شناسایی‌شده: " + higgsfieldState.tools.joinToString("، "),
-                                    color = Color(0xFFB7C9E2),
-                                    style = MaterialTheme.typography.labelSmall
-                                )
-                            }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Button(onClick = onConnectHiggsfield, enabled = !higgsfieldState.busy) {
                                     if (higgsfieldState.busy) {
