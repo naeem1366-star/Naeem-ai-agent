@@ -1016,6 +1016,7 @@ fun NaeemApp(
     var selectedFileText by remember { mutableStateOf<String?>(null) }
     var selectedFileName by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
+    var mediaGenerationLabel by remember { mutableStateOf("") }
     var thinkingProviderLabel by remember { mutableStateOf("") }
     var activeThinkingConnector by remember { mutableStateOf("") }
     var listening by remember { mutableStateOf(false) }
@@ -1626,7 +1627,8 @@ fun NaeemApp(
                         }
                     }
                     } finally {
-                        withContext(Dispatchers.Main) { activeThinkingConnector = "" }
+                        // Keep the connector badge visible for the full assistant/tool turn.
+                        // LaunchedEffect(busy) clears it when the complete turn finishes.
                     }
                 },
                 onTextDelta = onTextDelta,
@@ -2539,6 +2541,11 @@ fun NaeemApp(
                 return
             }
         }
+        mediaGenerationLabel = when {
+            explicitVideoRequest -> "در حال ساخت ویدئو…"
+            shouldGenerateImage || shouldEditImage -> "در حال ساخت تصویر…"
+            else -> ""
+        }
         if (shouldEditImage && !imageConfirmed) {
             busy = true
             error = ""
@@ -2875,7 +2882,7 @@ fun NaeemApp(
                     messages.removeAt(messages.lastIndex)
                 }
                 error = e.message ?: "خطای نامشخص"
-            } finally { busy = false }
+            } finally { busy = false; mediaGenerationLabel = "" }
         }
     }
 
@@ -3609,7 +3616,7 @@ fun NaeemApp(
                                 modifier = Modifier.fillMaxSize()
                                     .background(Color.Black.copy(alpha = 0.54f))
                                     .clickable { showChatToolChooser = false },
-                                contentAlignment = Alignment.BottomCenter
+                                contentAlignment = Alignment.Center
                             ) {
                                 Surface(
                                     modifier = Modifier.fillMaxWidth(0.94f).widthIn(max = 430.dp)
@@ -3723,8 +3730,38 @@ fun NaeemApp(
                                                         Modifier.fillMaxWidth().background(Color(0xFF242B35), RoundedCornerShape(12.dp)).padding(12.dp),
                                                         verticalArrangement = Arrangement.spacedBy(4.dp)
                                                     ) {
-                                                        Text(cleanEmaModelName(recommended.name), color = Color.White, fontWeight = FontWeight.SemiBold)
+                                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                            EmaThinkingBrandLogo("", recommended.id)
+                                                            Column(Modifier.weight(1f)) {
+                                                                Text(cleanEmaModelName(recommended.name), color = Color.White, fontWeight = FontWeight.SemiBold)
+                                                                Text("پیشنهاد ایما", color = Gold, style = MaterialTheme.typography.labelSmall)
+                                                            }
+                                                            Text(if (recommended.isFree) "رایگان" else recommended.price.ifBlank { "پولی" }, color = if (recommended.isFree) Color(0xFF9ED8B0) else Gold, style = MaterialTheme.typography.labelSmall)
+                                                        }
                                                         if (recommended.description.isNotBlank()) Text(cleanEmaModelName(recommended.description), color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 2)
+                                                    }
+                                                }
+                                                if (tool == ChatToolIntentType.IMAGE && pendingChatToolModels.size > 1) {
+                                                    Text("یا خودت یکی از ابزارهای دیگر را انتخاب کن:", color = Color.White, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelSmall)
+                                                    LazyColumn(Modifier.fillMaxWidth().heightIn(max = 230.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                        items(pendingChatToolModels.filter { it.id != recommended?.id }, key = { it.id }) { option ->
+                                                            val selected = pendingChatToolSelectedModel?.id == option.id
+                                                            Surface(
+                                                                onClick = { pendingChatToolSelectedModel = option },
+                                                                color = if (selected) Color(0xFF34424D) else Color(0xFF242B35),
+                                                                shape = RoundedCornerShape(11.dp),
+                                                                border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) Gold else Color(0x334F6B8C))
+                                                            ) {
+                                                                Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                                                                    EmaThinkingBrandLogo("", option.id)
+                                                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                                        Text(cleanEmaModelName(option.name), color = Color.White, fontWeight = FontWeight.Medium)
+                                                                        Text(if (option.isFree) "رایگان" else option.price.ifBlank { "هزینه پیش از اجرا برآورد می‌شود" }, color = if (option.isFree) Color(0xFF9ED8B0) else Gold, style = MaterialTheme.typography.labelSmall)
+                                                                    }
+                                                                    if (selected) Icon(Icons.Default.CheckCircle, null, tint = Gold)
+                                                                }
+                                                            }
+                                                        }
                                                     }
                                                 }
                                             } else if (!pendingChatToolLoading && pendingChatToolError.isBlank()) {
@@ -4313,7 +4350,7 @@ fun NaeemApp(
                         }
                     }
                 }
-                if (conversationMode || listening || speechPlaying || (busy && (searchMode || imageMode))) {
+                if (conversationMode || listening || speechPlaying || busy) {
                     Column(
                         Modifier.fillMaxWidth().padding(vertical = 4.dp, horizontal = 4.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -4328,6 +4365,7 @@ fun NaeemApp(
                                     speechPlaying -> "در حال صحبت با تو"
                                     listening -> "در حال شنیدن صدای تو"
                                     searchMode && busy -> "در حال جست‌وجو و بررسی منابع…"
+                                    mediaGenerationLabel.isNotBlank() && busy -> mediaGenerationLabel
                                     imageMode && busy -> "در حال ساخت تصویر…"
                                     busy -> "دارم فکر می‌کنم…"
                                     else -> "حالت مکالمه فعال است"
@@ -4343,7 +4381,7 @@ fun NaeemApp(
                                 EmaThinkingBrandLogo(thinkingProviderLabel)
                             }
                         }
-                        if (busy && (searchMode || imageMode)) {
+                        if (busy) {
                             LinearProgressIndicator(
                                 Modifier.fillMaxWidth().padding(top = 2.dp),
                                 color = SupraGlass.Loading, trackColor = SupraGlass.LoadingTrack
