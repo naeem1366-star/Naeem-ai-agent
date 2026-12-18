@@ -312,7 +312,10 @@ class ChatClient {
                 if (finishReason == "length") {
                     throw ChatGatewayException(502, "پاسخ به سقف طول رسید و احتمالاً کامل نیست؛ لطفاً درخواست را کوتاه‌تر کن یا ادامه پاسخ را بخواه.")
                 }
-                if (toolCallParts.isNotEmpty() && mcpTools != null && onMcpToolCall != null) {
+                // A successful SSE response has already been fully consumed above.
+                // Return from the OkHttp use block here; otherwise the JSON fallback below
+                // reads the same response body a second time (empty) and shows a false 502.
+                return@use if (toolCallParts.isNotEmpty() && mcpTools != null && onMcpToolCall != null) {
                     if (toolRound >= 3) return@use accumulated.toString().ifBlank { "حداکثر تعداد مراحل اجرای ابزارها انجام شد؛ اگر هنوز کاری باقی مانده، درخواست را دقیق‌تر بفرست." }
                     val assistantCalls = JSONArray()
                     val parsedCalls = mutableListOf<EmaMcpToolCall>()
