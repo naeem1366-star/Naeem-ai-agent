@@ -2995,9 +2995,9 @@ fun NaeemApp(
                         NavigationDrawerItem(label = { Text(appText("شبکه اجتماعی ایما", isEnglish), fontSize = 12.sp) }, selected = false,
                             icon = { Icon(Icons.Default.Groups, contentDescription = null) },
                             onClick = { scope.launch { drawerState.close(); showEmaSocial = true } })
-                        NavigationDrawerItem(label = { Text(appText("کانکتور پلاگین", isEnglish), fontSize = 12.sp) }, selected = false,
-                            icon = { Icon(Icons.Default.Apps, contentDescription = null, tint = Gold) },
-                            onClick = { scope.launch { drawerState.close(); showPluginCenter = true } })
+                        NavigationDrawerItem(label = { Text(appText("دفتر کار هوشمند", isEnglish), fontSize = 12.sp) }, selected = false,
+                            icon = { Icon(Icons.Default.Groups, contentDescription = null, tint = Color(0xFF9B8CFF)) },
+                            onClick = { scope.launch { drawerState.close(); showWorkspace = true } })
                         NavigationDrawerItem(label = { Text(appText("مرکز ارتباطات هوشمند", isEnglish), fontSize = 12.sp) }, selected = false,
                             icon = { Icon(Icons.Default.Forum, contentDescription = null, tint = Gold) },
                             onClick = { scope.launch { drawerState.close(); showCommunicationHub = true } })
@@ -3070,8 +3070,8 @@ fun NaeemApp(
                         }
                     },
                     actions = {
-                        IconButton(onClick = { showWorkspace = true }) {
-                            Icon(Icons.Default.Groups, contentDescription = if (isEnglish) "AI Workspace" else "دفتر کار هوشمند EMA", tint = Color(0xFF9B8CFF))
+                        IconButton(onClick = { showPluginCenter = true }) {
+                            Icon(Icons.Default.ElectricalServices, contentDescription = if (isEnglish) "Plugin Connectors" else "کانکتور پلاگین", tint = Gold)
                         }
                         IconButton(onClick = { showSettings = true }) {
                             Icon(Icons.Default.Settings, contentDescription = if (isEnglish) "Settings" else "تنظیمات", tint = Gold)
