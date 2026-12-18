@@ -4444,6 +4444,9 @@ Deno.serve(async (request: Request) => {
         ? Math.min(900, Math.max(1, Number(body.max_tokens) || 900))
         : Math.min(4096, Math.max(1, Number(body.max_tokens) || 1400)),
       temperature: typeof body.temperature === "number" ? Math.min(1, Math.max(0, body.temperature)) : 0.65,
+      ...(provider.name === "Groq" && Array.isArray(body.tools) && body.tools.length > 0
+        ? { tools: body.tools.slice(0, 12), tool_choice: body.tool_choice === "none" ? "none" : "auto" }
+        : {}),
     });
 
     const resolveExperientialFreeModels = async (
@@ -4712,7 +4715,11 @@ Deno.serve(async (request: Request) => {
               try {
                 const packet = JSON.parse(data);
                 const choice = packet?.choices?.[0];
-                const value = choice?.delta?.content ?? choice?.message?.content;
+                const delta = choice?.delta;
+                // Tool-call-only streams are valid first output too. Without this,
+                // the first-token probe would discard a Groq function call as empty.
+                if (Array.isArray(delta?.tool_calls) && delta.tool_calls.length > 0) return true;
+                const value = delta?.content ?? choice?.message?.content;
                 const textValue = typeof value === "string"
                   ? value
                   : Array.isArray(value)

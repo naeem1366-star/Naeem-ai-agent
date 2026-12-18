@@ -2,6 +2,8 @@ name: Android APK
 # Rebuild after removing the obsolete duplicate compressed office asset.
 on:
   workflow_dispatch:
+  pull_request:
+    types: [opened, synchronize, reopened]
   push:
     branches:
       - "release/**"
@@ -10,6 +12,8 @@ on:
       - "feature/ema-office-clean-reset-memory-hires-build"
       - "feature/ema-auto-studio-20261217"
       - "feature/ema-integrated-plugin-center-20261217"
+      - "feature/ema-six-real-connectors-20261217"
+      - "feature/ema-plugin-tool-execution-20261218"
 
 permissions:
   contents: write
@@ -195,10 +199,10 @@ jobs:
           test "$INTRO_BYTES" -gt 1000000
 
       - name: Upload Auto Studio test APK
-        if: github.ref == 'refs/heads/feature/ema-auto-studio-20261217' || github.ref == 'refs/heads/feature/ema-integrated-plugin-center-20261217'
+        if: github.ref == 'refs/heads/feature/ema-auto-studio-20261217' || github.ref == 'refs/heads/feature/ema-integrated-plugin-center-20261217' || github.ref == 'refs/heads/feature/ema-six-real-connectors-20261217' || github.ref == 'refs/heads/feature/ema-plugin-tool-execution-20261218' || github.head_ref == 'feature/ema-plugin-tool-execution-20261218'
         uses: actions/upload-artifact@v4
         with:
-          name: EMA-Integrated-151-Signed-Preview-${{ github.run_number }}
+          name: EMA-${{ steps.app_version.outputs.code }}-Plugin-Tools-Signed-Preview-${{ github.run_number }}
           path: EMA-Android.apk
           if-no-files-found: error
           retention-days: 7

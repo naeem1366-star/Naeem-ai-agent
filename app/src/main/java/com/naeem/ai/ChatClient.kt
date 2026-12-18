@@ -31,6 +31,8 @@ data class ChatModelOption(
     val freeCore: Boolean
 )
 
+data class EmaMcpToolCall(val id: String, val name: String, val arguments: JSONObject)
+
 class ChatClient {
     @Volatile var lastProviderLabel: String = ""
         private set
@@ -166,6 +168,8 @@ class ChatClient {
         providerId: String = "auto",
         allowPaid: Boolean = false,
         approvedMaxCredits: Long = 0L,
+        mcpTools: JSONArray? = null,
+        onMcpToolCall: (suspend (EmaMcpToolCall) -> String)? = null,
         onTextDelta: suspend (String) -> Unit = {},
         onProviderSwitch: suspend (String) -> Unit = {}
     ): String = withContext(Dispatchers.IO) {
@@ -191,8 +195,11 @@ class ChatClient {
             }
         }
         val conversation = JSONArray()
-        conversation.put(JSONObject().put("role", "system").put("content",
-            "You are EMA, an AI assistant powered by a multi-provider engine. Do not claim to be a single underlying model or to have every AI model in the world. The server dynamically supplies the verified provider/model inventory when the user asks about EMA's version or capabilities. Automatic free chat always tries Groq first. If Groq is unavailable or rate-limited, use verified-free Experiential models, then verified-free OpenRouter models. Never route automatic free chat through Gisoo. Never silently use a paid model. Manual paid providers must use a separate wallet-authorized route and must never be selected or charged silently. Never describe all chat usage as unlimited or free; provider free quotas and paid routes have different limits. Do not claim which provider handled this exact reply unless the server explicitly supplies it."))
+        val baseSystemPrompt = "You are EMA, an AI assistant powered by a multi-provider engine. Do not claim to be a single underlying model or to have every AI model in the world. The server dynamically supplies the verified provider/model inventory when the user asks about EMA's version or capabilities. Automatic free chat always tries Groq first. If Groq is unavailable or rate-limited, use verified-free Experiential models, then verified-free OpenRouter models. Never route automatic free chat through Gisoo. Never silently use a paid model. Manual paid providers must use a separate wallet-authorized route and must never be selected or charged silently. Never describe all chat usage as unlimited or free; provider free quotas and paid routes have different limits. Do not claim which provider handled this exact reply unless the server explicitly supplies it."
+        val pluginSystemPrompt = if (mcpTools != null && mcpTools.length() > 0) {
+            " Higgsfield MCP tools are connected to the user's own authorized account. When the user asks to create an image or video, prefer the connected Higgsfield tools directly; do not send the user to an external generator or use a different image/video provider. Use estimate_image_cost or estimate_video_cost before every generation. Show the exact quoted cost and ask the user before generating. Only call generate_image or generate_video after the user clearly agrees. After a quote, reuse its quote_ref in params.ref so the generated request matches the quote exactly. Do not claim a generation succeeded until the tool returns a job/result. If the requested edit needs an uploaded reference file that is not available to the MCP tool, explain the missing upload support rather than pretending the edit was completed."
+        } else ""
+        conversation.put(JSONObject().put("role", "system").put("content", baseSystemPrompt + pluginSystemPrompt))
         boundedHistory(history).forEach { (fromUser, text) ->
             if (text.isNotBlank()) {
                 conversation.put(JSONObject()
@@ -201,28 +208,36 @@ class ChatClient {
             }
         }
         conversation.put(JSONObject().put("role", "user").put("content", userContent))
-        val payload = JSONObject()
-            .put("model", if (providerId == "gisoo") model else "default")
-            .put("provider", providerId)
-            .put("allow_paid", providerId == "gisoo" && allowPaid)
-            .put("approved_max_credits", if (providerId == "gisoo" && allowPaid) approvedMaxCredits else 0L)
-            .put("app_version", BuildConfig.VERSION_NAME)
-            .put("messages", conversation)
-            .put("max_tokens", 2800)
-            .put("stream", true)
-        val request = Request.Builder()
-            .url("$root/v1/chat/completions")
-            .header("apikey", EmaSupabaseConfig.PUBLISHABLE_KEY)
-            .header("Authorization", "Bearer $accessToken")
-            .header("Accept", "text/event-stream, application/json")
-            .post(payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
-            .build()
+        var toolRound = 0
+        toolLoop@ while (true) {
+            var continueForTools = false
+            val payload = JSONObject()
+                .put("model", if (providerId == "gisoo") model else "default")
+                .put("provider", providerId)
+                .put("allow_paid", providerId == "gisoo" && allowPaid)
+                .put("approved_max_credits", if (providerId == "gisoo" && allowPaid) approvedMaxCredits else 0L)
+                .put("app_version", BuildConfig.VERSION_NAME)
+                .put("messages", conversation)
+                .put("max_tokens", 2800)
+                .put("stream", true)
+            if (mcpTools != null && mcpTools.length() > 0) {
+                payload.put("tools", mcpTools)
+                payload.put("tool_choice", "auto")
+            }
+            val request = Request.Builder()
+                .url("$root/v1/chat/completions")
+                .header("apikey", EmaSupabaseConfig.PUBLISHABLE_KEY)
+                .header("Authorization", "Bearer $accessToken")
+                .header("Accept", "text/event-stream, application/json")
+                .post(payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
+                .build()
 
-        http.newCall(request).execute().use { response ->
+            val roundResult = http.newCall(request).execute().use { response ->
             val contentType = response.header("Content-Type").orEmpty()
             if (response.isSuccessful && contentType.contains("text/event-stream", ignoreCase = true)) {
                 val source = response.body?.source() ?: throw IllegalStateException("جریان پاسخ از سرور دریافت نشد.")
                 val accumulated = StringBuilder()
+                val toolCallParts = sortedMapOf<Int, JSONObject>()
                 var streamCompleted = false
                 var finishReason = ""
                 while (!source.exhausted()) {
@@ -255,7 +270,30 @@ class ChatClient {
                         finishReason = reason
                         streamCompleted = true
                     }
-                    val value = choice?.optJSONObject("delta")?.opt("content")
+                    val deltaObject = choice?.optJSONObject("delta")
+                    val streamedToolCalls = deltaObject?.optJSONArray("tool_calls")
+                    if (streamedToolCalls != null) {
+                        for (toolIndex in 0 until streamedToolCalls.length()) {
+                            val part = streamedToolCalls.optJSONObject(toolIndex) ?: continue
+                            val index = part.optInt("index", toolIndex)
+                            val existing = toolCallParts.getOrPut(index) {
+                                JSONObject().put("id", "").put("type", "function")
+                                    .put("function", JSONObject().put("name", "").put("arguments", ""))
+                            }
+                            val callId = part.optString("id")
+                            if (callId.isNotBlank()) existing.put("id", callId)
+                            val functionPart = part.optJSONObject("function")
+                            if (functionPart != null) {
+                                val function = existing.optJSONObject("function") ?: JSONObject()
+                                val namePart = functionPart.optString("name")
+                                val argsPart = functionPart.optString("arguments")
+                                if (namePart.isNotBlank()) function.put("name", function.optString("name") + namePart)
+                                if (argsPart.isNotBlank()) function.put("arguments", function.optString("arguments") + argsPart)
+                                existing.put("function", function)
+                            }
+                        }
+                    }
+                    val value = deltaObject?.opt("content")
                     val delta = when (value) {
                         is String -> value
                         is JSONArray -> buildString {
@@ -274,7 +312,41 @@ class ChatClient {
                 if (finishReason == "length") {
                     throw ChatGatewayException(502, "پاسخ به سقف طول رسید و احتمالاً کامل نیست؛ لطفاً درخواست را کوتاه‌تر کن یا ادامه پاسخ را بخواه.")
                 }
-                return@use accumulated.toString().ifBlank { "پاسخی دریافت نشد." }
+                if (toolCallParts.isNotEmpty() && mcpTools != null && onMcpToolCall != null) {
+                    if (toolRound >= 3) return@use accumulated.toString().ifBlank { "حداکثر تعداد مراحل اجرای ابزارها انجام شد؛ اگر هنوز کاری باقی مانده، درخواست را دقیق‌تر بفرست." }
+                    val assistantCalls = JSONArray()
+                    val parsedCalls = mutableListOf<EmaMcpToolCall>()
+                    for ((index, rawCall) in toolCallParts) {
+                        val function = rawCall.optJSONObject("function") ?: continue
+                        val name = function.optString("name").trim()
+                        if (name.isBlank()) continue
+                        val id = rawCall.optString("id").ifBlank { "ema-mcp-$toolRound-$index" }
+                        val args = runCatching { JSONObject(function.optString("arguments", "{}")) }
+                            .getOrElse { JSONObject() }
+                        assistantCalls.put(JSONObject()
+                            .put("id", id)
+                            .put("type", "function")
+                            .put("function", JSONObject().put("name", name).put("arguments", args.toString())))
+                        parsedCalls += EmaMcpToolCall(id, name, args)
+                    }
+                    if (parsedCalls.isNotEmpty()) {
+                        conversation.put(JSONObject()
+                            .put("role", "assistant")
+                            .put("content", if (accumulated.isNotBlank()) accumulated.toString() else JSONObject.NULL)
+                            .put("tool_calls", assistantCalls))
+                        for (toolCall in parsedCalls) {
+                            val toolResult = runCatching { onMcpToolCall(toolCall) }
+                                .getOrElse { error -> JSONObject().put("error", error.message ?: "اجرای ابزار ناموفق بود.").toString() }
+                            conversation.put(JSONObject()
+                                .put("role", "tool")
+                                .put("tool_call_id", toolCall.id)
+                                .put("content", toolResult.take(12000)))
+                        }
+                        toolRound++
+                        continueForTools = true
+                        ""
+                    } else accumulated.toString().ifBlank { "پاسخی دریافت نشد." }
+                } else accumulated.toString().ifBlank { "پاسخی دریافت نشد." }
             }
             val raw = response.body?.string().orEmpty()
             if (!response.isSuccessful) {
@@ -299,7 +371,21 @@ class ChatClient {
                 }
                 throw ChatGatewayException(response.code, "خطای چت (HTTP ${response.code}): $detail ${hint}".trim())
             }
-            val responseJson = JSONObject(raw)
+            if (raw.isBlank()) {
+                throw ChatGatewayException(
+                    502,
+                    "درگاه چت پاسخ خالی برگرداند (HTTP ${response.code}، نوع پاسخ: ${contentType.ifBlank { "نامشخص" }}). این پاسخ قابل پردازش نیست؛ لطفاً دوباره تلاش کن."
+                )
+            }
+            if (!raw.trimStart().startsWith("{")) {
+                throw ChatGatewayException(
+                    502,
+                    "درگاه چت به‌جای پاسخ JSON، پاسخ نامعتبر برگرداند (HTTP ${response.code}، نوع پاسخ: ${contentType.ifBlank { "نامشخص" }})."
+                )
+            }
+            val responseJson = runCatching { JSONObject(raw) }.getOrElse { error ->
+                throw ChatGatewayException(502, "ساختار پاسخ درگاه چت ناقص یا خراب است: ${error.message ?: "JSON نامعتبر"}")
+            }
             val providerInfo = responseJson.optJSONObject("ema_provider")
             val providerName = providerInfo?.optString("name").orEmpty()
             val providerModel = providerInfo?.optString("model").orEmpty()
@@ -315,7 +401,11 @@ class ChatClient {
                 }.ifBlank { "پاسخی دریافت نشد." }
                 else -> "پاسخی دریافت نشد."
             }
+            }
+            if (continueForTools) continue@toolLoop
+            return@withContext roundResult
         }
+        "پاسخی دریافت نشد."
     }
 
     suspend fun sendViaPaidGateway(

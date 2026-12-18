@@ -233,8 +233,12 @@ private fun ChannelStatusRow(name: String, connected: Boolean, enabled: Boolean)
 
 @Composable
 fun EmaPluginCenter(onClose: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val higgsfieldState by EmaMcpConnector.state.collectAsState()
+    LaunchedEffect(Unit) { EmaMcpConnector.refreshStatus(context) }
     Surface(Modifier.fillMaxSize(), color = Color(0xFF101722)) {
-        Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Column(Modifier.weight(1f)) {
                     Text("مرکز پلاگین‌های ایما", color = Color(0xFFE7C77B), style = MaterialTheme.typography.titleLarge)
@@ -243,14 +247,39 @@ fun EmaPluginCenter(onClose: () -> Unit) {
                 TextButton(onClick = onClose) { Text("بستن", color = Color(0xFFE7C77B)) }
             }
             Text("هر سرویس فقط پس از تکمیل اتصال رسمی و مجوزهای لازم قابل استفاده خواهد بود؛ انتخاب از فهرست به‌تنهایی به معنی اتصال حساب نیست.", color = Color(0xFFADB8C8), style = MaterialTheme.typography.bodySmall)
-            PluginCatalogSection()
+            PluginCatalogSection(
+                higgsfieldState = higgsfieldState,
+                onConnectHiggsfield = {
+                    scope.launch {
+                        runCatching { EmaMcpConnector.beginHiggsfieldConnect(context) }
+                            .onFailure { EmaMcpConnector.reportFailure(it.message ?: "شروع ورود Higgsfield ناموفق بود.") }
+                    }
+                },
+                onDisconnectHiggsfield = { EmaMcpConnector.disconnectHiggsfield(context) }
+            )
         }
     }
 }
 
 private fun pluginLogoFile(pluginId: String): String = when (pluginId) {
     "chatgpt" -> "openai.svg"
-    "gemini", "gmail", "drive", "calendar" -> "google.svg"
+    "gmail" -> "gmail.svg"
+    "google-drive" -> "googledrive.svg"
+    "google-docs" -> "googledocs.svg"
+    "google-sheets" -> "googlesheets.svg"
+    "google-slides" -> "googleslides.svg"
+    "youtube" -> "youtube.svg"
+    "canva" -> "canva.svg"
+    "github" -> "github.svg"
+    "notion" -> "notion.svg"
+    "slack" -> "slack.svg"
+    "figma" -> "figma.svg"
+    "whatsapp" -> "whatsapp.svg"
+    "instagram" -> "instagram.svg"
+    "meta" -> "meta.svg"
+    "guitar" -> "guitar.svg"
+    "hoosha" -> "hoosha.svg"
+    "higgsfield" -> "higgsfield.svg"
     "claude" -> "anthropic.svg"
     else -> "$pluginId.svg"
 }
@@ -260,87 +289,164 @@ private fun PluginBrandLogo(pluginId: String, displayName: String) {
     val context = LocalContext.current
     val drawable = remember(pluginId) {
         runCatching {
-            context.assets.open("provider-logos/${pluginLogoFile(pluginId)}").use { input ->
+            context.assets.open("provider-logos/" + pluginLogoFile(pluginId)).use { input ->
                 PictureDrawable(SVG.getFromInputStream(input).renderToPicture())
             }
         }.getOrNull()
     }
-    if (drawable != null) {
-        AndroidView(
-            factory = { ImageView(it).apply { scaleType = ImageView.ScaleType.FIT_CENTER; setImageDrawable(drawable) } },
-            modifier = Modifier.size(42.dp)
-        )
-    } else {
-        Surface(color = Color(0xFF26364A), shape = RoundedCornerShape(12.dp), modifier = Modifier.size(42.dp)) {
-            Box(contentAlignment = Alignment.Center) {
-                Text(displayName.take(1).uppercase(), color = Color.White, style = MaterialTheme.typography.titleMedium)
+    Surface(
+        color = Color.White,
+        shape = RoundedCornerShape(13.dp),
+        modifier = Modifier.size(46.dp)
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            if (drawable != null) {
+                AndroidView(
+                    factory = { ImageView(it).apply { scaleType = ImageView.ScaleType.FIT_CENTER; setImageDrawable(drawable) } },
+                    modifier = Modifier.size(34.dp)
+                )
+            } else {
+                Text(displayName.take(1).uppercase(), color = Color(0xFF202938), style = MaterialTheme.typography.titleMedium)
             }
         }
     }
 }
 
-private data class EmaPluginEntry(val id:String,val name:String,val category:String,val description:String,val connection:String)
+private data class EmaPluginEntry(
+    val id: String,
+    val name: String,
+    val category: String,
+    val description: String,
+    val setup: String,
+    val capability: String
+)
 
 @Composable
-private fun PluginCatalogSection() {
-    val context = LocalContext.current
-    val prefs = remember { context.getSharedPreferences("ema_plugin_store", android.content.Context.MODE_PRIVATE) }
+private fun PluginCatalogSection(
+    higgsfieldState: EmaMcpConnectState,
+    onConnectHiggsfield: () -> Unit,
+    onDisconnectHiggsfield: () -> Unit
+) {
+    // Official OAuth/MCP connectors are listed separately from internal tools and web search.
     val plugins = remember {
         listOf(
-            EmaPluginEntry("higgsfield","Higgsfield","هوش مصنوعی و تولید محتوا","ساخت تصویر و ویدیو؛ اتصال رسمی حساب/API","اتصال رسمی"),
-            EmaPluginEntry("canva","Canva","هوش مصنوعی و تولید محتوا","ساخت و ویرایش طرح","OAuth رسمی"),
-            EmaPluginEntry("hoosha","Hoosha","هوش مصنوعی و تولید محتوا","تصویر، ویدیو، موسیقی و گفتار","اتصال حساب/API"),
-            EmaPluginEntry("chatgpt","ChatGPT","دستیارهای هوشمند","ارسال و اشتراک‌گذاری با اپ؛ API جدا از اشتراک اپ","بازکردن و اشتراک‌گذاری"),
-            EmaPluginEntry("gemini","Gemini","دستیارهای هوشمند","ارسال و اشتراک‌گذاری با اپ؛ API جداگانه","بازکردن و اشتراک‌گذاری"),
-            EmaPluginEntry("claude","Claude","دستیارهای هوشمند","ارسال و اشتراک‌گذاری با اپ؛ API جداگانه","بازکردن و اشتراک‌گذاری"),
-            EmaPluginEntry("whatsapp","WhatsApp Business","پیام‌رسان‌ها","صندوق پیام و پاسخ‌گویی تجاری","نیازمند تأیید Meta"),
-            EmaPluginEntry("instagram","Instagram Professional","پیام‌رسان‌ها","مدیریت پیام‌های حساب حرفه‌ای","نیازمند تأیید Meta"),
-            EmaPluginEntry("telegram","Telegram","پیام‌رسان‌ها","ربات و اعلان‌ها","اتصال ربات"),
-            EmaPluginEntry("gmail","Gmail","کار و بهره‌وری","جست‌وجو، پیش‌نویس و ارسال با مجوز","Google OAuth"),
-            EmaPluginEntry("drive","Google Drive","کار و بهره‌وری","دسترسی به فایل‌های مجاز","Google OAuth"),
-            EmaPluginEntry("calendar","Google Calendar","کار و بهره‌وری","مدیریت رویدادهای تقویم","Google OAuth"),
-            EmaPluginEntry("notion","Notion","کار و بهره‌وری","جست‌وجو و مدیریت صفحات مجاز","Notion OAuth"),
-            EmaPluginEntry("github","GitHub","توسعه و برنامه‌نویسی","مخازن، Issues و Pull Requests","GitHub OAuth"),
-            EmaPluginEntry("dropbox","Dropbox","کار و بهره‌وری","دسترسی به فایل‌های مجاز","Dropbox OAuth"),
-            EmaPluginEntry("slack","Slack","پیام‌رسان‌ها","پیام‌ها و اقدامات مجاز فضای کاری","OAuth رسمی"),
-            EmaPluginEntry("discord","Discord","پیام‌رسان‌ها","ربات و اتصال فضای کاری","OAuth رسمی")
+            EmaPluginEntry("higgsfield", "Higgsfield", "تولید تصویر و ویدئو",
+                "تولید تصویر و ویدئو، تبلیغات محصول، تغییر و بازسازی ویدئو، upscale، بررسی اعتبار و دارایی‌های حساب.",
+                "MCP رسمی + ورود OAuth؛ https://mcp.higgsfield.ai/mcp؛ بدون API Key",
+                "روش رسمی موجود است؛ کلاینت MCP و اتصال امن حساب در ایما هنوز باید پیاده‌سازی و آزمایش شود. هر تولید MCP از اعتبار حساب کم می‌کند؛ Unlimited وب‌سایت شامل MCP نیست."),
+            EmaPluginEntry("gmail", "Gmail", "ایمیل و مکاتبات",
+                "جست‌وجو و خلاصه ایمیل‌ها، نوشتن پیش‌نویس، پاسخ و ارسال ایمیل با تأیید کاربر.",
+                "Google Workspace MCP + OAuth؛ https://gmailmcp.googleapis.com/mcp/v1",
+                "اتصال رسمی موجود است؛ OAuth Client ایما و کلاینت MCP لازم است. مجوز خواندن و ارسال جداگانه و حداقلی درخواست می‌شود."),
+            EmaPluginEntry("google-drive", "Google Drive", "فایل‌ها و اسناد",
+                "جست‌وجو، خواندن، بارگذاری، ویرایش و مدیریت فایل‌های مجاز.",
+                "Google Workspace MCP + OAuth؛ https://drivemcp.googleapis.com/mcp/v1",
+                "اتصال رسمی موجود است؛ ورود گوگل به‌تنهایی مجوز Drive نیست و اتصال MCP باید تکمیل شود."),
+            EmaPluginEntry("google-docs", "Google Docs", "اسناد متنی",
+                "خواندن، ایجاد و ویرایش سندها و آماده‌سازی گزارش و متن.",
+                "Google Workspace MCP + OAuth؛ https://docsmcp.googleapis.com/mcp/v1",
+                "اتصال رسمی موجود است؛ نیازمند OAuth و ابزارهای MCP در ایما."),
+            EmaPluginEntry("google-sheets", "Google Sheets", "صفحه‌گسترده",
+                "خواندن و به‌روزرسانی جدول‌ها، تحلیل داده و ساخت گزارش.",
+                "Google Workspace MCP + OAuth؛ https://sheetsmcp.googleapis.com/mcp/v1",
+                "اتصال رسمی موجود است؛ نیازمند OAuth و ابزارهای MCP در ایما."),
+            EmaPluginEntry("google-slides", "Google Slides", "ارائه و اسلاید",
+                "ساخت و ویرایش ارائه‌ها و آماده‌سازی اسلاید از متن و گزارش.",
+                "Google Workspace MCP + OAuth؛ https://slidesmcp.googleapis.com/mcp/v1",
+                "اتصال رسمی موجود است؛ نیازمند OAuth و ابزارهای MCP در ایما."),
+            EmaPluginEntry("canva", "Canva", "طراحی و تولید محتوا",
+                "ساخت طرح از توضیح متنی، جست‌وجوی طرح‌ها، ویرایش، مدیریت فایل‌ها و خروجی PDF/PNG/MP4.",
+                "Canva MCP + OAuth؛ https://api.canva.com/connect/v1/mcp",
+                "اتصال رسمی موجود است؛ یک‌بار باید اپ Canva Developer و OAuth client ایما ثبت شود؛ کاربر با حساب خودش وارد می‌شود."),
+            EmaPluginEntry("github", "GitHub", "توسعه و برنامه‌نویسی",
+                "مرور مخازن، فایل‌ها، Issue و Pull Request و اجرای عملیات مجاز با تأیید.",
+                "GitHub MCP رسمی + OAuth؛ https://api.githubcopilot.com/mcp/",
+                "سرور رسمی موجود است؛ احراز هویت و مجوز مخزن‌ها باید در کلاینت ایما تکمیل شود."),
+            EmaPluginEntry("whatsapp", "WhatsApp Business", "پیام‌رسانی کسب‌وکار",
+                "مدیریت پیام‌های مشتریان، قالب‌ها، صندوق ورودی و ارسال پاسخ با تأیید.",
+                "Meta WhatsApp Business Tools MCP + OAuth؛ https://mcp.facebook.com/whatsapp_business_tools",
+                "سرور رسمی Meta موجود است؛ دسترسی حساب تجاری، OAuth و بررسی مجوزهای Meta لازم است."),
+            EmaPluginEntry("instagram", "Instagram Professional", "شبکه اجتماعی و مشتریان",
+                "مدیریت پیام‌ها و تعاملات حساب حرفه‌ای و گردش‌کارهای مجاز Meta.",
+                "Meta OAuth و Instagram Messaging API؛ حساب Professional واجد شرایط",
+                "نیازمند اتصال رسمی Meta و تأیید دسترسی حساب؛ با WhatsApp یکی فرض نمی‌شود."),
+            EmaPluginEntry("notion", "Notion", "دانش و یادداشت‌ها",
+                "جست‌وجو در صفحات و پایگاه‌های داده، خلاصه‌سازی، ایجاد و به‌روزرسانی محتوای مجاز.",
+                "Notion MCP + OAuth؛ https://mcp.notion.com/mcp",
+                "سرور رسمی در دسترس است؛ اتصال OAuth و انتخاب صفحات/فضاهای مجاز باید تکمیل شود."),
+            EmaPluginEntry("slack", "Slack", "تیم و همکاری",
+                "جست‌وجوی پیام‌ها، خلاصه کانال‌ها، پیگیری گفتگو و ارسال پیام با تأیید.",
+                "Slack MCP + OAuth؛ https://mcp.slack.com/mcp",
+                "اتصال رسمی موجود است؛ مجوزهای فضای کاری و OAuth لازم است."),
+            EmaPluginEntry("figma", "Figma", "طراحی رابط و نمونه‌سازی",
+                "جست‌وجو و بررسی فایل‌های طراحی، استخراج اطلاعات و همکاری روی طرح‌ها.",
+                "Figma MCP + OAuth؛ https://mcp.figma.com/mcp",
+                "اتصال رسمی موجود است؛ دسترسی حساب و فایل‌های انتخاب‌شده باید تأیید شود."),
+            EmaPluginEntry("youtube", "YouTube", "جست‌وجو و تحلیل ویدئو",
+                "جست‌وجوی عمومی ویدئوها و خلاصه‌سازی محتوای قابل‌دسترسی با جست‌وجوی وب ایما.",
+                "فعلاً جست‌وجوی وب عمومی؛ اتصال رسمی حساب/MCP برای این کاربرد تأیید نشده",
+                "قابلیت جست‌وجوی عمومی است، نه اتصال حساب YouTube؛ آپلود یا مدیریت کانال فعال نیست."),
+            EmaPluginEntry("guitar", "Guitar & Music Assistant", "موسیقی و گیتار",
+                "تیونر، مترونوم، تمرین، تحلیل صوت و تشخیص آکورد در فایل‌های انتخابی کاربر.",
+                "ابزار داخلی ایما؛ بدون حساب یا API خارجی برای تیونر و مترونوم",
+                "قابلیت داخلی است؛ تحلیل صوت و تشخیص آکورد باید جداگانه پیاده‌سازی و آزمایش شود."),
+            EmaPluginEntry("hoosha", "Hoosha", "تولید محتوای هوش مصنوعی",
+                "دسترسی به امکانات تولید تصویر، ویدئو، موسیقی و گفتار هوشا.",
+                "فقط در صورت ارائه MCP/OAuth رسمی و قابل استفاده برای اپ ثالث",
+                "فعلاً روش اتصال رسمی مناسب برای ایما تأیید نشده؛ در وضعیت آماده اتصال قرار نمی‌گیرد.")
         )
     }
-    var selected by remember { mutableStateOf(plugins.filter { prefs.getBoolean("selected_" + it.id, false) }.map { it.id }.toSet()) }
-    var expanded by remember { mutableStateOf(false) }
     Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1A2635))) {
-        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                Column(Modifier.weight(1f)) {
-                    Text("فروشگاه پلاگین‌ها", color = Color.White, style = MaterialTheme.typography.titleMedium)
-                    Text("${selected.size} پلاگین در فهرست · ${plugins.size} قابلیت قابل اتصال", color = Color(0xFFADB8C8), style = MaterialTheme.typography.labelSmall)
-                }
-                TextButton(onClick = { expanded = !expanded }) { Text(if (expanded) "جمع‌کردن" else "مشاهده فهرست", color = Color(0xFFE7C77B)) }
-            }
-            if (expanded) {
-                plugins.groupBy { it.category }.forEach { (category, entries) ->
-                    Text(category, color = Color(0xFFE7C77B), style = MaterialTheme.typography.labelLarge)
-                    entries.forEach { plugin ->
-                        Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                            PluginBrandLogo(plugin.id, plugin.name)
-                            Spacer(Modifier.width(10.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(plugin.name, color = Color.White, style = MaterialTheme.typography.bodyMedium)
-                                Text(plugin.description, color = Color(0xFFADB8C8), style = MaterialTheme.typography.bodySmall)
-                                Text(plugin.connection, color = Color(0xFF91A9C6), style = MaterialTheme.typography.labelSmall)
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("پلاگین‌ها و اتصال‌ها", color = Color.White, style = MaterialTheme.typography.titleMedium)
+            Text(
+                "لوگوی اختصاصی هر سرویس نمایش داده می‌شود. اتصال رسمی یعنی روش OAuth/MCP از طرف سرویس وجود دارد؛ نه اینکه حساب شما همین حالا وصل شده باشد. اتصال واقعی، مدیریت مجوزها و اجرای ابزارها باید در ایما تکمیل و آزمایش شود.",
+                color = Color(0xFFADB8C8), style = MaterialTheme.typography.bodySmall
+            )
+            plugins.forEach { plugin ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.Top) {
+                    PluginBrandLogo(plugin.id, plugin.name)
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(plugin.name, color = Color.White, style = MaterialTheme.typography.titleSmall)
+                        Text(plugin.category, color = Color(0xFFE7C77B), style = MaterialTheme.typography.labelSmall)
+                        Text(plugin.description, color = Color(0xFFADB8C8), style = MaterialTheme.typography.bodySmall)
+                        Text("روش اتصال: " + plugin.setup, color = Color(0xFFB7C9E2), style = MaterialTheme.typography.labelSmall)
+                        Text(plugin.capability, color = Color(0xFFFFC98B), style = MaterialTheme.typography.labelSmall)
+                        if (plugin.id == "higgsfield") {
+                            Text(
+                                higgsfieldState.message,
+                                color = if (higgsfieldState.connected) Color(0xFF8DD9B0) else Color(0xFFFFC98B),
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                            if (higgsfieldState.tools.isNotEmpty()) {
+                                Text(
+                                    "ابزارهای شناسایی‌شده: " + higgsfieldState.tools.joinToString("، "),
+                                    color = Color(0xFFB7C9E2),
+                                    style = MaterialTheme.typography.labelSmall
+                                )
                             }
-                            val isSelected = selected.contains(plugin.id)
-                            TextButton(onClick = {
-                                val next = selected.toMutableSet()
-                                if (isSelected) next.remove(plugin.id) else next.add(plugin.id)
-                                selected = next
-                                prefs.edit().putBoolean("selected_" + plugin.id, !isSelected).remove("installed_" + plugin.id).apply()
-                            }) { Text(if (isSelected) "برداشتن از فهرست" else "افزودن به فهرست", color = if (isSelected) Color(0xFFFFA0A0) else Color(0xFFE7C77B)) }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Button(onClick = onConnectHiggsfield, enabled = !higgsfieldState.busy) {
+                                    if (higgsfieldState.busy) {
+                                        CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                                    } else {
+                                        Text(if (higgsfieldState.connected) "اتصال مجدد" else "اتصال حساب Higgsfield")
+                                    }
+                                }
+                                if (higgsfieldState.connected) {
+                                    TextButton(onClick = onDisconnectHiggsfield) { Text("قطع اتصال", color = Color(0xFFFFA6A6)) }
+                                }
+                            }
+                            Text(
+                                "این مرحله فقط ورود و فهرست ابزارها را آزمایش می‌کند و هیچ تصویر یا ویدئویی تولید نمی‌کند؛ تولید از MCP اعتبار Higgsfield مصرف می‌کند.",
+                                color = Color(0xFFADB8C8),
+                                style = MaterialTheme.typography.labelSmall
+                            )
                         }
-                        HorizontalDivider(color = Color(0x334C617A))
                     }
                 }
-                Text("این دکمه فقط پلاگین را به فهرست انتخابی ایما اضافه یا از آن کم می‌کند؛ اتصال حساب یا نصب واقعی انجام نمی‌شود. هر سرویس پس از تکمیل اتصال رسمی OAuth/API در همین‌جا وضعیت «متصل» می‌گیرد.", color = Color(0xFFFFD18A), style = MaterialTheme.typography.bodySmall)
+                HorizontalDivider(color = Color(0x334C617A))
             }
         }
     }
