@@ -1538,8 +1538,14 @@ fun NaeemApp(
                 providerId = selectedChatProvider,
                 allowPaid = paidModelConfirmed,
                 approvedMaxCredits = approvedPaidCredits,
-                mcpTools = EmaMcpConnector.openAiToolDefinitionsForChat(context)
-                    .takeIf { EmaMcpConnector.isHiggsfieldConnected(context) && it.length() > 0 },
+                mcpTools = JSONArray().apply {
+                    if (EmaMcpConnector.isHiggsfieldConnected(context)) {
+                        val higgsfield = EmaMcpConnector.openAiToolDefinitionsForChat(context)
+                        for (i in 0 until higgsfield.length()) put(higgsfield.getJSONObject(i))
+                    }
+                    val remote = EmaRemoteMcpConnector.openAiToolDefinitionsForChat(context)
+                    for (i in 0 until remote.length()) put(remote.getJSONObject(i))
+                }.takeIf { it.length() > 0 },
                 onMcpToolCall = { call ->
                     withContext(Dispatchers.Main) { activeThinkingConnector = "higgsfield" }
                     try {
@@ -1611,7 +1617,18 @@ fun NaeemApp(
                             }
                         }
                         else -> {
-                            val result = EmaMcpConnector.callHiggsfieldTool(context, call.name, call.arguments)
+                            val remoteProvider = when {
+                                call.name.startsWith("github__") -> EmaRemoteMcpProvider.GITHUB
+                                call.name.startsWith("whatsapp__") -> EmaRemoteMcpProvider.WHATSAPP
+                                else -> null
+                            }
+                            val result = if (remoteProvider != null) {
+                                EmaRemoteMcpConnector.callTool(
+                                    context, remoteProvider, call.name.substringAfter("__"), call.arguments
+                                )
+                            } else {
+                                EmaMcpConnector.callHiggsfieldTool(context, call.name, call.arguments)
+                            }
                             val media = EmaMcpConnector.saveMediaFromToolResult(context, result)
                             if (media.isNotEmpty()) {
                                 withContext(Dispatchers.Main) {
