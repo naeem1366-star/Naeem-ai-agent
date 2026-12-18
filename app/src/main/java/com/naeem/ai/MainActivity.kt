@@ -3520,7 +3520,7 @@ fun NaeemApp(
                                                 Text("پلاگین Higgsfield", color = if (higgsfieldConnected) Color.White else Muted, fontWeight = FontWeight.SemiBold)
                                                 Text(if (higgsfieldConnected)
                                                     "با حساب متصل خودت؛ ابتدا دسترسی و اعتبار سرویس بررسی و سپس برای اجرا تأیید گرفته می‌شود."
-                                                    else "هنوز به حساب Higgsfield متصل نیستی. از مرکز پلاگین‌ها آن را متصل کن.",
+                                                    else "هنوز به حساب Higgsfield متصل نیستی. از کانکتور پلاگین آن را متصل کن.",
                                                     color = Muted, style = MaterialTheme.typography.labelSmall)
                                             }
                                         }
