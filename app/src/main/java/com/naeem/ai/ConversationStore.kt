@@ -15,6 +15,19 @@ data class StoredConversation(
     val messages: List<StoredChatMessage>
 )
 
+private fun smartConversationTitle(raw: String): String {
+    val firstLine = raw.lineSequence().firstOrNull().orEmpty()
+        .replace(Regex("\\s+"), " ")
+        .trim()
+        .replace(Regex("^(لطفاً|لطفا|خواهشاً|میشه|می‌شه|میخوام|می‌خوام)\\s*"), "")
+    val sentence = firstLine.split(Regex("[.!؟?؛]+")).firstOrNull().orEmpty().trim()
+    val words = sentence.split(Regex("\\s+")).filter { it.isNotBlank() }.take(8).joinToString(" ")
+    val title = words.ifBlank { firstLine }.let {
+        if (it.length > 52) it.take(49).substringBeforeLast(" ") + "…" else it
+    }
+    return title.ifBlank { "گفت‌وگوی تازه" }
+}
+
 class ConversationStore(context: Context, accountId: String? = null) {
     private val prefs = context.getSharedPreferences(
         if (accountId.isNullOrBlank()) "naeem_ai_conversations_v2"
@@ -78,7 +91,7 @@ class ConversationStore(context: Context, accountId: String? = null) {
         val stored = messages.filter { it.text.isNotBlank() }.map { StoredChatMessage(it.text, it.fromUser, it.mediaPath, it.mediaKind) }
         val current = all[index]
         val firstUser = stored.firstOrNull { it.fromUser }?.text?.trim().orEmpty()
-        val title = if (current.title == "گفت‌وگوی تازه" && firstUser.isNotBlank()) firstUser.take(38) else current.title
+        val title = if (current.title == "گفت‌وگوی تازه" && firstUser.isNotBlank()) smartConversationTitle(firstUser) else current.title
         all[index] = current.copy(title = title, updatedAt = System.currentTimeMillis(), messages = stored)
         persist(all)
     }
@@ -133,6 +146,21 @@ class ConversationStore(context: Context, accountId: String? = null) {
             val next = remaining.filter { it.archivedAt == null }.maxByOrNull { it.updatedAt }?.id
             if (next == null) create() else prefs.edit().putString("active_id", next).apply()
         }
+    }
+
+    @Synchronized
+    fun pruneOlderThan(cutoffMillis: Long): List<String> {
+        val all = readAll()
+        val expired = all.filter { it.updatedAt < cutoffMillis }
+        if (expired.isEmpty()) return emptyList()
+        val expiredIds = expired.map { it.id }.toSet()
+        val remaining = all.filterNot { it.id in expiredIds }
+        persist(remaining)
+        if (prefs.getString("active_id", null)?.let { it in expiredIds } == true) {
+            val next = remaining.filter { it.archivedAt == null }.maxByOrNull { it.updatedAt }?.id
+            if (next == null) create() else prefs.edit().putString("active_id", next).apply()
+        }
+        return expired.map { it.id }
     }
 
     @Synchronized
