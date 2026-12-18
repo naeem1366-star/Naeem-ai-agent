@@ -4446,12 +4446,6 @@ fun NaeemApp(
                                 EmaThinkingBrandLogo(thinkingProviderLabel)
                             }
                         }
-                        if (busy) {
-                            LinearProgressIndicator(
-                                Modifier.fillMaxWidth().padding(top = 2.dp),
-                                color = SupraGlass.Loading, trackColor = SupraGlass.LoadingTrack
-                            )
-                        }
                     }
                 }
                 pendingEmaPluginToolApproval?.let { pending ->
