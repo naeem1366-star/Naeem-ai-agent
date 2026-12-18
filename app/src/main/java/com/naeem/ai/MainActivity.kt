@@ -4415,7 +4415,7 @@ fun NaeemApp(
                         }
                     }
                 }
-                if (conversationMode || listening || speechPlaying || busy) {
+                if (conversationMode || listening || speechPlaying) {
                     Column(
                         Modifier.fillMaxWidth().padding(vertical = 4.dp, horizontal = 4.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -4445,12 +4445,6 @@ fun NaeemApp(
                             if (busy && thinkingProviderLabel.isNotBlank()) {
                                 EmaThinkingBrandLogo(thinkingProviderLabel)
                             }
-                        }
-                        if (busy) {
-                            LinearProgressIndicator(
-                                Modifier.fillMaxWidth().padding(top = 2.dp),
-                                color = SupraGlass.Loading, trackColor = SupraGlass.LoadingTrack
-                            )
                         }
                     }
                 }
