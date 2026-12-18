@@ -16,6 +16,7 @@ import com.caverock.androidsvg.SVG
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -454,7 +455,7 @@ private fun PluginCatalogSection(
     }
     Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1A2635))) {
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("پلاگین‌ها و اتصال‌ها", color = Color.White, style = MaterialTheme.typography.titleMedium)
+            Text("کانکتورهای ایما", color = Color.White, style = MaterialTheme.typography.titleMedium)
             Text(
                 "لوگوی اختصاصی هر سرویس نمایش داده می‌شود. اتصال رسمی یعنی روش OAuth/MCP از طرف سرویس وجود دارد؛ نه اینکه حساب شما همین حالا وصل شده باشد. اتصال واقعی، مدیریت مجوزها و اجرای ابزارها باید در ایما تکمیل و آزمایش شود.",
                 color = Color(0xFFADB8C8), style = MaterialTheme.typography.bodySmall
