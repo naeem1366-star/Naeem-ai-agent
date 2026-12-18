@@ -246,6 +246,28 @@ object EmaRemoteMcpConnector {
         runCatching { JSONArray(prefs(context).getString(key(provider, "tools"), "[]") ?: "[]") }
             .getOrDefault(JSONArray())
 
+    fun openAiToolDefinitionsForChat(context: Context): JSONArray {
+        val output = JSONArray()
+        val writeOperation = Regex("(?i)(?:^|_)(?:create|update|delete|send|publish|upload|merge|close|comment|commit|push|execute|write|submit|add|remove|fork|dispatch|release|review|star|unstar|enable|disable|archive|restore|rename|transfer|assign)(?:_|$)")
+        EmaRemoteMcpProvider.entries.filter { isConnected(context, it) }.forEach { provider ->
+            val descriptors = availableToolSchemas(context, provider)
+            for (index in 0 until descriptors.length()) {
+                val descriptor = descriptors.optJSONObject(index) ?: continue
+                val name = descriptor.optString("name")
+                val schema = descriptor.optJSONObject("inputSchema") ?: continue
+                // First release exposes read-only tools in chat. Mutating tools remain
+                // hidden until the shared per-action approval UI is wired.
+                if (name.isBlank() || name.length > 58 || writeOperation.containsMatchIn(name)) continue
+                val function = JSONObject()
+                    .put("name", provider.id + "__" + name)
+                    .put("description", "[" + provider.title + "] " + descriptor.optString("description").take(1000))
+                    .put("parameters", schema)
+                output.put(JSONObject().put("type", "function").put("function", function))
+            }
+        }
+        return output
+    }
+
     fun isConnected(context: Context, provider: EmaRemoteMcpProvider): Boolean = runCatching {
         !prefs(context).getString(key(provider, "access_token"), null).isNullOrBlank() &&
             availableToolSchemas(context, provider).length() > 0
