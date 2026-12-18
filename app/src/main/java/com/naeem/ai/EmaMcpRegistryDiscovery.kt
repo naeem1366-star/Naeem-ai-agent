@@ -101,7 +101,8 @@ object EmaMcpRegistryDiscovery {
                         val meta = item.optJSONObject("_meta")
                         val official = meta?.optJSONObject("io.modelcontextprotocol.registry/official")
                         if (official != null && official.optString("status").equals("deleted", true)) continue
-                        val id = server.optString("name").ifBlank { continue }
+                        val id = server.optString("name")
+                        if (id.isBlank()) continue
                         val description = server.optString("description").trim().take(240)
                         found[id] = EmaDiscoveredMcpServer(id, description)
                     }
