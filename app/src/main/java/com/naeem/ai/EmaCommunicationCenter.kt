@@ -574,25 +574,46 @@ private fun PluginCatalogSection(
                         Text(plugin.category, color = Color(0xFFE7C77B), style = MaterialTheme.typography.labelSmall)
                         Text(plugin.description, color = Color(0xFFADB8C8), style = MaterialTheme.typography.bodySmall)
                         if (plugin.id == "higgsfield") {
-                            Text(
-                                if (higgsfieldState.connected) "متصل" else "آماده اتصال",
-                                color = if (higgsfieldState.connected) Color(0xFF8DD9B0) else Color(0xFFFFC98B),
-                                style = MaterialTheme.typography.labelSmall
-                            )
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Button(onClick = onConnectHiggsfield, enabled = !higgsfieldState.busy) {
-                                    if (higgsfieldState.busy) {
-                                        CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-                                    } else {
-                                        Text(if (higgsfieldState.connected) "اتصال مجدد" else "اتصال")
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    if (higgsfieldState.connected) "● متصل" else "○ آماده اتصال",
+                                    color = if (higgsfieldState.connected) Color(0xFF8DD9B0) else Color(0xFFFFC98B),
+                                    style = MaterialTheme.typography.labelSmall
+                                )
+                                if (higgsfieldState.connected) {
+                                    Text(
+                                        "وضعیت ذخیره‌شده؛ برای بررسی زنده، اعتبار حساب را بزن.",
+                                        color = Color(0xFFADB8C8),
+                                        style = MaterialTheme.typography.labelSmall
+                                    )
+                                }
+                            }
+                            if (higgsfieldState.connected) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    OutlinedButton(
+                                        onClick = onCheckHiggsfieldBalance,
+                                        enabled = !higgsfieldBalanceBusy,
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        if (higgsfieldBalanceBusy) CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
+                                        else Text("بررسی اتصال و اعتبار")
+                                    }
+                                    TextButton(onClick = onDisconnectHiggsfield) {
+                                        Text("قطع اتصال", color = Color(0xFFFFA6A6))
                                     }
                                 }
-                                if (higgsfieldState.connected) {
-                                    TextButton(onClick = onDisconnectHiggsfield) { Text("قطع اتصال", color = Color(0xFFFFA6A6)) }
-                                    OutlinedButton(onClick = onCheckHiggsfieldBalance, enabled = !higgsfieldBalanceBusy) {
-                                        if (higgsfieldBalanceBusy) CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
-                                        else Text("اعتبار حساب")
-                                    }
+                            } else {
+                                Button(onClick = onConnectHiggsfield, enabled = !higgsfieldState.busy) {
+                                    if (higgsfieldState.busy) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                                    else Text("اتصال Higgsfield")
                                 }
                             }
                             if (higgsfieldBalanceText.isNotBlank()) {
