@@ -3,6 +3,8 @@ package com.naeem.ai
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
@@ -10,6 +12,8 @@ import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.LinkOff
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Send
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -22,17 +26,22 @@ import kotlinx.coroutines.launch
 @Composable
 fun EmaPluginCenterScreen(
     isEnglish: Boolean,
-    onClose: () -> Unit
+    onClose: () -> Unit,
+    onOpenTelegram: () -> Unit
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
     val higgsfield by EmaMcpConnector.state.collectAsState()
     val github by EmaRemoteMcpConnector.githubState.collectAsState()
+    val registry by EmaMcpRegistryDiscovery.state.collectAsState()
     var actionError by remember { mutableStateOf("") }
+    var search by remember { mutableStateOf("") }
 
     LaunchedEffect(Unit) {
         EmaMcpConnector.refreshStatus(context)
         EmaRemoteMcpConnector.refreshStatus(context)
+        EmaMcpRegistryDiscovery.restore(context)
+        EmaMcpRegistryDiscovery.refresh(context)
     }
 
     val panel = Color(0xFF171D25)
@@ -42,7 +51,23 @@ fun EmaPluginCenterScreen(
     val accent = Color(0xFFE4B66D)
 
     @Composable
+    fun LogoMark(label: String, tint: Color, modifier: Modifier = Modifier) {
+        Surface(
+            modifier = modifier.size(46.dp),
+            color = tint.copy(alpha = 0.16f),
+            shape = RoundedCornerShape(14.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, tint.copy(alpha = 0.45f))
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Text(label, color = tint, fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.titleMedium)
+            }
+        }
+    }
+
+    @Composable
     fun ConnectorCard(
+        logo: String,
+        logoColor: Color,
         title: String,
         subtitle: String,
         connected: Boolean,
@@ -59,12 +84,12 @@ fun EmaPluginCenterScreen(
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(
-                Modifier.fillMaxWidth().padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(9.dp)
+                Modifier.fillMaxWidth().padding(15.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Extension, null, tint = accent)
-                    Spacer(Modifier.width(9.dp))
+                    LogoMark(logo, logoColor)
+                    Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(title, color = silver, fontWeight = FontWeight.Bold)
                         Text(subtitle, color = muted, style = MaterialTheme.typography.bodySmall)
@@ -88,11 +113,7 @@ fun EmaPluginCenterScreen(
                         color = Color(0xFF9BE0BC),
                         style = MaterialTheme.typography.labelMedium
                     )
-                    OutlinedButton(
-                        onClick = onDisconnect,
-                        enabled = !busy,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
+                    OutlinedButton(onClick = onDisconnect, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
                         Icon(Icons.Default.LinkOff, null)
                         Spacer(Modifier.width(7.dp))
                         Text(if (isEnglish) "Disconnect" else "قطع اتصال")
@@ -105,11 +126,7 @@ fun EmaPluginCenterScreen(
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF34485F))
                     ) {
                         if (busy) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(17.dp),
-                                strokeWidth = 2.dp,
-                                color = Color.White
-                            )
+                            CircularProgressIndicator(Modifier.size(17.dp), strokeWidth = 2.dp, color = Color.White)
                             Spacer(Modifier.width(9.dp))
                         } else {
                             Icon(Icons.Default.Link, null)
@@ -131,89 +148,139 @@ fun EmaPluginCenterScreen(
             }
             Column(Modifier.weight(1f)) {
                 Text(if (isEnglish) "Plugin connectors" else "کانکتور پلاگین", color = silver, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
-                Text(if (isEnglish) "Connect external services to EMA" else "اتصال سرویس‌های بیرونی به ایما", color = muted, style = MaterialTheme.typography.bodySmall)
+                Text(if (isEnglish) "Find, connect and manage services" else "جست‌وجو، اتصال و مدیریت سرویس‌ها", color = muted, style = MaterialTheme.typography.bodySmall)
             }
             IconButton(onClick = {
                 EmaMcpConnector.refreshStatus(context)
                 EmaRemoteMcpConnector.refreshStatus(context)
+                scope.launch { EmaMcpRegistryDiscovery.refresh(context) }
             }) {
-                Icon(Icons.Default.Refresh, contentDescription = if (isEnglish) "Refresh" else "تازه‌سازی", tint = accent)
+                if (registry.loading) CircularProgressIndicator(Modifier.size(19.dp), strokeWidth = 2.dp, color = accent)
+                else Icon(Icons.Default.Refresh, contentDescription = if (isEnglish) "Refresh" else "تازه‌سازی", tint = accent)
             }
         }
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(
+            value = search,
+            onValueChange = { search = it },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = muted) },
+            placeholder = { Text(if (isEnglish) "Search plugins and services" else "نام پلاگین یا سرویس را جست‌وجو کن", color = muted) },
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedTextColor = silver,
+                unfocusedTextColor = silver,
+                focusedBorderColor = accent,
+                unfocusedBorderColor = border,
+                cursorColor = accent
+            ),
+            shape = RoundedCornerShape(14.dp)
+        )
         Spacer(Modifier.height(12.dp))
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            contentPadding = PaddingValues(bottom = 24.dp)
+            verticalArrangement = Arrangement.spacedBy(11.dp),
+            contentPadding = PaddingValues(bottom = 28.dp)
         ) {
             item {
-                Text(
-                    if (isEnglish) "Available connectors" else "اتصال‌های آماده",
-                    color = accent,
-                    fontWeight = FontWeight.SemiBold
-                )
+                Text(if (isEnglish) "Your connected services" else "سرویس‌های ایما", color = accent, fontWeight = FontWeight.SemiBold)
             }
-            item {
-                ConnectorCard(
-                    title = "Higgsfield",
-                    subtitle = if (isEnglish) "Image and video creation tools" else "ابزارهای ساخت تصویر و ویدئو",
-                    connected = higgsfield.connected,
-                    busy = higgsfield.busy,
-                    status = higgsfield.message,
-                    toolCount = higgsfield.tools.size,
-                    onConnect = {
-                        actionError = ""
-                        scope.launch {
-                            runCatching { EmaMcpConnector.beginHiggsfieldConnect(context) }
-                                .onFailure { actionError = it.message ?: "خطای اتصال" }
-                            EmaMcpConnector.refreshStatus(context)
+            if ("telegram".contains(search.trim(), true) || "تلگرام".contains(search.trim(), true) || search.isBlank()) {
+                item {
+                    Surface(color = panel, shape = RoundedCornerShape(18.dp), border = androidx.compose.foundation.BorderStroke(1.dp, border), modifier = Modifier.fillMaxWidth()) {
+                        Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
+                            LogoMark("➤", Color(0xFF39A9E8))
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text("Telegram", color = silver, fontWeight = FontWeight.Bold)
+                                Text(if (isEnglish) "EMA bot, account linking and payment notifications" else "ربات ایما، اتصال حساب و اعلان رسید پرداخت", color = muted, style = MaterialTheme.typography.bodySmall)
+                            }
+                            TextButton(onClick = onOpenTelegram) { Text(if (isEnglish) "Manage" else "مدیریت", color = accent) }
                         }
-                    },
-                    onDisconnect = {
-                        EmaMcpConnector.disconnectHiggsfield(context)
-                        EmaMcpConnector.refreshStatus(context)
                     }
-                )
-            }
-            item {
-                ConnectorCard(
-                    title = "GitHub",
-                    subtitle = if (isEnglish) "Repository, issues and pull requests" else "مخزن کد، درخواست‌های تغییر و مسئله‌ها",
-                    connected = github.connected,
-                    busy = github.busy,
-                    status = github.message,
-                    toolCount = github.tools.size,
-                    onConnect = {
-                        actionError = ""
-                        scope.launch {
-                            runCatching { EmaRemoteMcpConnector.beginConnect(context, EmaRemoteMcpProvider.GITHUB) }
-                                .onFailure { actionError = it.message ?: "خطای اتصال" }
-                            EmaRemoteMcpConnector.refreshStatus(context)
-                        }
-                    },
-                    onDisconnect = {
-                        EmaRemoteMcpConnector.disconnect(context, EmaRemoteMcpProvider.GITHUB)
-                        EmaRemoteMcpConnector.refreshStatus(context)
-                    }
-                )
-            }
-            item {
-                if (actionError.isNotBlank()) {
-                    Text(actionError, color = Color(0xFFFF9B91), style = MaterialTheme.typography.bodySmall)
                 }
-                Surface(
-                    color = Color(0xFF202833),
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
+            }
+            if ("higgsfield".contains(search.trim(), true) || search.isBlank()) {
+                item {
+                    ConnectorCard(
+                        logo = "H", logoColor = Color(0xFFE7B56D),
+                        title = "Higgsfield",
+                        subtitle = if (isEnglish) "Image and video creation tools" else "ابزارهای ساخت تصویر و ویدئو",
+                        connected = higgsfield.connected, busy = higgsfield.busy, status = higgsfield.message,
+                        toolCount = higgsfield.tools.size,
+                        onConnect = {
+                            actionError = ""
+                            scope.launch {
+                                runCatching { EmaMcpConnector.beginHiggsfieldConnect(context) }
+                                    .onFailure { actionError = it.message ?: "خطای اتصال" }
+                                EmaMcpConnector.refreshStatus(context)
+                            }
+                        },
+                        onDisconnect = { EmaMcpConnector.disconnectHiggsfield(context); EmaMcpConnector.refreshStatus(context) }
+                    )
+                }
+            }
+            if ("github".contains(search.trim(), true) || "گیت".contains(search.trim(), true) || search.isBlank()) {
+                item {
+                    ConnectorCard(
+                        logo = "GH", logoColor = Color(0xFFE0E6ED),
+                        title = "GitHub",
+                        subtitle = if (isEnglish) "Repositories, issues and pull requests" else "مخزن کد، درخواست تغییر و مسئله‌ها",
+                        connected = github.connected, busy = github.busy, status = github.message,
+                        toolCount = github.tools.size,
+                        onConnect = {
+                            actionError = ""
+                            scope.launch {
+                                runCatching { EmaRemoteMcpConnector.beginConnect(context, EmaRemoteMcpProvider.GITHUB) }
+                                    .onFailure { actionError = it.message ?: "خطای اتصال" }
+                                EmaRemoteMcpConnector.refreshStatus(context)
+                            }
+                        },
+                        onDisconnect = { EmaRemoteMcpConnector.disconnect(context, EmaRemoteMcpProvider.GITHUB); EmaRemoteMcpConnector.refreshStatus(context) }
+                    )
+                }
+            }
+            if (actionError.isNotBlank()) {
+                item { Text(actionError, color = Color(0xFFFF9B91), style = MaterialTheme.typography.bodySmall) }
+            }
+            item {
+                Text(if (isEnglish) "Discover new plugins" else "پلاگین‌های تازه برای اضافه‌کردن", color = accent, fontWeight = FontWeight.SemiBold)
+                Text(registry.message, color = muted, style = MaterialTheme.typography.bodySmall)
+            }
+            val candidates = registry.servers.filter {
+                search.isBlank() || it.id.contains(search, true) || it.description.contains(search, true)
+            }
+            if (candidates.isEmpty()) {
+                item {
+                    Text(
+                        if (isEnglish) "No matching discoveries. Refresh to check the official MCP Registry." else "موردی مطابق جست‌وجو پیدا نشد. برای بررسی فهرست رسمی، تازه‌سازی را بزن.",
+                        color = muted, style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(vertical = 8.dp)
+                    )
+                }
+            } else {
+                items(candidates, key = { it.id }) { candidate ->
+                    Surface(color = panel, shape = RoundedCornerShape(15.dp), border = androidx.compose.foundation.BorderStroke(1.dp, border), modifier = Modifier.fillMaxWidth()) {
+                        Row(Modifier.fillMaxWidth().padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
+                            LogoMark("✣", Color(0xFF91A9C7), Modifier.size(40.dp))
+                            Spacer(Modifier.width(11.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(candidate.id.substringAfterLast('/'), color = silver, fontWeight = FontWeight.SemiBold)
+                                if (candidate.description.isNotBlank()) Text(candidate.description, color = muted, style = MaterialTheme.typography.bodySmall, maxLines = 2)
+                                Text(if (isEnglish) "Discovered · adapter review required" else "پیدا شده · نیازمند بررسی و ساخت اتصال اختصاصی", color = Color(0xFFE4B66D), style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                    }
+                }
+            }
+            item {
+                Surface(color = Color(0xFF202833), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
                     Text(
                         if (isEnglish)
-                            "Only connectors with an implemented and reviewed secure login are shown as available. More services can be added here after their connection flow is implemented."
+                            "Discovery does not install or run third-party code. A service becomes connectable only after EMA implements and verifies its secure adapter."
                         else
-                            "در این صفحه فقط سرویس‌هایی نمایش داده می‌شوند که مسیر اتصال امن آن‌ها در برنامه پیاده‌سازی شده است. سرویس‌های دیگر پس از آماده‌شدن اتصال، به همین فهرست اضافه می‌شوند.",
-                        color = muted,
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.padding(14.dp)
+                            "پلاگین‌های تازه به‌صورت خودکار کد اجرا نمی‌کنند. هر سرویس پس از ساخت آداپتور امن و آزمایش اتصال در ایما، قابل اتصال می‌شود.",
+                        color = muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(14.dp)
                     )
                 }
             }
