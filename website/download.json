@@ -2,5 +2,7 @@
   "version": "151",
   "versionCode": "151",
   "file": "EMA-Android.apk",
-  "downloadUrl": "https://github.com/naeem1366-star/Naeem-ai-agent/releases/download/ema-android-151-EMA-COMMAND-CENTER-signed-42a860b/EMA-Android.apk"
+  "downloadUrl": "https://github.com/naeem1366-star/Naeem-ai-agent/releases/download/ema-android-151-EMA-COMMAND-CENTER-signed-42a860b/EMA-Android.apk",
+  "desktopVersion": "alpha1",
+  "desktopUrl": "https://github.com/naeem1366-star/Naeem-ai-agent/releases/download/ema-desktop-bridge-alpha1/NaeemAI-DesktopBridge-Setup-alpha1.exe"
 }
