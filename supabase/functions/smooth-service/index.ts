@@ -2658,7 +2658,7 @@ Deno.serve(async (request: Request) => {
       }));
       const paidChatFallbacksEnabled = Deno.env.get("EMA_CHAT_PAID_FALLBACK_ENABLED") === "true";
       const chatRoute = configuredProviders.filter((item) =>
-        (item.apinexFree === true) || ["Experiential Labs", "Groq"].includes(item.name) ||
+        ["Experiential Labs", "Groq"].includes(item.name) ||
         (paidChatFallbacksEnabled && ["Z.ai", "Gemini", "NetArz", "GapGPT"].includes(item.name))
       );
       return {
