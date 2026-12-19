@@ -5,8 +5,11 @@ Status: v1.0 foundation for all sections. This is a product contract, not a clai
 ## Brand lockup
 - Use the supplied official EMA logo asset exactly as delivered.
 - Never redraw, recolor, crop, distort, animate, or add decoration inside the logo.
-- Place the word Junior beneath the official mark in a quiet, readable type treatment.
-- Until the official asset is present in the repository, do not ship the temporary sparkle icon as the final brand mark.
+- The exact approved lockup is the original EMA logo with the Persian word «ایما» and the smaller Persian word «کودکان» beneath it. Do not substitute «Junior».
+- Preserve the original mark pixel-for-pixel: no recoloring, redrawing, re-typesetting, cropping, distortion, proportion changes, added star/mascot, or decorative edits.
+- Use this same approved lockup in the app header, relevant in-app brand placements, splash/launch experience, and Android launcher icon. The launcher icon must use the exact logo artwork, carefully fitted on its icon canvas without altering the logo itself; only the surrounding canvas/margins may be adapted.
+- The user has already supplied and approved the logo in an earlier conversation. Do not ask them to upload or approve it again. The remaining production task is to recover the exact original asset from the prior attachment/project files and store it as a version-controlled asset; do not recreate it from a text description.
+- Until the exact original asset is recovered, do not ship the temporary sparkle icon as the final brand mark.
 
 ## Audience and personality
 - Primary audience: ages 10–15.
