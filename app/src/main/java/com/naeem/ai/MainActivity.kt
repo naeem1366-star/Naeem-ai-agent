@@ -2635,7 +2635,7 @@ fun NaeemApp(
                             "input_usd_per_million", "usd_input_per_million", "prompt_per_million",
                             "input_tokens_per_million", "image_input_tokens_per_million"
                         ).any { (rates[it] ?: 0.0) > 0.0 }
-                        supportsReferences && hasSupportedPrice
+                        supportsReferences && (candidate.isFree || hasSupportedPrice)
                     }.sortedBy { if (it.id == preferredId) 0 else 1 }
                     if (compatible.isEmpty()) {
                         throw IllegalStateException("مدل فعالِ دارای قابلیت ویرایش با عکس مرجع و تعرفه مشخص پیدا نشد؛ هیچ هزینه‌ای کسر نشد.")
@@ -2647,13 +2647,13 @@ fun NaeemApp(
                     val outputRate = rates["output_per_million"] ?: rates["image_output_per_million"] ?: rates["output_usd_per_million"] ?: rates["usd_output_per_million"] ?: rates["completion_per_million"] ?: rates["output_tokens_per_million"] ?: rates["image_output_tokens_per_million"] ?: 0.0
                     val inputRate = rates["input_per_million"] ?: rates["image_input_per_million"] ?: rates["input_usd_per_million"] ?: rates["usd_input_per_million"] ?: rates["prompt_per_million"] ?: rates["input_tokens_per_million"] ?: rates["image_input_tokens_per_million"] ?: 0.0
                     val estimate = when { perImage > 0 -> perImage; perRequest > 0 -> perRequest; outputRate > 0 -> outputRate * 8000.0 / 1_000_000.0 + inputRate * 1200.0 / 1_000_000.0; else -> 0.0 }
-                    if (estimate <= 0.0) throw IllegalStateException("هزینه مدل مناسب قابل برآورد نیست؛ هیچ هزینه‌ای کسر نشد.")
+                    if (estimate <= 0.0 && !chosen.isFree) throw IllegalStateException("هزینه مدل مناسب قابل برآورد نیست؛ هیچ هزینه‌ای کسر نشد.")
                     pendingImageIsEdit = true
                     pendingImageEditModelId = chosen.id
                     pendingImageEditModelName = cleanEmaModelName(chosen.name)
-                    imageModel = "gisoo:" + chosen.id
+                    imageModel = if (chosen.isFree) chosen.id else "gisoo:" + chosen.id
                     store.saveImageModel(imageModel)
-                    pendingImageEstimateCredits = kotlin.math.ceil(estimate * 1.15).toLong().coerceAtLeast(1L)
+                    pendingImageEstimateCredits = if (chosen.isFree) 0L else kotlin.math.ceil(estimate * 1.15).toLong().coerceAtLeast(1L)
                     pendingImagePrompt = finalQuestion
                     showImageCostConfirm = true
                 } catch (e: Exception) {
@@ -2688,7 +2688,7 @@ fun NaeemApp(
                             caps.optBoolean("reference_images") || caps.optBoolean("supports_reference_images") ||
                             candidate.id.contains("nano-banana", true) ||
                             candidate.id in setOf("gemini-3.1-flash-image", "gemini-3-pro-image", "gemini-3.1-flash-lite-image")
-                        hasPrice && (imageAttachmentsToSend.isEmpty() || acceptsReferences)
+                        (candidate.isFree || hasPrice) && (imageAttachmentsToSend.isEmpty() || acceptsReferences)
                     }.sortedBy { if (it.id == preferredId) 0 else 1 }
                     if (compatible.isEmpty()) {
                         throw IllegalStateException("مدل فعال ساخت تصویر با تعرفه مشخص و قابلیت ورودی مرجع پیدا نشد؛ هیچ هزینه‌ای کسر نشد.")
@@ -2700,13 +2700,13 @@ fun NaeemApp(
                     val outputRate = rates["output_per_million"] ?: rates["image_output_per_million"] ?: rates["output_usd_per_million"] ?: rates["usd_output_per_million"] ?: rates["completion_per_million"] ?: rates["output_tokens_per_million"] ?: rates["image_output_tokens_per_million"] ?: 0.0
                     val inputRate = rates["input_per_million"] ?: rates["image_input_per_million"] ?: rates["input_usd_per_million"] ?: rates["usd_input_per_million"] ?: rates["prompt_per_million"] ?: rates["input_tokens_per_million"] ?: rates["image_input_tokens_per_million"] ?: 0.0
                     val estimate = when { perImage > 0 -> perImage; perRequest > 0 -> perRequest; outputRate > 0 -> outputRate * 8000.0 / 1_000_000.0 + inputRate * 1200.0 / 1_000_000.0; else -> 0.0 }
-                    if (estimate <= 0.0) throw IllegalStateException("هزینه مدل ساخت تصویر قابل برآورد نیست؛ هیچ هزینه‌ای کسر نشد.")
+                    if (estimate <= 0.0 && !chosen.isFree) throw IllegalStateException("هزینه مدل ساخت تصویر قابل برآورد نیست؛ هیچ هزینه‌ای کسر نشد.")
                     pendingImageIsEdit = false
                     pendingImageEditModelId = ""
                     pendingImageEditModelName = cleanEmaModelName(chosen.name)
-                    imageModel = "gisoo:" + chosen.id
+                    imageModel = if (chosen.isFree) chosen.id else "gisoo:" + chosen.id
                     store.saveImageModel(imageModel)
-                    pendingImageEstimateCredits = kotlin.math.ceil(estimate * 1.15).toLong().coerceAtLeast(1L)
+                    pendingImageEstimateCredits = if (chosen.isFree) 0L else kotlin.math.ceil(estimate * 1.15).toLong().coerceAtLeast(1L)
                     pendingImagePrompt = finalQuestion
                     showImageCostConfirm = true
                 } catch (e: Exception) {
@@ -2790,7 +2790,7 @@ fun NaeemApp(
                     val bitmap = imageClient.generateViaGateway(
                         gatewayUrl = BuildConfig.CHAT_GATEWAY_URL,
                         accessToken = chatAccessTokenProvider(),
-                        model = "gisoo:" + selectedEditModel,
+                        model = if (selectedEditModel.endsWith(":free")) selectedEditModel else "gisoo:" + selectedEditModel,
                         prompt = finalQuestion,
                         outputFormat = "png",
                         referenceImages = imageAttachmentsToSend.ifEmpty { listOf(imageToSend ?: throw IllegalStateException("تصویر مرجع پیدا نشد.")) },
@@ -2806,7 +2806,7 @@ fun NaeemApp(
                     val bitmap = imageClient.generateViaGateway(
                         BuildConfig.CHAT_GATEWAY_URL,
                         chatAccessTokenProvider(),
-                        if (imageModel.startsWith("gisoo:")) imageModel else "gisoo:" + imageModel,
+                        if (imageModel.startsWith("gisoo:") || imageModel.endsWith(":free")) imageModel else "gisoo:" + imageModel,
                         finalQuestion,
                         referenceImages = imageAttachmentsToSend,
                         approvedMaxCredits = pendingImageEstimateCredits
