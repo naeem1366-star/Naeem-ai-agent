@@ -275,10 +275,27 @@ Deno.serve(async (req: Request) => {
       const ownerId = String(user?.id || "");
       if (!ownerId) return json({ error: "UNAUTHORIZED" }, 401);
       const configs = await rest(
-        "ema_telegram_bot_config?select=bot_id,bot_username,enabled&owner_user_id=eq." +
+        "ema_telegram_bot_config?select=bot_id,bot_username,enabled,admin_chat_id&owner_user_id=eq." +
         encodeURIComponent(ownerId) + "&limit=1"
       );
       const config = Array.isArray(configs) ? configs[0] : null;
+      const ownLinks = await rest(
+        "ema_telegram_user_links?select=is_admin,telegram_username&owner_user_id=eq." +
+        encodeURIComponent(ownerId) + "&user_id=eq." + encodeURIComponent(ownerId) + "&limit=1"
+      ).catch(() => []);
+      let webhook = "not_configured";
+      let webhookError = "";
+      if (config?.enabled) {
+        try {
+          const info = await telegram("getWebhookInfo", {});
+          const expected = base() + "/functions/v1/ema-telegram";
+          webhook = String(info?.url || "") === expected ? "active" : (info?.url ? "different_url" : "not_configured");
+          webhookError = String(info?.last_error_message || "");
+        } catch (error) {
+          webhook = "check_failed";
+          webhookError = error instanceof Error ? error.message : "unknown";
+        }
+      }
       const messages = await rest(
         "ema_channel_messages?select=sender_name,direction,text_body,received_at,status&owner_user_id=eq." +
         encodeURIComponent(ownerId) + "&provider=eq.telegram&order=received_at.desc&limit=20"
@@ -286,8 +303,13 @@ Deno.serve(async (req: Request) => {
       return json({
         ok: true,
         connected: Boolean(config?.enabled),
+        accountLinked: Array.isArray(ownLinks) && ownLinks.length > 0,
+        adminLinked: Boolean(ownLinks?.[0]?.is_admin),
+        adminChatConfigured: Boolean(config?.admin_chat_id),
+        telegramUsername: String(ownLinks?.[0]?.telegram_username || ""),
         bot: config ? { id: String(config.bot_id || ""), username: String(config.bot_username || "") } : null,
-        webhook: config?.enabled ? "active" : "not_configured",
+        webhook,
+        webhookError,
         ai: serviceKey() ? "configured" : "missing",
         messages: Array.isArray(messages) ? messages : [],
       });
