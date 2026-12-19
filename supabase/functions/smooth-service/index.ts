@@ -5132,9 +5132,9 @@ Deno.serve(async (request: Request) => {
       if (finalText) {
         const encoder = new TextEncoder();
         const frames = [
-          "data: " + JSON.stringify({ ema_provider: finalProvider }) + "\\n\\n",
-          "data: " + JSON.stringify({ choices: [{ index: 0, delta: { content: finalText }, finish_reason: null }] }) + "\\n\\n",
-          "data: " + JSON.stringify({ choices: [{ index: 0, delta: {}, finish_reason: "stop" }] }) + "\\n\\n",
+          "data: " + JSON.stringify({ ema_provider: finalProvider }) + "\n\n",
+          "data: " + JSON.stringify({ choices: [{ index: 0, delta: { content: finalText }, finish_reason: null }] }) + "\n\n",
+          "data: " + JSON.stringify({ choices: [{ index: 0, delta: {}, finish_reason: "stop" }] }) + "\n\n",
           "data: [DONE]\\n\\n",
         ].join("");
         return new Response(encoder.encode(frames), {
