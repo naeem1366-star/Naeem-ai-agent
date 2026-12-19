@@ -14,6 +14,9 @@ import org.json.JSONObject
 import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetAddress
+import java.net.NetworkInterface
+import java.net.Inet4Address
+import java.util.Collections
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.security.cert.X509Certificate
@@ -44,10 +47,33 @@ class PcBridgeClient(
         val found = linkedMapOf<String, PcBridgeDevice>()
         DatagramSocket().use { datagram ->
             datagram.broadcast = true
-            datagram.soTimeout = 350
+            datagram.soTimeout = 250
             val payload = "NAEEM_BRIDGE_DISCOVER".toByteArray(Charsets.UTF_8)
-            datagram.send(DatagramPacket(payload, payload.size, InetAddress.getByName("255.255.255.255"), 8766))
-            val deadline = System.currentTimeMillis() + 1800
+            // Some Android hotspots/routers drop limited broadcast (255.255.255.255).
+            // Send to each active IPv4 interface's directed broadcast as well.
+            val targets = linkedMapOf<String, InetAddress>()
+            runCatching { targets["255.255.255.255"] = InetAddress.getByName("255.255.255.255") }
+            runCatching {
+                Collections.list(NetworkInterface.getNetworkInterfaces()).forEach { network ->
+                    if (!network.isUp || network.isLoopback || network.isVirtual) return@forEach
+                    network.interfaceAddresses.forEach { address ->
+                        val ip = address.address
+                        val broadcast = address.broadcast
+                        if (ip is Inet4Address && !ip.isLoopbackAddress && broadcast is Inet4Address) {
+                            targets[broadcast.hostAddress.orEmpty()] = broadcast
+                        }
+                    }
+                }
+            }
+            repeat(3) {
+                targets.values.forEach { target ->
+                    runCatching {
+                        datagram.send(DatagramPacket(payload, payload.size, target, 8766))
+                    }
+                }
+                Thread.sleep(120)
+            }
+            val deadline = System.currentTimeMillis() + 3200
             while (System.currentTimeMillis() < deadline) {
                 try {
                     val buffer = ByteArray(4096)

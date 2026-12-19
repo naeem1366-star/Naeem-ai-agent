@@ -4783,7 +4783,7 @@ fun NaeemApp(
             Dialog(onDismissRequest = { showPluginCenter = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
                 Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = SupraGlass.Night) {
                     ModuleScreenBackdrop("hub") {
-                        EmaPluginCenter(onClose = { showPluginCenter = false })
+                        EmaPluginCenter(accessToken = chatAccessToken, onClose = { showPluginCenter = false })
                     }
                 }
             }

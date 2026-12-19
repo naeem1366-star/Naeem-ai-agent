@@ -233,7 +233,7 @@ private fun ChannelStatusRow(name: String, connected: Boolean, enabled: Boolean)
 }
 
 @Composable
-fun EmaPluginCenter(onClose: () -> Unit) {
+fun EmaPluginCenter(accessToken: String, onClose: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val higgsfieldState by EmaMcpConnector.state.collectAsState()
@@ -243,11 +243,43 @@ fun EmaPluginCenter(onClose: () -> Unit) {
     val whatsappState by EmaRemoteMcpConnector.whatsappState.collectAsState()
     val freeAccessState by EmaFreeAccessDiscovery.state.collectAsState()
     val registryState by EmaMcpRegistryDiscovery.state.collectAsState()
+    var telegramConnected by remember { mutableStateOf(false) }
+    var telegramBusy by remember { mutableStateOf(false) }
+    var telegramStatus by remember { mutableStateOf("هنوز متصل نشده") }
+    var telegramBotUsername by remember { mutableStateOf("") }
+    val telegramHttp = remember { OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(25, TimeUnit.SECONDS).build() }
     LaunchedEffect(Unit) {
         EmaMcpConnector.refreshStatus(context)
         EmaRemoteMcpConnector.refreshStatus(context)
         EmaFreeAccessDiscovery.restore(context)
         EmaMcpRegistryDiscovery.restore(context)
+    }
+    LaunchedEffect(accessToken) {
+        if (accessToken.isBlank()) return@LaunchedEffect
+        runCatching {
+            withContext(Dispatchers.IO) {
+                val request = Request.Builder()
+                    .url(EmaSupabaseConfig.URL + "/functions/v1/ema-channel-api/settings")
+                    .header("apikey", EmaSupabaseConfig.PUBLISHABLE_KEY)
+                    .header("Authorization", "Bearer " + accessToken)
+                    .get().build()
+                telegramHttp.newCall(request).execute().use { response ->
+                    val raw = response.body?.string().orEmpty()
+                    if (!response.isSuccessful) throw IllegalStateException("HTTP ${response.code}")
+                    JSONObject(raw)
+                }
+            }
+        }.onSuccess { data ->
+            val accounts = data.optJSONArray("accounts") ?: JSONArray()
+            for (i in 0 until accounts.length()) {
+                val item = accounts.optJSONObject(i) ?: continue
+                if (item.optString("provider") == "telegram" && item.optBoolean("enabled")) {
+                    telegramConnected = true
+                    telegramBotUsername = item.optString("display_name")
+                    telegramStatus = "بات تلگرام در سرور ثبت شده است."
+                }
+            }
+        }.onFailure { telegramStatus = "وضعیت بات دریافت نشد؛ برای راه‌اندازی دوباره تلاش کن." }
     }
     Surface(Modifier.fillMaxSize(), color = Color(0xFF101722)) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -261,7 +293,41 @@ fun EmaPluginCenter(onClose: () -> Unit) {
             FreeAccessMarketplace(state = freeAccessState)
             NewlyDiscoveredPlugins(state = registryState)
             PluginCatalogSection(
+                accessToken = accessToken,
                 higgsfieldState = higgsfieldState,
+                telegramConnected = telegramConnected,
+                telegramBusy = telegramBusy,
+                telegramStatus = telegramStatus,
+                telegramBotUsername = telegramBotUsername,
+                onConnectTelegram = {
+                    scope.launch {
+                        telegramBusy = true
+                        telegramStatus = "در حال اعتبارسنجی بات و ثبت Webhook امن…"
+                        runCatching {
+                            withContext(Dispatchers.IO) {
+                                val body = "{}".toRequestBody("application/json; charset=utf-8".toMediaType())
+                                val request = Request.Builder()
+                                    .url(EmaSupabaseConfig.URL + "/functions/v1/ema-telegram/setup")
+                                    .header("apikey", EmaSupabaseConfig.PUBLISHABLE_KEY)
+                                    .header("Authorization", "Bearer " + accessToken)
+                                    .post(body).build()
+                                telegramHttp.newCall(request).execute().use { response ->
+                                    val raw = response.body?.string().orEmpty()
+                                    val result = runCatching { JSONObject(raw) }.getOrDefault(JSONObject())
+                                    if (!response.isSuccessful || !result.optBoolean("ok")) {
+                                        throw IllegalStateException(result.optString("message").ifBlank { result.optString("error", "راه‌اندازی بات ناموفق بود.") })
+                                    }
+                                    result
+                                }
+                            }
+                        }.onSuccess { result ->
+                            telegramConnected = true
+                            telegramBotUsername = "@" + result.optJSONObject("bot")?.optString("username").orEmpty()
+                            telegramStatus = "اتصال برقرار شد؛ Webhook فعال است و پاسخ‌گوی هوشمند آماده است."
+                        }.onFailure { telegramStatus = it.message ?: "راه‌اندازی بات ناموفق بود." }
+                        telegramBusy = false
+                    }
+                },
                 githubState = githubState,
                 whatsappState = whatsappState,
                 onConnectHiggsfield = {
@@ -480,7 +546,13 @@ private fun NewlyDiscoveredPlugins(state: EmaMcpRegistryState) {
 
 @Composable
 private fun PluginCatalogSection(
+    accessToken: String,
     higgsfieldState: EmaMcpConnectState,
+    telegramConnected: Boolean,
+    telegramBusy: Boolean,
+    telegramStatus: String,
+    telegramBotUsername: String,
+    onConnectTelegram: () -> Unit,
     githubState: EmaRemoteMcpState,
     whatsappState: EmaRemoteMcpState,
     onConnectHiggsfield: () -> Unit,
@@ -528,6 +600,10 @@ private fun PluginCatalogSection(
                 "مرور مخازن، فایل‌ها، Issue و Pull Request و اجرای عملیات مجاز با تأیید.",
                 "GitHub MCP رسمی + OAuth؛ https://api.githubcopilot.com/mcp/",
                 "سرور رسمی موجود است؛ احراز هویت و مجوز مخزن‌ها باید در کلاینت ایما تکمیل شود."),
+            EmaPluginEntry("telegram", "Telegram Bot", "چت‌بات و پیام‌رسانی",
+                "دریافت پیام از مخاطبان، ثبت گفتگوها و پاسخ‌گویی فارسی با هوش مصنوعی ایما.",
+                "Telegram Bot API + Webhook امن؛ توکن فقط در Secrets سرور نگهداری می‌شود.",
+                "اتصال اولیه بات مدیر ایما از توکن ثبت‌شده در سرور انجام می‌شود؛ اتصال بات اختصاصی هر کاربر در مرحله بعدی افزوده می‌شود."),
             EmaPluginEntry("whatsapp", "WhatsApp Business", "پیام‌رسانی کسب‌وکار",
                 "مدیریت پیام‌های مشتریان، قالب‌ها، صندوق ورودی و ارسال پاسخ با تأیید.",
                 "Meta WhatsApp Business Tools MCP + OAuth؛ https://mcp.facebook.com/whatsapp_business_tools",
@@ -619,6 +695,13 @@ private fun PluginCatalogSection(
                             if (higgsfieldBalanceText.isNotBlank()) {
                                 Text("اعتبار واقعی حساب Higgsfield:", color = Color(0xFFE7C77B), style = MaterialTheme.typography.labelSmall)
                                 Text(higgsfieldBalanceText, color = Color(0xFFBFD3EA), style = MaterialTheme.typography.bodySmall)
+                            }
+                        } else if (plugin.id == "telegram") {
+                            Text(telegramStatus, color = if (telegramConnected) Color(0xFF8DD9B0) else Color(0xFFFFC98B), style = MaterialTheme.typography.labelSmall)
+                            if (telegramBotUsername.isNotBlank()) Text(telegramBotUsername, color = Color(0xFFBFD3EA), style = MaterialTheme.typography.labelSmall)
+                            Button(onClick = onConnectTelegram, enabled = !telegramBusy && accessToken.isNotBlank()) {
+                                if (telegramBusy) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                                else Text(if (telegramConnected) "بررسی و فعال‌سازی مجدد" else "اتصال و فعال‌سازی بات")
                             }
                         } else if (plugin.id == "github" || plugin.id == "whatsapp") {
                             val remoteState = if (plugin.id == "github") githubState else whatsappState
