@@ -96,6 +96,32 @@ Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   const url = new URL(req.url);
   try {
+    if (url.pathname.endsWith("/status") && req.method === "GET") {
+      const auth = req.headers.get("Authorization") || "";
+      if (!auth.startsWith("Bearer ")) return json({ error: "UNAUTHORIZED" }, 401);
+      if (!base() || !serviceKey() || !anonKey()) return json({ error: "SERVER_CONFIGURATION_MISSING" }, 503);
+      const identity = await fetch(base() + "/auth/v1/user", {
+        headers: { apikey: anonKey(), Authorization: auth },
+        signal: AbortSignal.timeout(10000),
+      });
+      if (!identity.ok) return json({ error: "UNAUTHORIZED" }, 401);
+      const user = await identity.json();
+      const ownerId = String(user?.id || "");
+      if (!ownerId) return json({ error: "UNAUTHORIZED" }, 401);
+      const configs = await rest(
+        "ema_telegram_bot_config?select=bot_id,bot_username,enabled&owner_user_id=eq." +
+        encodeURIComponent(ownerId) + "&limit=1"
+      );
+      const config = Array.isArray(configs) ? configs[0] : null;
+      return json({
+        ok: true,
+        connected: Boolean(config?.enabled),
+        bot: config ? { id: String(config.bot_id || ""), username: String(config.bot_username || "") } : null,
+        webhook: config?.enabled ? "active" : "not_configured",
+        ai: Deno.env.get("GEMINI_API_KEY") ? "configured" : "missing",
+      });
+    }
+
     if (url.pathname.endsWith("/setup") && req.method === "POST") {
       const auth = req.headers.get("Authorization") || "";
       if (!auth.startsWith("Bearer ")) return json({ error: "UNAUTHORIZED" }, 401);
