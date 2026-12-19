@@ -65,7 +65,7 @@ internal class GisooCatalogClient(private val gatewayUrl: String, private val to
         requestedTypes.map { requestedType ->
             async(Dispatchers.IO) {
                 runCatching {
-                    val request = Request.Builder().url("$root/v1/gisoo/models?type=$requestedType")
+                    val request = Request.Builder().url("$root/" + (if (requestedType == "image" || requestedType == "video") "v1/media/models?type=$requestedType" else "v1/gisoo/models?type=$requestedType"))
                         .header("apikey", EmaSupabaseConfig.PUBLISHABLE_KEY)
                         .header("Authorization", "Bearer $token").get().build()
                     http.newCall(request).execute().use { response ->
@@ -79,7 +79,7 @@ internal class GisooCatalogClient(private val gatewayUrl: String, private val to
                         (0 until array.length()).mapNotNull { i ->
                             val item = array.optJSONObject(i) ?: return@mapNotNull null
                             val id = item.optString("id").takeIf { it.isNotBlank() } ?: return@mapNotNull null
-                            val pricing = item.optJSONObject("ema_pricing_credits") ?: JSONObject()
+                            val pricing = item.optJSONObject("ema_pricing_credits") ?: item.optJSONObject("pricing") ?: JSONObject()
                             val caps = item.optJSONObject("capabilities") ?: JSONObject()
                             fun maxPrice(value: Any?): Double = when (value) {
                                 is Number -> value.toDouble().coerceAtLeast(0.0)
