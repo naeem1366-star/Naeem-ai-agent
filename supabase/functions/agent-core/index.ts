@@ -4,7 +4,7 @@ declare const EdgeRuntime: { waitUntil(promise: Promise<unknown>): void };
 // EMA Agent Core v0.3 — authenticated multi-agent execution, research and review.
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, idempotency-key",
+  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, idempotency-key, x-ema-evolution-secret",
   "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
   "Content-Type": "application/json; charset=utf-8",
 };
@@ -17,6 +17,233 @@ const json = (value: string) => { try { return value ? JSON.parse(value) : null;
 Deno.serve(async (request: Request) => {
   if (request.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (request.method !== "GET" && request.method !== "POST" && request.method !== "DELETE") return reply({ error: { code: "METHOD_NOT_ALLOWED" } }, 405);
+
+
+  // Private daily evolution worker. This route is authenticated with a random
+  // Vault-backed secret and is intentionally independent from end-user sessions.
+  const workerUrl = new URL(request.url);
+  const workerPath = workerUrl.pathname.replace(/\/+$/, "");
+  if (request.method === "POST" && workerPath.endsWith("/evolution/worker")) {
+    const supabaseUrl = (Deno.env.get("SUPABASE_URL") || "").replace(/\/+$/, "");
+    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+    if (!supabaseUrl || !serviceKey) return reply({ error: { code: "WORKER_CONFIG_MISSING" } }, 503);
+    const secretResponse = await fetch(supabaseUrl + "/rest/v1/rpc/ema_evolution_cron_secret", {
+      method: "POST",
+      headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey, "Content-Type": "application/json" },
+      body: "{}",
+      signal: AbortSignal.timeout(10000),
+    }).catch(() => null);
+    const expectedSecret = secretResponse?.ok ? await secretResponse.json().catch(() => "") : "";
+    const suppliedSecret = request.headers.get("x-ema-evolution-secret") || "";
+    if (typeof expectedSecret !== "string" || expectedSecret.length < 48 || suppliedSecret.length !== expectedSecret.length) {
+      return reply({ error: { code: "WORKER_UNAUTHORIZED" } }, 401);
+    }
+    let mismatch = 0;
+    for (let i = 0; i < expectedSecret.length; i++) mismatch |= expectedSecret.charCodeAt(i) ^ suppliedSecret.charCodeAt(i);
+    if (mismatch !== 0) return reply({ error: { code: "WORKER_UNAUTHORIZED" } }, 401);
+
+    try {
+      const today = new Date().toISOString().slice(0, 10);
+      const dbHeaders = { apikey: serviceKey, Authorization: "Bearer " + serviceKey, "Content-Type": "application/json", Accept: "application/json" };
+      const dbGet = async (path: string) => {
+        const response = await fetch(supabaseUrl + "/rest/v1/" + path, { headers: dbHeaders, signal: AbortSignal.timeout(12000) });
+        if (!response.ok) throw new Error("WORKER_DATABASE_READ_FAILED_" + response.status);
+        return await response.json();
+      };
+      const admins = await dbGet("ema_admin_users?select=user_id&order=created_at.asc&limit=1");
+      const ownerId = admins?.[0]?.user_id;
+      if (typeof ownerId !== "string") return reply({ error: { code: "EVOLUTION_OWNER_NOT_CONFIGURED" } }, 503);
+      const existing = await dbGet("ema_evolution_entries?select=id&user_id=eq." + encodeURIComponent(ownerId) +
+        "&entry_date=eq." + today + "&entry_type=eq.learning&title=eq." + encodeURIComponent("گزارش تکامل روزانه ایما") + "&limit=1");
+      if (existing?.length) return reply({ ok: true, skipped: true, reason: "already_ran_today", date: today });
+
+      const searchKey = Deno.env.get("EMA_SEARCH_API_KEY") || "";
+      const searchProvider = (Deno.env.get("EMA_SEARCH_PROVIDER") || "brave").toLowerCase();
+      const queries = [
+        'site:developer.android.com/develop/ui/compose/system/insets imePadding WindowInsets.ime',
+        'site:supabase.com/docs/guides/functions/schedule-functions pg_cron Edge Functions',
+        '(site:openai.com/index OR site:anthropic.com/news OR site:deepmind.google) AI agents evaluation models',
+      ];
+      const sources: any[] = [];
+      const warnings: string[] = [];
+      if (searchKey && searchProvider === "brave") {
+        for (const query of queries) {
+          try {
+            const searchUrl = new URL("https://api.search.brave.com/res/v1/web/search");
+            searchUrl.searchParams.set("q", query);
+            searchUrl.searchParams.set("count", "4");
+            const response = await fetch(searchUrl, {
+              headers: { "X-Subscription-Token": searchKey, Accept: "application/json" },
+              signal: AbortSignal.timeout(16000),
+            });
+            if (!response.ok) { warnings.push("جست‌وجوی وب با وضعیت " + response.status + " پاسخ داد."); continue; }
+            const data = await response.json().catch(() => ({}));
+            for (const item of (data?.web?.results || []).slice(0, 4)) {
+              const url = typeof item?.url === "string" ? item.url : "";
+              const title = cleanText(item?.title, 240);
+              const snippet = cleanText(item?.description, 1400);
+              if (!url.startsWith("https://") || !title || !snippet || sources.some((s) => s.url === url)) continue;
+              sources.push({ title, url: url.slice(0, 1000), snippet, published: cleanText(item?.page_age || item?.age, 80) });
+            }
+          } catch (error) {
+            warnings.push(error instanceof Error ? error.message.slice(0, 120) : "خطای جست‌وجو");
+          }
+        }
+      } else {
+        // Public Bing RSS fallback: no API credential and no paid search quota required.
+        for (const query of queries) {
+          try {
+            const searchUrl = new URL("https://www.bing.com/search");
+            searchUrl.searchParams.set("format", "rss");
+            searchUrl.searchParams.set("q", query);
+            const response = await fetch(searchUrl, { headers: { Accept: "application/rss+xml, application/xml, text/xml" }, signal: AbortSignal.timeout(14000) });
+            if (!response.ok) { warnings.push("جست‌وجوی عمومی با وضعیت " + response.status + " پاسخ داد."); continue; }
+            const xml = await response.text();
+            const decode = (value: string) => value.replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
+            const itemBlocks = xml.split("<item>").slice(1).map((part) => part.split("</item>")[0]);
+            for (const block of itemBlocks) {
+              const readTag = (tag: string) => {
+                const open = "<" + tag + ">";
+                const close = "</" + tag + ">";
+                const from = block.indexOf(open);
+                if (from < 0) return "";
+                const to = block.indexOf(close, from + open.length);
+                if (to < 0) return "";
+                return decode(block.slice(from + open.length, to).replace("<![CDATA[", "").replace("]]>", "").trim());
+              };
+              const titleText = cleanText(readTag("title"), 240);
+              const url = readTag("link").trim();
+              const snippet = cleanText(readTag("description"), 1400);
+              if (!url.startsWith("https://") || !titleText || !snippet || sources.some((s) => s.url === url)) continue;
+              let host = "";
+              try { host = new URL(url).hostname.toLowerCase(); } catch { continue; }
+              const allowed = queries[0] === query
+                ? host === "developer.android.com" || host.endsWith(".developer.android.com")
+                : query === queries[1]
+                  ? host === "supabase.com" || host.endsWith(".supabase.com") || host === "github.com"
+                  : host === "openai.com" || host.endsWith(".openai.com") || host === "anthropic.com" ||
+                    host.endsWith(".anthropic.com") || host === "deepmind.google" || host.endsWith(".deepmind.google");
+              if (!allowed) continue;
+              sources.push({ title: titleText, url: url.slice(0, 1000), snippet, published: "" });
+            }
+          } catch (error) {
+            warnings.push(error instanceof Error ? error.message.slice(0, 120) : "جست‌وجوی عمومی ناموفق بود.");
+          }
+        }
+        if (!sources.length) warnings.push("جست‌وجوی عمومی منبع قابل استنادی برنگرداند.");
+      }
+
+      if (sources.length < 4) {
+        const referencePages = [
+          { title: "Android Developers — Window insets in Compose", url: "https://developer.android.com/develop/ui/compose/system/insets" },
+          { title: "Supabase — Scheduling Edge Functions", url: "https://supabase.com/docs/guides/functions/schedule-functions" },
+          { title: "Supabase — pg_cron extension", url: "https://supabase.com/docs/guides/database/extensions/pgcron" },
+        ];
+        for (const page of referencePages) {
+          if (sources.some((s) => s.url === page.url)) continue;
+          try {
+            const response = await fetch(page.url, { headers: { Accept: "text/html" }, signal: AbortSignal.timeout(12000) });
+            if (!response.ok) continue;
+            const html = await response.text();
+            const snippet = cleanText(html.replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " "), 1600);
+            if (snippet) sources.push({ title: page.title, url: page.url, snippet, published: "" });
+          } catch { /* Optional official reference page. */ }
+        }
+      }
+
+      const internalDiagnostics: any = { recent_agent_tasks: [], github_actions: [] };
+      try {
+        internalDiagnostics.recent_agent_tasks = await dbGet(
+          "agent_tasks?select=id,title,status,error_code,error_message,updated_at&user_id=eq." +
+          encodeURIComponent(ownerId) + "&order=updated_at.desc&limit=8"
+        );
+      } catch (error) {
+        warnings.push("خواندن وضعیت مأموریت‌های داخلی ممکن نشد.");
+      }
+      try {
+        const ciResponse = await fetch("https://api.github.com/repos/naeem1366-star/Naeem-ai-agent/actions/runs?per_page=6", {
+          headers: { Accept: "application/vnd.github+json", "User-Agent": "EMA-Evolution-Worker" },
+          signal: AbortSignal.timeout(12000),
+        });
+        if (ciResponse.ok) {
+          const ciData = await ciResponse.json().catch(() => ({}));
+          internalDiagnostics.github_actions = (ciData?.workflow_runs || []).slice(0, 6).map((run: any) => ({
+            name: cleanText(run?.name, 120), status: cleanText(run?.status, 40),
+            conclusion: cleanText(run?.conclusion, 40), branch: cleanText(run?.head_branch, 120),
+            updated_at: cleanText(run?.updated_at, 60), url: cleanText(run?.html_url, 500),
+          }));
+        } else warnings.push("خواندن وضعیت ساخت‌های GitHub ممکن نشد.");
+      } catch {
+        warnings.push("دسترسی به وضعیت ساخت‌های GitHub برقرار نشد.");
+      }
+
+      let title = "گزارش تکامل روزانه ایما";
+      let summary = "چرخه روزانه اجرا شد، اما برای تحلیل هوشمند به مدل یا منبع جست‌وجوی قابل‌دسترسی نیاز است.";
+      let details = "این اجرا به‌صورت زمان‌بندی‌شده روی سرور انجام شد.\n\nمنابع بیرونی جمع‌آوری‌شده: " + sources.length +
+        "\n\nوضعیت واقعی پروژه (وظایف اخیر و ساخت‌های GitHub): " + JSON.stringify(internalDiagnostics).slice(0, 7000) +
+        "\n\nمحدودیت‌ها: " + (warnings.join("؛ ") || "موردی ثبت نشد.") +
+        "\n\nهیچ تغییری در کد یا نسخه منتشرشده اعمال نشد؛ پیشنهادها تا ارزیابی و تست مستقل صرفاً ثبت می‌شوند.";
+      const groqKey = Deno.env.get("GROQ_API_KEY") || "";
+      const experientialKey = Deno.env.get("EXPLABS_API_KEY") || "";
+      const analysisKey = groqKey || experientialKey;
+      const analysisUrl = groqKey ? "https://api.groq.com/openai/v1/chat/completions" : "https://api.experientiallabs.ai/v1/chat/completions";
+      const analysisModel = groqKey
+        ? (Deno.env.get("GROQ_CHAT_MODEL") || "openai/gpt-oss-120b")
+        : (Deno.env.get("EXPLABS_FREE_CHAT_MODEL") || "gpt-6-luna:free");
+      if ((sources.length || internalDiagnostics.recent_agent_tasks.length || internalDiagnostics.github_actions.length) && analysisKey) {
+        const evidence = "منابع بیرونی:\n" + sources.slice(0, 10).map((s, i) => "[" + (i + 1) + "] " + s.title + "\n" + s.url + "\n" + s.snippet).join("\n\n") + "\n\nوضعیت واقعی پروژه از پایگاه داده و GitHub:\n" + JSON.stringify(internalDiagnostics).slice(0, 9000);
+        const response = await fetch(analysisUrl, {
+          method: "POST",
+          headers: { Authorization: "Bearer " + analysisKey, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            model: analysisModel,
+            messages: [
+              { role: "system", content: "تو پژوهشگر مستقل و ممیز فنی ایما هستی. فقط بر اساس شواهد زیر گزارش فارسی بنویس. هیچ قابلیت یا تغییری را انجام‌شده ادعا نکن. سه بخش: یافته‌های تازه، فرصت‌های بهبود مشخص برای اپ اندروید/سرور ایما، ریسک‌ها و آزمون‌های لازم. اگر شواهد کافی نیست صریح بگو. خروجی JSON با کلیدهای summary و details باشد." },
+              { role: "user", content: "تاریخ UTC: " + today + "\nپژوهش روزانه ایما:\n" + evidence },
+            ],
+            temperature: 0.2,
+            max_tokens: 1400,
+            response_format: { type: "json_object" },
+          }),
+          signal: AbortSignal.timeout(35000),
+        });
+        if (response.ok) {
+          const data = await response.json().catch(() => ({}));
+          const content = data?.choices?.[0]?.message?.content;
+          const firstParse = typeof content === "string" ? json(content) : null;
+          const report = typeof firstParse === "string" ? json(firstParse) : firstParse;
+          if (report && typeof report.summary === "string" && report.details !== undefined) {
+            summary = cleanText(report.summary, 1200);
+            const detailText = typeof report.details === "string" ? report.details : JSON.stringify(report.details, null, 2);
+            details = cleanText(detailText, 11000) + "\n\nیادداشت ایمنی: این گزارش پژوهشی است؛ هیچ کد یا تنظیم تولیدی به‌صورت خودکار تغییر نکرده است.";
+          } else if (typeof content === "string" && content.trim()) {
+            const plain = content.trim();
+            summary = cleanText(plain, 1200);
+            details = cleanText(plain, 10000) + "\n\nیادداشت ایمنی: این گزارش پژوهشی است؛ هیچ کد یا تنظیم تولیدی به‌صورت خودکار تغییر نکرده است.";
+          } else warnings.push("مدل برای گزارش روزانه پاسخ قابل استفاده نداد.");
+        } else warnings.push("مدل پژوهش با وضعیت " + response.status + " پاسخ داد.");
+      } else if (!analysisKey) {
+        warnings.push("مدل رایگان Groq یا Experiential برای تحلیل روزانه در محیط این تابع موجود نیست؛ گزارش به‌صورت محدود ثبت شد.");
+      }
+
+      const insert = await fetch(supabaseUrl + "/rest/v1/ema_evolution_entries?select=id,entry_date,entry_type,title,summary,verification_status,created_at", {
+        method: "POST",
+        headers: { ...dbHeaders, Prefer: "return=representation" },
+        body: JSON.stringify({
+          user_id: ownerId, entry_date: today, entry_type: warnings.length ? "warning" : "learning",
+          title, summary, details, sources: sources.map(({ title, url, published }) => ({ title, url, published })),
+          confidence: sources.length ? 0.72 : 0.2, verification_status: "unverified",
+        }),
+        signal: AbortSignal.timeout(15000),
+      });
+      if (!insert.ok) return reply({ error: { code: "EVOLUTION_JOURNAL_WRITE_FAILED", status: insert.status } }, 502);
+      const saved = await insert.json().catch(() => []);
+      return reply({ ok: true, date: today, sources: sources.length, warnings, entry: saved?.[0] || null });
+    } catch (error) {
+      console.error("EMA daily evolution worker failed", error instanceof Error ? error.message : "UNKNOWN");
+      return reply({ error: { code: "EVOLUTION_WORKER_FAILED" } }, 500);
+    }
+  }
 
   const authorization = request.headers.get("Authorization") || "";
   if (!authorization.startsWith("Bearer ")) return reply({ error: { code: "UNAUTHORIZED", message: "برای استفاده از ایجنت ابتدا وارد حساب شو." } }, 401);
@@ -641,6 +868,38 @@ Deno.serve(async (request: Request) => {
       return reply({ models: enriched, refreshed_at: new Date().toISOString(), source: "live_provider_catalog", free_only: false, automatic_premium_only: true, billing: "ema_wallet_balance",
         engine: { version: "0.3.0", agent_roles: 8, bounded_model_fallback: true, review_revision: true, execution_budget_ms: 140000 },
         web_search: { configured: !!Deno.env.get("EMA_SEARCH_API_KEY"), provider: Deno.env.get("EMA_SEARCH_PROVIDER") || "brave" } });
+    }
+
+    if (request.method === "GET" && route === "/evolution") {
+      const limit = Math.min(100, Math.max(1, Number(url.searchParams.get("limit")) || 60));
+      const rows = await db("ema_evolution_entries?select=id,entry_date,entry_type,title,summary,details,verification_status,created_at&user_id=eq." +
+        encodeURIComponent(userId) + "&order=entry_date.desc,created_at.desc&limit=" + limit);
+      return reply({ entries: rows || [], engine: { name: "EMA Evolution", journal: "daily", scheduler: "daily_07_30_iran_time", autonomous_research: "scheduled", code_deployment: "supervised_only" } });
+    }
+
+    if (request.method === "POST" && route === "/evolution") {
+      const body = await request.json().catch(() => null);
+      const allowedTypes = ["discovery","learning","improvement","action","idea","warning","milestone"];
+      const entryType = cleanText(body?.entry_type, 24);
+      const title = cleanText(body?.title, 180);
+      const summary = cleanText(body?.summary, 1200);
+      const details = cleanText(body?.details, 12000);
+      if (!allowedTypes.includes(entryType) || !title || !summary) {
+        return reply({ error: { code: "EVOLUTION_VALIDATION_ERROR", message: "نوع، عنوان و خلاصه گزارش تکامل الزامی است." } }, 400);
+      }
+      const sources = Array.isArray(body?.sources) ? body.sources.slice(0, 12).filter((item: any) =>
+        item && typeof item.url === "string" && /^https:\/\//i.test(item.url) &&
+        typeof item.title === "string").map((item: any) => ({ title: cleanText(item.title, 240), url: cleanText(item.url, 1000) })) : [];
+      const rows = await db("ema_evolution_entries?select=id,entry_date,entry_type,title,summary,details,verification_status,created_at", {
+        method: "POST", headers: { Prefer: "return=representation" },
+        body: JSON.stringify({
+          user_id: userId, entry_type: entryType, title, summary, details, sources,
+          verification_status: "unverified",
+          confidence: typeof body?.confidence === "number" ? Math.max(0, Math.min(1, body.confidence)) : null,
+        }),
+      });
+      if (!rows?.length) return reply({ error: { code: "EVOLUTION_SAVE_FAILED" } }, 502);
+      return reply({ entry: rows[0], note: "گزارش ثبت شد و تا زمان ارزیابی مستقل، تأییدشده محسوب نمی‌شود." }, 201);
     }
 
     if (request.method === "GET" && route === "/debates") {

@@ -8,9 +8,12 @@ import android.net.Uri
 import android.util.Base64
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -28,6 +31,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -74,6 +78,7 @@ private fun referenceMediaDurationMs(context: android.content.Context, uri: Uri)
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ProfessionalVideoDashboard(
     onClose: () -> Unit,
@@ -117,6 +122,7 @@ fun ProfessionalVideoDashboard(
     var showModelPicker by remember { mutableStateOf(false) }
     var wizardStep by remember { mutableIntStateOf(0) }
     var resultBytes by remember { mutableStateOf<ByteArray?>(null) }
+    val promptBringIntoViewRequester = remember { BringIntoViewRequester() }
 
     fun refreshModels() {
         scope.launch {
@@ -124,9 +130,28 @@ fun ProfessionalVideoDashboard(
             error = ""
             runCatching { api.videoModelCatalog() }
                 .onSuccess { allModels ->
-                    models = if (freeOnly) allModels.filter { it.id.endsWith(":free") }
-                        else allModels.filter { it.id.startsWith("gisoo:") }
+                    val requestedModelId = initialModelId.trim()
+                    models = if (freeOnly) {
+                        allModels.filter { it.id.endsWith(":free") }
+                    } else {
+                        // Keep the explicitly selected external model (for example OpenRouter Veo)
+                        // alongside the studio's native paid catalog. Previously this filter kept
+                        // only gisoo:* models, silently dropping the model chosen in the chat bar.
+                        allModels.filter { item ->
+                            item.id.startsWith("gisoo:") ||
+                                (requestedModelId.isNotBlank() && (
+                                    item.id == requestedModelId ||
+                                    item.id == "gisoo:$requestedModelId" ||
+                                    item.id.removePrefix("gisoo:") == requestedModelId.removePrefix("gisoo:")
+                                ))
+                        }
+                    }
                     if (selected == null && models.isNotEmpty()) {
+                        val preferred = models.firstOrNull { item ->
+                            item.id == requestedModelId ||
+                                item.id == "gisoo:$requestedModelId" ||
+                                item.id.removePrefix("gisoo:") == requestedModelId.removePrefix("gisoo:")
+                        }
                         val recommended = models.maxByOrNull { item ->
                             val key = (item.name + " " + item.id).lowercase()
                             when {
@@ -139,11 +164,18 @@ fun ProfessionalVideoDashboard(
                                 else -> 50
                             }
                         }
-                        selected = models.firstOrNull { it.id == initialModelId || it.id == "gisoo:$initialModelId" } ?: recommended ?: models.first()
-                        seconds = selected?.seconds?.firstOrNull() ?: 4
-                        size = selected?.sizes?.firstOrNull() ?: "720x1280"
+                        if (requestedModelId.isNotBlank() && preferred == null) {
+                            // Never silently substitute Alibaba/another provider when the user
+                            // explicitly chose a different model in the composer.
+                            selected = null
+                            error = "مدل انتخاب‌شده «$requestedModelId» در فهرست ویدیوساز موجود نیست. برای جلوگیری از تولید با مدل اشتباه، مدل دیگری خودکار انتخاب نشد."
+                        } else {
+                            selected = preferred ?: recommended ?: models.first()
+                            seconds = selected?.seconds?.firstOrNull() ?: 4
+                            size = selected?.sizes?.firstOrNull() ?: "720x1280"
+                        }
                     } else if (selected != null && models.none { it.id == selected?.id }) {
-                        selected = models.firstOrNull()
+                        selected = null
                     }
                     status = when {
                         models.isNotEmpty() && freeOnly -> "فقط مدل‌های رایگان قابل‌فراخوانی Experiential نمایش داده می‌شوند؛ با پایان سهمیه، ساخت متوقف می‌شود."
@@ -398,7 +430,7 @@ fun ProfessionalVideoDashboard(
                 0 -> {
                     Text("مرحله ۱ از ۴ · ایده ویدیو", color = Color.White, fontWeight = FontWeight.Bold)
                     Text("اول بگو چه ویدیویی در ذهن داری؛ EMA بعدش سؤال‌های مخصوص همین مدل را می‌پرسد.", color = muted, style = MaterialTheme.typography.bodySmall)
-                    OutlinedTextField(prompt, { prompt = it.take(4000) }, modifier = Modifier.fillMaxWidth(), minLines = 2, maxLines = 4, placeholder = { Text("موضوع، سوژه، اتفاق و حال‌وهوای ویدیو را توضیح بده…") }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedBorderColor = silver, unfocusedBorderColor = Color(0xFF46515F)))
+                    OutlinedTextField(prompt, { prompt = it.take(4000) }, modifier = Modifier.fillMaxWidth().bringIntoViewRequester(promptBringIntoViewRequester).onFocusChanged { focus -> if (focus.isFocused) scope.launch { promptBringIntoViewRequester.bringIntoView() } }, minLines = 2, maxLines = 4, placeholder = { Text("موضوع، سوژه، اتفاق و حال‌وهوای ویدیو را توضیح بده…") }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedBorderColor = silver, unfocusedBorderColor = Color(0xFF46515F)))
                     Text("${prompt.length}/4000 نویسه", color = muted, style = MaterialTheme.typography.labelSmall)
                     Button(onClick = { wizardStep = 1 }, enabled = prompt.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("ادامه · انتخاب فایل مرجع") }
                 }

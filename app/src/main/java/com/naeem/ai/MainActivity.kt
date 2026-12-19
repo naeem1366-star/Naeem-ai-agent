@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+
 package com.naeem.ai
 
 import androidx.compose.ui.viewinterop.AndroidView
@@ -32,6 +34,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -45,6 +48,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
 import androidx.compose.foundation.background
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -76,6 +81,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.graphicsLayer
@@ -397,6 +403,7 @@ class MainActivity : FragmentActivity() {
         val appLanguage = mutableStateOf(appPrefs.getString("app_language", "en") ?: "en")
 
         setContent {
+            val activityContext = LocalContext.current
             val authScope = rememberCoroutineScope()
             LaunchedEffect(Unit) {
                 val restored = withContext(Dispatchers.IO) { auth.restoreSession() }
@@ -996,6 +1003,7 @@ fun NaeemApp(
     var selectedChatImagePreviews by remember { mutableStateOf<List<androidx.compose.ui.graphics.ImageBitmap>>(emptyList()) }
     var selectedImage by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
     var imageMode by remember { mutableStateOf(false) }
+    var composerMode by remember { mutableStateOf("chat") }
     var showImageCostConfirm by remember { mutableStateOf(false) }
     var pendingImagePrompt by remember { mutableStateOf("") }
     var pendingImageEstimateCredits by remember { mutableLongStateOf(0L) }
@@ -1209,6 +1217,7 @@ fun NaeemApp(
         }
     }
     var showAgent by remember { mutableStateOf(false) }
+    var showEvolution by remember { mutableStateOf(false) }
     var showWorkspace by remember { mutableStateOf(false) }
     var showProductLens by remember { mutableStateOf(false) }
     var showHealth by remember { mutableStateOf(false) }
@@ -1553,7 +1562,6 @@ fun NaeemApp(
                     withContext(Dispatchers.Main) {
                         activeThinkingConnector = when {
                             call.name.startsWith("github__") -> "github"
-                            call.name.startsWith("whatsapp__") -> "whatsapp"
                             else -> "higgsfield"
                         }
                     }
@@ -1628,7 +1636,6 @@ fun NaeemApp(
                         else -> {
                             val remoteProvider = when {
                                 call.name.startsWith("github__") -> EmaRemoteMcpProvider.GITHUB
-                                call.name.startsWith("whatsapp__") -> EmaRemoteMcpProvider.WHATSAPP
                                 else -> null
                             }
                             val result = if (remoteProvider != null) {
@@ -1816,6 +1823,7 @@ fun NaeemApp(
     var stopVoiceCapture by remember { mutableStateOf<(() -> Unit)?>(null) }
     var showVoiceHelp by remember { mutableStateOf(false) }
     var showComposerMenu by remember { mutableStateOf(false) }
+    var showComposerModeMenu by remember { mutableStateOf(false) }
 
     fun releasePlaybackVisualizer() {
         welcomeVisualizer?.runCatching { enabled = false; release() }
@@ -2565,7 +2573,8 @@ fun NaeemApp(
             return
         }
         val fileContext = fileTextToSend?.let { "\n\nمحتوای فایل پیوست «${fileNameToSend ?: "فایل متنی"}»:\n$it" }.orEmpty()
-        val finalQuestion = (question.ifBlank { if (imageAttachmentsToSend.isNotEmpty()) "همه تصاویر پیوست‌شده را با هم بررسی و تحلیل کن." else "این فایل‌ها را بررسی کن." } + fileContext).trim()
+        val typedQuestion = question.ifBlank { if (imageAttachmentsToSend.isNotEmpty()) "همه تصاویر پیوست‌شده را با هم بررسی و تحلیل کن." else "این فایل‌ها را بررسی کن." }
+        val finalQuestion = ((if (composerMode == "video") "ویدیو بساز: " else "") + typedQuestion + fileContext).trim()
         val explicitVideoRequest = Regex(
             "(?:video|clip|ویدیو|ویدئو|کلیپ|فیلم).{0,55}(?:بساز|تولید|ایجاد|ساخت|generate|create|make)|(?:بساز|تولید|ایجاد|ساخت|generate|create|make).{0,55}(?:video|clip|ویدیو|ویدئو|کلیپ|فیلم)"
         ).containsMatchIn(finalQuestion.lowercase())
@@ -3293,38 +3302,94 @@ fun NaeemApp(
                         Row(
                             Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
+                            Box {
+                                Surface(
+                                    onClick = { showComposerModeMenu = true },
+                                    enabled = !busy,
+                                    color = SupraGlass.Navy,
+                                    shape = RoundedCornerShape(10.dp),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x558DE6C3))
+                                ) {
+                                    Row(Modifier.padding(horizontal = 7.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(
+                                            when (composerMode) {
+                                                "image" -> Icons.Default.Image
+                                                "video" -> Icons.Default.MovieCreation
+                                                else -> Icons.Default.Psychology
+                                            },
+                                            null, tint = SupraGlass.Ice, modifier = Modifier.size(15.dp)
+                                        )
+                                        Spacer(Modifier.width(4.dp))
+                                        Text(
+                                            when (composerMode) { "image" -> "عکس"; "video" -> "ویدیو"; else -> "چت" },
+                                            color = Color.White, style = MaterialTheme.typography.labelSmall, maxLines = 1
+                                        )
+                                        Icon(Icons.Default.ExpandMore, null, tint = SupraGlass.Ice, modifier = Modifier.size(14.dp))
+                                    }
+                                }
+                                DropdownMenu(
+                                    expanded = showComposerModeMenu,
+                                    onDismissRequest = { showComposerModeMenu = false },
+                                    containerColor = Panel
+                                ) {
+                                    DropdownMenuItem(
+                                        text = { Text("چت") },
+                                        leadingIcon = { Icon(Icons.Default.Psychology, null) },
+                                        onClick = { composerMode = "chat"; imageMode = false; showComposerModeMenu = false }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("ساخت عکس") },
+                                        leadingIcon = { Icon(Icons.Default.Image, null) },
+                                        onClick = { composerMode = "image"; imageMode = true; showComposerModeMenu = false }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("ساخت ویدیو") },
+                                        leadingIcon = { Icon(Icons.Default.MovieCreation, null) },
+                                        onClick = { composerMode = "video"; imageMode = false; showComposerModeMenu = false }
+                                    )
+                                }
+                            }
                             Surface(
                                 onClick = {
-                                    showEmaChatModelPicker = true
-                                    // Refresh the live Gisoo catalogue every time the picker opens so newly added models appear without an app update.
-                                    if (!emaChatModelsLoading) {
-                                        emaChatModelsLoading = true
-                                        emaChatModelsError = ""
-                                        scope.launch {
-                                            runCatching { GisooCatalogClient(BuildConfig.CHAT_GATEWAY_URL, chatAccessToken).models("chat") }
-                                                .onSuccess { emaChatModels = it; emaChatModelsLoaded = true }
-                                                .onFailure { emaChatModelsError = it.message ?: "دریافت مدل‌های چت ناموفق بود." }
-                                            emaChatModelsLoading = false
+                                    when (composerMode) {
+                                        "image" -> { gisooInitialCategory = "image"; showGisooStudio = true }
+                                        "video" -> { gisooInitialCategory = "video"; showGisooStudio = true }
+                                        else -> {
+                                            showEmaChatModelPicker = true
+                                            if (!emaChatModelsLoading) {
+                                                emaChatModelsLoading = true
+                                                emaChatModelsError = ""
+                                                scope.launch {
+                                                    runCatching { GisooCatalogClient(BuildConfig.CHAT_GATEWAY_URL, chatAccessToken).models("chat") }
+                                                        .onSuccess { emaChatModels = it; emaChatModelsLoaded = true }
+                                                        .onFailure { emaChatModelsError = it.message ?: "دریافت مدل‌های چت ناموفق بود." }
+                                                    emaChatModelsLoading = false
+                                                }
+                                            }
                                         }
                                     }
                                 },
                                 enabled = !busy,
                                 color = SupraGlass.Navy,
-                                shape = RoundedCornerShape(13.dp),
+                                shape = RoundedCornerShape(10.dp),
                                 border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x558DE6C3)),
                                 modifier = Modifier.onGloballyPositioned { toolbarModelBounds = it.boundsInWindow() }
                             ) {
-                                Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Default.Psychology, null, tint = SupraGlass.Ice, modifier = Modifier.size(17.dp))
-                                    Spacer(Modifier.width(7.dp))
+                                Row(Modifier.padding(horizontal = 7.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Default.Tune, null, tint = SupraGlass.Ice, modifier = Modifier.size(15.dp))
+                                    Spacer(Modifier.width(4.dp))
                                     Text(
-                                        if (selectedChatProvider == "auto") "پلن: رایگان ایما" else "پلن: مدل انتخابی",
-                                        color = Color.White, style = MaterialTheme.typography.labelLarge, maxLines = 1
+                                        when (composerMode) {
+                                            "image" -> imageModel.removePrefix("gisoo:").ifBlank { "مدل عکس" }
+                                            "video" -> selectedProfessionalVideoModel.removePrefix("gisoo:").ifBlank { "مدل ویدیو" }
+                                            else -> if (selectedChatProvider == "auto") "مدل رایگان ایما" else "مدل گفت‌وگو"
+                                        },
+                                        color = Color.White, style = MaterialTheme.typography.labelSmall, maxLines = 1
                                     )
-                                    Spacer(Modifier.width(5.dp))
-                                    Icon(Icons.Default.ExpandLess, null, tint = SupraGlass.Ice, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(2.dp))
+                                    Icon(Icons.Default.ExpandMore, null, tint = SupraGlass.Ice, modifier = Modifier.size(14.dp))
                                 }
                             }
                             Spacer(Modifier.weight(1f))
@@ -3332,26 +3397,26 @@ fun NaeemApp(
                                 IconButton(
                                     onClick = { showHub = true },
                                     enabled = !busy,
-                                    modifier = Modifier.size(38.dp).onGloballyPositioned { toolbarAppsBounds = it.boundsInWindow() }
+                                    modifier = Modifier.size(32.dp).onGloballyPositioned { toolbarAppsBounds = it.boundsInWindow() }
                                 ) {
                                     Icon(Icons.Default.Apps, contentDescription = if (isEnglish) "My spaces and tools" else "فضاهای من و مرکز فرماندهی امکانات", tint = SupraGlass.Ice)
                                 }
                                 IconButton(
                                     onClick = { requestDnaAccess() },
-                                    modifier = Modifier.size(38.dp).onGloballyPositioned { dnaTargetBounds = it.boundsInWindow() }
+                                    modifier = Modifier.size(32.dp).onGloballyPositioned { dnaTargetBounds = it.boundsInWindow() }
                                 ) {
                                     Icon(Icons.Default.Fingerprint, contentDescription = if (isEnglish) "My Digital DNA" else "شناخت دیجیتال من", tint = SupraGlass.Ice)
                                 }
                                 IconButton(
                                     onClick = { showLiveConversation = true },
-                                    modifier = Modifier.size(38.dp).onGloballyPositioned { toolbarLiveBounds = it.boundsInWindow() }
+                                    modifier = Modifier.size(32.dp).onGloballyPositioned { toolbarLiveBounds = it.boundsInWindow() }
                                 ) {
                                     Icon(Icons.Default.GraphicEq, contentDescription = if (isEnglish) "EMA Live" else "ایما لایو؛ گفتگوی زنده با ایما", tint = SupraGlass.Ice)
                                 }
                                 IconButton(
                                     onClick = { showGisooStudio = true },
                                     enabled = !busy,
-                                    modifier = Modifier.size(38.dp).onGloballyPositioned { toolbarPlusBounds = it.boundsInWindow() }
+                                    modifier = Modifier.size(32.dp).onGloballyPositioned { toolbarPlusBounds = it.boundsInWindow() }
                                 ) {
                                     Icon(Icons.Default.AutoAwesome, contentDescription = "EMA Plus", tint = SupraGlass.Ice)
                                 }
@@ -4212,9 +4277,19 @@ fun NaeemApp(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
+                            val composerBringIntoViewRequester = remember { BringIntoViewRequester() }
                             OutlinedTextField(
                                 value = prompt, onValueChange = { prompt = it },
-                                modifier = Modifier.weight(1f).heightIn(min = 64.dp, max = 148.dp).onGloballyPositioned { inputTargetBounds = it.boundsInWindow(); toolbarInputBounds = it.boundsInWindow() },
+                                modifier = Modifier.weight(1f)
+                                    .heightIn(min = 48.dp, max = 156.dp)
+                                    .bringIntoViewRequester(composerBringIntoViewRequester)
+                                    .onFocusChanged { focus ->
+                                        if (focus.isFocused) scope.launch {
+                                            kotlinx.coroutines.delay(180)
+                                            composerBringIntoViewRequester.bringIntoView()
+                                        }
+                                    }
+                                    .onGloballyPositioned { inputTargetBounds = it.boundsInWindow(); toolbarInputBounds = it.boundsInWindow() },
                                 textStyle = MaterialTheme.typography.bodyLarge.copy(textDirection = if (isEnglish) TextDirection.Ltr else TextDirection.Rtl),
                                 leadingIcon = {
                                     IconButton(
@@ -4228,7 +4303,7 @@ fun NaeemApp(
                                     }
                                     },
                                     enabled = !busy || conversationMode,
-                                    modifier = Modifier.size(32.dp).onGloballyPositioned { micTargetBounds = it.boundsInWindow(); toolbarMicBounds = it.boundsInWindow() }
+                                    modifier = Modifier.size(28.dp).onGloballyPositioned { micTargetBounds = it.boundsInWindow(); toolbarMicBounds = it.boundsInWindow() }
                                     ) {
                                     Icon(
                                     if (listening) Icons.Default.Stop else Icons.Default.Mic,
@@ -4242,8 +4317,8 @@ fun NaeemApp(
                                     IconButton(
                                     onClick = { showComposerMenu = true },
                                     enabled = !busy,
-                                    modifier = Modifier.size(32.dp).onGloballyPositioned { toolbarAttachBounds = it.boundsInWindow() }
-                                    ) { Icon(Icons.Default.Add, contentDescription = "پیوست و ابزارها", tint = Gold, modifier = Modifier.size(22.dp)) }
+                                    modifier = Modifier.size(28.dp).onGloballyPositioned { toolbarAttachBounds = it.boundsInWindow() }
+                                    ) { Icon(Icons.Default.Add, contentDescription = "پیوست و ابزارها", tint = Gold, modifier = Modifier.size(19.dp)) }
                                     DropdownMenu(
                                     expanded = showComposerMenu,
                                     onDismissRequest = { showComposerMenu = false },
@@ -4311,7 +4386,7 @@ fun NaeemApp(
                                     }
                                 },
                                 placeholder = { Text(appText(if (imageMode) "توضیح تصویری که می‌خواهی بسازم…" else if (conversationMode) "در حال ضبط پیام صوتی…" else "پیامت رو بنویس…", isEnglish), color = Muted) },
-                                minLines = 2, maxLines = 5, shape = RoundedCornerShape(22.dp),
+                                minLines = 1, maxLines = 4, shape = RoundedCornerShape(17.dp),
                                 colors = OutlinedTextFieldDefaults.colors(
                                     focusedBorderColor = Gold, unfocusedBorderColor = SupraGlass.Edge,
                                     focusedContainerColor = Color(0x16FFFFFF), unfocusedContainerColor = Color(0x10FFFFFF)
@@ -4320,7 +4395,7 @@ fun NaeemApp(
                             IconButton(
                                 onClick = { sendMessage(false) },
                                 enabled = !busy && (prompt.isNotBlank() || !selectedImageBase64.isNullOrBlank() || !selectedFileText.isNullOrBlank() || selectedChatImageBase64s.isNotEmpty()),
-                                modifier = Modifier.size(40.dp).background(if (!busy && (prompt.isNotBlank() || !selectedImageBase64.isNullOrBlank() || !selectedFileText.isNullOrBlank() || selectedChatImageBase64s.isNotEmpty())) Gold else Panel, RoundedCornerShape(13.dp)).onGloballyPositioned { sendTargetBounds = it.boundsInWindow(); toolbarSendBounds = it.boundsInWindow() }
+                                modifier = Modifier.size(35.dp).background(if (!busy && (prompt.isNotBlank() || !selectedImageBase64.isNullOrBlank() || !selectedFileText.isNullOrBlank() || selectedChatImageBase64s.isNotEmpty())) Gold else Panel, RoundedCornerShape(13.dp)).onGloballyPositioned { sendTargetBounds = it.boundsInWindow(); toolbarSendBounds = it.boundsInWindow() }
                             ) {
                                 Icon(Icons.Default.ArrowUpward, contentDescription = if (imageMode) "ساخت تصویر" else "ارسال", tint = if (!busy && (prompt.isNotBlank() || !selectedImageBase64.isNullOrBlank() || !selectedFileText.isNullOrBlank() || selectedChatImageBase64s.isNotEmpty())) Ink else Muted)
                             }
@@ -4797,11 +4872,22 @@ fun NaeemApp(
             }
         }
 
+        val pluginContext = LocalContext.current
+
         if (showPluginCenter) {
             Dialog(onDismissRequest = { showPluginCenter = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
                 Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = SupraGlass.Night) {
                     ModuleScreenBackdrop("hub") {
-                        EmaPluginCenter(accessToken = chatAccessToken, onClose = { showPluginCenter = false })
+                        EmaPlusUnifiedHub(
+                            isEnglish = isEnglish,
+                            onClose = { showPluginCenter = false },
+                            onWallet = { showWallet = true },
+                            accessToken = chatAccessToken,
+                            gatewayUrl = BuildConfig.CHAT_GATEWAY_URL,
+                            onOpenTool = { toolId ->
+                                Toast.makeText(pluginContext, "ابزار انتخاب‌شده: $toolId", Toast.LENGTH_SHORT).show()
+                            }
+                        )
                     }
                 }
             }
@@ -5246,6 +5332,25 @@ fun NaeemApp(
                                 conversationStore.save(activeConversationId, messages)
                                 conversationRefresh++
                             }
+                        )
+                    }
+                }
+            }
+        }
+
+        if (showEvolution) {
+            Dialog(onDismissRequest = { showEvolution = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+                Surface(
+                    modifier = Modifier.fillMaxSize().safeDrawingPadding(),
+                    shape = RoundedCornerShape(0.dp),
+                    color = SupraGlass.Night
+                ) {
+                    ModuleScreenBackdrop("hub") {
+                        EvolutionScreen(
+                            accessTokenProvider = chatAccessTokenProvider,
+                            isEnglish = isEnglish,
+                            onClose = { showEvolution = false },
+                            onRequestLogin = { showEvolution = false; onRequestLogin() }
                         )
                     }
                 }
@@ -5989,6 +6094,19 @@ fun NaeemApp(
                             Icon(Icons.Default.SupportAgent, contentDescription = null)
                             Spacer(Modifier.width(8.dp))
                             Text(if (isEnglish) "Contact support / Tickets" else "تماس با پشتیبانی و ثبت تیکت")
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                showSettings = false
+                                if (chatAccessToken.isBlank()) onRequestLogin() else showEvolution = true
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFD8B77A)),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFD8B77A))
+                        ) {
+                            Icon(Icons.Default.AutoAwesome, contentDescription = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text(if (isEnglish) "EMA Evolution · Daily Intelligence" else "مغز تکامل ایما · گزارش روزانه")
                         }
                         OutlinedButton(
                             onClick = {

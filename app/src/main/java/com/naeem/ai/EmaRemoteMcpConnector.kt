@@ -26,8 +26,7 @@ enum class EmaRemoteMcpProvider(
     val title: String,
     val serverUrl: String
 ) {
-    GITHUB("github", "GitHub", "https://api.githubcopilot.com/mcp/"),
-    WHATSAPP("whatsapp", "WhatsApp Business", "https://mcp.facebook.com/whatsapp_business_tools");
+    GITHUB("github", "GitHub", "https://api.githubcopilot.com/mcp/");
 
     companion object {
         fun fromId(id: String): EmaRemoteMcpProvider? = entries.firstOrNull { it.id == id }
@@ -57,12 +56,9 @@ object EmaRemoteMcpConnector {
     private val jsonType = "application/json; charset=utf-8".toMediaType()
 
     private val mutableGithub = MutableStateFlow(EmaRemoteMcpState())
-    private val mutableWhatsapp = MutableStateFlow(EmaRemoteMcpState())
     val githubState: StateFlow<EmaRemoteMcpState> = mutableGithub
-    val whatsappState: StateFlow<EmaRemoteMcpState> = mutableWhatsapp
 
-    private fun state(provider: EmaRemoteMcpProvider): MutableStateFlow<EmaRemoteMcpState> =
-        if (provider == EmaRemoteMcpProvider.GITHUB) mutableGithub else mutableWhatsapp
+    private fun state(provider: EmaRemoteMcpProvider): MutableStateFlow<EmaRemoteMcpState> = mutableGithub
 
     private fun key(provider: EmaRemoteMcpProvider, suffix: String) = "mcp_${provider.id}_$suffix"
 
