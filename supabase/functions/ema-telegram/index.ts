@@ -558,7 +558,7 @@ Deno.serve(async (req: Request) => {
             answer = error instanceof Error ? error.message : "ثبت سفارش شارژ ناموفق بود.";
           }
         }
-      } else if (/^\/(?:image-confirm|confirm-image)\s*$/i.test(text)) {
+      } else if (/^\/(?:image-confirm|confirm-image)\s*$/i.test(text) || (callbackQuery && callbackData === "image-confirm")) {
         const pending = await rest(
           "ema_telegram_pending_actions?select=id,payload&owner_user_id=eq." + encodeURIComponent(ownerId) +
           "&user_id=eq." + encodeURIComponent(String(link.user_id)) + "&telegram_chat_id=eq." + encodeURIComponent(chatId) +
@@ -582,7 +582,7 @@ Deno.serve(async (req: Request) => {
             answer = "ساخت تصویر انجام نشد: " + (error instanceof Error ? error.message : "خطای نامشخص");
           }
         }
-      } else if (/^\/(?:image|photo)(?:@\w+)?(?:\s|$)/i.test(text)) {
+      } else if (/^\/(?:image|photo)(?:@\w+)?(?:\s|$)/i.test(text) || /(?:تصویر|عکس|نقاشی|پوستر|لوگو|طرح).{0,35}(?:بساز|بکش|طراحی کن|ایجاد کن)|(?:بساز|بکش|طراحی کن).{0,35}(?:گاو|گربه|سگ|منظره|پوستر|لوگو|تصویر|عکس)/i.test(text)) {
         const prompt = text.replace(/^\/(?:image|photo)(?:@\w+)?\s*/i, "").trim();
         if (!prompt) {
           answer = "توضیح تصویر رو بعد از دستور بنویس. مثال:\n/image یک پوستر مینیمال مشکی و طلایی برای ایما";
@@ -601,7 +601,7 @@ Deno.serve(async (req: Request) => {
             { text: "لغو درخواست", callback_data: "image-cancel" },
           ]] };
         }
-      } else if (/^\/image-cancel\s*$/i.test(text)) {
+      } else if (/^\/image-cancel\s*$/i.test(text) || (callbackQuery && callbackData === "image-cancel")) {
         await rest("ema_telegram_pending_actions?owner_user_id=eq." + encodeURIComponent(ownerId) +
           "&user_id=eq." + encodeURIComponent(String(link.user_id)) + "&telegram_chat_id=eq." + encodeURIComponent(chatId) +
           "&action_type=eq.image&consumed_at=is.null", {
