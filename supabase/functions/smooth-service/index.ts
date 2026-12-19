@@ -118,6 +118,45 @@ Deno.serve(async (request: Request) => {
     return data;
   };
 
+  const notifyTelegramAdmin = async (message: string) => {
+    const token = Deno.env.get("TELEGRAM_BOT_TOKEN") || "";
+    if (!token) return;
+    try {
+      const configs = await serviceFetch("ema_telegram_bot_config?select=admin_chat_id&enabled=eq.true&limit=1");
+      const chatId = String(configs?.[0]?.admin_chat_id || "");
+      if (!chatId) return;
+      const response = await fetch("https://api.telegram.org/bot" + token + "/sendMessage", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ chat_id: chatId, text: message, disable_web_page_preview: true }),
+        signal: AbortSignal.timeout(12000),
+      });
+      if (!response.ok) console.warn("EMA Telegram admin notification failed", response.status);
+    } catch (error) {
+      console.warn("EMA Telegram admin notification failed", error instanceof Error ? error.message : "unknown");
+    }
+  };
+
+  const notifyTelegramUser = async (targetUserId: string, message: string) => {
+    const token = Deno.env.get("TELEGRAM_BOT_TOKEN") || "";
+    if (!token) return;
+    try {
+      const links = await serviceFetch("ema_telegram_user_links?select=telegram_chat_id&user_id=eq." +
+        encodeURIComponent(targetUserId) + "&limit=1");
+      const chatId = String(links?.[0]?.telegram_chat_id || "");
+      if (!chatId) return;
+      const response = await fetch("https://api.telegram.org/bot" + token + "/sendMessage", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ chat_id: chatId, text: message }),
+        signal: AbortSignal.timeout(12000),
+      });
+      if (!response.ok) console.warn("EMA Telegram user notification failed", response.status);
+    } catch (error) {
+      console.warn("EMA Telegram user notification failed", error instanceof Error ? error.message : "unknown");
+    }
+  };
+
   // Issue a short-lived signed upload URL. The media bytes go directly from the
   // Android client to Storage, avoiding large request bodies through this Edge Function.
   if (route === "/v1/media/reference-upload" && request.method === "POST") {
@@ -3570,6 +3609,24 @@ Deno.serve(async (request: Request) => {
 
     // Billing routes are served by this same function so Android can use one secure gateway URL.
     if (route.startsWith("/v1/billing/")) {
+      if (request.method === "POST" && route === "/v1/billing/telegram-link-code") {
+        const bytes = new Uint8Array(4);
+        crypto.getRandomValues(bytes);
+        const code = String((new DataView(bytes.buffer).getUint32(0) % 90000000) + 10000000);
+        const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(code));
+        const codeHash = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+        await serviceFetch("ema_telegram_link_codes?user_id=eq." + encodeURIComponent(userId) + "&used_at=is.null", {
+          method: "DELETE",
+        });
+        const expiresAt = new Date(Date.now() + 10 * 60_000).toISOString();
+        await serviceFetch("ema_telegram_link_codes", {
+          method: "POST",
+          headers: { Prefer: "return=minimal" },
+          body: JSON.stringify({ user_id: userId, code_hash: codeHash, expires_at: expiresAt }),
+        });
+        return reply({ ok: true, code, expires_at: expiresAt, expires_in_seconds: 600 });
+      }
+
       if (request.method === "GET" && route === "/v1/billing/admin/dashboard") {
         await requireAdmin();
         const snapshot = await serviceFetch("rpc/ema_admin_dashboard_snapshot", {
@@ -3979,6 +4036,19 @@ Deno.serve(async (request: Request) => {
             body: JSON.stringify({ status: "receipt_submitted", payment_reference: null, receipt_note: "رسید تصویری ارسال شد", receipt_image_path: receiptImagePath, receipt_submitted_at: new Date().toISOString(), updated_at: new Date().toISOString() }) },
         );
         if (!rows?.length) return reply({ error: { code: "ORDER_NOT_RECEIVABLE", message: "سفارش پیدا نشد یا قبلاً رسید آن ثبت شده است." } }, 409);
+        const orderRows = await serviceFetch("ema_payment_orders?select=id,amount_toman,order_type,user_id&id=eq." +
+          encodeURIComponent(receiptMatch[1]) + "&limit=1");
+        const submittedOrder = orderRows?.[0];
+        if (submittedOrder) {
+          const userRows = await serviceFetch("ema_profiles?select=email,display_name&user_id=eq." +
+            encodeURIComponent(userId) + "&limit=1");
+          const customer = userRows?.[0] || {};
+          await notifyTelegramAdmin("🔔 رسید پرداخت جدید در ایما\nمبلغ: " +
+            Number(submittedOrder.amount_toman).toLocaleString("en-US") + " تومان\nحساب: " +
+            String(customer.display_name || customer.email || userId).slice(0, 100) +
+            "\nروش: " + (submittedOrder.order_type === "subscription" ? "اشتراک" : "شارژ کیف پول") +
+            "\nوضعیت: در انتظار بررسی\nپنل مدیریت ایما را برای مشاهده تصویر رسید باز کن.");
+        }
         return reply({ ok: true, order: rows[0] });
       }
 
@@ -4034,6 +4104,18 @@ Deno.serve(async (request: Request) => {
             p_decision: decision, p_rejection_reason: String(body?.reason || "").slice(0, 300),
           }),
         });
+        const reviewed = await serviceFetch("ema_payment_orders?select=user_id,amount_toman,order_type&id=eq." +
+          encodeURIComponent(reviewMatch[1]) + "&limit=1");
+        const order = reviewed?.[0];
+        if (order) {
+          const amount = Number(order.amount_toman).toLocaleString("en-US") + " تومان";
+          if (decision === "approve") {
+            await notifyTelegramAdmin("✅ پرداخت در ایما تأیید شد\nمبلغ: " + amount + "\nشناسه سفارش: " + reviewMatch[1]);
+            await notifyTelegramUser(String(order.user_id), "پرداختت در ایما تأیید شد و کیف پولت شارژ شد. مبلغ: " + amount + " 🌿");
+          } else {
+            await notifyTelegramUser(String(order.user_id), "رسید پرداختت در ایما تأیید نشد. لطفاً وارد کیف پول شو و توضیح مدیر را ببین.");
+          }
+        }
         return reply(result);
       }
 
