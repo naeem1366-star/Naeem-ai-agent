@@ -2343,7 +2343,7 @@ Deno.serve(async (request: Request) => {
         try {
           const fxResponse = await fetch("https://netarz.ir/api/fx/v1/status", {
             headers: { Authorization: `Bearer ${fxKey}`, Accept: "application/json" },
-            signal: AbortSignal.timeout(10000),
+            signal: AbortSignal.timeout(2500),
           });
           if (fxResponse.ok) {
             const fx = await fxResponse.json();
@@ -4588,13 +4588,10 @@ Deno.serve(async (request: Request) => {
             "X-OpenRouter-Title": "EMA",
           },
         };
-        // Keep ordinary text chat on the known fast Groq lane first.
-        // If it is unavailable or fails its short response-start window, the
-        // automatic chain continues through Experiential and OpenRouter free models.
-        // Image requests keep Nemotron-first routing because Groq is not the
-        // preferred verified vision lane.
-        if (containsImage) candidates.unshift(openRouterFreeProvider);
-        else candidates.push(openRouterFreeProvider);
+        // Prefer verified-free OpenRouter vision/text models (Nemotron first).
+        // If Nemotron cannot answer, continue to Groq, then Experiential's
+        // automatically discovered verified-free models.
+        candidates.unshift(openRouterFreeProvider);
       }
     }
 
@@ -4802,7 +4799,7 @@ Deno.serve(async (request: Request) => {
         return 10;
       };
       models.sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
-      const resolvedModels = models.slice(0, 4);
+      const resolvedModels = models.slice(0, 1);
       openrouterFreeModelCache.set(cacheKey, {
         expiresAt: Date.now() + PROVIDER_CATALOG_TTL_MS,
         models: resolvedModels,
@@ -4872,7 +4869,8 @@ Deno.serve(async (request: Request) => {
           providerPayload.model = modelCandidate;
           const attemptStartedAt = Date.now();
           console.info("EMA free chat attempt started", { provider: provider.name, model: modelCandidate, attempt: fallbackAttempts });
-          const upstream = await callChatProvider(provider, providerPayload, provider.name === "Groq" ? 3000 : 5000);
+          const providerResponseTimeoutMs = provider.openrouterFree ? 3000 : provider.name === "Groq" ? 3000 : 5000;
+          const upstream = await callChatProvider(provider, providerPayload, providerResponseTimeoutMs);
           if (!upstream.ok) {
             const providerText = await upstream.text();
             const providerDetail = providerText.slice(0, 240);
