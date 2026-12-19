@@ -172,7 +172,7 @@ Deno.serve(async (request: Request) => {
       const analysisModel = groqKey
         ? (Deno.env.get("GROQ_CHAT_MODEL") || "openai/gpt-oss-120b")
         : (Deno.env.get("EXPLABS_FREE_CHAT_MODEL") || "gpt-6-luna:free");
-      if (sources.length && analysisKey) {
+      if ((sources.length || internalDiagnostics.recent_agent_tasks.length || internalDiagnostics.github_actions.length) && analysisKey) {
         const evidence = "منابع بیرونی:\n" + sources.slice(0, 10).map((s, i) => "[" + (i + 1) + "] " + s.title + "\n" + s.url + "\n" + s.snippet).join("\n\n") + "\n\nوضعیت واقعی پروژه از پایگاه داده و GitHub:\n" + JSON.stringify(internalDiagnostics).slice(0, 9000);
         const response = await fetch(analysisUrl, {
           method: "POST",
