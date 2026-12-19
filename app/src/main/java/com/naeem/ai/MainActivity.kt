@@ -451,8 +451,10 @@ fun NaeemApp(store: SecureConfigStore) {
                     authSession = session
                     val catalogType = if (taskType == "image_analysis") "chat" else if (taskType == "image_edit" || taskType == "image_generate") "image" else "chat"
                     val fetched = client.loadGisooModels(session.accessToken, catalogType)
-                    val usable = fetched.filter { option ->
-                        val priceExists = option.pricing.length() > 0
+                    val freeImageModels = if (taskType == "image_generate") runCatching { client.loadFreeImageModels(session.accessToken) }.getOrDefault(emptyList()) else emptyList()
+                    val availableModels = fetched + freeImageModels
+                    val usable = availableModels.filter { option ->
+                        val priceExists = option.free || option.pricing.length() > 0
                         val caps = option.capabilities
                         when (taskType) {
                             "image_analysis" -> priceExists && (caps.optBoolean("vision") || caps.optBoolean("image_input") || caps.optBoolean("input_image") || caps.optBoolean("image"))
@@ -498,7 +500,7 @@ fun NaeemApp(store: SecureConfigStore) {
                     authSession = imageSession
                     val bitmap = imageClient.generateViaEma(
                         imageSession.accessToken,
-                        "gisoo:" + chosenModel.id.removePrefix("gisoo:"),
+                        if (chosenModel.provider == "experiential" && chosenModel.free) chosenModel.id else "gisoo:" + chosenModel.id.removePrefix("gisoo:"),
                         finalQuestion,
                         if (taskType == "image_edit") imageToSend else null
                     )
