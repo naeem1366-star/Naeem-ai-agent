@@ -210,6 +210,52 @@ async function generateReply(ownerId: string, userId: string, chatId: string, us
     "پیامت دریافت شد؛ اما پاسخ متنی از موتور گفت‌وگوی ایما دریافت نکردم. دوباره امتحان کن.";
 }
 
+
+const generateTelegramImage = async (userId: string, chatId: string, prompt: string) => {
+  const response = await fetch(base() + "/functions/v1/smooth-service/v1/images/generations", {
+    method: "POST",
+    headers: {
+      apikey: anonKey(), Authorization: "Bearer " + serviceKey(),
+      "x-ema-internal-key": serviceKey(), "Content-Type": "application/json", Accept: "application/json",
+    },
+    body: JSON.stringify({ __ema_user_id: userId, model: "auto", prompt, n: 1, size: "1024x1024", output_format: "png" }),
+    signal: AbortSignal.timeout(210000),
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const detail = result?.error?.message || result?.message || "ساخت تصویر ناموفق بود.";
+    throw new Error(String(detail).slice(0, 250));
+  }
+  const item = Array.isArray(result?.data) ? result.data[0] : result?.images?.[0] || result?.output?.[0];
+  if (!item) throw new Error("تصویر در پاسخ سرویس پیدا نشد.");
+  let bytes: Uint8Array;
+  let mime = "image/png";
+  const encoded = String(item.b64_json || item.image_base64 || item.base64 || "").replace(/^data:image\\/[^;]+;base64,/i, "");
+  const imageUrl = String(item.url || item.image_url || "");
+  if (encoded) {
+    const binary = atob(encoded);
+    bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  } else if (imageUrl) {
+    const imageResponse = await fetch(imageUrl, { signal: AbortSignal.timeout(45000) });
+    if (!imageResponse.ok) throw new Error("دریافت تصویر ساخته‌شده ناموفق بود.");
+    mime = imageResponse.headers.get("content-type")?.split(";")[0] || "image/png";
+    bytes = new Uint8Array(await imageResponse.arrayBuffer());
+  } else {
+    throw new Error("فایل تصویر در پاسخ سرویس موجود نبود.");
+  }
+  if (!bytes.length || bytes.length > 10 * 1024 * 1024) throw new Error("حجم تصویر خروجی برای تلگرام مناسب نیست.");
+  const form = new FormData();
+  form.set("chat_id", chatId);
+  form.set("photo", new Blob([bytes], { type: mime }), "ema-generated-image.png");
+  form.set("caption", "تصویرت با ایما آماده شد 🌿");
+  const sent = await fetch("https://api.telegram.org/bot" + telegramToken() + "/sendPhoto", {
+    method: "POST", body: form, signal: AbortSignal.timeout(45000),
+  });
+  const sentResult = await sent.json().catch(() => ({}));
+  if (!sent.ok || !sentResult?.ok) throw new Error("ارسال تصویر به تلگرام ناموفق بود.");
+  return true;
+}
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   const url = new URL(req.url);
