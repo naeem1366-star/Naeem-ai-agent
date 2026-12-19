@@ -1651,6 +1651,63 @@ Deno.serve(async (request: Request) => {
           return reply({ error: { code: "GISOO_IMAGE_MODEL_UNAVAILABLE", message: "فهرست مدل‌های تصویر فعلاً در دسترس نیست." } }, 503);
         }
       }
+      if (requestedModel.endsWith(":free")) {
+        try {
+          const freeModels = await getExperientialFreeMediaModels("image");
+          const selected = freeModels.find((item: any) => item.id === requestedModel);
+          if (!selected) {
+            return reply({ error: { code: "EXPERIENTIAL_FREE_IMAGE_MODEL_UNAVAILABLE", message: "این مدل تصویر رایگان در فهرست قابل‌استفاده Experiential نیست." } }, 400);
+          }
+          if (inputImages.length && selected.capabilities?.image_input !== true) {
+            return reply({ error: { code: "EXPERIENTIAL_FREE_IMAGE_REFERENCE_UNSUPPORTED", message: "این مدل رایگان از تصویر مرجع پشتیبانی نمی‌کند." } }, 400);
+          }
+          const payload: Record<string, unknown> = { model: requestedModel, prompt, n: count };
+          if (size) payload.size = size;
+          if (quality) payload.quality = quality;
+          if (outputFormat) payload.output_format = outputFormat;
+          if (inputImages.length) payload.image = inputImages;
+          const upstream = await fetch("https://api.experientiallabs.ai/v1/images/generations", {
+            method: "POST",
+            headers: {
+              Authorization: "Bearer " + (Deno.env.get("EXPLABS_API_KEY") || ""),
+              "Content-Type": "application/json",
+              Accept: "application/json",
+            },
+            body: JSON.stringify(payload),
+            signal: AbortSignal.timeout(180000),
+          });
+          const raw = await upstream.text();
+          if (!upstream.ok) {
+            const providerError = (() => {
+              try {
+                const parsed = JSON.parse(raw);
+                return String(parsed?.error?.message || parsed?.message || "");
+              } catch { return ""; }
+            })();
+            return reply({ error: {
+              code: "EXPERIENTIAL_FREE_IMAGE_FAILED",
+              message: upstream.status === 429
+                ? "سهمیه رایگان ساخت تصویر فعلاً تمام شده است؛ بعداً دوباره امتحان کن. هیچ هزینه‌ای از کیف پول ایما کسر نشده است."
+                : "ساخت تصویر با مسیر رایگان ناموفق بود (HTTP " + upstream.status + "). " + providerError.slice(0, 240) + " هیچ هزینه‌ای از کیف پول ایما کسر نشده است.",
+            } }, upstream.status === 429 ? 429 : 502);
+          }
+          let result: any;
+          try { result = JSON.parse(raw); }
+          catch { return reply({ error: { code: "EXPERIENTIAL_FREE_IMAGE_INVALID_RESPONSE", message: "پاسخ مدل رایگان تصویر قابل‌خواندن نبود." } }, 502); }
+          console.log("EMA free image generated", { user_id: userId, model: requestedModel, provider: "Experiential Labs" });
+          return reply({
+            ...result,
+            ema_provider: { name: "Experiential Labs", model: requestedModel },
+            ema_billing: { free: true, charged_by_ema_wallet: false, provider_cost_usd: 0 },
+          });
+        } catch (error) {
+          console.error("EMA Experiential free image failed", error instanceof Error ? error.message : "unknown");
+          return reply({ error: {
+            code: "EXPERIENTIAL_FREE_IMAGE_UNAVAILABLE",
+            message: "مسیر رایگان ساخت تصویر فعلاً در دسترس نیست؛ هیچ مدل پولی به‌صورت خودکار انتخاب نشده است.",
+          } }, 503);
+        }
+      }
       if (requestedModel.startsWith("gisoo:")) {
         const gisooModel = requestedModel.substring("gisoo:".length);
         let access: any = null;
