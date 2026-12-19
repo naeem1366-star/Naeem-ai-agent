@@ -140,16 +140,32 @@ Deno.serve(async (request: Request) => {
     const token = Deno.env.get("TELEGRAM_BOT_TOKEN") || "";
     if (!token) return;
     try {
-      const configs = await serviceFetch("ema_telegram_bot_config?select=admin_chat_id&enabled=eq.true&limit=1");
-      const chatId = String(configs?.[0]?.admin_chat_id || "");
-      if (!chatId) return;
-      const response = await fetch("https://api.telegram.org/bot" + token + "/sendMessage", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ chat_id: chatId, text: message, disable_web_page_preview: true }),
-        signal: AbortSignal.timeout(12000),
-      });
-      if (!response.ok) console.warn("EMA Telegram admin notification failed", response.status);
+      const configs = await serviceFetch("ema_telegram_bot_config?select=owner_user_id,admin_chat_id&enabled=eq.true");
+      const targets = new Set<string>();
+      for (const config of configs || []) {
+        const ownerId = String(config.owner_user_id || "");
+        if (ownerId) {
+          const linkedAdmins = await serviceFetch(
+            "ema_telegram_user_links?select=telegram_chat_id&owner_user_id=eq." +
+            encodeURIComponent(ownerId) + "&is_admin=eq.true"
+          );
+          for (const link of linkedAdmins || []) {
+            const chatId = String(link.telegram_chat_id || "");
+            if (chatId) targets.add(chatId);
+          }
+        }
+        const legacyChatId = String(config.admin_chat_id || "");
+        if (legacyChatId) targets.add(legacyChatId);
+      }
+      await Promise.all([...targets].map(async (chatId) => {
+        const response = await fetch("https://api.telegram.org/bot" + token + "/sendMessage", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ chat_id: chatId, text: message, disable_web_page_preview: true }),
+          signal: AbortSignal.timeout(12000),
+        });
+        if (!response.ok) console.warn("EMA Telegram admin notification failed", response.status);
+      }));
     } catch (error) {
       console.warn("EMA Telegram admin notification failed", error instanceof Error ? error.message : "unknown");
     }
