@@ -45,8 +45,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
 import androidx.compose.foundation.background
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -368,7 +366,7 @@ class MainActivity : FragmentActivity() {
         handlePluginOAuthCallback(intent)
     }
 
-    override fun onCreate(savedInstanceState: Bundle?) {
+        override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
 
@@ -1116,6 +1114,17 @@ fun NaeemApp(
     var showDrawerChatHistory by remember(chatUserId) { mutableStateOf(false) }
     var updateNoticeLines by remember { mutableStateOf<List<String>>(emptyList()) }
     var showUpdateNotice by remember { mutableStateOf(false) }
+    var appForegroundCheck by remember { mutableIntStateOf(0) }
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_START) {
+                appForegroundCheck += 1
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     var renameConversationId by remember(chatUserId) { mutableStateOf<String?>(null) }
     var deleteConversationTarget by remember(chatUserId) { mutableStateOf<StoredConversation?>(null) }
     var renameConversationDraft by remember(chatUserId) { mutableStateOf("") }
@@ -1324,7 +1333,9 @@ fun NaeemApp(
         conversationRefresh++
     }
 
-    LaunchedEffect(chatUserId, isEnglish) {
+    // Re-check on every foreground entry, not only after the first composition or login.
+    // Network work stays asynchronous and never blocks the chat UI.
+    LaunchedEffect(chatUserId, isEnglish, appForegroundCheck) {
         val notices = mutableListOf<String>()
         val latestVersion = runCatching { EmaReleaseUpdateClient().latestVersionCode() }.getOrNull()
         if (latestVersion != null && latestVersion > BuildConfig.VERSION_CODE) {
@@ -4275,18 +4286,10 @@ fun NaeemApp(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
-                            val composerBringIntoViewRequester = remember { BringIntoViewRequester() }
                             OutlinedTextField(
                                 value = prompt, onValueChange = { prompt = it },
                                 modifier = Modifier.weight(1f)
                                     .heightIn(min = 48.dp, max = 156.dp)
-                                    .bringIntoViewRequester(composerBringIntoViewRequester)
-                                    .onFocusChanged { focus ->
-                                        if (focus.isFocused) scope.launch {
-                                            kotlinx.coroutines.delay(180)
-                                            composerBringIntoViewRequester.bringIntoView()
-                                        }
-                                    }
                                     .onGloballyPositioned { inputTargetBounds = it.boundsInWindow(); toolbarInputBounds = it.boundsInWindow() },
                                 textStyle = MaterialTheme.typography.bodyLarge.copy(textDirection = if (isEnglish) TextDirection.Ltr else TextDirection.Rtl),
                                 leadingIcon = {
