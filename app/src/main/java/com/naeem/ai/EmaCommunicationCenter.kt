@@ -1,6 +1,8 @@
 package com.naeem.ai
 
 import androidx.compose.foundation.layout.*
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.foundation.verticalScroll
@@ -10,6 +12,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -22,11 +25,16 @@ import org.json.JSONObject
 @Composable
 fun EmaCommunicationCenter(accessToken: String, onClose: () -> Unit) {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     val http = remember { OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS).build() }
     var busy by remember { mutableStateOf(false) }
     var connected by remember { mutableStateOf(false) }
     var botUsername by remember { mutableStateOf("") }
     var aiReady by remember { mutableStateOf(false) }
+    var accountLinked by remember { mutableStateOf(false) }
+    var adminLinked by remember { mutableStateOf(false) }
+    var adminChatConfigured by remember { mutableStateOf(false) }
+    var webhookStatus by remember { mutableStateOf("not_configured") }
     var linkCode by remember { mutableStateOf("") }
     var inbox by remember { mutableStateOf(emptyList<String>()) }
     var message by remember { mutableStateOf("در حال بررسی وضعیت اتصال…") }
@@ -57,6 +65,10 @@ fun EmaCommunicationCenter(accessToken: String, onClose: () -> Unit) {
                 connected = data.optBoolean("connected")
                 botUsername = data.optJSONObject("bot")?.optString("username").orEmpty()
                 aiReady = data.optString("ai") == "configured"
+                accountLinked = data.optBoolean("accountLinked")
+                adminLinked = data.optBoolean("adminLinked")
+                adminChatConfigured = data.optBoolean("adminChatConfigured")
+                webhookStatus = data.optString("webhook", "not_configured")
                 val rows = data.optJSONArray("messages") ?: org.json.JSONArray()
                 inbox = (0 until rows.length()).mapNotNull { i -> rows.optJSONObject(i)?.let { row ->
                     val sender = row.optString("sender_name").ifBlank { "مخاطب تلگرام" }
@@ -64,7 +76,7 @@ fun EmaCommunicationCenter(accessToken: String, onClose: () -> Unit) {
                     val body = row.optString("text_body").take(260)
                     if (body.isBlank()) null else "$direction: $body"
                 } }
-                message = if (connected) "ربات تلگرام متصل است و وب‌هوک فعال است." else "ربات هنوز به ایما متصل نشده است."
+                message = when { !connected -> "ربات هنوز در تنظیمات ایما فعال نشده است."; webhookStatus == "active" -> "ربات و وب‌هوک تلگرام فعال هستند."; webhookStatus == "different_url" -> "وب‌هوک به نشانی دیگری اشاره می‌کند؛ اتصال را نوسازی کن."; webhookStatus == "check_failed" -> "تنظیم ربات ثبت شده، اما بررسی مستقیم وب‌هوک انجام نشد."; else -> "ربات ثبت شده، اما وب‌هوک هنوز فعال نیست؛ اتصال را نوسازی کن." }
             } catch (e: Exception) { message = e.message ?: "بررسی اتصال تلگرام ناموفق بود." }
             finally { busy = false }
         }
@@ -90,7 +102,8 @@ fun EmaCommunicationCenter(accessToken: String, onClose: () -> Unit) {
                         }
                         if (botUsername.isNotBlank()) Text("  @$botUsername", color = Color(0xFFADB8C8))
                     }
-                    Text(message, color = if (connected) Color(0xFF9AD9C2) else Color(0xFFADB8C8), style = MaterialTheme.typography.bodyMedium)
+                    Text(message, color = if (connected && webhookStatus == "active") Color(0xFF9AD9C2) else Color(0xFFFFC98A), style = MaterialTheme.typography.bodyMedium)
+                    Text(if (!accountLinked) "حساب ایما: هنوز به تلگرام وصل نشده" else if (adminLinked && adminChatConfigured) "حساب مدیر متصل است؛ اعلان رسید آماده است" else if (adminLinked) "حساب مدیر متصل است؛ مقصد اعلان ثبت نشده" else "حساب تلگرام متصل است", color = if (adminLinked && adminChatConfigured) Color(0xFF9AD9C2) else Color(0xFFFFC98A), style = MaterialTheme.typography.bodySmall)
                     if (connected) Text(
                         if (aiReady) "پاسخ‌گویی هوشمند سرور آماده است." else "اتصال برقرار است؛ کلید مدل هوشمند سرور هنوز تنظیم نشده است.",
                         color = if (aiReady) Color(0xFF9AD9C2) else Color(0xFFFFC98A),
@@ -101,10 +114,15 @@ fun EmaCommunicationCenter(accessToken: String, onClose: () -> Unit) {
                             busy = true
                             message = "در حال اتصال ربات و ثبت وب‌هوک امن…"
                             try {
-                                val data = request("setup", true)
-                                connected = data.optBoolean("connected")
-                                botUsername = data.optJSONObject("bot")?.optString("username").orEmpty()
-                                aiReady = data.optString("ai") == "configured"
+                                val setupData = request("setup", true)
+                                connected = setupData.optBoolean("connected")
+                                botUsername = setupData.optJSONObject("bot")?.optString("username").orEmpty()
+                                aiReady = setupData.optString("ai") == "configured"
+                                val data = request("status", false)
+                                accountLinked = data.optBoolean("accountLinked")
+                                adminLinked = data.optBoolean("adminLinked")
+                                adminChatConfigured = data.optBoolean("adminChatConfigured")
+                                webhookStatus = data.optString("webhook", "not_configured")
                                 val rows = data.optJSONArray("messages") ?: org.json.JSONArray()
                                 inbox = (0 until rows.length()).mapNotNull { i -> rows.optJSONObject(i)?.let { row ->
                                     val sender = row.optString("sender_name").ifBlank { "مخاطب تلگرام" }
@@ -112,7 +130,7 @@ fun EmaCommunicationCenter(accessToken: String, onClose: () -> Unit) {
                                     val body = row.optString("text_body").take(260)
                                     if (body.isBlank()) null else "$direction: $body"
                                 } }
-                                message = if (connected) "ربات با موفقیت به ایما متصل شد." else "اتصال کامل نشد."
+                                message = if (connected && webhookStatus == "active") "ربات و وب‌هوک با موفقیت فعال شدند." else "تنظیم ربات انجام شد؛ وضعیت وب‌هوک را بررسی کن."
                             } catch (e: Exception) { message = e.message ?: "اتصال ربات ناموفق بود." }
                             finally { busy = false }
                         }
@@ -120,7 +138,8 @@ fun EmaCommunicationCenter(accessToken: String, onClose: () -> Unit) {
                         if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                         else Text(if (connected) "بررسی و نوسازی اتصال" else "اتصال ربات تلگرام")
                     }
-                    OutlinedButton(onClick = { refresh() }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("بررسی وضعیت") }
+                    OutlinedButton(onClick = { refresh() }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("بررسی وضعیت اتصال و حساب مدیر") }
+                    OutlinedButton(onClick = { val target = if (botUsername.isNotBlank()) "https://t.me/" + botUsername else "https://t.me/EMA_AI_Assistant_Bot"; context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(target))) }, modifier = Modifier.fillMaxWidth()) { Text("باز کردن ربات تلگرام ایما") }
                     OutlinedButton(
                         onClick = {
                             scope.launch {
@@ -157,6 +176,8 @@ fun EmaCommunicationCenter(accessToken: String, onClose: () -> Unit) {
                                 Text("این کد را در گفت‌وگوی خصوصی ربات بفرست:", color = Color.White, style = MaterialTheme.typography.bodySmall)
                                 Text("/link $linkCode", color = Color(0xFFE7C77B), style = MaterialTheme.typography.titleLarge)
                                 Text("اعتبار کد: ۱۰ دقیقه", color = Color(0xFFADB8C8), style = MaterialTheme.typography.labelSmall)
+                                Text("این دستور را در گفت‌وگوی خصوصی ربات بفرست؛ سپس به ایما برگرد و وضعیت را تازه‌سازی کن.", color = Color(0xFFD8E0EA), style = MaterialTheme.typography.bodySmall)
+                                OutlinedButton(onClick = { val target = if (botUsername.isNotBlank()) "https://t.me/" + botUsername else "https://t.me/EMA_AI_Assistant_Bot"; context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(target))) }, modifier = Modifier.fillMaxWidth()) { Text("رفتن به ربات و ارسال کد") }
                             }
                         }
                     }
@@ -181,6 +202,7 @@ fun EmaCommunicationCenter(accessToken: String, onClose: () -> Unit) {
                     Text("• پیام‌های خصوصی کاربران به ربات در سرور ایما دریافت و ثبت می‌شوند.", color = Color(0xFFADB8C8))
                     Text("• پاسخ‌ها از سمت سرور ارسال می‌شوند؛ توکن ربات داخل برنامهٔ اندروید ذخیره نمی‌شود.", color = Color(0xFFADB8C8))
                     Text("• موضوعات حساس مثل پرداخت و شکایت به پشتیبان انسانی ارجاع می‌شوند.", color = Color(0xFFADB8C8))
+                    Text("• بعد از ارسال /link کد، همین صفحه را تازه‌سازی کن تا اتصال مدیر و اعلان رسید تأیید شود.", color = Color(0xFFADB8C8))
                     Text("• برای فعال شدن پاسخ هوشمند، کلید مدل باید در Secrets سرور تنظیم شده باشد.", color = Color(0xFFADB8C8))
                 }
             }
