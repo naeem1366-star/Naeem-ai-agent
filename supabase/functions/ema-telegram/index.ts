@@ -434,7 +434,9 @@ Deno.serve(async (req: Request) => {
     if (callbackQuery?.id) {
       await telegram("answerCallbackQuery", { callback_query_id: callbackQuery.id });
     }
-    const actor = callbackQuery?.from || message.from || {};\n    const callbackData = String(callbackQuery?.data || "");\n    const text = (callbackQuery ? callbackData : String(message.text || message.caption || "")).trim().slice(0, 6000);
+    const actor = callbackQuery?.from || message.from || {};
+    const callbackData = String(callbackQuery?.data || "");
+    const text = (callbackQuery ? callbackData : String(message.text || message.caption || "")).trim().slice(0, 6000);
     const externalMessageId = chatId + ":" + String(message.message_id);
     const isPhoto = Array.isArray(message.photo) && message.photo.length > 0;
     await rest("ema_channel_messages?on_conflict=provider,external_message_id", {
@@ -460,7 +462,8 @@ Deno.serve(async (req: Request) => {
     const ownerId = String(config.owner_user_id);
     const linkMatch = text.match(/^\/link(?:@\w+)?\s+(\d{8})\s*$/i);
     if (/^\/start(?:@\w+)?(?:\s|$)/i.test(text)) {
-      answer = "سلام 👋 به دستیار ایما خوش اومدی.\nبرای اتصال حساب ایما، داخل اپ یا سایت از بخش اتصال تلگرام یک کد ۸ رقمی بگیر و اینجا بفرست:\n/link 12345678\nبعد از اتصال، از دکمه‌های زیر برای شروع استفاده کن یا هر سؤالی داری مستقیم بنویس.";\n      replyMarkup = telegramMainMenuKeyboard();
+      answer = "سلام 👋 به دستیار ایما خوش اومدی.\nبرای اتصال حساب ایما، داخل اپ یا سایت از بخش اتصال تلگرام یک کد ۸ رقمی بگیر و اینجا بفرست:\n/link 12345678\nبعد از اتصال، از دکمه‌های زیر برای شروع استفاده کن یا هر سؤالی داری مستقیم بنویس.";
+      replyMarkup = telegramMainMenuKeyboard();
     } else if (linkMatch) {
       const codeHash = await sha256Hex(linkMatch[1]);
       const codeRows = await rest(
@@ -652,7 +655,8 @@ Deno.serve(async (req: Request) => {
     }
     if (callbackQuery?.id) {
       await telegram("answerCallbackQuery", { callback_query_id: callbackQuery.id });
-    }\n    const sent = await telegram("sendMessage", { chat_id: message.chat.id, text: answer, reply_parameters: { message_id: message.message_id }, ...(replyMarkup ? { reply_markup: replyMarkup } : {}) });
+    }
+    const sent = await telegram("sendMessage", { chat_id: message.chat.id, text: answer, reply_parameters: { message_id: message.message_id }, ...(replyMarkup ? { reply_markup: replyMarkup } : {}) });
     await rest("ema_channel_messages?on_conflict=provider,external_message_id", {
       method: "POST",
       headers: { Prefer: "resolution=ignore-duplicates,return=minimal" },
