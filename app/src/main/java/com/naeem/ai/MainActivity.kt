@@ -1210,6 +1210,7 @@ fun NaeemApp(
         }
     }
     var showAgent by remember { mutableStateOf(false) }
+    var showEvolution by remember { mutableStateOf(false) }
     var showWorkspace by remember { mutableStateOf(false) }
     var showProductLens by remember { mutableStateOf(false) }
     var showHealth by remember { mutableStateOf(false) }
@@ -5311,6 +5312,25 @@ fun NaeemApp(
             }
         }
 
+        if (showEvolution) {
+            Dialog(onDismissRequest = { showEvolution = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+                Surface(
+                    modifier = Modifier.fillMaxSize().safeDrawingPadding(),
+                    shape = RoundedCornerShape(0.dp),
+                    color = SupraGlass.Night
+                ) {
+                    ModuleScreenBackdrop("hub") {
+                        EvolutionScreen(
+                            accessTokenProvider = chatAccessTokenProvider,
+                            isEnglish = isEnglish,
+                            onClose = { showEvolution = false },
+                            onRequestLogin = { showEvolution = false; onRequestLogin() }
+                        )
+                    }
+                }
+            }
+        }
+
         if (showAgent) {
             Dialog(onDismissRequest = { showAgent = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
                 Surface(
@@ -6048,6 +6068,19 @@ fun NaeemApp(
                             Icon(Icons.Default.SupportAgent, contentDescription = null)
                             Spacer(Modifier.width(8.dp))
                             Text(if (isEnglish) "Contact support / Tickets" else "تماس با پشتیبانی و ثبت تیکت")
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                showSettings = false
+                                if (chatAccessToken.isBlank()) onRequestLogin() else showEvolution = true
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFD8B77A)),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFD8B77A))
+                        ) {
+                            Icon(Icons.Default.AutoAwesome, contentDescription = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text(if (isEnglish) "EMA Evolution · Daily Intelligence" else "مغز تکامل ایما · گزارش روزانه")
                         }
                         OutlinedButton(
                             onClick = {
