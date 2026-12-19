@@ -277,9 +277,29 @@ fun EmaPluginCenterScreen(
                 }
             } else {
                 items(candidates, key = { it.id }) { candidate ->
+                    val normalized = candidate.id.lowercase()
+                    val logoAsset = when {
+                        "github" in normalized -> "github.svg"
+                        "higgsfield" in normalized -> "higgsfield.svg"
+                        "anthropic" in normalized || "claude" in normalized -> "anthropic.svg"
+                        "openai" in normalized || "chatgpt" in normalized -> "openai.svg"
+                        "google" in normalized || "gemini" in normalized -> "google.svg"
+                        "deepseek" in normalized -> "deepseek.svg"
+                        "canva" in normalized -> "canva.svg"
+                        "figma" in normalized -> "figma.svg"
+                        "gmail" in normalized -> "gmail.svg"
+                        "drive" in normalized -> "googledrive.svg"
+                        "notion" in normalized -> "notion.svg"
+                        "slack" in normalized -> "slack.svg"
+                        "whatsapp" in normalized -> "whatsapp.svg"
+                        "instagram" in normalized -> "instagram.svg"
+                        "youtube" in normalized -> "youtube.svg"
+                        "telegram" in normalized -> "telegram.svg"
+                        else -> ""
+                    }
                     Surface(color = panel, shape = RoundedCornerShape(15.dp), border = androidx.compose.foundation.BorderStroke(1.dp, border), modifier = Modifier.fillMaxWidth()) {
                         Row(Modifier.fillMaxWidth().padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
-                            LogoMark("", "✣", Color(0xFF91A9C7), Modifier.size(40.dp))
+                            LogoMark(logoAsset, "✣", Color(0xFF91A9C7), Modifier.size(40.dp))
                             Spacer(Modifier.width(11.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(candidate.id.substringAfterLast('/'), color = silver, fontWeight = FontWeight.SemiBold)
