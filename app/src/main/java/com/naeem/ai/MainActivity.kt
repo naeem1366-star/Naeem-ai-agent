@@ -3236,7 +3236,16 @@ fun NaeemApp(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(9.dp)
                             ) {
-                                if (selectedImage != null) {
+                                if (selectedChatImagePreviews.isNotEmpty()) {
+                                    Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        selectedChatImagePreviews.forEachIndexed { index, preview ->
+                                            Box {
+                                                Image(bitmap = preview, contentDescription = "تصویر مرجع ${index + 1}", modifier = Modifier.size(56.dp), contentScale = ContentScale.Crop)
+                                                Text("${index + 1}", color = Color.White, modifier = Modifier.align(Alignment.BottomEnd).background(Color(0xAA000000), CircleShape).padding(horizontal = 4.dp, vertical = 1.dp), style = MaterialTheme.typography.labelSmall)
+                                            }
+                                        }
+                                    }
+                                } else if (selectedImage != null) {
                                     Image(bitmap = selectedImage!!, contentDescription = "پیش‌نمایش فایل تصویری", modifier = Modifier.size(58.dp), contentScale = ContentScale.Crop)
                                 }
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
