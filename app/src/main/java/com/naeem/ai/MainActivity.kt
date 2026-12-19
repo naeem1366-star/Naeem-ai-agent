@@ -1481,7 +1481,9 @@ fun NaeemApp(
             thinkingProviderLabel = ""
             activeThinkingConnector = ""
         } else {
-            thinkingProviderLabel = ""
+            // Show the first automatic model's brand immediately while the gateway
+            // probes it; replace this label as soon as the actual provider is known.
+            thinkingProviderLabel = if (selectedChatProvider == "auto") "NVIDIA Nemotron" else ""
             while (isActive && busy) {
                 val label = client.lastProviderLabel
                 if (label.isNotBlank()) thinkingProviderLabel = label
