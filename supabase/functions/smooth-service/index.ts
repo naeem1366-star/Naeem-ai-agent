@@ -16,6 +16,20 @@ const jsonBody = async (request: Request) => {
   catch { throw new Error("INVALID_JSON"); }
 };
 
+// Per-isolate short TTL caches avoid repeating slow provider catalog and
+// free-tier eligibility lookups on every ordinary chat request.
+const gisooCatalogCache = new Map<string, { expiresAt: number; data: any }>();
+const experientialFreeModelCache = new Map<string, { expiresAt: number; models: string[] }>();
+const openrouterFreeModelCache = new Map<string, { expiresAt: number; models: string[] }>();
+const PROVIDER_CATALOG_TTL_MS = 60_000;
+
+// Successful Supabase identity checks are cached per Edge isolate for a short
+// period. The exact bearer token is the key; never log or return it.
+// This removes a serial Auth network round-trip from every chat request.
+const identityCache = new Map<string, { userId: string; expiresAt: number }>();
+const IDENTITY_CACHE_TTL_MS = 5 * 60_000;
+const IDENTITY_CACHE_MAX_ENTRIES = 500;
+
 Deno.serve(async (request: Request) => {
   if (request.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   const url = new URL(request.url);
@@ -25,10 +39,6 @@ Deno.serve(async (request: Request) => {
   const route = functionIndex >= 0 ? pathname.slice(functionIndex + functionMarker.length) : pathname;
 
   const auth = request.headers.get("Authorization") || "";
-  if (!auth.startsWith("Bearer ")) {
-    return reply({ error: { code: "UNAUTHORIZED", message: "برای استفاده از ایما وارد حساب شو." } }, 401);
-  }
-
   const supabaseUrl = (Deno.env.get("SUPABASE_URL") || "").replace(/\/+$/, "");
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_PUBLISHABLE_KEY") || "";
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
@@ -36,21 +46,66 @@ Deno.serve(async (request: Request) => {
     return reply({ error: { code: "SERVER_CONFIG_MISSING", message: "پیکربندی امن سرور کامل نیست." } }, 503);
   }
 
-  const identityResponse = await fetch(`${supabaseUrl}/auth/v1/user`, {
-    headers: { apikey: anonKey, Authorization: auth },
-    signal: AbortSignal.timeout(12000),
-  }).catch((error) => {
-    console.error("EMA auth lookup failed", error instanceof Error ? error.message : "network error");
-    return null;
-  });
-  if (!identityResponse?.ok) {
-    return reply({ error: { code: "UNAUTHORIZED", message: "نشست ورود معتبر نیست؛ دوباره وارد حساب شو." } }, 401);
+  // Trusted server-to-server calls from the Telegram webhook use the existing
+  // service-role secret as an internal credential; it is never sent to clients.
+  const internalKey = request.headers.get("x-ema-internal-key") || "";
+  const isTrustedInternal = internalKey.length > 0 && internalKey === serviceKey;
+  let userId = "";
+  if (isTrustedInternal) {
+    const internalBody = await request.clone().json().catch(() => null) as any;
+    const targetUserId = String(internalBody?.__ema_user_id || "");
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(targetUserId)) {
+      return reply({ error: { code: "INTERNAL_USER_INVALID" } }, 400);
+    }
+    const identityResponse = await fetch(
+      supabaseUrl + "/rest/v1/ema_profiles?select=user_id&user_id=eq." + encodeURIComponent(targetUserId) + "&limit=1",
+      { headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey, Accept: "application/json" }, signal: AbortSignal.timeout(10000) },
+    );
+    const profileRows = identityResponse.ok ? await identityResponse.json().catch(() => []) : [];
+    if (!Array.isArray(profileRows) || !profileRows.length) return reply({ error: { code: "INTERNAL_USER_NOT_FOUND" } }, 404);
+    userId = targetUserId;
+  } else {
+    if (!auth.startsWith("Bearer ")) {
+      return reply({ error: { code: "UNAUTHORIZED", message: "برای استفاده از ایما وارد حساب شو." } }, 401);
+    }
+    const now = Date.now();
+    userId = identityCache.get(auth)?.userId || "";
+    const cachedIdentity = identityCache.get(auth);
+    if (!cachedIdentity || cachedIdentity.expiresAt <= now) {
+      identityCache.delete(auth);
+      const identityResponse = await fetch(`${supabaseUrl}/auth/v1/user`, {
+        headers: { apikey: anonKey, Authorization: auth },
+        signal: AbortSignal.timeout(12000),
+      }).catch((error) => {
+        console.error("EMA auth lookup failed", error instanceof Error ? error.message : "network error");
+        return null;
+      });
+      if (!identityResponse?.ok) {
+        return reply({ error: { code: "UNAUTHORIZED", message: "نشست ورود معتبر نیست؛ دوباره وارد حساب شو." } }, 401);
+      }
+      const identity = await identityResponse.json().catch(() => ({}));
+      if (typeof identity.id !== "string") {
+        return reply({ error: { code: "UNAUTHORIZED", message: "حساب کاربری معتبر نیست." } }, 401);
+      }
+      userId = identity.id as string;
+      let tokenExpiryMs = now + IDENTITY_CACHE_TTL_MS;
+      try {
+        const token = auth.slice(7).split(".")[1];
+        const normalized = token.replace(/-/g, "+").replace(/_/g, "/");
+        const payload = JSON.parse(atob(normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "=")));
+        if (Number.isFinite(payload.exp)) tokenExpiryMs = Math.min(tokenExpiryMs, Number(payload.exp) * 1000);
+      } catch { /* The Auth endpoint already validated this token. */ }
+      if (tokenExpiryMs > now) {
+        if (identityCache.size >= IDENTITY_CACHE_MAX_ENTRIES) {
+          for (const [key, value] of identityCache) {
+            if (value.expiresAt <= now || identityCache.size >= IDENTITY_CACHE_MAX_ENTRIES - 50) identityCache.delete(key);
+            if (identityCache.size < IDENTITY_CACHE_MAX_ENTRIES - 50) break;
+          }
+        }
+        identityCache.set(auth, { userId, expiresAt: tokenExpiryMs });
+      }
+    }
   }
-  const identity = await identityResponse.json().catch(() => ({}));
-  if (typeof identity.id !== "string") {
-    return reply({ error: { code: "UNAUTHORIZED", message: "حساب کاربری معتبر نیست." } }, 401);
-  }
-  const userId = identity.id as string;
 
     const gisooBase = (Deno.env.get("GISOO_BASE_URL") || "https://gisoo.pro/api/v1").replace(/\/+$/, "");
     const gisooKey = Deno.env.get("GISOO_LIVE_API_KEY") || Deno.env.get("GISOO_API_KEY") || "";
@@ -79,6 +134,61 @@ Deno.serve(async (request: Request) => {
       throw error;
     }
     return data;
+  };
+
+  const notifyTelegramAdmin = async (message: string) => {
+    const token = Deno.env.get("TELEGRAM_BOT_TOKEN") || "";
+    if (!token) return;
+    try {
+      const configs = await serviceFetch("ema_telegram_bot_config?select=owner_user_id,admin_chat_id&enabled=eq.true");
+      const targets = new Set<string>();
+      for (const config of configs || []) {
+        const ownerId = String(config.owner_user_id || "");
+        if (ownerId) {
+          const linkedAdmins = await serviceFetch(
+            "ema_telegram_user_links?select=telegram_chat_id&owner_user_id=eq." +
+            encodeURIComponent(ownerId) + "&is_admin=eq.true"
+          );
+          for (const link of linkedAdmins || []) {
+            const chatId = String(link.telegram_chat_id || "");
+            if (chatId) targets.add(chatId);
+          }
+        }
+        const legacyChatId = String(config.admin_chat_id || "");
+        if (legacyChatId) targets.add(legacyChatId);
+      }
+      await Promise.all([...targets].map(async (chatId) => {
+        const response = await fetch("https://api.telegram.org/bot" + token + "/sendMessage", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ chat_id: chatId, text: message, disable_web_page_preview: true }),
+          signal: AbortSignal.timeout(12000),
+        });
+        if (!response.ok) console.warn("EMA Telegram admin notification failed", response.status);
+      }));
+    } catch (error) {
+      console.warn("EMA Telegram admin notification failed", error instanceof Error ? error.message : "unknown");
+    }
+  };
+
+  const notifyTelegramUser = async (targetUserId: string, message: string) => {
+    const token = Deno.env.get("TELEGRAM_BOT_TOKEN") || "";
+    if (!token) return;
+    try {
+      const links = await serviceFetch("ema_telegram_user_links?select=telegram_chat_id&user_id=eq." +
+        encodeURIComponent(targetUserId) + "&limit=1");
+      const chatId = String(links?.[0]?.telegram_chat_id || "");
+      if (!chatId) return;
+      const response = await fetch("https://api.telegram.org/bot" + token + "/sendMessage", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ chat_id: chatId, text: message }),
+        signal: AbortSignal.timeout(12000),
+      });
+      if (!response.ok) console.warn("EMA Telegram user notification failed", response.status);
+    } catch (error) {
+      console.warn("EMA Telegram user notification failed", error instanceof Error ? error.message : "unknown");
+    }
   };
 
   // Issue a short-lived signed upload URL. The media bytes go directly from the
@@ -295,8 +405,22 @@ Deno.serve(async (request: Request) => {
     return reply({ ok: true, message: inserted?.[0] || null });
   }
 
-  // Provider registry. Automatic chat is restricted to verified free routes (Experiential Labs -> Groq).
-  // Paid providers are never used by automatic chat; their credentials stay in Edge Function secrets.
+  // Automatic chat prioritizes APInex free-category Claude Opus, GPT-6 Luna and DeepSeek; existing free routes remain fallbacks.
+  // Never silently select a paid model. APInex credentials remain server-side.
+  const displayModelName = (modelId: string): string => {
+    const raw = String(modelId || "");
+    const id = raw.replace(/^free\//i, "");
+    const known: Record<string, string> = {
+      "claude-opus-4.6": "Claude Opus 4.6",
+      "claude-sonnet-4.6": "Claude Sonnet 4.6",
+      "gpt-6-luna": "GPT-6 Luna",
+      "deepseek-v4.1-flash": "DeepSeek V4.1 Flash",
+      "openai/gpt-oss-120b": "GPT OSS 120B",
+      "gpt-oss-120b": "GPT OSS 120B",
+    };
+    return known[id.toLowerCase()] || known[raw.toLowerCase()] ||
+      id.replace(/[._-]+/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
+  };
   const aiProviderConfigs = (): any[] => {
     const experientialKey = Deno.env.get("EXPLABS_API_KEY") || "";
     const experientialFreeModel = (Deno.env.get("EXPLABS_FREE_CHAT_MODEL") || "gpt-6-luna").replace(/:free$/i, "") + ":free";
@@ -304,16 +428,12 @@ Deno.serve(async (request: Request) => {
     const netarzBase = (Deno.env.get("NETARZ_BASE_URL") || Deno.env.get("CHAT_PRIMARY_BASE_URL") || "https://netarz.ir/api/ai/v1").replace(/\/+$/, "");
     const gapKey = Deno.env.get("CHAT_SECONDARY_API_KEY") || Deno.env.get("CHAT_SECONDARY_APLIKEY") || "";
     const gapBase = (Deno.env.get("CHAT_SECONDARY_BASE_URL") || "https://api.gapgpt.app/v1").replace(/\/+$/, "");
+    const openRouterKey = Deno.env.get("OPENROUTER_API_KEY") || "";
+    const openRouterBase = "https://openrouter.ai/api/v1";
+    const openRouterModel = Deno.env.get("OPENROUTER_CHAT_MODEL") || "openai/gpt-4o";
     return [
-      // Groq is the first free chat route. Never bill the EMA wallet for this lane.
-      {
-        name: "Groq", key: Deno.env.get("GROQ_API_KEY") || "",
-        base: "https://api.groq.com/openai/v1",
-        model: Deno.env.get("GROQ_CHAT_MODEL") || "openai/gpt-oss-120b",
-        visionModel: Deno.env.get("GROQ_VISION_MODEL") || "",
-        imageModel: "", speechModel: "",
-      },
-      // Experiential is retained as a tertiary free-only fallback; :free is fail-closed.
+      // Restore the pre-APInex automatic routing configuration.
+      // APInex stays out of automatic chat until billing eligibility is confirmed.
       ...(experientialKey ? [{
         name: "Experiential Labs", key: experientialKey,
         base: "https://api.experientiallabs.ai/v1",
@@ -321,6 +441,14 @@ Deno.serve(async (request: Request) => {
         visionModel: experientialFreeModel,
         imageModel: "", speechModel: "", experiential: true,
       }] : []),
+      // Groq is the first automatic route. Never bill the EMA wallet for this lane.
+      {
+        name: "Groq", key: Deno.env.get("GROQ_API_KEY") || "",
+        base: "https://api.groq.com/openai/v1",
+        model: Deno.env.get("GROQ_CHAT_MODEL") || "openai/gpt-oss-120b",
+        visionModel: Deno.env.get("GROQ_VISION_MODEL") || "",
+        imageModel: "", speechModel: "",
+      },
       // Z.ai standard API remains available after the requested Experiential -> Groq order.
       ...((Deno.env.get("ZAI_API_KEY") || "") && Deno.env.get("ZAI_CHAT_ENABLED") !== "false" ? [{
         name: "Z.ai", key: Deno.env.get("ZAI_API_KEY") || "",
@@ -342,6 +470,15 @@ Deno.serve(async (request: Request) => {
         imageModel: Deno.env.get("NETARZ_IMAGE_MODEL") || "gpt-image-1-mini",
         speechModel: Deno.env.get("NETARZ_TTS_MODEL") || Deno.env.get("CHAT_PRIMARY_TTS_MODEL") || "gpt-4o-mini-tts",
       },
+      ...(openRouterKey ? [{
+        name: "OpenRouter", key: openRouterKey, base: openRouterBase,
+        model: openRouterModel, visionModel: openRouterModel,
+        imageModel: "", speechModel: "",
+        extraHeaders: {
+          "HTTP-Referer": Deno.env.get("OPENROUTER_HTTP_REFERER") || "https://ema.app",
+          "X-OpenRouter-Title": "EMA",
+        },
+      }] : []),
       {
         name: "GapGPT", key: gapKey, base: gapBase,
         model: Deno.env.get("CHAT_SECONDARY_MODEL") || Deno.env.get("CHAT_FREE_MODEL") || "gpt-4o-mini",
@@ -389,12 +526,23 @@ Deno.serve(async (request: Request) => {
 
   const callChatProvider = async (provider: any, payload: any, timeoutMs: number) => {
     if (!provider.gemini) {
-      return await fetch(provider.base + "/chat/completions", {
-        method: "POST",
-        headers: { Authorization: "Bearer " + provider.key, "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify(payload),
-        signal: AbortSignal.timeout(timeoutMs),
-      });
+      // Apply the timeout only until response headers arrive. Keeping the request
+      // signal alive would abort a healthy SSE body while Android is still reading it.
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        const response = await fetch(provider.base + "/chat/completions", {
+          method: "POST",
+          headers: { Authorization: "Bearer " + provider.key, "Content-Type": "application/json", Accept: "application/json", ...(provider.extraHeaders || {}) },
+          body: JSON.stringify(payload),
+          signal: controller.signal,
+        });
+        clearTimeout(timeout);
+        return response;
+      } catch (error) {
+        clearTimeout(timeout);
+        throw error;
+      }
     }
     const converted = geminiContentsFromMessages(payload.messages || []);
     const generationConfig: any = {
@@ -448,6 +596,7 @@ Deno.serve(async (request: Request) => {
                 Authorization: "Bearer " + provider.key,
                 "Content-Type": "application/json",
                 Accept: "application/json",
+                ...(provider.extraHeaders || {}),
               },
               body: JSON.stringify(providerPayload),
               signal: AbortSignal.timeout(timeoutMs),
@@ -560,13 +709,277 @@ Deno.serve(async (request: Request) => {
       return reply({ event: rows?.[0] || null }, 201);
     }
 
+    // OpenRouter live model catalog. Restricted to super-admin; API key never leaves the server.
+    if (route === "/v1/ai/openrouter/models" && request.method === "GET") {
+      if (!(await isSuperAdmin())) {
+        return reply({ error: { code: "ADMIN_REQUIRED", message: "دسترسی مدیر ارشد لازم است." } }, 403);
+      }
+      const key = Deno.env.get("OPENROUTER_API_KEY") || "";
+      if (!key) return reply({ error: { code: "OPENROUTER_NOT_CONFIGURED", message: "کلید OpenRouter روی سرور تنظیم نشده است." } }, 503);
+      const modalityParam = String(url.searchParams.get("output_modalities") || "text").trim();
+      const allowedModalities = new Set(["text", "image", "audio", "video", "speech", "transcription", "embeddings", "all"]);
+      const modality = allowedModalities.has(modalityParam) ? modalityParam : "text";
+      const q = String(url.searchParams.get("q") || "").trim().slice(0, 100);
+      const limit = Math.min(200, Math.max(1, Number(url.searchParams.get("limit") || 100)));
+      const offset = Math.max(0, Number(url.searchParams.get("offset") || 0));
+      const params = new URLSearchParams({ output_modalities: modality, limit: String(limit), offset: String(offset) });
+      if (q) params.set("q", q);
+      try {
+        const upstream = await fetch("https://openrouter.ai/api/v1/models?" + params.toString(), {
+          method: "GET",
+          headers: { Authorization: "Bearer " + key, Accept: "application/json" },
+          signal: AbortSignal.timeout(20000),
+        });
+        const raw = await upstream.text();
+        if (!upstream.ok) {
+          console.error("EMA OpenRouter catalog request failed", { status: upstream.status, detail: raw.slice(0, 240) });
+          return reply({ error: { code: "OPENROUTER_CATALOG_HTTP_" + upstream.status, message: "دریافت فهرست مدل‌های OpenRouter ناموفق بود." } }, upstream.status === 401 || upstream.status === 403 ? 502 : 503);
+        }
+        const catalog = JSON.parse(raw);
+        const rows = Array.isArray(catalog?.data) ? catalog.data : [];
+        return reply({
+          provider: "OpenRouter",
+          modality,
+          total_count: Number(catalog?.total_count || rows.length),
+          limit, offset,
+          models: rows.map((item: any) => ({
+            id: String(item?.id || ""),
+            name: String(item?.name || item?.id || ""),
+            description: String(item?.description || ""),
+            context_length: Number(item?.context_length || 0),
+            input_modalities: item?.architecture?.input_modalities || [],
+            output_modalities: item?.architecture?.output_modalities || [],
+            pricing: item?.pricing || {},
+            supported_parameters: item?.supported_parameters || [],
+            top_provider: item?.top_provider || null,
+          })).filter((item: any) => item.id),
+        });
+      } catch (error) {
+        console.error("EMA OpenRouter catalog request error", error instanceof Error ? error.message : "unknown");
+        return reply({ error: { code: "OPENROUTER_CATALOG_UNAVAILABLE", message: "ارتباط با فهرست مدل‌های OpenRouter برقرار نشد." } }, 502);
+      }
+    }
+
+    // OpenRouter account/key status. Exposes safe metadata only; never returns the API key.
+    if (route === "/v1/ai/openrouter/key-status" && request.method === "GET") {
+      if (!(await isSuperAdmin())) return reply({ error: { code: "ADMIN_REQUIRED", message: "دسترسی مدیر ارشد لازم است." } }, 403);
+      const key = Deno.env.get("OPENROUTER_API_KEY") || "";
+      if (!key) return reply({ error: { code: "OPENROUTER_NOT_CONFIGURED", message: "کلید OpenRouter روی سرور تنظیم نشده است." } }, 503);
+      try {
+        const upstream = await fetch("https://openrouter.ai/api/v1/key", {
+          headers: { Authorization: "Bearer " + key, Accept: "application/json" },
+          signal: AbortSignal.timeout(15000),
+        });
+        const raw = await upstream.text();
+        if (!upstream.ok) return reply({ error: { code: "OPENROUTER_KEY_STATUS_HTTP_" + upstream.status, message: "بررسی وضعیت کلید OpenRouter ناموفق بود." } }, 502);
+        const info = JSON.parse(raw)?.data || {};
+        return reply({
+          provider: "OpenRouter",
+          valid: true,
+          label: String(info.label || ""),
+          limit_usd: info.limit ?? null,
+          remaining_usd: info.limit_remaining ?? null,
+          usage_usd: info.usage ?? null,
+          expires_at: info.expires_at ?? null,
+          is_free_tier: info.is_free_tier ?? null,
+          free_model_daily_requests: info.free_model_daily_requests ?? null,
+        });
+      } catch (error) {
+        console.error("EMA OpenRouter key status error", error instanceof Error ? error.message : "unknown");
+        return reply({ error: { code: "OPENROUTER_KEY_STATUS_UNAVAILABLE", message: "بررسی وضعیت کلید OpenRouter ممکن نشد." } }, 502);
+      }
+    }
+
+    // OpenRouter dedicated video API. Super-admin only; the OpenRouter key never leaves the server.
+    // The initial manager lane is deliberately cost-capped to Wan 3.0, 5 seconds, 720p.
+    if (route === "/v1/ai/openrouter/video-models" && request.method === "GET") {
+      if (!(await isSuperAdmin())) return reply({ error: { code: "ADMIN_REQUIRED", message: "دسترسی مدیر ارشد لازم است." } }, 403);
+      const key = Deno.env.get("OPENROUTER_API_KEY") || "";
+      if (!key) return reply({ error: { code: "OPENROUTER_NOT_CONFIGURED", message: "کلید OpenRouter روی سرور تنظیم نشده است." } }, 503);
+      try {
+        const upstream = await fetch("https://openrouter.ai/api/v1/videos/models", {
+          headers: { Authorization: "Bearer " + key, Accept: "application/json" },
+          signal: AbortSignal.timeout(20000),
+        });
+        const raw = await upstream.text();
+        if (!upstream.ok) return reply({ error: { code: "OPENROUTER_VIDEO_CATALOG_HTTP_" + upstream.status, message: "دریافت فهرست مدل‌های ویدیو ناموفق بود." } }, 502);
+        const catalog = JSON.parse(raw);
+        const rows = Array.isArray(catalog?.data) ? catalog.data : [];
+        return reply({
+          provider: "OpenRouter",
+          total_count: rows.length,
+          recommended_model: "alibaba/wan-3.0",
+          manager_defaults: { model: "alibaba/wan-3.0", duration: 5, resolution: "720p", aspect_ratio: "9:16" },
+          models: rows.map((item: any) => ({
+            id: String(item?.id || ""),
+            name: String(item?.name || item?.id || ""),
+            description: String(item?.description || ""),
+            pricing: item?.pricing || null,
+            pricing_skus: item?.pricing_skus || null,
+            supported_durations: item?.supported_durations || [],
+            supported_resolutions: item?.supported_resolutions || [],
+            supported_aspect_ratios: item?.supported_aspect_ratios || [],
+            supported_frame_images: item?.supported_frame_images ?? null,
+            generate_audio: item?.generate_audio ?? null,
+            input_modalities: item?.architecture?.input_modalities || [],
+            output_modalities: item?.architecture?.output_modalities || ["video"],
+          })).filter((item: any) => item.id),
+        });
+      } catch (error) {
+        console.error("EMA OpenRouter video catalog error", error instanceof Error ? error.message : "unknown");
+        return reply({ error: { code: "OPENROUTER_VIDEO_CATALOG_UNAVAILABLE", message: "ارتباط با فهرست مدل‌های ویدیو برقرار نشد." } }, 502);
+      }
+    }
+
+    if (route === "/v1/ai/openrouter/videos" && request.method === "POST") {
+      if (!(await isSuperAdmin())) return reply({ error: { code: "ADMIN_REQUIRED", message: "دسترسی مدیر ارشد لازم است." } }, 403);
+      const key = Deno.env.get("OPENROUTER_API_KEY") || "";
+      if (!key) return reply({ error: { code: "OPENROUTER_NOT_CONFIGURED", message: "کلید OpenRouter روی سرور تنظیم نشده است." } }, 503);
+      try {
+        const body = await jsonBody(request);
+        const prompt = String(body?.prompt || "").trim().slice(0, 5000);
+        const aspectRatio = String(body?.aspect_ratio || "9:16");
+        if (prompt.length < 8) return reply({ error: { code: "VIDEO_PROMPT_INVALID", message: "توضیح ویدیو باید حداقل ۸ نویسه باشد." } }, 400);
+        if (!["9:16", "16:9", "1:1"].includes(aspectRatio)) {
+          return reply({ error: { code: "VIDEO_ASPECT_RATIO_INVALID", message: "نسبت تصویر پشتیبانی نمی‌شود." } }, 400);
+        }
+        // Fixed model and conservative generation settings protect the shared $100 key limit.
+        const payload = {
+          model: "alibaba/wan-3.0",
+          prompt,
+          duration: 5,
+          resolution: "720p",
+          aspect_ratio: aspectRatio,
+        };
+        const upstream = await fetch("https://openrouter.ai/api/v1/videos", {
+          method: "POST",
+          headers: {
+            Authorization: "Bearer " + key,
+            "Content-Type": "application/json",
+            Accept: "application/json",
+            "HTTP-Referer": Deno.env.get("OPENROUTER_HTTP_REFERER") || "https://ema.app",
+            "X-OpenRouter-Title": "EMA Manager Video",
+          },
+          body: JSON.stringify(payload),
+          signal: AbortSignal.timeout(30000),
+        });
+        const raw = await upstream.text();
+        let result: any = {};
+        try { result = raw ? JSON.parse(raw) : {}; } catch { result = {}; }
+        if (!upstream.ok) {
+          console.error("EMA OpenRouter video submit failed", upstream.status, raw.slice(0, 500));
+          return reply({ error: { code: "OPENROUTER_VIDEO_SUBMIT_HTTP_" + upstream.status, message: "ارسال درخواست تولید ویدیو به OpenRouter ناموفق بود.", detail: result?.error?.message || null } }, upstream.status === 400 ? 400 : 502);
+        }
+        return reply({
+          ok: true,
+          provider: "OpenRouter",
+          model: payload.model,
+          settings: { duration: payload.duration, resolution: payload.resolution, aspect_ratio: payload.aspect_ratio },
+          job: { id: result.id || null, status: result.status || "pending", polling_url: result.polling_url || null },
+          message: "درخواست ثبت شد؛ برای دریافت نتیجه وضعیت کار را پیگیری کن.",
+        }, 202);
+      } catch (error) {
+        console.error("EMA OpenRouter video submit error", error instanceof Error ? error.message : "unknown");
+        return reply({ error: { code: "OPENROUTER_VIDEO_SUBMIT_FAILED", message: "ثبت درخواست تولید ویدیو انجام نشد." } }, 502);
+      }
+    }
+
+    const openRouterVideoContentMatch = route.match(/^\/v1\/ai\/openrouter\/videos\/([A-Za-z0-9_-]{6,160})\/content$/);
+    if (openRouterVideoContentMatch && request.method === "GET") {
+      if (!(await isSuperAdmin())) return reply({ error: { code: "ADMIN_REQUIRED", message: "دسترسی مدیر ارشد لازم است." } }, 403);
+      const key = Deno.env.get("OPENROUTER_API_KEY") || "";
+      if (!key) return reply({ error: { code: "OPENROUTER_NOT_CONFIGURED", message: "کلید OpenRouter روی سرور تنظیم نشده است." } }, 503);
+      const upstream = await fetch("https://openrouter.ai/api/v1/videos/" + openRouterVideoContentMatch[1] + "/content?index=0", {
+        headers: { Authorization: "Bearer " + key },
+        signal: AbortSignal.timeout(60000),
+      }).catch(() => null);
+      if (!upstream) return reply({ error: { code: "OPENROUTER_VIDEO_DOWNLOAD_FAILED", message: "دریافت فایل ویدیو از OpenRouter ناموفق بود." } }, 502);
+      if (!upstream.ok) {
+        const detail = await upstream.text().catch(() => "");
+        return reply({ error: { code: "OPENROUTER_VIDEO_DOWNLOAD_HTTP_" + upstream.status, message: "فایل ویدیو هنوز آماده نیست یا قابل دریافت نیست.", detail: detail.slice(0, 300) } }, upstream.status);
+      }
+      return new Response(upstream.body, {
+        status: 200,
+        headers: {
+          ...corsHeaders,
+          "Content-Type": upstream.headers.get("Content-Type") || "video/mp4",
+          "Content-Disposition": 'attachment; filename="ema-openrouter-video.mp4"',
+          ...(upstream.headers.get("Content-Length") ? { "Content-Length": upstream.headers.get("Content-Length")! } : {}),
+        },
+      });
+    }
+
+    const openRouterVideoJobMatch = route.match(/^\/v1\/ai\/openrouter\/videos\/([A-Za-z0-9_-]{6,160})$/);
+    if (openRouterVideoJobMatch && request.method === "GET") {
+      if (!(await isSuperAdmin())) return reply({ error: { code: "ADMIN_REQUIRED", message: "دسترسی مدیر ارشد لازم است." } }, 403);
+      const key = Deno.env.get("OPENROUTER_API_KEY") || "";
+      if (!key) return reply({ error: { code: "OPENROUTER_NOT_CONFIGURED", message: "کلید OpenRouter روی سرور تنظیم نشده است." } }, 503);
+      try {
+        const upstream = await fetch("https://openrouter.ai/api/v1/videos/" + openRouterVideoJobMatch[1], {
+          headers: { Authorization: "Bearer " + key, Accept: "application/json" },
+          signal: AbortSignal.timeout(20000),
+        });
+        const raw = await upstream.text();
+        let status: any = {};
+        try { status = raw ? JSON.parse(raw) : {}; } catch { status = {}; }
+        if (!upstream.ok) return reply({ error: { code: "OPENROUTER_VIDEO_STATUS_HTTP_" + upstream.status, message: "خواندن وضعیت تولید ویدیو ناموفق بود." } }, 502);
+        return reply({
+          id: status.id || openRouterVideoJobMatch[1],
+          status: status.status || "unknown",
+          error: status.error || null,
+          usage: status.usage || null,
+          download_path: status.status === "completed" ? "/v1/ai/openrouter/videos/" + openRouterVideoJobMatch[1] + "/content" : null,
+        });
+      } catch (error) {
+        console.error("EMA OpenRouter video status error", error instanceof Error ? error.message : "unknown");
+        return reply({ error: { code: "OPENROUTER_VIDEO_STATUS_UNAVAILABLE", message: "بررسی وضعیت ویدیو ممکن نشد." } }, 502);
+      }
+    }
+
+    // Dedicated OpenRouter Image API catalog, with live provider capabilities.
+    if (route === "/v1/ai/openrouter/image-models" && request.method === "GET") {
+      if (!(await isSuperAdmin())) return reply({ error: { code: "ADMIN_REQUIRED", message: "دسترسی مدیر ارشد لازم است." } }, 403);
+      const key = Deno.env.get("OPENROUTER_API_KEY") || "";
+      if (!key) return reply({ error: { code: "OPENROUTER_NOT_CONFIGURED", message: "کلید OpenRouter روی سرور تنظیم نشده است." } }, 503);
+      try {
+        const upstream = await fetch("https://openrouter.ai/api/v1/images/models", {
+          headers: { Authorization: "Bearer " + key, Accept: "application/json" },
+          signal: AbortSignal.timeout(20000),
+        });
+        const raw = await upstream.text();
+        if (!upstream.ok) return reply({ error: { code: "OPENROUTER_IMAGE_CATALOG_HTTP_" + upstream.status, message: "دریافت فهرست مدل‌های تصویر ناموفق بود." } }, 502);
+        const catalog = JSON.parse(raw);
+        const rows = Array.isArray(catalog?.data) ? catalog.data : [];
+        return reply({
+          provider: "OpenRouter",
+          total_count: rows.length,
+          models: rows.map((item: any) => ({
+            id: String(item?.id || ""),
+            name: String(item?.name || item?.id || ""),
+            description: String(item?.description || ""),
+            input_modalities: item?.architecture?.input_modalities || [],
+            output_modalities: item?.architecture?.output_modalities || [],
+            supported_parameters: item?.supported_parameters || {},
+            endpoints: item?.endpoints || null,
+          })).filter((item: any) => item.id),
+        });
+      } catch (error) {
+        console.error("EMA OpenRouter image catalog error", error instanceof Error ? error.message : "unknown");
+        return reply({ error: { code: "OPENROUTER_IMAGE_CATALOG_UNAVAILABLE", message: "ارتباط با فهرست مدل‌های تصویر برقرار نشد." } }, 502);
+      }
+    }
+
     if (route === "/v1/ai/providers" && request.method === "GET") {
       const providers = aiProviderConfigs();
       const paidChatFallbacksEnabled = Deno.env.get("EMA_CHAT_PAID_FALLBACK_ENABLED") === "true";
       const chatOrder = providers.filter((provider) =>
-        ["Experiential Labs", "Groq"].includes(provider.name) ||
-        (paidChatFallbacksEnabled && ["Z.ai", "Gemini", "NetArz", "GapGPT"].includes(provider.name))
-      );
+        provider.name === "Groq" || provider.name === "Experiential Labs" ||
+        (paidChatFallbacksEnabled && ["Z.ai", "Gemini", "NetArz", "GapGPT", "OpenRouter"].includes(provider.name))
+      ).sort((a, b) => {
+        const rank = (provider: any) => provider.name === "Groq" ? 1
+          : provider.name === "Experiential Labs" ? 2 : 10;
+        return rank(a) - rank(b);
+      });
       const roleFor = (index: number) => index === 0 ? "primary" : `fallback_${index}`;
       const byName = (name: string) => providers.find((provider) => provider.name === name);
       const netarz = byName("NetArz");
@@ -1194,7 +1607,7 @@ Deno.serve(async (request: Request) => {
     if (request.method === "POST" && route === "/v1/images/generations") {
       const body = await jsonBody(request);
       const prompt = String(body?.prompt || "").trim();
-      const requestedModel = String(body?.model || "").trim();
+      let requestedModel = String(body?.model || "").trim();
       const count = Math.max(1, Math.min(10, Math.floor(Number(body?.n || 1))));
       const size = String(body?.size || "").trim();
       const quality = String(body?.quality || "").trim();
@@ -1216,6 +1629,27 @@ Deno.serve(async (request: Request) => {
       if (inputImages.length > 4 || inputImages.reduce((total, value) => total + value.length, 0) > 5_500_000 || inputImages.some((value) =>
         value.length > 5_500_000 || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=\s]+$/i.test(value))) {
         return reply({ error: { code: "INVALID_IMAGE_REFERENCES", message: "حداکثر چهار تصویر مرجع با فرمت JPEG، PNG یا WebP و حجم مناسب مجاز است." } }, 400);
+      }
+      if (requestedModel === "auto") {
+        try {
+          const autoCatalog = await fetchGisooCatalog("image");
+          const hasPositivePrice = (value: any): boolean => {
+            if (typeof value === "number") return Number.isFinite(value) && value > 0;
+            if (typeof value === "string") {
+              const parsed = Number(value.trim().replace(/,/g, "").replace(/[^0-9.eE+-]/g, ""));
+              return Number.isFinite(parsed) && parsed > 0;
+            }
+            if (Array.isArray(value)) return value.some(hasPositivePrice);
+            if (value && typeof value === "object") return Object.values(value).some(hasPositivePrice);
+            return false;
+          };
+          const selected = (autoCatalog?.data || []).find((entry: any) => String(entry?.id || "").trim() && hasPositivePrice(entry?.pricing));
+          if (!selected?.id) return reply({ error: { code: "GISOO_IMAGE_MODEL_UNAVAILABLE", message: "در حال حاضر مدل تصویر دارای تعرفه معتبر در دسترس نیست." } }, 503);
+          requestedModel = "gisoo:" + String(selected.id);
+        } catch (error) {
+          console.warn("EMA Telegram auto image model selection failed", error instanceof Error ? error.message : "unknown");
+          return reply({ error: { code: "GISOO_IMAGE_MODEL_UNAVAILABLE", message: "فهرست مدل‌های تصویر فعلاً در دسترس نیست." } }, 503);
+        }
       }
       if (requestedModel.endsWith(":free")) {
         try {
@@ -1244,11 +1678,17 @@ Deno.serve(async (request: Request) => {
           });
           const raw = await upstream.text();
           if (!upstream.ok) {
+            const providerError = (() => {
+              try {
+                const parsed = JSON.parse(raw);
+                return String(parsed?.error?.message || parsed?.message || "");
+              } catch { return ""; }
+            })();
             return reply({ error: {
               code: "EXPERIENTIAL_FREE_IMAGE_FAILED",
               message: upstream.status === 429
                 ? "سهمیه رایگان ساخت تصویر فعلاً تمام شده است؛ بعداً دوباره امتحان کن. هیچ هزینه‌ای از کیف پول ایما کسر نشده است."
-                : "ساخت تصویر با مسیر رایگان ناموفق بود (HTTP " + upstream.status + "). هیچ هزینه‌ای از کیف پول ایما کسر نشده است.",
+                : "ساخت تصویر با مسیر رایگان ناموفق بود (HTTP " + upstream.status + "). " + providerError.slice(0, 240) + " هیچ هزینه‌ای از کیف پول ایما کسر نشده است.",
             } }, upstream.status === 429 ? 429 : 502);
           }
           let result: any;
@@ -2248,12 +2688,26 @@ Deno.serve(async (request: Request) => {
             type,
             available: true,
             total: entries.length,
-            models: entries.map((item: any) => ({
-              id: String(item?.id || item?.model || ""),
-              name: String(item?.name || item?.display_name || item?.id || item?.model || ""),
-              capabilities: item?.capabilities || {},
-              pricing: item?.pricing || null,
-            })).filter((item: any) => item.id),
+            models: entries.map((item: any) => {
+              const pricing = item?.pricing || {};
+              const rateFields = Object.entries(pricing).filter(([key, value]) =>
+                /input|output|prompt|completion|request|token|price|cost/i.test(String(key)) &&
+                (typeof value === "number" || (typeof value === "string" && value.trim() !== ""))
+              ).map(([, value]) => Number(value));
+              const zeroRated = rateFields.length > 0 &&
+                rateFields.every((value) => Number.isFinite(value) && value <= 0);
+              const itemId = String(item?.id || item?.model || "");
+              const pinnedFreeModel = String(Deno.env.get("GISOO_FREE_CHAT_MODEL") || "").trim();
+              return {
+                id: itemId,
+                name: String(item?.name || item?.display_name || item?.id || item?.model || ""),
+                capabilities: item?.capabilities || {},
+                pricing: item?.pricing || null,
+                free: item?.free === true || item?.is_free === true || item?.isFree === true ||
+                  pricing.free === true || pricing.is_free === true || zeroRated ||
+                  (!!pinnedFreeModel && itemId === pinnedFreeModel),
+              };
+            }).filter((item: any) => item.id),
           };
         } catch {
           return { type, available: false, total: 0, models: [] };
@@ -2310,7 +2764,7 @@ Deno.serve(async (request: Request) => {
         },
         notes: [
           "Only models returned by the authenticated callable-model endpoint are listed as accessible through this Experiential key.",
-          "EMA tries only callable Experiential Labs model IDs ending in :free, in this order: GPT-6 Luna, DeepSeek, then the remaining free-only models returned by the live catalog. For image analysis it additionally requires image input modality. If no compatible free model is callable, EMA falls back to Groq for text only and never silently uses a paid model.",
+          "Automatic chat tries APInex free-category Claude Opus 4.6, GPT-6 Luna and DeepSeek V4.1 Flash first. If a model is unavailable or not entitled for the account, EMA tries the next free route, then existing Experiential Labs and Groq fallbacks. Paid models are never silently selected.",
           "Paid chat fallbacks (Z.ai, Gemini, NetArz, GapGPT) are disabled by default to avoid hidden provider charges. They are enabled only when the server secret EMA_CHAT_PAID_FALLBACK_ENABLED is exactly true.",
           "Image and video generation use Experiential :free model IDs first. NetArz media models are shown as paid alternatives and are never selected automatically.",
           "Catalog presence does not mean every modality is already wired into the EMA user interface.",
@@ -2334,6 +2788,9 @@ Deno.serve(async (request: Request) => {
     async function fetchGisooCatalog(type: string) {
       if (!gisooBaseAllowed) throw new Error("GISOO_BASE_URL_INVALID");
       if (!gisooKey) throw new Error("GISOO_API_KEY_MISSING");
+      const cacheKey = gisooBase + "|" + type;
+      const cached = gisooCatalogCache.get(cacheKey);
+      if (cached && cached.expiresAt > Date.now()) return cached.data;
       const catalogPath = type === "audio_sts" ? "/models" : "/models?type=" + encodeURIComponent(type);
       const response = await fetch(gisooBase + catalogPath, {
         method: "GET",
@@ -2349,13 +2806,22 @@ Deno.serve(async (request: Request) => {
             [item?.id, item?.type, item?.name, item?.description].map((value) => String(value || "")).join(" ")
           ))
         : allRows;
-      return {
+      const normalizedCatalog = {
         object: "list", provider: "Gisoo", type,
         data: rows.filter((item: any) => typeof item?.id === "string" && item.id.trim()).map((item: any) => ({
           id: String(item.id), name: String(item.name || item.display_name || item.id),
           owned_by: String(item.owned_by || item.provider || "Gisoo"),
           description: String(item.description || ""), type: String(item.type || type),
-          pricing: item.pricing && typeof item.pricing === "object" ? item.pricing : {},
+          pricing: (() => {
+          if (item.pricing && typeof item.pricing === "object") return item.pricing;
+          const rawPrice = item.pricing ?? item.price ?? item.usd_price ?? item.price_per_image ?? item.usd_per_image;
+          if (typeof rawPrice !== "string" && typeof rawPrice !== "number") return {};
+          const unit = String(item.pricing_unit || "").toLowerCase();
+          const key = /per[_\s-]?request/.test(unit) ? "per_request"
+            : /token/.test(unit) ? "output_per_million"
+            : type === "image" ? "per_image" : "per_request";
+          return { [key]: rawPrice };
+        })(),
           pricing_unit: String(item.pricing_unit || ""),
           free: item.free === true || item.is_free === true || item.isFree === true ||
             item.pricing?.free === true || item.pricing?.is_free === true,
@@ -2364,6 +2830,8 @@ Deno.serve(async (request: Request) => {
         })),
         refreshedAt: new Date().toISOString(),
       };
+      gisooCatalogCache.set(cacheKey, { expiresAt: Date.now() + PROVIDER_CATALOG_TTL_MS, data: normalizedCatalog });
+      return normalizedCatalog;
     }
 
     if (request.method === "GET" && route === "/v1/gisoo/models") {
@@ -2386,8 +2854,12 @@ Deno.serve(async (request: Request) => {
           // the Android catalog sees a zero price and blocks image generation.
           const numeric = typeof value === "number"
             ? value
-            : typeof value === "string" && /^[-+]?(?:\\d+\\.?\\d*|\\.\\d+)(?:e[-+]?\\d+)?$/i.test(value.trim())
-              ? Number(value.trim())
+            : typeof value === "string"
+              ? (() => {
+                  const cleaned = value.trim().replace(/,/g, "").replace(/(?:USD|US\$|[$€£])/gi, "");
+                  const match = cleaned.match(/[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[-+]?\d+)?/i);
+                  return match ? Number(match[0]) : Number.NaN;
+                })()
               : Number.NaN;
           if (Number.isFinite(numeric) && numeric > 0) {
             return Math.max(1, Math.ceil(numeric * effectiveRate * (1 + markup / 10000) * creditsPerToman));
@@ -3249,6 +3721,24 @@ Deno.serve(async (request: Request) => {
 
     // Billing routes are served by this same function so Android can use one secure gateway URL.
     if (route.startsWith("/v1/billing/")) {
+      if (request.method === "POST" && route === "/v1/billing/telegram-link-code") {
+        const bytes = new Uint8Array(4);
+        crypto.getRandomValues(bytes);
+        const code = String((new DataView(bytes.buffer).getUint32(0) % 90000000) + 10000000);
+        const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(code));
+        const codeHash = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+        await serviceFetch("ema_telegram_link_codes?user_id=eq." + encodeURIComponent(userId) + "&used_at=is.null", {
+          method: "DELETE",
+        });
+        const expiresAt = new Date(Date.now() + 10 * 60_000).toISOString();
+        await serviceFetch("ema_telegram_link_codes", {
+          method: "POST",
+          headers: { Prefer: "return=minimal" },
+          body: JSON.stringify({ user_id: userId, code_hash: codeHash, expires_at: expiresAt }),
+        });
+        return reply({ ok: true, code, expires_at: expiresAt, expires_in_seconds: 600 });
+      }
+
       if (request.method === "GET" && route === "/v1/billing/admin/dashboard") {
         await requireAdmin();
         const snapshot = await serviceFetch("rpc/ema_admin_dashboard_snapshot", {
@@ -3658,6 +4148,19 @@ Deno.serve(async (request: Request) => {
             body: JSON.stringify({ status: "receipt_submitted", payment_reference: null, receipt_note: "رسید تصویری ارسال شد", receipt_image_path: receiptImagePath, receipt_submitted_at: new Date().toISOString(), updated_at: new Date().toISOString() }) },
         );
         if (!rows?.length) return reply({ error: { code: "ORDER_NOT_RECEIVABLE", message: "سفارش پیدا نشد یا قبلاً رسید آن ثبت شده است." } }, 409);
+        const orderRows = await serviceFetch("ema_payment_orders?select=id,amount_toman,order_type,user_id&id=eq." +
+          encodeURIComponent(receiptMatch[1]) + "&limit=1");
+        const submittedOrder = orderRows?.[0];
+        if (submittedOrder) {
+          const userRows = await serviceFetch("ema_profiles?select=email,display_name&user_id=eq." +
+            encodeURIComponent(userId) + "&limit=1");
+          const customer = userRows?.[0] || {};
+          await notifyTelegramAdmin("🔔 رسید پرداخت جدید در ایما\nمبلغ: " +
+            Number(submittedOrder.amount_toman).toLocaleString("en-US") + " تومان\nحساب: " +
+            String(customer.display_name || customer.email || userId).slice(0, 100) +
+            "\nروش: " + (submittedOrder.order_type === "subscription" ? "اشتراک" : "شارژ کیف پول") +
+            "\nوضعیت: در انتظار بررسی\nپنل مدیریت ایما را برای مشاهده تصویر رسید باز کن.");
+        }
         return reply({ ok: true, order: rows[0] });
       }
 
@@ -3665,6 +4168,37 @@ Deno.serve(async (request: Request) => {
         await requireAdmin();
         const rows = await serviceFetch("ema_payment_orders?select=id,user_id,amount_toman,order_type,plan_id,status,payment_reference,receipt_note,receipt_submitted_at,created_at&status=eq.receipt_submitted&order=created_at.asc&limit=100");
         return reply({ orders: rows || [] });
+      }
+
+      const adminDeleteOrderMatch = route.match(/^\/v1\/billing\/admin\/orders\/([0-9a-f-]{36})$/i);
+      if (request.method === "DELETE" && adminDeleteOrderMatch) {
+        await requireAdmin();
+        const orderId = adminDeleteOrderMatch[1];
+        const existing = await serviceFetch(
+          "ema_payment_orders?select=id,status,receipt_image_path&id=eq." + orderId + "&limit=1"
+        );
+        const order = existing?.[0];
+        if (!order) return reply({ error: { code: "ORDER_NOT_FOUND", message: "سفارش پرداخت پیدا نشد." } }, 404);
+        const deletableStatuses = new Set(["pending", "receipt_submitted", "rejected"]);
+        if (!deletableStatuses.has(String(order.status || ""))) {
+          return reply({ error: { code: "ORDER_CANNOT_BE_DELETED", message: "سفارش تأییدشده یا پرداخت‌شده قابل حذف نیست." } }, 409);
+        }
+        const deleted = await serviceFetch(
+          "ema_payment_orders?id=eq." + orderId + "&status=eq." + encodeURIComponent(String(order.status)) + "&select=id",
+          { method: "DELETE", headers: { Prefer: "return=representation" } },
+        );
+        if (!deleted?.length) return reply({ error: { code: "ORDER_DELETE_CONFLICT", message: "وضعیت سفارش تغییر کرده است؛ فهرست را تازه‌سازی کن." } }, 409);
+        const receiptPath = String(order.receipt_image_path || "");
+        if (receiptPath.startsWith(orderId + "/receipt-") && !receiptPath.includes("..")) {
+          const storageDelete = await fetch(supabaseUrl + "/storage/v1/object/ema-payment-receipts", {
+            method: "DELETE",
+            headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey, "Content-Type": "application/json" },
+            body: JSON.stringify({ prefixes: [receiptPath] }),
+          }).catch(() => null);
+          if (!storageDelete?.ok) console.warn("EMA admin deleted order but receipt cleanup failed", { order_id: orderId });
+        }
+        console.log("EMA admin deleted payment order", { admin_user_id: userId, order_id: orderId });
+        return reply({ success: true, deleted: true, orderId });
       }
 
       const reviewMatch = route.match(/^\/v1\/billing\/admin\/orders\/([0-9a-f-]{36})\/review$/i);
@@ -3682,6 +4216,18 @@ Deno.serve(async (request: Request) => {
             p_decision: decision, p_rejection_reason: String(body?.reason || "").slice(0, 300),
           }),
         });
+        const reviewed = await serviceFetch("ema_payment_orders?select=user_id,amount_toman,order_type&id=eq." +
+          encodeURIComponent(reviewMatch[1]) + "&limit=1");
+        const order = reviewed?.[0];
+        if (order) {
+          const amount = Number(order.amount_toman).toLocaleString("en-US") + " تومان";
+          if (decision === "approve") {
+            await notifyTelegramAdmin("✅ پرداخت در ایما تأیید شد\nمبلغ: " + amount + "\nشناسه سفارش: " + reviewMatch[1]);
+            await notifyTelegramUser(String(order.user_id), "پرداختت در ایما تأیید شد و کیف پولت شارژ شد. مبلغ: " + amount + " 🌿");
+          } else {
+            await notifyTelegramUser(String(order.user_id), "رسید پرداختت در ایما تأیید نشد. لطفاً وارد کیف پول شو و توضیح مدیر را ببین.");
+          }
+        }
         return reply(result);
       }
 
@@ -3787,6 +4333,7 @@ Deno.serve(async (request: Request) => {
           ?.map((group: any) => group.type + ": " + group.models.map((item: any) => item.name + " [" + item.id + "]").join(", "))
           .join("\n") || "";
         const capabilityContext = [
+          "RESPONSE STYLE PRIORITY: Answer briefly, directly, and practically by default. Avoid long introductions, repeated points, unnecessary background, and verbose explanations. Use a short answer for simple questions. Expand only when the user explicitly asks for detail, a long explanation, a full plan, or step-by-step instructions, or when safety/accuracy genuinely requires essential context. Match the user's language.",
           "CURRENT EMA CAPABILITY REGISTRY (freshly queried from configured provider APIs; treat as authoritative for this answer):",
           "EMA Android app version: " + (String(body.app_version || "56")),
           "Actual chat priority: " + (providerSummary || "No configured chat providers were verified."),
@@ -3816,12 +4363,49 @@ Deno.serve(async (request: Request) => {
       }
     }
 
+    // Bound only the request copy of chat history. Persisted EMA history/memory is untouched.
+    // Keep system instructions and the newest turns; image payloads are not counted as text.
+    const countChatTextChars = (value: any): number => {
+      if (typeof value === "string") return value.startsWith("data:image/") ? 0 : value.length;
+      if (Array.isArray(value)) return value.reduce((total: number, item: any) => total + countChatTextChars(item), 0);
+      if (value && typeof value === "object") {
+        if (value.type === "image_url" || value.image_url) return 0;
+        if (value.type === "text" && typeof value.text === "string") return value.text.length;
+      }
+      return 0;
+    };
+    const originalTurnMessages = body.messages.filter((message: any) => message.role !== "system");
+    const systemMessages = body.messages.filter((message: any) => message.role === "system");
+    const retainedTurns: any[] = [];
+    let remainingChatChars = 18000;
+    for (let index = originalTurnMessages.length - 1; index >= 0 && retainedTurns.length < 18; index--) {
+      const message = originalTurnMessages[index];
+      const messageChars = countChatTextChars(message.content);
+      // Always preserve the current/latest user message, even if it alone exceeds the budget.
+      if (retainedTurns.length === 0 || messageChars <= remainingChatChars) {
+        retainedTurns.push(message);
+        remainingChatChars = Math.max(0, remainingChatChars - messageChars);
+      } else {
+        break;
+      }
+    }
+    body.messages = [...systemMessages, ...retainedTurns.reverse()];
+    if (body.messages.length < systemMessages.length + originalTurnMessages.length) {
+      console.info("EMA compacted request-only chat context", {
+        received_turns: originalTurnMessages.length,
+        retained_turns: retainedTurns.length,
+        text_budget: 18000,
+      });
+    }
+
     const containsImage = JSON.stringify(body.messages).includes("data:image/");
     // Text chat defaults to verified free providers. A paid Gisoo route is entered only after explicit client confirmation and server-side wallet checks.
     const requestedProvider = String(body?.provider || "auto").trim();
-    const validProviderChoices = new Set(["auto", "experiential_luna", "experiential_deepseek", "groq", "gemini", "zai", "netarz", "gapgpt", "gisoo"]);
-    // Super-admin status is verified server-side and bypasses the public free-chat cap.
-    const superAdminChatAccess = await isSuperAdmin();
+    const validProviderChoices = new Set(["auto", "experiential_luna", "experiential_deepseek", "groq", "gemini", "zai", "netarz", "gapgpt", "openrouter", "gisoo"]);
+    // Only check admin status for explicitly requested paid providers. Free Groq chat must not wait on an extra database round-trip.
+    const superAdminChatAccess = ["gemini", "zai", "netarz", "gapgpt", "openrouter", "gisoo"].includes(requestedProvider)
+      ? await isSuperAdmin()
+      : false;
     if (requestedProvider === "gisoo") {
       if (body?.allow_paid !== true) {
         return reply({ error: { code: "EXPLICIT_PAID_MODEL_CONFIRMATION_REQUIRED", message: "برای اجرای مدل پولی تحلیل تصویر، ابتدا هزینه را در سایت بررسی و صریحاً تأیید کن." } }, 409);
@@ -3952,7 +4536,7 @@ Deno.serve(async (request: Request) => {
     // Direct paid providers stay blocked until their own EMA wallet tariff and reservation path is implemented.
 
     const paidProviderNames: Record<string, string> = {
-      gemini: "Gemini", zai: "Z.ai", netarz: "NetArz", gapgpt: "GapGPT",
+      gemini: "Gemini", zai: "Z.ai", netarz: "NetArz", gapgpt: "GapGPT", openrouter: "OpenRouter",
     };
     if (paidProviderNames[requestedProvider] && !superAdminChatAccess) {
       return reply({ error: {
@@ -3960,49 +4544,86 @@ Deno.serve(async (request: Request) => {
         message: "تعرفه و کسر اعتبار این موتور هنوز در کیف پول ایما تعریف نشده است؛ برای جلوگیری از استفاده بدون محاسبه هزینه، فعلاً اجرا نمی‌شود. از پلن رایگان ایما یا ابزار پولی دارای تعرفه استفاده کن."
       } }, 402);
     }
-    const candidates = aiProviderConfigs().filter((provider) =>
+    const configuredFreeProviders = aiProviderConfigs().filter((provider) =>
       provider.model && (!containsImage || !!provider.visionModel) &&
-      (superAdminChatAccess && paidProviderNames[requestedProvider]
-        ? provider.name === paidProviderNames[requestedProvider]
-        : (!provider.experiential || String(provider.model).endsWith(":free")) &&
-          (requestedProvider === "auto"
-            ? ["Groq", "Experiential Labs"].includes(provider.name)
-            : requestedProvider.startsWith("experiential_")
-              ? provider.name === "Experiential Labs"
-              : requestedProvider === "groq" && provider.name === "Groq"))
+      (!provider.experiential || String(provider.model).endsWith(":free")) &&
+      ["Groq", "Experiential Labs"].includes(provider.name)
     );
-    // Append only Gisoo chat models explicitly marked free by its live catalog.
-    // Unknown or missing pricing is never assumed to be free.
-    if (requestedProvider === "auto" && !containsImage && gisooKey && gisooBaseAllowed) {
-      try {
-        const catalog = await fetchGisooCatalog("chat");
-        const pinnedFreeModel = String(Deno.env.get("GISOO_FREE_CHAT_MODEL") || "").trim();
-        const freeRows = (catalog.data || []).filter((item: any) => {
-          const pricing = item?.pricing || {};
-          const rateFields = Object.entries(pricing).filter(([key, value]) =>
-            /input|output|prompt|completion|request|token|price|cost/i.test(String(key)) &&
-            (typeof value === "number" || (typeof value === "string" && value.trim() !== ""))
-          ).map(([, value]) => Number(value));
-          const zeroRated = rateFields.length > 0 && rateFields.every((value) => Number.isFinite(value) && value <= 0);
-          return item.free === true || item.is_free === true || item.isFree === true ||
-            pricing.free === true || pricing.is_free === true || zeroRated ||
-            (!!pinnedFreeModel && item.id === pinnedFreeModel);
-        });
-        const gisooFreeProviders = freeRows.map((item: any) => ({
-          name: "Gisoo Free", key: gisooKey, base: gisooBase,
-          model: String(item.id), visionModel: "", imageModel: "", speechModel: "",
-          gisooFree: true,
-        }));
-        const groqIndex = candidates.findIndex((provider) => provider.name === "Groq");
-        candidates.splice(groqIndex >= 0 ? groqIndex + 1 : 0, 0, ...gisooFreeProviders);
-      } catch (error) {
-        console.warn("EMA free Gisoo chat catalog unavailable; continuing with Groq and other free routes.", error instanceof Error ? error.message : "unknown");
+    const selectedFreeProvider = requestedProvider.startsWith("experiential_")
+      ? "Experiential Labs"
+      : requestedProvider === "groq" ? "Groq" : "";
+    const freeProviderPriority = (provider: any) =>
+      provider.name === "Groq" ? 1 : provider.name === "Experiential Labs" ? 2 : 9;
+    const orderedFreeProviders = [...configuredFreeProviders].sort((a, b) =>
+      freeProviderPriority(a) - freeProviderPriority(b)
+    );
+    const candidates = superAdminChatAccess && paidProviderNames[requestedProvider]
+      ? aiProviderConfigs().filter((provider) => provider.name === paidProviderNames[requestedProvider])
+      : selectedFreeProvider
+        ? [
+            ...configuredFreeProviders.filter((provider) => provider.name === selectedFreeProvider),
+            ...configuredFreeProviders.filter((provider) => provider.name !== selectedFreeProvider),
+          ]
+        : requestedProvider === "auto" ? orderedFreeProviders : [];
+    // OpenRouter is an automatic fallback for ordinary text chat only.
+    // Fail closed: require a live :free model ID and explicit zero prompt/completion prices.
+    if (requestedProvider === "auto" && !containsImage) {
+      const openRouterKey = Deno.env.get("OPENROUTER_API_KEY") || "";
+      if (openRouterKey) {
+        const openRouterFreeProvider = {
+          name: "OpenRouter Free",
+          key: openRouterKey,
+          base: "https://openrouter.ai/api/v1",
+          model: "openrouter-free-catalog",
+          visionModel: "",
+          imageModel: "",
+          speechModel: "",
+          openrouterFree: true,
+          extraHeaders: {
+            "HTTP-Referer": Deno.env.get("OPENROUTER_HTTP_REFERER") || "https://ema.app",
+            "X-OpenRouter-Title": "EMA",
+          },
+        };
+        // Keep OpenRouter last: its catalog can contain many free endpoints
+        // with variable cold-start latency. Try the known fast lanes first.
+        candidates.push(openRouterFreeProvider);
       }
     }
+
     if (!candidates.length) return reply({ error: { code: "FREE_CHAT_NOT_CONFIGURED", message: "کلیدهای سرویس گفت‌وگو روی سرور تنظیم نشده‌اند." } }, 503);
 
     // Ordinary chat is free: no EMA wallet reservation and no artificial EMA daily cap.
     let freeChatQuotaReserved = false;
+    // Groq's free/on-demand tier can have a much smaller TPM budget than the
+    // other routes. Keep a compact request copy for Groq only; persisted chat
+    // history and the full context sent to later providers remain untouched.
+    const compactMessagesForGroq = (messages: any[]) => {
+      const systems = messages.filter((message: any) => message.role === "system");
+      const turns = messages.filter((message: any) => message.role !== "system");
+      let systemBudget = 3200;
+      const compactSystems = systems.map((message: any) => {
+        const value = typeof message.content === "string" ? message.content : "";
+        const kept = value.slice(0, systemBudget);
+        systemBudget = Math.max(0, systemBudget - kept.length);
+        return { ...message, content: kept };
+      }).filter((message: any) => typeof message.content === "string" && message.content.length > 0);
+      let turnBudget = 6200;
+      const compactTurns: any[] = [];
+      for (let index = turns.length - 1; index >= 0; index--) {
+        const message = turns[index];
+        const content = typeof message.content === "string" ? message.content : "";
+        if (!compactTurns.length) {
+          compactTurns.push({ ...message, content: content.length > turnBudget ? content.slice(-turnBudget) : content });
+          turnBudget = Math.max(0, turnBudget - Math.min(content.length, 6200));
+          continue;
+        }
+        if (content.length > turnBudget) break;
+        compactTurns.push(message);
+        turnBudget -= content.length;
+        if (turnBudget <= 0) break;
+      }
+      return [...compactSystems, ...compactTurns.reverse()];
+    };
     const payloadFor = (provider: typeof candidates[number]) => ({
       model: containsImage
         ? provider.visionModel
@@ -4011,16 +4632,24 @@ Deno.serve(async (request: Request) => {
               ? provider.model
               : String(body.model).trim())
           : provider.model,
-      messages: body.messages,
-      stream: false,
-      max_tokens: Math.min(4096, Math.max(1, Number(body.max_tokens) || 2400)),
+      messages: provider.name === "Groq" ? compactMessagesForGroq(body.messages) : body.messages,
+      stream: body?.stream === true,
+      max_tokens: provider.name === "Groq"
+        ? Math.min(900, Math.max(1, Number(body.max_tokens) || 900))
+        : Math.min(4096, Math.max(1, Number(body.max_tokens) || 1400)),
       temperature: typeof body.temperature === "number" ? Math.min(1, Math.max(0, body.temperature)) : 0.65,
+      ...(provider.name === "Groq" && Array.isArray(body.tools) && body.tools.length > 0
+        ? { tools: body.tools.slice(0, 12), tool_choice: body.tool_choice === "none" ? "none" : "auto" }
+        : {}),
     });
 
     const resolveExperientialFreeModels = async (
       provider: typeof candidates[number],
       requiresVision: boolean,
     ): Promise<string[]> => {
+      const cacheKey = provider.base + "|" + provider.key.slice(-6) + "|" + (requiresVision ? "vision" : "text");
+      const cached = experientialFreeModelCache.get(cacheKey);
+      if (cached && cached.expiresAt > Date.now()) return cached.models;
       const headers = { Authorization: "Bearer " + provider.key, Accept: "application/json" };
       const callableResponse = await fetch(provider.base + "/models", {
         method: "GET", headers, signal: AbortSignal.timeout(12000),
@@ -4099,7 +4728,52 @@ Deno.serve(async (request: Request) => {
         return 2;
       };
       models.sort((a, b) => rank(a.id) - rank(b.id) || a.index - b.index);
-      return models.map((item) => item.id);
+      // Luna first, DeepSeek second, then at most one extra free model per request.
+      const resolvedModels = models.slice(0, 3).map((item) => item.id);
+      experientialFreeModelCache.set(cacheKey, {
+        expiresAt: Date.now() + PROVIDER_CATALOG_TTL_MS,
+        models: resolvedModels,
+      });
+      return resolvedModels;
+    };
+
+
+    const resolveOpenRouterFreeModels = async (
+      provider: typeof candidates[number],
+    ): Promise<string[]> => {
+      const cacheKey = provider.base + "|" + provider.key.slice(-6);
+      const cached = openrouterFreeModelCache.get(cacheKey);
+      if (cached && cached.expiresAt > Date.now()) return cached.models;
+      const response = await fetch(provider.base + "/models", {
+        method: "GET",
+        headers: { Authorization: "Bearer " + provider.key, Accept: "application/json" },
+        signal: AbortSignal.timeout(15000),
+      });
+      if (!response.ok) throw new Error("OpenRouter_free_catalog_http_" + response.status);
+      const catalog: any = await response.json();
+      const rows: any[] = Array.isArray(catalog?.data) ? catalog.data : [];
+      const models = rows.filter((item: any) => {
+        const id = String(item?.id || "").trim();
+        const pricing = item?.pricing || {};
+        const modalities = Array.isArray(item?.architecture?.input_modalities)
+          ? item.architecture.input_modalities.map((value: unknown) => String(value).toLowerCase())
+          : [];
+        const promptPrice = Number(pricing.prompt);
+        const completionPrice = Number(pricing.completion);
+        // Some catalogs label tool-only models as free text models. They
+        // reject ordinary chat unless a tools array is supplied, so exclude them.
+        const toolOnlyModel = /tool.?call|function.?call/i.test(id);
+        return id.toLowerCase().endsWith(":free") &&
+          !toolOnlyModel &&
+          modalities.includes("text") &&
+          Number.isFinite(promptPrice) && promptPrice === 0 &&
+          Number.isFinite(completionPrice) && completionPrice === 0;
+      }).map((item: any) => String(item.id).trim()).slice(0, 2);
+      openrouterFreeModelCache.set(cacheKey, {
+        expiresAt: Date.now() + PROVIDER_CATALOG_TTL_MS,
+        models,
+      });
+      return models;
     };
 
     let result: any = null;
@@ -4107,34 +4781,70 @@ Deno.serve(async (request: Request) => {
     let usedModel = "";
     let lastFailure = "provider_unavailable";
     let stopFallbacks = false;
+    // Bound the entire fallback chain so a dead provider cannot hold the chat open indefinitely.
+    const fallbackDeadline = Date.now() + 30000;
+    let fallbackAttempts = 0;
+    const fallbackSwitches: string[] = [];
+    let lastAttemptLabel = "";
     for (const provider of candidates) {
+      if (Date.now() >= fallbackDeadline || fallbackAttempts >= 150) break;
       const providerPayload = payloadFor(provider);
       try {
         let modelCandidates = provider.experiential
           ? await resolveExperientialFreeModels(provider, containsImage)
-          : [String(providerPayload.model || "")].filter(Boolean);
-        if (requestedProvider === "experiential_luna") modelCandidates = modelCandidates.filter((id) => /gpt-6-luna|luna/i.test(id));
-        if (requestedProvider === "experiential_deepseek") modelCandidates = modelCandidates.filter((id) => /deepseek/i.test(id));
-        if (requestedModelId) modelCandidates = modelCandidates.filter((id) => id === requestedModelId);
+          : provider.openrouterFree
+            ? await resolveOpenRouterFreeModels(provider)
+            : [String(providerPayload.model || "")].filter(Boolean);
+        if (provider.experiential && requestedProvider === "experiential_luna") modelCandidates = modelCandidates.filter((id) => /gpt-6-luna|luna/i.test(id));
+        if (provider.experiential && requestedProvider === "experiential_deepseek") modelCandidates = modelCandidates.filter((id) => /deepseek/i.test(id));
+        if (provider.experiential && requestedModelId) {
+          const selectedFirst = modelCandidates.filter((id) => id === requestedModelId);
+          if (selectedFirst.length) {
+            modelCandidates = [...selectedFirst, ...modelCandidates.filter((id) => id !== requestedModelId)];
+          }
+        }
         if (!modelCandidates.length) {
-          lastFailure = containsImage
-            ? "Experiential_no_callable_free_vision_model"
-            : "Experiential_no_callable_free_only_model";
-          console.info("EMA skipped Experiential because no compatible free-only model was returned.", {
+          // Do not overwrite a concrete upstream failure (for example Groq 429)
+          // with a secondary "no Experiential model" result from a later lane.
+          if (lastFailure === "provider_unavailable") {
+            lastFailure = provider.openrouterFree
+              ? "OpenRouter_no_verified_free_text_model"
+              : provider.name === "Groq"
+                ? "Groq_no_callable_text_model"
+                : provider.experiential && containsImage
+                  ? "Experiential_no_callable_free_vision_model"
+                  : provider.experiential
+                    ? "Experiential_no_callable_free_only_model"
+                    : "Free_provider_no_compatible_model";
+          }
+          console.info("EMA skipped free provider because no compatible verified-free model was returned.", {
             modality: containsImage ? "vision" : "text",
+            previous_failure: lastFailure,
           });
           continue;
         }
 
         for (const modelCandidate of modelCandidates) {
+          if (Date.now() >= fallbackDeadline || fallbackAttempts >= 150) break;
+          fallbackAttempts++;
+          const currentAttemptLabel = provider.name + " · " + modelCandidate;
+          if (lastAttemptLabel && lastAttemptLabel !== currentAttemptLabel) {
+            fallbackSwitches.push("این مدل پاسخ نداد؛ ایما به‌صورت خودکار مدل را به " + currentAttemptLabel + " تغییر داد.");
+          }
+          lastAttemptLabel = currentAttemptLabel;
           providerPayload.model = modelCandidate;
-          const upstream = await callChatProvider(provider, providerPayload, 45000);
-          const providerText = await upstream.text();
+          const attemptStartedAt = Date.now();
+          console.info("EMA free chat attempt started", { provider: provider.name, model: modelCandidate, attempt: fallbackAttempts });
+          const upstream = await callChatProvider(provider, providerPayload, provider.name === "Groq" ? 3000 : 5000);
           if (!upstream.ok) {
+            const providerText = await upstream.text();
             const providerDetail = providerText.slice(0, 240);
             lastFailure = provider.name + "_http_" + upstream.status;
-            const isFreeRoute = provider.experiential || provider.name === "Groq" || provider.gisooFree;
-            const retryable = upstream.status === 408 || upstream.status === 425 ||
+            const isFreeRoute = provider.apinexFree || provider.experiential || provider.name === "Groq" || provider.openrouterFree;
+            // A 413 from a free provider can mean its TPM/context ceiling is lower
+            // than this conversation. Do not stop the automatic free chain: try
+            // the next verified-free provider/model with the same user request.
+            const retryable = upstream.status === 408 || upstream.status === 413 || upstream.status === 425 ||
               upstream.status === 429 || upstream.status >= 500 ||
               (isFreeRoute && [400, 401, 402, 403, 404].includes(upstream.status));
             console.warn(retryable
@@ -4147,22 +4857,183 @@ Deno.serve(async (request: Request) => {
             if (!retryable) stopFallbacks = true;
             break;
           }
+          if (body?.stream === true) {
+            let streamBody = upstream.body;
+            const upstreamContentType = upstream.headers.get("content-type") || "";
+            if (!upstreamContentType.toLowerCase().includes("text/event-stream")) {
+              // Some compatible gateways ignore stream=true and return one JSON completion.
+              // Normalize that response into SSE so Android still receives incremental events.
+              const rawCompletion = await upstream.text();
+              let completionJson: any = null;
+              try { completionJson = JSON.parse(rawCompletion); } catch { completionJson = null; }
+              const completionContent = completionJson?.choices?.[0]?.message?.content;
+              const completionText = typeof completionContent === "string"
+                ? completionContent
+                : Array.isArray(completionContent)
+                  ? completionContent.map((part: any) => typeof part?.text === "string" ? part.text : "").join("")
+                  : "";
+              if (!completionText.trim()) {
+                lastFailure = "non_streaming_empty_completion";
+                console.warn("EMA provider returned no text for a streaming request; trying the next free model", {
+                  provider: provider.name, model: modelCandidate,
+                });
+                if (provider.apinexFree || provider.experiential || provider.name === "Groq" || provider.openrouterFree) continue;
+                break;
+              }
+              const frame1 = "data: " + JSON.stringify({ choices: [{ index: 0, delta: { content: completionText }, finish_reason: null }] }) + "\\n\\n";
+              const frame2 = "data: " + JSON.stringify({ choices: [{ index: 0, delta: {}, finish_reason: "stop" }] }) + "\\n\\n";
+              streamBody = new Response(frame1 + frame2 + "data: [DONE]\\n\\n", {
+                headers: { "Content-Type": "text/event-stream; charset=utf-8" },
+              }).body;
+            }
+            const upstreamReader = streamBody?.getReader();
+            if (!upstreamReader) {
+              lastFailure = "empty_stream_body";
+              console.warn("EMA provider returned HTTP 200 without a readable stream", { provider: provider.name, model: modelCandidate });
+              if (provider.apinexFree || provider.experiential || provider.name === "Groq" || provider.openrouterFree) continue;
+              break;
+            }
+
+            // Do not commit the response to Android until the provider emits a real text token.
+            // This lets EMA retry an HTTP-200 stream that is empty, malformed, or stalls before its first token.
+            const probeChunks: Uint8Array[] = [];
+            const probeDecoder = new TextDecoder();
+            let probeRemainder = "";
+            let firstTextToken = false;
+            let streamEndedBeforeText = false;
+            let firstTokenTimedOut = false;
+            const inspectSseLine = (line: string): boolean => {
+              if (!line.startsWith("data:")) return false;
+              const data = line.slice(5).trim();
+              if (!data || data === "[DONE]") return false;
+              try {
+                const packet = JSON.parse(data);
+                const choice = packet?.choices?.[0];
+                const delta = choice?.delta;
+                // Tool-call-only streams are valid first output too. Without this,
+                // the first-token probe would discard a Groq function call as empty.
+                if (Array.isArray(delta?.tool_calls) && delta.tool_calls.length > 0) return true;
+                const value = delta?.content ?? choice?.message?.content;
+                const textValue = typeof value === "string"
+                  ? value
+                  : Array.isArray(value)
+                    ? value.map((part: any) => typeof part?.text === "string" ? part.text : "").join("")
+                    : "";
+                if (textValue.trim()) return true;
+                const finishReason = String(choice?.finish_reason || "");
+                if (finishReason && finishReason !== "null") streamEndedBeforeText = true;
+              } catch {
+                // Ignore non-JSON keepalives and continue probing until the first usable token.
+              }
+              return false;
+            };
+
+            while (!firstTextToken && !streamEndedBeforeText && Date.now() < fallbackDeadline) {
+              let timer: ReturnType<typeof setTimeout> | undefined;
+              const readPromise = upstreamReader.read().then((value) => ({ kind: "read" as const, value }));
+              const timeoutPromise = new Promise<{ kind: "timeout" }>((resolve) => {
+                const firstTokenWaitMs = provider.apinexFree && /claude-opus-4\.6/i.test(modelCandidate) ? 3500 : 1200;
+                timer = setTimeout(() => resolve({ kind: "timeout" }), firstTokenWaitMs);
+              });
+              const outcome = await Promise.race([readPromise, timeoutPromise]);
+              if (timer) clearTimeout(timer);
+              if (outcome.kind === "timeout") {
+                firstTokenTimedOut = true;
+                break;
+              }
+              if (outcome.value.done) {
+                streamEndedBeforeText = true;
+                break;
+              }
+              probeChunks.push(outcome.value.value);
+              probeRemainder += probeDecoder.decode(outcome.value.value, { stream: true });
+              const lines = probeRemainder.split(/\r?\n/);
+              probeRemainder = lines.pop() || "";
+              for (const line of lines) {
+                if (inspectSseLine(line)) {
+                  firstTextToken = true;
+                  break;
+                }
+              }
+            }
+
+            if (!firstTextToken && probeRemainder && inspectSseLine(probeRemainder)) firstTextToken = true;
+            if (!firstTextToken) {
+              await upstreamReader.cancel("Provider produced no usable text before stream handoff").catch(() => undefined);
+              lastFailure = firstTokenTimedOut ? "stream_first_token_timeout" : "stream_empty_before_first_token";
+              console.warn("EMA provider stream produced no usable first token; trying the next free model", {
+                provider: provider.name, model: modelCandidate, timed_out: firstTokenTimedOut,
+              });
+              if (provider.apinexFree || provider.experiential || provider.name === "Groq" || provider.openrouterFree) continue;
+              break;
+            }
+
+            usedProvider = provider.name;
+            usedModel = modelCandidate;
+            console.info("EMA free chat provider selected", { provider: usedProvider, model: usedModel, first_token_ms: Date.now() - attemptStartedAt });
+            const streamHeaders = {
+              ...corsHeaders,
+              "Content-Type": "text/event-stream; charset=utf-8",
+              "Cache-Control": "no-cache, no-transform",
+              "Connection": "keep-alive",
+              "X-Accel-Buffering": "no",
+              "X-EMA-Provider": provider.name,
+              "X-EMA-Model": displayModelName(modelCandidate),
+            };
+            const encoder = new TextEncoder();
+            const wrappedStream = new ReadableStream<Uint8Array>({
+              async start(controller) {
+                for (const message of fallbackSwitches) {
+                  controller.enqueue(encoder.encode("data: " + JSON.stringify({ ema_status: { message } }) + "\n\n"));
+                }
+                controller.enqueue(encoder.encode("data: " + JSON.stringify({
+                  ema_provider: { name: usedProvider, model: displayModelName(usedModel) },
+                }) + "\n\n"));
+                try {
+                  for (const chunk of probeChunks) controller.enqueue(chunk);
+                  while (true) {
+                    const chunk = await upstreamReader.read();
+                    if (chunk.done) break;
+                    controller.enqueue(chunk.value);
+                  }
+                  controller.close();
+                } catch (error) {
+                  controller.error(error);
+                }
+              },
+              cancel(reason) {
+                upstreamReader.cancel(reason).catch(() => undefined);
+              },
+            });
+            return new Response(wrappedStream, { status: 200, headers: streamHeaders });
+          }
+          const providerText = await upstream.text();
           try { result = JSON.parse(providerText); } catch {
             lastFailure = "invalid_json";
             console.warn("EMA chat provider returned invalid JSON", { provider: provider.name, model: modelCandidate });
-            if (provider.experiential || provider.name === "Groq" || provider.gisooFree) continue;
+            if (provider.apinexFree || provider.experiential || provider.name === "Groq" || provider.openrouterFree) continue;
             break;
           }
-          if (!Array.isArray(result?.choices) || !result.choices.length) {
-            lastFailure = "empty_choices";
-            if (provider.experiential || provider.name === "Groq" || provider.gisooFree) continue;
+          const firstChoice = result?.choices?.[0];
+          const responseContent = firstChoice?.message?.content;
+          const hasResponseText = typeof responseContent === "string"
+            ? responseContent.trim().length > 0
+            : Array.isArray(responseContent)
+              ? responseContent.some((part: any) => typeof part?.text === "string" && part.text.trim().length > 0)
+              : false;
+          const hasToolCalls = Array.isArray(firstChoice?.message?.tool_calls) && firstChoice.message.tool_calls.length > 0;
+          if (!Array.isArray(result?.choices) || !result.choices.length || (!hasResponseText && !hasToolCalls)) {
+            lastFailure = "empty_choices_or_content";
+            console.warn("EMA provider returned an empty completion; trying the next free model", { provider: provider.name, model: modelCandidate });
+            if (provider.apinexFree || provider.experiential || provider.name === "Groq" || provider.openrouterFree) continue;
             break;
           }
           usedProvider = provider.name;
           usedModel = modelCandidate;
+          console.info("EMA free chat provider selected", { provider: usedProvider, model: usedModel, elapsed_ms: Date.now() - attemptStartedAt });
           break;
         }
-        if (result || stopFallbacks || requestedProvider !== "auto") break;
+        if (result || stopFallbacks) break;
       } catch (error) {
         lastFailure = error instanceof Error ? error.message : "network_error";
         console.warn("EMA chat provider unavailable; trying next provider", {
@@ -4181,23 +5052,25 @@ Deno.serve(async (request: Request) => {
       console.error("All EMA chat providers failed", { reason: lastFailure, modality: containsImage ? "vision" : "text" });
       const authFailure = /_http_(401|403)$/.test(lastFailure);
       const manualSelection = requestedProvider !== "auto";
-      const experientialUnavailable = requestedProvider.startsWith("experiential_") && /Experiential.*_http_503|Experiential_models_http_503/.test(lastFailure);
-      const experientialRateLimited = requestedProvider.startsWith("experiential_") && /_http_429/.test(lastFailure);
+      const anyRateLimited = /_http_429$/.test(lastFailure);
+      const experientialUnavailable = /Experiential.*_http_503|Experiential_models_http_503/.test(lastFailure);
+      const experientialRateLimited = requestedProvider.startsWith("experiential_") && anyRateLimited;
       const experientialNoCallableModel = lastFailure.includes("Experiential_no_callable_free_only_model");
       const publicMessage = containsImage
-        ? "در حال حاضر مدل سازگار و رایگان برای تحلیل تصویر در دسترس نیست؛ هیچ هزینه‌ای از کیف پول ایما کسر نشده است."
+        ? "در حال حاضر هیچ مسیر رایگانِ سازگار برای تحلیل تصویر پاسخ نداد؛ هیچ هزینه‌ای از کیف پول ایما کسر نشده است."
         : experientialUnavailable
-          ? "سرویس Experiential برای مدل انتخاب‌شده فعلاً خطای 503 می‌دهد؛ این خطا از سمت ارائه‌دهنده است، نه از انتخاب منو. کمی بعد دوباره امتحان کن."
-          : experientialRateLimited
-            ? "سهمیه درخواست مدل انتخاب‌شده در Experiential موقتاً به سقف رسیده است؛ کمی بعد دوباره امتحان کن."
+          ? "مسیر Experiential موقتاً در دسترس نیست؛ ایما مسیرهای رایگان دیگر را هم بررسی کرد. کمی بعد دوباره تلاش کن."
+          : anyRateLimited
+            ? "مسیرهای رایگان فعلاً با محدودیت درخواست روبه‌رو هستند؛ ایما همهٔ مسیرهای مجاز را بررسی کرد و هزینه‌ای از کیف پول EMA کسر نکرد."
             : experientialNoCallableModel
-              ? "این مدل در فهرست قابل‌فراخوانی و رایگان حساب Experiential فعلاً موجود نیست؛ مدل دیگری را انتخاب کن. هیچ هزینه‌ای از کیف پول EMA کسر نشده است."
+              ? "در حال حاضر مسیر رایگان Experiential مدل قابل‌فراخوانی ندارد؛ مسیرهای رایگان دیگر هم پاسخ ندادند. کمی بعد دوباره تلاش کن."
               : manualSelection
-                ? "موتور انتخاب‌شده پاسخ نداد یا مدل رایگان آن در فهرست حساب در دسترس نیست؛ موتور دیگری را دستی انتخاب و دوباره آزمایش کن. هیچ موتور جایگزینی خودکار استفاده نشد."
+                ? "موتور انتخاب‌شده و مسیرهای رایگان جایگزین پاسخ ندادند؛ هزینه‌ای از کیف پول ایما کسر نشده است."
                 : authFailure
-                  ? "کلید دسترسی یکی از موتورهای هوش مصنوعی معتبر نیست یا مجوز لازم را ندارد؛ تنظیم کلید در سرور باید اصلاح شود."
-                  : "موتورهای هوش مصنوعی ایما موقتاً پاسخگو نیستند؛ لطفاً کمی بعد دوباره تلاش کن.";
+                  ? "اتصال یا مجوز یکی از مسیرهای هوش مصنوعی معتبر نیست؛ تنظیم کلید سرور باید بررسی شود."
+                  : "همهٔ مسیرهای رایگان هوش مصنوعی ایما بررسی شدند اما در این نوبت پاسخ معتبری ندادند؛ ایما می‌تواند بعداً دوباره تلاش کند.";
       const publicCode = containsImage ? "VISION_MODEL_NOT_AVAILABLE"
+        : anyRateLimited ? "FREE_PROVIDERS_RATE_LIMITED"
         : experientialUnavailable ? "EXPERIENTIAL_PROVIDER_UNAVAILABLE"
         : experientialRateLimited ? "EXPERIENTIAL_RATE_LIMITED"
         : experientialNoCallableModel ? "EXPERIENTIAL_MODEL_NOT_CALLABLE"
@@ -4207,7 +5080,7 @@ Deno.serve(async (request: Request) => {
     console.log("EMA free chat completed", { provider: usedProvider, model: usedModel, user_id: userId });
     return reply({
       ...result,
-      ema_provider: { name: usedProvider === "Groq" ? "ایما" : usedProvider, model: usedModel },
+      ema_provider: { name: usedProvider, model: displayModelName(usedModel) },
     });
 
   } catch (error) {
