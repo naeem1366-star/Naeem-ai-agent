@@ -8,6 +8,7 @@ import android.net.Uri
 import android.util.Base64
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -77,6 +78,7 @@ private fun referenceMediaDurationMs(context: android.content.Context, uri: Uri)
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ProfessionalVideoDashboard(
     onClose: () -> Unit,
