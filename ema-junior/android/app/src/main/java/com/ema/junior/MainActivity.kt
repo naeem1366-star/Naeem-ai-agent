@@ -89,6 +89,7 @@ private fun SharedBackdrop() {
 @Composable
 private fun JuniorApp(auth: AuthRepository) {
     var page by remember { mutableStateOf(if (auth.hasSession) "home" else "welcome") }
+    var profileReturnPage by remember { mutableStateOf("home") }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
@@ -102,7 +103,7 @@ private fun JuniorApp(auth: AuthRepository) {
     val snackbar = remember { SnackbarHostState() }
     val backTarget = when (page) {
         "lesson" -> "academy"
-        "profile" -> "home"
+        "profile" -> profileReturnPage
         "academy", "missions", "community", "rewards" -> "home"
         "login", "signup", "recover" -> "welcome"
         else -> "welcome"
@@ -185,7 +186,7 @@ private fun JuniorApp(auth: AuthRepository) {
                             }
                         }
                     )
-                    "home" -> HomeScreen(xp, stars, onNavigate = { page = it }, onProfile = { page = "profile" })
+                    "home" -> HomeScreen(xp, stars, onNavigate = { page = it }, onProfile = { profileReturnPage = "home"; page = "profile" })
                     "academy" -> AcademyScreen(
                         onLesson = { page = "lesson"; selectedAnswer = -1; quizDone = false },
                         onBack = { page = "home" }
@@ -206,11 +207,11 @@ private fun JuniorApp(auth: AuthRepository) {
                             scope.launch { snackbar.showSnackbar("این مأموریت هنوز به ثبت و بررسی سرور متصل نیست؛ امتیازی اضافه نشده است.") }
                         }
                     )
-                    "community" -> CommunityScreen(onProfile = { page = "profile" })
+                    "community" -> CommunityScreen(onProfile = { profileReturnPage = "community"; page = "profile" })
                     "rewards" -> RewardsScreen(xp, stars)
                     "profile" -> ProfileScreen(
                         email = email,
-                        onBack = { page = "home" },
+                        onBack = { page = profileReturnPage },
                         onLogout = {
                             scope.launch {
                                 auth.signOut()
@@ -219,7 +220,7 @@ private fun JuniorApp(auth: AuthRepository) {
                             }
                         }
                     )
-                    else -> HomeScreen(xp, stars, onNavigate = { page = it }, onProfile = { page = "profile" })
+                    else -> HomeScreen(xp, stars, onNavigate = { page = it }, onProfile = { profileReturnPage = "home"; page = "profile" })
                 }
                 Spacer(Modifier.height(20.dp))
                 Text("ایما جونیور  •  یاد بگیر، کشف کن، رشد کن", color = Color(0xFFB7C3E2), fontSize = 11.sp, textAlign = TextAlign.Center)
