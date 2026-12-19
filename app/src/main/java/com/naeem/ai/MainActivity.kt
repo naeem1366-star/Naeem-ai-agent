@@ -32,7 +32,6 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -46,8 +45,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
 import androidx.compose.foundation.background
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -329,7 +326,6 @@ private data class PendingEmaPluginToolApproval(
     val completion: CompletableDeferred<Boolean>
 )
 
-@OptIn(ExperimentalFoundationApi::class)
 class MainActivity : FragmentActivity() {
     private var googleAuthClient: SupabaseAuthClient? = null
     private var googleOAuthSessionHandler: ((SupabaseSession) -> Unit)? = null
@@ -370,8 +366,7 @@ class MainActivity : FragmentActivity() {
         handlePluginOAuthCallback(intent)
     }
 
-    @OptIn(ExperimentalFoundationApi::class)
-    override fun onCreate(savedInstanceState: Bundle?) {
+        override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
 
@@ -4291,18 +4286,10 @@ fun NaeemApp(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
-                            val composerBringIntoViewRequester = remember { BringIntoViewRequester() }
                             OutlinedTextField(
                                 value = prompt, onValueChange = { prompt = it },
                                 modifier = Modifier.weight(1f)
                                     .heightIn(min = 48.dp, max = 156.dp)
-                                    .bringIntoViewRequester(composerBringIntoViewRequester)
-                                    .onFocusChanged { focus ->
-                                        if (focus.isFocused) scope.launch {
-                                            kotlinx.coroutines.delay(180)
-                                            composerBringIntoViewRequester.bringIntoView()
-                                        }
-                                    }
                                     .onGloballyPositioned { inputTargetBounds = it.boundsInWindow(); toolbarInputBounds = it.boundsInWindow() },
                                 textStyle = MaterialTheme.typography.bodyLarge.copy(textDirection = if (isEnglish) TextDirection.Ltr else TextDirection.Rtl),
                                 leadingIcon = {
