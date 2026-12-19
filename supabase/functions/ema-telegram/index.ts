@@ -126,7 +126,7 @@ const receivePaymentReceipt = async (ownerId: string, userId: string, chatId: st
     "&status=eq.pending&order=created_at.desc&limit=1"
   );
   const order = orders?.[0];
-  if (!order?.id) return "هنوز سفارش شارژ بازی نداری. اول دستور /charge مبلغ را بفرست؛ مثلاً /charge 500000.";
+  if (!order?.id) return "برای ارسال رسید هنوز سفارش شارژی ثبت نشده. ابتدا از دکمهٔ «شارژ کیف پول» یک بسته انتخاب کن.";
   const photos = Array.isArray(message.photo) ? message.photo : [];
   const photo = photos.length ? photos[photos.length - 1] : null;
   if (!photo?.file_id) return "عکس رسید را به‌صورت تصویر بفرست، نه فایل متنی.";
@@ -197,7 +197,7 @@ async function generateReply(ownerId: string, userId: string, chatId: string, us
     "تو دستیار هوشمند ایما هستی؛ همان دستیار چندمنظورهٔ ایما. به زبان کاربر و طبیعی پاسخ بده.",
     "کوتاه، دقیق و کاربردی باش. درباره قابلیت‌هایی که واقعاً در همین ربات فعال‌اند اغراق نکن.",
     "برای پرداخت و رسید، از گردش‌کار امن خود ربات استفاده کن؛ هیچ‌وقت پرداخت را خودکار تأیید نکن.",
-    "برای تولید تصویر، کاربر را به دستور /image هدایت کن؛ اجرای آن فقط بعد از /image-confirm مجاز است و هزینه از کیف پول مشترک ایما کم می‌شود.",
+    "اگر کاربر ساخت تصویر خواست، توضیح تصویر را بگیر و پس از دریافت توضیح، دکمه‌های تأیید و لغو را نمایش بده؛ هرگز از کاربر نخواه دستورهای اسلش تایپ کند.",
     "قابلیت‌های فعلی ربات: گفت‌وگوی هوشمند، پرسش و پاسخ، توضیح امکانات با /help، درخواست شارژ با /charge، ثبت رسید تصویری و پیگیری تأیید پرداخت.",
     "نام کسب‌وکار: " + String(settings?.business_name || "ایما").slice(0, 100),
     "زمینه کسب‌وکار: " + String(settings?.business_context || "").slice(0, 3000),
