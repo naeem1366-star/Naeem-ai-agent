@@ -401,7 +401,7 @@ Deno.serve(async (req: Request) => {
         const linkedUserId = String(linkCode.user_id);
         const adminRows = await rest("ema_admin_users?select=user_id&user_id=eq." + encodeURIComponent(linkedUserId) + "&limit=1").catch(() => []);
         const isAdmin = Array.isArray(adminRows) && adminRows.length > 0;
-        await rest("ema_telegram_user_links?on_conflict=user_id", {
+        await rest("ema_telegram_user_links?on_conflict=owner_user_id,user_id", {
           method: "POST",
           headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
           body: JSON.stringify({
