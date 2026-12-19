@@ -195,7 +195,7 @@ private fun JuniorApp(auth: AuthRepository) {
                         onSelect = { selectedAnswer = it },
                         onCheck = {
                             quizDone = true
-                            if (selectedAnswer == 1) { xp += 20; stars += 1 }
+                            // XP and stars must only be granted by the verified server completion response.
                         },
                         onBack = { page = "academy" }
                     )
@@ -356,17 +356,9 @@ private fun HomeScreen(xp: Int, stars: Int, onNavigate: (String) -> Unit, onProf
     }
     Spacer(Modifier.height(18.dp))
     GlassPanel {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            StatPill("سطح ۲", Icons.Rounded.Bolt, Cyan)
-            StatPill("$xp XP", Icons.Rounded.Star, Gold)
-            StatPill("$stars ستاره", Icons.Rounded.EmojiEvents, Violet)
-        }
-        Spacer(Modifier.height(16.dp))
-        Text("مسیر پیشرفت تو", color = Color.White, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(9.dp))
-        LinearProgressIndicator(progress = { (xp % 200) / 200f }, modifier = Modifier.fillMaxWidth().height(9.dp).clip(CircleShape), color = Cyan, trackColor = Color(0x553B4C70))
-        Spacer(Modifier.height(6.dp))
-        Text("فقط ۸۰ امتیاز تا مرحله بعدی!", color = Muted, fontSize = 11.sp)
+        Text("پیشرفت و امتیازها", color = Color.White, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(8.dp))
+        Text("پس از اتصال امن به حساب، XP، ستاره و سطح واقعی تو از سرور نمایش داده می‌شود.", color = TextSoft, fontSize = 12.sp, textAlign = TextAlign.Center)
     }
     Spacer(Modifier.height(18.dp))
     SectionHeading("دنیای تو", "همه بخش‌ها")
@@ -625,11 +617,7 @@ private fun SafetyRuleRow(number: String, rule: String) {
 private fun RewardsScreen(xp: Int, stars: Int) {
     PageTitle("گنجینه جایزه‌ها", "پاداش برای تلاش، خلاقیت و مهربانی", Icons.Rounded.EmojiEvents)
     GlassPanel {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-            StatPill("$stars", Icons.Rounded.Star, Gold)
-            StatPill("$xp XP", Icons.Rounded.Bolt, Cyan)
-            StatPill("سطح ۲", Icons.Rounded.EmojiEvents, Violet)
-        }
+        Text("موجودی و سطح واقعی پس از دریافت امن اطلاعات حساب نمایش داده می‌شود.", color = TextSoft, fontSize = 12.sp, textAlign = TextAlign.Center)
     }
     Spacer(Modifier.height(15.dp))
     listOf("اولین قدم" to "اولین درس را کامل کن", "کاشف طبیعت" to "یک مأموریت طبیعت را انجام بده", "دوست همراه" to "به یک دوست کمک کن").forEachIndexed { i, pair ->
@@ -648,7 +636,7 @@ private fun RewardsScreen(xp: Int, stars: Int) {
         }
         Spacer(Modifier.height(8.dp))
     }
-    Text("امتیازهای این صفحه نمایشی‌اند و تا اتصال کامل به سامانه پاداش، ارزش قابل خرج‌کردن ندارند.", color = Muted, fontSize = 11.sp, textAlign = TextAlign.Center)
+    Text("نشان‌ها و موجودی تا زمان اتصال به داده معتبر سرور، به‌صورت نمونه و غیرقابل دریافت نمایش داده می‌شوند.", color = Muted, fontSize = 11.sp, textAlign = TextAlign.Center)
 }
 
 @Composable
