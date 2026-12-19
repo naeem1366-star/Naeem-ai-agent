@@ -4875,7 +4875,7 @@ fun NaeemApp(
                         EmaPlusUnifiedHub(
                             isEnglish = isEnglish,
                             onClose = { showPluginCenter = false },
-                            onWallet = { showBilling = true },
+                            onWallet = { showWallet = true },
                             accessToken = chatAccessToken,
                             gatewayUrl = BuildConfig.CHAT_GATEWAY_URL,
                             onOpenTool = { toolId ->
