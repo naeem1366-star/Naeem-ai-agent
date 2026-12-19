@@ -493,7 +493,7 @@ Deno.serve(async (req: Request) => {
       const link = await linkedUser(ownerId, chatId);
       if (!link) {
         answer = "برای استفاده از امکانات حساب، اول حسابت رو وصل کن:\n۱) داخل اپ یا سایت ایما کد اتصال تلگرام رو بگیر.\n۲) همین‌جا بفرست: /link کد";
-      } else if (callbackQuery && /^charge_select:(\\d+)$/.test(callbackData)) {
+      } else if (callbackQuery && /^charge_select:(\d+)$/.test(callbackData)) {
         const amount = Number(callbackData.split(":")[1]);
         const allowed = telegramChargePackages.some((p) => p.amount === amount);
         if (!allowed) {
@@ -501,13 +501,13 @@ Deno.serve(async (req: Request) => {
           replyMarkup = chargePackagesKeyboard();
         } else {
           const label = telegramChargePackages.find((p) => p.amount === amount)?.label || "";
-          answer = "بستهٔ انتخاب‌شده: " + label + "\\nبرای ثبت سفارش و دریافت اطلاعات واریز، تأیید کن.";
+          answer = "بستهٔ انتخاب‌شده: " + label + "\nبرای ثبت سفارش و دریافت اطلاعات واریز، تأیید کن.";
           replyMarkup = { inline_keyboard: [[
             { text: "تأیید و ادامه پرداخت", callback_data: "charge_confirm:" + amount },
             { text: "لغو", callback_data: "charge_cancel" },
           ]] };
         }
-      } else if (callbackQuery && /^charge_confirm:(\\d+)$/.test(callbackData)) {
+      } else if (callbackQuery && /^charge_confirm:(\d+)$/.test(callbackData)) {
         const amount = Number(callbackData.split(":")[1]);
         if (!telegramChargePackages.some((p) => p.amount === amount)) {
           answer = "مبلغ انتخاب‌شده معتبر نیست. دوباره بسته را انتخاب کن.";
@@ -515,10 +515,10 @@ Deno.serve(async (req: Request) => {
         } else {
           try {
             const created = await createTopupOrder(String(link.user_id), amount);
-            answer = "سفارش شارژ ثبت شد ✅\\nشناسه سفارش: " + String(created.order.id) +
-              "\\nمبلغ: " + amount.toLocaleString("en-US") + " تومان\\n\\n" +
+            answer = "سفارش شارژ ثبت شد ✅\nشناسه سفارش: " + String(created.order.id) +
+              "\nمبلغ: " + amount.toLocaleString("en-US") + " تومان\n\n" +
               (created.instructions || "اطلاعات واریز هنوز توسط مدیر تنظیم نشده است.") +
-              "\\n\\nپس از واریز، عکس واضح رسید را همین‌جا به‌صورت تصویر ارسال کن. رسید برای بررسی به پنل مدیریت ایما می‌رود و فقط بعد از تأیید مدیر، کیف پول شارژ می‌شود.";
+              "\n\nپس از واریز، عکس واضح رسید را همین‌جا به‌صورت تصویر ارسال کن. رسید برای بررسی به پنل مدیریت ایما می‌رود و فقط بعد از تأیید مدیر، کیف پول شارژ می‌شود.";
           } catch (error) {
             answer = error instanceof Error ? error.message : "ثبت سفارش شارژ ناموفق بود.";
             replyMarkup = chargePackagesKeyboard();
@@ -633,7 +633,9 @@ Deno.serve(async (req: Request) => {
         }
       }
     }
-    if (callbackQuery?.id) {\n      await telegram("answerCallbackQuery", { callback_query_id: callbackQuery.id });\n    }\n    const sent = await telegram("sendMessage", { chat_id: message.chat.id, text: answer, reply_parameters: { message_id: message.message_id }, ...(replyMarkup ? { reply_markup: replyMarkup } : {}) });
+    if (callbackQuery?.id) {
+      await telegram("answerCallbackQuery", { callback_query_id: callbackQuery.id });
+    }\n    const sent = await telegram("sendMessage", { chat_id: message.chat.id, text: answer, reply_parameters: { message_id: message.message_id }, ...(replyMarkup ? { reply_markup: replyMarkup } : {}) });
     await rest("ema_channel_messages?on_conflict=provider,external_message_id", {
       method: "POST",
       headers: { Prefer: "resolution=ignore-duplicates,return=minimal" },
