@@ -4408,7 +4408,7 @@ fun NaeemApp(
                         }
                     }
                 }
-                if (conversationMode || listening || speechPlaying) {
+                if ((conversationMode && !busy) || listening || speechPlaying) {
                     Column(
                         Modifier.fillMaxWidth().padding(vertical = 4.dp, horizontal = 4.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -4565,7 +4565,8 @@ fun NaeemApp(
                                                     EmaThinkingBrandLogo("", activeThinkingConnector)
                                                     Text("در حال کار با Higgsfield", color = SupraGlass.Muted, style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp))
                                                 }
-                                            } else if (thinkingProviderLabel.isNotBlank()) {
+                                            }
+                                            if (thinkingProviderLabel.isNotBlank()) {
                                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                                     EmaThinkingBrandLogo(thinkingProviderLabel)
                                                     Text(thinkingProviderLabel, color = SupraGlass.Muted, style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp), maxLines = 1)
