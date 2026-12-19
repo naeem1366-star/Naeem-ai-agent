@@ -2762,7 +2762,7 @@ fun NaeemApp(
         }
         prompt = ""
         selectedImageBase64 = null
-        selectedChatImageBase64s = emptyList(); selectedChatImagePreviews = emptyList(); selectedChatImagePreviews = emptyList()
+        selectedChatImageBase64s = emptyList(); selectedChatImagePreviews = emptyList()
         selectedImage = null
         selectedFileText = null
         selectedFileName = null
@@ -4538,11 +4538,27 @@ fun NaeemApp(
                                                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp)
                                             )
                                             if (mediaGenerationLabel.contains("تصویر")) {
-                                                Text(
-                                                    if (isEnglish) "Reviewing reference images and preparing the edit…" else "در حال بررسی عکس‌های مرجع و آماده‌سازی ویرایش تصویر…",
-                                                    color = SupraGlass.Muted,
-                                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp)
-                                                )
+                                                Surface(
+                                                    color = Color(0x33243242),
+                                                    shape = RoundedCornerShape(14.dp),
+                                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x446F8FA8))
+                                                ) {
+                                                    Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                            CircularProgressIndicator(modifier = Modifier.size(18.dp), color = Gold, strokeWidth = 2.dp)
+                                                            Text(
+                                                                if (isEnglish) "EMA is creating your image" else "ایما در حال ساخت تصویر توست",
+                                                                color = SupraGlass.Silver,
+                                                                fontWeight = FontWeight.SemiBold,
+                                                                style = MaterialTheme.typography.labelMedium
+                                                            )
+                                                        }
+                                                        Text(if (isEnglish) "• Checking and combining reference images" else "• بررسی و ترکیب تصاویر مرجع", color = SupraGlass.Muted, style = MaterialTheme.typography.labelSmall)
+                                                        Text(if (isEnglish) "• Applying your written instructions" else "• اجرای دستور متنی روی تصاویر", color = SupraGlass.Muted, style = MaterialTheme.typography.labelSmall)
+                                                        Text(if (isEnglish) "• Preparing the final image" else "• آماده‌سازی تصویر نهایی", color = SupraGlass.Muted, style = MaterialTheme.typography.labelSmall)
+                                                        LinearProgressIndicator(Modifier.fillMaxWidth().height(3.dp), color = Gold, trackColor = Panel)
+                                                    }
+                                                }
                                             }
                                             if (activeThinkingConnector.isNotBlank()) {
                                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
