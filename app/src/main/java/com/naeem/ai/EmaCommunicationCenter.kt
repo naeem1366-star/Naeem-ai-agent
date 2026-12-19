@@ -3,6 +3,8 @@ package com.naeem.ai
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -25,6 +27,7 @@ fun EmaCommunicationCenter(accessToken: String, onClose: () -> Unit) {
     var connected by remember { mutableStateOf(false) }
     var botUsername by remember { mutableStateOf("") }
     var aiReady by remember { mutableStateOf(false) }
+    var inbox by remember { mutableStateOf(emptyList<String>()) }
     var message by remember { mutableStateOf("در حال بررسی وضعیت اتصال…") }
 
     suspend fun request(path: String, post: Boolean): JSONObject = withContext(Dispatchers.IO) {
@@ -53,6 +56,13 @@ fun EmaCommunicationCenter(accessToken: String, onClose: () -> Unit) {
                 connected = data.optBoolean("connected")
                 botUsername = data.optJSONObject("bot")?.optString("username").orEmpty()
                 aiReady = data.optString("ai") == "configured"
+                val rows = data.optJSONArray("messages") ?: org.json.JSONArray()
+                inbox = (0 until rows.length()).mapNotNull { i -> rows.optJSONObject(i)?.let { row ->
+                    val sender = row.optString("sender_name").ifBlank { "مخاطب تلگرام" }
+                    val direction = if (row.optString("direction") == "outbound") "ایما" else sender
+                    val body = row.optString("text_body").take(260)
+                    if (body.isBlank()) null else "$direction: $body"
+                } }
                 message = if (connected) "ربات تلگرام متصل است و وب‌هوک فعال است." else "ربات هنوز به ایما متصل نشده است."
             } catch (e: Exception) { message = e.message ?: "بررسی اتصال تلگرام ناموفق بود." }
             finally { busy = false }
@@ -62,7 +72,7 @@ fun EmaCommunicationCenter(accessToken: String, onClose: () -> Unit) {
     LaunchedEffect(accessToken) { refresh() }
 
     Surface(Modifier.fillMaxSize(), color = Color(0xFF101722)) {
-        Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Column(Modifier.weight(1f)) {
                     Text("اتصال ربات به ایما", color = Color(0xFFE7C77B), style = MaterialTheme.typography.titleLarge)
@@ -94,6 +104,13 @@ fun EmaCommunicationCenter(accessToken: String, onClose: () -> Unit) {
                                 connected = data.optBoolean("connected")
                                 botUsername = data.optJSONObject("bot")?.optString("username").orEmpty()
                                 aiReady = data.optString("ai") == "configured"
+                                val rows = data.optJSONArray("messages") ?: org.json.JSONArray()
+                                inbox = (0 until rows.length()).mapNotNull { i -> rows.optJSONObject(i)?.let { row ->
+                                    val sender = row.optString("sender_name").ifBlank { "مخاطب تلگرام" }
+                                    val direction = if (row.optString("direction") == "outbound") "ایما" else sender
+                                    val body = row.optString("text_body").take(260)
+                                    if (body.isBlank()) null else "$direction: $body"
+                                } }
                                 message = if (connected) "ربات با موفقیت به ایما متصل شد." else "اتصال کامل نشد."
                             } catch (e: Exception) { message = e.message ?: "اتصال ربات ناموفق بود." }
                             finally { busy = false }
@@ -103,6 +120,19 @@ fun EmaCommunicationCenter(accessToken: String, onClose: () -> Unit) {
                         else Text(if (connected) "بررسی و نوسازی اتصال" else "اتصال ربات تلگرام")
                     }
                     OutlinedButton(onClick = { refresh() }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("بررسی وضعیت") }
+                }
+            }
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1A2635)), shape = RoundedCornerShape(18.dp)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("پیام‌های اخیر تلگرام", color = Color.White, style = MaterialTheme.typography.titleMedium)
+                    if (inbox.isEmpty()) {
+                        Text("هنوز پیامی از طریق ربات دریافت نشده است.", color = Color(0xFFADB8C8), style = MaterialTheme.typography.bodySmall)
+                    } else {
+                        inbox.take(12).forEach { item ->
+                            Text(item, color = Color(0xFFD8E0EA), style = MaterialTheme.typography.bodySmall)
+                            HorizontalDivider(color = Color(0x224C617A))
+                        }
+                    }
                 }
             }
             Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1A2635)), shape = RoundedCornerShape(18.dp)) {
