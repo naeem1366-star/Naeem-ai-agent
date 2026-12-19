@@ -27,6 +27,7 @@ fun EmaCommunicationCenter(accessToken: String, onClose: () -> Unit) {
     var connected by remember { mutableStateOf(false) }
     var botUsername by remember { mutableStateOf("") }
     var aiReady by remember { mutableStateOf(false) }
+    var linkCode by remember { mutableStateOf("") }
     var inbox by remember { mutableStateOf(emptyList<String>()) }
     var message by remember { mutableStateOf("در حال بررسی وضعیت اتصال…") }
 
