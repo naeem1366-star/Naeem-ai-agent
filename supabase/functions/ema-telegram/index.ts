@@ -460,6 +460,12 @@ Deno.serve(async (req: Request) => {
     let answer = "";
     let replyMarkup: Record<string, unknown> | undefined;
     const ownerId = String(config.owner_user_id);
+    const previousBotMessages = await rest(
+      "ema_channel_messages?select=text_body&owner_user_id=eq." + encodeURIComponent(ownerId) +
+      "&provider=eq.telegram&external_conversation_id=eq." + encodeURIComponent(chatId) +
+      "&direction=eq.outbound&order=received_at.desc&limit=1"
+    ).catch(() => []);
+    const botAskedForImage = /توضیح تصویر|توضیح عکس|چه تصویری بسازم|شرح تصویر/i.test(String(previousBotMessages?.[0]?.text_body || ""));
     const linkMatch = text.match(/^\/link(?:@\w+)?\s+(\d{8})\s*$/i);
     if (/^\/start(?:@\w+)?(?:\s|$)/i.test(text)) {
       answer = "سلام 👋 به دستیار ایما خوش اومدی.\nبرای اتصال حساب ایما، داخل اپ یا سایت از بخش اتصال تلگرام یک کد ۸ رقمی بگیر و اینجا بفرست:\n/link 12345678\nبعد از اتصال، از دکمه‌های زیر برای شروع استفاده کن یا هر سؤالی داری مستقیم بنویس.";
@@ -602,7 +608,7 @@ Deno.serve(async (req: Request) => {
             answer = "ساخت تصویر انجام نشد: " + (error instanceof Error ? error.message : "خطای نامشخص");
           }
         }
-      } else if (/^\/(?:image|photo)(?:@\w+)?(?:\s|$)/i.test(text) || /(?:تصویر|عکس|نقاشی|پوستر|لوگو|طرح).{0,35}(?:بساز|بکش|طراحی کن|ایجاد کن)|(?:بساز|بکش|طراحی کن).{0,35}(?:گاو|گربه|سگ|منظره|پوستر|لوگو|تصویر|عکس)/i.test(text)) {
+      } else if (/^\/(?:image|photo)(?:@\w+)?(?:\s|$)/i.test(text) || /(?:تصویر|عکس|نقاشی|پوستر|لوگو|طرح).{0,35}(?:بساز|بکش|طراحی کن|ایجاد کن)|(?:بساز|بکش|طراحی کن).{0,35}(?:گاو|گربه|سگ|منظره|پوستر|لوگو|تصویر|عکس)/i.test(text) || (botAskedForImage && text.length > 0 && !text.startsWith("/"))) {
         const prompt = text.replace(/^\/(?:image|photo)(?:@\w+)?\s*/i, "").trim();
         if (!prompt) {
           answer = "توضیح تصویر رو بعد از دستور بنویس. مثال:\n/image یک پوستر مینیمال مشکی و طلایی برای ایما";
