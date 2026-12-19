@@ -72,6 +72,20 @@ const sendAdminReceipt = async (ownerId: string, photoId: string, caption: strin
   }));
 };
 
+const telegramChargePackages = [
+  { amount: 500000, label: "۵۰۰ هزار تومان" },
+  { amount: 1000000, label: "۱ میلیون تومان" },
+  { amount: 2000000, label: "۲ میلیون تومان" },
+  { amount: 6000000, label: "۶ میلیون تومان" },
+  { amount: 10000000, label: "۱۰ میلیون تومان" },
+];
+const chargePackagesKeyboard = () => ({
+  inline_keyboard: [
+    telegramChargePackages.slice(0, 2).map((p) => ({ text: p.label, callback_data: "charge_select:" + p.amount })),
+    telegramChargePackages.slice(2, 4).map((p) => ({ text: p.label, callback_data: "charge_select:" + p.amount })),
+    [{ text: telegramChargePackages[4].label, callback_data: "charge_select:" + telegramChargePackages[4].amount }],
+  ],
+});
 const createTopupOrder = async (userId: string, amount: number) => {
   const [settingsRows, billingRows] = await Promise.all([
     rest("ema_payment_settings?select=instructions,min_topup_toman,max_topup_toman&singleton=eq.true&limit=1"),
@@ -410,7 +424,7 @@ Deno.serve(async (req: Request) => {
       }),
     });
     if (!Array.isArray(eventRows) || !eventRows.length) return json({ ok: true, duplicate: true });
-    const text = String(message.text || message.caption || "").trim().slice(0, 6000);
+    const actor = callbackQuery?.from || message.from || {};\n    const callbackData = String(callbackQuery?.data || "");\n    const text = (callbackQuery ? callbackData : String(message.text || message.caption || "")).trim().slice(0, 6000);
     const externalMessageId = chatId + ":" + String(message.message_id);
     const isPhoto = Array.isArray(message.photo) && message.photo.length > 0;
     await rest("ema_channel_messages?on_conflict=provider,external_message_id", {
@@ -431,7 +445,7 @@ Deno.serve(async (req: Request) => {
       }),
     });
 
-    let answer = "";
+    let answer = "";\n    let replyMarkup: Record<string, unknown> | undefined;
     const ownerId = String(config.owner_user_id);
     const linkMatch = text.match(/^\/link(?:@\w+)?\s+(\d{8})\s*$/i);
     if (/^\/start(?:@\w+)?(?:\s|$)/i.test(text)) {
@@ -477,6 +491,39 @@ Deno.serve(async (req: Request) => {
       const link = await linkedUser(ownerId, chatId);
       if (!link) {
         answer = "برای استفاده از امکانات حساب، اول حسابت رو وصل کن:\n۱) داخل اپ یا سایت ایما کد اتصال تلگرام رو بگیر.\n۲) همین‌جا بفرست: /link کد";
+      } else if (callbackQuery && /^charge_select:(\\d+)$/.test(callbackData)) {
+        const amount = Number(callbackData.split(":")[1]);
+        const allowed = telegramChargePackages.some((p) => p.amount === amount);
+        if (!allowed) {
+          answer = "این بسته شارژ معتبر نیست. لطفاً یکی از بسته‌های زیر را انتخاب کن.";
+          replyMarkup = chargePackagesKeyboard();
+        } else {
+          const label = telegramChargePackages.find((p) => p.amount === amount)?.label || "";
+          answer = "بستهٔ انتخاب‌شده: " + label + "\\nبرای ثبت سفارش و دریافت اطلاعات واریز، تأیید کن.";
+          replyMarkup = { inline_keyboard: [[
+            { text: "تأیید و ادامه پرداخت", callback_data: "charge_confirm:" + amount },
+            { text: "لغو", callback_data: "charge_cancel" },
+          ]] };
+        }
+      } else if (callbackQuery && /^charge_confirm:(\\d+)$/.test(callbackData)) {
+        const amount = Number(callbackData.split(":")[1]);
+        if (!telegramChargePackages.some((p) => p.amount === amount)) {
+          answer = "مبلغ انتخاب‌شده معتبر نیست. دوباره بسته را انتخاب کن.";
+          replyMarkup = chargePackagesKeyboard();
+        } else {
+          try {
+            const created = await createTopupOrder(String(link.user_id), amount);
+            answer = "سفارش شارژ ثبت شد ✅\\nشناسه سفارش: " + String(created.order.id) +
+              "\\nمبلغ: " + amount.toLocaleString("en-US") + " تومان\\n\\n" +
+              (created.instructions || "اطلاعات واریز هنوز توسط مدیر تنظیم نشده است.") +
+              "\\n\\nپس از واریز، عکس واضح رسید را همین‌جا به‌صورت تصویر ارسال کن. رسید برای بررسی به پنل مدیریت ایما می‌رود و فقط بعد از تأیید مدیر، کیف پول شارژ می‌شود.";
+          } catch (error) {
+            answer = error instanceof Error ? error.message : "ثبت سفارش شارژ ناموفق بود.";
+            replyMarkup = chargePackagesKeyboard();
+          }
+        }
+      } else if (callbackQuery && callbackData === "charge_cancel") {
+        answer = "انتخاب بسته شارژ لغو شد.";
       } else if (isPhoto) {
         try {
           answer = await receivePaymentReceipt(ownerId, String(link.user_id), chatId, message);
@@ -579,7 +626,7 @@ Deno.serve(async (req: Request) => {
         }
       }
     }
-    const sent = await telegram("sendMessage", { chat_id: message.chat.id, text: answer, reply_parameters: { message_id: message.message_id } });
+    if (callbackQuery?.id) {\n      await telegram("answerCallbackQuery", { callback_query_id: callbackQuery.id });\n    }\n    const sent = await telegram("sendMessage", { chat_id: message.chat.id, text: answer, reply_parameters: { message_id: message.message_id }, ...(replyMarkup ? { reply_markup: replyMarkup } : {}) });
     await rest("ema_channel_messages?on_conflict=provider,external_message_id", {
       method: "POST",
       headers: { Prefer: "resolution=ignore-duplicates,return=minimal" },
