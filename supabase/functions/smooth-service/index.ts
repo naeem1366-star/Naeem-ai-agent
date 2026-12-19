@@ -4752,7 +4752,7 @@ Deno.serve(async (request: Request) => {
       const response = await fetch(provider.base + "/models", {
         method: "GET",
         headers: { Authorization: "Bearer " + provider.key, Accept: "application/json" },
-        signal: AbortSignal.timeout(15000),
+        signal: AbortSignal.timeout(10000),
       });
       if (!response.ok) throw new Error("OpenRouter_free_catalog_http_" + response.status);
       const catalog: any = await response.json();
@@ -4795,7 +4795,7 @@ Deno.serve(async (request: Request) => {
         return 10;
       };
       models.sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
-      const resolvedModels = models.slice(0, 8);
+      const resolvedModels = models.slice(0, 4);
       openrouterFreeModelCache.set(cacheKey, {
         expiresAt: Date.now() + PROVIDER_CATALOG_TTL_MS,
         models: resolvedModels,
@@ -4812,7 +4812,7 @@ Deno.serve(async (request: Request) => {
     let lastFailure = "provider_unavailable";
     let stopFallbacks = false;
     // Bound the entire fallback chain so a dead provider cannot hold the chat open indefinitely.
-    const fallbackDeadline = Date.now() + 30000;
+    const fallbackDeadline = Date.now() + 35000;
     let fallbackAttempts = 0;
     const fallbackSwitches: string[] = [];
     let lastAttemptLabel = "";
