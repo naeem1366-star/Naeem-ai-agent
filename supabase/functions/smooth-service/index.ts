@@ -4762,7 +4762,7 @@ Deno.serve(async (request: Request) => {
           : [];
         const promptPrice = Number(pricing.prompt);
         const completionPrice = Number(pricing.completion);
-        const imageInputPrice = Number(pricing.image_input || pricing.image_token || 0);
+        const imageInputPrice = Number(pricing.image_input || pricing.image_token || pricing.image || 0);
         const imageOutputPrice = Number(pricing.image_output || 0);
         // Some catalogs label tool-only models as free text models. They
         // reject ordinary chat unless a tools array is supplied, so exclude them.
