@@ -22,9 +22,9 @@ Deno.serve(async (request: Request) => {
   // Private daily evolution worker. This route is authenticated with a random
   // Vault-backed secret and is intentionally independent from end-user sessions.
   const workerUrl = new URL(request.url);
-  const workerPath = workerUrl.pathname.replace(/\\/+$/, "");
+  const workerPath = workerUrl.pathname.replace(/\/+$/, "");
   if (request.method === "POST" && workerPath.endsWith("/evolution/worker")) {
-    const supabaseUrl = (Deno.env.get("SUPABASE_URL") || "").replace(/\\/+$/, "");
+    const supabaseUrl = (Deno.env.get("SUPABASE_URL") || "").replace(/\/+$/, "");
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
     if (!supabaseUrl || !serviceKey) return reply({ error: { code: "WORKER_CONFIG_MISSING" } }, 503);
     const secretResponse = await fetch(supabaseUrl + "/rest/v1/rpc/ema_evolution_cron_secret", {
