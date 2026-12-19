@@ -220,4 +220,35 @@ class ChatClient {
             }
         }
 
+
+    suspend fun loadFreeImageModels(accessToken: String): List<EmaModelOption> =
+        withContext(Dispatchers.IO) {
+            require(accessToken.isNotBlank()) { "برای دریافت فهرست مدل‌ها ابتدا وارد حساب EMA شو." }
+            val request = Request.Builder()
+                .url(EmaSupabaseConfig.URL + "/functions/v1/smooth-service/v1/media/models?type=image")
+                .header("apikey", EmaSupabaseConfig.PUBLISHABLE_KEY)
+                .header("Authorization", "Bearer " + accessToken)
+                .header("Accept", "application/json")
+                .get().build()
+            http.newCall(request).execute().use { response ->
+                val raw = response.body?.string().orEmpty()
+                val json = runCatching { JSONObject(raw) }.getOrElse { JSONObject() }
+                if (!response.isSuccessful) {
+                    val message = json.optJSONObject("error")?.optString("message")
+                        ?.takeIf { it.isNotBlank() } ?: "دریافت مدل‌های رایگان تصویر ناموفق بود."
+                    throw IllegalStateException(message + " (HTTP " + response.code + ")")
+                }
+                val data = json.optJSONArray("data") ?: JSONArray()
+                buildList {
+                    for (i in 0 until data.length()) {
+                        val item = data.optJSONObject(i) ?: continue
+                        val id = item.optString("id").trim()
+                        if (id.isBlank() || !id.endsWith(":free")) continue
+                        val caps = item.optJSONObject("capabilities") ?: JSONObject()
+                        val pricing = item.optJSONObject("pricing") ?: JSONObject()
+                        add(EmaModelOption(id, item.optString("name").ifBlank { id }, "experiential", true, caps, pricing))
+                    }
+                }
+            }
+        }
 }
