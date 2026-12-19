@@ -2,6 +2,7 @@ package com.ema.junior
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -99,6 +100,17 @@ private fun JuniorApp(auth: AuthRepository) {
     var stars by remember { mutableIntStateOf(8) }
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
+    val backTarget = when (page) {
+        "lesson" -> "academy"
+        "profile" -> "home"
+        "academy", "missions", "community", "rewards" -> "home"
+        "login", "signup", "recover" -> "welcome"
+        else -> "welcome"
+    }
+    BackHandler(enabled = page !in listOf("welcome")) {
+        page = backTarget
+        notice = ""
+    }
 
     Box(Modifier.fillMaxSize()) {
         SharedBackdrop()
@@ -132,6 +144,17 @@ private fun JuniorApp(auth: AuthRepository) {
                 Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 18.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                if (page in listOf("academy", "lesson", "missions", "community", "rewards", "profile")) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconButton(onClick = { page = backTarget }) {
+                            Icon(Icons.Rounded.ArrowBack, contentDescription = "بازگشت به صفحه قبل", tint = Color.White)
+                        }
+                        Text("بازگشت", color = TextSoft, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
                 when (page) {
                     "welcome" -> WelcomeScreen(
                         onLogin = { page = "login" },
@@ -180,8 +203,7 @@ private fun JuniorApp(auth: AuthRepository) {
                         claimed = missionClaimed,
                         onClaim = {
                             missionClaimed = true
-                            xp += 15
-                            scope.launch { snackbar.showSnackbar("درخواست مأموریت ثبت شد؛ تأیید نهایی باید از مسیر ایمن سرور انجام شود.") }
+                            scope.launch { snackbar.showSnackbar("این مأموریت هنوز به ثبت و بررسی سرور متصل نیست؛ امتیازی اضافه نشده است.") }
                         }
                     )
                     "community" -> CommunityScreen(onProfile = { page = "profile" })
