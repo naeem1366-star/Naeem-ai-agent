@@ -304,7 +304,35 @@ Deno.serve(async (req: Request) => {
           updated_at: new Date().toISOString(),
         }),
       });
-      return json({ ok: true, connected: true, bot: { id: String(bot.id), username: String(bot.username || "") }, webhook: "active", ai: Deno.env.get("GEMINI_API_KEY") ? "configured" : "missing" });
+      await telegram("setMyCommands", {
+        commands: [
+          { command: "start", description: "شروع و اتصال حساب ایما" },
+          { command: "help", description: "نمایش قابلیت‌های دستیار ایما" },
+          { command: "charge", description: "ثبت سفارش شارژ کیف پول" },
+          { command: "image", description: "درخواست ساخت تصویر" },
+        ],
+      });
+      let avatarSet = false;
+      const avatarUrl = Deno.env.get("EMA_TELEGRAM_BOT_AVATAR_URL") ||
+        "https://raw.githubusercontent.com/naeem1366-star/Naeem-ai-agent/feature/ema-164-telegram-chat-connector-20261219/supabase/functions/ema-telegram/ema-telegram-avatar.png";
+      try {
+        const avatarResponse = await fetch(avatarUrl, { signal: AbortSignal.timeout(15000) });
+        if (avatarResponse.ok) {
+          const avatarBytes = await avatarResponse.arrayBuffer();
+          const form = new FormData();
+          form.set("photo", JSON.stringify({ type: "static", photo: "attach://ema_avatar" }));
+          form.set("ema_avatar", new Blob([avatarBytes], { type: "image/png" }), "ema-avatar.png");
+          const profileResponse = await fetch("https://api.telegram.org/bot" + telegramToken() + "/setMyProfilePhoto", {
+            method: "POST", body: form, signal: AbortSignal.timeout(20000),
+          });
+          const profileResult = await profileResponse.json().catch(() => ({}));
+          avatarSet = Boolean(profileResponse.ok && profileResult?.ok);
+          if (!avatarSet) console.warn("EMA Telegram profile avatar was not applied", profileResult?.description || profileResponse.status);
+        }
+      } catch (error) {
+        console.warn("EMA Telegram profile avatar setup failed", error instanceof Error ? error.message : "unknown");
+      }
+      return json({ ok: true, connected: true, bot: { id: String(bot.id), username: String(bot.username || "") }, webhook: "active", ai: serviceKey() ? "configured" : "missing", avatar: avatarSet ? "set" : "not_set" });
     }
 
     if (req.method !== "POST") return json({ ok: true, service: "EMA Telegram webhook" });
