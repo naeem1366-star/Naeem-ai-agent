@@ -240,7 +240,7 @@ Deno.serve(async (req: Request) => {
         connected: Boolean(config?.enabled),
         bot: config ? { id: String(config.bot_id || ""), username: String(config.bot_username || "") } : null,
         webhook: config?.enabled ? "active" : "not_configured",
-        ai: Deno.env.get("GEMINI_API_KEY") ? "configured" : "missing",
+        ai: serviceKey() ? "configured" : "missing",
         messages: Array.isArray(messages) ? messages : [],
       });
     }
@@ -266,7 +266,7 @@ Deno.serve(async (req: Request) => {
       await telegram("setWebhook", {
         url: webhookUrl,
         secret_token: hookSecret,
-        allowed_updates: ["message"],
+        allowed_updates: ["message", "callback_query"],
         drop_pending_updates: false,
       });
       const config = {
@@ -336,6 +336,7 @@ Deno.serve(async (req: Request) => {
     if (!Array.isArray(eventRows) || !eventRows.length) return json({ ok: true, duplicate: true });
     const text = String(message.text || message.caption || "").trim().slice(0, 6000);
     const externalMessageId = chatId + ":" + String(message.message_id);
+    const isPhoto = Array.isArray(message.photo) && message.photo.length > 0;
     await rest("ema_channel_messages?on_conflict=provider,external_message_id", {
       method: "POST",
       headers: { Prefer: "resolution=ignore-duplicates,return=minimal" },
@@ -347,33 +348,109 @@ Deno.serve(async (req: Request) => {
         sender_id: String(message.from?.id || ""),
         sender_name: [message.from?.first_name, message.from?.last_name].filter(Boolean).join(" ").slice(0, 120),
         direction: "inbound",
-        message_type: text ? "text" : "unsupported",
-        text_body: text || "[پیام غیرمتنی]",
+        message_type: text ? "text" : (isPhoto ? "unsupported" : "unsupported"),
+        text_body: text || (isPhoto ? "[تصویر]" : "[پیام غیرمتنی]"),
         status: "received",
         owner_user_id: config.owner_user_id,
       }),
     });
+
     let answer = "";
-    if (!text) {
-      answer = "پیامت دریافت شد 🌿 فعلاً می‌تونم به پیام متنی پاسخ بدم.";
-    } else if (/^\/start(?:@\w+)?(?:\s|$)/i.test(text)) {
-      answer = "سلام! 👋 من دستیار هوشمند این حساب هستم. پیام‌ات رو بنویس تا راهنمایی‌ات کنم.";
-    } else {
-      const settingsRows = await rest(
-        "ema_channel_automation_settings?select=auto_reply_mode,business_name,business_context,escalation_topics&owner_user_id=eq." +
-        encodeURIComponent(config.owner_user_id) + "&limit=1"
+    const ownerId = String(config.owner_user_id);
+    const linkMatch = text.match(/^\/link(?:@\w+)?\s+(\d{8})\s*$/i);
+    if (/^\/start(?:@\w+)?(?:\s|$)/i.test(text)) {
+      answer = "سلام 👋 به دستیار ایما خوش اومدی.\nبرای اتصال حساب ایما، داخل اپ یا سایت از بخش اتصال تلگرام یک کد ۸ رقمی بگیر و اینجا بفرست:\n/link 12345678\nبعد از اتصال می‌تونی گفت‌وگو کنی و از امکانات حساب خودت استفاده کنی.\nبرای راهنما /help رو بفرست.";
+    } else if (linkMatch) {
+      const codeHash = await sha256Hex(linkMatch[1]);
+      const codeRows = await rest(
+        "ema_telegram_link_codes?select=user_id,expires_at&code_hash=eq." + encodeURIComponent(codeHash) +
+        "&used_at=is.null&expires_at=gt." + encodeURIComponent(new Date().toISOString()) + "&limit=1"
       );
-      const settings = settingsRows?.[0] || {};
-      const mode = String(settings.auto_reply_mode || "review");
-      if (mode === "off" || mode === "review") {
-        answer = "پیامت دریافت شد. همکاران ما در اولین فرصت بررسی می‌کنند. 🌿";
+      const linkCode = codeRows?.[0];
+      if (!linkCode?.user_id) {
+        answer = "این کد معتبر نیست یا منقضی شده. از داخل حساب ایما یک کد تازه بگیر؛ هر کد فقط ۱۰ دقیقه اعتبار دارد.";
       } else {
-        const escalation = /(پرداخت|واریز|کارت.?به.?کارت|بازگشت وجه|پس.?دادن پول|شکایت|اعتراض|لغو سفارش|اطلاعات بانکی|رمز|کد تایید|کد تأیید)/i.test(text);
-        if (escalation) {
-          answer = "ممنون که اطلاع دادی. این موضوع نیاز به بررسی پشتیبان انسانی داره؛ پیام‌ات ثبت شد تا پیگیری بشه. 🌿";
+        const linkedUserId = String(linkCode.user_id);
+        const adminRows = await rest("ema_admin_users?select=user_id&user_id=eq." + encodeURIComponent(linkedUserId) + "&limit=1").catch(() => []);
+        const isAdmin = Array.isArray(adminRows) && adminRows.length > 0;
+        await rest("ema_telegram_user_links?on_conflict=user_id", {
+          method: "POST",
+          headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+          body: JSON.stringify({
+            user_id: linkedUserId, owner_user_id: ownerId,
+            telegram_chat_id: chatId, telegram_user_id: String(message.from?.id || ""),
+            telegram_username: String(message.from?.username || ""),
+            is_admin: isAdmin, updated_at: new Date().toISOString(),
+          }),
+        });
+        await rest("ema_telegram_link_codes?code_hash=eq." + encodeURIComponent(codeHash) + "&used_at=is.null", {
+          method: "PATCH", headers: { Prefer: "return=minimal" },
+          body: JSON.stringify({ used_at: new Date().toISOString() }),
+        });
+        if (isAdmin) {
+          await rest("ema_telegram_bot_config?owner_user_id=eq." + encodeURIComponent(ownerId), {
+            method: "PATCH", headers: { Prefer: "return=minimal" },
+            body: JSON.stringify({ admin_chat_id: chatId, updated_at: new Date().toISOString() }),
+          });
+        }
+        answer = isAdmin
+          ? "حساب مدیر با موفقیت به ربات وصل شد ✅ از این به بعد اعلان رسیدهای جدید و پرداخت‌های تأییدشده را همین‌جا دریافت می‌کنی."
+          : "حساب ایما با موفقیت وصل شد ✅ حالا می‌تونی با دستیار ایما گفت‌وگو کنی و کیف پولت رو از همین‌جا شارژ کنی.";
+      }
+    } else {
+      const link = await linkedUser(ownerId, chatId);
+      if (!link) {
+        answer = "برای استفاده از امکانات حساب، اول حسابت رو وصل کن:\n۱) داخل اپ یا سایت ایما کد اتصال تلگرام رو بگیر.\n۲) همین‌جا بفرست: /link کد";
+      } else if (isPhoto) {
+        try {
+          answer = await receivePaymentReceipt(ownerId, String(link.user_id), chatId, message);
+        } catch (error) {
+          console.error("EMA Telegram receipt processing failed", error instanceof Error ? error.message : "unknown");
+          answer = "دریافت رسید با خطا روبه‌رو شد. لطفاً دوباره عکس رو بفرست؛ اگر مشکل ادامه داشت از بخش پشتیبانی ایما پیگیری کن.";
+        }
+      } else if (/^\/(?:help|starthelp|capabilities)(?:@\w+)?\s*$/i.test(text) ||
+          /(چه کارهایی می.?تونی|چه قابلیت.?هایی|چه امکاناتی|راهنما|help|قابلیت.?های ایما)/i.test(text)) {
+        answer = "من دستیار ایما هستم 🌿\n\n• گفت‌وگوی هوشمند و پاسخ به سؤال‌ها\n• توضیح، خلاصه‌سازی، ترجمه و کمک در کارهای روزمره\n• نمایش راهنمای قابلیت‌ها با /help\n• ساخت سفارش شارژ کیف پول با /charge مبلغ\n• دریافت عکس رسید و ارسال مستقیم آن برای بررسی مدیر\n• اعلام نتیجهٔ تأیید یا رد پرداخت\n\nنمونه: /charge 500000\nساخت تصویر از مسیر تلگرام در حال آماده‌سازی است و تا فعال‌شدن مدل تصویر در تنظیمات سرور، ادعای فعال‌بودنش را نمی‌کنم.";
+      } else if (/^\/(?:charge|topup|شارژ)(?:@\w+)?(?:\s+([\d,٬]+))?\s*$/i.test(text) ||
+          /(چجوری|چطور|چگونه).{0,20}شارژ|(?:کارت|شماره کارت).{0,20}(?:شارژ|واریز)|شارژ.{0,20}(?:کیف پول|اکانت)/i.test(text)) {
+        const match = text.match(/^\/(?:charge|topup|شارژ)(?:@\w+)?(?:\s+([\d,٬]+))?\s*$/i);
+        const digits = (match?.[1] || "").replace(/[٬,]/g, "");
+        const amount = digits ? Number(digits) : 0;
+        const settingsRows = await rest("ema_payment_settings?select=instructions,min_topup_toman,max_topup_toman&singleton=eq.true&limit=1");
+        const paymentSettings = settingsRows?.[0] || {};
+        const min = Math.max(500000, Number(paymentSettings.min_topup_toman || 500000));
+        if (!amount) {
+          answer = "برای شارژ کیف پول، مبلغ رو با این قالب بفرست:\n/charge 500000\nحداقل شارژ: " + min.toLocaleString("en-US") + " تومان\nبعد از ثبت سفارش، مشخصات واریز رو می‌فرستم.";
         } else {
           try {
-            answer = await generateReply(String(config.owner_user_id), chatId, text, settings);
+            const created = await createTopupOrder(String(link.user_id), amount);
+            answer = "سفارش شارژ ثبت شد ✅\nشناسه: " + String(created.order.id) +
+              "\nمبلغ: " + Number(created.order.amount_toman).toLocaleString("en-US") + " تومان\n\n" +
+              (created.instructions || "اطلاعات واریز هنوز توسط مدیر تنظیم نشده است.") +
+              "\n\nبعد از واریز، عکس واضح رسید رو همین‌جا بفرست. تا تأیید مدیر، موجودی تغییر نمی‌کنه.";
+          } catch (error) {
+            answer = error instanceof Error ? error.message : "ثبت سفارش شارژ ناموفق بود.";
+          }
+        }
+      } else if (/^\/(?:image|photo)(?:@\w+)?(?:\s|$)/i.test(text)) {
+        answer = "درخواست ساخت تصویر رو دریافت کردم. اتصال مدل تصویر تلگرام هنوز در تنظیمات امن سرور فعال نشده؛ برای جلوگیری از هزینه یا مدل اشتباه، فعلاً تولید تصویر رو شروع نمی‌کنم.";
+      } else if (!text) {
+        answer = "پیامت دریافت شد 🌿 برای راهنمای امکانات /help رو بفرست.";
+      } else {
+        const settingsRows = await rest(
+          "ema_channel_automation_settings?select=auto_reply_mode,business_name,business_context,escalation_topics&owner_user_id=eq." +
+          encodeURIComponent(ownerId) + "&limit=1"
+        );
+        const settings = settingsRows?.[0] || {};
+        const mode = String(settings.auto_reply_mode || "safe_auto");
+        const escalation = /(پرداخت|واریز|کارت.?به.?کارت|بازگشت وجه|پس.?دادن پول|شکایت|اعتراض|لغو سفارش|اطلاعات بانکی|رمز|کد تایید|کد تأیید)/i.test(text);
+        if (escalation) {
+          answer = "ممنون که اطلاع دادی. این موضوع نیاز به بررسی پشتیبان انسانی داره؛ پیام‌ات ثبت شد تا پیگیری بشه. برای شارژ کیف پول می‌تونی از دستور /charge استفاده کنی.";
+        } else if (mode === "off" || mode === "review") {
+          answer = "پیامت دریافت شد. همکاران ما در اولین فرصت بررسی می‌کنند. 🌿";
+        } else {
+          try {
+            answer = await generateReply(ownerId, String(link.user_id), chatId, text, settings);
           } catch (error) {
             console.error("EMA Telegram AI reply failed", error instanceof Error ? error.message : "unknown");
             answer = "پیامت دریافت شد 🌿 الان امکان پاسخ هوشمند ندارم؛ کمی بعد دوباره پیام بده.";
