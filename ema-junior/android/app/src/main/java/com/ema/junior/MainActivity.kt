@@ -3,7 +3,6 @@ package com.ema.junior
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -18,12 +17,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -64,21 +60,29 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun SharedBackdrop() {
-    Image(
-        painter = painterResource(id = R.drawable.junior_background),
-        contentDescription = null,
-        contentScale = ContentScale.Crop,
-        modifier = Modifier.fillMaxSize().blur(15.dp)
-    )
     Box(
         Modifier.fillMaxSize().background(
             Brush.verticalGradient(
-                listOf(Color(0xC9081029), Color(0xE6101732), Color(0xEF10152B)),
+                listOf(Color(0xFF090F28), Color(0xFF172650), Color(0xFF10152B)),
                 startY = 0f, endY = 1900f
             )
         )
     )
-    Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0x3D806DFF), Color.Transparent), radius = 900f)))
+    Box(
+        Modifier.fillMaxSize().background(
+            Brush.radialGradient(
+                colors = listOf(Color(0x665D58B8), Color(0x223D8FA8), Color.Transparent),
+                radius = 1150f
+            )
+        )
+    )
+    Box(
+        Modifier.fillMaxSize().background(
+            Brush.horizontalGradient(
+                colors = listOf(Color(0x183B8FC2), Color.Transparent, Color(0x1C8C64D8))
+            )
+        )
+    )
 }
 
 @Composable
