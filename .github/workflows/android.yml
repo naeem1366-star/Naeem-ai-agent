@@ -19,6 +19,7 @@ on:
       - "fix/ema-157-image-routing-higgsfield-ui-20261218"
       - "feature/ema-157-multi-connectors-20261218"
       - "feature/ema-159-telegram-pc-bridge-20261218"
+      - "feature/ema-160-chat-image-compose-20261219"
 
 permissions:
   contents: write
