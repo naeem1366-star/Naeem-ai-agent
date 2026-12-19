@@ -1779,6 +1779,7 @@ fun NaeemApp(
                     if (!resized.compress(Bitmap.CompressFormat.JPEG, 82, output)) throw IllegalStateException("آماده‌سازی تصویر ناموفق بود.")
                     selectedImageBase64 = Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP)
                     selectedChatImageBase64s = listOfNotNull(selectedImageBase64)
+                    selectedChatImagePreviews = listOf(resized.asImageBitmap())
                     selectedImage = resized.asImageBitmap()
                     imageMode = false
                     error = ""
@@ -2761,7 +2762,7 @@ fun NaeemApp(
         }
         prompt = ""
         selectedImageBase64 = null
-        selectedChatImageBase64s = emptyList(); selectedChatImagePreviews = emptyList()
+        selectedChatImageBase64s = emptyList(); selectedChatImagePreviews = emptyList(); selectedChatImagePreviews = emptyList()
         selectedImage = null
         selectedFileText = null
         selectedFileName = null
@@ -2969,7 +2970,7 @@ fun NaeemApp(
             prompt = ""
             selectedImage = null
             selectedImageBase64 = null
-            selectedChatImageBase64s = emptyList()
+            selectedChatImageBase64s = emptyList(); selectedChatImagePreviews = emptyList()
             selectedFileText = null
             selectedFileName = null
             imageMode = false
@@ -3260,7 +3261,7 @@ fun NaeemApp(
                                     )
                                 }
                                 TextButton(onClick = {
-                                    selectedImage = null; selectedImageBase64 = null; selectedChatImageBase64s = emptyList()
+                                    selectedImage = null; selectedImageBase64 = null; selectedChatImageBase64s = emptyList(); selectedChatImagePreviews = emptyList()
                                     selectedFileText = null; selectedFileName = null
                                 }, contentPadding = PaddingValues(horizontal = 5.dp)) {
                                     Text("حذف", color = Gold)
@@ -3276,7 +3277,7 @@ fun NaeemApp(
                         }
                         if (imageMode) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                                TextButton(onClick = { if (!busy) { imageMode = false; selectedImage = null; selectedImageBase64 = null; selectedChatImageBase64s = emptyList() } }, enabled = !busy, contentPadding = PaddingValues(horizontal = 6.dp)) {
+                                TextButton(onClick = { if (!busy) { imageMode = false; selectedImage = null; selectedImageBase64 = null; selectedChatImageBase64s = emptyList(); selectedChatImagePreviews = emptyList() } }, enabled = !busy, contentPadding = PaddingValues(horizontal = 6.dp)) {
                                     Text("×", color = Color(0xFFFF9B9B), style = MaterialTheme.typography.titleMedium)
                                 }
                                 TextButton(onClick = {
