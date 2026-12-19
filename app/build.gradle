@@ -23,8 +23,8 @@ android {
         applicationId 'com.naeem.ai'
         minSdk 26
         targetSdk 35
-        versionCode 164
-        versionName '164-EMA-PLUGIN-CENTER-COMPLETE'
+        versionCode 165
+        versionName '165-EMA-IMAGE-PICKER-PLUGIN-CENTER-FIX'
         buildConfigField 'String', 'CHAT_GATEWAY_URL', '"' + chatGatewayUrl.replace('\\', '\\\\').replace('"', '\\"') + '"'
     }
 
