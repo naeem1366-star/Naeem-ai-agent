@@ -44,54 +44,172 @@ const randomSecret = () => {
   crypto.getRandomValues(bytes);
   return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 };
-async function generateReply(ownerId: string, chatId: string, userText: string, settings: any) {
-  const apiKey = Deno.env.get("GEMINI_API_KEY") || "";
-  if (!apiKey) return "پیامت دریافت شد 🌿 فعلاً دستیار هوشمند در دسترس نیست؛ کمی بعد دوباره پیام بده.";
+const sha256Hex = async (value: string) => {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+};
+
+const linkedUser = async (ownerId: string, chatId: string) => {
+  const rows = await rest(
+    "ema_telegram_user_links?select=user_id,owner_user_id,telegram_chat_id,is_admin&owner_user_id=eq." +
+    encodeURIComponent(ownerId) + "&telegram_chat_id=eq." + encodeURIComponent(chatId) + "&limit=1"
+  );
+  return rows?.[0] || null;
+};
+
+const sendAdminReceipt = async (ownerId: string, photoId: string, caption: string) => {
+  const links = await rest(
+    "ema_telegram_user_links?select=telegram_chat_id&owner_user_id=eq." +
+    encodeURIComponent(ownerId) + "&is_admin=eq.true"
+  ).catch(() => []);
+  const chats = [...new Set((links || []).map((row: any) => String(row.telegram_chat_id || "")).filter(Boolean))];
+  await Promise.all(chats.map(async (chatId: string) => {
+    try {
+      await telegram("sendPhoto", { chat_id: chatId, photo: photoId, caption: caption.slice(0, 900) });
+    } catch (error) {
+      console.warn("EMA Telegram receipt notification failed", error instanceof Error ? error.message : "unknown");
+    }
+  }));
+};
+
+const createTopupOrder = async (userId: string, amount: number) => {
+  const [settingsRows, billingRows] = await Promise.all([
+    rest("ema_payment_settings?select=instructions,min_topup_toman,max_topup_toman&singleton=eq.true&limit=1"),
+    rest("ema_billing_settings?select=credits_per_toman&singleton=eq.true&limit=1"),
+  ]);
+  const settings = settingsRows?.[0] || {};
+  const min = Math.max(500000, Number(settings.min_topup_toman || 500000));
+  const max = Number(settings.max_topup_toman || 50000000);
+  if (!Number.isFinite(Number(billingRows?.[0]?.credits_per_toman)) || Number(billingRows?.[0]?.credits_per_toman) <= 0) {
+    throw new Error("خرید اعتبار هنوز توسط مدیر فعال نشده است.");
+  }
+  if (!Number.isSafeInteger(amount) || amount < min || amount > max) {
+    throw new Error("مبلغ باید بین " + min.toLocaleString("en-US") + " و " + max.toLocaleString("en-US") + " تومان باشد.");
+  }
+  const idempotencyKey = "tg-" + crypto.randomUUID();
+  const inserted = await rest("ema_payment_orders?select=id,amount_toman,status,created_at", {
+    method: "POST",
+    headers: { Prefer: "return=representation" },
+    body: JSON.stringify({
+      user_id: userId, order_type: "wallet_topup", plan_id: null,
+      amount_toman: amount, status: "pending", idempotency_key: idempotencyKey,
+    }),
+  });
+  const order = inserted?.[0];
+  if (!order?.id) throw new Error("ثبت سفارش شارژ انجام نشد.");
+  return { order, instructions: String(settings.instructions || "") };
+};
+
+const receivePaymentReceipt = async (ownerId: string, userId: string, chatId: string, message: any) => {
+  const orders = await rest(
+    "ema_payment_orders?select=id,amount_toman&user_id=eq." + encodeURIComponent(userId) +
+    "&status=eq.pending&order=created_at.desc&limit=1"
+  );
+  const order = orders?.[0];
+  if (!order?.id) return "هنوز سفارش شارژ بازی نداری. اول دستور /charge مبلغ را بفرست؛ مثلاً /charge 500000.";
+  const photos = Array.isArray(message.photo) ? message.photo : [];
+  const photo = photos.length ? photos[photos.length - 1] : null;
+  if (!photo?.file_id) return "عکس رسید را به‌صورت تصویر بفرست، نه فایل متنی.";
+  const fileInfo = await telegram("getFile", { file_id: photo.file_id });
+  const filePath = String(fileInfo?.file_path || "");
+  if (!filePath || !/\.(jpg|jpeg|png|webp)$/i.test(filePath)) return "فرمت تصویر رسید قابل قبول نیست. لطفاً تصویر JPG یا PNG بفرست.";
+  const fileResponse = await fetch("https://api.telegram.org/file/bot" + telegramToken() + "/" + filePath, {
+    signal: AbortSignal.timeout(20000),
+  });
+  if (!fileResponse.ok) throw new Error("TELEGRAM_RECEIPT_DOWNLOAD_FAILED");
+  const bytes = new Uint8Array(await fileResponse.arrayBuffer());
+  if (!bytes.length || bytes.length > 8 * 1024 * 1024) return "حجم تصویر رسید باید کمتر از ۸ مگابایت باشد.";
+  const contentType = filePath.toLowerCase().endsWith(".png") ? "image/png" :
+    filePath.toLowerCase().endsWith(".webp") ? "image/webp" : "image/jpeg";
+  const extension = contentType === "image/png" ? "png" : contentType === "image/webp" ? "webp" : "jpg";
+  const receiptPath = String(order.id) + "/receipt-" + crypto.randomUUID() + "." + extension;
+  const encodedPath = receiptPath.split("/").map(encodeURIComponent).join("/");
+  const upload = await fetch(base() + "/storage/v1/object/ema-payment-receipts/" + encodedPath, {
+    method: "POST",
+    headers: {
+      apikey: serviceKey(), Authorization: "Bearer " + serviceKey(),
+      "Content-Type": contentType, "x-upsert": "false",
+    },
+    body: bytes,
+    signal: AbortSignal.timeout(30000),
+  });
+  if (!upload.ok) throw new Error("RECEIPT_STORAGE_UPLOAD_FAILED_" + upload.status);
+  const updated = await rest(
+    "ema_payment_orders?id=eq." + encodeURIComponent(String(order.id)) +
+    "&user_id=eq." + encodeURIComponent(userId) + "&status=eq.pending&select=id",
+    {
+      method: "PATCH",
+      headers: { Prefer: "return=representation" },
+      body: JSON.stringify({
+        status: "receipt_submitted", payment_reference: null,
+        receipt_note: "رسید تصویری از ربات تلگرام ارسال شد",
+        receipt_image_path: receiptPath, receipt_submitted_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      }),
+    }
+  );
+  if (!updated?.length) throw new Error("ORDER_NOT_RECEIVABLE");
+  const profiles = await rest("ema_profiles?select=email,display_name&user_id=eq." + encodeURIComponent(userId) + "&limit=1").catch(() => []);
+  const customer = profiles?.[0] || {};
+  const caption = "🔔 رسید پرداخت جدید در ایما\nمبلغ: " + Number(order.amount_toman).toLocaleString("en-US") +
+    " تومان\nحساب: " + String(customer.display_name || customer.email || userId).slice(0, 100) +
+    "\nروش: شارژ کیف پول از تلگرام\nشناسه سفارش: " + String(order.id) +
+    "\nوضعیت: در انتظار بررسی مدیر";
+  await sendAdminReceipt(ownerId, String(photo.file_id), caption);
+  return "رسیدت با موفقیت ثبت شد ✅\nمبلغ: " + Number(order.amount_toman).toLocaleString("en-US") +
+    " تومان\nبرای بررسی به مدیر ایما اطلاع دادم. بعد از تأیید، کیف پولت شارژ می‌شود.";
+};
+
+async function generateReply(ownerId: string, userId: string, chatId: string, userText: string, settings: any) {
   const history = await rest(
     "ema_channel_messages?select=direction,text_body&owner_user_id=eq." + encodeURIComponent(ownerId) +
     "&provider=eq.telegram&external_conversation_id=eq." + encodeURIComponent(chatId) +
     "&order=received_at.desc&limit=12"
   ).catch(() => []);
-  const contents = (Array.isArray(history) ? history : [])
+  const messages = (Array.isArray(history) ? history : [])
     .reverse()
-    .filter((m: any) => typeof m.text_body === "string" && m.text_body.trim())
-    .map((m: any) => ({
-      role: m.direction === "outbound" ? "model" : "user",
-      parts: [{ text: String(m.text_body).slice(0, 3000) }],
+    .filter((item: any) => typeof item.text_body === "string" && item.text_body.trim())
+    .map((item: any) => ({
+      role: item.direction === "outbound" ? "assistant" : "user",
+      content: String(item.text_body).slice(0, 3000),
     }));
-  const businessName = String(settings?.business_name || "ایما").slice(0, 100);
-  const businessContext = String(settings?.business_context || "").slice(0, 5000);
   const system = [
-    "تو دستیار پاسخ‌گوی پیام‌های تلگرام هستی. فقط به فارسی روان و محترمانه پاسخ بده، مگر اینکه مخاطب به زبان دیگری پیام بدهد.",
-    "پاسخ کوتاه، مفید و دقیق بده. اطلاعات، قیمت، موجودی یا وعده‌ای را که در زمینه کسب‌وکار نیامده جعل نکن.",
-    "اگر درباره پرداخت، بازپرداخت، شکایت، اطلاعات حساس یا تصمیم حقوقی سؤال شد، قول حل قطعی نده و بگو موضوع را به پشتیبان انسانی ارجاع می‌دهی.",
-    "نام کسب‌وکار: " + businessName,
-    "زمینه کسب‌وکار: " + businessContext,
+    "تو دستیار هوشمند ایما هستی؛ همان دستیار چندمنظورهٔ ایما. به زبان کاربر و طبیعی پاسخ بده.",
+    "کوتاه، دقیق و کاربردی باش. درباره قابلیت‌هایی که واقعاً در همین ربات فعال‌اند اغراق نکن.",
+    "برای پرداخت و رسید، از گردش‌کار امن خود ربات استفاده کن؛ هیچ‌وقت پرداخت را خودکار تأیید نکن.",
+    "برای تولید تصویر، کاربر را به دستور /image هدایت کن و هزینه را بدون تأیید صریح او مصرف نکن.",
+    "قابلیت‌های فعلی ربات: گفت‌وگوی هوشمند، پرسش و پاسخ، توضیح امکانات با /help، درخواست شارژ با /charge، ثبت رسید تصویری و پیگیری تأیید پرداخت.",
+    "نام کسب‌وکار: " + String(settings?.business_name || "ایما").slice(0, 100),
+    "زمینه کسب‌وکار: " + String(settings?.business_context || "").slice(0, 3000),
   ].join("\n");
-  if (!contents.length || contents[contents.length - 1]?.role !== "user") {
-    contents.push({ role: "user", parts: [{ text: userText.slice(0, 3000) }] });
+  const response = await fetch(base() + "/functions/v1/smooth-service/v1/chat/completions", {
+    method: "POST",
+    headers: {
+      apikey: anonKey(), Authorization: "Bearer " + serviceKey(),
+      "x-ema-internal-key": serviceKey(), "Content-Type": "application/json",
+      Accept: "application/json",
+    },
+    body: JSON.stringify({
+      __ema_user_id: userId,
+      model: "auto",
+      provider: "auto",
+      stream: false,
+      max_tokens: 1200,
+      temperature: 0.65,
+      messages: [{ role: "system", content: system }, ...messages, { role: "user", content: userText.slice(0, 4000) }],
+    }),
+    signal: AbortSignal.timeout(90000),
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const detail = result?.error?.message || result?.message || "درگاه گفت‌وگوی ایما پاسخ نداد.";
+    throw new Error(String(detail).slice(0, 250));
   }
-  const response = await fetch(
-    "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: system }] },
-        contents,
-        generationConfig: { temperature: 0.55, maxOutputTokens: 500 },
-      }),
-      signal: AbortSignal.timeout(25000),
-    }
-  );
-  if (!response.ok) throw new Error("GEMINI_HTTP_" + response.status);
-  const result = await response.json();
-  const answer = result?.candidates?.[0]?.content?.parts
-    ?.map((part: any) => typeof part?.text === "string" ? part.text : "")
-    .join("")
-    .trim();
-  return answer || "پیامت دریافت شد. برای پاسخ دقیق‌تر، لطفاً کمی بعد دوباره تلاش کن.";
+  const answer = result?.choices?.[0]?.message?.content;
+  return typeof answer === "string" && answer.trim() ? answer.trim() :
+    "پیامت دریافت شد؛ اما پاسخ متنی از موتور گفت‌وگوی ایما دریافت نکردم. دوباره امتحان کن.";
 }
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   const url = new URL(req.url);
