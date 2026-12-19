@@ -39,10 +39,6 @@ Deno.serve(async (request: Request) => {
   const route = functionIndex >= 0 ? pathname.slice(functionIndex + functionMarker.length) : pathname;
 
   const auth = request.headers.get("Authorization") || "";
-  if (!auth.startsWith("Bearer ")) {
-    return reply({ error: { code: "UNAUTHORIZED", message: "برای استفاده از ایما وارد حساب شو." } }, 401);
-  }
-
   const supabaseUrl = (Deno.env.get("SUPABASE_URL") || "").replace(/\/+$/, "");
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_PUBLISHABLE_KEY") || "";
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
@@ -50,42 +46,64 @@ Deno.serve(async (request: Request) => {
     return reply({ error: { code: "SERVER_CONFIG_MISSING", message: "پیکربندی امن سرور کامل نیست." } }, 503);
   }
 
-  const now = Date.now();
-  let userId = identityCache.get(auth)?.userId || "";
-  const cachedIdentity = identityCache.get(auth);
-  if (!cachedIdentity || cachedIdentity.expiresAt <= now) {
-    identityCache.delete(auth);
-    const identityResponse = await fetch(`${supabaseUrl}/auth/v1/user`, {
-      headers: { apikey: anonKey, Authorization: auth },
-      signal: AbortSignal.timeout(12000),
-    }).catch((error) => {
-      console.error("EMA auth lookup failed", error instanceof Error ? error.message : "network error");
-      return null;
-    });
-    if (!identityResponse?.ok) {
-      return reply({ error: { code: "UNAUTHORIZED", message: "نشست ورود معتبر نیست؛ دوباره وارد حساب شو." } }, 401);
+  // Trusted server-to-server calls from the Telegram webhook use the existing
+  // service-role secret as an internal credential; it is never sent to clients.
+  const internalKey = request.headers.get("x-ema-internal-key") || "";
+  const isTrustedInternal = internalKey.length > 0 && internalKey === serviceKey;
+  let userId = "";
+  if (isTrustedInternal) {
+    const internalBody = await request.clone().json().catch(() => null) as any;
+    const targetUserId = String(internalBody?.__ema_user_id || "");
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(targetUserId)) {
+      return reply({ error: { code: "INTERNAL_USER_INVALID" } }, 400);
     }
-    const identity = await identityResponse.json().catch(() => ({}));
-    if (typeof identity.id !== "string") {
-      return reply({ error: { code: "UNAUTHORIZED", message: "حساب کاربری معتبر نیست." } }, 401);
+    const identityResponse = await fetch(
+      supabaseUrl + "/rest/v1/ema_profiles?select=user_id&user_id=eq." + encodeURIComponent(targetUserId) + "&limit=1",
+      { headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey, Accept: "application/json" }, signal: AbortSignal.timeout(10000) },
+    );
+    const profileRows = identityResponse.ok ? await identityResponse.json().catch(() => []) : [];
+    if (!Array.isArray(profileRows) || !profileRows.length) return reply({ error: { code: "INTERNAL_USER_NOT_FOUND" } }, 404);
+    userId = targetUserId;
+  } else {
+    if (!auth.startsWith("Bearer ")) {
+      return reply({ error: { code: "UNAUTHORIZED", message: "برای استفاده از ایما وارد حساب شو." } }, 401);
     }
-    userId = identity.id as string;
-    // Never cache beyond the JWT's own expiry.
-    let tokenExpiryMs = now + IDENTITY_CACHE_TTL_MS;
-    try {
-      const token = auth.slice(7).split(".")[1];
-      const normalized = token.replace(/-/g, "+").replace(/_/g, "/");
-      const payload = JSON.parse(atob(normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "=")));
-      if (Number.isFinite(payload.exp)) tokenExpiryMs = Math.min(tokenExpiryMs, Number(payload.exp) * 1000);
-    } catch { /* The Auth endpoint already validated this token. */ }
-    if (tokenExpiryMs > now) {
-      if (identityCache.size >= IDENTITY_CACHE_MAX_ENTRIES) {
-        for (const [key, value] of identityCache) {
-          if (value.expiresAt <= now || identityCache.size >= IDENTITY_CACHE_MAX_ENTRIES - 50) identityCache.delete(key);
-          if (identityCache.size < IDENTITY_CACHE_MAX_ENTRIES - 50) break;
-        }
+    const now = Date.now();
+    userId = identityCache.get(auth)?.userId || "";
+    const cachedIdentity = identityCache.get(auth);
+    if (!cachedIdentity || cachedIdentity.expiresAt <= now) {
+      identityCache.delete(auth);
+      const identityResponse = await fetch(`${supabaseUrl}/auth/v1/user`, {
+        headers: { apikey: anonKey, Authorization: auth },
+        signal: AbortSignal.timeout(12000),
+      }).catch((error) => {
+        console.error("EMA auth lookup failed", error instanceof Error ? error.message : "network error");
+        return null;
+      });
+      if (!identityResponse?.ok) {
+        return reply({ error: { code: "UNAUTHORIZED", message: "نشست ورود معتبر نیست؛ دوباره وارد حساب شو." } }, 401);
       }
-      identityCache.set(auth, { userId, expiresAt: tokenExpiryMs });
+      const identity = await identityResponse.json().catch(() => ({}));
+      if (typeof identity.id !== "string") {
+        return reply({ error: { code: "UNAUTHORIZED", message: "حساب کاربری معتبر نیست." } }, 401);
+      }
+      userId = identity.id as string;
+      let tokenExpiryMs = now + IDENTITY_CACHE_TTL_MS;
+      try {
+        const token = auth.slice(7).split(".")[1];
+        const normalized = token.replace(/-/g, "+").replace(/_/g, "/");
+        const payload = JSON.parse(atob(normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "=")));
+        if (Number.isFinite(payload.exp)) tokenExpiryMs = Math.min(tokenExpiryMs, Number(payload.exp) * 1000);
+      } catch { /* The Auth endpoint already validated this token. */ }
+      if (tokenExpiryMs > now) {
+        if (identityCache.size >= IDENTITY_CACHE_MAX_ENTRIES) {
+          for (const [key, value] of identityCache) {
+            if (value.expiresAt <= now || identityCache.size >= IDENTITY_CACHE_MAX_ENTRIES - 50) identityCache.delete(key);
+            if (identityCache.size < IDENTITY_CACHE_MAX_ENTRIES - 50) break;
+          }
+        }
+        identityCache.set(auth, { userId, expiresAt: tokenExpiryMs });
+      }
     }
   }
 
@@ -116,6 +134,61 @@ Deno.serve(async (request: Request) => {
       throw error;
     }
     return data;
+  };
+
+  const notifyTelegramAdmin = async (message: string) => {
+    const token = Deno.env.get("TELEGRAM_BOT_TOKEN") || "";
+    if (!token) return;
+    try {
+      const configs = await serviceFetch("ema_telegram_bot_config?select=owner_user_id,admin_chat_id&enabled=eq.true");
+      const targets = new Set<string>();
+      for (const config of configs || []) {
+        const ownerId = String(config.owner_user_id || "");
+        if (ownerId) {
+          const linkedAdmins = await serviceFetch(
+            "ema_telegram_user_links?select=telegram_chat_id&owner_user_id=eq." +
+            encodeURIComponent(ownerId) + "&is_admin=eq.true"
+          );
+          for (const link of linkedAdmins || []) {
+            const chatId = String(link.telegram_chat_id || "");
+            if (chatId) targets.add(chatId);
+          }
+        }
+        const legacyChatId = String(config.admin_chat_id || "");
+        if (legacyChatId) targets.add(legacyChatId);
+      }
+      await Promise.all([...targets].map(async (chatId) => {
+        const response = await fetch("https://api.telegram.org/bot" + token + "/sendMessage", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ chat_id: chatId, text: message, disable_web_page_preview: true }),
+          signal: AbortSignal.timeout(12000),
+        });
+        if (!response.ok) console.warn("EMA Telegram admin notification failed", response.status);
+      }));
+    } catch (error) {
+      console.warn("EMA Telegram admin notification failed", error instanceof Error ? error.message : "unknown");
+    }
+  };
+
+  const notifyTelegramUser = async (targetUserId: string, message: string) => {
+    const token = Deno.env.get("TELEGRAM_BOT_TOKEN") || "";
+    if (!token) return;
+    try {
+      const links = await serviceFetch("ema_telegram_user_links?select=telegram_chat_id&user_id=eq." +
+        encodeURIComponent(targetUserId) + "&limit=1");
+      const chatId = String(links?.[0]?.telegram_chat_id || "");
+      if (!chatId) return;
+      const response = await fetch("https://api.telegram.org/bot" + token + "/sendMessage", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ chat_id: chatId, text: message }),
+        signal: AbortSignal.timeout(12000),
+      });
+      if (!response.ok) console.warn("EMA Telegram user notification failed", response.status);
+    } catch (error) {
+      console.warn("EMA Telegram user notification failed", error instanceof Error ? error.message : "unknown");
+    }
   };
 
   // Issue a short-lived signed upload URL. The media bytes go directly from the
@@ -1534,7 +1607,7 @@ Deno.serve(async (request: Request) => {
     if (request.method === "POST" && route === "/v1/images/generations") {
       const body = await jsonBody(request);
       const prompt = String(body?.prompt || "").trim();
-      const requestedModel = String(body?.model || "").trim();
+      let requestedModel = String(body?.model || "").trim();
       const count = Math.max(1, Math.min(10, Math.floor(Number(body?.n || 1))));
       const size = String(body?.size || "").trim();
       const quality = String(body?.quality || "").trim();
@@ -1556,6 +1629,27 @@ Deno.serve(async (request: Request) => {
       if (inputImages.length > 4 || inputImages.reduce((total, value) => total + value.length, 0) > 5_500_000 || inputImages.some((value) =>
         value.length > 5_500_000 || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=\s]+$/i.test(value))) {
         return reply({ error: { code: "INVALID_IMAGE_REFERENCES", message: "حداکثر چهار تصویر مرجع با فرمت JPEG، PNG یا WebP و حجم مناسب مجاز است." } }, 400);
+      }
+      if (requestedModel === "auto") {
+        try {
+          const autoCatalog = await fetchGisooCatalog("image");
+          const hasPositivePrice = (value: any): boolean => {
+            if (typeof value === "number") return Number.isFinite(value) && value > 0;
+            if (typeof value === "string") {
+              const parsed = Number(value.trim().replace(/,/g, "").replace(/[^0-9.eE+-]/g, ""));
+              return Number.isFinite(parsed) && parsed > 0;
+            }
+            if (Array.isArray(value)) return value.some(hasPositivePrice);
+            if (value && typeof value === "object") return Object.values(value).some(hasPositivePrice);
+            return false;
+          };
+          const selected = (autoCatalog?.data || []).find((entry: any) => String(entry?.id || "").trim() && hasPositivePrice(entry?.pricing));
+          if (!selected?.id) return reply({ error: { code: "GISOO_IMAGE_MODEL_UNAVAILABLE", message: "در حال حاضر مدل تصویر دارای تعرفه معتبر در دسترس نیست." } }, 503);
+          requestedModel = "gisoo:" + String(selected.id);
+        } catch (error) {
+          console.warn("EMA Telegram auto image model selection failed", error instanceof Error ? error.message : "unknown");
+          return reply({ error: { code: "GISOO_IMAGE_MODEL_UNAVAILABLE", message: "فهرست مدل‌های تصویر فعلاً در دسترس نیست." } }, 503);
+        }
       }
       if (requestedModel.startsWith("gisoo:")) {
         const gisooModel = requestedModel.substring("gisoo:".length);
@@ -2564,7 +2658,7 @@ Deno.serve(async (request: Request) => {
       }));
       const paidChatFallbacksEnabled = Deno.env.get("EMA_CHAT_PAID_FALLBACK_ENABLED") === "true";
       const chatRoute = configuredProviders.filter((item) =>
-        (item.apinexFree === true) || ["Experiential Labs", "Groq"].includes(item.name) ||
+        ["Experiential Labs", "Groq"].includes(item.name) ||
         (paidChatFallbacksEnabled && ["Z.ai", "Gemini", "NetArz", "GapGPT"].includes(item.name))
       );
       return {
@@ -3570,6 +3664,24 @@ Deno.serve(async (request: Request) => {
 
     // Billing routes are served by this same function so Android can use one secure gateway URL.
     if (route.startsWith("/v1/billing/")) {
+      if (request.method === "POST" && route === "/v1/billing/telegram-link-code") {
+        const bytes = new Uint8Array(4);
+        crypto.getRandomValues(bytes);
+        const code = String((new DataView(bytes.buffer).getUint32(0) % 90000000) + 10000000);
+        const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(code));
+        const codeHash = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+        await serviceFetch("ema_telegram_link_codes?user_id=eq." + encodeURIComponent(userId) + "&used_at=is.null", {
+          method: "DELETE",
+        });
+        const expiresAt = new Date(Date.now() + 10 * 60_000).toISOString();
+        await serviceFetch("ema_telegram_link_codes", {
+          method: "POST",
+          headers: { Prefer: "return=minimal" },
+          body: JSON.stringify({ user_id: userId, code_hash: codeHash, expires_at: expiresAt }),
+        });
+        return reply({ ok: true, code, expires_at: expiresAt, expires_in_seconds: 600 });
+      }
+
       if (request.method === "GET" && route === "/v1/billing/admin/dashboard") {
         await requireAdmin();
         const snapshot = await serviceFetch("rpc/ema_admin_dashboard_snapshot", {
@@ -3979,6 +4091,19 @@ Deno.serve(async (request: Request) => {
             body: JSON.stringify({ status: "receipt_submitted", payment_reference: null, receipt_note: "رسید تصویری ارسال شد", receipt_image_path: receiptImagePath, receipt_submitted_at: new Date().toISOString(), updated_at: new Date().toISOString() }) },
         );
         if (!rows?.length) return reply({ error: { code: "ORDER_NOT_RECEIVABLE", message: "سفارش پیدا نشد یا قبلاً رسید آن ثبت شده است." } }, 409);
+        const orderRows = await serviceFetch("ema_payment_orders?select=id,amount_toman,order_type,user_id&id=eq." +
+          encodeURIComponent(receiptMatch[1]) + "&limit=1");
+        const submittedOrder = orderRows?.[0];
+        if (submittedOrder) {
+          const userRows = await serviceFetch("ema_profiles?select=email,display_name&user_id=eq." +
+            encodeURIComponent(userId) + "&limit=1");
+          const customer = userRows?.[0] || {};
+          await notifyTelegramAdmin("🔔 رسید پرداخت جدید در ایما\nمبلغ: " +
+            Number(submittedOrder.amount_toman).toLocaleString("en-US") + " تومان\nحساب: " +
+            String(customer.display_name || customer.email || userId).slice(0, 100) +
+            "\nروش: " + (submittedOrder.order_type === "subscription" ? "اشتراک" : "شارژ کیف پول") +
+            "\nوضعیت: در انتظار بررسی\nپنل مدیریت ایما را برای مشاهده تصویر رسید باز کن.");
+        }
         return reply({ ok: true, order: rows[0] });
       }
 
@@ -4034,6 +4159,18 @@ Deno.serve(async (request: Request) => {
             p_decision: decision, p_rejection_reason: String(body?.reason || "").slice(0, 300),
           }),
         });
+        const reviewed = await serviceFetch("ema_payment_orders?select=user_id,amount_toman,order_type&id=eq." +
+          encodeURIComponent(reviewMatch[1]) + "&limit=1");
+        const order = reviewed?.[0];
+        if (order) {
+          const amount = Number(order.amount_toman).toLocaleString("en-US") + " تومان";
+          if (decision === "approve") {
+            await notifyTelegramAdmin("✅ پرداخت در ایما تأیید شد\nمبلغ: " + amount + "\nشناسه سفارش: " + reviewMatch[1]);
+            await notifyTelegramUser(String(order.user_id), "پرداختت در ایما تأیید شد و کیف پولت شارژ شد. مبلغ: " + amount + " 🌿");
+          } else {
+            await notifyTelegramUser(String(order.user_id), "رسید پرداختت در ایما تأیید نشد. لطفاً وارد کیف پول شو و توضیح مدیر را ببین.");
+          }
+        }
         return reply(result);
       }
 

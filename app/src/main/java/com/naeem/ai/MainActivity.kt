@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+
 package com.naeem.ai
 
 import androidx.compose.ui.viewinterop.AndroidView
@@ -32,6 +34,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -400,6 +403,7 @@ class MainActivity : FragmentActivity() {
         val appLanguage = mutableStateOf(appPrefs.getString("app_language", "en") ?: "en")
 
         setContent {
+            val activityContext = LocalContext.current
             val authScope = rememberCoroutineScope()
             LaunchedEffect(Unit) {
                 val restored = withContext(Dispatchers.IO) { auth.restoreSession() }
@@ -1558,7 +1562,6 @@ fun NaeemApp(
                     withContext(Dispatchers.Main) {
                         activeThinkingConnector = when {
                             call.name.startsWith("github__") -> "github"
-                            call.name.startsWith("whatsapp__") -> "whatsapp"
                             else -> "higgsfield"
                         }
                     }
@@ -1633,7 +1636,6 @@ fun NaeemApp(
                         else -> {
                             val remoteProvider = when {
                                 call.name.startsWith("github__") -> EmaRemoteMcpProvider.GITHUB
-                                call.name.startsWith("whatsapp__") -> EmaRemoteMcpProvider.WHATSAPP
                                 else -> null
                             }
                             val result = if (remoteProvider != null) {
@@ -4870,11 +4872,22 @@ fun NaeemApp(
             }
         }
 
+        val pluginContext = LocalContext.current
+
         if (showPluginCenter) {
             Dialog(onDismissRequest = { showPluginCenter = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
                 Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = SupraGlass.Night) {
                     ModuleScreenBackdrop("hub") {
-                        EmaPluginCenter(accessToken = chatAccessToken, onClose = { showPluginCenter = false })
+                        EmaPlusUnifiedHub(
+                            isEnglish = isEnglish,
+                            onClose = { showPluginCenter = false },
+                            onWallet = { showWallet = true },
+                            accessToken = chatAccessToken,
+                            gatewayUrl = BuildConfig.CHAT_GATEWAY_URL,
+                            onOpenTool = { toolId ->
+                                Toast.makeText(pluginContext, "ابزار انتخاب‌شده: $toolId", Toast.LENGTH_SHORT).show()
+                            }
+                        )
                     }
                 }
             }
