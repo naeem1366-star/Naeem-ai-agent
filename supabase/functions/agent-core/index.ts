@@ -90,7 +90,33 @@ Deno.serve(async (request: Request) => {
           }
         }
       } else {
-        warnings.push("کلید جست‌وجوی وب یا ارائه‌دهنده Brave روی سرور تنظیم نیست.");
+        // Public Bing RSS fallback: no API credential and no paid search quota required.
+        for (const query of queries) {
+          try {
+            const searchUrl = new URL("https://www.bing.com/search");
+            searchUrl.searchParams.set("format", "rss");
+            searchUrl.searchParams.set("q", query);
+            const response = await fetch(searchUrl, { headers: { Accept: "application/rss+xml, application/xml, text/xml" }, signal: AbortSignal.timeout(14000) });
+            if (!response.ok) { warnings.push("جست‌وجوی عمومی با وضعیت " + response.status + " پاسخ داد."); continue; }
+            const xml = await response.text();
+            const decode = (value: string) => value.replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
+            for (const match of xml.matchAll(/<item>([\\s\\S]*?)<\\/item>/gi)) {
+              const block = match[1];
+              const readTag = (tag: string) => {
+                const found = block.match(new RegExp("<" + tag + ">([\\\\s\\\\S]*?)<\\/" + tag + ">", "i"));
+                return found ? decode(found[1].replace(/<!\\[CDATA\\[|\\]\\]>/g, "").trim()) : "";
+              };
+              const titleText = cleanText(readTag("title"), 240);
+              const url = readTag("link").trim();
+              const snippet = cleanText(readTag("description"), 1400);
+              if (!url.startsWith("https://") || !titleText || !snippet || sources.some((s) => s.url === url)) continue;
+              sources.push({ title: titleText, url: url.slice(0, 1000), snippet, published: "" });
+            }
+          } catch (error) {
+            warnings.push(error instanceof Error ? error.message.slice(0, 120) : "جست‌وجوی عمومی ناموفق بود.");
+          }
+        }
+        if (!sources.length) warnings.push("جست‌وجوی عمومی منبع قابل استنادی برنگرداند.");
       }
 
       let title = "گزارش تکامل روزانه ایما";
@@ -99,13 +125,19 @@ Deno.serve(async (request: Request) => {
         "\n\nمحدودیت‌ها: " + (warnings.join("؛ ") || "موردی ثبت نشد.") +
         "\n\nهیچ تغییری در کد یا نسخه منتشرشده اعمال نشد؛ پیشنهادها تا ارزیابی و تست مستقل صرفاً ثبت می‌شوند.";
       const groqKey = Deno.env.get("GROQ_API_KEY") || "";
-      if (sources.length && groqKey) {
+      const experientialKey = Deno.env.get("EXPLABS_API_KEY") || "";
+      const analysisKey = groqKey || experientialKey;
+      const analysisUrl = groqKey ? "https://api.groq.com/openai/v1/chat/completions" : "https://api.experientiallabs.ai/v1/chat/completions";
+      const analysisModel = groqKey
+        ? (Deno.env.get("GROQ_CHAT_MODEL") || "openai/gpt-oss-120b")
+        : (Deno.env.get("EXPLABS_FREE_CHAT_MODEL") || "gpt-6-luna:free");
+      if (sources.length && analysisKey) {
         const evidence = sources.slice(0, 10).map((s, i) => "[" + (i + 1) + "] " + s.title + "\n" + s.url + "\n" + s.snippet).join("\n\n");
-        const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+        const response = await fetch(analysisUrl, {
           method: "POST",
-          headers: { Authorization: "Bearer " + groqKey, "Content-Type": "application/json" },
+          headers: { Authorization: "Bearer " + analysisKey, "Content-Type": "application/json" },
           body: JSON.stringify({
-            model: Deno.env.get("GROQ_CHAT_MODEL") || "openai/gpt-oss-120b",
+            model: analysisModel,
             messages: [
               { role: "system", content: "تو پژوهشگر مستقل و ممیز فنی ایما هستی. فقط بر اساس شواهد زیر گزارش فارسی بنویس. هیچ قابلیت یا تغییری را انجام‌شده ادعا نکن. سه بخش: یافته‌های تازه، فرصت‌های بهبود مشخص برای اپ اندروید/سرور ایما، ریسک‌ها و آزمون‌های لازم. اگر شواهد کافی نیست صریح بگو. خروجی JSON با کلیدهای summary و details باشد." },
               { role: "user", content: "تاریخ UTC: " + today + "\nپژوهش روزانه ایما:\n" + evidence },
@@ -125,8 +157,8 @@ Deno.serve(async (request: Request) => {
             details = cleanText(report.details, 11000) + "\n\nیادداشت ایمنی: این گزارش پژوهشی است؛ هیچ کد یا تنظیم تولیدی به‌صورت خودکار تغییر نکرده است.";
           } else warnings.push("پاسخ مدل برای گزارش روزانه قابل‌تجزیه نبود.");
         } else warnings.push("مدل پژوهش با وضعیت " + response.status + " پاسخ داد.");
-      } else if (!groqKey) {
-        warnings.push("کلید Groq برای تحلیل روزانه در محیط این تابع موجود نیست؛ گزارش به‌صورت محدود ثبت شد.");
+      } else if (!analysisKey) {
+        warnings.push("مدل رایگان Groq یا Experiential برای تحلیل روزانه در محیط این تابع موجود نیست؛ گزارش به‌صورت محدود ثبت شد.");
       }
 
       const insert = await fetch(supabaseUrl + "/rest/v1/ema_evolution_entries?select=id,entry_date,entry_type,title,summary,verification_status,created_at", {
