@@ -445,21 +445,179 @@ private fun MissionsScreen(claimed: Boolean, onClaim: () -> Unit) {
 
 @Composable
 private fun CommunityScreen(onProfile: () -> Unit) {
-    PageTitle("جامعه دوستان", "جایی برای ایده‌ها، پروژه‌ها و پرسش‌ها", Icons.Rounded.Groups)
+    var selectedTab by remember { mutableStateOf("همه") }
+    var showRules by remember { mutableStateOf(false) }
+    PageTitle("اینجا حرف‌هامون زنده‌ست", "ایده‌هات رو بگو؛ با احترام، کنجکاوی و امنیت", Icons.Rounded.Groups)
+
+    // This is an explicitly labelled visual preview. It is not connected to live social data.
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
+            .background(Brush.linearGradient(listOf(Color(0xFF344A82), Color(0xFF493D78), Color(0xFF244D68))))
+            .padding(17.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(Modifier.size(54.dp).clip(CircleShape).background(Color(0x44FFFFFF)), contentAlignment = Alignment.Center) {
+            Icon(Icons.Rounded.AutoAwesome, null, tint = Gold, modifier = Modifier.size(30.dp))
+        }
+        Spacer(Modifier.width(13.dp))
+        Column(Modifier.weight(1f)) {
+            Text("ایما جونیور اینجاست!", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
+            Text("گاهی وارد بحث می‌شه؛ وقتی حرف مفیدی داشته باشه.", color = Color(0xFFE7ECFF), fontSize = 11.sp)
+        }
+        Icon(Icons.Rounded.VerifiedUser, null, tint = Cyan, modifier = Modifier.size(23.dp))
+    }
+    Spacer(Modifier.height(14.dp))
+
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf("همه", "علم و فضا", "بازی و هنر").forEach { tab ->
+            val active = selectedTab == tab
+            Box(
+                Modifier.weight(1f).clip(CircleShape)
+                    .background(if (active) Color(0xFF5368C9) else Color(0x55313F65))
+                    .clickable { selectedTab = tab }.padding(vertical = 11.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(tab, color = if (active) Color.White else TextSoft, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+    Spacer(Modifier.height(13.dp))
+
     GlassPanel {
-        Icon(Icons.Rounded.Forum, null, tint = Cyan, modifier = Modifier.size(38.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.Edit, null, tint = Cyan, modifier = Modifier.size(23.dp))
+            Spacer(Modifier.width(9.dp))
+            Column(Modifier.weight(1f)) {
+                Text("موضوع جالبی توی ذهنت هست؟", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text("یک سؤال، کشف یا پروژه‌ات رو به اشتراک بذار.", color = Muted, fontSize = 11.sp)
+            }
+            Icon(Icons.Rounded.AddCircle, null, tint = Gold, modifier = Modifier.size(27.dp))
+        }
         Spacer(Modifier.height(10.dp))
-        Text("اینجا قراره با هم چیزهای جالب بسازیم!", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-        Text("پست‌ها، گروه‌ها و گفت‌وگوها پس از تکمیل اتصال امن سرویس اجتماعی نمایش داده می‌شوند.", color = TextSoft, fontSize = 13.sp, textAlign = TextAlign.Center)
-        Spacer(Modifier.height(14.dp))
-        OutlinedButton(onClick = onProfile, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(15.dp), colors = ButtonDefaults.outlinedButtonColors(contentColor = Gold)) {
-            Icon(Icons.Rounded.Shield, null); Spacer(Modifier.width(8.dp)); Text("تنظیمات ایمنی و حساب")
+        Text("پیش‌نمایش ظاهر صفحه؛ ارسال پست هنوز به سرویس اجتماعی وصل نیست.", color = Gold, fontSize = 10.sp)
+    }
+    Spacer(Modifier.height(13.dp))
+
+    if (selectedTab == "همه" || selectedTab == "علم و فضا") {
+        PreviewCommunityPost(
+            initials = "ن", name = "نیک", tag = "علم و فضا", time = "نمونه طراحی",
+            text = "اگه روی مریخ آب یخ‌زده هست، ممکنه یه روز آدم‌ها بتونن اونجا زندگی کنن؟",
+            replies = "۲ پاسخ نمونه", tint = Cyan
+        )
+        PreviewAiReply(
+            text = "سؤال جالبیه نیک! وجود یخ آب کمک بزرگیه، اما زندگی روی مریخ فقط آب نیست؛ هوا، دما و محافظت در برابر پرتوها هم مهم‌اند. به نظرت کدوم چالش سخت‌تره؟"
+        )
+    }
+    if (selectedTab == "همه" || selectedTab == "بازی و هنر") {
+        PreviewCommunityPost(
+            initials = "آ", name = "آراد", tag = "بازی و هنر", time = "نمونه طراحی",
+            text = "دارم فکر می‌کنم یه بازی بسازم که شخصیتش با حل معما مرحله بعد رو پیدا کنه.",
+            replies = "۱ پاسخ نمونه", tint = Violet
+        )
+    }
+    if (selectedTab == "همه") {
+        PreviewCommunityPost(
+            initials = "س", name = "سارا", tag = "طبیعت", time = "نمونه طراحی",
+            text = "امروز فهمیدم بعضی گیاه‌ها برای گرفتن نور، جهت برگ‌هاشون رو تغییر می‌دن!",
+            replies = "بدون پاسخ", tint = Gold
+        )
+    }
+
+    Spacer(Modifier.height(5.dp))
+    GlassPanel {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.Shield, null, tint = Cyan, modifier = Modifier.size(25.dp))
+            Spacer(Modifier.width(9.dp))
+            Column(Modifier.weight(1f)) {
+                Text("اینجا جای احترامه", color = Color.White, fontWeight = FontWeight.ExtraBold)
+                Text("اگر کسی حرف آزاردهنده‌ای زد، تنها نمی‌مونی.", color = TextSoft, fontSize = 11.sp)
+            }
+            TextButton(onClick = { showRules = !showRules }) {
+                Text(if (showRules) "بستن" else "قوانین", color = Gold, fontWeight = FontWeight.Bold)
+            }
+        }
+        if (showRules) {
+            HorizontalDivider(color = Color(0x557E91BA), modifier = Modifier.padding(vertical = 8.dp))
+            SafetyRuleRow("۱", "با احترام حرف می‌زنیم؛ توهین و تمسخر جایی نداره.")
+            SafetyRuleRow("۲", "شماره، آدرس، مدرسه و اطلاعات خصوصی رو منتشر نمی‌کنیم.")
+            SafetyRuleRow("۳", "تهدید، زورگویی، محتوای جنسی و تشویق به کار خطرناک ممنوعه.")
+            SafetyRuleRow("۴", "اگر چیزی ناراحتت کرد، گزارش بده و از بزرگ‌تر مورداعتماد کمک بگیر.")
+            Text("ایما اول محترمانه تذکر می‌ده؛ محتوای مشکوک ممکنه پیش از نمایش متوقف و برای بررسی ارجاع بشه.", color = Cyan, fontSize = 11.sp)
+        }
+    }
+    Spacer(Modifier.height(10.dp))
+    OutlinedButton(
+        onClick = onProfile, modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(15.dp),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = Gold)
+    ) {
+        Icon(Icons.Rounded.Security, null); Spacer(Modifier.width(8.dp)); Text("حریم خصوصی و تنظیمات ایمنی")
+    }
+}
+
+@Composable
+private fun PreviewCommunityPost(
+    initials: String, name: String, tag: String, time: String,
+    text: String, replies: String, tint: Color
+) {
+    GlassPanel {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(39.dp).clip(CircleShape).background(tint.copy(alpha = 0.22f)), contentAlignment = Alignment.Center) {
+                Text(initials, color = tint, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
+            }
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                Text("$tag  •  $time", color = Muted, fontSize = 10.sp)
+            }
+            Icon(Icons.Rounded.MoreHoriz, null, tint = Muted)
+        }
+        Spacer(Modifier.height(12.dp))
+        Text(text, color = TextSoft, fontSize = 14.sp, lineHeight = 23.sp)
+        Spacer(Modifier.height(12.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.FavoriteBorder, null, tint = Violet, modifier = Modifier.size(17.dp))
+            Spacer(Modifier.width(5.dp))
+            Text("پسندیدن", color = Muted, fontSize = 10.sp)
+            Spacer(Modifier.width(17.dp))
+            Icon(Icons.Rounded.ChatBubbleOutline, null, tint = Cyan, modifier = Modifier.size(17.dp))
+            Spacer(Modifier.width(5.dp))
+            Text(replies, color = Muted, fontSize = 10.sp)
+            Spacer(Modifier.weight(1f))
+            Text("نمونه", color = tint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+    Spacer(Modifier.height(10.dp))
+}
+
+@Composable
+private fun PreviewAiReply(text: String) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+        Box(Modifier.padding(start = 5.dp, top = 7.dp).size(34.dp).clip(CircleShape)
+            .background(Brush.linearGradient(listOf(Violet, Cyan))), contentAlignment = Alignment.Center) {
+            Icon(Icons.Rounded.AutoAwesome, null, tint = Color.White, modifier = Modifier.size(19.dp))
+        }
+        Spacer(Modifier.width(8.dp))
+        Column(Modifier.weight(1f).clip(RoundedCornerShape(19.dp))
+            .background(Color(0xAA263B60)).padding(13.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("ایما جونیور", color = Cyan, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
+                Spacer(Modifier.width(7.dp))
+                Text("همراه هوشمند", color = Gold, fontSize = 9.sp)
+            }
+            Spacer(Modifier.height(5.dp))
+            Text(text, color = TextSoft, fontSize = 12.sp, lineHeight = 20.sp)
         }
     }
     Spacer(Modifier.height(12.dp))
-    GlassPanel {
-        Text("قانون طلایی دوستی", color = Gold, fontWeight = FontWeight.Bold)
-        Text("اطلاعات شخصی، آدرس، مدرسه و شماره تماس را در فضای عمومی منتشر نکن. هر وقت چیزی ناراحتت کرد، گزارش بده و از یک بزرگ‌تر مورداعتماد کمک بگیر.", color = TextSoft, fontSize = 13.sp)
+}
+
+@Composable
+private fun SafetyRuleRow(number: String, rule: String) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.Top) {
+        Text(number, color = Gold, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
+        Spacer(Modifier.width(9.dp))
+        Text(rule, color = TextSoft, fontSize = 11.sp, lineHeight = 18.sp)
     }
 }
 
