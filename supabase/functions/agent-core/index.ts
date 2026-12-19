@@ -643,6 +643,38 @@ Deno.serve(async (request: Request) => {
         web_search: { configured: !!Deno.env.get("EMA_SEARCH_API_KEY"), provider: Deno.env.get("EMA_SEARCH_PROVIDER") || "brave" } });
     }
 
+    if (request.method === "GET" && route === "/evolution") {
+      const limit = Math.min(100, Math.max(1, Number(url.searchParams.get("limit")) || 60));
+      const rows = await db("ema_evolution_entries?select=id,entry_date,entry_type,title,summary,details,verification_status,created_at&user_id=eq." +
+        encodeURIComponent(userId) + "&order=entry_date.desc,created_at.desc&limit=" + limit);
+      return reply({ entries: rows || [], engine: { name: "EMA Evolution", journal: "daily", scheduler: "not_deployed", autonomous_research: "not_enabled" } });
+    }
+
+    if (request.method === "POST" && route === "/evolution") {
+      const body = await request.json().catch(() => null);
+      const allowedTypes = ["discovery","learning","improvement","action","idea","warning","milestone"];
+      const entryType = cleanText(body?.entry_type, 24);
+      const title = cleanText(body?.title, 180);
+      const summary = cleanText(body?.summary, 1200);
+      const details = cleanText(body?.details, 12000);
+      if (!allowedTypes.includes(entryType) || !title || !summary) {
+        return reply({ error: { code: "EVOLUTION_VALIDATION_ERROR", message: "نوع، عنوان و خلاصه گزارش تکامل الزامی است." } }, 400);
+      }
+      const sources = Array.isArray(body?.sources) ? body.sources.slice(0, 12).filter((item: any) =>
+        item && typeof item.url === "string" && /^https:\/\//i.test(item.url) &&
+        typeof item.title === "string").map((item: any) => ({ title: cleanText(item.title, 240), url: cleanText(item.url, 1000) })) : [];
+      const rows = await db("ema_evolution_entries?select=id,entry_date,entry_type,title,summary,details,verification_status,created_at", {
+        method: "POST", headers: { Prefer: "return=representation" },
+        body: JSON.stringify({
+          user_id: userId, entry_type: entryType, title, summary, details, sources,
+          verification_status: "unverified",
+          confidence: typeof body?.confidence === "number" ? Math.max(0, Math.min(1, body.confidence)) : null,
+        }),
+      });
+      if (!rows?.length) return reply({ error: { code: "EVOLUTION_SAVE_FAILED" } }, 502);
+      return reply({ entry: rows[0], note: "گزارش ثبت شد و تا زمان ارزیابی مستقل، تأییدشده محسوب نمی‌شود." }, 201);
+    }
+
     if (request.method === "GET" && route === "/debates") {
       const id = cleanText(url.searchParams.get("id"), 80);
       if (!id) return reply({ error: { code: "DEBATE_ID_REQUIRED" } }, 400);
