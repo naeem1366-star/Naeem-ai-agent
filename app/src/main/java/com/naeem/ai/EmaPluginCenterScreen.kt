@@ -26,6 +26,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
+private data class EmaPluginCatalogEntry(
+    val id: String,
+    val title: String,
+    val description: String,
+    val logo: String
+)
+
 @Composable
 fun EmaPluginCenterScreen(
     isEnglish: Boolean,
@@ -52,6 +59,20 @@ fun EmaPluginCenterScreen(
     val silver = Color(0xFFE0E6ED)
     val muted = Color(0xFF9BA8B7)
     val accent = Color(0xFFE4B66D)
+    val morePlugins = listOf(
+        EmaPluginCatalogEntry("canva", "Canva", "طراحی و ویرایش پوستر، ارائه و محتوای شبکه‌های اجتماعی", "canva.svg"),
+        EmaPluginCatalogEntry("hoosha", "Hoosha", "تولید تصویر، ویدئو، موسیقی و گفتار", "hoosha.svg"),
+        EmaPluginCatalogEntry("whatsapp", "WhatsApp Business", "صندوق پیام کسب‌وکار و پاسخ‌گویی به مشتریان", "whatsapp.svg"),
+        EmaPluginCatalogEntry("instagram", "Instagram Professional", "مدیریت پیام‌ها و ارتباطات حساب حرفه‌ای", "instagram.svg"),
+        EmaPluginCatalogEntry("slack", "Slack", "پیام‌ها و همکاری تیمی", "slack.svg"),
+        EmaPluginCatalogEntry("discord", "Discord", "مدیریت انجمن و پیام‌های سرور", "discord.svg"),
+        EmaPluginCatalogEntry("drive", "Google Drive", "جست‌وجو و مدیریت فایل‌های ابری", "googledrive.svg"),
+        EmaPluginCatalogEntry("gmail", "Gmail", "جست‌وجو، پیش‌نویس و ارسال ایمیل", "gmail.svg"),
+        EmaPluginCatalogEntry("calendar", "Google Calendar", "مدیریت رویدادها و برنامه‌ها", "google.svg"),
+        EmaPluginCatalogEntry("microsoft", "Microsoft 365", "Outlook، OneDrive و تقویم", "microsoft.svg"),
+        EmaPluginCatalogEntry("dropbox", "Dropbox", "دسترسی به فایل‌های ابری", "dropbox.svg"),
+        EmaPluginCatalogEntry("notion", "Notion", "جست‌وجو و مدیریت صفحه‌ها و پایگاه‌های داده", "notion.svg")
+    )
 
     @Composable
     fun LogoMark(assetName: String, fallback: String, tint: Color, modifier: Modifier = Modifier) {
@@ -261,7 +282,27 @@ fun EmaPluginCenterScreen(
                 item { Text(actionError, color = Color(0xFFFF9B91), style = MaterialTheme.typography.bodySmall) }
             }
             item {
-                Text(if (isEnglish) "Discover new plugins" else "پلاگین‌های تازه برای اضافه‌کردن", color = accent, fontWeight = FontWeight.SemiBold)
+                Text(if (isEnglish) "More integrations" else "سرویس‌های دیگر برای اضافه‌کردن", color = accent, fontWeight = FontWeight.SemiBold)
+                Text(if (isEnglish) "These integrations are listed with their logos; connection buttons appear only when their secure adapters are ready." else "لوگوی سرویس‌ها از همین حالا نمایش داده می‌شود؛ دکمه اتصال هرکدام بعد از آماده‌شدن مسیر امن آن فعال خواهد شد.", color = muted, style = MaterialTheme.typography.bodySmall)
+            }
+            val filteredMore = morePlugins.filter { search.isBlank() || it.title.contains(search, true) || it.description.contains(search, true) }
+            items(filteredMore, key = { "catalog:" + it.id }) { plugin ->
+                Surface(color = panel, shape = RoundedCornerShape(15.dp), border = androidx.compose.foundation.BorderStroke(1.dp, border), modifier = Modifier.fillMaxWidth()) {
+                    Row(Modifier.fillMaxWidth().padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
+                        LogoMark(plugin.logo, plugin.title.take(2).uppercase(), Color(0xFF91A9C7), Modifier.size(40.dp))
+                        Spacer(Modifier.width(11.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(plugin.title, color = silver, fontWeight = FontWeight.SemiBold)
+                            Text(plugin.description, color = muted, style = MaterialTheme.typography.bodySmall, maxLines = 2)
+                        }
+                        Surface(color = Color(0xFF343B45), shape = RoundedCornerShape(20.dp)) {
+                            Text(if (isEnglish) "Coming soon" else "به‌زودی", color = silver, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp))
+                        }
+                    }
+                }
+            }
+            item {
+                Text(if (isEnglish) "Discover new plugins" else "پلاگین‌های تازه کشف‌شده", color = accent, fontWeight = FontWeight.SemiBold)
                 Text(registry.message, color = muted, style = MaterialTheme.typography.bodySmall)
             }
             val candidates = registry.servers.filter {
