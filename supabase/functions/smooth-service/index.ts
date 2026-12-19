@@ -39,53 +39,71 @@ Deno.serve(async (request: Request) => {
   const route = functionIndex >= 0 ? pathname.slice(functionIndex + functionMarker.length) : pathname;
 
   const auth = request.headers.get("Authorization") || "";
-  if (!auth.startsWith("Bearer ")) {
-    return reply({ error: { code: "UNAUTHORIZED", message: "برای استفاده از ایما وارد حساب شو." } }, 401);
-  }
-
-  const supabaseUrl = (Deno.env.get("SUPABASE_URL") || "").replace(/\/+$/, "");
+  const supabaseUrl = (Deno.env.get("SUPABASE_URL") || "").replace(/\\/+$/, "");
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_PUBLISHABLE_KEY") || "";
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
   if (!supabaseUrl || !anonKey || !serviceKey) {
     return reply({ error: { code: "SERVER_CONFIG_MISSING", message: "پیکربندی امن سرور کامل نیست." } }, 503);
   }
 
-  const now = Date.now();
-  let userId = identityCache.get(auth)?.userId || "";
-  const cachedIdentity = identityCache.get(auth);
-  if (!cachedIdentity || cachedIdentity.expiresAt <= now) {
-    identityCache.delete(auth);
-    const identityResponse = await fetch(`${supabaseUrl}/auth/v1/user`, {
-      headers: { apikey: anonKey, Authorization: auth },
-      signal: AbortSignal.timeout(12000),
-    }).catch((error) => {
-      console.error("EMA auth lookup failed", error instanceof Error ? error.message : "network error");
-      return null;
-    });
-    if (!identityResponse?.ok) {
-      return reply({ error: { code: "UNAUTHORIZED", message: "نشست ورود معتبر نیست؛ دوباره وارد حساب شو." } }, 401);
+  // Trusted server-to-server calls from the Telegram webhook use the existing
+  // service-role secret as an internal credential; it is never sent to clients.
+  const internalKey = request.headers.get("x-ema-internal-key") || "";
+  const isTrustedInternal = internalKey.length > 0 && internalKey === serviceKey;
+  let userId = "";
+  if (isTrustedInternal) {
+    const internalBody = await request.clone().json().catch(() => null) as any;
+    const targetUserId = String(internalBody?.__ema_user_id || "");
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(targetUserId)) {
+      return reply({ error: { code: "INTERNAL_USER_INVALID" } }, 400);
     }
-    const identity = await identityResponse.json().catch(() => ({}));
-    if (typeof identity.id !== "string") {
-      return reply({ error: { code: "UNAUTHORIZED", message: "حساب کاربری معتبر نیست." } }, 401);
+    const identityResponse = await fetch(
+      supabaseUrl + "/rest/v1/ema_profiles?select=user_id&user_id=eq." + encodeURIComponent(targetUserId) + "&limit=1",
+      { headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey, Accept: "application/json" }, signal: AbortSignal.timeout(10000) },
+    );
+    const profileRows = identityResponse.ok ? await identityResponse.json().catch(() => []) : [];
+    if (!Array.isArray(profileRows) || !profileRows.length) return reply({ error: { code: "INTERNAL_USER_NOT_FOUND" } }, 404);
+    userId = targetUserId;
+  } else {
+    if (!auth.startsWith("Bearer ")) {
+      return reply({ error: { code: "UNAUTHORIZED", message: "برای استفاده از ایما وارد حساب شو." } }, 401);
     }
-    userId = identity.id as string;
-    // Never cache beyond the JWT's own expiry.
-    let tokenExpiryMs = now + IDENTITY_CACHE_TTL_MS;
-    try {
-      const token = auth.slice(7).split(".")[1];
-      const normalized = token.replace(/-/g, "+").replace(/_/g, "/");
-      const payload = JSON.parse(atob(normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "=")));
-      if (Number.isFinite(payload.exp)) tokenExpiryMs = Math.min(tokenExpiryMs, Number(payload.exp) * 1000);
-    } catch { /* The Auth endpoint already validated this token. */ }
-    if (tokenExpiryMs > now) {
-      if (identityCache.size >= IDENTITY_CACHE_MAX_ENTRIES) {
-        for (const [key, value] of identityCache) {
-          if (value.expiresAt <= now || identityCache.size >= IDENTITY_CACHE_MAX_ENTRIES - 50) identityCache.delete(key);
-          if (identityCache.size < IDENTITY_CACHE_MAX_ENTRIES - 50) break;
-        }
+    const now = Date.now();
+    userId = identityCache.get(auth)?.userId || "";
+    const cachedIdentity = identityCache.get(auth);
+    if (!cachedIdentity || cachedIdentity.expiresAt <= now) {
+      identityCache.delete(auth);
+      const identityResponse = await fetch(`${supabaseUrl}/auth/v1/user`, {
+        headers: { apikey: anonKey, Authorization: auth },
+        signal: AbortSignal.timeout(12000),
+      }).catch((error) => {
+        console.error("EMA auth lookup failed", error instanceof Error ? error.message : "network error");
+        return null;
+      });
+      if (!identityResponse?.ok) {
+        return reply({ error: { code: "UNAUTHORIZED", message: "نشست ورود معتبر نیست؛ دوباره وارد حساب شو." } }, 401);
       }
-      identityCache.set(auth, { userId, expiresAt: tokenExpiryMs });
+      const identity = await identityResponse.json().catch(() => ({}));
+      if (typeof identity.id !== "string") {
+        return reply({ error: { code: "UNAUTHORIZED", message: "حساب کاربری معتبر نیست." } }, 401);
+      }
+      userId = identity.id as string;
+      let tokenExpiryMs = now + IDENTITY_CACHE_TTL_MS;
+      try {
+        const token = auth.slice(7).split(".")[1];
+        const normalized = token.replace(/-/g, "+").replace(/_/g, "/");
+        const payload = JSON.parse(atob(normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "=")));
+        if (Number.isFinite(payload.exp)) tokenExpiryMs = Math.min(tokenExpiryMs, Number(payload.exp) * 1000);
+      } catch { /* The Auth endpoint already validated this token. */ }
+      if (tokenExpiryMs > now) {
+        if (identityCache.size >= IDENTITY_CACHE_MAX_ENTRIES) {
+          for (const [key, value] of identityCache) {
+            if (value.expiresAt <= now || identityCache.size >= IDENTITY_CACHE_MAX_ENTRIES - 50) identityCache.delete(key);
+            if (identityCache.size < IDENTITY_CACHE_MAX_ENTRIES - 50) break;
+          }
+        }
+        identityCache.set(auth, { userId, expiresAt: tokenExpiryMs });
+      }
     }
   }
 
