@@ -996,6 +996,7 @@ fun NaeemApp(
     var selectedChatImagePreviews by remember { mutableStateOf<List<androidx.compose.ui.graphics.ImageBitmap>>(emptyList()) }
     var selectedImage by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
     var imageMode by remember { mutableStateOf(false) }
+    var composerMode by remember { mutableStateOf("chat") }
     var showImageCostConfirm by remember { mutableStateOf(false) }
     var pendingImagePrompt by remember { mutableStateOf("") }
     var pendingImageEstimateCredits by remember { mutableLongStateOf(0L) }
@@ -1816,6 +1817,7 @@ fun NaeemApp(
     var stopVoiceCapture by remember { mutableStateOf<(() -> Unit)?>(null) }
     var showVoiceHelp by remember { mutableStateOf(false) }
     var showComposerMenu by remember { mutableStateOf(false) }
+    var showComposerModeMenu by remember { mutableStateOf(false) }
 
     fun releasePlaybackVisualizer() {
         welcomeVisualizer?.runCatching { enabled = false; release() }
@@ -2565,7 +2567,8 @@ fun NaeemApp(
             return
         }
         val fileContext = fileTextToSend?.let { "\n\nمحتوای فایل پیوست «${fileNameToSend ?: "فایل متنی"}»:\n$it" }.orEmpty()
-        val finalQuestion = (question.ifBlank { if (imageAttachmentsToSend.isNotEmpty()) "همه تصاویر پیوست‌شده را با هم بررسی و تحلیل کن." else "این فایل‌ها را بررسی کن." } + fileContext).trim()
+        val typedQuestion = question.ifBlank { if (imageAttachmentsToSend.isNotEmpty()) "همه تصاویر پیوست‌شده را با هم بررسی و تحلیل کن." else "این فایل‌ها را بررسی کن." }
+        val finalQuestion = ((if (composerMode == "video") "ویدیو بساز: " else "") + typedQuestion + fileContext).trim()
         val explicitVideoRequest = Regex(
             "(?:video|clip|ویدیو|ویدئو|کلیپ|فیلم).{0,55}(?:بساز|تولید|ایجاد|ساخت|generate|create|make)|(?:بساز|تولید|ایجاد|ساخت|generate|create|make).{0,55}(?:video|clip|ویدیو|ویدئو|کلیپ|فیلم)"
         ).containsMatchIn(finalQuestion.lowercase())
@@ -3295,18 +3298,70 @@ fun NaeemApp(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
+                            Box {
+                                Surface(
+                                    onClick = { showComposerModeMenu = true },
+                                    enabled = !busy,
+                                    color = SupraGlass.Navy,
+                                    shape = RoundedCornerShape(13.dp),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x558DE6C3))
+                                ) {
+                                    Row(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(
+                                            when (composerMode) {
+                                                "image" -> Icons.Default.Image
+                                                "video" -> Icons.Default.MovieCreation
+                                                else -> Icons.Default.Psychology
+                                            },
+                                            null, tint = SupraGlass.Ice, modifier = Modifier.size(17.dp)
+                                        )
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(
+                                            when (composerMode) { "image" -> "عکس"; "video" -> "ویدیو"; else -> "چت" },
+                                            color = Color.White, style = MaterialTheme.typography.labelLarge, maxLines = 1
+                                        )
+                                        Icon(Icons.Default.ExpandMore, null, tint = SupraGlass.Ice, modifier = Modifier.size(16.dp))
+                                    }
+                                }
+                                DropdownMenu(
+                                    expanded = showComposerModeMenu,
+                                    onDismissRequest = { showComposerModeMenu = false },
+                                    containerColor = Panel
+                                ) {
+                                    DropdownMenuItem(
+                                        text = { Text("چت") },
+                                        leadingIcon = { Icon(Icons.Default.Psychology, null) },
+                                        onClick = { composerMode = "chat"; imageMode = false; showComposerModeMenu = false }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("ساخت عکس") },
+                                        leadingIcon = { Icon(Icons.Default.Image, null) },
+                                        onClick = { composerMode = "image"; imageMode = true; showComposerModeMenu = false }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("ساخت ویدیو") },
+                                        leadingIcon = { Icon(Icons.Default.MovieCreation, null) },
+                                        onClick = { composerMode = "video"; imageMode = false; showComposerModeMenu = false }
+                                    )
+                                }
+                            }
                             Surface(
                                 onClick = {
-                                    showEmaChatModelPicker = true
-                                    // Refresh the live Gisoo catalogue every time the picker opens so newly added models appear without an app update.
-                                    if (!emaChatModelsLoading) {
-                                        emaChatModelsLoading = true
-                                        emaChatModelsError = ""
-                                        scope.launch {
-                                            runCatching { GisooCatalogClient(BuildConfig.CHAT_GATEWAY_URL, chatAccessToken).models("chat") }
-                                                .onSuccess { emaChatModels = it; emaChatModelsLoaded = true }
-                                                .onFailure { emaChatModelsError = it.message ?: "دریافت مدل‌های چت ناموفق بود." }
-                                            emaChatModelsLoading = false
+                                    when (composerMode) {
+                                        "image" -> { gisooInitialCategory = "image"; showGisooStudio = true }
+                                        "video" -> { gisooInitialCategory = "video"; showGisooStudio = true }
+                                        else -> {
+                                            showEmaChatModelPicker = true
+                                            if (!emaChatModelsLoading) {
+                                                emaChatModelsLoading = true
+                                                emaChatModelsError = ""
+                                                scope.launch {
+                                                    runCatching { GisooCatalogClient(BuildConfig.CHAT_GATEWAY_URL, chatAccessToken).models("chat") }
+                                                        .onSuccess { emaChatModels = it; emaChatModelsLoaded = true }
+                                                        .onFailure { emaChatModelsError = it.message ?: "دریافت مدل‌های چت ناموفق بود." }
+                                                    emaChatModelsLoading = false
+                                                }
+                                            }
                                         }
                                     }
                                 },
@@ -3316,15 +3371,19 @@ fun NaeemApp(
                                 border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x558DE6C3)),
                                 modifier = Modifier.onGloballyPositioned { toolbarModelBounds = it.boundsInWindow() }
                             ) {
-                                Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Default.Psychology, null, tint = SupraGlass.Ice, modifier = Modifier.size(17.dp))
-                                    Spacer(Modifier.width(7.dp))
+                                Row(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Default.Tune, null, tint = SupraGlass.Ice, modifier = Modifier.size(17.dp))
+                                    Spacer(Modifier.width(6.dp))
                                     Text(
-                                        if (selectedChatProvider == "auto") "پلن: رایگان ایما" else "پلن: مدل انتخابی",
+                                        when (composerMode) {
+                                            "image" -> imageModel.removePrefix("gisoo:").ifBlank { "مدل عکس" }
+                                            "video" -> selectedProfessionalVideoModel.removePrefix("gisoo:").ifBlank { "مدل ویدیو" }
+                                            else -> if (selectedChatProvider == "auto") "مدل رایگان ایما" else "مدل گفت‌وگو"
+                                        },
                                         color = Color.White, style = MaterialTheme.typography.labelLarge, maxLines = 1
                                     )
-                                    Spacer(Modifier.width(5.dp))
-                                    Icon(Icons.Default.ExpandLess, null, tint = SupraGlass.Ice, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(3.dp))
+                                    Icon(Icons.Default.ExpandMore, null, tint = SupraGlass.Ice, modifier = Modifier.size(16.dp))
                                 }
                             }
                             Spacer(Modifier.weight(1f))
