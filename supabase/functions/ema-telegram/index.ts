@@ -506,8 +506,53 @@ Deno.serve(async (req: Request) => {
             answer = error instanceof Error ? error.message : "ثبت سفارش شارژ ناموفق بود.";
           }
         }
+      } else if (/^\/(?:image-confirm|confirm-image)\s*$/i.test(text)) {
+        const pending = await rest(
+          "ema_telegram_pending_actions?select=id,payload&owner_user_id=eq." + encodeURIComponent(ownerId) +
+          "&user_id=eq." + encodeURIComponent(String(link.user_id)) + "&telegram_chat_id=eq." + encodeURIComponent(chatId) +
+          "&action_type=eq.image&consumed_at=is.null&expires_at=gt." + encodeURIComponent(new Date().toISOString()) +
+          "&order=created_at.desc&limit=1"
+        );
+        const action = pending?.[0];
+        const prompt = String(action?.payload?.prompt || "");
+        if (!action?.id || !prompt) {
+          answer = "درخواست تصویری برای تأیید پیدا نشد یا مهلتش تمام شده. دوباره /image توضیح تصویر رو بفرست.";
+        } else {
+          await rest("ema_telegram_pending_actions?id=eq." + encodeURIComponent(String(action.id)) + "&consumed_at=is.null", {
+            method: "PATCH", headers: { Prefer: "return=minimal" },
+            body: JSON.stringify({ consumed_at: new Date().toISOString() }),
+          });
+          try {
+            await telegram("sendMessage", { chat_id: chatId, text: "در حال ساخت تصویر با مدل فعال ایما… ممکنه کمی طول بکشه." });
+            await generateTelegramImage(String(link.user_id), chatId, prompt);
+            answer = "تصویر با موفقیت ساخته و ارسال شد. 🌿";
+          } catch (error) {
+            answer = "ساخت تصویر انجام نشد: " + (error instanceof Error ? error.message : "خطای نامشخص");
+          }
+        }
       } else if (/^\/(?:image|photo)(?:@\w+)?(?:\s|$)/i.test(text)) {
-        answer = "درخواست ساخت تصویر رو دریافت کردم. اتصال مدل تصویر تلگرام هنوز در تنظیمات امن سرور فعال نشده؛ برای جلوگیری از هزینه یا مدل اشتباه، فعلاً تولید تصویر رو شروع نمی‌کنم.";
+        const prompt = text.replace(/^\/(?:image|photo)(?:@\w+)?\s*/i, "").trim();
+        if (!prompt) {
+          answer = "توضیح تصویر رو بعد از دستور بنویس. مثال:\n/image یک پوستر مینیمال مشکی و طلایی برای ایما";
+        } else {
+          await rest("ema_telegram_pending_actions", {
+            method: "POST", headers: { Prefer: "return=minimal" },
+            body: JSON.stringify({
+              owner_user_id: ownerId, user_id: String(link.user_id), telegram_chat_id: chatId,
+              action_type: "image", payload: { prompt: prompt.slice(0, 3500) },
+              expires_at: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
+            }),
+          });
+          answer = "درخواست ساخت تصویر آماده است. هزینهٔ مدل فعال از کیف پول ایما کم می‌شود؛ قبل از اجرا تأیید کن:\n/image-confirm\nبرای لغو: /image-cancel";
+        }
+      } else if (/^\/image-cancel\s*$/i.test(text)) {
+        await rest("ema_telegram_pending_actions?owner_user_id=eq." + encodeURIComponent(ownerId) +
+          "&user_id=eq." + encodeURIComponent(String(link.user_id)) + "&telegram_chat_id=eq." + encodeURIComponent(chatId) +
+          "&action_type=eq.image&consumed_at=is.null", {
+          method: "PATCH", headers: { Prefer: "return=minimal" },
+          body: JSON.stringify({ consumed_at: new Date().toISOString() }),
+        });
+        answer = "درخواست ساخت تصویر لغو شد.";
       } else if (!text) {
         answer = "پیامت دریافت شد 🌿 برای راهنمای امکانات /help رو بفرست.";
       } else {
