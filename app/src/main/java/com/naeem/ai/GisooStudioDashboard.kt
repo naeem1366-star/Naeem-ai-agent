@@ -65,7 +65,7 @@ internal class GisooCatalogClient(private val gatewayUrl: String, private val to
         requestedTypes.map { requestedType ->
             async(Dispatchers.IO) {
                 runCatching {
-                    val request = Request.Builder().url("$root/" + (if (requestedType == "image" || requestedType == "video") "v1/media/models?type=$requestedType" else "v1/gisoo/models?type=$requestedType"))
+                    val request = Request.Builder().url("$root/" + (if (requestedType == "image") "v1/media/models?type=$requestedType" else "v1/gisoo/models?type=$requestedType"))
                         .header("apikey", EmaSupabaseConfig.PUBLISHABLE_KEY)
                         .header("Authorization", "Bearer $token").get().build()
                     http.newCall(request).execute().use { response ->
