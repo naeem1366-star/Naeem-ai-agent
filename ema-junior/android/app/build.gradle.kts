@@ -15,6 +15,15 @@ fun configValue(env: String, localKey: String, fallback: String): String =
         ?: local.getProperty(localKey)?.takeIf { it.isNotBlank() }
         ?: fallback
 
+val juniorSupabaseUrl = configValue(
+    "JUNIOR_SUPABASE_URL", "junior.supabase.url",
+    "https://slfvjrekgomgilbbiyed.supabase.co"
+)
+val juniorSupabaseKey = configValue(
+    "JUNIOR_SUPABASE_ANON_KEY", "junior.supabase.anon_key",
+    "sb_publishable_iIcseg4lJ876pwpixiRVsQ_RazqY8Cp"
+)
+
 android {
     namespace = "com.ema.junior"
     compileSdk = 35
@@ -24,8 +33,8 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.1.0-alpha"
-        buildConfigField("String", "SUPABASE_URL", "\"${configValue(\"JUNIOR_SUPABASE_URL\", \"junior.supabase.url\", \"https://slfvjrekgomgilbbiyed.supabase.co\")}\"")
-        buildConfigField("String", "SUPABASE_ANON_KEY", "\"${configValue(\"JUNIOR_SUPABASE_ANON_KEY\", \"junior.supabase.anon_key\", \"sb_publishable_iIcseg4lJ876pwpixiRVsQ_RazqY8Cp\")}\"")
+        buildConfigField("String", "SUPABASE_URL", "\"$juniorSupabaseUrl\"")
+        buildConfigField("String", "SUPABASE_ANON_KEY", "\"$juniorSupabaseKey\"")
     }
     buildFeatures { compose = true; buildConfig = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
