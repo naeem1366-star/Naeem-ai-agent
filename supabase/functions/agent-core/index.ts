@@ -133,6 +133,24 @@ Deno.serve(async (request: Request) => {
         if (!sources.length) warnings.push("جست‌وجوی عمومی منبع قابل استنادی برنگرداند.");
       }
 
+      if (sources.length < 4) {
+        const referencePages = [
+          { title: "Android Developers — Window insets in Compose", url: "https://developer.android.com/develop/ui/compose/system/insets" },
+          { title: "Supabase — Scheduling Edge Functions", url: "https://supabase.com/docs/guides/functions/schedule-functions" },
+          { title: "Supabase — pg_cron extension", url: "https://supabase.com/docs/guides/database/extensions/pgcron" },
+        ];
+        for (const page of referencePages) {
+          if (sources.some((s) => s.url === page.url)) continue;
+          try {
+            const response = await fetch(page.url, { headers: { Accept: "text/html" }, signal: AbortSignal.timeout(12000) });
+            if (!response.ok) continue;
+            const html = await response.text();
+            const snippet = cleanText(html.replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " "), 1600);
+            if (snippet) sources.push({ title: page.title, url: page.url, snippet, published: "" });
+          } catch { /* Optional official reference page. */ }
+        }
+      }
+
       const internalDiagnostics: any = { recent_agent_tasks: [], github_actions: [] };
       try {
         internalDiagnostics.recent_agent_tasks = await dbGet(
@@ -196,7 +214,11 @@ Deno.serve(async (request: Request) => {
           if (report && typeof report.summary === "string" && typeof report.details === "string") {
             summary = cleanText(report.summary, 1200);
             details = cleanText(report.details, 11000) + "\n\nیادداشت ایمنی: این گزارش پژوهشی است؛ هیچ کد یا تنظیم تولیدی به‌صورت خودکار تغییر نکرده است.";
-          } else warnings.push("پاسخ مدل برای گزارش روزانه قابل‌تجزیه نبود.");
+          } else if (typeof content === "string" && content.trim()) {
+            const plain = content.trim();
+            summary = cleanText(plain, 1200);
+            details = cleanText(plain, 10000) + "\n\nیادداشت ایمنی: این گزارش پژوهشی است؛ هیچ کد یا تنظیم تولیدی به‌صورت خودکار تغییر نکرده است.";
+          } else warnings.push("مدل برای گزارش روزانه پاسخ قابل استفاده نداد.");
         } else warnings.push("مدل پژوهش با وضعیت " + response.status + " پاسخ داد.");
       } else if (!analysisKey) {
         warnings.push("مدل رایگان Groq یا Experiential برای تحلیل روزانه در محیط این تابع موجود نیست؛ گزارش به‌صورت محدود ثبت شد.");
