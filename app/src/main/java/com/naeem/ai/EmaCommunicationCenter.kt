@@ -120,6 +120,45 @@ fun EmaCommunicationCenter(accessToken: String, onClose: () -> Unit) {
                         else Text(if (connected) "بررسی و نوسازی اتصال" else "اتصال ربات تلگرام")
                     }
                     OutlinedButton(onClick = { refresh() }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("بررسی وضعیت") }
+                    OutlinedButton(
+                        onClick = {
+                            scope.launch {
+                                busy = true
+                                linkCode = ""
+                                try {
+                                    val result = withContext(Dispatchers.IO) {
+                                        val request = Request.Builder()
+                                            .url(BuildConfig.CHAT_GATEWAY_URL.trimEnd('/') + "/v1/billing/telegram-link-code")
+                                            .header("apikey", EmaSupabaseConfig.PUBLISHABLE_KEY)
+                                            .header("Authorization", "Bearer " + accessToken)
+                                            .header("Content-Type", "application/json")
+                                            .post(ByteArray(0).toRequestBody(null))
+                                            .build()
+                                        http.newCall(request).execute().use { response ->
+                                            val raw = response.body?.string().orEmpty()
+                                            val data = runCatching { JSONObject(raw) }.getOrElse { JSONObject() }
+                                            if (!response.isSuccessful) throw IllegalStateException(data.optJSONObject("error")?.optString("message") ?: data.optString("message").ifBlank { "ساخت کد اتصال ناموفق بود." })
+                                            data
+                                        }
+                                    }
+                                    linkCode = result.optString("code")
+                                } catch (e: Exception) {
+                                    message = e.message ?: "ساخت کد اتصال ناموفق بود."
+                                } finally { busy = false }
+                            }
+                        },
+                        enabled = !busy && accessToken.isNotBlank(),
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("دریافت کد اتصال حساب تلگرام") }
+                    if (linkCode.isNotBlank()) {
+                        Surface(color = Color(0xFF243448), shape = RoundedCornerShape(12.dp)) {
+                            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text("این کد را در گفت‌وگوی خصوصی ربات بفرست:", color = Color.White, style = MaterialTheme.typography.bodySmall)
+                                Text("/link $linkCode", color = Color(0xFFE7C77B), style = MaterialTheme.typography.titleLarge)
+                                Text("اعتبار کد: ۱۰ دقیقه", color = Color(0xFFADB8C8), style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                    }
                 }
             }
             Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1A2635)), shape = RoundedCornerShape(18.dp)) {
