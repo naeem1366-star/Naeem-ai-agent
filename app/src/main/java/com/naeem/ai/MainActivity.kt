@@ -3534,11 +3534,11 @@ fun NaeemApp(
                                 text = {
                                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                         Text(
-                                            if (pendingImageIsEdit) "فقط مدل‌های فعال دارای ورودی عکس مرجع و تعرفه مشخص نمایش داده می‌شوند."
-                                            else "فقط مدل‌های فعال ساخت تصویر با تعرفه مشخص نمایش داده می‌شوند. اگر مدل چت انتخابی‌ات هم قابلیت تصویر داشته باشد، در ابتدای فهرست قرار می‌گیرد.",
+                                            if (pendingImageIsEdit) "مدلی را انتخاب کن که از عکس مرجع پشتیبانی کند. بعد از انتخاب، هزینه را می‌بینی و تأیید می‌کنی."
+                                            else "مدل ساخت تصویر را انتخاب کن. عکس‌های پیوست‌شده حفظ می‌شوند و هزینه پیش از اجرا نمایش داده خواهد شد.",
                                             color = Muted
                                         )
-                                        LazyColumn(Modifier.fillMaxWidth().heightIn(max = 360.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        LazyColumn(Modifier.fillMaxWidth().heightIn(max = 300.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                             items(chatImageEditModels) { option ->
                                                 val rates = option.pricingRates
                                                 val perImage = rates["per_image"] ?: rates["image_per_image"] ?: rates["price_per_image"] ?: rates["usd_per_image"] ?: rates["output_per_image"] ?: rates["image_output_per_image"] ?: 0.0
@@ -3551,30 +3551,48 @@ fun NaeemApp(
                                                     outputRate > 0 -> outputRate * 8000.0 / 1_000_000.0 + inputRate * 1200.0 / 1_000_000.0
                                                     else -> 0.0
                                                 }
+                                                val chooseThisModel = {
+                                                    if (estimate <= 0.0) {
+                                                        error = "هزینه مدل «${cleanEmaModelName(option.name)}» قابل محاسبه نیست؛ هیچ هزینه‌ای کسر نمی‌شود."
+                                                    } else {
+                                                        pendingImageEditModelId = if (pendingImageIsEdit) option.id else ""
+                                                        pendingImageEditModelName = cleanEmaModelName(option.name)
+                                                        imageModel = "gisoo:" + option.id
+                                                        store.saveImageModel(imageModel)
+                                                        pendingImageEstimateCredits = kotlin.math.ceil(estimate * 1.15).toLong().coerceAtLeast(1L)
+                                                        showChatImageEditModelPicker = false
+                                                        showImageCostConfirm = true
+                                                    }
+                                                }
+                                                val userDescription = option.description.takeIf {
+                                                    it.isNotBlank() && !it.contains("input_per_million", true) &&
+                                                        !it.contains("output_per_million", true) && !it.contains("per_million", true)
+                                                }
                                                 Surface(
-                                                    onClick = {
-                                                        if (estimate <= 0.0) {
-                                                            error = "تعرفه مدل «${cleanEmaModelName(option.name)}» قابل برآورد نیست؛ انتخاب متوقف شد."
-                                                        } else {
-                                                            pendingImageEditModelId = if (pendingImageIsEdit) option.id else ""
-                                                            pendingImageEditModelName = cleanEmaModelName(option.name)
-                                                            imageModel = "gisoo:" + option.id
-                                                            store.saveImageModel(imageModel)
-                                                            pendingImageEstimateCredits = kotlin.math.ceil(estimate * 1.15).toLong().coerceAtLeast(1L)
-                                                            showChatImageEditModelPicker = false
-                                                            showImageCostConfirm = true
-                                                        }
-                                                    },
+                                                    onClick = chooseThisModel,
                                                     color = SupraGlass.Navy,
                                                     shape = RoundedCornerShape(12.dp),
                                                     border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x335E8F99))
                                                 ) {
-                                                    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                                    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                                                         Text(cleanEmaModelName(option.name), color = Color.White, fontWeight = FontWeight.SemiBold)
-                                                        if (option.description.isNotBlank()) {
-                                                            Text(cleanEmaModelName(option.description), color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 2)
+                                                        if (userDescription != null) {
+                                                            Text(cleanEmaModelName(userDescription), color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 2)
+                                                        } else {
+                                                            Text(if (pendingImageIsEdit) "سازگار با عکس مرجع" else "مدل ساخت تصویر", color = Muted, style = MaterialTheme.typography.labelSmall)
                                                         }
-                                                        Text("برآورد اولیه: حدود " + java.text.NumberFormat.getNumberInstance(java.util.Locale.US).format(kotlin.math.ceil(estimate * 1.15).toLong().coerceAtLeast(1L)) + " کردیت", color = Muted, style = MaterialTheme.typography.labelSmall)
+                                                        Text(
+                                                            if (estimate > 0.0) "برآورد اولیه: حدود " + java.text.NumberFormat.getNumberInstance(java.util.Locale.US).format(kotlin.math.ceil(estimate * 1.15).toLong().coerceAtLeast(1L)) + " کردیت" else "هزینه در دسترس نیست",
+                                                            color = Muted, style = MaterialTheme.typography.labelSmall
+                                                        )
+                                                        Button(
+                                                            onClick = chooseThisModel,
+                                                            enabled = estimate > 0.0,
+                                                            modifier = Modifier.fillMaxWidth().height(42.dp),
+                                                            colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Color(0xFF171D25))
+                                                        ) {
+                                                            Text(if (pendingImageIsEdit) "انتخاب مدل و ادامه" else "انتخاب مدل و ادامه")
+                                                        }
                                                     }
                                                 }
                                             }
