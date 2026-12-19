@@ -4879,7 +4879,7 @@ fun NaeemApp(
                             accessToken = chatAccessToken,
                             gatewayUrl = BuildConfig.CHAT_GATEWAY_URL,
                             onOpenTool = { toolId ->
-                                Toast.makeText(this@MainActivity, "ابزار انتخاب‌شده: $toolId", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(LocalContext.current, "ابزار انتخاب‌شده: $toolId", Toast.LENGTH_SHORT).show()
                             }
                         )
                     }
