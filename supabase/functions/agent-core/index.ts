@@ -18,6 +18,136 @@ Deno.serve(async (request: Request) => {
   if (request.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (request.method !== "GET" && request.method !== "POST" && request.method !== "DELETE") return reply({ error: { code: "METHOD_NOT_ALLOWED" } }, 405);
 
+
+  // Private daily evolution worker. This route is authenticated with a random
+  // Vault-backed secret and is intentionally independent from end-user sessions.
+  const workerUrl = new URL(request.url);
+  const workerPath = workerUrl.pathname.replace(/\\/+$/, "");
+  if (request.method === "POST" && workerPath.endsWith("/evolution/worker")) {
+    const supabaseUrl = (Deno.env.get("SUPABASE_URL") || "").replace(/\\/+$/, "");
+    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+    if (!supabaseUrl || !serviceKey) return reply({ error: { code: "WORKER_CONFIG_MISSING" } }, 503);
+    const secretResponse = await fetch(supabaseUrl + "/rest/v1/rpc/ema_evolution_cron_secret", {
+      method: "POST",
+      headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey, "Content-Type": "application/json" },
+      body: "{}",
+      signal: AbortSignal.timeout(10000),
+    }).catch(() => null);
+    const expectedSecret = secretResponse?.ok ? await secretResponse.json().catch(() => "") : "";
+    const suppliedSecret = request.headers.get("x-ema-evolution-secret") || "";
+    if (typeof expectedSecret !== "string" || expectedSecret.length < 48 || suppliedSecret.length !== expectedSecret.length) {
+      return reply({ error: { code: "WORKER_UNAUTHORIZED" } }, 401);
+    }
+    let mismatch = 0;
+    for (let i = 0; i < expectedSecret.length; i++) mismatch |= expectedSecret.charCodeAt(i) ^ suppliedSecret.charCodeAt(i);
+    if (mismatch !== 0) return reply({ error: { code: "WORKER_UNAUTHORIZED" } }, 401);
+
+    try {
+      const today = new Date().toISOString().slice(0, 10);
+      const dbHeaders = { apikey: serviceKey, Authorization: "Bearer " + serviceKey, "Content-Type": "application/json", Accept: "application/json" };
+      const dbGet = async (path: string) => {
+        const response = await fetch(supabaseUrl + "/rest/v1/" + path, { headers: dbHeaders, signal: AbortSignal.timeout(12000) });
+        if (!response.ok) throw new Error("WORKER_DATABASE_READ_FAILED_" + response.status);
+        return await response.json();
+      };
+      const admins = await dbGet("ema_admin_users?select=user_id&order=created_at.asc&limit=1");
+      const ownerId = admins?.[0]?.user_id;
+      if (typeof ownerId !== "string") return reply({ error: { code: "EVOLUTION_OWNER_NOT_CONFIGURED" } }, 503);
+      const existing = await dbGet("ema_evolution_entries?select=id&user_id=eq." + encodeURIComponent(ownerId) +
+        "&entry_date=eq." + today + "&entry_type=eq.learning&title=eq." + encodeURIComponent("گزارش تکامل روزانه ایما") + "&limit=1");
+      if (existing?.length) return reply({ ok: true, skipped: true, reason: "already_ran_today", date: today });
+
+      const searchKey = Deno.env.get("EMA_SEARCH_API_KEY") || "";
+      const searchProvider = (Deno.env.get("EMA_SEARCH_PROVIDER") || "brave").toLowerCase();
+      const queries = [
+        "latest Android Jetpack Compose keyboard insets window resize best practices",
+        "Supabase Edge Functions pg_cron scheduled jobs security best practices latest",
+        "latest AI model releases agent evaluation reliability software engineering December 2026",
+      ];
+      const sources: any[] = [];
+      const warnings: string[] = [];
+      if (searchKey && searchProvider === "brave") {
+        for (const query of queries) {
+          try {
+            const searchUrl = new URL("https://api.search.brave.com/res/v1/web/search");
+            searchUrl.searchParams.set("q", query);
+            searchUrl.searchParams.set("count", "4");
+            const response = await fetch(searchUrl, {
+              headers: { "X-Subscription-Token": searchKey, Accept: "application/json" },
+              signal: AbortSignal.timeout(16000),
+            });
+            if (!response.ok) { warnings.push("جست‌وجوی وب با وضعیت " + response.status + " پاسخ داد."); continue; }
+            const data = await response.json().catch(() => ({}));
+            for (const item of (data?.web?.results || []).slice(0, 4)) {
+              const url = typeof item?.url === "string" ? item.url : "";
+              const title = cleanText(item?.title, 240);
+              const snippet = cleanText(item?.description, 1400);
+              if (!url.startsWith("https://") || !title || !snippet || sources.some((s) => s.url === url)) continue;
+              sources.push({ title, url: url.slice(0, 1000), snippet, published: cleanText(item?.page_age || item?.age, 80) });
+            }
+          } catch (error) {
+            warnings.push(error instanceof Error ? error.message.slice(0, 120) : "خطای جست‌وجو");
+          }
+        }
+      } else {
+        warnings.push("کلید جست‌وجوی وب یا ارائه‌دهنده Brave روی سرور تنظیم نیست.");
+      }
+
+      let title = "گزارش تکامل روزانه ایما";
+      let summary = "چرخه روزانه اجرا شد، اما برای تحلیل هوشمند به مدل یا منبع جست‌وجوی قابل‌دسترسی نیاز است.";
+      let details = "این اجرا به‌صورت زمان‌بندی‌شده روی سرور انجام شد.\n\nمنابع جمع‌آوری‌شده: " + sources.length +
+        "\n\nمحدودیت‌ها: " + (warnings.join("؛ ") || "موردی ثبت نشد.") +
+        "\n\nهیچ تغییری در کد یا نسخه منتشرشده اعمال نشد؛ پیشنهادها تا ارزیابی و تست مستقل صرفاً ثبت می‌شوند.";
+      const groqKey = Deno.env.get("GROQ_API_KEY") || "";
+      if (sources.length && groqKey) {
+        const evidence = sources.slice(0, 10).map((s, i) => "[" + (i + 1) + "] " + s.title + "\n" + s.url + "\n" + s.snippet).join("\n\n");
+        const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+          method: "POST",
+          headers: { Authorization: "Bearer " + groqKey, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            model: Deno.env.get("GROQ_CHAT_MODEL") || "openai/gpt-oss-120b",
+            messages: [
+              { role: "system", content: "تو پژوهشگر مستقل و ممیز فنی ایما هستی. فقط بر اساس شواهد زیر گزارش فارسی بنویس. هیچ قابلیت یا تغییری را انجام‌شده ادعا نکن. سه بخش: یافته‌های تازه، فرصت‌های بهبود مشخص برای اپ اندروید/سرور ایما، ریسک‌ها و آزمون‌های لازم. اگر شواهد کافی نیست صریح بگو. خروجی JSON با کلیدهای summary و details باشد." },
+              { role: "user", content: "تاریخ UTC: " + today + "\nپژوهش روزانه ایما:\n" + evidence },
+            ],
+            temperature: 0.2,
+            max_tokens: 1400,
+            response_format: { type: "json_object" },
+          }),
+          signal: AbortSignal.timeout(35000),
+        });
+        if (response.ok) {
+          const data = await response.json().catch(() => ({}));
+          const content = data?.choices?.[0]?.message?.content;
+          const report = typeof content === "string" ? json(content) : null;
+          if (report && typeof report.summary === "string" && typeof report.details === "string") {
+            summary = cleanText(report.summary, 1200);
+            details = cleanText(report.details, 11000) + "\n\nیادداشت ایمنی: این گزارش پژوهشی است؛ هیچ کد یا تنظیم تولیدی به‌صورت خودکار تغییر نکرده است.";
+          } else warnings.push("پاسخ مدل برای گزارش روزانه قابل‌تجزیه نبود.");
+        } else warnings.push("مدل پژوهش با وضعیت " + response.status + " پاسخ داد.");
+      } else if (!groqKey) {
+        warnings.push("کلید Groq برای تحلیل روزانه در محیط این تابع موجود نیست؛ گزارش به‌صورت محدود ثبت شد.");
+      }
+
+      const insert = await fetch(supabaseUrl + "/rest/v1/ema_evolution_entries?select=id,entry_date,entry_type,title,summary,verification_status,created_at", {
+        method: "POST",
+        headers: { ...dbHeaders, Prefer: "return=representation" },
+        body: JSON.stringify({
+          user_id: ownerId, entry_date: today, entry_type: warnings.length ? "warning" : "learning",
+          title, summary, details, sources: sources.map(({ title, url, published }) => ({ title, url, published })),
+          confidence: sources.length ? 0.72 : 0.2, verification_status: "unverified",
+        }),
+        signal: AbortSignal.timeout(15000),
+      });
+      if (!insert.ok) return reply({ error: { code: "EVOLUTION_JOURNAL_WRITE_FAILED", status: insert.status } }, 502);
+      const saved = await insert.json().catch(() => []);
+      return reply({ ok: true, date: today, sources: sources.length, warnings, entry: saved?.[0] || null });
+    } catch (error) {
+      console.error("EMA daily evolution worker failed", error instanceof Error ? error.message : "UNKNOWN");
+      return reply({ error: { code: "EVOLUTION_WORKER_FAILED" } }, 500);
+    }
+  }
+
   const authorization = request.headers.get("Authorization") || "";
   if (!authorization.startsWith("Bearer ")) return reply({ error: { code: "UNAUTHORIZED", message: "برای استفاده از ایجنت ابتدا وارد حساب شو." } }, 401);
 
