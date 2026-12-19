@@ -113,12 +113,17 @@ Deno.serve(async (req: Request) => {
         encodeURIComponent(ownerId) + "&limit=1"
       );
       const config = Array.isArray(configs) ? configs[0] : null;
+      const messages = await rest(
+        "ema_channel_messages?select=sender_name,direction,text_body,received_at,status&owner_user_id=eq." +
+        encodeURIComponent(ownerId) + "&provider=eq.telegram&order=received_at.desc&limit=20"
+      );
       return json({
         ok: true,
         connected: Boolean(config?.enabled),
         bot: config ? { id: String(config.bot_id || ""), username: String(config.bot_username || "") } : null,
         webhook: config?.enabled ? "active" : "not_configured",
         ai: Deno.env.get("GEMINI_API_KEY") ? "configured" : "missing",
+        messages: Array.isArray(messages) ? messages : [],
       });
     }
 
