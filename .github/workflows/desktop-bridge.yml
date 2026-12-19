@@ -3,7 +3,7 @@ name: EMA ASI PLATFORM Windows Bridge
 on:
   workflow_dispatch:
   push:
-    branches: ["feature/pc-bridge-mvp", "feature/v2-foundation", "feature/ema-asi-platform"]
+    branches: ["feature/pc-bridge-mvp", "feature/v2-foundation", "feature/ema-asi-platform", "feature/ema-159-telegram-pc-bridge-20261218"]
   pull_request:
     branches: ["feature/v2-foundation"]
 
@@ -38,7 +38,7 @@ jobs:
           path: desktop-bridge/installer-output/NaeemAI-DesktopBridge-Setup-alpha1.exe
           if-no-files-found: error
       - name: Publish Windows installer download
-        if: github.event_name == 'push' && github.ref == 'refs/heads/feature/pc-bridge-mvp'
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/feature/pc-bridge-mvp' || github.ref == 'refs/heads/feature/ema-159-telegram-pc-bridge-20261218')
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ema-desktop-bridge-alpha1
