@@ -230,7 +230,7 @@ const generateTelegramImage = async (userId: string, chatId: string, prompt: str
   if (!item) throw new Error("تصویر در پاسخ سرویس پیدا نشد.");
   let bytes: Uint8Array;
   let mime = "image/png";
-  const encoded = String(item.b64_json || item.image_base64 || item.base64 || "").replace(/^data:image\\/[^;]+;base64,/i, "");
+  const encoded = String(item.b64_json || item.image_base64 || item.base64 || "").replace(/^data:image\/[^;]+;base64,/i, "");
   const imageUrl = String(item.url || item.image_url || "");
   if (encoded) {
     const binary = atob(encoded);
