@@ -289,6 +289,7 @@ private fun EmaThinkingBrandLogo(providerLabel: String, connectorId: String = ""
     val normalized = (connectorId.ifBlank { providerLabel }).lowercase()
     val asset = when {
         normalized.contains("higgsfield") -> "higgsfield.svg"
+        normalized.contains("nvidia") || normalized.contains("nemotron") -> "nvidia.svg"
         normalized.contains("anthropic") || normalized.contains("claude") -> "anthropic.svg"
         normalized.contains("openai") || normalized.contains("gpt") || normalized.contains("chatgpt") -> "openai.svg"
         normalized.contains("groq") -> "groq.svg"
