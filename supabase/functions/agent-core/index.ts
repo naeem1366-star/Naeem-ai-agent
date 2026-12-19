@@ -60,9 +60,9 @@ Deno.serve(async (request: Request) => {
       const searchKey = Deno.env.get("EMA_SEARCH_API_KEY") || "";
       const searchProvider = (Deno.env.get("EMA_SEARCH_PROVIDER") || "brave").toLowerCase();
       const queries = [
-        "latest Android Jetpack Compose keyboard insets window resize best practices",
-        "Supabase Edge Functions pg_cron scheduled jobs security best practices latest",
-        "latest AI model releases agent evaluation reliability software engineering December 2026",
+        'site:developer.android.com/develop/ui/compose/system/insets imePadding WindowInsets.ime',
+        'site:supabase.com/docs/guides/functions/schedule-functions pg_cron Edge Functions',
+        '(site:openai.com/index OR site:anthropic.com/news OR site:deepmind.google) AI agents evaluation models',
       ];
       const sources: any[] = [];
       const warnings: string[] = [];
@@ -115,6 +115,15 @@ Deno.serve(async (request: Request) => {
               const url = readTag("link").trim();
               const snippet = cleanText(readTag("description"), 1400);
               if (!url.startsWith("https://") || !titleText || !snippet || sources.some((s) => s.url === url)) continue;
+              let host = "";
+              try { host = new URL(url).hostname.toLowerCase(); } catch { continue; }
+              const allowed = queries[0] === query
+                ? host === "developer.android.com" || host.endsWith(".developer.android.com")
+                : query === queries[1]
+                  ? host === "supabase.com" || host.endsWith(".supabase.com") || host === "github.com"
+                  : host === "openai.com" || host.endsWith(".openai.com") || host === "anthropic.com" ||
+                    host.endsWith(".anthropic.com") || host === "deepmind.google" || host.endsWith(".deepmind.google");
+              if (!allowed) continue;
               sources.push({ title: titleText, url: url.slice(0, 1000), snippet, published: "" });
             }
           } catch (error) {
@@ -122,6 +131,32 @@ Deno.serve(async (request: Request) => {
           }
         }
         if (!sources.length) warnings.push("جست‌وجوی عمومی منبع قابل استنادی برنگرداند.");
+      }
+
+      const internalDiagnostics: any = { recent_agent_tasks: [], github_actions: [] };
+      try {
+        internalDiagnostics.recent_agent_tasks = await dbGet(
+          "agent_tasks?select=id,title,status,error_code,error_message,updated_at&user_id=eq." +
+          encodeURIComponent(ownerId) + "&order=updated_at.desc&limit=8"
+        );
+      } catch (error) {
+        warnings.push("خواندن وضعیت مأموریت‌های داخلی ممکن نشد.");
+      }
+      try {
+        const ciResponse = await fetch("https://api.github.com/repos/naeem1366-star/Naeem-ai-agent/actions/runs?per_page=6", {
+          headers: { Accept: "application/vnd.github+json", "User-Agent": "EMA-Evolution-Worker" },
+          signal: AbortSignal.timeout(12000),
+        });
+        if (ciResponse.ok) {
+          const ciData = await ciResponse.json().catch(() => ({}));
+          internalDiagnostics.github_actions = (ciData?.workflow_runs || []).slice(0, 6).map((run: any) => ({
+            name: cleanText(run?.name, 120), status: cleanText(run?.status, 40),
+            conclusion: cleanText(run?.conclusion, 40), branch: cleanText(run?.head_branch, 120),
+            updated_at: cleanText(run?.updated_at, 60), url: cleanText(run?.html_url, 500),
+          }));
+        } else warnings.push("خواندن وضعیت ساخت‌های GitHub ممکن نشد.");
+      } catch {
+        warnings.push("دسترسی به وضعیت ساخت‌های GitHub برقرار نشد.");
       }
 
       let title = "گزارش تکامل روزانه ایما";
