@@ -19,3 +19,7 @@ drop policy if exists "Users read own EMA evolution entries" on public.ema_evolu
 create policy "Users read own EMA evolution entries" on public.ema_evolution_entries
   for select to authenticated using (auth.uid() = user_id);
 -- Writes are server-mediated by authenticated agent-core; never trust model/client claims as verified.
+
+revoke all on public.ema_evolution_entries from anon;
+grant select on public.ema_evolution_entries to authenticated;
+grant all on public.ema_evolution_entries to service_role;
