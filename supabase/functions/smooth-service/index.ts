@@ -409,8 +409,11 @@ Deno.serve(async (request: Request) => {
   // Never silently select a paid model. APInex credentials remain server-side.
   const displayModelName = (modelId: string): string => {
     const raw = String(modelId || "");
-    const id = raw.replace(/^free\//i, "");
+    const id = raw.replace(/^free\//i, "").replace(/:free$/i, "");
     const known: Record<string, string> = {
+      "nvidia/nemotron-3.5-lightning": "NVIDIA Nemotron 3.5 Lightning",
+      "nvidia/nemotron-3.5-super-vl": "NVIDIA Nemotron 3.5 Super VL",
+      "nvidia/nemotron-3-ultra-550b-a55b": "NVIDIA Nemotron 3 Ultra",
       "claude-opus-4.6": "Claude Opus 4.6",
       "claude-sonnet-4.6": "Claude Sonnet 4.6",
       "gpt-6-luna": "GPT-6 Luna",
