@@ -439,6 +439,8 @@ fun NaeemApp(store: SecureConfigStore) {
             }
             modelPickerOptions = if (taskType == "chat") listOf(EmaModelOption("auto", "چت رایگان ایما", "auto", true)) else emptyList()
             modelPickerError = ""
+            selectedTaskModel = null
+            paidModelPending = null
             modelPickerLoading = true
             modelPickerOpen = true
             scope.launch {
@@ -1052,59 +1054,83 @@ fun NaeemApp(store: SecureConfigStore) {
                 containerColor = Panel,
                 title = { Text(modelPickerTitle, color = Gold) },
                 text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                        Text(
-                            when (selectedTaskType) {
-                                "image_edit" -> "مدل ویرایش عکس"
-                                "image_analysis" -> "مدل تحلیل عکس"
-                                "image_generate" -> "مدل رایگان یا پولی را انتخاب کن"
-                                else -> "مدل گفتگو را انتخاب کن"
-                            },
-                            color = Muted,
-                            style = MaterialTheme.typography.labelSmall
-                        )
+                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         if (modelPickerLoading) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                CircularProgressIndicator(modifier = Modifier.size(20.dp), color = Gold, strokeWidth = 2.dp)
-                                Text("در حال دریافت مدل‌های سازگار…", color = Muted)
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                CircularProgressIndicator(modifier = Modifier.size(16.dp), color = Gold, strokeWidth = 2.dp)
+                                Text("در حال دریافت مدل‌ها…", color = Muted, style = MaterialTheme.typography.labelSmall)
                             }
                         }
                         if (modelPickerOptions.isNotEmpty()) {
-                            LazyColumn(modifier = Modifier.heightIn(max = 220.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            // Only the model list scrolls; the confirmation actions stay pinned
+                            // in AlertDialog's button area and remain visible on short screens.
+                            LazyColumn(
+                                modifier = Modifier.fillMaxWidth().heightIn(max = 210.dp),
+                                verticalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
                                 items(modelPickerOptions) { option ->
+                                    val isSelected = selectedTaskModel?.id == option.id
                                     Card(
                                         modifier = Modifier.fillMaxWidth().clickable(enabled = !modelPickerLoading) {
-                                            if (option.free) {
-                                                selectedTaskModel = option
-                                                modelPickerConfirmed = true
-                                                modelPickerOpen = false
-                                                sendMessage(false)
-                                            } else {
-                                                paidModelPending = option
-                                            }
+                                            selectedTaskModel = option
                                         },
-                                        colors = CardDefaults.cardColors(containerColor = Color(0xFF292C33))
+                                        shape = RoundedCornerShape(9.dp),
+                                        colors = CardDefaults.cardColors(
+                                            containerColor = if (isSelected) Color(0xFF34343A) else Color(0xFF24262C)
+                                        ),
+                                        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                                     ) {
-                                        Row(Modifier.fillMaxWidth().padding(11.dp), verticalAlignment = Alignment.CenterVertically) {
-                                            Column(Modifier.weight(1f)) {
-                                                Text(option.name, color = Color.White, fontWeight = FontWeight.SemiBold)
-                                                Text(
-                                                    if (option.free) "رایگان · بدون کسر کردیت" else "مدل پولی · برای ادامه لمس کن و هزینه را تأیید کن",
-                                                    color = if (option.free) Color(0xFF9BE5C4) else Muted,
-                                                    style = MaterialTheme.typography.labelSmall
-                                                )
-                                            }
-                                            Icon(Icons.Default.ChevronRight, null, tint = Gold)
+                                        Row(
+                                            Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 7.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                option.name,
+                                                modifier = Modifier.weight(1f),
+                                                color = Color.White,
+                                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                maxLines = 1
+                                            )
+                                            Text(
+                                                if (isSelected) "✓" else "○",
+                                                color = if (isSelected) Gold else Muted,
+                                                fontWeight = FontWeight.Bold,
+                                                style = MaterialTheme.typography.bodySmall
+                                            )
                                         }
                                     }
                                 }
                             }
                         }
-                        if (modelPickerError.isNotBlank()) Text(modelPickerError, color = Color(0xFFFF9B91), style = MaterialTheme.typography.bodySmall)
+                        if (modelPickerError.isNotBlank()) {
+                            Text(modelPickerError, color = Color(0xFFFF9B91), style = MaterialTheme.typography.labelSmall)
+                        }
                     }
                 },
                 confirmButton = {
-                    TextButton(onClick = { modelPickerOpen = false }) { Text("بستن", color = Gold) }
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        TextButton(onClick = { modelPickerOpen = false }) {
+                            Text("انصراف", color = Muted)
+                        }
+                        TextButton(
+                            enabled = selectedTaskModel != null && !modelPickerLoading,
+                            onClick = {
+                                val chosen = selectedTaskModel
+                                if (chosen != null) {
+                                    if (chosen.free) {
+                                        modelPickerConfirmed = true
+                                        modelPickerOpen = false
+                                        sendMessage(false)
+                                    } else {
+                                        paidModelPending = chosen
+                                    }
+                                }
+                            }
+                        ) {
+                            Text("تأیید و ادامه", color = Gold)
+                        }
+                    }
                 }
             )
         }
