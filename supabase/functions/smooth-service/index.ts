@@ -1607,7 +1607,7 @@ Deno.serve(async (request: Request) => {
     if (request.method === "POST" && route === "/v1/images/generations") {
       const body = await jsonBody(request);
       const prompt = String(body?.prompt || "").trim();
-      const requestedModel = String(body?.model || "").trim();
+      let requestedModel = String(body?.model || "").trim();
       const count = Math.max(1, Math.min(10, Math.floor(Number(body?.n || 1))));
       const size = String(body?.size || "").trim();
       const quality = String(body?.quality || "").trim();
@@ -1629,6 +1629,27 @@ Deno.serve(async (request: Request) => {
       if (inputImages.length > 4 || inputImages.reduce((total, value) => total + value.length, 0) > 5_500_000 || inputImages.some((value) =>
         value.length > 5_500_000 || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=\s]+$/i.test(value))) {
         return reply({ error: { code: "INVALID_IMAGE_REFERENCES", message: "حداکثر چهار تصویر مرجع با فرمت JPEG، PNG یا WebP و حجم مناسب مجاز است." } }, 400);
+      }
+      if (requestedModel === "auto") {
+        try {
+          const autoCatalog = await fetchGisooCatalog("image");
+          const hasPositivePrice = (value: any): boolean => {
+            if (typeof value === "number") return Number.isFinite(value) && value > 0;
+            if (typeof value === "string") {
+              const parsed = Number(value.trim().replace(/,/g, "").replace(/[^0-9.eE+-]/g, ""));
+              return Number.isFinite(parsed) && parsed > 0;
+            }
+            if (Array.isArray(value)) return value.some(hasPositivePrice);
+            if (value && typeof value === "object") return Object.values(value).some(hasPositivePrice);
+            return false;
+          };
+          const selected = (autoCatalog?.data || []).find((entry: any) => String(entry?.id || "").trim() && hasPositivePrice(entry?.pricing));
+          if (!selected?.id) return reply({ error: { code: "GISOO_IMAGE_MODEL_UNAVAILABLE", message: "در حال حاضر مدل تصویر دارای تعرفه معتبر در دسترس نیست." } }, 503);
+          requestedModel = "gisoo:" + String(selected.id);
+        } catch (error) {
+          console.warn("EMA Telegram auto image model selection failed", error instanceof Error ? error.message : "unknown");
+          return reply({ error: { code: "GISOO_IMAGE_MODEL_UNAVAILABLE", message: "فهرست مدل‌های تصویر فعلاً در دسترس نیست." } }, 503);
+        }
       }
       if (requestedModel.startsWith("gisoo:")) {
         const gisooModel = requestedModel.substring("gisoo:".length);
