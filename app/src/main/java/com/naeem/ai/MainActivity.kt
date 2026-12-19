@@ -305,7 +305,7 @@ private fun EmaThinkingBrandLogo(providerLabel: String, connectorId: String = ""
         normalized.contains("notion") -> "notion.svg"
         normalized.contains("figma") -> "figma.svg"
         normalized.contains("slack") -> "slack.svg"
-        else -> ""
+        else -> "ema.svg"
     }
     val drawable = remember(asset) {
         if (asset.isBlank()) null else runCatching {
