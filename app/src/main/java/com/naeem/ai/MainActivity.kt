@@ -3552,14 +3552,14 @@ fun NaeemApp(
                                                     else -> 0.0
                                                 }
                                                 val chooseThisModel = {
-                                                    if (estimate <= 0.0) {
+                                                    if (estimate <= 0.0 && !option.isFree) {
                                                         error = "هزینه مدل «${cleanEmaModelName(option.name)}» قابل محاسبه نیست؛ هیچ هزینه‌ای کسر نمی‌شود."
                                                     } else {
                                                         pendingImageEditModelId = if (pendingImageIsEdit) option.id else ""
                                                         pendingImageEditModelName = cleanEmaModelName(option.name)
-                                                        imageModel = "gisoo:" + option.id
+                                                        imageModel = if (option.isFree) option.id else "gisoo:" + option.id
                                                         store.saveImageModel(imageModel)
-                                                        pendingImageEstimateCredits = kotlin.math.ceil(estimate * 1.15).toLong().coerceAtLeast(1L)
+                                                        pendingImageEstimateCredits = if (option.isFree) 0L else kotlin.math.ceil(estimate * 1.15).toLong().coerceAtLeast(1L)
                                                         showChatImageEditModelPicker = false
                                                         showImageCostConfirm = true
                                                     }
@@ -3613,8 +3613,9 @@ fun NaeemApp(
                                 containerColor = Panel,
                                 title = { Text(if (pendingImageIsEdit) "تأیید هزینه ویرایش عکس" else "تأیید هزینه ساخت تصویر", color = Gold) },
                                 text = { Text(
-                                    "مدل انتخابی: $pendingImageEditModelName. " +
-                                        "برآورد اولیه حدود " + java.text.NumberFormat.getNumberInstance(java.util.Locale.US).format(pendingImageEstimateCredits) +
+                                    if (pendingImageEstimateCredits <= 0L) "مدل انتخابی: $pendingImageEditModelName. این مدل در مسیر رایگان اجرا می‌شود و از کیف پول ایما اعتباری کسر نمی‌شود."
+                                    else "مدل انتخابی: $pendingImageEditModelName. برآورد اولیه حدود " +
+                                        java.text.NumberFormat.getNumberInstance(java.util.Locale.US).format(pendingImageEstimateCredits) +
                                         " کردیت است. مبلغ نهایی براساس تعرفه و مصرف واقعی محاسبه می‌شود؛ پیش از تأیید هیچ هزینه‌ای کسر نمی‌شود."
                                 ) },
                                 confirmButton = { TextButton(onClick = {
