@@ -3,7 +3,9 @@ package com.ema.junior
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -11,17 +13,18 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.Explore
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.School
-import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -31,18 +34,51 @@ import androidx.compose.ui.unit.sp
 import com.ema.junior.data.AuthRepository
 import kotlinx.coroutines.launch
 
-private val Night = Color(0xFF101326)
-private val Panel = Color(0xFF1A2038)
-private val Teal = Color(0xFF68D6C8)
-private val Gold = Color(0xFFFFD27A)
-private val Soft = Color(0xFFB8C0D8)
+private val Ink = Color(0xFF10152B)
+private val Glass = Color(0xD91A2340)
+private val GlassLight = Color(0xB82B3658)
+private val Cyan = Color(0xFF69D8E8)
+private val Violet = Color(0xFF9C82FF)
+private val Gold = Color(0xFFFFD477)
+private val TextSoft = Color(0xFFE0E7FF)
+private val Muted = Color(0xFFB7C3E2)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val auth = AuthRepository(applicationContext)
-        setContent { MaterialTheme(colorScheme = darkColorScheme(primary = Teal, secondary = Gold, background = Night, surface = Panel)) { JuniorApp(auth) } }
+        setContent {
+            MaterialTheme(
+                colorScheme = darkColorScheme(primary = Cyan, secondary = Gold, background = Ink, surface = Glass),
+                typography = Typography(
+                    headlineLarge = MaterialTheme.typography.headlineLarge.copy(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.ExtraBold),
+                    headlineMedium = MaterialTheme.typography.headlineMedium.copy(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Bold),
+                    titleLarge = MaterialTheme.typography.titleLarge.copy(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Bold),
+                    bodyLarge = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.SansSerif, lineHeight = 25.sp),
+                    bodyMedium = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.SansSerif, lineHeight = 22.sp)
+                )
+            ) { JuniorApp(auth) }
+        }
     }
+}
+
+@Composable
+private fun SharedBackdrop() {
+    Image(
+        painter = painterResource(id = R.drawable.junior_background),
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        modifier = Modifier.fillMaxSize().blur(15.dp)
+    )
+    Box(
+        Modifier.fillMaxSize().background(
+            Brush.verticalGradient(
+                listOf(Color(0xC9081029), Color(0xE6101732), Color(0xEF10152B)),
+                startY = 0f, endY = 1900f
+            )
+        )
+    )
+    Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0x3D806DFF), Color.Transparent), radius = 900f)))
 }
 
 @Composable
@@ -52,103 +88,531 @@ private fun JuniorApp(auth: AuthRepository) {
     var password by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf("") }
+    var selectedAnswer by remember { mutableIntStateOf(-1) }
+    var quizDone by remember { mutableStateOf(false) }
+    var missionClaimed by remember { mutableStateOf(false) }
+    var xp by remember { mutableIntStateOf(120) }
+    var stars by remember { mutableIntStateOf(8) }
     val scope = rememberCoroutineScope()
+    val snackbar = remember { SnackbarHostState() }
 
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF171D36), Night, Color(0xFF111827))))) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp, vertical = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Spacer(Modifier.height(18.dp))
-            BrandMark()
-            Spacer(Modifier.height(26.dp))
-            when (page) {
-                "welcome" -> {
-                    Text("دنیای کشف و یادگیری", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                    Spacer(Modifier.height(10.dp))
-                    Text("یاد بگیر، تجربه کن، بساز و با خیال راحت رشد کن.", color = Soft, textAlign = TextAlign.Center, fontSize = 15.sp)
-                    Spacer(Modifier.height(28.dp))
-                    FeatureCard(Icons.Rounded.School, "یادگیری بازی‌وار", "درس‌ها و چالش‌های کوتاه برای کشف مهارت‌های تازه")
-                    FeatureCard(Icons.Rounded.Explore, "مأموریت‌های واقعی", "فعالیت‌های امن در دنیای واقعی و طبیعت")
-                    FeatureCard(Icons.Rounded.Star, "ستاره و نشان", "پاداش برای تلاش، خلاقیت و همکاری")
-                    Spacer(Modifier.height(24.dp))
-                    PrimaryButton("ورود با ایمیل") { page = "login" }
-                    Spacer(Modifier.height(10.dp))
-                    OutlinedButton(onClick = { page = "signup" }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) { Text("ساخت حساب جدید") }
-                }
-                "login", "signup", "recover" -> {
-                    val title = when(page) { "login" -> "خوش برگشتی!"; "signup" -> "شروع ماجراجویی"; else -> "بازیابی رمز عبور" }
-                    Text(title, color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(8.dp))
-                    Text("ورود و ثبت‌نام با ایمیل", color = Soft)
-                    Spacer(Modifier.height(26.dp))
-                    OutlinedTextField(email, { email = it }, label = { Text("ایمیل") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email), modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp))
-                    if (page != "recover") {
-                        Spacer(Modifier.height(12.dp))
-                        OutlinedTextField(password, { password = it }, label = { Text("رمز عبور") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp))
-                    }
-                    Spacer(Modifier.height(18.dp))
-                    PrimaryButton(if (page == "login") "ورود" else if (page == "signup") "ساخت حساب" else "ارسال لینک بازیابی", enabled = !busy) {
-                        if (email.isBlank() || (page != "recover" && password.length < 8)) notice = "ایمیل را وارد کن؛ رمز عبور باید حداقل ۸ نویسه باشد."
-                        else {
-                            busy = true; notice = ""
-                            scope.launch {
-                                val result = when(page) { "login" -> auth.signIn(email.trim(), password); "signup" -> auth.signUp(email.trim(), password); else -> auth.recover(email.trim()) }
-                                busy = false; notice = result.message
-                                if (result.ok && page == "login" && auth.hasSession) page = "home"
-                                if (result.ok && page == "signup") page = "login"
-                            }
+    Box(Modifier.fillMaxSize()) {
+        SharedBackdrop()
+        Scaffold(
+            containerColor = Color.Transparent,
+            snackbarHost = { SnackbarHost(snackbar) },
+            bottomBar = {
+                if (page in listOf("home", "academy", "missions", "community", "rewards", "profile")) {
+                    NavigationBar(containerColor = Color(0xE9151D36), tonalElevation = 0.dp) {
+                        val tabs = listOf(
+                            Triple("home", "خانه", Icons.Rounded.Home),
+                            Triple("academy", "یادگیری", Icons.Rounded.School),
+                            Triple("missions", "مأموریت", Icons.Rounded.Explore),
+                            Triple("community", "دوستان", Icons.Rounded.Groups),
+                            Triple("rewards", "جایزه", Icons.Rounded.EmojiEvents)
+                        )
+                        tabs.forEach { (key, label, icon) ->
+                            NavigationBarItem(
+                                selected = page == key,
+                                onClick = { page = key },
+                                icon = { Icon(icon, contentDescription = null) },
+                                label = { Text(label, fontSize = 10.sp, fontWeight = FontWeight.SemiBold) },
+                                colors = NavigationBarItemDefaults.colors(selectedIconColor = Gold, selectedTextColor = Gold, indicatorColor = Color(0x553F5481), unselectedIconColor = Muted, unselectedTextColor = Muted)
+                            )
                         }
                     }
-                    if (busy) { Spacer(Modifier.height(12.dp)); CircularProgressIndicator(color = Teal) }
-                    if (notice.isNotBlank()) { Spacer(Modifier.height(14.dp)); Text(notice, color = if (notice.contains("موفق") || notice.contains("ارسال")) Teal else Gold, textAlign = TextAlign.Center) }
-                    TextButton(onClick = { page = when(page) { "login" -> "recover"; "signup" -> "login"; else -> "login" } }) { Text(if (page == "login") "رمز عبور را فراموش کرده‌ای؟" else "بازگشت به ورود") }
-                    TextButton(onClick = { page = if (page == "signup") "login" else "signup" }) { Text(if (page == "signup") "قبلاً حساب داری؟ ورود" else "حساب نداری؟ ثبت‌نام") }
-                    if (!auth.configured) Text("اتصال سرور در حال آماده‌سازی است؛ ورود واقعی پس از تنظیم امن کلید عمومی فعال می‌شود.", color = Soft, fontSize = 12.sp, textAlign = TextAlign.Center)
-                }
-                else -> {
-                    Text("سلام! خوش اومدی 👋", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(8.dp))
-                    Text("امروز دوست داری چی کشف کنی؟", color = Soft)
-                    Spacer(Modifier.height(24.dp))
-                    FeatureCard(Icons.Rounded.School, "آکادمی", "زبان، علوم، برنامه‌نویسی و هنر")
-                    FeatureCard(Icons.Rounded.Explore, "مأموریت‌ها", "چالش‌های امن و واقعی")
-                    FeatureCard(Icons.Rounded.Star, "جایزه‌ها", "پیشرفت و نشان‌های تو")
-                    Spacer(Modifier.height(18.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Rounded.Lock, null, tint = Teal, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("حریم خصوصی و ایمنی در اولویت‌اند.", color = Soft, fontSize = 12.sp) }
-                    Spacer(Modifier.height(20.dp))
-                    OutlinedButton(onClick = { scope.launch { auth.signOut(); page = "welcome" } }) { Text("خروج از حساب") }
                 }
             }
-            Spacer(Modifier.height(26.dp))
-            Text("EMA JUNIOR  •  نسخه آزمایشی ۰.۱", color = Color(0xFF77819F), fontSize = 11.sp)
+        ) { padding ->
+            Column(
+                Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 18.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                when (page) {
+                    "welcome" -> WelcomeScreen(
+                        onLogin = { page = "login" },
+                        onSignup = { page = "signup" }
+                    )
+                    "login", "signup", "recover" -> AuthScreen(
+                        page = page, email = email, password = password, busy = busy, notice = notice,
+                        onEmail = { email = it }, onPassword = { password = it },
+                        onBack = { page = "welcome"; notice = "" },
+                        onSwitch = { page = it; notice = "" },
+                        onSubmit = {
+                            if (email.isBlank() || (page != "recover" && password.length < 8)) {
+                                notice = "ایمیل را وارد کن؛ رمز عبور باید حداقل ۸ نویسه باشد."
+                            } else {
+                                busy = true
+                                notice = ""
+                                scope.launch {
+                                    val result = when (page) {
+                                        "login" -> auth.signIn(email.trim(), password)
+                                        "signup" -> auth.signUp(email.trim(), password)
+                                        else -> auth.recover(email.trim())
+                                    }
+                                    busy = false
+                                    notice = result.message
+                                    if (result.ok && page == "login" && auth.hasSession) page = "home"
+                                    if (result.ok && page == "signup") page = "login"
+                                }
+                            }
+                        }
+                    )
+                    "home" -> HomeScreen(xp, stars, onNavigate = { page = it }, onProfile = { page = "profile" })
+                    "academy" -> AcademyScreen(
+                        onLesson = { page = "lesson"; selectedAnswer = -1; quizDone = false },
+                        onBack = { page = "home" }
+                    )
+                    "lesson" -> LessonScreen(
+                        selected = selectedAnswer, done = quizDone,
+                        onSelect = { selectedAnswer = it },
+                        onCheck = {
+                            quizDone = true
+                            if (selectedAnswer == 1) { xp += 20; stars += 1 }
+                        },
+                        onBack = { page = "academy" }
+                    )
+                    "missions" -> MissionsScreen(
+                        claimed = missionClaimed,
+                        onClaim = {
+                            missionClaimed = true
+                            xp += 15
+                            scope.launch { snackbar.showSnackbar("درخواست مأموریت ثبت شد؛ تأیید نهایی باید از مسیر ایمن سرور انجام شود.") }
+                        }
+                    )
+                    "community" -> CommunityScreen(onProfile = { page = "profile" })
+                    "rewards" -> RewardsScreen(xp, stars)
+                    "profile" -> ProfileScreen(
+                        email = email,
+                        onBack = { page = "home" },
+                        onLogout = {
+                            scope.launch {
+                                auth.signOut()
+                                page = "welcome"
+                                notice = ""
+                            }
+                        }
+                    )
+                    else -> HomeScreen(xp, stars, onNavigate = { page = it }, onProfile = { page = "profile" })
+                }
+                Spacer(Modifier.height(20.dp))
+                Text("ایما جونیور  •  یاد بگیر، کشف کن، رشد کن", color = Color(0xFFB7C3E2), fontSize = 11.sp, textAlign = TextAlign.Center)
+            }
         }
     }
 }
 
 @Composable
-private fun BrandMark() {
-    Box(Modifier.size(82.dp).background(Color(0xFF222B49), CircleShape), contentAlignment = Alignment.Center) {
-        Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = Gold, modifier = Modifier.size(38.dp))
+private fun BrandHeader(compact: Boolean = false) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+        Box(Modifier.size(if (compact) 42.dp else 58.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Violet, Cyan))), contentAlignment = Alignment.Center) {
+            Icon(Icons.Rounded.AutoAwesome, null, tint = Color.White, modifier = Modifier.size(if (compact) 22.dp else 30.dp))
+        }
+        Spacer(Modifier.width(12.dp))
+        Column {
+            Text("ایما", color = Color.White, fontSize = if (compact) 23.sp else 31.sp, fontWeight = FontWeight.Black)
+            Text("J U N I O R", color = Gold, fontSize = if (compact) 9.sp else 11.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+private fun WelcomeScreen(onLogin: () -> Unit, onSignup: () -> Unit) {
+    Spacer(Modifier.height(26.dp))
+    BrandHeader()
+    Spacer(Modifier.height(32.dp))
+    Text("دنیای بزرگِ کشف‌های تو!", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
+    Spacer(Modifier.height(10.dp))
+    Text("یاد بگیر، دوست پیدا کن، مأموریت انجام بده و چیزهای تازه بساز.", color = TextSoft, fontSize = 15.sp, textAlign = TextAlign.Center)
+    Spacer(Modifier.height(26.dp))
+    GlassPanel {
+        FeatureRow(Icons.Rounded.School, "آکادمی بازی‌وار", "زبان، علوم، هنر و برنامه‌نویسی")
+        FeatureRow(Icons.Rounded.Explore, "مأموریت‌های واقعی", "چالش‌های امن بیرون از صفحه")
+        FeatureRow(Icons.Rounded.Groups, "جامعه دوستان", "با احترام و امنیت کنار هم")
+        FeatureRow(Icons.Rounded.EmojiEvents, "ستاره و جایزه", "پیشرفت با تلاش و خلاقیت")
+    }
+    Spacer(Modifier.height(22.dp))
+    GradientButton("ورود به دنیای من", onLogin)
+    Spacer(Modifier.height(10.dp))
+    OutlinedButton(onClick = onSignup, modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(18.dp), colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)) {
+        Text("ساخت حساب جدید", fontWeight = FontWeight.Bold)
+    }
+    Spacer(Modifier.height(18.dp))
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Rounded.Shield, null, tint = Cyan, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(7.dp))
+        Text("فضای امن با همراهی خانواده", color = TextSoft, fontSize = 12.sp)
+    }
+}
+
+@Composable
+private fun AuthScreen(
+    page: String, email: String, password: String, busy: Boolean, notice: String,
+    onEmail: (String) -> Unit, onPassword: (String) -> Unit,
+    onBack: () -> Unit, onSwitch: (String) -> Unit, onSubmit: () -> Unit
+) {
+    Spacer(Modifier.height(10.dp))
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = onBack) { Icon(Icons.Rounded.ArrowBack, null, tint = Color.White) }
+        Spacer(Modifier.weight(1f))
+        BrandHeader(compact = true)
+        Spacer(Modifier.weight(1f))
+        Spacer(Modifier.width(44.dp))
+    }
+    Spacer(Modifier.height(30.dp))
+    Text(
+        when (page) { "login" -> "دوباره دیدمت! ✨"; "signup" -> "ماجراجویی شروع می‌شه!"; else -> "رمزت رو پیدا کنیم" },
+        color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center
+    )
+    Spacer(Modifier.height(8.dp))
+    Text("با حساب خودت وارد دنیای ایما جونیور شو", color = TextSoft, fontSize = 14.sp, textAlign = TextAlign.Center)
+    Spacer(Modifier.height(24.dp))
+    GlassPanel {
+        OutlinedTextField(
+            value = email, onValueChange = onEmail, modifier = Modifier.fillMaxWidth(),
+            label = { Text("ایمیل") }, leadingIcon = { Icon(Icons.Rounded.Email, null, tint = Cyan) },
+            singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+            shape = RoundedCornerShape(17.dp), colors = juniorFieldColors()
+        )
+        if (page != "recover") {
+            Spacer(Modifier.height(12.dp))
+            OutlinedTextField(
+                value = password, onValueChange = onPassword, modifier = Modifier.fillMaxWidth(),
+                label = { Text("رمز عبور (حداقل ۸ نویسه)") }, leadingIcon = { Icon(Icons.Rounded.Lock, null, tint = Cyan) },
+                singleLine = true, visualTransformation = PasswordVisualTransformation(),
+                shape = RoundedCornerShape(17.dp), colors = juniorFieldColors()
+            )
+        }
+        Spacer(Modifier.height(18.dp))
+        GradientButton(
+            when (page) { "login" -> "ورود"; "signup" -> "ساخت حساب"; else -> "ارسال لینک بازیابی" },
+            onClick = onSubmit, enabled = !busy
+        )
+        if (busy) {
+            Spacer(Modifier.height(12.dp))
+            CircularProgressIndicator(color = Cyan, modifier = Modifier.size(26.dp), strokeWidth = 2.dp)
+        }
+        if (notice.isNotBlank()) {
+            Spacer(Modifier.height(12.dp))
+            Text(notice, color = if (notice.contains("موفق") || notice.contains("ارسال")) Cyan else Gold, textAlign = TextAlign.Center, fontSize = 13.sp)
+        }
+        Spacer(Modifier.height(8.dp))
+        TextButton(onClick = { onSwitch(if (page == "login") "recover" else "login") }, modifier = Modifier.fillMaxWidth()) {
+            Text(if (page == "login") "رمز عبورم رو فراموش کردم" else "بازگشت به ورود", color = TextSoft)
+        }
+        if (page != "recover") {
+            TextButton(onClick = { onSwitch(if (page == "signup") "login" else "signup") }, modifier = Modifier.fillMaxWidth()) {
+                Text(if (page == "signup") "قبلاً حساب ساختی؟ ورود" else "حساب نداری؟ ثبت‌نام کن", color = Gold)
+            }
+        }
+    }
+}
+
+@Composable
+private fun juniorFieldColors() = OutlinedTextFieldDefaults.colors(
+    focusedTextColor = Color.White, unfocusedTextColor = Color.White,
+    focusedBorderColor = Cyan, unfocusedBorderColor = Color(0x667F91BD),
+    focusedLabelColor = Cyan, unfocusedLabelColor = Muted,
+    cursorColor = Cyan, focusedContainerColor = Color(0x332D3A5D),
+    unfocusedContainerColor = Color(0x222D3A5D)
+)
+
+@Composable
+private fun HomeScreen(xp: Int, stars: Int, onNavigate: (String) -> Unit, onProfile: () -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text("سلام قهرمان! 👋", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
+            Text("امروز قراره چی کشف کنی؟", color = TextSoft, fontSize = 14.sp)
+        }
+        IconButton(onClick = onProfile) {
+            Icon(Icons.Rounded.AccountCircle, null, tint = Gold, modifier = Modifier.size(34.dp))
+        }
+    }
+    Spacer(Modifier.height(18.dp))
+    GlassPanel {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            StatPill("سطح ۲", Icons.Rounded.Bolt, Cyan)
+            StatPill("$xp XP", Icons.Rounded.Star, Gold)
+            StatPill("$stars ستاره", Icons.Rounded.EmojiEvents, Violet)
+        }
+        Spacer(Modifier.height(16.dp))
+        Text("مسیر پیشرفت تو", color = Color.White, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(9.dp))
+        LinearProgressIndicator(progress = { (xp % 200) / 200f }, modifier = Modifier.fillMaxWidth().height(9.dp).clip(CircleShape), color = Cyan, trackColor = Color(0x553B4C70))
+        Spacer(Modifier.height(6.dp))
+        Text("فقط ۸۰ امتیاز تا مرحله بعدی!", color = Muted, fontSize = 11.sp)
+    }
+    Spacer(Modifier.height(18.dp))
+    SectionHeading("دنیای تو", "همه بخش‌ها")
+    HomeTile(Icons.Rounded.MenuBook, "آکادمی یادگیری", "درس‌های کوتاه و سرگرم‌کننده", Cyan) { onNavigate("academy") }
+    HomeTile(Icons.Rounded.Explore, "مأموریت‌های امروز", "از صفحه بیرون برو و کشف کن", Violet) { onNavigate("missions") }
+    HomeTile(Icons.Rounded.Groups, "دوستان و جامعه", "ایده‌ها و پروژه‌ها را به اشتراک بگذار", Gold) { onNavigate("community") }
+    HomeTile(Icons.Rounded.EmojiEvents, "گنجینه جایزه‌ها", "ستاره‌ها و نشان‌های تو", Color(0xFFFFA86B)) { onNavigate("rewards") }
+    Spacer(Modifier.height(12.dp))
+    GlassPanel {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.Lightbulb, null, tint = Gold, modifier = Modifier.size(28.dp))
+            Spacer(Modifier.width(10.dp))
+            Column {
+                Text("پیشنهاد امروز", color = Gold, fontWeight = FontWeight.Bold)
+                Text("یک چیز تازه درباره آسمان شب یاد بگیر و با خانواده درباره‌اش حرف بزن.", color = TextSoft, fontSize = 13.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun AcademyScreen(onLesson: () -> Unit, onBack: () -> Unit) {
+    PageTitle("آکادمی کشف", "هر روز یک قدم به مهارت تازه نزدیک‌تر شو", Icons.Rounded.School)
+    CourseCard("انگلیسی ماجراجو", "واژه‌ها و مکالمه‌های روزمره", "درس ۱ از ۶", 0.25f, Cyan, onLesson)
+    CourseCard("آزمایشگاه علوم", "از طبیعت تا رازهای فضا", "شروع دوره", 0.0f, Violet, onLesson)
+    CourseCard("کدنویسی خلاق", "با منطق، بازی و داستان بساز", "شروع دوره", 0.0f, Gold, onLesson)
+    CourseCard("هنر و طراحی", "ایده‌هایت را به تصویر تبدیل کن", "شروع دوره", 0.0f, Color(0xFFFFA86B), onLesson)
+    Spacer(Modifier.height(10.dp))
+    Text("درس‌ها در نسخه آزمایشی به‌صورت نمونه نمایش داده می‌شوند؛ پیشرفت نهایی باید از سرور ثبت شود.", color = Muted, fontSize = 11.sp, textAlign = TextAlign.Center)
+}
+
+@Composable
+private fun LessonScreen(selected: Int, done: Boolean, onSelect: (Int) -> Unit, onCheck: () -> Unit, onBack: () -> Unit) {
+    PageTitle("درس کوتاه", "یک سؤال کوچک برای سنجش یادگیری", Icons.Rounded.MenuBook)
+    GlassPanel {
+        Text("واژه امروز: Curious", color = Gold, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
+        Spacer(Modifier.height(8.dp))
+        Text("معنی کلمه Curious چیست؟", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(15.dp))
+        listOf("خسته", "کنجکاو", "عصبانی").forEachIndexed { index, answer ->
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = 5.dp).clip(RoundedCornerShape(14.dp))
+                    .background(if (selected == index) Color(0x665D70A5) else Color(0x223D4B70))
+                    .clickable(enabled = !done) { onSelect(index) }.padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                RadioButton(selected == index, onClick = { if (!done) onSelect(index) }, colors = RadioButtonDefaults.colors(selectedColor = Cyan, unselectedColor = Muted))
+                Spacer(Modifier.width(8.dp))
+                Text(answer, color = Color.White, fontSize = 15.sp)
+            }
+        }
+        if (done) {
+            Spacer(Modifier.height(10.dp))
+            Text(if (selected == 1) "آفرین! پاسخ درست بود ⭐" else "اشکالی نداره؛ پاسخ درست «کنجکاو» بود.", color = if (selected == 1) Cyan else Gold, fontWeight = FontWeight.Bold)
+        } else {
+            Spacer(Modifier.height(12.dp))
+            GradientButton("بررسی پاسخ", onCheck, enabled = selected >= 0)
+        }
+    }
+}
+
+@Composable
+private fun MissionsScreen(claimed: Boolean, onClaim: () -> Unit) {
+    PageTitle("مأموریت‌های واقعی", "چالش‌های امن برای تجربه دنیای اطراف", Icons.Rounded.Explore)
+    MissionCard("ردیاب طبیعت", "در مسیر پیاده‌روی، سه برگ متفاوت پیدا کن و تفاوت شکلشان را یادداشت کن.", "۱۰ دقیقه", Icons.Rounded.Park, Cyan)
+    MissionCard("حرکت قهرمانی", "با همراهی بزرگ‌ترها یک پیاده‌روی کوتاه و آرام انجام بده.", "۱۵ دقیقه", Icons.Rounded.DirectionsWalk, Violet)
+    MissionCard("سازنده کوچک", "با وسایل بی‌خطر خانه یک وسیله کاربردی ساده طراحی کن.", "۲۰ دقیقه", Icons.Rounded.Handyman, Gold)
+    GlassPanel {
+        Text("ثبت مأموریت نمونه", color = Color.White, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(6.dp))
+        Text("برای حفظ حریم خصوصی، ارسال عکس چهره یا ویدئوی بدن لازم نیست. تأیید نهایی مأموریت باید توسط سرور و در صورت نیاز خانواده انجام شود.", color = TextSoft, fontSize = 12.sp)
+        Spacer(Modifier.height(12.dp))
+        GradientButton(if (claimed) "درخواست ثبت شد" else "من این مأموریت را انجام دادم", onClaim, enabled = !claimed)
+    }
+}
+
+@Composable
+private fun CommunityScreen(onProfile: () -> Unit) {
+    PageTitle("جامعه دوستان", "جایی برای ایده‌ها، پروژه‌ها و پرسش‌ها", Icons.Rounded.Groups)
+    GlassPanel {
+        Icon(Icons.Rounded.Forum, null, tint = Cyan, modifier = Modifier.size(38.dp))
+        Spacer(Modifier.height(10.dp))
+        Text("اینجا قراره با هم چیزهای جالب بسازیم!", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+        Text("پست‌ها، گروه‌ها و گفت‌وگوها پس از تکمیل اتصال امن سرویس اجتماعی نمایش داده می‌شوند.", color = TextSoft, fontSize = 13.sp, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(14.dp))
+        OutlinedButton(onClick = onProfile, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(15.dp), colors = ButtonDefaults.outlinedButtonColors(contentColor = Gold)) {
+            Icon(Icons.Rounded.Shield, null); Spacer(Modifier.width(8.dp)); Text("تنظیمات ایمنی و حساب")
+        }
     }
     Spacer(Modifier.height(12.dp))
-    Text("ایما", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
-    Text("JUNIOR", color = Teal, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
+    GlassPanel {
+        Text("قانون طلایی دوستی", color = Gold, fontWeight = FontWeight.Bold)
+        Text("اطلاعات شخصی، آدرس، مدرسه و شماره تماس را در فضای عمومی منتشر نکن. هر وقت چیزی ناراحتت کرد، گزارش بده و از یک بزرگ‌تر مورداعتماد کمک بگیر.", color = TextSoft, fontSize = 13.sp)
+    }
 }
 
 @Composable
-private fun FeatureCard(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, subtitle: String) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp).background(Panel, RoundedCornerShape(20.dp)).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(46.dp).background(Color(0xFF293452), RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) { Icon(icon, null, tint = if (title.contains("جایزه")) Gold else Teal, modifier = Modifier.size(24.dp)) }
-        Spacer(Modifier.width(14.dp))
+private fun RewardsScreen(xp: Int, stars: Int) {
+    PageTitle("گنجینه جایزه‌ها", "پاداش برای تلاش، خلاقیت و مهربانی", Icons.Rounded.EmojiEvents)
+    GlassPanel {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+            StatPill("$stars", Icons.Rounded.Star, Gold)
+            StatPill("$xp XP", Icons.Rounded.Bolt, Cyan)
+            StatPill("سطح ۲", Icons.Rounded.EmojiEvents, Violet)
+        }
+    }
+    Spacer(Modifier.height(15.dp))
+    listOf("اولین قدم" to "اولین درس را کامل کن", "کاشف طبیعت" to "یک مأموریت طبیعت را انجام بده", "دوست همراه" to "به یک دوست کمک کن").forEachIndexed { i, pair ->
+        GlassPanel {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(48.dp).clip(CircleShape).background(Color(0x443F4D72)), contentAlignment = Alignment.Center) {
+                    Icon(if (i == 0) Icons.Rounded.School else if (i == 1) Icons.Rounded.Park else Icons.Rounded.Favorite, null, tint = if (i == 0) Gold else Muted, modifier = Modifier.size(25.dp))
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(pair.first, color = Color.White, fontWeight = FontWeight.Bold)
+                    Text(pair.second, color = Muted, fontSize = 12.sp)
+                }
+                Text(if (i == 0) "در راه" else "قفل", color = Muted, fontSize = 11.sp)
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+    }
+    Text("امتیازهای این صفحه نمایشی‌اند و تا اتصال کامل به سامانه پاداش، ارزش قابل خرج‌کردن ندارند.", color = Muted, fontSize = 11.sp, textAlign = TextAlign.Center)
+}
+
+@Composable
+private fun ProfileScreen(email: String, onBack: () -> Unit, onLogout: () -> Unit) {
+    PageTitle("پروفایل من", "حساب و امنیت", Icons.Rounded.AccountCircle)
+    GlassPanel {
+        Box(Modifier.size(76.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Violet, Cyan))), contentAlignment = Alignment.Center) {
+            Icon(Icons.Rounded.Person, null, tint = Color.White, modifier = Modifier.size(42.dp))
+        }
+        Spacer(Modifier.height(12.dp))
+        Text("ماجراجوی ایما", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        Text(email.ifBlank { "ایمیل حساب" }, color = TextSoft, fontSize = 13.sp)
+    }
+    Spacer(Modifier.height(12.dp))
+    GlassPanel {
+        FeatureRow(Icons.Rounded.Shield, "ایمنی و حریم خصوصی", "گزارش، مسدودسازی و تنظیمات خانواده")
+        FeatureRow(Icons.Rounded.Notifications, "اعلان‌ها", "مدیریت پیام‌ها و یادآوری‌ها")
+        FeatureRow(Icons.Rounded.Schedule, "زمان استفاده", "تنظیم زمان استراحت با خانواده")
+    }
+    Spacer(Modifier.height(16.dp))
+    OutlinedButton(onClick = onLogout, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(16.dp), colors = ButtonDefaults.outlinedButtonColors(contentColor = Gold)) {
+        Icon(Icons.Rounded.Logout, null); Spacer(Modifier.width(8.dp)); Text("خروج از حساب")
+    }
+}
+
+@Composable
+private fun PageTitle(title: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(52.dp).clip(RoundedCornerShape(17.dp)).background(Color(0x553C4C78)), contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = Cyan, modifier = Modifier.size(27.dp))
+        }
+        Spacer(Modifier.width(12.dp))
+        Column {
+            Text(title, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+            Text(subtitle, color = TextSoft, fontSize = 12.sp)
+        }
+    }
+    Spacer(Modifier.height(20.dp))
+}
+
+@Composable
+private fun GlassPanel(content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
+            .background(Brush.verticalGradient(listOf(Color(0xD9273454), Color(0xD916203B))))
+            .padding(18.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        content = content
+    )
+}
+
+@Composable
+private fun FeatureRow(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, subtitle: String) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(43.dp).clip(RoundedCornerShape(14.dp)).background(Color(0x553F527D)), contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = Cyan, modifier = Modifier.size(23.dp))
+        }
+        Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-            Spacer(Modifier.height(3.dp))
-            Text(subtitle, color = Soft, fontSize = 12.sp, lineHeight = 18.sp)
+            Text(title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            Text(subtitle, color = TextSoft, fontSize = 11.sp)
         }
     }
 }
 
 @Composable
-private fun PrimaryButton(label: String, enabled: Boolean = true, onClick: () -> Unit) {
-    Button(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(16.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF267E7C), contentColor = Color.White)) {
-        Text(label, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+private fun GradientButton(label: String, onClick: () -> Unit, enabled: Boolean = true) {
+    Button(
+        onClick = onClick, enabled = enabled,
+        modifier = Modifier.fillMaxWidth().height(54.dp),
+        shape = RoundedCornerShape(17.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF5468D9), disabledContainerColor = Color(0xFF424B70))
+    ) {
+        Text(label, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
     }
+}
+
+@Composable
+private fun StatPill(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, tint: Color) {
+    Row(Modifier.clip(CircleShape).background(Color(0x443F4F75)).padding(horizontal = 11.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, null, tint = tint, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(5.dp))
+        Text(label, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun SectionHeading(title: String, action: String) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+        Spacer(Modifier.weight(1f))
+        Text(action, color = Cyan, fontSize = 11.sp)
+    }
+    Spacer(Modifier.height(8.dp))
+}
+
+@Composable
+private fun HomeTile(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, subtitle: String, tint: Color, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 5.dp).clip(RoundedCornerShape(19.dp))
+            .background(Color(0xD91B2745)).clickable(onClick = onClick).padding(15.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(Modifier.size(47.dp).clip(RoundedCornerShape(15.dp)).background(tint.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = tint, modifier = Modifier.size(25.dp))
+        }
+        Spacer(Modifier.width(13.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            Text(subtitle, color = TextSoft, fontSize = 11.sp)
+        }
+        Icon(Icons.Rounded.ChevronRight, null, tint = Muted)
+    }
+}
+
+@Composable
+private fun CourseCard(title: String, subtitle: String, status: String, progress: Float, tint: Color, onClick: () -> Unit) {
+    GlassPanel {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(title, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(subtitle, color = TextSoft, fontSize = 12.sp)
+            }
+            Text(status, color = tint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        }
+        Spacer(Modifier.height(12.dp))
+        LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().height(7.dp).clip(CircleShape), color = tint, trackColor = Color(0x553B4C70))
+        Spacer(Modifier.height(12.dp))
+        OutlinedButton(onClick = onClick, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)) {
+            Text("باز کردن درس")
+        }
+    }
+    Spacer(Modifier.height(10.dp))
+}
+
+@Composable
+private fun MissionCard(title: String, description: String, duration: String, icon: androidx.compose.ui.graphics.vector.ImageVector, tint: Color) {
+    GlassPanel {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null, tint = tint, modifier = Modifier.size(30.dp))
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(title, color = Color.White, fontWeight = FontWeight.Bold)
+                Text(duration, color = tint, fontSize = 11.sp)
+            }
+        }
+        Spacer(Modifier.height(7.dp))
+        Text(description, color = TextSoft, fontSize = 13.sp)
+    }
+    Spacer(Modifier.height(10.dp))
 }
