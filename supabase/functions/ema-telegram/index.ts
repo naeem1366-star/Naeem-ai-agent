@@ -72,6 +72,26 @@ const sendAdminReceipt = async (ownerId: string, photoId: string, caption: strin
   }));
 };
 
+const telegramChargePackages = [
+  { amount: 500000, label: "۵۰۰ هزار تومان" },
+  { amount: 1000000, label: "۱ میلیون تومان" },
+  { amount: 2000000, label: "۲ میلیون تومان" },
+  { amount: 6000000, label: "۶ میلیون تومان" },
+  { amount: 10000000, label: "۱۰ میلیون تومان" },
+];
+const telegramMainMenuKeyboard = () => ({
+  inline_keyboard: [
+    [{ text: "🖼 ساخت تصویر", callback_data: "menu_image" }, { text: "💳 شارژ کیف پول", callback_data: "menu_charge" }],
+    [{ text: "❔ راهنما", callback_data: "menu_help" }],
+  ],
+});
+const chargePackagesKeyboard = () => ({
+  inline_keyboard: [
+    telegramChargePackages.slice(0, 2).map((p) => ({ text: p.label, callback_data: "charge_select:" + p.amount })),
+    telegramChargePackages.slice(2, 4).map((p) => ({ text: p.label, callback_data: "charge_select:" + p.amount })),
+    [{ text: telegramChargePackages[4].label, callback_data: "charge_select:" + telegramChargePackages[4].amount }],
+  ],
+});
 const createTopupOrder = async (userId: string, amount: number) => {
   const [settingsRows, billingRows] = await Promise.all([
     rest("ema_payment_settings?select=instructions,min_topup_toman,max_topup_toman&singleton=eq.true&limit=1"),
@@ -106,7 +126,7 @@ const receivePaymentReceipt = async (ownerId: string, userId: string, chatId: st
     "&status=eq.pending&order=created_at.desc&limit=1"
   );
   const order = orders?.[0];
-  if (!order?.id) return "هنوز سفارش شارژ بازی نداری. اول دستور /charge مبلغ را بفرست؛ مثلاً /charge 500000.";
+  if (!order?.id) return "برای ارسال رسید هنوز سفارش شارژی ثبت نشده. ابتدا از دکمهٔ «شارژ کیف پول» یک بسته انتخاب کن.";
   const photos = Array.isArray(message.photo) ? message.photo : [];
   const photo = photos.length ? photos[photos.length - 1] : null;
   if (!photo?.file_id) return "عکس رسید را به‌صورت تصویر بفرست، نه فایل متنی.";
@@ -177,7 +197,7 @@ async function generateReply(ownerId: string, userId: string, chatId: string, us
     "تو دستیار هوشمند ایما هستی؛ همان دستیار چندمنظورهٔ ایما. به زبان کاربر و طبیعی پاسخ بده.",
     "کوتاه، دقیق و کاربردی باش. درباره قابلیت‌هایی که واقعاً در همین ربات فعال‌اند اغراق نکن.",
     "برای پرداخت و رسید، از گردش‌کار امن خود ربات استفاده کن؛ هیچ‌وقت پرداخت را خودکار تأیید نکن.",
-    "برای تولید تصویر، کاربر را به دستور /image هدایت کن؛ اجرای آن فقط بعد از /image-confirm مجاز است و هزینه از کیف پول مشترک ایما کم می‌شود.",
+    "اگر کاربر ساخت تصویر خواست، توضیح تصویر را بگیر و پس از دریافت توضیح، دکمه‌های تأیید و لغو را نمایش بده؛ هرگز از کاربر نخواه دستورهای اسلش تایپ کند.",
     "قابلیت‌های فعلی ربات: گفت‌وگوی هوشمند، پرسش و پاسخ، توضیح امکانات با /help، درخواست شارژ با /charge، ثبت رسید تصویری و پیگیری تأیید پرداخت.",
     "نام کسب‌وکار: " + String(settings?.business_name || "ایما").slice(0, 100),
     "زمینه کسب‌وکار: " + String(settings?.business_context || "").slice(0, 3000),
@@ -394,8 +414,9 @@ Deno.serve(async (req: Request) => {
     if (!config) return json({ error: "UNAUTHORIZED" }, 401);
     const update = await req.json();
     const updateId = String(update?.update_id ?? "");
-    const message = update?.message;
-    if (!updateId || !message?.chat?.id || !message?.message_id || message?.from?.is_bot) return json({ ok: true });
+    const callbackQuery = update?.callback_query;
+    const message = update?.message || callbackQuery?.message;
+    if (!updateId || !message?.chat?.id || !message?.message_id || (message?.from?.is_bot && !callbackQuery)) return json({ ok: true });
     const chatId = String(message.chat.id);
     if (message.chat.type !== "private") return json({ ok: true, ignored: "non_private_chat" });
     const eventRows = await rest("ema_channel_webhook_events?on_conflict=provider,event_key", {
@@ -410,7 +431,12 @@ Deno.serve(async (req: Request) => {
       }),
     });
     if (!Array.isArray(eventRows) || !eventRows.length) return json({ ok: true, duplicate: true });
-    const text = String(message.text || message.caption || "").trim().slice(0, 6000);
+    if (callbackQuery?.id) {
+      await telegram("answerCallbackQuery", { callback_query_id: callbackQuery.id });
+    }
+    const actor = callbackQuery?.from || message.from || {};
+    const callbackData = String(callbackQuery?.data || "");
+    const text = (callbackQuery ? callbackData : String(message.text || message.caption || "")).trim().slice(0, 6000);
     const externalMessageId = chatId + ":" + String(message.message_id);
     const isPhoto = Array.isArray(message.photo) && message.photo.length > 0;
     await rest("ema_channel_messages?on_conflict=provider,external_message_id", {
@@ -421,8 +447,8 @@ Deno.serve(async (req: Request) => {
         external_message_id: externalMessageId,
         external_account_id: String(config.bot_id),
         external_conversation_id: chatId,
-        sender_id: String(message.from?.id || ""),
-        sender_name: [message.from?.first_name, message.from?.last_name].filter(Boolean).join(" ").slice(0, 120),
+        sender_id: String(actor?.id || ""),
+        sender_name: [actor?.first_name, actor?.last_name].filter(Boolean).join(" ").slice(0, 120),
         direction: "inbound",
         message_type: text ? "text" : (isPhoto ? "unsupported" : "unsupported"),
         text_body: text || (isPhoto ? "[تصویر]" : "[پیام غیرمتنی]"),
@@ -432,10 +458,18 @@ Deno.serve(async (req: Request) => {
     });
 
     let answer = "";
+    let replyMarkup: Record<string, unknown> | undefined;
     const ownerId = String(config.owner_user_id);
+    const previousBotMessages = await rest(
+      "ema_channel_messages?select=text_body&owner_user_id=eq." + encodeURIComponent(ownerId) +
+      "&provider=eq.telegram&external_conversation_id=eq." + encodeURIComponent(chatId) +
+      "&direction=eq.outbound&order=received_at.desc&limit=1"
+    ).catch(() => []);
+    const botAskedForImage = /توضیح تصویر|توضیح عکس|چه تصویری بسازم|شرح تصویر/i.test(String(previousBotMessages?.[0]?.text_body || ""));
     const linkMatch = text.match(/^\/link(?:@\w+)?\s+(\d{8})\s*$/i);
     if (/^\/start(?:@\w+)?(?:\s|$)/i.test(text)) {
-      answer = "سلام 👋 به دستیار ایما خوش اومدی.\nبرای اتصال حساب ایما، داخل اپ یا سایت از بخش اتصال تلگرام یک کد ۸ رقمی بگیر و اینجا بفرست:\n/link 12345678\nبعد از اتصال می‌تونی گفت‌وگو کنی و از امکانات حساب خودت استفاده کنی.\nبرای راهنما /help رو بفرست.";
+      answer = "سلام 👋 به دستیار ایما خوش اومدی.\nبرای اتصال حساب ایما، داخل اپ یا سایت از بخش اتصال تلگرام یک کد ۸ رقمی بگیر و اینجا بفرست:\n/link 12345678\nبعد از اتصال، از دکمه‌های زیر برای شروع استفاده کن یا هر سؤالی داری مستقیم بنویس.";
+      replyMarkup = telegramMainMenuKeyboard();
     } else if (linkMatch) {
       const codeHash = await sha256Hex(linkMatch[1]);
       const codeRows = await rest(
@@ -477,6 +511,47 @@ Deno.serve(async (req: Request) => {
       const link = await linkedUser(ownerId, chatId);
       if (!link) {
         answer = "برای استفاده از امکانات حساب، اول حسابت رو وصل کن:\n۱) داخل اپ یا سایت ایما کد اتصال تلگرام رو بگیر.\n۲) همین‌جا بفرست: /link کد";
+      } else if (callbackQuery && callbackData === "menu_charge") {
+        answer = "مبلغ شارژ کیف پولت رو انتخاب کن:";
+        replyMarkup = chargePackagesKeyboard();
+      } else if (callbackQuery && callbackData === "menu_image") {
+        answer = "توضیح تصویری که می‌خواهی بسازم را همین‌جا بنویس.";
+      } else if (callbackQuery && callbackData === "menu_help") {
+        answer = "می‌توانی با ایما گفت‌وگو کنی، تصویر بسازی و کیف پولت را شارژ کنی. برای هر عملیات، دکمه‌های تأیید و ادامه در همین گفتگو نمایش داده می‌شوند.";
+        replyMarkup = telegramMainMenuKeyboard();
+      } else if (callbackQuery && /^charge_select:(\d+)$/.test(callbackData)) {
+        const amount = Number(callbackData.split(":")[1]);
+        const allowed = telegramChargePackages.some((p) => p.amount === amount);
+        if (!allowed) {
+          answer = "این بسته شارژ معتبر نیست. لطفاً یکی از بسته‌های زیر را انتخاب کن.";
+          replyMarkup = chargePackagesKeyboard();
+        } else {
+          const label = telegramChargePackages.find((p) => p.amount === amount)?.label || "";
+          answer = "بستهٔ انتخاب‌شده: " + label + "\nبرای ثبت سفارش و دریافت اطلاعات واریز، تأیید کن.";
+          replyMarkup = { inline_keyboard: [[
+            { text: "تأیید و ادامه پرداخت", callback_data: "charge_confirm:" + amount },
+            { text: "لغو", callback_data: "charge_cancel" },
+          ]] };
+        }
+      } else if (callbackQuery && /^charge_confirm:(\d+)$/.test(callbackData)) {
+        const amount = Number(callbackData.split(":")[1]);
+        if (!telegramChargePackages.some((p) => p.amount === amount)) {
+          answer = "مبلغ انتخاب‌شده معتبر نیست. دوباره بسته را انتخاب کن.";
+          replyMarkup = chargePackagesKeyboard();
+        } else {
+          try {
+            const created = await createTopupOrder(String(link.user_id), amount);
+            answer = "سفارش شارژ ثبت شد ✅\nشناسه سفارش: " + String(created.order.id) +
+              "\nمبلغ: " + amount.toLocaleString("en-US") + " تومان\n\n" +
+              (created.instructions || "اطلاعات واریز هنوز توسط مدیر تنظیم نشده است.") +
+              "\n\nپس از واریز، عکس واضح رسید را همین‌جا به‌صورت تصویر ارسال کن. رسید برای بررسی به پنل مدیریت ایما می‌رود و فقط بعد از تأیید مدیر، کیف پول شارژ می‌شود.";
+          } catch (error) {
+            answer = error instanceof Error ? error.message : "ثبت سفارش شارژ ناموفق بود.";
+            replyMarkup = chargePackagesKeyboard();
+          }
+        }
+      } else if (callbackQuery && callbackData === "charge_cancel") {
+        answer = "انتخاب بسته شارژ لغو شد.";
       } else if (isPhoto) {
         try {
           answer = await receivePaymentReceipt(ownerId, String(link.user_id), chatId, message);
@@ -496,7 +571,8 @@ Deno.serve(async (req: Request) => {
         const paymentSettings = settingsRows?.[0] || {};
         const min = Math.max(500000, Number(paymentSettings.min_topup_toman || 500000));
         if (!amount) {
-          answer = "برای شارژ کیف پول، مبلغ رو با این قالب بفرست:\n/charge 500000\nحداقل شارژ: " + min.toLocaleString("en-US") + " تومان\nبعد از ثبت سفارش، مشخصات واریز رو می‌فرستم.";
+          answer = "مبلغ شارژ کیف پولت رو از بین بسته‌های زیر انتخاب کن:";
+          replyMarkup = chargePackagesKeyboard();
         } else {
           try {
             const created = await createTopupOrder(String(link.user_id), amount);
@@ -508,7 +584,7 @@ Deno.serve(async (req: Request) => {
             answer = error instanceof Error ? error.message : "ثبت سفارش شارژ ناموفق بود.";
           }
         }
-      } else if (/^\/(?:image-confirm|confirm-image)\s*$/i.test(text)) {
+      } else if (/^\/(?:image-confirm|confirm-image)\s*$/i.test(text) || (callbackQuery && callbackData === "image-confirm")) {
         const pending = await rest(
           "ema_telegram_pending_actions?select=id,payload&owner_user_id=eq." + encodeURIComponent(ownerId) +
           "&user_id=eq." + encodeURIComponent(String(link.user_id)) + "&telegram_chat_id=eq." + encodeURIComponent(chatId) +
@@ -532,7 +608,7 @@ Deno.serve(async (req: Request) => {
             answer = "ساخت تصویر انجام نشد: " + (error instanceof Error ? error.message : "خطای نامشخص");
           }
         }
-      } else if (/^\/(?:image|photo)(?:@\w+)?(?:\s|$)/i.test(text)) {
+      } else if (/^\/(?:image|photo)(?:@\w+)?(?:\s|$)/i.test(text) || /(?:تصویر|عکس|نقاشی|پوستر|لوگو|طرح).{0,35}(?:بساز|بکش|طراحی کن|ایجاد کن)|(?:بساز|بکش|طراحی کن).{0,35}(?:گاو|گربه|سگ|منظره|پوستر|لوگو|تصویر|عکس)/i.test(text) || (botAskedForImage && text.length > 0 && !text.startsWith("/"))) {
         const prompt = text.replace(/^\/(?:image|photo)(?:@\w+)?\s*/i, "").trim();
         if (!prompt) {
           answer = "توضیح تصویر رو بعد از دستور بنویس. مثال:\n/image یک پوستر مینیمال مشکی و طلایی برای ایما";
@@ -545,9 +621,13 @@ Deno.serve(async (req: Request) => {
               expires_at: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
             }),
           });
-          answer = "درخواست ساخت تصویر آماده است. هزینهٔ مدل فعال از کیف پول ایما کم می‌شود؛ قبل از اجرا تأیید کن:\n/image-confirm\nبرای لغو: /image-cancel";
+          answer = "درخواست ساخت تصویر آماده است. قبل از شروع، هزینه از کیف پول ایما محاسبه می‌شود. تأیید می‌کنی؟";
+          replyMarkup = { inline_keyboard: [[
+            { text: "✅ تأیید و ساخت تصویر", callback_data: "image-confirm" },
+            { text: "لغو درخواست", callback_data: "image-cancel" },
+          ]] };
         }
-      } else if (/^\/image-cancel\s*$/i.test(text)) {
+      } else if (/^\/image-cancel\s*$/i.test(text) || (callbackQuery && callbackData === "image-cancel")) {
         await rest("ema_telegram_pending_actions?owner_user_id=eq." + encodeURIComponent(ownerId) +
           "&user_id=eq." + encodeURIComponent(String(link.user_id)) + "&telegram_chat_id=eq." + encodeURIComponent(chatId) +
           "&action_type=eq.image&consumed_at=is.null", {
@@ -579,7 +659,10 @@ Deno.serve(async (req: Request) => {
         }
       }
     }
-    const sent = await telegram("sendMessage", { chat_id: message.chat.id, text: answer, reply_parameters: { message_id: message.message_id } });
+    if (callbackQuery?.id) {
+      await telegram("answerCallbackQuery", { callback_query_id: callbackQuery.id });
+    }
+    const sent = await telegram("sendMessage", { chat_id: message.chat.id, text: answer, reply_parameters: { message_id: message.message_id }, ...(replyMarkup ? { reply_markup: replyMarkup } : {}) });
     await rest("ema_channel_messages?on_conflict=provider,external_message_id", {
       method: "POST",
       headers: { Prefer: "resolution=ignore-duplicates,return=minimal" },
