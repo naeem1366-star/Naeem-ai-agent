@@ -4634,7 +4634,10 @@ Deno.serve(async (request: Request) => {
               : String(body.model).trim())
           : provider.model,
       messages: provider.name === "Groq" ? compactMessagesForGroq(body.messages) : body.messages,
-      stream: body?.stream === true,
+      // Image requests are buffered internally so EMA can detect a model that
+      // claims it cannot inspect the image and retry another vision-capable model.
+      // The final answer is still returned as SSE when the Android client streams.
+      stream: body?.stream === true && !containsImage,
       max_tokens: provider.name === "Groq"
         ? Math.min(900, Math.max(1, Number(body.max_tokens) || 900))
         : Math.min(4096, Math.max(1, Number(body.max_tokens) || 1400)),
@@ -4799,6 +4802,9 @@ Deno.serve(async (request: Request) => {
       });
       return resolvedModels;
     };
+
+    const visionModelDeclined = (value: string): boolean =>
+      /(?:i\s*(?:cannot|can't|can not|am unable to)\s+(?:see|view|access|analy[sz]e|process)\s+(?:the\s+)?(?:image|picture|photo)|(?:no|there is no)\s+image\s+(?:attached|provided)|image\s+input\s+(?:isn't|is not|isn't currently)\s+supported|unable to (?:view|inspect|analyze) (?:the )?image|نمی‌توانم (?:تصویر|عکس) را (?:ببینم|تحلیل کنم)|امکان (?:مشاهده|تحلیل) (?:تصویر|عکس) را ندارم)/i.test(value);
 
     let result: any = null;
     let usedProvider = "";
@@ -5052,6 +5058,19 @@ Deno.serve(async (request: Request) => {
             if (provider.apinexFree || provider.experiential || provider.name === "Groq" || provider.openrouterFree) continue;
             break;
           }
+          const responseTextForVision = typeof responseContent === "string"
+            ? responseContent
+            : Array.isArray(responseContent)
+              ? responseContent.map((part: any) => typeof part?.text === "string" ? part.text : "").join("")
+              : "";
+          if (containsImage && responseTextForVision && visionModelDeclined(responseTextForVision)) {
+            lastFailure = "vision_model_declined";
+            console.warn("EMA vision model declined image input; trying the next verified-free vision model", {
+              provider: provider.name, model: modelCandidate,
+            });
+            if (provider.apinexFree || provider.experiential || provider.name === "Groq" || provider.openrouterFree) continue;
+            break;
+          }
           usedProvider = provider.name;
           usedModel = modelCandidate;
           console.info("EMA free chat provider selected", { provider: usedProvider, model: usedModel, elapsed_ms: Date.now() - attemptStartedAt });
@@ -5102,10 +5121,36 @@ Deno.serve(async (request: Request) => {
       return reply({ error: { code: publicCode, message: publicMessage } }, 503);
     }
     console.log("EMA free chat completed", { provider: usedProvider, model: usedModel, user_id: userId });
-    return reply({
-      ...result,
-      ema_provider: { name: usedProvider, model: displayModelName(usedModel) },
-    });
+    const finalProvider = { name: usedProvider, model: displayModelName(usedModel) };
+    if (body?.stream === true && containsImage && !Array.isArray(result?.choices?.[0]?.message?.tool_calls)) {
+      const content = result?.choices?.[0]?.message?.content;
+      const finalText = typeof content === "string"
+        ? content
+        : Array.isArray(content)
+          ? content.map((part: any) => typeof part?.text === "string" ? part.text : "").join("")
+          : "";
+      if (finalText) {
+        const encoder = new TextEncoder();
+        const frames = [
+          "data: " + JSON.stringify({ ema_provider: finalProvider }) + "\\n\\n",
+          "data: " + JSON.stringify({ choices: [{ index: 0, delta: { content: finalText }, finish_reason: null }] }) + "\\n\\n",
+          "data: " + JSON.stringify({ choices: [{ index: 0, delta: {}, finish_reason: "stop" }] }) + "\\n\\n",
+          "data: [DONE]\\n\\n",
+        ].join("");
+        return new Response(encoder.encode(frames), {
+          status: 200,
+          headers: {
+            ...corsHeaders,
+            "Content-Type": "text/event-stream; charset=utf-8",
+            "Cache-Control": "no-cache, no-transform",
+            "Connection": "keep-alive",
+            "X-EMA-Provider": usedProvider,
+            "X-EMA-Model": displayModelName(usedModel),
+          },
+        });
+      }
+    }
+    return reply({ ...result, ema_provider: finalProvider });
 
   } catch (error) {
     const code = error instanceof Error ? error.message : "INTERNAL_ERROR";
