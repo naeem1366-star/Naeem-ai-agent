@@ -1052,52 +1052,59 @@ fun NaeemApp(store: SecureConfigStore) {
             AlertDialog(
                 onDismissRequest = { if (!modelPickerLoading) modelPickerOpen = false },
                 containerColor = Panel,
-                title = { Text(modelPickerTitle, color = Gold) },
+                title = {
+                    Text(modelPickerTitle, color = Gold, style = MaterialTheme.typography.titleSmall)
+                },
                 text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         if (modelPickerLoading) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                CircularProgressIndicator(modifier = Modifier.size(16.dp), color = Gold, strokeWidth = 2.dp)
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                CircularProgressIndicator(modifier = Modifier.size(14.dp), color = Gold, strokeWidth = 1.7.dp)
                                 Text("در حال دریافت مدل‌ها…", color = Muted, style = MaterialTheme.typography.labelSmall)
                             }
                         }
                         if (modelPickerOptions.isNotEmpty()) {
-                            // Only the model list scrolls; the confirmation actions stay pinned
-                            // in AlertDialog's button area and remain visible on short screens.
                             LazyColumn(
-                                modifier = Modifier.fillMaxWidth().heightIn(max = 210.dp),
-                                verticalArrangement = Arrangement.spacedBy(3.dp)
+                                modifier = Modifier.fillMaxWidth().heightIn(max = 190.dp),
+                                verticalArrangement = Arrangement.spacedBy(1.dp)
                             ) {
                                 items(modelPickerOptions) { option ->
                                     val isSelected = selectedTaskModel?.id == option.id
-                                    Card(
-                                        modifier = Modifier.fillMaxWidth().clickable(enabled = !modelPickerLoading) {
-                                            selectedTaskModel = option
-                                        },
-                                        shape = RoundedCornerShape(9.dp),
-                                        colors = CardDefaults.cardColors(
-                                            containerColor = if (isSelected) Color(0xFF34343A) else Color(0xFF24262C)
-                                        ),
-                                        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 34.dp)
+                                            .background(
+                                                if (isSelected) Color(0x1FD1B078) else Color.Transparent,
+                                                RoundedCornerShape(6.dp)
+                                            )
+                                            .clickable(enabled = !modelPickerLoading) {
+                                                selectedTaskModel = option
+                                            }
+                                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Row(
-                                            Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 7.dp),
-                                            verticalAlignment = Alignment.CenterVertically
+                                        Text(
+                                            option.name,
+                                            modifier = Modifier.weight(1f),
+                                            color = if (isSelected) Color.White else Color(0xFFE0E1E5),
+                                            fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            maxLines = 1
+                                        )
+                                        Box(
+                                            modifier = Modifier.size(15.dp),
+                                            contentAlignment = Alignment.Center
                                         ) {
-                                            Text(
-                                                option.name,
-                                                modifier = Modifier.weight(1f),
-                                                color = Color.White,
-                                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                                                style = MaterialTheme.typography.bodySmall,
-                                                maxLines = 1
-                                            )
-                                            Text(
-                                                if (isSelected) "✓" else "○",
-                                                color = if (isSelected) Gold else Muted,
-                                                fontWeight = FontWeight.Bold,
-                                                style = MaterialTheme.typography.bodySmall
-                                            )
+                                            if (isSelected) {
+                                                Box(
+                                                    Modifier.size(7.dp).background(Gold, CircleShape)
+                                                )
+                                            } else {
+                                                Box(
+                                                    Modifier.size(6.dp).border(1.dp, Muted.copy(alpha = 0.65f), CircleShape)
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -1109,12 +1116,13 @@ fun NaeemApp(store: SecureConfigStore) {
                     }
                 },
                 confirmButton = {
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        TextButton(onClick = { modelPickerOpen = false }) {
-                            Text("انصراف", color = Muted)
+                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        TextButton(onClick = { modelPickerOpen = false }, contentPadding = PaddingValues(horizontal = 9.dp, vertical = 5.dp)) {
+                            Text("انصراف", color = Muted, style = MaterialTheme.typography.labelLarge)
                         }
                         TextButton(
                             enabled = selectedTaskModel != null && !modelPickerLoading,
+                            contentPadding = PaddingValues(horizontal = 9.dp, vertical = 5.dp),
                             onClick = {
                                 val chosen = selectedTaskModel
                                 if (chosen != null) {
@@ -1128,13 +1136,12 @@ fun NaeemApp(store: SecureConfigStore) {
                                 }
                             }
                         ) {
-                            Text("تأیید و ادامه", color = Gold)
+                            Text("تأیید و ادامه", color = Gold, style = MaterialTheme.typography.labelLarge)
                         }
                     }
                 }
             )
         }
-
 
         if (paidModelPending != null) {
             AlertDialog(
