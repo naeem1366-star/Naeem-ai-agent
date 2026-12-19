@@ -118,7 +118,7 @@ const receivePaymentReceipt = async (ownerId: string, userId: string, chatId: st
   });
   if (!fileResponse.ok) throw new Error("TELEGRAM_RECEIPT_DOWNLOAD_FAILED");
   const bytes = new Uint8Array(await fileResponse.arrayBuffer());
-  if (!bytes.length || bytes.length > 8 * 1024 * 1024) return "حجم تصویر رسید باید کمتر از ۸ مگابایت باشد.";
+  if (!bytes.length || bytes.length > 5 * 1024 * 1024) return "حجم تصویر رسید باید کمتر از ۸ مگابایت باشد.";
   const contentType = filePath.toLowerCase().endsWith(".png") ? "image/png" :
     filePath.toLowerCase().endsWith(".webp") ? "image/webp" : "image/jpeg";
   const extension = contentType === "image/png" ? "png" : contentType === "image/webp" ? "webp" : "jpg";
