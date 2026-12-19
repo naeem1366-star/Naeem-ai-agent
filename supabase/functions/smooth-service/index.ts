@@ -4565,9 +4565,10 @@ Deno.serve(async (request: Request) => {
             ...configuredFreeProviders.filter((provider) => provider.name !== selectedFreeProvider),
           ]
         : requestedProvider === "auto" ? orderedFreeProviders : [];
-    // OpenRouter is an automatic fallback for ordinary text chat only.
-    // Fail closed: require a live :free model ID and explicit zero prompt/completion prices.
-    if (requestedProvider === "auto" && !containsImage) {
+    // OpenRouter is the first automatic free lane so verified NVIDIA Nemotron
+    // models can be preferred. The catalog resolver enforces modality and zero-cost
+    // eligibility; Groq and Experiential remain independent automatic fallbacks.
+    if (requestedProvider === "auto") {
       const openRouterKey = Deno.env.get("OPENROUTER_API_KEY") || "";
       if (openRouterKey) {
         const openRouterFreeProvider = {
@@ -4575,7 +4576,7 @@ Deno.serve(async (request: Request) => {
           key: openRouterKey,
           base: "https://openrouter.ai/api/v1",
           model: "openrouter-free-catalog",
-          visionModel: "",
+          visionModel: "openrouter-free-catalog",
           imageModel: "",
           speechModel: "",
           openrouterFree: true,
@@ -4584,9 +4585,9 @@ Deno.serve(async (request: Request) => {
             "X-OpenRouter-Title": "EMA",
           },
         };
-        // Keep OpenRouter last: its catalog can contain many free endpoints
-        // with variable cold-start latency. Try the known fast lanes first.
-        candidates.push(openRouterFreeProvider);
+        // Nemotron-capable free endpoints are tried first; Groq and Experiential
+        // remain available immediately after them when a model is unavailable.
+        candidates.unshift(openRouterFreeProvider);
       }
     }
 
@@ -4740,8 +4741,9 @@ Deno.serve(async (request: Request) => {
 
     const resolveOpenRouterFreeModels = async (
       provider: typeof candidates[number],
+      requiresVision: boolean,
     ): Promise<string[]> => {
-      const cacheKey = provider.base + "|" + provider.key.slice(-6);
+      const cacheKey = provider.base + "|" + provider.key.slice(-6) + "|" + (requiresVision ? "vision" : "text");
       const cached = openrouterFreeModelCache.get(cacheKey);
       if (cached && cached.expiresAt > Date.now()) return cached.models;
       const response = await fetch(provider.base + "/models", {
@@ -4760,20 +4762,42 @@ Deno.serve(async (request: Request) => {
           : [];
         const promptPrice = Number(pricing.prompt);
         const completionPrice = Number(pricing.completion);
+        const imageInputPrice = Number(pricing.image_input || pricing.image_token || 0);
+        const imageOutputPrice = Number(pricing.image_output || 0);
         // Some catalogs label tool-only models as free text models. They
         // reject ordinary chat unless a tools array is supplied, so exclude them.
         const toolOnlyModel = /tool.?call|function.?call/i.test(id);
-        return id.toLowerCase().endsWith(":free") &&
-          !toolOnlyModel &&
-          modalities.includes("text") &&
+        const isExplicitlyFree = id.toLowerCase().endsWith(":free") &&
           Number.isFinite(promptPrice) && promptPrice === 0 &&
-          Number.isFinite(completionPrice) && completionPrice === 0;
-      }).map((item: any) => String(item.id).trim()).slice(0, 2);
+          Number.isFinite(completionPrice) && completionPrice === 0 &&
+          (!requiresVision || (
+            Number.isFinite(imageInputPrice) && imageInputPrice === 0 &&
+            Number.isFinite(imageOutputPrice) && imageOutputPrice === 0
+          ));
+        return id && isExplicitlyFree && !toolOnlyModel &&
+          modalities.includes("text") && (!requiresVision || modalities.includes("image"));
+      }).map((item: any) => String(item.id).trim());
+      const rank = (id: string) => {
+        const value = id.toLowerCase();
+        if (requiresVision) {
+          if (/nvidia\/nemotron-3\.5-super-vl/.test(value)) return 0;
+          if (/nvidia\/nemotron.*(vl|vision|omni)/.test(value)) return 1;
+          return 10;
+        }
+        if (/nvidia\/nemotron-3\.5-lightning/.test(value)) return 0;
+        if (/nvidia\/nemotron-3-ultra/.test(value)) return 1;
+        if (/nvidia\/nemotron/.test(value)) return 2;
+        if (/z-ai\/glm/.test(value)) return 3;
+        if (/prime-intellect\/intellect/.test(value)) return 4;
+        return 10;
+      };
+      models.sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
+      const resolvedModels = models.slice(0, 8);
       openrouterFreeModelCache.set(cacheKey, {
         expiresAt: Date.now() + PROVIDER_CATALOG_TTL_MS,
-        models,
+        models: resolvedModels,
       });
-      return models;
+      return resolvedModels;
     };
 
     let result: any = null;
@@ -4793,7 +4817,7 @@ Deno.serve(async (request: Request) => {
         let modelCandidates = provider.experiential
           ? await resolveExperientialFreeModels(provider, containsImage)
           : provider.openrouterFree
-            ? await resolveOpenRouterFreeModels(provider)
+            ? await resolveOpenRouterFreeModels(provider, containsImage)
             : [String(providerPayload.model || "")].filter(Boolean);
         if (provider.experiential && requestedProvider === "experiential_luna") modelCandidates = modelCandidates.filter((id) => /gpt-6-luna|luna/i.test(id));
         if (provider.experiential && requestedProvider === "experiential_deepseek") modelCandidates = modelCandidates.filter((id) => /deepseek/i.test(id));
@@ -4808,7 +4832,7 @@ Deno.serve(async (request: Request) => {
           // with a secondary "no Experiential model" result from a later lane.
           if (lastFailure === "provider_unavailable") {
             lastFailure = provider.openrouterFree
-              ? "OpenRouter_no_verified_free_text_model"
+              ? (containsImage ? "OpenRouter_no_verified_free_vision_model" : "OpenRouter_no_verified_free_text_model")
               : provider.name === "Groq"
                 ? "Groq_no_callable_text_model"
                 : provider.experiential && containsImage
