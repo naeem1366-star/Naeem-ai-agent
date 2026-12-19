@@ -4878,7 +4878,11 @@ fun NaeemApp(
                     ModuleScreenBackdrop("hub") {
                         EmaPluginCenterScreen(
                             isEnglish = isEnglish,
-                            onClose = { showPluginCenter = false }
+                            onClose = { showPluginCenter = false },
+                            onOpenTelegram = {
+                                showPluginCenter = false
+                                showCommunicationHub = true
+                            }
                         )
                     }
                 }
