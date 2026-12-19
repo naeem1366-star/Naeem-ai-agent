@@ -13,12 +13,15 @@ import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.LinkOff
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Send
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.viewinterop.AndroidView
+import android.widget.ImageView
+import android.graphics.drawable.PictureDrawable
+import com.caverock.androidsvg.SVG
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
@@ -51,15 +54,29 @@ fun EmaPluginCenterScreen(
     val accent = Color(0xFFE4B66D)
 
     @Composable
-    fun LogoMark(label: String, tint: Color, modifier: Modifier = Modifier) {
+    fun LogoMark(assetName: String, fallback: String, tint: Color, modifier: Modifier = Modifier) {
+        val drawable = remember(assetName) {
+            if (assetName.isBlank()) null else runCatching {
+                context.assets.open("provider-logos/$assetName").use { input ->
+                    PictureDrawable(SVG.getFromInputStream(input).renderToPicture())
+                }
+            }.getOrNull()
+        }
         Surface(
             modifier = modifier.size(46.dp),
-            color = tint.copy(alpha = 0.16f),
+            color = Color.White,
             shape = RoundedCornerShape(14.dp),
-            border = androidx.compose.foundation.BorderStroke(1.dp, tint.copy(alpha = 0.45f))
+            border = androidx.compose.foundation.BorderStroke(1.dp, tint.copy(alpha = 0.35f))
         ) {
-            Box(contentAlignment = Alignment.Center) {
-                Text(label, color = tint, fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.titleMedium)
+            if (drawable != null) {
+                AndroidView(
+                    factory = { ImageView(it).apply { scaleType = ImageView.ScaleType.FIT_CENTER; setImageDrawable(drawable) } },
+                    modifier = Modifier.padding(7.dp).fillMaxSize()
+                )
+            } else {
+                Box(contentAlignment = Alignment.Center) {
+                    Text(fallback, color = tint, fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.titleMedium)
+                }
             }
         }
     }
@@ -88,7 +105,7 @@ fun EmaPluginCenterScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    LogoMark(logo, logoColor)
+                    LogoMark(logo, title.take(2).uppercase(), logoColor)
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(title, color = silver, fontWeight = FontWeight.Bold)
@@ -189,7 +206,7 @@ fun EmaPluginCenterScreen(
                 item {
                     Surface(color = panel, shape = RoundedCornerShape(18.dp), border = androidx.compose.foundation.BorderStroke(1.dp, border), modifier = Modifier.fillMaxWidth()) {
                         Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
-                            LogoMark("➤", Color(0xFF39A9E8))
+                            LogoMark("telegram.svg", "TG", Color(0xFF39A9E8))
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
                                 Text("Telegram", color = silver, fontWeight = FontWeight.Bold)
@@ -203,7 +220,7 @@ fun EmaPluginCenterScreen(
             if ("higgsfield".contains(search.trim(), true) || search.isBlank()) {
                 item {
                     ConnectorCard(
-                        logo = "H", logoColor = Color(0xFFE7B56D),
+                        logo = "higgsfield.svg", logoColor = Color(0xFFE7B56D),
                         title = "Higgsfield",
                         subtitle = if (isEnglish) "Image and video creation tools" else "ابزارهای ساخت تصویر و ویدئو",
                         connected = higgsfield.connected, busy = higgsfield.busy, status = higgsfield.message,
@@ -223,7 +240,7 @@ fun EmaPluginCenterScreen(
             if ("github".contains(search.trim(), true) || "گیت".contains(search.trim(), true) || search.isBlank()) {
                 item {
                     ConnectorCard(
-                        logo = "GH", logoColor = Color(0xFFE0E6ED),
+                        logo = "github.svg", logoColor = Color(0xFF252525),
                         title = "GitHub",
                         subtitle = if (isEnglish) "Repositories, issues and pull requests" else "مخزن کد، درخواست تغییر و مسئله‌ها",
                         connected = github.connected, busy = github.busy, status = github.message,
@@ -262,7 +279,7 @@ fun EmaPluginCenterScreen(
                 items(candidates, key = { it.id }) { candidate ->
                     Surface(color = panel, shape = RoundedCornerShape(15.dp), border = androidx.compose.foundation.BorderStroke(1.dp, border), modifier = Modifier.fillMaxWidth()) {
                         Row(Modifier.fillMaxWidth().padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
-                            LogoMark("✣", Color(0xFF91A9C7), Modifier.size(40.dp))
+                            LogoMark("", "✣", Color(0xFF91A9C7), Modifier.size(40.dp))
                             Spacer(Modifier.width(11.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(candidate.id.substringAfterLast('/'), color = silver, fontWeight = FontWeight.SemiBold)
