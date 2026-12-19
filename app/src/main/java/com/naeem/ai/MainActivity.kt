@@ -4872,6 +4872,8 @@ fun NaeemApp(
             }
         }
 
+        val pluginContext = LocalContext.current
+
         if (showPluginCenter) {
             Dialog(onDismissRequest = { showPluginCenter = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
                 Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = SupraGlass.Night) {
@@ -4883,7 +4885,7 @@ fun NaeemApp(
                             accessToken = chatAccessToken,
                             gatewayUrl = BuildConfig.CHAT_GATEWAY_URL,
                             onOpenTool = { toolId ->
-                                Toast.makeText(activityContext, "ابزار انتخاب‌شده: $toolId", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(pluginContext, "ابزار انتخاب‌شده: $toolId", Toast.LENGTH_SHORT).show()
                             }
                         )
                     }
