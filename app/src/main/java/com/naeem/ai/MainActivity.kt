@@ -993,6 +993,7 @@ fun NaeemApp(
     var imageModel by remember { mutableStateOf(store.imageModel()) }
     var selectedImageBase64 by remember { mutableStateOf<String?>(null) }
     var selectedChatImageBase64s by remember { mutableStateOf<List<String>>(emptyList()) }
+    var selectedChatImagePreviews by remember { mutableStateOf<List<androidx.compose.ui.graphics.ImageBitmap>>(emptyList()) }
     var selectedImage by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
     var imageMode by remember { mutableStateOf(false) }
     var showImageCostConfirm by remember { mutableStateOf(false) }
@@ -1691,6 +1692,7 @@ fun NaeemApp(
                     val alreadySelected = maxOf(selectedChatImageBase64s.size, selectedFileName?.split(" · ")?.size ?: 0)
                     if (uris.size + alreadySelected > 5) throw IllegalStateException("در هر پیام حداکثر ۵ فایل می‌توانی پیوست کنی.")
                     val preparedImages = mutableListOf<String>()
+                    val preparedImagePreviews = mutableListOf<androidx.compose.ui.graphics.ImageBitmap>()
                     val imageNames = mutableListOf<String>()
                     val documentParts = mutableListOf<String>()
                     val documentNames = mutableListOf<String>()
@@ -1706,6 +1708,7 @@ fun NaeemApp(
                                 val output = ByteArrayOutputStream()
                                 if (!resized.compress(Bitmap.CompressFormat.JPEG, 82, output)) throw IllegalStateException("آماده‌سازی تصویر ناموفق بود.")
                                 preparedImages += Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP)
+                                preparedImagePreviews += resized.asImageBitmap()
                                 imageNames += uri.lastPathSegment?.substringAfterLast('/') ?: "تصویر"
                                 if (firstPreview == null) firstPreview = resized.asImageBitmap()
                             } else {
@@ -1719,6 +1722,7 @@ fun NaeemApp(
                     val allText = listOfNotNull(selectedFileText, combined.takeIf { it.isNotBlank() }).joinToString("\n\n")
                     if (allText.length > 120_000) throw IllegalStateException("مجموع متن فایل‌ها بیش از ۱۲۰ هزار نویسه است؛ لطفاً فایل‌های کوچک‌تری انتخاب کن.")
                     selectedChatImageBase64s = (selectedChatImageBase64s + preparedImages).take(5)
+                    selectedChatImagePreviews = (selectedChatImagePreviews + preparedImagePreviews).take(5)
                     if (selectedChatImageBase64s.isNotEmpty()) selectedImageBase64 = selectedChatImageBase64s.first()
                     if (selectedImage == null) selectedImage = firstPreview
                     selectedFileText = allText.takeIf { it.isNotBlank() }
@@ -2757,7 +2761,7 @@ fun NaeemApp(
         }
         prompt = ""
         selectedImageBase64 = null
-        selectedChatImageBase64s = emptyList()
+        selectedChatImageBase64s = emptyList(); selectedChatImagePreviews = emptyList()
         selectedImage = null
         selectedFileText = null
         selectedFileName = null
@@ -3222,7 +3226,7 @@ fun NaeemApp(
                         .onGloballyPositioned { chatToolbarHeightPx = it.size.height }
                 ) {
                     Column(
-                        Modifier.fillMaxWidth().navigationBarsPadding() // Scaffold resize handles IME; avoid a second keyboard inset
+                        Modifier.fillMaxWidth().navigationBarsPadding().imePadding()
                             .padding(horizontal = 7.dp, vertical = 5.dp),
                         verticalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
@@ -4192,38 +4196,16 @@ fun NaeemApp(
                             )
                         }
                         CompositionLocalProvider(LocalMinimumInteractiveComponentEnforcement provides false) {
+                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
-                            IconButton(onClick = { showVoiceHelp = true }, modifier = Modifier.size(32.dp)) {
-                                Icon(Icons.Default.Info, contentDescription = if (isEnglish) "Voice assistant help" else "راهنمای دستیار صوتی", tint = Gold, modifier = Modifier.size(20.dp))
-                            }
-                            if (showVoiceHelp) {
-                                AlertDialog(
-                                    onDismissRequest = { showVoiceHelp = false },
-                                    title = { Text(if (isEnglish) "EMA Life Assistant" else "دستیار زندگی ایما", color = Color.White, fontWeight = FontWeight.Bold) },
-                                    text = {
-                                        Text(
-                                             if (isEnglish) "Tap the microphone to dictate. The recognized text appears in the message box so you can review or edit it, then press Send. The microphone is never kept on in the background."
-                                             else "میکروفون را لمس کن و صحبتت را بگو؛ متن تشخیص‌داده‌شده داخل کادر پیام قرار می‌گیرد تا بخوانی یا ویرایشش کنی. هر وقت آماده بودی خودت دکمه ارسال را بزن. میکروفون در پس‌زمینه شنود نمی‌کند.",
-                                            color = SupraGlass.Silver,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            lineHeight = 22.sp
-                                        )
-                                    },
-                                    confirmButton = {
-                                        TextButton(onClick = { showVoiceHelp = false }) { Text(if (isEnglish) "Got it" else "متوجه شدم", color = Gold) }
-                                    },
-                                    containerColor = Panel,
-                                    titleContentColor = Color.White,
-                                    textContentColor = SupraGlass.Silver
-                                )
-                            }
                             OutlinedTextField(
                                 value = prompt, onValueChange = { prompt = it },
-                                modifier = Modifier.weight(1f).heightIn(min = 44.dp).onGloballyPositioned { inputTargetBounds = it.boundsInWindow(); toolbarInputBounds = it.boundsInWindow() },
+                                modifier = Modifier.weight(1f).heightIn(min = 64.dp, max = 148.dp).onGloballyPositioned { inputTargetBounds = it.boundsInWindow(); toolbarInputBounds = it.boundsInWindow() },
+                                textStyle = MaterialTheme.typography.bodyLarge.copy(textDirection = if (isEnglish) TextDirection.Ltr else TextDirection.Rtl),
                                 leadingIcon = {
                                     IconButton(
                                     onClick = {
@@ -4319,7 +4301,7 @@ fun NaeemApp(
                                     }
                                 },
                                 placeholder = { Text(appText(if (imageMode) "توضیح تصویری که می‌خواهی بسازم…" else if (conversationMode) "در حال ضبط پیام صوتی…" else "پیامت رو بنویس…", isEnglish), color = Muted) },
-                                minLines = 1, maxLines = 4, shape = RoundedCornerShape(22.dp),
+                                minLines = 2, maxLines = 5, shape = RoundedCornerShape(22.dp),
                                 colors = OutlinedTextFieldDefaults.colors(
                                     focusedBorderColor = Gold, unfocusedBorderColor = SupraGlass.Edge,
                                     focusedContainerColor = Color(0x16FFFFFF), unfocusedContainerColor = Color(0x10FFFFFF)
@@ -4332,6 +4314,7 @@ fun NaeemApp(
                             ) {
                                 Icon(Icons.Default.ArrowUpward, contentDescription = if (imageMode) "ساخت تصویر" else "ارسال", tint = if (!busy && (prompt.isNotBlank() || !selectedImageBase64.isNullOrBlank() || !selectedFileText.isNullOrBlank() || selectedChatImageBase64s.isNotEmpty())) Ink else Muted)
                             }
+                        }
                         }
                         }
                     }
@@ -4540,9 +4523,17 @@ fun NaeemApp(
                                         ) {
                                             Text(
                                                 appText(mediaGenerationLabel.ifBlank { "دارم فکر می‌کنم…" }, isEnglish),
-                                                color = SupraGlass.Muted,
-                                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp)
+                                                color = SupraGlass.Silver,
+                                                fontWeight = FontWeight.SemiBold,
+                                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp)
                                             )
+                                            if (mediaGenerationLabel.contains("تصویر")) {
+                                                Text(
+                                                    if (isEnglish) "Reviewing reference images and preparing the edit…" else "در حال بررسی عکس‌های مرجع و آماده‌سازی ویرایش تصویر…",
+                                                    color = SupraGlass.Muted,
+                                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp)
+                                                )
+                                            }
                                             if (activeThinkingConnector.isNotBlank()) {
                                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                                     EmaThinkingBrandLogo("", activeThinkingConnector)
@@ -5136,6 +5127,7 @@ fun NaeemApp(
                             }
                             selectedImageBase64 = prepared.first
                             selectedChatImageBase64s = listOf(prepared.first)
+                            selectedChatImagePreviews = listOf(prepared.second.asImageBitmap())
                             selectedImage = prepared.second.asImageBitmap()
                             imageMode = false
                             error = ""
