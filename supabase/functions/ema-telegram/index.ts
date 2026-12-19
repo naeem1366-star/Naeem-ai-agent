@@ -79,6 +79,12 @@ const telegramChargePackages = [
   { amount: 6000000, label: "۶ میلیون تومان" },
   { amount: 10000000, label: "۱۰ میلیون تومان" },
 ];
+const telegramMainMenuKeyboard = () => ({
+  inline_keyboard: [
+    [{ text: "🖼 ساخت تصویر", callback_data: "menu_image" }, { text: "💳 شارژ کیف پول", callback_data: "menu_charge" }],
+    [{ text: "❔ راهنما", callback_data: "menu_help" }],
+  ],
+});
 const chargePackagesKeyboard = () => ({
   inline_keyboard: [
     telegramChargePackages.slice(0, 2).map((p) => ({ text: p.label, callback_data: "charge_select:" + p.amount })),
@@ -425,6 +431,9 @@ Deno.serve(async (req: Request) => {
       }),
     });
     if (!Array.isArray(eventRows) || !eventRows.length) return json({ ok: true, duplicate: true });
+    if (callbackQuery?.id) {
+      await telegram("answerCallbackQuery", { callback_query_id: callbackQuery.id });
+    }
     const actor = callbackQuery?.from || message.from || {};\n    const callbackData = String(callbackQuery?.data || "");\n    const text = (callbackQuery ? callbackData : String(message.text || message.caption || "")).trim().slice(0, 6000);
     const externalMessageId = chatId + ":" + String(message.message_id);
     const isPhoto = Array.isArray(message.photo) && message.photo.length > 0;
@@ -451,7 +460,7 @@ Deno.serve(async (req: Request) => {
     const ownerId = String(config.owner_user_id);
     const linkMatch = text.match(/^\/link(?:@\w+)?\s+(\d{8})\s*$/i);
     if (/^\/start(?:@\w+)?(?:\s|$)/i.test(text)) {
-      answer = "سلام 👋 به دستیار ایما خوش اومدی.\nبرای اتصال حساب ایما، داخل اپ یا سایت از بخش اتصال تلگرام یک کد ۸ رقمی بگیر و اینجا بفرست:\n/link 12345678\nبعد از اتصال می‌تونی گفت‌وگو کنی و از امکانات حساب خودت استفاده کنی.\nبرای راهنما /help رو بفرست.";
+      answer = "سلام 👋 به دستیار ایما خوش اومدی.\nبرای اتصال حساب ایما، داخل اپ یا سایت از بخش اتصال تلگرام یک کد ۸ رقمی بگیر و اینجا بفرست:\n/link 12345678\nبعد از اتصال، از دکمه‌های زیر برای شروع استفاده کن یا هر سؤالی داری مستقیم بنویس.";\n      replyMarkup = telegramMainMenuKeyboard();
     } else if (linkMatch) {
       const codeHash = await sha256Hex(linkMatch[1]);
       const codeRows = await rest(
@@ -493,6 +502,14 @@ Deno.serve(async (req: Request) => {
       const link = await linkedUser(ownerId, chatId);
       if (!link) {
         answer = "برای استفاده از امکانات حساب، اول حسابت رو وصل کن:\n۱) داخل اپ یا سایت ایما کد اتصال تلگرام رو بگیر.\n۲) همین‌جا بفرست: /link کد";
+      } else if (callbackQuery && callbackData === "menu_charge") {
+        answer = "مبلغ شارژ کیف پولت رو انتخاب کن:";
+        replyMarkup = chargePackagesKeyboard();
+      } else if (callbackQuery && callbackData === "menu_image") {
+        answer = "توضیح تصویری که می‌خواهی بسازم را همین‌جا بنویس.";
+      } else if (callbackQuery && callbackData === "menu_help") {
+        answer = "می‌توانی با ایما گفت‌وگو کنی، تصویر بسازی و کیف پولت را شارژ کنی. برای هر عملیات، دکمه‌های تأیید و ادامه در همین گفتگو نمایش داده می‌شوند.";
+        replyMarkup = telegramMainMenuKeyboard();
       } else if (callbackQuery && /^charge_select:(\d+)$/.test(callbackData)) {
         const amount = Number(callbackData.split(":")[1]);
         const allowed = telegramChargePackages.some((p) => p.amount === amount);
