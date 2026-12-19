@@ -1055,13 +1055,13 @@ fun NaeemApp(store: SecureConfigStore) {
                     Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                         Text(
                             when (selectedTaskType) {
-                                "image_edit" -> "مدلی انتخاب کن که عکس مرجع را دریافت و بر اساس توضیحت ویرایش کند."
-                                "image_analysis" -> "فقط مدل‌هایی نمایش داده می‌شوند که ورودی تصویر را پشتیبانی می‌کنند."
-                                "image_generate" -> "مدل‌های فعال ساخت تصویر از فهرست زنده EMA دریافت می‌شوند."
-                                else -> "می‌توانی از چت رایگان ایما استفاده کنی یا مدل پولی را خودت انتخاب کنی."
+                                "image_edit" -> "مدل ویرایش عکس"
+                                "image_analysis" -> "مدل تحلیل عکس"
+                                "image_generate" -> "مدل رایگان یا پولی را انتخاب کن"
+                                else -> "مدل گفتگو را انتخاب کن"
                             },
                             color = Muted,
-                            style = MaterialTheme.typography.bodySmall
+                            style = MaterialTheme.typography.labelSmall
                         )
                         if (modelPickerLoading) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1070,7 +1070,7 @@ fun NaeemApp(store: SecureConfigStore) {
                             }
                         }
                         if (modelPickerOptions.isNotEmpty()) {
-                            LazyColumn(modifier = Modifier.heightIn(max = 340.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            LazyColumn(modifier = Modifier.heightIn(max = 220.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                 items(modelPickerOptions) { option ->
                                     Card(
                                         modifier = Modifier.fillMaxWidth().clickable(enabled = !modelPickerLoading) {
