@@ -210,10 +210,12 @@ Deno.serve(async (request: Request) => {
         if (response.ok) {
           const data = await response.json().catch(() => ({}));
           const content = data?.choices?.[0]?.message?.content;
-          const report = typeof content === "string" ? json(content) : null;
-          if (report && typeof report.summary === "string" && typeof report.details === "string") {
+          const firstParse = typeof content === "string" ? json(content) : null;
+          const report = typeof firstParse === "string" ? json(firstParse) : firstParse;
+          if (report && typeof report.summary === "string" && report.details !== undefined) {
             summary = cleanText(report.summary, 1200);
-            details = cleanText(report.details, 11000) + "\n\nیادداشت ایمنی: این گزارش پژوهشی است؛ هیچ کد یا تنظیم تولیدی به‌صورت خودکار تغییر نکرده است.";
+            const detailText = typeof report.details === "string" ? report.details : JSON.stringify(report.details, null, 2);
+            details = cleanText(detailText, 11000) + "\n\nیادداشت ایمنی: این گزارش پژوهشی است؛ هیچ کد یا تنظیم تولیدی به‌صورت خودکار تغییر نکرده است.";
           } else if (typeof content === "string" && content.trim()) {
             const plain = content.trim();
             summary = cleanText(plain, 1200);
