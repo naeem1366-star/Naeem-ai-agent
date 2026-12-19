@@ -45,6 +45,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
 import androidx.compose.foundation.background
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -76,6 +78,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.graphicsLayer
@@ -4272,9 +4275,19 @@ fun NaeemApp(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
+                            val composerBringIntoViewRequester = remember { BringIntoViewRequester() }
                             OutlinedTextField(
                                 value = prompt, onValueChange = { prompt = it },
-                                modifier = Modifier.weight(1f).heightIn(min = 48.dp, max = 116.dp).onGloballyPositioned { inputTargetBounds = it.boundsInWindow(); toolbarInputBounds = it.boundsInWindow() },
+                                modifier = Modifier.weight(1f)
+                                    .heightIn(min = 48.dp, max = 156.dp)
+                                    .bringIntoViewRequester(composerBringIntoViewRequester)
+                                    .onFocusChanged { focus ->
+                                        if (focus.isFocused) scope.launch {
+                                            kotlinx.coroutines.delay(180)
+                                            composerBringIntoViewRequester.bringIntoView()
+                                        }
+                                    }
+                                    .onGloballyPositioned { inputTargetBounds = it.boundsInWindow(); toolbarInputBounds = it.boundsInWindow() },
                                 textStyle = MaterialTheme.typography.bodyLarge.copy(textDirection = if (isEnglish) TextDirection.Ltr else TextDirection.Rtl),
                                 leadingIcon = {
                                     IconButton(
