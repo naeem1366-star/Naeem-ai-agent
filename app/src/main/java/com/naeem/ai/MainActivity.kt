@@ -329,6 +329,7 @@ private data class PendingEmaPluginToolApproval(
     val completion: CompletableDeferred<Boolean>
 )
 
+@OptIn(ExperimentalFoundationApi::class)
 class MainActivity : FragmentActivity() {
     private var googleAuthClient: SupabaseAuthClient? = null
     private var googleOAuthSessionHandler: ((SupabaseSession) -> Unit)? = null
