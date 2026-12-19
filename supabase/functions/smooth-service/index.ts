@@ -4588,9 +4588,13 @@ Deno.serve(async (request: Request) => {
             "X-OpenRouter-Title": "EMA",
           },
         };
-        // Nemotron-capable free endpoints are tried first; Groq and Experiential
-        // remain available immediately after them when a model is unavailable.
-        candidates.unshift(openRouterFreeProvider);
+        // Keep ordinary text chat on the known fast Groq lane first.
+        // If it is unavailable or fails its short response-start window, the
+        // automatic chain continues through Experiential and OpenRouter free models.
+        // Image requests keep Nemotron-first routing because Groq is not the
+        // preferred verified vision lane.
+        if (containsImage) candidates.unshift(openRouterFreeProvider);
+        else candidates.push(openRouterFreeProvider);
       }
     }
 
