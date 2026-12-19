@@ -23,8 +23,8 @@ android {
         applicationId 'com.naeem.ai'
         minSdk 26
         targetSdk 35
-        versionCode 160
-        versionName '160-EMA-CHAT-IMAGE-COMPOSER'
+        versionCode 161
+        versionName '161-EMA-INLINE-THINKING-INDICATOR'
         buildConfigField 'String', 'CHAT_GATEWAY_URL', '"' + chatGatewayUrl.replace('\\', '\\\\').replace('"', '\\"') + '"'
     }
 
