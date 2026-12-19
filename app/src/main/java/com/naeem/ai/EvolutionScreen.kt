@@ -58,8 +58,8 @@ fun EvolutionScreen(
                     Text(if (isEnglish) "Evolution journal" else "دفتر تکامل روزانه", color = gold, fontWeight = FontWeight.Bold)
                 }
                 Text(
-                    if (isEnglish) "This journal shows verified work separately from ideas and unverified findings. Background research and scheduled updates will activate after the server worker and scheduler are deployed."
-                    else "اینجا آموخته‌ها، کشفیات، اصلاحات و ایده‌ها ثبت می‌شوند. کارهای تأییدشده از پیشنهادها و یافته‌های بررسی‌نشده جدا هستند. تحقیق خودکار روزانه پس از راه‌اندازی زمان‌بند و پردازشگر سرور فعال می‌شود.",
+                    if (isEnglish) "The server now runs a daily research and diagnostics cycle independently of the app. Findings are recorded here; code changes must pass isolated tests and review before any release."
+                    else "موتور روزانه روی سرور فعال است و مستقل از روشن بودن گوشی، منابع فنی و وضعیت مأموریت‌های ایما را بررسی می‌کند. یافته‌ها اینجا ثبت می‌شوند؛ هر تغییر کد ابتدا باید در محیط آزمایشی تست و بررسی شود و بدون تأیید وارد نسخه اصلی نمی‌شود.",
                     color = muted, fontSize = 12.sp, lineHeight = 19.sp
                 )
             }
