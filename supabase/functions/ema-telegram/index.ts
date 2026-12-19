@@ -408,8 +408,9 @@ Deno.serve(async (req: Request) => {
     if (!config) return json({ error: "UNAUTHORIZED" }, 401);
     const update = await req.json();
     const updateId = String(update?.update_id ?? "");
-    const message = update?.message;
-    if (!updateId || !message?.chat?.id || !message?.message_id || message?.from?.is_bot) return json({ ok: true });
+    const callbackQuery = update?.callback_query;
+    const message = update?.message || callbackQuery?.message;
+    if (!updateId || !message?.chat?.id || !message?.message_id || (message?.from?.is_bot && !callbackQuery)) return json({ ok: true });
     const chatId = String(message.chat.id);
     if (message.chat.type !== "private") return json({ ok: true, ignored: "non_private_chat" });
     const eventRows = await rest("ema_channel_webhook_events?on_conflict=provider,event_key", {
@@ -435,8 +436,8 @@ Deno.serve(async (req: Request) => {
         external_message_id: externalMessageId,
         external_account_id: String(config.bot_id),
         external_conversation_id: chatId,
-        sender_id: String(message.from?.id || ""),
-        sender_name: [message.from?.first_name, message.from?.last_name].filter(Boolean).join(" ").slice(0, 120),
+        sender_id: String(actor?.id || ""),
+        sender_name: [actor?.first_name, actor?.last_name].filter(Boolean).join(" ").slice(0, 120),
         direction: "inbound",
         message_type: text ? "text" : (isPhoto ? "unsupported" : "unsupported"),
         text_body: text || (isPhoto ? "[تصویر]" : "[پیام غیرمتنی]"),
@@ -445,7 +446,8 @@ Deno.serve(async (req: Request) => {
       }),
     });
 
-    let answer = "";\n    let replyMarkup: Record<string, unknown> | undefined;
+    let answer = "";
+    let replyMarkup: Record<string, unknown> | undefined;
     const ownerId = String(config.owner_user_id);
     const linkMatch = text.match(/^\/link(?:@\w+)?\s+(\d{8})\s*$/i);
     if (/^\/start(?:@\w+)?(?:\s|$)/i.test(text)) {
@@ -543,7 +545,8 @@ Deno.serve(async (req: Request) => {
         const paymentSettings = settingsRows?.[0] || {};
         const min = Math.max(500000, Number(paymentSettings.min_topup_toman || 500000));
         if (!amount) {
-          answer = "برای شارژ کیف پول، مبلغ رو با این قالب بفرست:\n/charge 500000\nحداقل شارژ: " + min.toLocaleString("en-US") + " تومان\nبعد از ثبت سفارش، مشخصات واریز رو می‌فرستم.";
+          answer = "مبلغ شارژ کیف پولت رو از بین بسته‌های زیر انتخاب کن:";
+          replyMarkup = chargePackagesKeyboard();
         } else {
           try {
             const created = await createTopupOrder(String(link.user_id), amount);
@@ -592,7 +595,11 @@ Deno.serve(async (req: Request) => {
               expires_at: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
             }),
           });
-          answer = "درخواست ساخت تصویر آماده است. هزینهٔ مدل فعال از کیف پول ایما کم می‌شود؛ قبل از اجرا تأیید کن:\n/image-confirm\nبرای لغو: /image-cancel";
+          answer = "درخواست ساخت تصویر آماده است. قبل از شروع، هزینه از کیف پول ایما محاسبه می‌شود. تأیید می‌کنی؟";
+          replyMarkup = { inline_keyboard: [[
+            { text: "✅ تأیید و ساخت تصویر", callback_data: "image-confirm" },
+            { text: "لغو درخواست", callback_data: "image-cancel" },
+          ]] };
         }
       } else if (/^\/image-cancel\s*$/i.test(text)) {
         await rest("ema_telegram_pending_actions?owner_user_id=eq." + encodeURIComponent(ownerId) +
