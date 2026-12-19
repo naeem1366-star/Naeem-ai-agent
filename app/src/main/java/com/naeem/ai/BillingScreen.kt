@@ -1,6 +1,8 @@
 package com.naeem.ai
 
 import android.widget.Toast
+import android.content.ClipData
+import android.content.ClipboardManager
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -109,6 +111,9 @@ fun BillingScreen(accessToken:String,gatewayUrl:String,isEnglish:Boolean,onClose
     var workingOrder by remember { mutableStateOf("") }
     var retryKeys by remember { mutableStateOf<Map<String,String>>(emptyMap()) }
     var showAdminPanel by remember { mutableStateOf(false) }
+    var showTelegramLinkDialog by remember { mutableStateOf(false) }
+    var telegramLinkCode by remember { mutableStateOf("") }
+    var telegramLinkBusy by remember { mutableStateOf(false) }
     var activeReceiptOrderId by remember { mutableStateOf("") }
     var receiptImages by remember { mutableStateOf<Map<String,ByteArray>>(emptyMap()) }
     var receiptMimeTypes by remember { mutableStateOf<Map<String,String>>(emptyMap()) }
@@ -205,6 +210,29 @@ fun BillingScreen(accessToken:String,gatewayUrl:String,isEnglish:Boolean,onClose
                 IconButton(onClick={refresh()},enabled=!loading) { Icon(Icons.Default.Refresh,null,tint=accent) }
             }
             if(snapshot?.catalog?.isAdmin == true) OutlinedButton(onClick={showAdminPanel=true},modifier=Modifier.fillMaxWidth()) { Text(if(isEnglish) "Owner management console" else "ورود به پنل مدیریت") }
+            OutlinedButton(
+                onClick = {
+                    scope.launch {
+                        telegramLinkBusy = true
+                        error = ""
+                        try {
+                            val result = client.createTelegramLinkCode(activeAccessToken)
+                            telegramLinkCode = result.optString("code")
+                            check(telegramLinkCode.length == 8) { "کد اتصال تلگرام دریافت نشد." }
+                            showTelegramLinkDialog = true
+                        } catch (e: Exception) {
+                            error = e.message ?: "ساخت کد اتصال تلگرام ناموفق بود."
+                        } finally {
+                            telegramLinkBusy = false
+                        }
+                    }
+                },
+                enabled = !telegramLinkBusy,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                if (telegramLinkBusy) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                else Text(if (isEnglish) "Connect Telegram bot" else "اتصال حساب ایما به ربات تلگرام")
+            }
             if(loading && snapshot==null) Box(Modifier.fillMaxWidth().padding(40.dp),contentAlignment=Alignment.Center) { CircularProgressIndicator(color=accent) }
             snapshot?.let { data ->
                 Card(colors=CardDefaults.cardColors(containerColor=panel),shape=RoundedCornerShape(24.dp),border=BorderStroke(1.dp,accent.copy(alpha=.35f))) {
@@ -497,6 +525,29 @@ fun BillingScreen(accessToken:String,gatewayUrl:String,isEnglish:Boolean,onClose
             }
             if(error.isNotBlank()) Text(error,color=Color(0xFFFFB2A8),style=MaterialTheme.typography.bodySmall)
             if(loading && snapshot!=null) LinearProgressIndicator(Modifier.fillMaxWidth(),color=accent)
+            if (showTelegramLinkDialog) {
+                AlertDialog(
+                    onDismissRequest = { showTelegramLinkDialog = false },
+                    containerColor = panel,
+                    title = { Text(if (isEnglish) "Link your EMA account to Telegram" else "اتصال حساب ایما به تلگرام", color = Color.White) },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.End) {
+                            Text(if (isEnglish) "Open the official EMA Telegram bot and send this one-time command. The code expires in 10 minutes." else "ربات رسمی ایما را در تلگرام باز کن و دستور زیر را برایش بفرست. این کد فقط ۱۰ دقیقه اعتبار دارد.", color = Color.White, textAlign = TextAlign.End)
+                            Text("/link " + telegramLinkCode, color = accent, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
+                            Text(if (isEnglish) "Never share this code with anyone else." else "این کد را در اختیار هیچ‌کس دیگری قرار نده.", color = Color(0xFFFFD18A), style = MaterialTheme.typography.bodySmall)
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            clipboard.setPrimaryClip(ClipData.newPlainText("EMA Telegram link", "/link " + telegramLinkCode))
+                            showTelegramLinkDialog = false
+                            Toast.makeText(context, if (isEnglish) "Command copied" else "دستور اتصال کپی شد", Toast.LENGTH_SHORT).show()
+                        }) { Text(if (isEnglish) "Copy command" else "کپی دستور", color = accent) }
+                    },
+                    dismissButton = { TextButton(onClick = { showTelegramLinkDialog = false }) { Text(if (isEnglish) "Close" else "بستن", color = Color.LightGray) } }
+                )
+            }
             Spacer(Modifier.height(16.dp))
         }
     }
