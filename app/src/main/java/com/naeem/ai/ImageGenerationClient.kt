@@ -121,7 +121,7 @@ class ImageGenerationClient {
         referenceImageBase64: String? = null
     ): Bitmap = withContext(Dispatchers.IO) {
         require(accessToken.isNotBlank()) { "برای ساخت یا ویرایش تصویر ابتدا وارد حساب EMA شو." }
-        require(model.startsWith("gisoo:")) { "مدل انتخاب‌شده برای ساخت تصویر معتبر نیست." }
+        require(model.startsWith("gisoo:") || model.endsWith(":free")) { "مدل انتخاب‌شده برای ساخت تصویر معتبر نیست." }
         require(prompt.isNotBlank()) { "توضیح تغییر تصویر را بنویس." }
         val payload = JSONObject()
             .put("model", model)
