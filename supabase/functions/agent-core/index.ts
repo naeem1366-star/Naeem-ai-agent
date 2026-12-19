@@ -4,7 +4,7 @@ declare const EdgeRuntime: { waitUntil(promise: Promise<unknown>): void };
 // EMA Agent Core v0.3 — authenticated multi-agent execution, research and review.
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, idempotency-key",
+  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, idempotency-key, x-ema-evolution-secret",
   "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
   "Content-Type": "application/json; charset=utf-8",
 };
@@ -777,7 +777,7 @@ Deno.serve(async (request: Request) => {
       const limit = Math.min(100, Math.max(1, Number(url.searchParams.get("limit")) || 60));
       const rows = await db("ema_evolution_entries?select=id,entry_date,entry_type,title,summary,details,verification_status,created_at&user_id=eq." +
         encodeURIComponent(userId) + "&order=entry_date.desc,created_at.desc&limit=" + limit);
-      return reply({ entries: rows || [], engine: { name: "EMA Evolution", journal: "daily", scheduler: "not_deployed", autonomous_research: "not_enabled" } });
+      return reply({ entries: rows || [], engine: { name: "EMA Evolution", journal: "daily", scheduler: "daily_07_30_iran_time", autonomous_research: "scheduled", code_deployment: "supervised_only" } });
     }
 
     if (request.method === "POST" && route === "/evolution") {
