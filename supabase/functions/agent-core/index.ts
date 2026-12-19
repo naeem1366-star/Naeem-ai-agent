@@ -100,11 +100,16 @@ Deno.serve(async (request: Request) => {
             if (!response.ok) { warnings.push("جست‌وجوی عمومی با وضعیت " + response.status + " پاسخ داد."); continue; }
             const xml = await response.text();
             const decode = (value: string) => value.replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
-            for (const match of xml.matchAll(/<item>([\\s\\S]*?)<\\/item>/gi)) {
-              const block = match[1];
+            const itemBlocks = xml.split("<item>").slice(1).map((part) => part.split("</item>")[0]);
+            for (const block of itemBlocks) {
               const readTag = (tag: string) => {
-                const found = block.match(new RegExp("<" + tag + ">([\\\\s\\\\S]*?)<\\/" + tag + ">", "i"));
-                return found ? decode(found[1].replace(/<!\\[CDATA\\[|\\]\\]>/g, "").trim()) : "";
+                const open = "<" + tag + ">";
+                const close = "</" + tag + ">";
+                const from = block.indexOf(open);
+                if (from < 0) return "";
+                const to = block.indexOf(close, from + open.length);
+                if (to < 0) return "";
+                return decode(block.slice(from + open.length, to).replace("<![CDATA[", "").replace("]]>", "").trim());
               };
               const titleText = cleanText(readTag("title"), 240);
               const url = readTag("link").trim();
