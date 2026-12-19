@@ -62,7 +62,7 @@ const sendAdminReceipt = async (ownerId: string, photoId: string, caption: strin
     "ema_telegram_user_links?select=telegram_chat_id&owner_user_id=eq." +
     encodeURIComponent(ownerId) + "&is_admin=eq.true"
   ).catch(() => []);
-  const chats = [...new Set((links || []).map((row: any) => String(row.telegram_chat_id || "")).filter(Boolean))];
+  const chats: string[] = [...new Set<string>((links || []).map((row: any) => String(row.telegram_chat_id || "")).filter(Boolean))];
   await Promise.all(chats.map(async (chatId: string) => {
     try {
       await telegram("sendPhoto", { chat_id: chatId, photo: photoId, caption: caption.slice(0, 900) });
@@ -247,7 +247,9 @@ const generateTelegramImage = async (userId: string, chatId: string, prompt: str
   if (!bytes.length || bytes.length > 10 * 1024 * 1024) throw new Error("حجم تصویر خروجی برای تلگرام مناسب نیست.");
   const form = new FormData();
   form.set("chat_id", chatId);
-  form.set("photo", new Blob([bytes], { type: mime }), "ema-generated-image.png");
+  const imageBuffer = new ArrayBuffer(bytes.byteLength);
+  new Uint8Array(imageBuffer).set(bytes);
+  form.set("photo", new Blob([imageBuffer], { type: mime }), "ema-generated-image.png");
   form.set("caption", "تصویرت با ایما آماده شد 🌿");
   const sent = await fetch("https://api.telegram.org/bot" + telegramToken() + "/sendPhoto", {
     method: "POST", body: form, signal: AbortSignal.timeout(45000),
