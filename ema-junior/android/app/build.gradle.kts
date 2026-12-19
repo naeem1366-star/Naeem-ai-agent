@@ -10,28 +10,25 @@ val local = Properties().apply {
     val f = rootProject.file("local.properties")
     if (f.exists()) f.inputStream().use { load(it) }
 }
-fun configValue(env: String, localKey: String): String =
-    System.getenv(env)?.takeIf { it.isNotBlank() } ?: local.getProperty(localKey, "")
+fun configValue(env: String, localKey: String, fallback: String): String =
+    System.getenv(env)?.takeIf { it.isNotBlank() }
+        ?: local.getProperty(localKey)?.takeIf { it.isNotBlank() }
+        ?: fallback
 
 android {
     namespace = "com.ema.junior"
     compileSdk = 35
-
     defaultConfig {
         applicationId = "com.ema.junior"
         minSdk = 26
         targetSdk = 35
         versionCode = 1
         versionName = "0.1.0-alpha"
-        buildConfigField("String", "SUPABASE_URL", "\"${configValue("JUNIOR_SUPABASE_URL", "junior.supabase.url").replace("\\\"", "\\\\\\\"")}\"")
-        buildConfigField("String", "SUPABASE_ANON_KEY", "\"${configValue("JUNIOR_SUPABASE_ANON_KEY", "junior.supabase.anon_key").replace("\\\"", "\\\\\\\"")}\"")
+        buildConfigField("String", "SUPABASE_URL", "\"${configValue(\"JUNIOR_SUPABASE_URL\", \"junior.supabase.url\", \"https://slfvjrekgomgilbbiyed.supabase.co\")}\"")
+        buildConfigField("String", "SUPABASE_ANON_KEY", "\"${configValue(\"JUNIOR_SUPABASE_ANON_KEY\", \"junior.supabase.anon_key\", \"sb_publishable_iIcseg4lJ876pwpixiRVsQ_RazqY8Cp\")}\"")
     }
-
     buildFeatures { compose = true; buildConfig = true }
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
-    }
+    compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
     packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }
 }
