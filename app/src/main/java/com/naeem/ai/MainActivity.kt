@@ -3469,7 +3469,7 @@ fun NaeemApp(
                                                             context.getSharedPreferences("ema_provider_preferences", Context.MODE_PRIVATE).edit().putString("chat_provider", "auto").apply()
                                                             model = store.model()
                                                             showEmaChatModelPicker = false
-                                                            providerTestStatus = "پلن رایگان ایما فعال شد؛ استفاده از سهمیه رایگان سرویس‌های در دسترس."
+                                                            providerTestStatus = "چت هوشمند رایگان ایما فعال شد؛ مدل سازگار با متن یا تصویر به‌صورت خودکار انتخاب می‌شود."
                                                         },
                                                         color = SupraGlass.Navy, shape = RoundedCornerShape(10.dp),
                                                         border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x668DE6C3))
@@ -3478,8 +3478,8 @@ fun NaeemApp(
                                                             Icon(Icons.Default.AutoAwesome, null, tint = SupraGlass.Ice)
                                                             Spacer(Modifier.width(9.dp))
                                                             Column(Modifier.weight(1f)) {
-                                                                Text("رایگان ایما", color = Color.White, fontWeight = FontWeight.SemiBold)
-                                                                Text("با محدودیت · بدون کسر اعتبار از کیف پول", color = Muted, style = MaterialTheme.typography.labelSmall)
+                                                                Text("چت هوشمند رایگان ایما", color = Color.White, fontWeight = FontWeight.SemiBold)
+                                                                Text("فهم خودکار متن و تصویر؛ انتخاب و جابه‌جایی خودکار مدل · بدون کسر اعتبار کیف پول", color = Muted, style = MaterialTheme.typography.labelSmall)
                                                             }
                                                             if (selectedChatProvider == "auto") Icon(Icons.Default.CheckCircle, null, tint = SupraGlass.Ice)
                                                         }
