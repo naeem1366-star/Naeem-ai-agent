@@ -81,3 +81,71 @@ These are editorial leads, not approved live posts. Each needs source verificati
 - Adult-rated games and unsafe videos are blocked from the editorial feed.
 - Dates are displayed in local time; source publication date and EMA publication time are not conflated.
 - Offline/error states are honest and never replace live news with fabricated sample posts.
+
+
+## Editorial policy update — live, multi-source Persian news
+
+The feed must feel current and genuinely interesting to ages 10–15. Do not over-sanitize it into a preschool feed or fill it with strange, trivial "kid-only" curiosities. Children deserve real news, explained clearly and responsibly.
+
+### Coverage mix
+Maintain several parallel desks and combine them into one Persian feed:
+- Video games and gaming culture: official game updates, launch announcements, patches, expansions, events, hardware, studios, age ratings and family-suitable games.
+- Technology and AI: major product launches, useful apps, robotics, space technology, inventions and digital safety.
+- Science, space, nature and animals.
+- Sports and major cultural/entertainment stories that are suitable for the audience.
+- World events only when a clear, age-appropriate explanation is possible and the story is not needlessly distressing.
+
+Gaming is a first-class editorial category, not an occasional novelty. A story about GTA VI, for example, may be relevant as industry news (release, studio announcement, technical innovation, update, soundtrack, platform or business context), while the game itself is clearly labeled Mature/18+ where applicable. Do not turn coverage into a recommendation to play it, do not include graphic/sexual content, and do not imply that age-restricted games are suitable for children. Distinguish news about a game from an endorsement of playing it.
+
+### Source diversity and verification
+Never depend on one publisher or one news site. Discover leads from multiple independent source groups:
+1. Primary sources: official developer/publisher newsroom, platform-holder announcements, studio blogs, official science institutions, space agencies, sports bodies and product release notes.
+2. Established reporting: reputable technology, gaming, science and general-news desks; use more than one independent outlet for consequential claims.
+3. Youth-focused explainers: DOGO News, BBC Newsround, CBC Kids News, NewsForKids.net, TIME for Kids, First News, Newsela, Space Scoop and similar sources. Use these for age framing and topic discovery, not as the only evidence for breaking facts.
+4. Age/context review: Common Sense Media and official rating bodies (ESRB, PEGI and relevant local classification boards).
+
+For a breaking or disputed story, require a primary source plus at least one independent reputable report before publishing. If sources disagree, say so plainly and hold uncertain details. Never convert rumors, leaks, fan theories or unverified social posts into facts. Label rumors as rumors only when there is a strong editorial reason to cover them, and keep them out of the default child feed.
+
+### Persian writing and presentation
+- Every card headline, summary, caption, category, warning and explanatory label shown to the child is in natural Persian.
+- Keep original names, product names, game titles and technical terms in their recognizable form when translation would confuse the reader; explain them briefly in Persian.
+- Write original Persian summaries, not machine-translated headlines and not copied article text.
+- Each story has: a concise headline, 2–4 short paragraphs, why it matters, source name(s), original publication time, last verified/updated time, and age/content note where relevant.
+- Separate facts from analysis. Add a short «چی می‌دونیم؟» / «چه چیزی هنوز قطعی نیست؟» panel for developing stories.
+- Do not use clickbait, sensational language, unexplained slang, or baby-talk.
+
+### Update frequency and feed freshness
+- Run source discovery at least every 30 minutes for high-velocity gaming/technology desks and every 2–4 hours for slower desks; refresh immediately when a trusted primary-source feed publishes a major announcement.
+- Publish only after editorial verification and age/context checks. Freshness never overrides accuracy.
+- Show a clear timestamp such as «۲۰ دقیقه پیش» and the exact date/time inside the article.
+- Deduplicate by canonical URL and story fingerprint; merge follow-up coverage into one evolving story when it is the same event.
+- A story update must show what changed since the previous version; do not create a new card for every tiny revision.
+- Keep the main feed focused: newest important items first, with editorial ranking for relevance, not raw volume. Use a separate «همه خبرها» archive for lower-priority items.
+- Target 5–12 genuinely useful updates per day across desks when the news cycle supports it; never invent or pad stories to hit a quota. Major breaking days can exceed this, but notifications remain selective.
+
+### Editorial safety and age labels
+- Use a visible label: «مناسب برای گفتگو» for the news article, and a separate content rating for the underlying game/video/product where relevant.
+- Do not publish explicit images, graphic violence, sexual material, hate content or harmful instructions.
+- For mature-rated games such as GTA VI, cover industry news in neutral language and visibly state the official age rating; do not show gameplay clips or promotional imagery that expose children to mature content.
+- Videos never autoplay. Use official, age-reviewed clips only, with captions and a safe thumbnail.
+- Every story has a report/correction route. Corrections retain a visible update note.
+
+### Reference sources and current examples
+- Common Sense Media's 2026 list of child-friendly news resources includes Newsela, NewsForKids.net, TIME for Kids, CBC Kids News and DOGO News; this supports a multi-source discovery mix, not exclusive reliance on one site.
+- The Guardian Foundation's child-friendly news guide highlights BBC Newsround, DOGO News, First News, News for Kids and Space Scoop.
+- Rockstar's official Newswire is a primary source for GTA VI announcements. At the time this specification was updated (20 Dec 2026), Rockstar's official Newswire listed the game as available and had a 11 Dec 2026 post for its original score; Take-Two's official announcement states the game is rated M for Mature by ESRB. This is an example of how to report a relevant industry development while making the age classification unmistakable.
+- Official sources: https://www.rockstargames.com/newswire
+- Youth news directory: https://www.commonsensemedia.org/lists/best-news-sources-for-kids
+- Child-friendly news guide: https://theguardianfoundation.org/programmes/newswise/schools/child-friendly-news
+
+### Acceptance tests
+- [ ] Feed has Persian copy throughout.
+- [ ] At least four distinct source families are represented across a normal week.
+- [ ] A gaming/technology desk includes real product and studio updates, not only generic educational trivia.
+- [ ] A GTA VI news item can be covered without implying the game is suitable for children; official M/18+ classification is clear.
+- [ ] Breaking claims are verified against primary and independent sources.
+- [ ] Last-updated time and correction history are visible.
+- [ ] No rumors/leaks presented as facts.
+- [ ] No copyrighted full article text or unlicensed imagery/video.
+- [ ] No autoplay and no graphic/mature media in child-facing cards.
+- [ ] No filler stories just to meet a posting quota.
