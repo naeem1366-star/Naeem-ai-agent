@@ -1558,7 +1558,6 @@ fun NaeemApp(
                     withContext(Dispatchers.Main) {
                         activeThinkingConnector = when {
                             call.name.startsWith("github__") -> "github"
-                            call.name.startsWith("whatsapp__") -> "whatsapp"
                             else -> "higgsfield"
                         }
                     }
@@ -1633,7 +1632,6 @@ fun NaeemApp(
                         else -> {
                             val remoteProvider = when {
                                 call.name.startsWith("github__") -> EmaRemoteMcpProvider.GITHUB
-                                call.name.startsWith("whatsapp__") -> EmaRemoteMcpProvider.WHATSAPP
                                 else -> null
                             }
                             val result = if (remoteProvider != null) {
