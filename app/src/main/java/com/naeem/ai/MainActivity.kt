@@ -4872,7 +4872,16 @@ fun NaeemApp(
             Dialog(onDismissRequest = { showPluginCenter = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
                 Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = SupraGlass.Night) {
                     ModuleScreenBackdrop("hub") {
-                        EmaPluginCenter(accessToken = chatAccessToken, onClose = { showPluginCenter = false })
+                        EmaPlusUnifiedHub(
+                            isEnglish = isEnglish,
+                            onClose = { showPluginCenter = false },
+                            onWallet = { showBilling = true },
+                            accessToken = chatAccessToken,
+                            gatewayUrl = BuildConfig.CHAT_GATEWAY_URL,
+                            onOpenTool = { toolId ->
+                                Toast.makeText(this@MainActivity, "ابزار انتخاب‌شده: $toolId", Toast.LENGTH_SHORT).show()
+                            }
+                        )
                     }
                 }
             }
