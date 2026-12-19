@@ -1116,6 +1116,17 @@ fun NaeemApp(
     var showDrawerChatHistory by remember(chatUserId) { mutableStateOf(false) }
     var updateNoticeLines by remember { mutableStateOf<List<String>>(emptyList()) }
     var showUpdateNotice by remember { mutableStateOf(false) }
+    var appForegroundCheck by remember { mutableIntStateOf(0) }
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_START) {
+                appForegroundCheck += 1
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     var renameConversationId by remember(chatUserId) { mutableStateOf<String?>(null) }
     var deleteConversationTarget by remember(chatUserId) { mutableStateOf<StoredConversation?>(null) }
     var renameConversationDraft by remember(chatUserId) { mutableStateOf("") }
@@ -1324,7 +1335,9 @@ fun NaeemApp(
         conversationRefresh++
     }
 
-    LaunchedEffect(chatUserId, isEnglish) {
+    // Re-check on every foreground entry, not only after the first composition or login.
+    // Network work stays asynchronous and never blocks the chat UI.
+    LaunchedEffect(chatUserId, isEnglish, appForegroundCheck) {
         val notices = mutableListOf<String>()
         val latestVersion = runCatching { EmaReleaseUpdateClient().latestVersionCode() }.getOrNull()
         if (latestVersion != null && latestVersion > BuildConfig.VERSION_CODE) {
