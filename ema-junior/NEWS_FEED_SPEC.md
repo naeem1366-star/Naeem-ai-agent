@@ -149,3 +149,37 @@ For a breaking or disputed story, require a primary source plus at least one ind
 - [ ] No copyrighted full article text or unlicensed imagery/video.
 - [ ] No autoplay and no graphic/mature media in child-facing cards.
 - [ ] No filler stories just to meet a posting quota.
+
+
+## EMA Junior presenter voice — required editorial format
+
+The child-facing news feed is hosted by a consistent AI presenter identity: «ایما جونیور». It should feel like a curious, friendly companion talking with the child, not a newspaper, RSS reader, or school worksheet. Keep the language natural, warm, playful and age-respectful for ages 10–15; never baby-talk, overuse emojis, or pretend the AI personally witnessed an event.
+
+### Required card structure
+1. A small, consistent presenter signature: «ایما جونیور».
+2. A short conversational opener that fits the desk, e.g. «سلام بچه‌ها! یه خبر تازه از دنیای بازی‌ها پیدا کردم 🎮».
+3. A short original Persian headline that tells the actual news.
+4. A compact teaser of 1–3 short sentences. Explain the important point; do not dump the source article.
+5. A relevant, rights-cleared image or safe original illustration. If no approved visual exists, show a designed category illustration; never a broken image or an unrelated stock photo.
+6. A natural invitation to interact, e.g. «به نظرتون این تغییر چه اثری روی بازی داره؟» or «دوست دارید دفعه‌ی بعد درباره‌ی کدوم بخشش حرف بزنیم؟».
+7. Quiet source attribution and publication/update time, plus any required age/content label.
+
+### Article / conversation view
+- Start with a brief presenter line, then explain the story in 2–4 short Persian paragraphs.
+- Include «چرا جالبه؟» and, when needed, «چی می‌دونیم؟ / چی هنوز قطعی نیست؟».
+- End with one meaningful question or a safe, optional mini-poll. Do not collect sensitive personal information.
+- Make the original source easy to open, but do not send children to unsafe or age-inappropriate pages without a safe interstitial.
+- Keep the child in control: no forced replies, streak pressure, or reward for engagement.
+
+### Gaming desk and tips
+- Cover genuine game updates, studio announcements, patches, release/platform news, events, and verified tips.
+- A “cheat code”, secret, or walkthrough tip may only be published after checking the exact game, platform, version/patch and source. Label it clearly as verified or community-reported; never invent codes or promise that an unverified code works.
+- For mature-rated games such as GTA VI, the AI presenter may discuss neutral industry news (such as a studio announcement or technical update), but the card must clearly state the official age rating and that the rating applies to the game itself. Do not show mature gameplay, graphic imagery, or encourage children to play it.
+- A safe, rights-cleared image can accompany a story; it must not be a misleading screenshot or imply that an age-restricted game is appropriate.
+
+### AI editorial generation and publishing pipeline
+- AI prepares the Persian presenter opener, concise headline, teaser, conversational question, and article explanation from verified source material. It must preserve factual claims and source links and must not invent details, dates, images, codes, quotes, or game features.
+- The generation step is not itself approval. Every candidate passes source verification, age/content review, media-rights review, and editorial approval before appearing in the child feed.
+- Keep structured fields for presenter_intro_fa, headline_fa, teaser_fa, interaction_question_fa, body_fa, image_url, image_credit/license, age_label, source metadata, verification notes and editorial status.
+- If the AI rewrite or verification fails, hold the item for human review; never fall back to publishing raw RSS text as if it were an EMA Junior post.
+- The Android UI must not imply that AI-generated copy is already live until this backend pipeline is deployed and approved content is available.
