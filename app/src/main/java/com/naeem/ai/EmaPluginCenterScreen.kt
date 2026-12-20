@@ -54,10 +54,10 @@ fun EmaPluginCenterScreen(
         EmaMcpRegistryDiscovery.refresh(context)
     }
 
-    val panel = Color(0xFF171D25)
-    val border = Color(0xFF344252)
-    val silver = Color(0xFFE0E6ED)
-    val muted = Color(0xFF9BA8B7)
+    val panel = Color(0xFF1B1D22)
+    val border = Color(0xFF5B5F66)
+    val silver = Color(0xFFF2F0EA)
+    val muted = Color(0xFF9A9DA6)
     val accent = Color(0xFFE4B66D)
     val morePlugins = listOf(
         EmaPluginCatalogEntry("canva", "Canva", "طراحی و ویرایش پوستر، ارائه و محتوای شبکه‌های اجتماعی", "canva.svg"),
@@ -133,7 +133,7 @@ fun EmaPluginCenterScreen(
                         Text(subtitle, color = muted, style = MaterialTheme.typography.bodySmall)
                     }
                     Surface(
-                        color = if (connected) Color(0xFF1E493B) else Color(0xFF343B45),
+                        color = if (connected) Color(0xFF1E493B) else Color(0xFF292C33),
                         shape = RoundedCornerShape(20.dp)
                     ) {
                         Text(
@@ -161,7 +161,7 @@ fun EmaPluginCenterScreen(
                         onClick = onConnect,
                         enabled = !busy,
                         modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF34485F))
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF292C33))
                     ) {
                         if (busy) {
                             CircularProgressIndicator(Modifier.size(17.dp), strokeWidth = 2.dp, color = Color.White)
@@ -178,7 +178,7 @@ fun EmaPluginCenterScreen(
     }
 
     Column(
-        Modifier.fillMaxSize().background(Color(0xFF0D1117)).padding(horizontal = 16.dp, vertical = 12.dp)
+        Modifier.fillMaxSize().background(Color(0xFF101114)).padding(horizontal = 16.dp, vertical = 12.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onClose) {
@@ -227,7 +227,7 @@ fun EmaPluginCenterScreen(
                 item {
                     Surface(color = panel, shape = RoundedCornerShape(18.dp), border = androidx.compose.foundation.BorderStroke(1.dp, border), modifier = Modifier.fillMaxWidth()) {
                         Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
-                            LogoMark("telegram.svg", "TG", Color(0xFF39A9E8))
+                            LogoMark("telegram.svg", "TG", Color(0xFFD1B078))
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
                                 Text("Telegram", color = silver, fontWeight = FontWeight.Bold)
@@ -289,13 +289,13 @@ fun EmaPluginCenterScreen(
             items(filteredMore, key = { "catalog:" + it.id }) { plugin ->
                 Surface(color = panel, shape = RoundedCornerShape(15.dp), border = androidx.compose.foundation.BorderStroke(1.dp, border), modifier = Modifier.fillMaxWidth()) {
                     Row(Modifier.fillMaxWidth().padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
-                        LogoMark(plugin.logo, plugin.title.take(2).uppercase(), Color(0xFF91A9C7), Modifier.size(40.dp))
+                        LogoMark(plugin.logo, plugin.title.take(2).uppercase(), Color(0xFFB7B9BE), Modifier.size(40.dp))
                         Spacer(Modifier.width(11.dp))
                         Column(Modifier.weight(1f)) {
                             Text(plugin.title, color = silver, fontWeight = FontWeight.SemiBold)
                             Text(plugin.description, color = muted, style = MaterialTheme.typography.bodySmall, maxLines = 2)
                         }
-                        Surface(color = Color(0xFF343B45), shape = RoundedCornerShape(20.dp)) {
+                        Surface(color = Color(0xFF292C33), shape = RoundedCornerShape(20.dp)) {
                             Text(if (isEnglish) "Coming soon" else "به‌زودی", color = silver, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp))
                         }
                     }
@@ -340,7 +340,7 @@ fun EmaPluginCenterScreen(
                     }
                     Surface(color = panel, shape = RoundedCornerShape(15.dp), border = androidx.compose.foundation.BorderStroke(1.dp, border), modifier = Modifier.fillMaxWidth()) {
                         Row(Modifier.fillMaxWidth().padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
-                            LogoMark(logoAsset, "✣", Color(0xFF91A9C7), Modifier.size(40.dp))
+                            LogoMark(logoAsset, "✣", Color(0xFFB7B9BE), Modifier.size(40.dp))
                             Spacer(Modifier.width(11.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(candidate.id.substringAfterLast('/'), color = silver, fontWeight = FontWeight.SemiBold)
@@ -352,7 +352,7 @@ fun EmaPluginCenterScreen(
                 }
             }
             item {
-                Surface(color = Color(0xFF202833), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+                Surface(color = Color(0xFF202329), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
                     Text(
                         if (isEnglish)
                             "Discovery does not install or run third-party code. A service becomes connectable only after EMA implements and verifies its secure adapter."
