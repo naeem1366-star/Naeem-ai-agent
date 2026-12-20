@@ -76,14 +76,14 @@ fun HomeSpacesOrbit(onOpen: (Int) -> Unit) {
 
     val items = listOf(
         SpaceItem(Icons.Default.Luggage, "سفر", "برنامه‌ریزی و همراهان", Color(0xFFC9B58F)),
-        SpaceItem(Icons.Default.Terrain, "طبیعت", "مسیر و ماجراجویی", Color(0xFF91B7A0)),
-        SpaceItem(Icons.Default.FitnessCenter, "ورزش", "تمرین و پیشرفت", Color(0xFFC58E78)),
+        SpaceItem(Icons.Default.Terrain, "طبیعت", "مسیر و ماجراجویی", Color(0xFFB7A17C)),
+        SpaceItem(Icons.Default.FitnessCenter, "ورزش", "تمرین و پیشرفت", Color(0xFFD1B078)),
         SpaceItem(Icons.Default.TrendingUp, "بازار", "رصد دارایی‌ها", Color(0xFFC5A66F)),
-        SpaceItem(Icons.Default.Psychology, "اتاق فکر", "ایده و تحلیل", Color(0xFFA997C8)),
-        SpaceItem(Icons.Default.Newspaper, "اخبار", "خبر و رویداد", Color(0xFF82AEB8)),
-        SpaceItem(Icons.Default.AccountBalanceWallet, "مالی", "دخل‌وخرج", Color(0xFF78B5A8)),
-        SpaceItem(Icons.Default.EventNote, "روزنگار", "یادداشت روزانه", Color(0xFFC18FA4)),
-        SpaceItem(Icons.Default.MusicNote, "موسیقی", "کشف و شنیدن", Color(0xFF929FC7)),
+        SpaceItem(Icons.Default.Psychology, "اتاق فکر", "ایده و تحلیل", Color(0xFFB7A17C)),
+        SpaceItem(Icons.Default.Newspaper, "اخبار", "خبر و رویداد", Color(0xFF9A9DA6)),
+        SpaceItem(Icons.Default.AccountBalanceWallet, "مالی", "دخل‌وخرج", Color(0xFFB7A17C)),
+        SpaceItem(Icons.Default.EventNote, "روزنگار", "یادداشت روزانه", Color(0xFF9A9DA6)),
+        SpaceItem(Icons.Default.MusicNote, "موسیقی", "کشف و شنیدن", Color(0xFF9A9DA6)),
         SpaceItem(Icons.Default.Settings, "تنظیمات", "کنترل برنامه", Color(0xFFB6B0A4))
     )
 
@@ -341,13 +341,13 @@ fun FeatureHub(
         val icon: androidx.compose.ui.graphics.vector.ImageVector, val accent: Color
     )
     val groups = listOf(
-        HubCategory("leisure", hubText("موسیقی، سینما و اوقات فراغت", "Music, cinema & leisure"), hubText("گوش‌دادن به موسیقی، پادکست، فیلم و بازی", "Listen to music, podcasts, films and play games"), Icons.Default.Theaters, Color(0xFFF0A35E)),
-        HubCategory("wellbeing", hubText("سلامت و خودشناسی", "Health & self-discovery"), hubText("بدن، ورزش، تغذیه و شناخت دیجیتال", "Body, fitness, nutrition & digital identity"), Icons.Default.Favorite, Color(0xFF61C79A)),
-        HubCategory("creative", hubText("خلق محتوا و خلاقیت", "Content creation & creativity"), hubText("ساخت تصویر، ویدئو و موسیقی", "Create images, videos and music"), Icons.Default.AutoAwesome, Color(0xFF9A8BE8)),
-        HubCategory("ai", hubText("هوش مصنوعی و ابزارها", "AI & smart tools"), hubText("تحلیل تصویر و ابزارهای هوشمند", "Image analysis and smart tools"), Icons.Default.Psychology, Color(0xFF65A9F4)),
+        HubCategory("leisure", hubText("موسیقی، سینما و اوقات فراغت", "Music, cinema & leisure"), hubText("گوش‌دادن به موسیقی، پادکست، فیلم و بازی", "Listen to music, podcasts, films and play games"), Icons.Default.Theaters, Color(0xFFD1B078)),
+        HubCategory("wellbeing", hubText("سلامت و خودشناسی", "Health & self-discovery"), hubText("بدن، ورزش، تغذیه و شناخت دیجیتال", "Body, fitness, nutrition & digital identity"), Icons.Default.Favorite, Color(0xFFB7A17C)),
+        HubCategory("creative", hubText("خلق محتوا و خلاقیت", "Content creation & creativity"), hubText("ساخت تصویر، ویدئو و موسیقی", "Create images, videos and music"), Icons.Default.AutoAwesome, Color(0xFFB7A17C)),
+        HubCategory("ai", hubText("هوش مصنوعی و ابزارها", "AI & smart tools"), hubText("تحلیل تصویر و ابزارهای هوشمند", "Image analysis and smart tools"), Icons.Default.Psychology, Color(0xFF9A9DA6)),
         HubCategory("business", hubText("کسب‌وکار و امور مالی", "Business & finance"), hubText("بازار، کیف پول و مدیریت مالی", "Markets, wallet and finance"), Icons.Default.AccountBalanceWallet, Color(0xFFE7BD70)),
-        HubCategory("daily", hubText("زندگی روزمره", "Everyday life"), hubText("سفر، برنامه‌ریزی و روزنگار", "Travel, planning and journal"), Icons.Default.CalendarMonth, Color(0xFF62C6D0)),
-        HubCategory("knowledge", hubText("یادگیری و پژوهش", "Learning & research"), hubText("اتاق فکر، حافظه و ایده‌ها", "Think room, memory and ideas"), Icons.Default.MenuBook, Color(0xFF88A5C9))
+        HubCategory("daily", hubText("زندگی روزمره", "Everyday life"), hubText("سفر، برنامه‌ریزی و روزنگار", "Travel, planning and journal"), Icons.Default.CalendarMonth, Color(0xFF9A9DA6)),
+        HubCategory("knowledge", hubText("یادگیری و پژوهش", "Learning & research"), hubText("اتاق فکر، حافظه و ایده‌ها", "Think room, memory and ideas"), Icons.Default.MenuBook, Color(0xFF9A9DA6))
     )
     val searchedEntries = categoryEntries.filter {
         query.isBlank() || it.title.contains(query, true) || it.subtitle.contains(query, true) || it.keywords.contains(query, true)
@@ -364,9 +364,9 @@ fun FeatureHub(
         CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides if (isEnglish) androidx.compose.ui.unit.LayoutDirection.Ltr else androidx.compose.ui.unit.LayoutDirection.Rtl) {
             AlertDialog(
                 onDismissRequest = { selectedEntry = null },
-                containerColor = Color(0xFF101B2B),
+                containerColor = Color(0xFF1B1D22),
                 titleContentColor = Color(0xFFE0E6EE),
-                textContentColor = Color(0xFFB8C2CE),
+                textContentColor = Color(0xFF9A9DA6),
                 title = { Text(entry.title, fontWeight = FontWeight.Bold, textAlign = androidx.compose.ui.text.style.TextAlign.End) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = if (isEnglish) Alignment.Start else Alignment.End) {
@@ -496,7 +496,7 @@ fun FeatureHub(
                     horizontalArrangement = Arrangement.spacedBy(7.dp), verticalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
                     items(filtered, key = { it.title }) { entry ->
-                        val accent = groups.firstOrNull { it.id == groupFor(entry) }?.accent ?: Color(0xFF65A9F4)
+                        val accent = groups.firstOrNull { it.id == groupFor(entry) }?.accent ?: Color(0xFF9A9DA6)
                         Surface(
                             onClick = { selectedEntry = entry },
                             modifier = Modifier.fillMaxWidth().height(116.dp),
