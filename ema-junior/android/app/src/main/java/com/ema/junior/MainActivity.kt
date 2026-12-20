@@ -95,7 +95,7 @@ private fun SharedBackdrop() {
 private fun JuniorApp(auth: AuthRepository) {
     var page by remember { mutableStateOf(if (auth.hasSession) "home" else "welcome") }
     var profileReturnPage by remember { mutableStateOf("home") }
-    var email by remember { mutableStateOf("") }
+    var email by remember { mutableStateOf(auth.userEmail) }
     var password by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf("") }
