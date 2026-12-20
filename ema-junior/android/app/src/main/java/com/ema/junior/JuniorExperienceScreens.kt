@@ -227,48 +227,48 @@ fun JuniorAcademyScreen(
             (category=="کدنویسی" && course.subject=="coding") ||
             (category=="علوم" && course.subject=="science")
     }
-    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(13.dp)) {
-        Text("آکادمی کشف",color=SoftWhite,fontSize=25.sp,fontWeight=FontWeight.Black)
-        Text("مسیرها و درس‌های منتشرشده از حساب تو دریافت می‌شوند.",color=Pale,fontSize=12.sp)
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(25.dp)).background(Color(0xFFF4F6FC)).padding(16.dp),verticalArrangement=Arrangement.spacedBy(13.dp)) {
+        Text("آکادمی کشف",color=Color(0xFF202B45),fontSize=25.sp,fontWeight=FontWeight.Black)
+        Text("مسیرها و درس‌های منتشرشده از حساب تو دریافت می‌شوند.",color=Color(0xFF66738D),fontSize=12.sp)
         LazyRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-            items(categories){ c -> FilterChip(selected=category==c,onClick={category=c},label={Text(c)},colors=FilterChipDefaults.filterChipColors(selectedContainerColor=Color(0xFF465A8A),labelColor=SoftWhite,selectedLabelColor=Color.White)) }
+            items(categories){ c -> FilterChip(selected=category==c,onClick={category=c},label={Text(c)},colors=FilterChipDefaults.filterChipColors(selectedContainerColor=Color(0xFFDCE7F7),labelColor=Color(0xFF202B45),selectedLabelColor=Color.White)) }
         }
-        if(loading) { CircularProgressIndicator(color=Aqua,modifier=Modifier.align(Alignment.CenterHorizontally)) }
+        if(loading) { CircularProgressIndicator(color=Color(0xFF287E8A),modifier=Modifier.align(Alignment.CenterHorizontally)) }
         if(!error.isNullOrBlank()) {
-            Card(colors=CardDefaults.cardColors(containerColor=Color(0xCC553B48)),shape=RoundedCornerShape(18.dp)) {
-                Text(error,color=SoftWhite,fontSize=12.sp,modifier=Modifier.padding(14.dp))
+            Card(colors=CardDefaults.cardColors(containerColor=Color(0xFFFFE9E6)),shape=RoundedCornerShape(18.dp)) {
+                Text(error,color=Color(0xFF202B45),fontSize=12.sp,modifier=Modifier.padding(14.dp))
             }
         }
         if(!loading && error.isNullOrBlank() && filtered.isEmpty()) {
-            Card(colors=CardDefaults.cardColors(containerColor=Panel),shape=RoundedCornerShape(18.dp)) {
-                Text(if(courses.isEmpty())"هنوز دوره‌ی منتشرشده‌ای برای حساب تو دریافت نشده است." else "در این دسته فعلاً دوره‌ی منتشرشده‌ای وجود ندارد.",color=Pale,fontSize=12.sp,modifier=Modifier.padding(15.dp))
+            Card(colors=CardDefaults.cardColors(containerColor=Color.White),shape=RoundedCornerShape(18.dp)) {
+                Text(if(courses.isEmpty())"هنوز دوره‌ی منتشرشده‌ای برای حساب تو دریافت نشده است." else "در این دسته فعلاً دوره‌ی منتشرشده‌ای وجود ندارد.",color=Color(0xFF66738D),fontSize=12.sp,modifier=Modifier.padding(15.dp))
             }
         }
         filtered.forEach { course ->
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Panel).padding(15.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color.White).padding(15.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
                 Row(verticalAlignment=Alignment.CenterVertically) {
-                    Box(Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(Aqua.copy(alpha=.15f)),contentAlignment=Alignment.Center) {
-                        Icon(if(course.subject=="language")Icons.Rounded.MenuBook else Icons.Rounded.Lightbulb,null,tint=Aqua)
+                    Box(Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(Color(0xFF287E8A).copy(alpha=.15f)),contentAlignment=Alignment.Center) {
+                        Icon(if(course.subject=="language")Icons.Rounded.MenuBook else Icons.Rounded.Lightbulb,null,tint=Color(0xFF287E8A))
                     }
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(course.title,color=SoftWhite,fontWeight=FontWeight.ExtraBold,fontSize=15.sp)
-                        Text("${course.lessons.size} درس منتشرشده · ${course.difficulty}",color=Pale,fontSize=10.sp)
+                        Text(course.title,color=Color(0xFF202B45),fontWeight=FontWeight.ExtraBold,fontSize=15.sp)
+                        Text("${course.lessons.size} درس منتشرشده · ${course.difficulty}",color=Color(0xFF66738D),fontSize=10.sp)
                     }
                 }
-                if(course.description.isNotBlank()) Text(course.description,color=Pale,fontSize=11.sp,lineHeight=18.sp)
+                if(course.description.isNotBlank()) Text(course.description,color=Color(0xFF66738D),fontSize=11.sp,lineHeight=18.sp)
                 course.lessons.forEach { lesson ->
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(Color(0x443D4E73)).clickable { onLesson(lesson) }.padding(11.dp),verticalAlignment=Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.PlayCircleOutline,null,tint=Aqua)
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(Color(0xFFF0F3F9)).clickable { onLesson(lesson) }.padding(11.dp),verticalAlignment=Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.PlayCircleOutline,null,tint=Color(0xFF287E8A))
                         Spacer(Modifier.width(8.dp))
-                        Text(lesson.title,color=SoftWhite,fontSize=12.sp,modifier=Modifier.weight(1f))
-                        Text(if(lesson.progress?.optString("status")=="completed")"تکمیل‌شده" else "شروع",color=Amber,fontSize=10.sp)
+                        Text(lesson.title,color=Color(0xFF202B45),fontSize=12.sp,modifier=Modifier.weight(1f))
+                        Text(if(lesson.progress?.optString("status")=="completed")"تکمیل‌شده" else "شروع",color=Color(0xFFB66A2D),fontSize=10.sp)
                     }
                 }
             }
         }
         VisualFeatureCard("اطلس طبیعت","کاتالوگ تصویری جنگل، جانوران و زیست‌بوم‌ها","کشف تصویری",Icons.Rounded.Park,listOf(Color(0xFF1E665D),Color(0xFF76A77A)),onNature)
-        Text("فقط دوره‌هایی نمایش داده می‌شوند که سرور برای حساب فعال و دارای تأیید سرپرست منتشر کرده باشد.",color=Pale,fontSize=10.sp)
+        Text("فقط دوره‌هایی نمایش داده می‌شوند که سرور برای حساب فعال و دارای تأیید سرپرست منتشر کرده باشد.",color=Color(0xFF66738D),fontSize=10.sp)
     }
 }
 
@@ -467,11 +467,11 @@ fun JuniorNatureScreen(onBack:()->Unit,onMission:()->Unit) {
         Triple("کوهستان؛ خانه‌ی سازگاری","گیاهان و جانوران کوهستان با سرما، باد و کمبود اکسیژن سازگار می‌شوند.","زیست‌بوم"),
         Triple("پرندگان؛ استادان جهت‌یابی","بعضی پرندگان از نشانه‌های زمین، خورشید و میدان مغناطیسی برای مهاجرت کمک می‌گیرند.","جانوران")
     )
-    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(13.dp)) {
-        Row(verticalAlignment=Alignment.CenterVertically){IconButton(onClick=onBack){Icon(Icons.Rounded.ArrowBack,null,tint=Color.White)};Column{Text("اطلس طبیعت",color=SoftWhite,fontSize=23.sp,fontWeight=FontWeight.Black);Text("کاتالوگ تصویری کشف‌های جهان زنده",color=Pale,fontSize=11.sp)}}
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(25.dp)).background(Color(0xFFF4F6FC)).padding(16.dp),verticalArrangement=Arrangement.spacedBy(13.dp)) {
+        Row(verticalAlignment=Alignment.CenterVertically){IconButton(onClick=onBack){Icon(Icons.Rounded.ArrowBack,null,tint=Color.White)};Column{Text("اطلس طبیعت",color=Color(0xFF202B45),fontSize=23.sp,fontWeight=FontWeight.Black);Text("کاتالوگ تصویری کشف‌های جهان زنده",color=Color(0xFF66738D),fontSize=11.sp)}}
         val palettes=listOf(listOf(Color(0xFF1C6457),Color(0xFF8EAA76)),listOf(Color(0xFF76518C),Color(0xFFE5A6A3)),listOf(Color(0xFF3A5579),Color(0xFF9C9CB5)),listOf(Color(0xFF315C7A),Color(0xFF9AB7A2)))
         topics.forEachIndexed { i,t ->
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(21.dp)).background(Panel).clickable{selected=i}.padding(12.dp)) {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(21.dp)).background(Color.White).clickable{selected=i}.padding(12.dp)) {
                 Box(Modifier.fillMaxWidth().height(112.dp).clip(RoundedCornerShape(16.dp)).background(Brush.linearGradient(palettes[i])),contentAlignment=Alignment.Center) {
                     val naturePhotos = listOf("https://images.unsplash.com/photo-1441974231531-c6227db76b6e?w=1000&q=80","https://images.unsplash.com/photo-1509248961158-e54f6934749c?w=1000&q=80","https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=1000&q=80","https://images.unsplash.com/photo-1444464666168-49d633b86797?w=1000&q=80")
                     AsyncImage(model=ImageRequest.Builder(LocalContext.current).data(naturePhotos[i]).crossfade(true).build(),contentDescription=t.first,modifier=Modifier.fillMaxSize().alpha(.62f),contentScale=ContentScale.Crop)
@@ -479,19 +479,19 @@ fun JuniorNatureScreen(onBack:()->Unit,onMission:()->Unit) {
                     Text(t.third,color=Color.White,fontSize=10.sp,fontWeight=FontWeight.Bold,modifier=Modifier.align(Alignment.BottomStart).padding(10.dp).clip(CircleShape).background(Color(0x55303B57)).padding(horizontal=10.dp,vertical=5.dp))
                 }
                 Spacer(Modifier.height(9.dp))
-                Text(t.first,color=SoftWhite,fontWeight=FontWeight.ExtraBold,fontSize=15.sp)
-                if(selected==i){Spacer(Modifier.height(5.dp));Text(t.second,color=Pale,fontSize=12.sp,lineHeight=20.sp)}
+                Text(t.first,color=Color(0xFF202B45),fontWeight=FontWeight.ExtraBold,fontSize=15.sp)
+                if(selected==i){Spacer(Modifier.height(5.dp));Text(t.second,color=Color(0xFF66738D),fontSize=12.sp,lineHeight=20.sp)}
             }
         }
-        Card(colors=CardDefaults.cardColors(containerColor=Color(0xCC274C53)),shape=RoundedCornerShape(20.dp)) {
+        Card(colors=CardDefaults.cardColors(containerColor=Color(0xFFE5F2ED)),shape=RoundedCornerShape(20.dp)) {
             Column(Modifier.padding(16.dp)) {
-                Text("مأموریت مشاهده‌گر",color=Amber,fontWeight=FontWeight.ExtraBold)
-                Text("در طبیعت یا پارک، یک برگ یا پرنده را از فاصله‌ی امن مشاهده کن. سه ویژگی‌اش را بنویس؛ لازم نیست از خودت عکس یا فیلم بگیری.",color=SoftWhite,fontSize=12.sp,lineHeight=20.sp)
+                Text("مأموریت مشاهده‌گر",color=Color(0xFFB66A2D),fontWeight=FontWeight.ExtraBold)
+                Text("در طبیعت یا پارک، یک برگ یا پرنده را از فاصله‌ی امن مشاهده کن. سه ویژگی‌اش را بنویس؛ لازم نیست از خودت عکس یا فیلم بگیری.",color=Color(0xFF202B45),fontSize=12.sp,lineHeight=20.sp)
                 Spacer(Modifier.height(10.dp))
                 Button(onClick=onMission,colors=ButtonDefaults.buttonColors(containerColor=Color(0xFF5368C8))){Text("رفتن به مأموریت‌ها")}
             }
         }
-        Text("تصویرهای این نسخه، تصویرسازی رابط هستند؛ برای نسخه نهایی باید عکس‌های واقعیِ دارای مجوز، کپشن علمی و بازبینی‌شده به هر کارت افزوده شوند.",color=Pale,fontSize=10.sp)
+        Text("تصویرهای این نسخه، تصویرسازی رابط هستند؛ برای نسخه نهایی باید عکس‌های واقعیِ دارای مجوز، کپشن علمی و بازبینی‌شده به هر کارت افزوده شوند.",color=Color(0xFF66738D),fontSize=10.sp)
     }
 }
 
@@ -506,35 +506,35 @@ fun JuniorMissionsScreen(
     var selectedMission by remember { mutableStateOf("") }
     var reflection by remember { mutableStateOf("") }
     val selected = missions.firstOrNull { it.id==selectedMission }
-    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(13.dp)) {
-        Text("مأموریت‌های دنیای واقعی",color=SoftWhite,fontSize=23.sp,fontWeight=FontWeight.Black)
-        Text("مأموریت‌های فعال از سرور دریافت می‌شوند؛ امتیاز فقط بعد از بررسی ثبت خواهد شد.",color=Pale,fontSize=12.sp)
-        if(loading) CircularProgressIndicator(color=Aqua,modifier=Modifier.align(Alignment.CenterHorizontally))
-        if(!error.isNullOrBlank()) Card(colors=CardDefaults.cardColors(containerColor=Color(0xCC553B48)),shape=RoundedCornerShape(18.dp)){Text(error,color=SoftWhite,fontSize=12.sp,modifier=Modifier.padding(14.dp))}
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(25.dp)).background(Color(0xFFF4F6FC)).padding(16.dp),verticalArrangement=Arrangement.spacedBy(13.dp)) {
+        Text("مأموریت‌های دنیای واقعی",color=Color(0xFF202B45),fontSize=23.sp,fontWeight=FontWeight.Black)
+        Text("مأموریت‌های فعال از سرور دریافت می‌شوند؛ امتیاز فقط بعد از بررسی ثبت خواهد شد.",color=Color(0xFF66738D),fontSize=12.sp)
+        if(loading) CircularProgressIndicator(color=Color(0xFF287E8A),modifier=Modifier.align(Alignment.CenterHorizontally))
+        if(!error.isNullOrBlank()) Card(colors=CardDefaults.cardColors(containerColor=Color(0xFFFFE9E6)),shape=RoundedCornerShape(18.dp)){Text(error,color=Color(0xFF202B45),fontSize=12.sp,modifier=Modifier.padding(14.dp))}
         missions.forEach { mission ->
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(if(selectedMission==mission.id)Color(0xCC304B65) else Panel).clickable { selectedMission=mission.id;reflection="" }.padding(15.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(if(selectedMission==mission.id)Color(0xFFE7EEF9) else Color.White).clickable { selectedMission=mission.id;reflection="" }.padding(15.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
                 Row(verticalAlignment=Alignment.CenterVertically) {
-                    Icon(if(mission.category=="nature")Icons.Rounded.Park else if(mission.category=="movement")Icons.Rounded.DirectionsWalk else Icons.Rounded.AutoAwesome,null,tint=Amber)
+                    Icon(if(mission.category=="nature")Icons.Rounded.Park else if(mission.category=="movement")Icons.Rounded.DirectionsWalk else Icons.Rounded.AutoAwesome,null,tint=Color(0xFFB66A2D))
                     Spacer(Modifier.width(9.dp))
-                    Text(mission.title,color=SoftWhite,fontWeight=FontWeight.Bold,fontSize=14.sp,modifier=Modifier.weight(1f))
-                    Text("+${mission.xpReward} XP پس از تأیید",color=Aqua,fontSize=9.sp)
+                    Text(mission.title,color=Color(0xFF202B45),fontWeight=FontWeight.Bold,fontSize=14.sp,modifier=Modifier.weight(1f))
+                    Text("+${mission.xpReward} XP پس از تأیید",color=Color(0xFF287E8A),fontSize=9.sp)
                 }
-                Text(mission.description,color=Pale,fontSize=12.sp,lineHeight=20.sp)
-                Text(if(selectedMission==mission.id)"انتخاب شده" else "برای ثبت، انتخاب کن",color=if(selectedMission==mission.id)Aqua else Amber,fontSize=10.sp,fontWeight=FontWeight.Bold)
+                Text(mission.description,color=Color(0xFF66738D),fontSize=12.sp,lineHeight=20.sp)
+                Text(if(selectedMission==mission.id)"انتخاب شده" else "برای ثبت، انتخاب کن",color=if(selectedMission==mission.id)Color(0xFF287E8A) else Color(0xFFB66A2D),fontSize=10.sp,fontWeight=FontWeight.Bold)
             }
         }
         if(selected!=null) {
-            Card(colors=CardDefaults.cardColors(containerColor=Color(0xCC294A52)),shape=RoundedCornerShape(18.dp)) {
+            Card(colors=CardDefaults.cardColors(containerColor=Color(0xFFE5F2ED)),shape=RoundedCornerShape(18.dp)) {
                 Column(Modifier.padding(15.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
-                    Text("گزارش انجام مأموریت: ${selected.title}",color=SoftWhite,fontWeight=FontWeight.Bold)
-                    OutlinedTextField(value=reflection,onValueChange={if(it.length<=1000)reflection=it},modifier=Modifier.fillMaxWidth(),placeholder={Text("چه چیزی دیدی یا انجام دادی؟")},minLines=3,colors=OutlinedTextFieldDefaults.colors(focusedTextColor=Color.White,unfocusedTextColor=Color.White,focusedBorderColor=Aqua,unfocusedBorderColor=Color(0x667F91BD),cursorColor=Aqua))
+                    Text("گزارش انجام مأموریت: ${selected.title}",color=Color(0xFF202B45),fontWeight=FontWeight.Bold)
+                    OutlinedTextField(value=reflection,onValueChange={if(it.length<=1000)reflection=it},modifier=Modifier.fillMaxWidth(),placeholder={Text("چه چیزی دیدی یا انجام دادی؟")},minLines=3,colors=OutlinedTextFieldDefaults.colors(focusedTextColor=Color(0xFF202B45),unfocusedTextColor=Color(0xFF202B45),focusedBorderColor=Color(0xFF287E8A),unfocusedBorderColor=Color(0x667F91BD),cursorColor=Color(0xFF287E8A)))
                     Button(onClick={onSubmit(selected.id,reflection.trim())},enabled=reflection.trim().isNotEmpty()&&!submitting,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFF5368C8))) {
                         Text(if(submitting)"در حال ثبت…" else "ارسال برای بررسی")
                     }
                 }
             }
         }
-        Text("برای مدرک انجام کار، متن کافی است. ارسال چهره، بدن، نشانی یا موقعیت مکانی لازم نیست.",color=Pale,fontSize=10.sp,textAlign=TextAlign.Center)
+        Text("برای مدرک انجام کار، متن کافی است. ارسال چهره، بدن، نشانی یا موقعیت مکانی لازم نیست.",color=Color(0xFF66738D),fontSize=10.sp,textAlign=TextAlign.Center)
     }
 }
 
@@ -550,17 +550,17 @@ fun JuniorCommunityScreen(
     var postType by remember { mutableStateOf("question") }
     var topic by remember { mutableStateOf("علم و فضا") }
     var body by remember { mutableStateOf("") }
-    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(13.dp)) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(25.dp)).background(Color(0xFFF4F6FC)).padding(16.dp),verticalArrangement=Arrangement.spacedBy(13.dp)) {
         Row(verticalAlignment=Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("جامعه‌ی ایما",color=SoftWhite,fontSize=23.sp,fontWeight=FontWeight.Black)
-                Text("فقط نوشته‌های تأییدشده نمایش داده می‌شوند.",color=Pale,fontSize=11.sp)
+                Text("جامعه‌ی ایما",color=Color(0xFF202B45),fontSize=23.sp,fontWeight=FontWeight.Black)
+                Text("فقط نوشته‌های تأییدشده نمایش داده می‌شوند.",color=Color(0xFF66738D),fontSize=11.sp)
             }
-            IconButton(onClick=onProfile){Icon(Icons.Rounded.Security,null,tint=Aqua)}
+            IconButton(onClick=onProfile){Icon(Icons.Rounded.Security,null,tint=Color(0xFF287E8A))}
         }
-        Card(colors=CardDefaults.cardColors(containerColor=Panel),shape=RoundedCornerShape(20.dp)) {
+        Card(colors=CardDefaults.cardColors(containerColor=Color.White),shape=RoundedCornerShape(20.dp)) {
             Column(Modifier.padding(15.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
-                Text("چیزی برای به اشتراک گذاشتن داری؟",color=SoftWhite,fontWeight=FontWeight.Bold)
+                Text("چیزی برای به اشتراک گذاشتن داری؟",color=Color(0xFF202B45),fontWeight=FontWeight.Bold)
                 LazyRow(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                     items(listOf("question" to "سؤال","project" to "پروژه","achievement" to "دستاورد","discussion" to "گفت‌وگو")) { pair ->
                         FilterChip(selected=postType==pair.first,onClick={postType=pair.first},label={Text(pair.second)})
@@ -571,32 +571,32 @@ fun JuniorCommunityScreen(
                         FilterChip(selected=topic==value,onClick={topic=value},label={Text(value)})
                     }
                 }
-                OutlinedTextField(value=body,onValueChange={if(it.length<=3000)body=it},modifier=Modifier.fillMaxWidth(),placeholder={Text("ایده یا پرسشت را بنویس…")},minLines=3,colors=OutlinedTextFieldDefaults.colors(focusedTextColor=Color.White,unfocusedTextColor=Color.White,focusedBorderColor=Aqua,unfocusedBorderColor=Color(0x667F91BD),cursorColor=Aqua))
+                OutlinedTextField(value=body,onValueChange={if(it.length<=3000)body=it},modifier=Modifier.fillMaxWidth(),placeholder={Text("ایده یا پرسشت را بنویس…")},minLines=3,colors=OutlinedTextFieldDefaults.colors(focusedTextColor=Color(0xFF202B45),unfocusedTextColor=Color(0xFF202B45),focusedBorderColor=Color(0xFF287E8A),unfocusedBorderColor=Color(0x667F91BD),cursorColor=Color(0xFF287E8A)))
                 Button(onClick={ onSubmit(postType,body.trim(),topic) },enabled=body.trim().isNotEmpty()&&!submitting,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFF5368C8))) {
                     Text(if(submitting)"در حال ارسال…" else "ارسال برای بررسی")
                 }
-                Text("اطلاعات تماس، شماره تلفن، ایمیل، آدرس و اطلاعات خصوصی را ننویس. نوشته بعد از بررسی و تأیید نمایش داده می‌شود.",color=Pale,fontSize=10.sp,lineHeight=17.sp)
+                Text("اطلاعات تماس، شماره تلفن، ایمیل، آدرس و اطلاعات خصوصی را ننویس. نوشته بعد از بررسی و تأیید نمایش داده می‌شود.",color=Color(0xFF66738D),fontSize=10.sp,lineHeight=17.sp)
             }
         }
-        Text("نوشته‌های تأییدشده",color=SoftWhite,fontWeight=FontWeight.ExtraBold,fontSize=17.sp)
-        if(loading) CircularProgressIndicator(color=Aqua,modifier=Modifier.align(Alignment.CenterHorizontally))
-        if(!error.isNullOrBlank()) Card(colors=CardDefaults.cardColors(containerColor=Color(0xCC553B48)),shape=RoundedCornerShape(18.dp)){Text(error,color=SoftWhite,fontSize=12.sp,modifier=Modifier.padding(14.dp))}
-        if(!loading&&error.isNullOrBlank()&&posts.isEmpty()) Card(colors=CardDefaults.cardColors(containerColor=Panel),shape=RoundedCornerShape(18.dp)){Text("هنوز نوشته‌ی تأییدشده‌ای برای نمایش وجود ندارد. می‌توانی اولین سؤال یا پروژه‌ات را برای بررسی بفرستی.",color=Pale,fontSize=12.sp,modifier=Modifier.padding(15.dp))}
+        Text("نوشته‌های تأییدشده",color=Color(0xFF202B45),fontWeight=FontWeight.ExtraBold,fontSize=17.sp)
+        if(loading) CircularProgressIndicator(color=Color(0xFF287E8A),modifier=Modifier.align(Alignment.CenterHorizontally))
+        if(!error.isNullOrBlank()) Card(colors=CardDefaults.cardColors(containerColor=Color(0xFFFFE9E6)),shape=RoundedCornerShape(18.dp)){Text(error,color=Color(0xFF202B45),fontSize=12.sp,modifier=Modifier.padding(14.dp))}
+        if(!loading&&error.isNullOrBlank()&&posts.isEmpty()) Card(colors=CardDefaults.cardColors(containerColor=Color.White),shape=RoundedCornerShape(18.dp)){Text("هنوز نوشته‌ی تأییدشده‌ای برای نمایش وجود ندارد. می‌توانی اولین سؤال یا پروژه‌ات را برای بررسی بفرستی.",color=Color(0xFF66738D),fontSize=12.sp,modifier=Modifier.padding(15.dp))}
         posts.forEach { post ->
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(19.dp)).background(Panel).padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(19.dp)).background(Color.White).padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment=Alignment.CenterVertically) {
-                    Box(Modifier.size(38.dp).clip(CircleShape).background(Color(0x443F527D)),contentAlignment=Alignment.Center){Icon(Icons.Rounded.Person,null,tint=Aqua)}
+                    Box(Modifier.size(38.dp).clip(CircleShape).background(Color(0x443F527D)),contentAlignment=Alignment.Center){Icon(Icons.Rounded.Person,null,tint=Color(0xFF287E8A))}
                     Spacer(Modifier.width(9.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(post.authorName,color=SoftWhite,fontWeight=FontWeight.Bold,fontSize=13.sp)
-                        Text(if(post.authorHandle.isNotBlank())"@${post.authorHandle}" else "عضو جامعه",color=Pale,fontSize=9.sp)
+                        Text(post.authorName,color=Color(0xFF202B45),fontWeight=FontWeight.Bold,fontSize=13.sp)
+                        Text(if(post.authorHandle.isNotBlank())"@${post.authorHandle}" else "عضو جامعه",color=Color(0xFF66738D),fontSize=9.sp)
                     }
-                    Text(post.topic.ifBlank { post.postType },color=Amber,fontSize=10.sp)
+                    Text(post.topic.ifBlank { post.postType },color=Color(0xFFB66A2D),fontSize=10.sp)
                 }
-                Text(post.body,color=SoftWhite,fontSize=13.sp,lineHeight=21.sp)
-                Text("تأییدشده برای نمایش عمومی",color=Aqua,fontSize=9.sp)
+                Text(post.body,color=Color(0xFF202B45),fontSize=13.sp,lineHeight=21.sp)
+                Text("تأییدشده برای نمایش عمومی",color=Color(0xFF287E8A),fontSize=9.sp)
             }
         }
-        OutlinedButton(onClick=onProfile,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.outlinedButtonColors(contentColor=Amber)){Text("حریم خصوصی و تنظیمات ایمنی")}
+        OutlinedButton(onClick=onProfile,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.outlinedButtonColors(contentColor=Color(0xFFB66A2D))){Text("حریم خصوصی و تنظیمات ایمنی")}
     }
 }
