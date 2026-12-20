@@ -33,6 +33,7 @@ import java.util.Locale
 import com.ema.junior.data.JuniorCourse
 import com.ema.junior.data.JuniorLesson
 import com.ema.junior.data.JuniorMission
+import com.ema.junior.data.JuniorPost
 
 private val Night = Color(0xFF090F20)
 private val Panel = Color(0xD91B2742)
@@ -453,5 +454,68 @@ fun JuniorMissionsScreen(
             }
         }
         Text("برای مدرک انجام کار، متن کافی است. ارسال چهره، بدن، نشانی یا موقعیت مکانی لازم نیست.",color=Pale,fontSize=10.sp,textAlign=TextAlign.Center)
+    }
+}
+
+@Composable
+fun JuniorCommunityScreen(
+    posts: List<JuniorPost>,
+    loading: Boolean,
+    error: String?,
+    submitting: Boolean,
+    onSubmit: (String, String, String) -> Unit,
+    onProfile: () -> Unit
+) {
+    var postType by remember { mutableStateOf("question") }
+    var topic by remember { mutableStateOf("علم و فضا") }
+    var body by remember { mutableStateOf("") }
+    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(13.dp)) {
+        Row(verticalAlignment=Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("جامعه‌ی ایما",color=SoftWhite,fontSize=23.sp,fontWeight=FontWeight.Black)
+                Text("فقط نوشته‌های تأییدشده نمایش داده می‌شوند.",color=Pale,fontSize=11.sp)
+            }
+            IconButton(onClick=onProfile){Icon(Icons.Rounded.Security,null,tint=Aqua)}
+        }
+        Card(colors=CardDefaults.cardColors(containerColor=Panel),shape=RoundedCornerShape(20.dp)) {
+            Column(Modifier.padding(15.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
+                Text("چیزی برای به اشتراک گذاشتن داری؟",color=SoftWhite,fontWeight=FontWeight.Bold)
+                LazyRow(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                    items(listOf("question" to "سؤال","project" to "پروژه","achievement" to "دستاورد","discussion" to "گفت‌وگو")) { pair ->
+                        FilterChip(selected=postType==pair.first,onClick={postType=pair.first},label={Text(pair.second)})
+                    }
+                }
+                LazyRow(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                    items(listOf("علم و فضا","بازی و هنر","طبیعت","کتاب و یادگیری")) { value ->
+                        FilterChip(selected=topic==value,onClick={topic=value},label={Text(value)})
+                    }
+                }
+                OutlinedTextField(value=body,onValueChange={if(it.length<=3000)body=it},modifier=Modifier.fillMaxWidth(),placeholder={Text("ایده یا پرسشت را بنویس…")},minLines=3,colors=OutlinedTextFieldDefaults.colors(focusedTextColor=Color.White,unfocusedTextColor=Color.White,focusedBorderColor=Aqua,unfocusedBorderColor=Color(0x667F91BD),cursorColor=Aqua))
+                Button(onClick=onSubmit(postType,body.trim(),topic),enabled=body.trim().isNotEmpty()&&!submitting,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFF5368C8))) {
+                    Text(if(submitting)"در حال ارسال…" else "ارسال برای بررسی")
+                }
+                Text("اطلاعات تماس، شماره تلفن، ایمیل، آدرس و اطلاعات خصوصی را ننویس. نوشته بعد از بررسی و تأیید نمایش داده می‌شود.",color=Pale,fontSize=10.sp,lineHeight=17.sp)
+            }
+        }
+        Text("نوشته‌های تأییدشده",color=SoftWhite,fontWeight=FontWeight.ExtraBold,fontSize=17.sp)
+        if(loading) CircularProgressIndicator(color=Aqua,modifier=Modifier.align(Alignment.CenterHorizontally))
+        if(!error.isNullOrBlank()) Card(colors=CardDefaults.cardColors(containerColor=Color(0xCC553B48)),shape=RoundedCornerShape(18.dp)){Text(error,color=SoftWhite,fontSize=12.sp,modifier=Modifier.padding(14.dp))}
+        if(!loading&&error.isNullOrBlank()&&posts.isEmpty()) Card(colors=CardDefaults.cardColors(containerColor=Panel),shape=RoundedCornerShape(18.dp)){Text("هنوز نوشته‌ی تأییدشده‌ای برای نمایش وجود ندارد. می‌توانی اولین سؤال یا پروژه‌ات را برای بررسی بفرستی.",color=Pale,fontSize=12.sp,modifier=Modifier.padding(15.dp))}
+        posts.forEach { post ->
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(19.dp)).background(Panel).padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment=Alignment.CenterVertically) {
+                    Box(Modifier.size(38.dp).clip(CircleShape).background(Color(0x443F527D)),contentAlignment=Alignment.Center){Icon(Icons.Rounded.Person,null,tint=Aqua)}
+                    Spacer(Modifier.width(9.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(post.authorName,color=SoftWhite,fontWeight=FontWeight.Bold,fontSize=13.sp)
+                        Text(if(post.authorHandle.isNotBlank())"@${post.authorHandle}" else "عضو جامعه",color=Pale,fontSize=9.sp)
+                    }
+                    Text(post.topic.ifBlank { post.postType },color=Amber,fontSize=10.sp)
+                }
+                Text(post.body,color=SoftWhite,fontSize=13.sp,lineHeight=21.sp)
+                Text("تأییدشده برای نمایش عمومی",color=Aqua,fontSize=9.sp)
+            }
+        }
+        OutlinedButton(onClick=onProfile,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.outlinedButtonColors(contentColor=Amber)){Text("حریم خصوصی و تنظیمات ایمنی")}
     }
 }
