@@ -54,7 +54,7 @@ class NReminderReceiver:BroadcastReceiver() {
  }
 }
 @Composable private fun RHeader(t:String,s:String,close:()->Unit) { Row(verticalAlignment=Alignment.CenterVertically) { Column(Modifier.weight(1f)){Text(t,color=PT,style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold);Text(s,color=PM,style=MaterialTheme.typography.bodySmall)};IconButton(onClick=close){Icon(Icons.Default.Close,null,tint=PA)} } }
-@Composable private fun RField(label:String,v:String,change:(String)->Unit,m:Modifier=Modifier) { OutlinedTextField(v,change,m,label={Text(label)},singleLine=true,shape=RoundedCornerShape(14.dp),colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=PA,unfocusedBorderColor=Color(0xFF46515F),focusedContainerColor=PC,unfocusedContainerColor=PC)) }
+@Composable private fun RField(label:String,v:String,change:(String)->Unit,m:Modifier=Modifier) { OutlinedTextField(v,change,m,label={Text(label)},singleLine=true,shape=RoundedCornerShape(14.dp),colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=PA,unfocusedBorderColor=Color(0xFF5B5F66),focusedContainerColor=PC,unfocusedContainerColor=PC)) }
 private fun reminderTime(d:String,t:String):Long?=runCatching{SimpleDateFormat("yyyy-MM-dd HH:mm",Locale.US).apply{isLenient=false}.parse(d+" "+t)!!.time}.getOrNull()
 @Composable private fun AskNotificationPermission() {
  val c=LocalContext.current
