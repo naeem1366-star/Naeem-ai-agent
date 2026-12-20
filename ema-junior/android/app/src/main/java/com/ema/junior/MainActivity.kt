@@ -114,7 +114,7 @@ private fun JuniorApp(auth: AuthRepository) {
     }
 
     Box(Modifier.fillMaxSize()) {
-        SharedBackdrop()
+        JuniorBackdrop()
         Scaffold(
             containerColor = Color.Transparent,
             snackbarHost = { SnackbarHost(snackbar) },
