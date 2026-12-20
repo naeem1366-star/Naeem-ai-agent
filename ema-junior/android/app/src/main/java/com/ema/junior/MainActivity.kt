@@ -116,6 +116,7 @@ private fun JuniorApp(auth: AuthRepository) {
     var lessonBusy by remember { mutableStateOf(false) }
     var lessonResult by remember { mutableStateOf("") }
     var missionSubmitting by remember { mutableStateOf(false) }
+    var guardianRequesting by remember { mutableStateOf(false) }
     var posts by remember { mutableStateOf<List<JuniorPost>>(emptyList()) }
     var socialLoading by remember { mutableStateOf(false) }
     var socialError by remember { mutableStateOf<String?>(null) }
@@ -319,7 +320,18 @@ private fun JuniorApp(auth: AuthRepository) {
                     "news" -> JuniorNewsScreen(items = newsItems, loading = newsLoading, error = newsError, lastUpdated = newsLastUpdated, onRefresh = { scope.launch { newsLoading = true; val result = juniorApi.news(); if (result.data != null) { newsItems = result.data; newsLastUpdated = java.time.Instant.now().toString(); newsError = null } else newsError = result.error; newsLoading = false } }, onBack = { page = "home" })
                     "maker" -> JuniorMakerScreen(onBack = { page = "home" })
                     "skills" -> JuniorSkillsScreen(onBack = { page = "home" })
-                    "family" -> JuniorFamilyScreen(onBack = { page = "home" })
+                    "family" -> JuniorFamilyScreen(
+                        onBack = { page = "home" },
+                        requesting = guardianRequesting,
+                        onRequestGuardian = { guardianEmail ->
+                            scope.launch {
+                                guardianRequesting = true
+                                val result = juniorApi.requestGuardian(guardianEmail)
+                                guardianRequesting = false
+                                snackbar.showSnackbar(result.error ?: "درخواست اتصال برای سرپرست ارسال شد. تأیید باید از حساب سرپرست انجام شود.")
+                            }
+                        }
+                    )
                     "profile" -> ProfileScreen(
                         email = email,
                         onBack = { page = profileReturnPage },
