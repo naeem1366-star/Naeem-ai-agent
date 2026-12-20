@@ -232,7 +232,7 @@ private fun naeemTypography(isEnglish: Boolean = false): Typography {
 private fun isFreeCatalogPrice(rawPrice: String): Boolean {
     val value = rawPrice.trim().lowercase()
     if (value.contains("free") || value.contains("رایگان") || value == "0" || value == "$0" || value == "$0.00") return true
-    val numeric = Regex("""-?\\d+(?:[.,]\\d+)?""").find(value)?.value?.replace(',', '.')?.toDoubleOrNull()
+    val numeric = Regex("""-?\d+(?:[.,]\d+)?""").find(value)?.value?.replace(',', '.')?.toDoubleOrNull()
     return numeric != null && numeric <= 0.0
 }
 
