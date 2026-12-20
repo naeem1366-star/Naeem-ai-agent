@@ -93,3 +93,34 @@ Every reusable component must define:
 
 ## Cross-section consistency
 Home, Academy, Missions, Community, News, Rewards, Profile and Parent Portal use the same palette, spacing, type, card, button, icon and state rules. A section may introduce a semantic accent, but may not invent a separate visual language.
+
+## Visual redesign direction — approved 2026-12-20
+
+This section supersedes any earlier interpretation that EMA Junior should look like a dark enterprise dashboard. The product should feel like a lively, contemporary social discovery club for ages 10–15.
+
+### Overall visual character
+- Use a light, welcoming canvas for the main social experience: soft warm white, mist blue, pale lavender and restrained peach/mint accents.
+- Keep the existing deep navy palette only for selected immersive learning experiences or image overlays where it improves legibility; it is no longer the default surface for every screen.
+- Prefer editorial photography, illustrated learning scenes, and distinct visual thumbnails over rows of generic icon-only tiles.
+- Use color with purpose and confidence, but avoid preschool clip-art, babyish mascots, excessive emoji, neon cyberpunk and corporate admin-dashboard styling.
+- The result should feel closer to a creative youth club and shared discovery space than a school portal or chat clone.
+
+### Home is the social gathering place
+- The home screen is the primary shared social space, not a dashboard that links away to a separate feed.
+- Lead with a warm greeting and a large photographic welcome/host area.
+- Place the shared conversation stream directly on the home page: child posts, the EMA Junior AI host, and verified human moderator/admin messages appear in the same chronological environment with honest identity labels.
+- News should enter the conversation as short, friendly AI-hosted discussion prompts, not as a detached newspaper feed.
+- Place discovery destinations below the social conversation: Academy, Nature, Missions, Maker, Skills and Family.
+- Each destination needs a recognizable photo or designed visual tile; avoid repeating the same generic rounded icon card.
+- Keep the profile action visible but secondary.
+
+### Conversation and identity
+- Human moderator messages use the moderator's account identity and a clear, small moderator marker.
+- AI-generated messages are attributed to «ایما جونیور».
+- Do not impersonate a human or conceal whether a message was authored by AI or a person.
+- The human moderator should be able to participate naturally in the same community stream, subject to the same child-safety moderation, audit and role checks.
+
+### Implementation status
+- The Android home screen has received a first visual pass toward this direction: light canvas, photographic welcome hero, integrated community preview, friendly news prompt, and image-led destination tiles.
+- This is not yet a claim that every Android section has been redesigned. Apply the same design language section-by-section and verify navigation, loading/error/empty states, accessibility and build output before release.
+
