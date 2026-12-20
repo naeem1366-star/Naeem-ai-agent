@@ -3432,7 +3432,7 @@ fun NaeemApp(
                                 .sortedByDescending { isRecommendedFlagshipChatModel(it.provider, it.name, it.id) }
                             AlertDialog(
                                 onDismissRequest = { showEmaChatModelPicker = false },
-                                modifier = Modifier.fillMaxWidth(0.94f),
+                                modifier = Modifier.fillMaxWidth(0.90f).widthIn(max = 360.dp).heightIn(max = 480.dp),
                                 containerColor = Panel,
                                 title = { Text("انتخاب موتور گفت‌وگوی ایما", color = Color.White) },
                                 text = {
@@ -3462,7 +3462,7 @@ fun NaeemApp(
                                                     }
                                                 }) { Text("تلاش دوباره", color = SupraGlass.Ice) }
                                             }
-                                            else -> LazyColumn(Modifier.fillMaxWidth().heightIn(max = 330.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            else -> LazyColumn(Modifier.fillMaxWidth().heightIn(max = 220.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                                 item {
                                                     Surface(
                                                         onClick = {
@@ -3549,6 +3549,7 @@ fun NaeemApp(
                         if (showChatImageEditModelPicker) {
                             AlertDialog(
                                 onDismissRequest = { showChatImageEditModelPicker = false },
+                                modifier = Modifier.fillMaxWidth(0.90f).widthIn(max = 360.dp).heightIn(max = 480.dp),
                                 containerColor = Panel,
                                 title = { Text(if (pendingImageIsEdit) "انتخاب مدل ویرایش تصویر" else "انتخاب مدل ساخت تصویر", color = Gold) },
                                 text = {
@@ -3558,7 +3559,7 @@ fun NaeemApp(
                                             else "مدل ساخت تصویر را انتخاب کن. عکس‌های پیوست‌شده حفظ می‌شوند و هزینه پیش از اجرا نمایش داده خواهد شد.",
                                             color = Muted
                                         )
-                                        LazyColumn(Modifier.fillMaxWidth().heightIn(max = 190.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        LazyColumn(Modifier.fillMaxWidth().heightIn(max = 210.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                             items(chatImageEditModels) { option ->
                                                 val rates = option.pricingRates
                                                 val perImage = rates["per_image"] ?: rates["image_per_image"] ?: rates["price_per_image"] ?: rates["usd_per_image"] ?: rates["output_per_image"] ?: rates["image_output_per_image"] ?: 0.0
@@ -3594,7 +3595,7 @@ fun NaeemApp(
                                                     shape = RoundedCornerShape(12.dp),
                                                     border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x335E8F99))
                                                 ) {
-                                                    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                                    Column(Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                                         Text(cleanEmaModelName(option.name), color = Color.White, fontWeight = FontWeight.SemiBold)
                                                         if (userDescription != null) {
                                                             Text(cleanEmaModelName(userDescription), color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 2)
@@ -3608,7 +3609,7 @@ fun NaeemApp(
                                                         Button(
                                                             onClick = chooseThisModel,
                                                             enabled = estimate > 0.0,
-                                                            modifier = Modifier.fillMaxWidth().height(42.dp),
+                                                            modifier = Modifier.fillMaxWidth().height(34.dp),
                                                             colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Color(0xFF171D25))
                                                         ) {
                                                             Text(if (pendingImageIsEdit) "انتخاب مدل و ادامه" else "انتخاب مدل و ادامه")
