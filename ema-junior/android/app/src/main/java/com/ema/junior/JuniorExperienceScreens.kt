@@ -499,7 +499,7 @@ fun JuniorCommunityScreen(
                     }
                 }
                 OutlinedTextField(value=body,onValueChange={if(it.length<=3000)body=it},modifier=Modifier.fillMaxWidth(),placeholder={Text("ایده یا پرسشت را بنویس…")},minLines=3,colors=OutlinedTextFieldDefaults.colors(focusedTextColor=Color.White,unfocusedTextColor=Color.White,focusedBorderColor=Aqua,unfocusedBorderColor=Color(0x667F91BD),cursorColor=Aqua))
-                Button(onClick=onSubmit(postType,body.trim(),topic),enabled=body.trim().isNotEmpty()&&!submitting,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFF5368C8))) {
+                Button(onClick={ onSubmit(postType,body.trim(),topic) },enabled=body.trim().isNotEmpty()&&!submitting,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFF5368C8))) {
                     Text(if(submitting)"در حال ارسال…" else "ارسال برای بررسی")
                 }
                 Text("اطلاعات تماس، شماره تلفن، ایمیل، آدرس و اطلاعات خصوصی را ننویس. نوشته بعد از بررسی و تأیید نمایش داده می‌شود.",color=Pale,fontSize=10.sp,lineHeight=17.sp)
