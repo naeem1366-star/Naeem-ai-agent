@@ -363,7 +363,16 @@ private fun JuniorApp(auth: AuthRepository) {
                             }
                         }
                     )
-                    else -> JuniorHomeScreen(onNavigate = { page = it }, onProfile = { profileReturnPage = "home"; page = "profile" })
+                    else -> JuniorHomeScreen(
+                        onNavigate = { page = it },
+                        onProfile = { profileReturnPage = "home"; page = "profile" },
+                        newsItems = newsItems,
+                        communityPosts = posts,
+                        newsLoading = newsLoading,
+                        communityLoading = socialLoading,
+                        onCommunity = { page = "community" },
+                        onNews = { page = "news" }
+                    )
                 }
                 Spacer(Modifier.height(20.dp))
                 Text("ایما جونیور  •  یاد بگیر، کشف کن، رشد کن", color = Color(0xFFB7C3E2), fontSize = 11.sp, textAlign = TextAlign.Center)
