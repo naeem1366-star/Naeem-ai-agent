@@ -2624,7 +2624,7 @@ fun NaeemApp(
                 try {
                     val token = chatAccessTokenProvider()
                     val catalog = GisooCatalogClient(BuildConfig.CHAT_GATEWAY_URL, token).models("image")
-                    val preferredId = if (selectedChatProvider == "gisoo") model.removePrefix("gisoo:") else imageModel.removePrefix("gisoo:")
+                    val preferredId = imageModel.removePrefix("gisoo:")
                     val compatible = catalog.filter { candidate ->
                         val caps = runCatching { org.json.JSONObject(candidate.capabilitiesJson) }.getOrDefault(org.json.JSONObject())
                         val supportsReferences = caps.optBoolean("image_input") || caps.optBoolean("input_image") ||
@@ -2676,7 +2676,7 @@ fun NaeemApp(
                 try {
                     val token = chatAccessTokenProvider()
                     val catalog = GisooCatalogClient(BuildConfig.CHAT_GATEWAY_URL, token).models("image")
-                    val preferredId = if (selectedChatProvider == "gisoo") model.removePrefix("gisoo:") else imageModel.removePrefix("gisoo:")
+                    val preferredId = imageModel.removePrefix("gisoo:")
                     val compatible = catalog.filter { candidate ->
                         val rates = candidate.pricingRates
                         val hasPrice = listOf(
@@ -3432,7 +3432,7 @@ fun NaeemApp(
                                 .sortedByDescending { isRecommendedFlagshipChatModel(it.provider, it.name, it.id) }
                             AlertDialog(
                                 onDismissRequest = { showEmaChatModelPicker = false },
-                                modifier = Modifier.fillMaxWidth(0.90f).widthIn(max = 360.dp).heightIn(max = 480.dp),
+                                modifier = Modifier.fillMaxWidth(0.90f).widthIn(max = 360.dp).heightIn(max = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp * 0.68f).coerceAtMost(420.dp)),
                                 containerColor = Panel,
                                 title = { Text("انتخاب موتور گفت‌وگوی ایما", color = Color.White) },
                                 text = {
@@ -3462,7 +3462,7 @@ fun NaeemApp(
                                                     }
                                                 }) { Text("تلاش دوباره", color = SupraGlass.Ice) }
                                             }
-                                            else -> LazyColumn(Modifier.fillMaxWidth().heightIn(max = 220.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            else -> LazyColumn(Modifier.fillMaxWidth().heightIn(max = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp * 0.32f).coerceAtMost(200.dp)), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                                 item {
                                                     Surface(
                                                         onClick = {
@@ -3939,8 +3939,8 @@ fun NaeemApp(
                                                         if (recommended.description.isNotBlank()) Text(cleanEmaModelName(recommended.description), color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 2)
                                                     }
                                                 }
-                                                if (tool == ChatToolIntentType.IMAGE && pendingChatToolModels.size > 1) {
-                                                    Text("یا خودت یکی از ابزارهای دیگر را انتخاب کن:", color = Color.White, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelSmall)
+                                                if (pendingChatToolModels.size > 1) {
+                                                    Text("یا خودت یکی از مدل‌های موجود را انتخاب کن:", color = Color.White, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelSmall)
                                                     LazyColumn(Modifier.fillMaxWidth().heightIn(max = 230.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                                         items(pendingChatToolModels.filter { it.id != recommended?.id }, key = { it.id }) { option ->
                                                             val selected = pendingChatToolSelectedModel?.id == option.id
@@ -4012,8 +4012,10 @@ fun NaeemApp(
                                                                 startVoiceCapture?.invoke()
                                                             }
                                                             ChatToolIntentType.IMAGE -> {
-                                                                // Respect the selected EMA Studio model before starting its wallet quote flow.
+                                                                // The explicit IMAGE tool choice must force the image pipeline.
+                                                                // Keep the user's selected image model and every attached reference image.
                                                                 selectedModel?.let { imageModel = "gisoo:" + it.id; store.saveImageModel(imageModel) }
+                                                                imageMode = true
                                                                 prompt = requestText
                                                                 sendMessage(toolIntentConfirmed = true)
                                                             }
