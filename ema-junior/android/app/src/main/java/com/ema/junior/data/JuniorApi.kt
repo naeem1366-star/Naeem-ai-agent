@@ -16,7 +16,8 @@ data class JuniorLesson(
     val id: String,
     val title: String,
     val content: JSONObject,
-    val progress: JSONObject?
+    val progress: JSONObject?,
+    val languageCode: String?
 )
 
 data class JuniorCourse(
@@ -59,7 +60,8 @@ class JuniorApi(private val auth: AuthRepository) {
                     id = lesson.optString("id"),
                     title = lesson.optString("title"),
                     content = lesson.optJSONObject("content") ?: JSONObject(),
-                    progress = lesson.optJSONObject("progress")
+                    progress = lesson.optJSONObject("progress"),
+                    languageCode = row.optString("language_code").takeIf { it.isNotBlank() && it != "null" }
                 )
             }
             courses += JuniorCourse(
