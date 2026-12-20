@@ -17,6 +17,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -38,6 +42,8 @@ private val Amber = Color(0xFFFFD18B)
 @Composable
 fun JuniorBackdrop() {
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF070D1D), Color(0xFF142746), Color(0xFF11182D))))) {
+        AsyncImage(model = ImageRequest.Builder(LocalContext.current).data("https://images.unsplash.com/photo-1470770841072-f978cf4d019e?w=1200&q=80").crossfade(true).build(), contentDescription = null, modifier = Modifier.fillMaxSize().alpha(.28f), contentScale = ContentScale.Crop)
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xCC070D1D), Color(0x88202B4A), Color(0xDD11182D)))))
         Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0x665D66C8), Color(0x223A9EAC), Color.Transparent), radius = 1050f)))
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0x223A8FA8), Color.Transparent, Color(0x338C65C8)))))
         androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
@@ -143,6 +149,14 @@ fun JuniorAcademyScreen(onLesson:()->Unit,onNature:()->Unit) {
 private fun VisualFeatureCard(title:String,subtitle:String,meta:String,icon:ImageVector,colors:List<Color>,onClick:()->Unit) {
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(23.dp)).background(Panel).clickable(onClick=onClick)) {
         Box(Modifier.fillMaxWidth().height(132.dp).background(Brush.linearGradient(colors))) {
+            val photo = when(meta) {
+                "زبان انگلیسی · سطح پایه" -> "https://images.unsplash.com/photo-1503676260728-1c00da094a0b?w=1000&q=80"
+                "علوم · کاوش تصویری" -> "https://images.unsplash.com/photo-1441974231531-c6227db76b6e?w=1000&q=80"
+                "کدنویسی · پروژه‌محور" -> "https://images.unsplash.com/photo-1518770660439-4636190af475?w=1000&q=80"
+                "هنر · تمرین عملی" -> "https://images.unsplash.com/photo-1513364776144-60967b0f800f?w=1000&q=80"
+                else -> "https://images.unsplash.com/photo-1498050108023-c5249f4df085?w=1000&q=80"
+            }
+            AsyncImage(model=ImageRequest.Builder(LocalContext.current).data(photo).crossfade(true).build(),contentDescription=title,modifier=Modifier.fillMaxSize().alpha(.48f),contentScale=ContentScale.Crop)
             androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
                 drawCircle(Color.White.copy(alpha=.12f),radius=size.height*.78f,center=androidx.compose.ui.geometry.Offset(size.width*.86f,size.height*.10f))
                 drawCircle(Color.White.copy(alpha=.09f),radius=size.height*.48f,center=androidx.compose.ui.geometry.Offset(size.width*.12f,size.height*.92f))
@@ -233,6 +247,8 @@ fun JuniorNatureScreen(onBack:()->Unit,onMission:()->Unit) {
         topics.forEachIndexed { i,t ->
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(21.dp)).background(Panel).clickable{selected=i}.padding(12.dp)) {
                 Box(Modifier.fillMaxWidth().height(112.dp).clip(RoundedCornerShape(16.dp)).background(Brush.linearGradient(palettes[i])),contentAlignment=Alignment.Center) {
+                    val naturePhotos = listOf("https://images.unsplash.com/photo-1441974231531-c6227db76b6e?w=1000&q=80","https://images.unsplash.com/photo-1509248961158-e54f6934749c?w=1000&q=80","https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=1000&q=80","https://images.unsplash.com/photo-1444464666168-49d633b86797?w=1000&q=80")
+                    AsyncImage(model=ImageRequest.Builder(LocalContext.current).data(naturePhotos[i]).crossfade(true).build(),contentDescription=t.first,modifier=Modifier.fillMaxSize().alpha(.62f),contentScale=ContentScale.Crop)
                     Icon(when(i){0->Icons.Rounded.Forest;1->Icons.Rounded.PestControl;2->Icons.Rounded.Landscape;else->Icons.Rounded.Flight},null,tint=Color.White,modifier=Modifier.size(48.dp))
                     Text(t.third,color=Color.White,fontSize=10.sp,fontWeight=FontWeight.Bold,modifier=Modifier.align(Alignment.BottomStart).padding(10.dp).clip(CircleShape).background(Color(0x55303B57)).padding(horizontal=10.dp,vertical=5.dp))
                 }
