@@ -3473,16 +3473,16 @@ fun NaeemApp(
                                                             pendingChatModelId = "auto"
                                                         },
                                                         color = Color(0xFF1B1D22), shape = RoundedCornerShape(10.dp),
-                                                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x668DE6C3))
+                                                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x665B5F66))
                                                     ) {
                                                         Row(Modifier.fillMaxWidth().padding(horizontal = 9.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                                                             Icon(Icons.Default.AutoAwesome, null, tint = Color(0xFFD1B078))
                                                             Spacer(Modifier.width(9.dp))
                                                             Column(Modifier.weight(1f)) {
                                                                 Text("چت هوشمند رایگان ایما", color = Color.White, fontWeight = FontWeight.SemiBold)
-                                                                Text("انتخاب خودکار مدل", color = Muted, style = MaterialTheme.typography.labelSmall)
+                                                                Text("انتخاب خودکار", color = Muted, style = MaterialTheme.typography.labelSmall)
                                                             }
-                                                            if (selectedChatProvider == "auto") Icon(Icons.Default.CheckCircle, null, tint = Color(0xFFD1B078))
+                                                            if (pendingChatModelId == "auto") Icon(Icons.Default.CheckCircle, null, tint = Color(0xFFD1B078), modifier = Modifier.size(15.dp))
                                                         }
                                                     }
                                                 }
@@ -3506,9 +3506,9 @@ fun NaeemApp(
                                                                     softWrap = false,
                                                                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                                                                 )
-                                                                if (recommendedFlagship) Text("پیشنهادی", color = Color(0xFFFFD54F), fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
+                                                                if (recommendedFlagship) Text("پیشنهادی", color = Color(0xFFD1B078), fontSize = 9.sp, fontWeight = FontWeight.Medium)
                                                             }
-                                                            if (option.price.isNotBlank()) Text("$", color = Color(0xFFFFD54F), fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 3.dp))
+                                                            if (option.price.isNotBlank()) Text("$", color = Color(0xFFD1B078), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 3.dp))
                                                             if (pendingChatModelId == option.id) Icon(Icons.Default.CheckCircle, null, tint = Color(0xFFD1B078), modifier = Modifier.size(15.dp))
                                                         }
                                                     }
