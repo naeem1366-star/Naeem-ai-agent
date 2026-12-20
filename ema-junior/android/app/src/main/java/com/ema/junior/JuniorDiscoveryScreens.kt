@@ -22,12 +22,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ema.junior.data.JuniorNewsItem
 
-private val DiscoveryPanel = Color(0xD91B2742)
-private val DiscoveryText = Color(0xFFF3F5FF)
-private val DiscoveryMuted = Color(0xFFBBC7E5)
-private val DiscoveryCyan = Color(0xFF83E0E7)
-private val DiscoveryGold = Color(0xFFFFD18B)
-private val DiscoveryViolet = Color(0xFFB5A0FF)
+private val DiscoveryCanvas = Color(0xFFF4F6FC)
+private val DiscoveryPanel = Color(0xFFFFFFFF)
+private val DiscoveryText = Color(0xFF202B45)
+private val DiscoveryMuted = Color(0xFF66738D)
+private val DiscoveryCyan = Color(0xFF287E8A)
+private val DiscoveryGold = Color(0xFFB66A2D)
+private val DiscoveryViolet = Color(0xFF7560B5)
 
 private data class JuniorStory(val category:String,val title:String,val summary:String,val detail:String,val readTime:String)
 private val juniorStories = listOf(
@@ -53,7 +54,7 @@ fun JuniorNewsScreen(
  var selected by remember { mutableStateOf<JuniorNewsItem?>(null) }
  val categories=listOf("همه","science","technology","sports","space","gaming","طبیعت","فناوری")
  val visible=items.filter { category=="همه" || it.category.equals(category,true) }
- Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+ Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(25.dp)).background(DiscoveryCanvas).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
   DiscoveryHeader("مجله‌ی کاوش","خبرهای تازه‌ی علم، فناوری، بازی، فضا و ورزش",onBack)
   Row(verticalAlignment=Alignment.CenterVertically) {
    Column(Modifier.weight(1f)) {
@@ -70,7 +71,7 @@ fun JuniorNewsScreen(
     Icons.Rounded.VerifiedUser
   )
   androidx.compose.foundation.lazy.LazyRow(horizontalArrangement=Arrangement.spacedBy(7.dp)) {
-   items(categories){ c -> FilterChip(selected=category==c,onClick={category=c;selected=null},label={Text(when(c){"science"->"علوم";"technology"->"فناوری";"sports"->"ورزش";"space"->"فضا";"gaming"->"بازی";else->c})},colors=FilterChipDefaults.filterChipColors(selectedContainerColor=Color(0xFF465A8A),labelColor=DiscoveryText,selectedLabelColor=Color.White)) }
+   items(categories){ c -> FilterChip(selected=category==c,onClick={category=c;selected=null},label={Text(when(c){"science"->"علوم";"technology"->"فناوری";"sports"->"ورزش";"space"->"فضا";"gaming"->"بازی";else->c})},colors=FilterChipDefaults.filterChipColors(selectedContainerColor=Color(0xFFDCE7F7),labelColor=DiscoveryText,selectedLabelColor=DiscoveryText)) }
   }
   if(selected==null) {
    visible.forEach { item ->
@@ -84,9 +85,9 @@ fun JuniorNewsScreen(
      "sports" -> "یه خبر ورزشی تازه براتون دارم! ⚽"
      else -> "سلام بچه‌ها! یه خبر جالب براتون پیدا کردم! ✨"
     }
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Brush.linearGradient(listOf(Color(0xE52B3D61),Color(0xE51D2943)))).padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Brush.linearGradient(listOf(Color(0xFFE7EEFA),Color(0xFFF5EAF1)))).padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
      Row(verticalAlignment=Alignment.CenterVertically) {
-      Box(Modifier.size(34.dp).clip(CircleShape).background(Color(0xFF526B9C)),contentAlignment=Alignment.Center) { Icon(Icons.Rounded.AutoAwesome,null,tint=DiscoveryGold,modifier=Modifier.size(20.dp)) }
+      Box(Modifier.size(34.dp).clip(CircleShape).background(Color(0xFFD7E5F5)),contentAlignment=Alignment.Center) { Icon(Icons.Rounded.AutoAwesome,null,tint=DiscoveryGold,modifier=Modifier.size(20.dp)) }
       Spacer(Modifier.width(9.dp))
       Column(Modifier.weight(1f)) {
        Text("ایما جونیور",color=DiscoveryCyan,fontSize=12.sp,fontWeight=FontWeight.Black)
@@ -95,7 +96,7 @@ fun JuniorNewsScreen(
       Text(item.category,color=DiscoveryGold,fontSize=10.sp)
      }
      Text(greeting,color=DiscoveryText,fontSize=15.sp,fontWeight=FontWeight.Bold,lineHeight=23.sp)
-     Text(item.title,color=Color.White,fontSize=17.sp,fontWeight=FontWeight.ExtraBold,lineHeight=25.sp)
+     Text(item.title,color=DiscoveryText,fontSize=17.sp,fontWeight=FontWeight.ExtraBold,lineHeight=25.sp)
      if(teaser.isNotBlank()) Text(teaser,color=DiscoveryMuted,fontSize=12.sp,lineHeight=20.sp)
      Row(verticalAlignment=Alignment.CenterVertically) {
       Text("منبع: "+item.sourceName,color=DiscoveryMuted,fontSize=9.sp,modifier=Modifier.weight(1f))
@@ -134,20 +135,20 @@ fun JuniorMakerScreen(onBack:()->Unit) {
  var notes by remember { mutableStateOf("") }
  var saved by remember { mutableStateOf(false) }
  val project=projects[index]
- Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(13.dp)) {
+ Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(25.dp)).background(DiscoveryCanvas).padding(16.dp),verticalArrangement=Arrangement.spacedBy(13.dp)) {
   DiscoveryHeader("کارگاه ساخت","ایده را به یک پروژه‌ی کوچک تبدیل کن",onBack)
-  Row(horizontalArrangement=Arrangement.spacedBy(7.dp)) { projects.forEachIndexed { i,_ -> Box(Modifier.weight(1f).height(5.dp).clip(CircleShape).background(if(i<=index)DiscoveryCyan else Color(0x55445472))) } }
-  Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Brush.linearGradient(listOf(Color(0xFF354D82),Color(0xFF5A477F),Color(0xFF23616D)))).padding(19.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+  Row(horizontalArrangement=Arrangement.spacedBy(7.dp)) { projects.forEachIndexed { i,_ -> Box(Modifier.weight(1f).height(5.dp).clip(CircleShape).background(if(i<=index)DiscoveryCyan else Color(0xFFDCE3EF))) } }
+  Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Brush.linearGradient(listOf(Color(0xFFE5EAF8),Color(0xFFF6E7F0),Color(0xFFE3F2EF)))).padding(19.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
    Text("پروژه‌ی ${index+1} از ${projects.size}",color=DiscoveryGold,fontSize=11.sp,fontWeight=FontWeight.Bold)
-   Text(project.first,color=Color.White,fontSize=23.sp,fontWeight=FontWeight.Black)
-   Text(project.second,color=Color.White,fontSize=14.sp,lineHeight=23.sp)
+   Text(project.first,color=DiscoveryText,fontSize=23.sp,fontWeight=FontWeight.Black)
+   Text(project.second,color=DiscoveryText,fontSize=14.sp,lineHeight=23.sp)
    Text(project.third,color=DiscoveryGold,fontSize=11.sp)
   }
   Text("نقشه‌ی ساخت تو",color=DiscoveryText,fontSize=17.sp,fontWeight=FontWeight.Bold)
   listOf("هدف پروژه را در یک جمله بنویس.","سه مرحله‌ی انجام کار را مشخص کن.","نتیجه را امتحان کن و یک تغییر بهتر پیشنهاد بده.").forEachIndexed { i,s ->
    Row(verticalAlignment=Alignment.Top,modifier=Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(DiscoveryPanel).padding(12.dp)){ Text("${i+1}",color=DiscoveryCyan,fontWeight=FontWeight.Black); Spacer(Modifier.width(10.dp)); Text(s,color=DiscoveryText,fontSize=12.sp) }
   }
-  OutlinedTextField(value=notes,onValueChange={notes=it;saved=false},modifier=Modifier.fillMaxWidth(),label={Text("ایده‌ها و یادداشت‌های من")},minLines=4,colors=OutlinedTextFieldDefaults.colors(focusedTextColor=Color.White,unfocusedTextColor=Color.White,focusedBorderColor=DiscoveryCyan,unfocusedBorderColor=DiscoveryMuted))
+  OutlinedTextField(value=notes,onValueChange={notes=it;saved=false},modifier=Modifier.fillMaxWidth(),label={Text("ایده‌ها و یادداشت‌های من")},minLines=4,colors=OutlinedTextFieldDefaults.colors(focusedTextColor=DiscoveryText,unfocusedTextColor=DiscoveryText,focusedBorderColor=DiscoveryCyan,unfocusedBorderColor=DiscoveryMuted))
   Text("یادداشت در همین صفحه نگه‌داری می‌شود و هنوز به حساب ابری یا والدین ارسال نمی‌شود.",color=DiscoveryMuted,fontSize=10.sp)
   if(saved) Text("یادداشت این پروژه ثبت شد.",color=DiscoveryCyan,fontSize=12.sp)
   Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -168,7 +169,7 @@ fun JuniorSkillsScreen(onBack:()->Unit) {
   Triple("تاریخ و جغرافیا","زمان، نقشه، فرهنگ‌ها و ارتباط رویدادها را کشف کن.","امروز: مسیر یک رود مهم را روی نقشه پیدا کن."),
   Triple("رسانه و زندگی","سواد دیجیتال، تشخیص اطلاعات نادرست، همکاری و تصمیم‌گیری.","امروز: منبع یک ادعای اینترنتی را بررسی کن.")
  )
- Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+ Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(25.dp)).background(DiscoveryCanvas).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
   DiscoveryHeader("نقشه‌ی مهارت‌ها","هفت مسیر برای یادگیری پیوسته و پروژه‌محور",onBack)
   tracks.forEachIndexed { i,t ->
    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(19.dp)).background(DiscoveryPanel).padding(15.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
@@ -195,7 +196,7 @@ fun JuniorFamilyScreen(onBack:()->Unit, requesting:Boolean, onRequestGuardian:(S
  Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(12.dp)) {
   DiscoveryHeader("همراه خانواده","اتصال امن سرپرست و راهنمای ایمنی",onBack)
   DiscoveryPanelCard("درخواست اتصال سرپرست","ایمیل سرپرست را وارد کن. درخواست برای او ارسال می‌شود و فقط پس از ورود و تأیید از حساب خودش فعال خواهد شد.",Icons.Rounded.FamilyRestroom)
-  OutlinedTextField(value=guardianEmail,onValueChange={guardianEmail=it.trim().take(254)},modifier=Modifier.fillMaxWidth(),label={Text("ایمیل سرپرست")},singleLine=true,keyboardOptions=androidx.compose.foundation.text.KeyboardOptions(keyboardType=androidx.compose.ui.text.input.KeyboardType.Email),colors=OutlinedTextFieldDefaults.colors(focusedTextColor=Color.White,unfocusedTextColor=Color.White,focusedBorderColor=DiscoveryCyan,unfocusedBorderColor=DiscoveryMuted))
+  OutlinedTextField(value=guardianEmail,onValueChange={guardianEmail=it.trim().take(254)},modifier=Modifier.fillMaxWidth(),label={Text("ایمیل سرپرست")},singleLine=true,keyboardOptions=androidx.compose.foundation.text.KeyboardOptions(keyboardType=androidx.compose.ui.text.input.KeyboardType.Email),colors=OutlinedTextFieldDefaults.colors(focusedTextColor=DiscoveryText,unfocusedTextColor=DiscoveryText,focusedBorderColor=DiscoveryCyan,unfocusedBorderColor=DiscoveryMuted))
   Button(onClick={onRequestGuardian(guardianEmail)},enabled=guardianEmail.contains("@")&&!requesting,modifier=Modifier.fillMaxWidth()) { Text(if(requesting)"در حال ارسال درخواست…" else "ارسال درخواست برای سرپرست") }
   Text("ایما رمز عبور یا کد ورود سرپرست را از تو نمی‌خواهد. تأیید فقط در حساب خود سرپرست انجام می‌شود.",color=DiscoveryMuted,fontSize=10.sp)
   topics.forEachIndexed { i,p ->
@@ -210,7 +211,7 @@ fun JuniorFamilyScreen(onBack:()->Unit, requesting:Boolean, onRequestGuardian:(S
 @Composable
 private fun DiscoveryHeader(title:String,subtitle:String,onBack:()->Unit) {
  Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-  IconButton(onClick=onBack){Icon(Icons.Rounded.ArrowBack,null,tint=Color.White)}
+  IconButton(onClick=onBack){Icon(Icons.Rounded.ArrowBack,null,tint=DiscoveryText)}
   Column(Modifier.weight(1f)){Text(title,color=DiscoveryText,fontSize=23.sp,fontWeight=FontWeight.Black);Text(subtitle,color=DiscoveryMuted,fontSize=11.sp,lineHeight=17.sp)}
  }
 }
@@ -246,7 +247,7 @@ fun JuniorRewardsScreen(wallet:org.json.JSONObject?,loading:Boolean,error:String
    val levelTarget=100
    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(DiscoveryPanel).padding(15.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
     Text("مسیر سطح بعدی",color=DiscoveryText,fontWeight=FontWeight.Bold)
-    LinearProgressIndicator(progress={((xp%levelTarget)/levelTarget.toFloat()).coerceIn(0f,1f)},modifier=Modifier.fillMaxWidth().height(7.dp).clip(CircleShape),color=DiscoveryCyan,trackColor=Color(0x55445472))
+    LinearProgressIndicator(progress={((xp%levelTarget)/levelTarget.toFloat()).coerceIn(0f,1f)},modifier=Modifier.fillMaxWidth().height(7.dp).clip(CircleShape),color=DiscoveryCyan,trackColor=Color(0xFFDCE3EF))
     Text("${xp%levelTarget} از ۱۰۰ XP تا گام بعدی",color=DiscoveryMuted,fontSize=10.sp)
    }
    val badges=wallet.optJSONArray("badges") ?: org.json.JSONArray()
