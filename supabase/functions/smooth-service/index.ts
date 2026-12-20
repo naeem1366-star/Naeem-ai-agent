@@ -4584,9 +4584,10 @@ Deno.serve(async (request: Request) => {
             "X-OpenRouter-Title": "EMA",
           },
         };
-        // Keep OpenRouter last: its catalog can contain many free endpoints
-        // with variable cold-start latency. Try the known fast lanes first.
-        candidates.push(openRouterFreeProvider);
+        // OpenRouter remains primary: recent live tests returned answers
+        // successfully. Groq is retained as the next fallback and is being
+        // tuned separately for its strict TPM ceiling.
+        candidates.unshift(openRouterFreeProvider);
       }
     }
 
@@ -4600,14 +4601,14 @@ Deno.serve(async (request: Request) => {
     const compactMessagesForGroq = (messages: any[]) => {
       const systems = messages.filter((message: any) => message.role === "system");
       const turns = messages.filter((message: any) => message.role !== "system");
-      let systemBudget = 1400;
+      let systemBudget = 700;
       const compactSystems = systems.map((message: any) => {
         const value = typeof message.content === "string" ? message.content : "";
         const kept = value.slice(0, systemBudget);
         systemBudget = Math.max(0, systemBudget - kept.length);
         return { ...message, content: kept };
       }).filter((message: any) => typeof message.content === "string" && message.content.length > 0);
-      let turnBudget = 3000;
+      let turnBudget = 1400;
       const compactTurns: any[] = [];
       for (let index = turns.length - 1; index >= 0; index--) {
         const message = turns[index];
@@ -4635,7 +4636,7 @@ Deno.serve(async (request: Request) => {
       messages: provider.name === "Groq" ? compactMessagesForGroq(body.messages) : body.messages,
       stream: body?.stream === true,
       max_tokens: provider.name === "Groq"
-        ? Math.min(512, Math.max(1, Number(body.max_tokens) || 512))
+        ? Math.min(384, Math.max(1, Number(body.max_tokens) || 384))
         : Math.min(4096, Math.max(1, Number(body.max_tokens) || 1400)),
       temperature: typeof body.temperature === "number" ? Math.min(1, Math.max(0, body.temperature)) : 0.65,
       ...(provider.name === "Groq" && Array.isArray(body.tools) && body.tools.length > 0
