@@ -2586,19 +2586,26 @@ fun NaeemApp(
                 imageEdit = shouldEditImage,
                 searchMode = searchMode
             )
+            // If the composer is already in image mode (or the request is clearly
+            // an image edit/generation), route straight to the selected image model.
+            // Do not open the generic media chooser and do not let Send fall through to chat.
             val mediaIntent = toolIntents.firstOrNull { it == ChatToolIntentType.IMAGE || it == ChatToolIntentType.VIDEO }
-            if (mediaIntent != null) {
+            if (mediaIntent != null && !shouldGenerateImage && !shouldEditImage) {
                 pendingMediaRouteType = mediaIntent
                 pendingMediaRoutePrompt = finalQuestion
                 pendingMediaRouteReference = imageToSend
                 showMediaRouteChooser = true
                 return
             }
-            if (toolIntents.isNotEmpty()) {
-                if (toolIntents.size > 1) {
-                    openChatToolChoices(toolIntents, finalQuestion, imageToSend)
+            val remainingToolIntents = toolIntents.filterNot {
+                (it == ChatToolIntentType.IMAGE && (shouldGenerateImage || shouldEditImage)) ||
+                    (it == ChatToolIntentType.VIDEO && explicitVideoRequest)
+            }
+            if (remainingToolIntents.isNotEmpty()) {
+                if (remainingToolIntents.size > 1) {
+                    openChatToolChoices(remainingToolIntents, finalQuestion, imageToSend)
                 } else {
-                    openChatToolChooser(toolIntents.first(), finalQuestion, imageToSend)
+                    openChatToolChooser(remainingToolIntents.first(), finalQuestion, imageToSend)
                 }
                 return
             }
