@@ -180,6 +180,8 @@ fun JuniorEnglishLessonScreen(onBack:()->Unit) {
     var step by remember { mutableIntStateOf(0) }
     var answer by remember { mutableIntStateOf(-1) }
     var checked by remember { mutableStateOf(false) }
+    var sentence by remember { mutableStateOf("") }
+    var writingChecked by remember { mutableStateOf(false) }
     val context= LocalContext.current
     val tts= remember { TextToSpeech(context) { status -> if(status==TextToSpeech.SUCCESS) { /* engine initialized */ } } }
     DisposableEffect(tts) { onDispose { tts.stop(); tts.shutdown() } }
@@ -222,9 +224,22 @@ fun JuniorEnglishLessonScreen(onBack:()->Unit) {
             }
         }
         if(checked) Text(if(answer==1 && step<2 || answer==0 && step==2)"آفرین! معنی را درست پیدا کردی." else "پاسخ درست: ${current.third}",color=if((answer==1 && step<2)||(answer==0 && step==2))Aqua else Amber,fontWeight=FontWeight.Bold)
+        Card(colors=CardDefaults.cardColors(containerColor=Panel),shape=RoundedCornerShape(18.dp)) {
+            Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                Text("Writing · جمله‌ی خودت را بساز",color=SoftWhite,fontWeight=FontWeight.Bold,fontSize=14.sp)
+                Text("با واژه‌ی ${current.first} یک جمله‌ی کوتاه انگلیسی بنویس.",color=Pale,fontSize=11.sp)
+                OutlinedTextField(value=sentence,onValueChange={sentence=it;writingChecked=false},modifier=Modifier.fillMaxWidth(),placeholder={Text("I am curious about ...")},singleLine=false,colors=OutlinedTextFieldDefaults.colors(focusedTextColor=Color.White,unfocusedTextColor=Color.White,focusedBorderColor=Aqua,unfocusedBorderColor=Color(0x667F91BD),cursorColor=Aqua))
+                Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick={if(sentence.isNotBlank()){tts.language=Locale.US;tts.speak(sentence,TextToSpeech.QUEUE_FLUSH,null,"student_sentence")}},enabled=sentence.isNotBlank(),modifier=Modifier.weight(1f)){Text("شنیدن جمله")}
+                    Button(onClick={writingChecked=true},enabled=sentence.trim().split(Regex("\\s+")).size>=3,modifier=Modifier.weight(1f),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFF5368C8))){Text("بررسی")}
+                }
+                if(writingChecked) Text(if(sentence.contains(current.first,true))"آفرین؛ واژه‌ی هدف را درست به کار بردی. حالا جمله را از نظر معنی و دستور هم مرور کن." else "جمله‌ات را یک بار دیگر بخوان و واژه‌ی ${current.first} را در آن به کار ببر.",color=if(sentence.contains(current.first,true))Aqua else Amber,fontSize=11.sp)
+                Text("Speaking · جمله را با صدای بلند تکرار کن؛ ضبط صدا در این نسخه انجام نمی‌شود.",color=Pale,fontSize=10.sp)
+            }
+        }
         Button(onClick={
             if(!checked) checked=true
-            else { if(step<2){step++;answer=-1;checked=false}else onBack() }
+            else { if(step<2){step++;answer=-1;checked=false;sentence="";writingChecked=false}else onBack() }
         },enabled=answer>=0,modifier=Modifier.fillMaxWidth().height(52.dp),shape=RoundedCornerShape(16.dp),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFF5368C8))) {
             Text(if(!checked)"بررسی پاسخ" else if(step<2)"درس بعدی" else "پایان درس",color=Color.White,fontWeight=FontWeight.Bold)
         }
