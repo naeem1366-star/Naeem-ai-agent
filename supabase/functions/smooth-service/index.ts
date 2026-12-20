@@ -4599,28 +4599,29 @@ Deno.serve(async (request: Request) => {
     // other routes. Keep a compact request copy for Groq only; persisted chat
     // history and the full context sent to later providers remain untouched.
     const compactMessagesForGroq = (messages: any[]) => {
+      // Groq free tier has an 8K TPM ceiling for this model. Send only a
+      // concise system instruction and the latest conversational turns.
+      // Keep user text; discard oversized historical/tool payloads.
       const systems = messages.filter((message: any) => message.role === "system");
       const turns = messages.filter((message: any) => message.role !== "system");
-      let systemBudget = 700;
-      const compactSystems = systems.map((message: any) => {
-        const value = typeof message.content === "string" ? message.content : "";
-        const kept = value.slice(0, systemBudget);
-        systemBudget = Math.max(0, systemBudget - kept.length);
-        return { ...message, content: kept };
-      }).filter((message: any) => typeof message.content === "string" && message.content.length > 0);
-      let turnBudget = 1400;
+      const compactSystems: any[] = [];
+      let systemBudget = 900;
+      for (const message of systems) {
+        if (systemBudget <= 0) break;
+        const raw = typeof message.content === "string" ? message.content : "";
+        const kept = raw.slice(0, systemBudget);
+        if (kept) compactSystems.push({ role: "system", content: kept });
+        systemBudget -= kept.length;
+      }
       const compactTurns: any[] = [];
-      for (let index = turns.length - 1; index >= 0; index--) {
+      let turnBudget = 2600;
+      for (let index = turns.length - 1; index >= 0 && compactTurns.length < 4; index--) {
         const message = turns[index];
-        const content = typeof message.content === "string" ? message.content : "";
-        if (!compactTurns.length) {
-          compactTurns.push({ ...message, content: content.length > turnBudget ? content.slice(-turnBudget) : content });
-          turnBudget = Math.max(0, turnBudget - Math.min(content.length, 6200));
-          continue;
-        }
-        if (content.length > turnBudget) break;
-        compactTurns.push(message);
-        turnBudget -= content.length;
+        const raw = typeof message.content === "string" ? message.content : "";
+        if (!raw) continue;
+        const kept = raw.length > turnBudget ? raw.slice(-turnBudget) : raw;
+        compactTurns.push({ role: message.role, content: kept });
+        turnBudget -= kept.length;
         if (turnBudget <= 0) break;
       }
       return [...compactSystems, ...compactTurns.reverse()];
@@ -4639,8 +4640,8 @@ Deno.serve(async (request: Request) => {
         ? Math.min(384, Math.max(1, Number(body.max_tokens) || 384))
         : Math.min(4096, Math.max(1, Number(body.max_tokens) || 1400)),
       temperature: typeof body.temperature === "number" ? Math.min(1, Math.max(0, body.temperature)) : 0.65,
-      ...(provider.name === "Groq" && Array.isArray(body.tools) && body.tools.length > 0
-        ? { tools: body.tools.slice(0, 12), tool_choice: body.tool_choice === "none" ? "none" : "auto" }
+      ...(provider.name !== "Groq" && Array.isArray(body.tools) && body.tools.length > 0
+        ? { tools: body.tools, tool_choice: body.tool_choice === "none" ? "none" : "auto" }
         : {}),
     });
 
