@@ -143,7 +143,7 @@ private fun JuniorApp(auth: AuthRepository) {
     val backTarget = when (page) {
         "lesson" -> "academy"
         "profile" -> profileReturnPage
-        "academy", "nature", "missions", "community", "rewards" -> "home"
+        "academy", "nature", "missions", "community", "rewards", "news", "maker", "skills", "family" -> "home"
         "login", "signup", "recover" -> "welcome"
         else -> "welcome"
     }
@@ -184,7 +184,7 @@ private fun JuniorApp(auth: AuthRepository) {
                 Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 18.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                if (page in listOf("academy", "missions", "community", "rewards", "profile")) {
+                if (page in listOf("academy", "missions", "community", "rewards", "profile", "news", "maker", "skills", "family")) {
                     Row(
                         Modifier.fillMaxWidth().padding(bottom = 10.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -277,6 +277,10 @@ private fun JuniorApp(auth: AuthRepository) {
                         onProfile = { profileReturnPage = "community"; page = "profile" }
                     )
                     "rewards" -> RewardsScreen()
+                    "news" -> JuniorNewsScreen(onBack = { page = "home" })
+                    "maker" -> JuniorMakerScreen(onBack = { page = "home" })
+                    "skills" -> JuniorSkillsScreen(onBack = { page = "home" })
+                    "family" -> JuniorFamilyScreen(onBack = { page = "home" })
                     "profile" -> ProfileScreen(
                         email = email,
                         onBack = { page = profileReturnPage },
