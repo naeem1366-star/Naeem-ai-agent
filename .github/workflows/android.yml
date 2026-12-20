@@ -22,6 +22,7 @@ on:
       - "feature/ema-160-chat-image-compose-20261219"
       - "fix/ema-161-chat-inline-thinking-indicators-20261219"
       - "feature/ema-162-task-first-composer"
+      - "fix/ema-model-picker-compact-20261220"
 
 permissions:
   contents: write
