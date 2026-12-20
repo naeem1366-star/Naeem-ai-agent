@@ -36,21 +36,21 @@ import com.ema.junior.data.JuniorMission
 import com.ema.junior.data.JuniorPost
 import com.ema.junior.data.JuniorNewsItem
 
-private val Night = Color(0xFF090F20)
-private val Panel = Color(0xD91B2742)
-private val SoftWhite = Color(0xFFF3F5FF)
-private val Pale = Color(0xFFBBC7E5)
-private val Aqua = Color(0xFF83E0E7)
-private val Lilac = Color(0xFFB5A0FF)
-private val Amber = Color(0xFFFFD18B)
+private val Night = Color(0xFF07080B)
+private val Panel = Color(0xD916171D)
+private val SoftWhite = Color(0xFFF1F0F4)
+private val Pale = Color(0xFFB7B5C0)
+private val Aqua = Color(0xFFBAC8DC)
+private val Lilac = Color(0xFFB6A3CB)
+private val Amber = Color(0xFFE6C994)
 
 @Composable
 fun JuniorBackdrop() {
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF070D1D), Color(0xFF142746), Color(0xFF11182D))))) {
-        AsyncImage(model = ImageRequest.Builder(LocalContext.current).data("https://images.unsplash.com/photo-1470770841072-f978cf4d019e?w=1200&q=80").crossfade(true).build(), contentDescription = null, modifier = Modifier.fillMaxSize().alpha(.28f), contentScale = ContentScale.Crop)
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xCC070D1D), Color(0x88202B4A), Color(0xDD11182D)))))
-        Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0x665D66C8), Color(0x223A9EAC), Color.Transparent), radius = 1050f)))
-        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0x223A8FA8), Color.Transparent, Color(0x338C65C8)))))
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF050608), Color(0xFF111116), Color(0xFF08090D))))) {
+        AsyncImage(model = ImageRequest.Builder(LocalContext.current).data("https://images.unsplash.com/photo-1470770841072-f978cf4d019e?w=1200&q=80").crossfade(true).build(), contentDescription = null, modifier = Modifier.fillMaxSize().alpha(.38f), contentScale = ContentScale.Crop)
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xD9050608), Color(0xA8111116), Color(0xE608090D)))))
+        Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0x444A405C), Color(0x183A4555), Color.Transparent), radius = 1050f)))
+        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0x142C3B50), Color.Transparent, Color(0x1A5B486A)))))
         androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
             val points = listOf(
                 androidx.compose.ui.geometry.Offset(size.width*.12f,size.height*.12f),
@@ -83,8 +83,8 @@ fun JuniorHomeScreen(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("ایما  JUNIOR", color = Color(0xFF9CEBFA), fontSize = 12.sp, fontWeight = FontWeight.Black, letterSpacing = 1.4.sp)
-                Text("سلام رفیق! 👋", color = ink, fontSize = 24.sp, fontWeight = FontWeight.Black)
+                Text("ایما کودکان", color = Color(0xFFD8D8DE), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = .7.sp)
+                Text("سلام رفیق! 👋", color = ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 Text("اینجا دور هم از چیزهای باحال حرف می‌زنیم.", color = muted, fontSize = 12.sp)
             }
             IconButton(onClick=onProfile, modifier=Modifier.size(48.dp).clip(CircleShape).background(Color(0x553C6C9C))) {
@@ -107,6 +107,26 @@ fun JuniorHomeScreen(
             Spacer(Modifier.weight(1f))
             IconButton(onClick=onCommunity, modifier=Modifier.size(40.dp).clip(CircleShape).background(Color(0x443B8BA8))) {
                 Icon(Icons.Rounded.Edit,null,tint=Color(0xFF9CEBFA))
+            }
+        }
+        // The AI host is a distinct, clearly labelled participant in the shared room.
+        Surface(
+            shape = RoundedCornerShape(24.dp),
+            color = Color(0xD916171D),
+            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x557E718F)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(48.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFF4A3E5B), Color(0xFF273748)))), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Rounded.SmartToy, null, tint = Color(0xFFE1D4F0), modifier = Modifier.size(27.dp))
+                }
+                Spacer(Modifier.width(11.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("ایما جونیور", color = ink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Text("میزبان هوشمند جمع", color = Color(0xFFC9B9DC), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                    Text("اینجا درباره بازی‌ها، کنسول‌ها و کشف‌های تازه گپ می‌زنیم.", color = muted, fontSize = 11.sp, lineHeight = 17.sp)
+                }
+                TextButton(onClick = onCommunity) { Text("گپ بزن", color = Color(0xFFE1D4F0), fontSize = 11.sp) }
             }
         }
         // The host's featured topic is part of the shared conversation stream, not a separate news dashboard.
@@ -193,10 +213,13 @@ fun JuniorHomeScreen(
                 Icon(Icons.Rounded.ArrowBack,null,tint=Color(0xFF9CEBFA))
             }
         }
-        Text("بخش‌های دیگه",color=muted,fontSize=12.sp,fontWeight=FontWeight.Bold)
-        Row(horizontalArrangement=Arrangement.spacedBy(9.dp)) {
-            JuniorHomeAction("طبیعت","کشف جهان زنده","https://images.unsplash.com/photo-1441974231531-c6227db76b6e?w=700&q=80",Color(0xFF244C66),Modifier.weight(1f)){onNavigate("nature")}
-            JuniorHomeAction("کارگاه ساخت","ایده‌هات رو بساز","https://images.unsplash.com/photo-1513364776144-60967b0f800f?w=700&q=80",Color(0xFF493B79),Modifier.weight(1f)){onNavigate("maker")}
+        Text("موضوع‌های مورد علاقهٔ جمع",color=muted,fontSize=12.sp,fontWeight=FontWeight.Bold)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.spacedBy(7.dp)) {
+            listOf("🎮 گیم و کنسول", "🤖 تکنولوژی", "🎬 فیلم و انیمیشن").forEach { topic ->
+                Surface(shape=RoundedCornerShape(50), color=Color(0x332D303A), border=androidx.compose.foundation.BorderStroke(1.dp,Color(0x447F718F)), modifier=Modifier.weight(1f).clickable(onClick=onCommunity)) {
+                    Text(topic,color=Color(0xFFE0D9E8),fontSize=9.sp,fontWeight=FontWeight.SemiBold,textAlign=TextAlign.Center,modifier=Modifier.padding(horizontal=5.dp,vertical=10.dp),maxLines=1)
+                }
+            }
         }
         Spacer(Modifier.height(8.dp))
     }
