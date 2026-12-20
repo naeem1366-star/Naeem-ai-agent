@@ -3427,7 +3427,7 @@ fun NaeemApp(
                                 q.isBlank() || it.name.contains(q, true) || it.id.contains(q, true) || it.provider.contains(q, true)
                             }
                             val freeChatModels = filteredChatModels.filter { isFreeCatalogPrice(it.price) }
-                                .sortedByDescending { isRecommendedFlagshipChatModel(it.provider, it.name, it.id) }.take(3)
+                                .sortedByDescending { isRecommendedFlagshipChatModel(it.provider, it.name, it.id) }
                             val paidChatModels = filteredChatModels.filterNot { isFreeCatalogPrice(it.price) }
                                 .sortedByDescending { isRecommendedFlagshipChatModel(it.provider, it.name, it.id) }
                             AlertDialog(
@@ -3466,28 +3466,29 @@ fun NaeemApp(
                                                 item {
                                                     Surface(
                                                         onClick = {
-                                                            selectedChatProvider = "auto"
-                                                            context.getSharedPreferences("ema_provider_preferences", Context.MODE_PRIVATE).edit().putString("chat_provider", "auto").apply()
+                                                            selectedChatProvider = "groq"
+                                                            context.getSharedPreferences("ema_provider_preferences", Context.MODE_PRIVATE).edit().putString("chat_provider", "groq").apply()
                                                             model = store.model()
                                                             showEmaChatModelPicker = false
-                                                            providerTestStatus = "حالت خودکار رایگان ایما فعال شد."
+                                                            providerTestStatus = "موتور سریع Groq انتخاب شد؛ پاسخ‌گویی مستقیم از مسیر Groq انجام می‌شود."
                                                         },
-                                                        color = SupraGlass.Deep, shape = RoundedCornerShape(9.dp),
-                                                        border = androidx.compose.foundation.BorderStroke(1.dp, SupraGlass.Ice.copy(alpha = 0.55f))
+                                                        color = if (selectedChatProvider == "groq") SupraGlass.Navy else SupraGlass.Deep,
+                                                        shape = RoundedCornerShape(9.dp),
+                                                        border = androidx.compose.foundation.BorderStroke(1.dp, if (selectedChatProvider == "groq") SupraGlass.Ice else Color(0x335E8F99))
                                                     ) {
                                                         Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                                            Icon(Icons.Default.AutoAwesome, null, tint = SupraGlass.Ice, modifier = Modifier.size(18.dp))
+                                                            Icon(Icons.Default.Speed, null, tint = SupraGlass.Ice, modifier = Modifier.size(18.dp))
                                                             Spacer(Modifier.width(8.dp))
                                                             Column(Modifier.weight(1f)) {
-                                                                Text("خودکار · رایگان", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
-                                                                Text("انتخاب هوشمند موتور در هر درخواست", color = Muted, style = MaterialTheme.typography.labelSmall)
+                                                                Text("Groq · سریع و رایگان", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                                                                Text("پاسخ‌گویی مستقیم با موتور Groq", color = Muted, style = MaterialTheme.typography.labelSmall)
                                                             }
-                                                            if (selectedChatProvider == "auto") Icon(Icons.Default.CheckCircle, null, tint = SupraGlass.Ice, modifier = Modifier.size(17.dp))
+                                                            if (selectedChatProvider == "groq") Icon(Icons.Default.CheckCircle, null, tint = SupraGlass.Ice, modifier = Modifier.size(17.dp))
                                                         }
                                                     }
                                                 }
                                                 if (freeChatModels.isNotEmpty()) item {
-                                                    Text("سه موتور رایگان", color = SupraGlass.Ice, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 5.dp, bottom = 1.dp))
+                                                    Text("مدل‌های رایگان گیسو", color = SupraGlass.Ice, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 5.dp, bottom = 1.dp))
                                                 }
                                                 items(freeChatModels, key = { "free-${it.id}" }) { option ->
                                                     val selected = selectedChatProvider == "gisoo" && model == option.id
@@ -3509,6 +3510,29 @@ fun NaeemApp(
                                                             Text("رایگان", color = SupraGlass.Ice, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 5.dp))
                                                             if (recommended) Text("پیشنهادی", color = Color(0xFFFFD54F), fontSize = 9.sp)
                                                             if (selected) Icon(Icons.Default.CheckCircle, null, tint = SupraGlass.Ice, modifier = Modifier.size(16.dp))
+                                                        }
+                                                    }
+                                                }
+                                                item {
+                                                    Surface(
+                                                        onClick = {
+                                                            selectedChatProvider = "auto"
+                                                            context.getSharedPreferences("ema_provider_preferences", Context.MODE_PRIVATE).edit().putString("chat_provider", "auto").apply()
+                                                            model = store.model()
+                                                            showEmaChatModelPicker = false
+                                                            providerTestStatus = "حالت خودکار رایگان ایما فعال شد."
+                                                        },
+                                                        color = SupraGlass.Deep, shape = RoundedCornerShape(9.dp),
+                                                        border = androidx.compose.foundation.BorderStroke(1.dp, SupraGlass.Ice.copy(alpha = 0.55f))
+                                                    ) {
+                                                        Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                            Icon(Icons.Default.AutoAwesome, null, tint = SupraGlass.Ice, modifier = Modifier.size(18.dp))
+                                                            Spacer(Modifier.width(8.dp))
+                                                            Column(Modifier.weight(1f)) {
+                                                                Text("خودکار · رایگان", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                                                                Text("انتخاب هوشمند موتور در هر درخواست", color = Muted, style = MaterialTheme.typography.labelSmall)
+                                                            }
+                                                            if (selectedChatProvider == "auto") Icon(Icons.Default.CheckCircle, null, tint = SupraGlass.Ice, modifier = Modifier.size(17.dp))
                                                         }
                                                     }
                                                 }
