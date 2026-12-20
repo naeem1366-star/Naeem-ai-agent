@@ -39,6 +39,16 @@ data class JuniorMission(
     val xpReward: Int
 )
 
+data class JuniorPost(
+    val id: String,
+    val postType: String,
+    val body: String,
+    val topic: String,
+    val createdAt: String,
+    val authorName: String,
+    val authorHandle: String
+)
+
 data class JuniorApiResult<T>(val data: T? = null, val error: String? = null) {
     val ok: Boolean get() = data != null && error == null
 }
@@ -91,6 +101,26 @@ class JuniorApi(private val auth: AuthRepository) {
             )
         }
     }
+
+    suspend fun socialFeed(): JuniorApiResult<List<JuniorPost>> = request("junior-social-feed", null) { root ->
+        val rows = root.optJSONArray("posts") ?: JSONArray()
+        (0 until rows.length()).mapNotNull { i ->
+            val row = rows.optJSONObject(i) ?: return@mapNotNull null
+            val author = row.optJSONObject("author") ?: JSONObject()
+            JuniorPost(
+                id = row.optString("id"),
+                postType = row.optString("post_type"),
+                body = row.optString("body"),
+                topic = row.optString("topic"),
+                createdAt = row.optString("created_at"),
+                authorName = author.optString("display_name").ifBlank { "عضو ایما" },
+                authorHandle = author.optString("handle")
+            )
+        }
+    }
+
+    suspend fun submitPost(postType: String, body: String, topic: String): JuniorApiResult<JSONObject> =
+        request("junior-social-submit", JSONObject().put("post_type", postType).put("body", body).put("topic", topic)) { it }
 
     suspend fun submitMission(missionId: String, reflection: String): JuniorApiResult<JSONObject> =
         request("junior-mission-submit", JSONObject().put("mission_id", missionId).put("reflection", reflection)) { it }
