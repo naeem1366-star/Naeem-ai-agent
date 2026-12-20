@@ -28,6 +28,7 @@ class AuthRepository(context: Context) {
     data class Result(val ok: Boolean, val message: String)
     val configured: Boolean get() = BuildConfig.SUPABASE_URL.startsWith("https://") && BuildConfig.SUPABASE_ANON_KEY.isNotBlank()
     val hasSession: Boolean get() = !prefs.getString("access_token", null).isNullOrBlank()
+    val accessToken: String? get() = prefs.getString("access_token", null)
 
     suspend fun signIn(email: String, password: String): Result = requestAuth(
         "/auth/v1/token?grant_type=password", JSONObject().put("email", email).put("password", password), true
