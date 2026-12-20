@@ -60,7 +60,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun JuniorBackdrop() {
+private fun SharedBackdrop() {
     Box(
         Modifier.fillMaxSize().background(
             Brush.verticalGradient(
