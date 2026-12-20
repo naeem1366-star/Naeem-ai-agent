@@ -114,6 +114,9 @@ private fun JuniorApp(auth: AuthRepository) {
     var socialLoading by remember { mutableStateOf(false) }
     var socialError by remember { mutableStateOf<String?>(null) }
     var socialSubmitting by remember { mutableStateOf(false) }
+    var rewardsData by remember { mutableStateOf<org.json.JSONObject?>(null) }
+    var rewardsLoading by remember { mutableStateOf(false) }
+    var rewardsError by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(page, auth.accessToken) {
         when (page) {
@@ -137,6 +140,13 @@ private fun JuniorApp(auth: AuthRepository) {
                 posts = result.data ?: emptyList()
                 socialError = result.error
                 socialLoading = false
+            }
+            "rewards" -> {
+                rewardsLoading = true; rewardsError = null
+                val result = juniorApi.rewards()
+                rewardsData = result.data
+                rewardsError = result.error
+                rewardsLoading = false
             }
         }
     }
@@ -276,7 +286,7 @@ private fun JuniorApp(auth: AuthRepository) {
                         },
                         onProfile = { profileReturnPage = "community"; page = "profile" }
                     )
-                    "rewards" -> RewardsScreen()
+                    "rewards" -> JuniorRewardsScreen(wallet = rewardsData, loading = rewardsLoading, error = rewardsError)
                     "news" -> JuniorNewsScreen(onBack = { page = "home" })
                     "maker" -> JuniorMakerScreen(onBack = { page = "home" })
                     "skills" -> JuniorSkillsScreen(onBack = { page = "home" })
