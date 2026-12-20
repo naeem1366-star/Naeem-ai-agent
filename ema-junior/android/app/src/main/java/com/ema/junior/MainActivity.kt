@@ -213,10 +213,9 @@ private fun JuniorApp(auth: AuthRepository) {
                     NavigationBar(containerColor = Color(0xE9151D36), tonalElevation = 0.dp) {
                         val tabs = listOf(
                             Triple("home", "خانه", Icons.Rounded.Home),
-                            Triple("academy", "یادگیری", Icons.Rounded.School),
+                            Triple("community", "گپ جمعی", Icons.Rounded.Groups),
                             Triple("missions", "مأموریت", Icons.Rounded.Explore),
-                            Triple("community", "دوستان", Icons.Rounded.Groups),
-                            Triple("rewards", "جایزه", Icons.Rounded.EmojiEvents)
+                            Triple("academy", "آموزش", Icons.Rounded.School)
                         )
                         tabs.forEach { (key, label, icon) ->
                             NavigationBarItem(
@@ -232,7 +231,7 @@ private fun JuniorApp(auth: AuthRepository) {
             }
         ) { padding ->
             Column(
-                Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 18.dp),
+                Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).then(if (page == "home") Modifier else Modifier.padding(horizontal = 20.dp)).padding(vertical = if (page == "home") 4.dp else 18.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 if (page in listOf("academy", "missions", "community", "rewards", "profile", "news", "maker", "skills", "family")) {
