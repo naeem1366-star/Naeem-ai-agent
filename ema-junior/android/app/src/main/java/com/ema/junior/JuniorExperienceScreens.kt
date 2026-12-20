@@ -136,11 +136,11 @@ fun JuniorAcademyScreen(onLesson:()->Unit,onNature:()->Unit) {
         LazyRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
             items(categories){ c -> FilterChip(selected=category==c,onClick={category=c},label={Text(c)},colors=FilterChipDefaults.filterChipColors(selectedContainerColor=Color(0xFF465A8A),labelColor=SoftWhite,selectedLabelColor=Color.White)) }
         }
-        if(category=="همه"||category=="زبان") VisualFeatureCard("انگلیسی در دنیای واقعی","واژه، شنیدن، گفتن، خواندن و ساخت جمله","زبان انگلیسی · سطح پایه",Icons.Rounded.Translate,listOf(Color(0xFF265A83),Color(0xFF7161A4)),onLesson)
+        if(category=="همه"||category=="زبان") VisualFeatureCard("انگلیسی در دنیای واقعی","واژه، شنیدن، گفتن، خواندن و ساخت جمله","زبان انگلیسی · سطح پایه",Icons.Rounded.MenuBook,listOf(Color(0xFF265A83),Color(0xFF7161A4)),onLesson)
         if(category=="همه"||category=="علوم") VisualFeatureCard("آزمایشگاه طبیعت","گیاهان، جانوران، زیست‌بوم و آب‌وهوا","علوم · کاوش تصویری",Icons.Rounded.Eco,listOf(Color(0xFF1E665D),Color(0xFF76A77A)),onNature)
-        if(category=="همه"||category=="کدنویسی") VisualFeatureCard("بازی‌ساز کوچک","منطق، الگوریتم و ساخت بازی مرحله‌ای","کدنویسی · پروژه‌محور",Icons.Rounded.Code,listOf(Color(0xFF4C4389),Color(0xFF8C6BA8)),onLesson)
-        if(category=="همه"||category=="هنر") VisualFeatureCard("استودیو خلاقیت","رنگ، ترکیب‌بندی، طراحی و روایت تصویری","هنر · تمرین عملی",Icons.Rounded.Palette,listOf(Color(0xFF8A4F69),Color(0xFFC17A81)),onLesson)
-        if(category=="همه"||category=="زندگی") VisualFeatureCard("هوش رسانه‌ای","خبر، تبلیغ، منبع معتبر و تفکر نقاد","مهارت زندگی",Icons.Rounded.Psychology,listOf(Color(0xFF315D73),Color(0xFF6D82A2)),onLesson)
+        if(category=="همه"||category=="کدنویسی") VisualFeatureCard("بازی‌ساز کوچک","منطق، الگوریتم و ساخت بازی مرحله‌ای","کدنویسی · پروژه‌محور",Icons.Rounded.Lightbulb,listOf(Color(0xFF4C4389),Color(0xFF8C6BA8)),onLesson)
+        if(category=="همه"||category=="هنر") VisualFeatureCard("استودیو خلاقیت","رنگ، ترکیب‌بندی، طراحی و روایت تصویری","هنر · تمرین عملی",Icons.Rounded.AutoAwesome,listOf(Color(0xFF8A4F69),Color(0xFFC17A81)),onLesson)
+        if(category=="همه"||category=="زندگی") VisualFeatureCard("هوش رسانه‌ای","خبر، تبلیغ، منبع معتبر و تفکر نقاد","مهارت زندگی",Icons.Rounded.Lightbulb,listOf(Color(0xFF315D73),Color(0xFF6D82A2)),onLesson)
         Text("هر مسیر باید با درس‌های کامل، تمرین متنوع و بازخورد روشن تکمیل شود. این نسخه محتوای آموزشی اولیه را برای بازبینی ارائه می‌کند.",color=Pale,fontSize=10.sp)
     }
 }
@@ -165,7 +165,7 @@ private fun VisualFeatureCard(title:String,subtitle:String,meta:String,icon:Imag
             }
             Icon(icon,null,tint=Color.White.copy(alpha=.94f),modifier=Modifier.align(Alignment.Center).size(54.dp))
             Text(meta,color=Color.White,fontSize=10.sp,fontWeight=FontWeight.Bold,modifier=Modifier.align(Alignment.BottomStart).padding(13.dp).clip(CircleShape).background(Color(0x55303B57)).padding(horizontal=10.dp,vertical=6.dp))
-            Icon(Icons.Rounded.ArrowOutward,null,tint=Color.White,modifier=Modifier.align(Alignment.TopEnd).padding(14.dp))
+            Icon(Icons.Rounded.ChevronRight,null,tint=Color.White,modifier=Modifier.align(Alignment.TopEnd).padding(14.dp))
         }
         Column(Modifier.padding(15.dp)) {
             Text(title,color=SoftWhite,fontWeight=FontWeight.ExtraBold,fontSize=17.sp)
@@ -200,7 +200,7 @@ fun JuniorEnglishLessonScreen(onBack:()->Unit) {
                 drawCircle(Color.White.copy(alpha=.12f),radius=size.height*.72f,center=androidx.compose.ui.geometry.Offset(size.width*.83f,size.height*.2f))
                 drawCircle(Color(0x557CE0B4),radius=size.height*.40f,center=androidx.compose.ui.geometry.Offset(size.width*.18f,size.height*.85f))
             }
-            Icon(if(step==0) Icons.Rounded.Search else if(step==1) Icons.Rounded.Visibility else Icons.Rounded.Forest,null,tint=Color.White,modifier=Modifier.align(Alignment.Center).size(66.dp))
+            Icon(if(step==0) Icons.Rounded.Explore else if(step==1) Icons.Rounded.Explore else Icons.Rounded.Park,null,tint=Color.White,modifier=Modifier.align(Alignment.Center).size(66.dp))
             Text(if(step==0)"یک کاوشگر کنجکاو" else if(step==1)"با دقت نگاه کن" else "خانه‌ی هر موجود",color=Color.White,fontSize=12.sp,fontWeight=FontWeight.Bold,modifier=Modifier.align(Alignment.BottomStart).padding(14.dp))
         }
         Card(colors=CardDefaults.cardColors(containerColor=Panel),shape=RoundedCornerShape(22.dp)) {
@@ -249,7 +249,7 @@ fun JuniorNatureScreen(onBack:()->Unit,onMission:()->Unit) {
                 Box(Modifier.fillMaxWidth().height(112.dp).clip(RoundedCornerShape(16.dp)).background(Brush.linearGradient(palettes[i])),contentAlignment=Alignment.Center) {
                     val naturePhotos = listOf("https://images.unsplash.com/photo-1441974231531-c6227db76b6e?w=1000&q=80","https://images.unsplash.com/photo-1509248961158-e54f6934749c?w=1000&q=80","https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=1000&q=80","https://images.unsplash.com/photo-1444464666168-49d633b86797?w=1000&q=80")
                     AsyncImage(model=ImageRequest.Builder(LocalContext.current).data(naturePhotos[i]).crossfade(true).build(),contentDescription=t.first,modifier=Modifier.fillMaxSize().alpha(.62f),contentScale=ContentScale.Crop)
-                    Icon(when(i){0->Icons.Rounded.Forest;1->Icons.Rounded.PestControl;2->Icons.Rounded.Landscape;else->Icons.Rounded.Flight},null,tint=Color.White,modifier=Modifier.size(48.dp))
+                    Icon(when(i){0->Icons.Rounded.Park;1->Icons.Rounded.Eco;2->Icons.Rounded.Explore;else->Icons.Rounded.Explore},null,tint=Color.White,modifier=Modifier.size(48.dp))
                     Text(t.third,color=Color.White,fontSize=10.sp,fontWeight=FontWeight.Bold,modifier=Modifier.align(Alignment.BottomStart).padding(10.dp).clip(CircleShape).background(Color(0x55303B57)).padding(horizontal=10.dp,vertical=5.dp))
                 }
                 Spacer(Modifier.height(9.dp))
@@ -284,7 +284,7 @@ fun JuniorMissionsScreen(onSubmit:()->Unit) {
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(21.dp)).background(Panel).padding(15.dp)) {
                 Row(verticalAlignment=Alignment.CenterVertically) {
                     Box(Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(listOf(Aqua,Lilac,Amber,Color(0xFFFFA9B6))[i].copy(alpha=.17f)),contentAlignment=Alignment.Center) {
-                        Icon(listOf(Icons.Rounded.Eco,Icons.Rounded.Cloud,Icons.Rounded.DirectionsWalk,Icons.Rounded.Handyman)[i],null,tint=listOf(Aqua,Lilac,Amber,Color(0xFFFFA9B6))[i])
+                        Icon(listOf(Icons.Rounded.Eco,Icons.Rounded.Explore,Icons.Rounded.DirectionsWalk,Icons.Rounded.Handyman)[i],null,tint=listOf(Aqua,Lilac,Amber,Color(0xFFFFA9B6))[i])
                     }
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)){Text(m.first,color=SoftWhite,fontWeight=FontWeight.Bold);Text(m.third,color=Amber,fontSize=10.sp)}
