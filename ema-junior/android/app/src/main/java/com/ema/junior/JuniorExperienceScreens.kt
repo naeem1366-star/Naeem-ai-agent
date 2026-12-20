@@ -72,108 +72,133 @@ fun JuniorHomeScreen(
     newsLoading: Boolean, communityLoading: Boolean,
     onCommunity: () -> Unit, onNews: () -> Unit
 ) {
-    val featuredNews = newsItems.firstOrNull()
-    val ink = Color(0xFF17233B)
-    val muted = Color(0xFF65728B)
-    val paper = Color(0xFFF4F6FC)
+    val ink = Color(0xFFF4F6FF)
+    val muted = Color(0xFFB8C6E8)
+    val glass = Color(0xB91B2A49)
+    val line = Color(0x665F83B8)
+    val featured = newsItems.firstOrNull()
     Column(
-        Modifier.fillMaxWidth().background(paper).padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp)
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(15.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("سلام رفقا! 👋", color=ink, fontSize=26.sp, fontWeight=FontWeight.Black)
-                Text("امروز قراره چی کشف کنیم؟", color=muted, fontSize=13.sp)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("ایما  JUNIOR", color = Color(0xFF9CEBFA), fontSize = 12.sp, fontWeight = FontWeight.Black, letterSpacing = 1.4.sp)
+                Text("سلام رفیق! 👋", color = ink, fontSize = 24.sp, fontWeight = FontWeight.Black)
+                Text("اینجا دور هم از چیزهای باحال حرف می‌زنیم.", color = muted, fontSize = 12.sp)
             }
-            IconButton(onClick=onProfile, modifier=Modifier.size(46.dp).clip(CircleShape).background(Color(0xFFE5EAFE))) {
-                Icon(Icons.Rounded.AccountCircle, null, tint=Color(0xFF5369B4), modifier=Modifier.size(32.dp))
+            IconButton(onClick=onProfile, modifier=Modifier.size(48.dp).clip(CircleShape).background(Color(0x553C6C9C))) {
+                Icon(Icons.Rounded.AccountCircle, null, tint=Color(0xFFB9EFFF), modifier=Modifier.size(31.dp))
             }
         }
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Brush.linearGradient(listOf(Color(0xFF536EC6), Color(0xFF7C69C7), Color(0xFFB17CC5))))) {
-            Box(Modifier.fillMaxWidth().height(178.dp)) {
-                AsyncImage(
-                    model=ImageRequest.Builder(LocalContext.current).data("https://images.unsplash.com/photo-1470770841072-f978cf4d019e?w=1200&q=85").crossfade(true).build(),
-                    contentDescription="چشم‌انداز طبیعت", modifier=Modifier.fillMaxSize(), contentScale=ContentScale.Crop
-                )
-                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x22303B75), Color(0xDD303B75)))))
-                Column(Modifier.align(Alignment.BottomStart).padding(18.dp), verticalArrangement=Arrangement.spacedBy(7.dp)) {
-                    Text("دنیای کشف و دوستی", color=Color.White, fontSize=23.sp, fontWeight=FontWeight.Black)
-                    Text("اینجا ایده‌هات رو بگو، چیزهای تازه یاد بگیر و با هم گپ بزنیم.", color=Color.White.copy(alpha=.94f), fontSize=12.sp, lineHeight=19.sp)
-                }
-                Surface(Modifier.align(Alignment.TopEnd).padding(13.dp), shape=RoundedCornerShape(50), color=Color(0xDDF8F5FF)) {
-                    Text("ایما جونیور", Modifier.padding(horizontal=12.dp, vertical=7.dp), color=Color(0xFF514D91), fontSize=11.sp, fontWeight=FontWeight.Bold)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.spacedBy(8.dp), verticalAlignment=Alignment.CenterVertically) {
+            Surface(onClick={onNavigate("academy")}, shape=RoundedCornerShape(50), color=Color(0x443B8BA8), border=androidx.compose.foundation.BorderStroke(1.dp, Color(0x7774D9EB))) {
+                Row(Modifier.padding(horizontal=13.dp, vertical=9.dp), verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                    Icon(Icons.Rounded.School,null,tint=Color(0xFF9CEBFA),modifier=Modifier.size(17.dp))
+                    Text("آموزش",color=ink,fontSize=12.sp,fontWeight=FontWeight.Bold)
                 }
             }
-            Row(Modifier.fillMaxWidth().clickable(onClick=onCommunity).padding(horizontal=16.dp, vertical=14.dp), verticalAlignment=Alignment.CenterVertically) {
-                Box(Modifier.size(38.dp).clip(CircleShape).background(Color(0x44FFFFFF)), contentAlignment=Alignment.Center) {
-                    Icon(Icons.Rounded.Forum, null, tint=Color.White)
+            Surface(onClick={onNavigate("missions")}, shape=RoundedCornerShape(50), color=Color(0x443B8BA8), border=androidx.compose.foundation.BorderStroke(1.dp, line)) {
+                Row(Modifier.padding(horizontal=13.dp, vertical=9.dp), verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                    Icon(Icons.Rounded.Explore,null,tint=Color(0xFFB9A7FF),modifier=Modifier.size(17.dp))
+                    Text("مأموریت‌ها",color=ink,fontSize=12.sp,fontWeight=FontWeight.Bold)
                 }
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("بزن بریم گپ بزنیم!", color=Color.White, fontSize=14.sp, fontWeight=FontWeight.ExtraBold)
-                    Text("پیام بچه‌ها، مدیر و ایما در یک جمع", color=Color.White.copy(alpha=.88f), fontSize=10.sp)
+            }
+            Spacer(Modifier.weight(1f))
+            IconButton(onClick=onCommunity, modifier=Modifier.size(40.dp).clip(CircleShape).background(Color(0x443B8BA8))) {
+                Icon(Icons.Rounded.Edit,null,tint=Color(0xFF9CEBFA))
+            }
+        }
+        // The host's featured topic is part of the shared conversation stream, not a separate news dashboard.
+        if (featured != null) {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(25.dp)).background(Brush.linearGradient(listOf(Color(0xDD263F70),Color(0xCC493B79),Color(0xCC244C66)))).then(Modifier).clickable(onClick=onNews).padding(16.dp), verticalArrangement=Arrangement.spacedBy(9.dp)) {
+                Row(verticalAlignment=Alignment.CenterVertically) {
+                    Box(Modifier.size(34.dp).clip(CircleShape).background(Color(0x5577DDEC)),contentAlignment=Alignment.Center) {
+                        Icon(Icons.Rounded.AutoAwesome,null,tint=Color(0xFF9CEBFA))
+                    }
+                    Spacer(Modifier.width(9.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("ایما جونیور · موضوع برای گپ",color=Color(0xFF9CEBFA),fontSize=12.sp,fontWeight=FontWeight.ExtraBold)
+                        Text(featured.category,color=muted,fontSize=10.sp)
+                    }
+                    Icon(Icons.Rounded.ChevronLeft,null,tint=ink)
                 }
-                Icon(Icons.Rounded.ArrowBack, null, tint=Color.White)
+                Text(featured.title,color=ink,fontSize=19.sp,fontWeight=FontWeight.Black,lineHeight=27.sp)
+                val summary=featured.summary.replace(Regex("<[^>]*>"),"").replace(Regex("\\s+")," ").trim()
+                if(summary.isNotBlank()) Text(summary.take(190)+(if(summary.length>190)"…" else ""),color=Color(0xFFE0E9FF),fontSize=13.sp,lineHeight=21.sp)
+                Text("تو درباره‌اش چی می‌دونی؟ بیا توی گفت‌وگو بگو.",color=Color(0xFFFFD98A),fontSize=12.sp,fontWeight=FontWeight.Bold)
+            }
+        } else if(newsLoading) {
+            Surface(shape=RoundedCornerShape(20.dp),color=glass,border=androidx.compose.foundation.BorderStroke(1.dp,line)) {
+                Row(Modifier.fillMaxWidth().padding(15.dp),verticalAlignment=Alignment.CenterVertically) {
+                    CircularProgressIndicator(Modifier.size(18.dp),color=Color(0xFF8BE5F1),strokeWidth=2.dp)
+                    Spacer(Modifier.width(10.dp))
+                    Text("ایما داره موضوع‌های تازه و مناسب سن شما رو پیدا می‌کنه…",color=muted,fontSize=12.sp)
+                }
             }
         }
         Row(verticalAlignment=Alignment.CenterVertically) {
-            Text("حرف‌های جمع", color=ink, fontSize=19.sp, fontWeight=FontWeight.ExtraBold, modifier=Modifier.weight(1f))
-            TextButton(onClick=onCommunity) { Text("دیدن همه", color=Color(0xFF5969B8), fontSize=11.sp) }
+            Column(Modifier.weight(1f)) {
+                Text("گپِ بچه‌ها",color=ink,fontSize=20.sp,fontWeight=FontWeight.Black)
+                Text("حرف‌ها و ایده‌هایی که بچه‌ها به اشتراک گذاشتن",color=muted,fontSize=11.sp)
+            }
+            TextButton(onClick=onCommunity) { Text("همهٔ گفت‌وگوها",color=Color(0xFF9CEBFA),fontSize=11.sp) }
         }
-        if (communityLoading && communityPosts.isEmpty()) {
-            LinearProgressIndicator(Modifier.fillMaxWidth(), color=Color(0xFF6D79CE), trackColor=Color(0xFFE2E6F3))
-        } else if (communityPosts.isEmpty()) {
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color.White).clickable(onClick=onCommunity).padding(17.dp), verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                Text("💬  اولین گفت‌وگو رو تو شروع کن!", color=ink, fontSize=15.sp, fontWeight=FontWeight.Bold)
-                Text("از یک سؤال جالب، ایده‌ی بازی یا چیزی که امروز ساختی برامون بگو.", color=muted, fontSize=12.sp, lineHeight=19.sp)
-                Text("نوشتن پیام  ←", color=Color(0xFF5969B8), fontSize=12.sp, fontWeight=FontWeight.Bold)
+        if(communityLoading && communityPosts.isEmpty()) {
+            repeat(2) {
+                Surface(shape=RoundedCornerShape(22.dp),color=glass,border=androidx.compose.foundation.BorderStroke(1.dp,line)) {
+                    Row(Modifier.fillMaxWidth().padding(16.dp),verticalAlignment=Alignment.CenterVertically) {
+                        CircularProgressIndicator(Modifier.size(18.dp),color=Color(0xFF8BE5F1),strokeWidth=2.dp)
+                        Spacer(Modifier.width(12.dp))
+                        Text("داریم پیام‌های تأییدشده رو میاریم…",color=muted,fontSize=12.sp)
+                    }
+                }
+            }
+        } else if(communityPosts.isEmpty()) {
+            Surface(shape=RoundedCornerShape(23.dp),color=glass,border=androidx.compose.foundation.BorderStroke(1.dp,line),modifier=Modifier.fillMaxWidth().clickable(onClick=onCommunity)) {
+                Column(Modifier.padding(17.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                    Text("💬 اولین موضوع رو تو شروع کن",color=ink,fontSize=15.sp,fontWeight=FontWeight.Bold)
+                    Text("از بازی‌ای که دوست داری، کنسول جدید، ایده یا چیزی که کشف کردی بنویس.",color=muted,fontSize=12.sp,lineHeight=19.sp)
+                    Text("رفتن به جمع و نوشتن پیام  ←",color=Color(0xFF9CEBFA),fontSize=12.sp,fontWeight=FontWeight.Bold)
+                }
             }
         } else {
-            communityPosts.take(4).forEachIndexed { index, post ->
-                val accent = listOf(Color(0xFFE8F1FF), Color(0xFFF1EAFE), Color(0xFFFFF1E5), Color(0xFFE7F5F0))[index % 4]
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(21.dp)).background(Color.White).clickable(onClick=onCommunity).padding(14.dp), verticalAlignment=Alignment.Top) {
-                    Box(Modifier.size(38.dp).clip(CircleShape).background(accent), contentAlignment=Alignment.Center) {
-                        Icon(Icons.Rounded.Person, null, tint=Color(0xFF5969B8), modifier=Modifier.size(21.dp))
+            communityPosts.take(12).forEachIndexed { index, post ->
+                val colors=listOf(Color(0xFF69D8E8),Color(0xFFB5A0FF),Color(0xFFFFD18B),Color(0xFF8BD7B5))
+                val accent=colors[index%colors.size]
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(glass).then(Modifier).clickable(onClick=onCommunity).padding(14.dp),verticalAlignment=Alignment.Top) {
+                    Box(Modifier.size(40.dp).clip(CircleShape).background(accent.copy(alpha=.20f)),contentAlignment=Alignment.Center) {
+                        Text(post.authorName.take(1),color=accent,fontSize=17.sp,fontWeight=FontWeight.Black)
                     }
                     Spacer(Modifier.width(11.dp))
-                    Column(Modifier.weight(1f), verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp)) {
                         Row(verticalAlignment=Alignment.CenterVertically) {
-                            Text(post.authorName, color=ink, fontSize=13.sp, fontWeight=FontWeight.Bold, modifier=Modifier.weight(1f))
-                            Text(post.topic, color=Color(0xFF6875B7), fontSize=10.sp)
+                            Text(post.authorName,color=ink,fontSize=13.sp,fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f))
+                            Text(post.topic,color=accent,fontSize=10.sp,fontWeight=FontWeight.SemiBold)
                         }
-                        Text(post.body, color=muted, fontSize=12.sp, lineHeight=19.sp, maxLines=4)
-                        Text("نمایش در جمع · پیام بررسی‌شده", color=Color(0xFF498B79), fontSize=10.sp)
+                        Text(post.body,color=Color(0xFFE3E9F8),fontSize=13.sp,lineHeight=21.sp)
+                        Text("نمایش در جمع · پس از بررسی",color=muted,fontSize=10.sp)
                     }
                 }
             }
         }
-        if (featuredNews != null) {
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Color(0xFFFFF0D9)).clickable(onClick=onNews).padding(16.dp), verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                Text("موضوع تازه از طرف ایما ✨  ·  ${featuredNews.category}", color=Color(0xFF98651D), fontSize=11.sp, fontWeight=FontWeight.Bold)
-                Text(featuredNews.title, color=ink, fontSize=17.sp, fontWeight=FontWeight.ExtraBold, lineHeight=24.sp)
-                val summary = featuredNews.summary.replace(Regex("<[^>]*>"), "").replace(Regex("\\s+"), " ").trim()
-                if (summary.isNotBlank()) Text(summary.take(135) + if(summary.length>135) "…" else "", color=muted, fontSize=12.sp, lineHeight=19.sp)
-                Text("ایما می‌پرسه: تو چی فکر می‌کنی؟  ←", color=Color(0xFF8C5D1C), fontSize=11.sp, fontWeight=FontWeight.Bold)
-            }
-        } else {
-            Surface(shape=RoundedCornerShape(20.dp), color=Color(0xFFFFF0D9)) {
-                Text(if(newsLoading) "ایما داره موضوع‌های تازه رو پیدا می‌کنه…" else "به‌زودی موضوع‌های جالب و بررسی‌شده‌ی ایما رو همین‌جا می‌بینی.", Modifier.padding(15.dp), color=Color(0xFF8C6C3D), fontSize=12.sp)
+        Surface(shape=RoundedCornerShape(22.dp),color=Color(0x332D6D8A),border=androidx.compose.foundation.BorderStroke(1.dp,Color(0x5574D9EB)),modifier=Modifier.fillMaxWidth().clickable(onClick=onCommunity)) {
+            Row(Modifier.padding(15.dp),verticalAlignment=Alignment.CenterVertically) {
+                Icon(Icons.Rounded.ChatBubbleOutline,null,tint=Color(0xFF9CEBFA),modifier=Modifier.size(22.dp))
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("حرفی برای جمع داری؟",color=ink,fontSize=13.sp,fontWeight=FontWeight.Bold)
+                    Text("موضوعت رو بنویس تا بعد از بررسی به جمع اضافه بشه.",color=muted,fontSize=11.sp)
+                }
+                Icon(Icons.Rounded.ArrowBack,null,tint=Color(0xFF9CEBFA))
             }
         }
-        Text("بریم سراغ کشف‌های بعدی؟", color=ink, fontSize=19.sp, fontWeight=FontWeight.ExtraBold)
-        Row(horizontalArrangement=Arrangement.spacedBy(11.dp)) {
-            JuniorHomeAction("آکادمی","چیزهای تازه یاد بگیر","https://images.unsplash.com/photo-1503676260728-1c00da094a0b?w=700&q=80",Color(0xFFE8EEFF),Modifier.weight(1f)){onNavigate("academy")}
-            JuniorHomeAction("طبیعت","جهان زنده رو ببین","https://images.unsplash.com/photo-1441974231531-c6227db76b6e?w=700&q=80",Color(0xFFE6F3E9),Modifier.weight(1f)){onNavigate("nature")}
+        Text("بخش‌های دیگه",color=muted,fontSize=12.sp,fontWeight=FontWeight.Bold)
+        Row(horizontalArrangement=Arrangement.spacedBy(9.dp)) {
+            JuniorHomeAction("طبیعت","کشف جهان زنده","https://images.unsplash.com/photo-1441974231531-c6227db76b6e?w=700&q=80",Color(0xFF244C66),Modifier.weight(1f)){onNavigate("nature")}
+            JuniorHomeAction("کارگاه ساخت","ایده‌هات رو بساز","https://images.unsplash.com/photo-1513364776144-60967b0f800f?w=700&q=80",Color(0xFF493B79),Modifier.weight(1f)){onNavigate("maker")}
         }
-        Row(horizontalArrangement=Arrangement.spacedBy(11.dp)) {
-            JuniorHomeAction("مأموریت‌ها","بیرون از صفحه","https://images.unsplash.com/photo-1472396961693-142e6e269027?w=700&q=80",Color(0xFFFFF0DF),Modifier.weight(1f)){onNavigate("missions")}
-            JuniorHomeAction("کارگاه ساخت","ایده‌هات رو بساز","https://images.unsplash.com/photo-1513364776144-60967b0f800f?w=700&q=80",Color(0xFFF5EAFE),Modifier.weight(1f)){onNavigate("maker")}
-        }
-        Row(horizontalArrangement=Arrangement.spacedBy(11.dp)) {
-            JuniorHomeAction("مهارت‌ها","۷ مسیر برای رشد","https://images.unsplash.com/photo-1498050108023-c5249f4df085?w=700&q=80",Color(0xFFE5F4F4),Modifier.weight(1f)){onNavigate("skills")}
-            JuniorHomeAction("همراه خانواده","راهنمای امن","https://images.unsplash.com/photo-1476231682828-37e571bc172f?w=700&q=80",Color(0xFFFFEDEF),Modifier.weight(1f)){onNavigate("family")}
-        }
-        Text("اینجا نوشته‌های بچه‌ها پس از بررسی ایمنی نمایش داده می‌شن.", color=muted, fontSize=10.sp, textAlign=TextAlign.Center, modifier=Modifier.fillMaxWidth())
+        Spacer(Modifier.height(8.dp))
     }
 }
 
