@@ -225,15 +225,9 @@ private fun JuniorApp(auth: AuthRepository) {
 
 @Composable
 private fun BrandHeader(compact: Boolean = false) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-        Box(Modifier.size(if (compact) 42.dp else 58.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Violet, Cyan))), contentAlignment = Alignment.Center) {
-            Icon(Icons.Rounded.AutoAwesome, null, tint = Color.White, modifier = Modifier.size(if (compact) 22.dp else 30.dp))
-        }
-        Spacer(Modifier.width(12.dp))
-        Column {
-            Text("ایما", color = Color.White, fontSize = if (compact) 23.sp else 31.sp, fontWeight = FontWeight.Black)
-            Text("J U N I O R", color = Gold, fontSize = if (compact) 9.sp else 11.sp, fontWeight = FontWeight.Bold)
-        }
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        Text("ایما", color = Color(0xFFE0E5ED), fontSize = if (compact) 23.sp else 31.sp, fontWeight = FontWeight.Black)
+        Text("کودکان", color = Color(0xFFB8C2D3), fontSize = if (compact) 9.sp else 11.sp, fontWeight = FontWeight.Medium)
     }
 }
 
