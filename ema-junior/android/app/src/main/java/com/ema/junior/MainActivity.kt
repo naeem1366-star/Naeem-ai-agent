@@ -127,6 +127,17 @@ private fun JuniorApp(auth: AuthRepository) {
 
     LaunchedEffect(page, auth.accessToken) {
         when (page) {
+            "home" -> {
+                newsLoading = true; socialLoading = true
+                val newsResult = juniorApi.news()
+                if (newsResult.data != null) { newsItems = newsResult.data; newsLastUpdated = java.time.Instant.now().toString() }
+                newsError = newsResult.error
+                newsLoading = false
+                val socialResult = juniorApi.socialFeed()
+                posts = socialResult.data ?: emptyList()
+                socialError = socialResult.error
+                socialLoading = false
+            }
             "news" -> {
                 newsLoading = true; newsError = null
                 val result = juniorApi.news()
@@ -166,16 +177,16 @@ private fun JuniorApp(auth: AuthRepository) {
     }
 
     LaunchedEffect(page, auth.accessToken) {
-        if (page == "news") {
+        if (page == "news" || page == "home") {
             while (true) {
                 delay(120_000L)
                 val result = juniorApi.news()
-                if (result.data != null) {
-                    newsItems = result.data
-                    newsLastUpdated = java.time.Instant.now().toString()
-                    newsError = null
-                } else {
-                    newsError = result.error
+                if (result.data != null) { newsItems = result.data; newsLastUpdated = java.time.Instant.now().toString(); newsError = null }
+                else newsError = result.error
+                if (page == "home") {
+                    val social = juniorApi.socialFeed()
+                    if (social.data != null) { posts = social.data; socialError = null }
+                    else socialError = social.error
                 }
             }
         }
@@ -265,7 +276,16 @@ private fun JuniorApp(auth: AuthRepository) {
                             }
                         }
                     )
-                    "home" -> JuniorHomeScreen(onNavigate = { page = it }, onProfile = { profileReturnPage = "home"; page = "profile" })
+                    "home" -> JuniorHomeScreen(
+                        onNavigate = { page = it },
+                        onProfile = { profileReturnPage = "home"; page = "profile" },
+                        newsItems = newsItems,
+                        communityPosts = posts,
+                        newsLoading = newsLoading,
+                        communityLoading = socialLoading,
+                        onCommunity = { page = "community" },
+                        onNews = { page = "news" }
+                    )
                     "academy" -> JuniorAcademyScreen(
                         courses = courses, loading = dataLoading, error = dataError,
                         onLesson = { selectedLesson = it; lessonResult = ""; page = "lesson" },
