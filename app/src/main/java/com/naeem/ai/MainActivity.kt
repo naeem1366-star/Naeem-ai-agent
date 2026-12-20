@@ -169,17 +169,17 @@ private fun WelcomeActionCard(
     Surface(
         onClick = onClick,
         modifier = modifier.heightIn(min = 58.dp),
-        color = Color(0xFF17243B),
+        color = Color(0xFF202329),
         contentColor = SupraGlass.Silver,
         shape = RoundedCornerShape(15.dp),
-        border = androidx.compose.foundation.BorderStroke(1.dp, SupraGlass.Ice.copy(alpha = 0.28f))
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFD1B078).copy(alpha = 0.28f))
     ) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 9.dp, vertical = 11.dp),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(icon, contentDescription = null, tint = SupraGlass.Ice, modifier = Modifier.size(19.dp))
+            Icon(icon, contentDescription = null, tint = Color(0xFFD1B078), modifier = Modifier.size(19.dp))
             Spacer(Modifier.width(7.dp))
             Text(label, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 1)
         }
@@ -322,7 +322,7 @@ private fun EmaThinkingBrandLogo(providerLabel: String, connectorId: String = ""
             )
         }
     } else if (connectorId == "web") {
-        Icon(Icons.Default.TravelExplore, contentDescription = "جست‌وجوی وب", tint = SupraGlass.Ice, modifier = Modifier.size(18.dp))
+        Icon(Icons.Default.TravelExplore, contentDescription = "جست‌وجوی وب", tint = Color(0xFFD1B078), modifier = Modifier.size(18.dp))
     }
 }
 
@@ -433,19 +433,19 @@ class MainActivity : FragmentActivity() {
             CompositionLocalProvider(LocalLayoutDirection provides (if (appLanguage.value == "en") LayoutDirection.Ltr else LayoutDirection.Rtl)) {
                 MaterialTheme(
                     colorScheme = darkColorScheme(
-                        primary = SupraGlass.Ice,
+                        primary = Color(0xFFD1B078),
                         onPrimary = Color(0xFF071426),
-                        secondary = SupraGlass.Blue,
-                        onSecondary = SupraGlass.Night,
-                        tertiary = SupraGlass.Violet,
-                        background = SupraGlass.Night,
+                        secondary = Color(0xFFD1B078),
+                        onSecondary = Color(0xFF101114),
+                        tertiary = Color(0xFFB7A17C),
+                        background = Color(0xFF101114),
                         onBackground = SupraGlass.Silver,
-                        surface = SupraGlass.Navy,
+                        surface = Color(0xFF1B1D22),
                         onSurface = SupraGlass.Silver,
-                        surfaceVariant = SupraGlass.Deep,
+                        surfaceVariant = Color(0xFF17191E),
                         onSurfaceVariant = SupraGlass.Muted,
                         outline = SupraGlass.Edge,
-                        surfaceTint = SupraGlass.Ice
+                        surfaceTint = Color(0xFFD1B078)
                     ),
                     typography = naeemTypography(appLanguage.value == "en")
                 ) {
@@ -467,7 +467,7 @@ class MainActivity : FragmentActivity() {
                         }
                     } else if (!authReady.value) {
                         Box(Modifier.fillMaxSize().background(Color.Transparent), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator(color = SupraGlass.Ice)
+                            CircularProgressIndicator(color = Color(0xFFD1B078))
                         }
                     } else if (authSession.value == null && !guestMode.value) {
                         SupabaseAuthScreen(
@@ -644,10 +644,10 @@ private fun UserProfileSetup(isEnglish: Boolean = false, onSave: (String, String
             val profileFieldColors = OutlinedTextFieldDefaults.colors(
                 focusedTextColor = Color.White, unfocusedTextColor = Color(0xFFF1F4F8),
                 focusedContainerColor = Color(0x1AFFFFFF), unfocusedContainerColor = Color(0x12FFFFFF),
-                focusedBorderColor = SupraGlass.Blue, unfocusedBorderColor = SupraGlass.Edge,
-                focusedLabelColor = SupraGlass.Blue, unfocusedLabelColor = SupraGlass.Muted,
+                focusedBorderColor = Color(0xFFD1B078), unfocusedBorderColor = SupraGlass.Edge,
+                focusedLabelColor = Color(0xFFD1B078), unfocusedLabelColor = SupraGlass.Muted,
                 focusedPlaceholderColor = SupraGlass.Muted, unfocusedPlaceholderColor = SupraGlass.Muted,
-                cursorColor = SupraGlass.Blue
+                cursorColor = Color(0xFFD1B078)
             )
             OutlinedTextField(value = firstName, onValueChange = { firstName = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text(if (isEnglish) "First name" else "نام") }, placeholder = { Text(if (isEnglish) "e.g. Alex" else "مثلاً نعیم") }, colors = profileFieldColors)
             OutlinedTextField(value = lastName, onValueChange = { lastName = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text(if (isEnglish) "Last name (optional)" else "نام خانوادگی (اختیاری)") }, placeholder = { Text(if (isEnglish) "e.g. Smith" else "مثلاً دهقانی") }, colors = profileFieldColors)
@@ -660,7 +660,7 @@ private fun UserProfileSetup(isEnglish: Boolean = false, onSave: (String, String
                     FilterChip(selected = style == option, onClick = { style = option }, label = { Text(option, style = MaterialTheme.typography.labelSmall) })
                 }
             }
-            Button(onClick = { if (firstName.isNotBlank()) onSave(listOf(firstName.trim(), lastName.trim()).filter { it.isNotBlank() }.joinToString(" "), interests.trim(), about.trim(), style) }, enabled = firstName.isNotBlank(), modifier = Modifier.fillMaxWidth().height(54.dp), colors = ButtonDefaults.buttonColors(containerColor = SupraGlass.Ice, contentColor = Color(0xFF071426)), shape = RoundedCornerShape(17.dp)) {
+            Button(onClick = { if (firstName.isNotBlank()) onSave(listOf(firstName.trim(), lastName.trim()).filter { it.isNotBlank() }.joinToString(" "), interests.trim(), about.trim(), style) }, enabled = firstName.isNotBlank(), modifier = Modifier.fillMaxWidth().height(54.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD1B078), contentColor = Color(0xFF071426)), shape = RoundedCornerShape(17.dp)) {
                 Text(appText("ذخیره و ورود به برنامه", isEnglish), fontWeight = FontWeight.Bold)
             }
             Text(appText("این اطلاعات فقط روی همین گوشی ذخیره می‌شوند و هر زمان می‌توانی تغییرشان بدهی.", isEnglish), color = SupraGlass.Muted, style = MaterialTheme.typography.labelSmall)
@@ -690,7 +690,7 @@ private fun AppIntegrationIntro(isEnglish: Boolean = false, onEnter: () -> Unit)
             }
             Surface(onClick = { page = 0 }, modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
                 .padding(horizontal = 28.dp, vertical = 22.dp).fillMaxWidth().height(54.dp),
-                shape = RoundedCornerShape(18.dp), color = SupraGlass.GlassStrong, contentColor = Color.White,
+                shape = RoundedCornerShape(18.dp), color = Color(0xFF292C33), contentColor = Color.White,
                 border = androidx.compose.foundation.BorderStroke(1.dp, SupraGlass.Edge)) {
                 Box(contentAlignment = Alignment.Center) { Text(appText("شروع", isEnglish), color = Color.White, fontWeight = FontWeight.SemiBold) }
             }
@@ -717,15 +717,15 @@ private fun AppIntegrationIntro(isEnglish: Boolean = false, onEnter: () -> Unit)
                         color = muted, style = MaterialTheme.typography.bodyMedium, lineHeight = 23.sp, textAlign = TextAlign.Center)
                     if (page == 0) {
                         Surface(Modifier.fillMaxWidth().padding(top = 5.dp), shape = RoundedCornerShape(22.dp),
-                            color = Color(0x66304760), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x668EB5D8))) {
+                            color = Color(0x66304760), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x665B5F66))) {
                             Column(Modifier.fillMaxWidth().padding(vertical = 18.dp, horizontal = 16.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                                Icon(Icons.Default.Fingerprint, contentDescription = null, tint = SupraGlass.Ice, modifier = Modifier.size(48.dp))
+                                Icon(Icons.Default.Fingerprint, contentDescription = null, tint = Color(0xFFD1B078), modifier = Modifier.size(48.dp))
                                 Text(if (isEnglish) "“I enjoy coffee”" else "«از قهوه خوشم میاد»", color = Color.White,
                                     fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium)
                                 Surface(color = Color(0x443D9B78), shape = RoundedCornerShape(30.dp)) {
                                     Text(if (isEnglish) "✓ Saved to your DNA" else "✓ با اجازه تو در DNA ثبت شد",
-                                        color = SupraGlass.Ice, style = MaterialTheme.typography.labelMedium,
+                                        color = Color(0xFFD1B078), style = MaterialTheme.typography.labelMedium,
                                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp))
                                 }
                             }
@@ -750,12 +750,12 @@ private fun AppIntegrationIntro(isEnglish: Boolean = false, onEnter: () -> Unit)
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
                         repeat(2) { index -> Box(Modifier.padding(horizontal = 4.dp).size(if (page == index) 9.dp else 7.dp)
-                            .background(if (page == index) SupraGlass.Ice else Color(0x667D97BA), CircleShape)) }
+                            .background(if (page == index) Color(0xFFD1B078) else Color(0x667A7D84), CircleShape)) }
                     }
                     Spacer(Modifier.height(12.dp))
                     if (page == 0) {
                         Button(onClick = { page = 1 }, modifier = Modifier.fillMaxWidth().height(52.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = SupraGlass.Ice, contentColor = SupraGlass.Night),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD1B078), contentColor = Color(0xFF101114)),
                             shape = RoundedCornerShape(17.dp)) { Text(appText("ادامه", isEnglish), fontWeight = FontWeight.Bold) }
                     } else {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -763,7 +763,7 @@ private fun AppIntegrationIntro(isEnglish: Boolean = false, onEnter: () -> Unit)
                                 Text(appText("قبلی", isEnglish), color = silver)
                             }
                             Button(onClick = onEnter, modifier = Modifier.weight(1f).height(52.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = SupraGlass.Ice, contentColor = SupraGlass.Night),
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD1B078), contentColor = Color(0xFF101114)),
                                 shape = RoundedCornerShape(17.dp)) { Text(appText("ورود به ایما", isEnglish), fontWeight = FontWeight.Bold) }
                         }
                     }
@@ -786,7 +786,7 @@ private fun IntroFeatureCard(icon: androidx.compose.ui.graphics.vector.ImageVect
     Surface(modifier = modifier.height(104.dp), color = Color(0x66304760), shape = RoundedCornerShape(17.dp),
         border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x446F9FC4))) {
         Column(Modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(icon, contentDescription = null, tint = SupraGlass.Ice, modifier = Modifier.size(25.dp))
+            Icon(icon, contentDescription = null, tint = Color(0xFFD1B078), modifier = Modifier.size(25.dp))
             Spacer(Modifier.height(5.dp))
             Text(title, color = Color.White, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelLarge,
                 textAlign = TextAlign.Center, maxLines = 1)
@@ -795,16 +795,16 @@ private fun IntroFeatureCard(icon: androidx.compose.ui.graphics.vector.ImageVect
     }
 }
 
-private val Ink = SupraGlass.Night
-private val Panel = SupraGlass.Navy
-private val Gold = SupraGlass.Ice
+private val Ink = Color(0xFF101114)
+private val Panel = Color(0xFF1B1D22)
+private val Gold = Color(0xFFD1B078)
 private val Muted = SupraGlass.Muted
 
 
 @Composable
 private fun HomeShortcut(title: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector, accent: Color, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Card(modifier = modifier.height(112.dp).clickable { onClick() }, shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = SupraGlass.Glass), elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)) {
-        Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(accent.copy(alpha = 0.19f), SupraGlass.Glass))).padding(13.dp)) {
+    Card(modifier = modifier.height(112.dp).clickable { onClick() }, shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF202329)), elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)) {
+        Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(accent.copy(alpha = 0.19f), Color(0xFF202329)))).padding(13.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Box(Modifier.size(36.dp).background(accent.copy(alpha = 0.18f), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
                     Icon(icon, null, tint = accent, modifier = Modifier.size(21.dp))
@@ -3017,7 +3017,7 @@ fun NaeemApp(
         typography = naeemTypography(),
         colorScheme = darkColorScheme(
             primary = Gold, onPrimary = Ink, background = Ink, onBackground = SupraGlass.Silver,
-            surface = Panel, onSurface = SupraGlass.Silver, surfaceVariant = SupraGlass.Glass,
+            surface = Panel, onSurface = SupraGlass.Silver, surfaceVariant = Color(0xFF202329),
             onSurfaceVariant = SupraGlass.Silver, secondary = SupraGlass.Silver
         )
     ) {
@@ -3029,7 +3029,7 @@ fun NaeemApp(
                 CompositionLocalProvider(LocalLayoutDirection provides (if (isEnglish) LayoutDirection.Ltr else LayoutDirection.Rtl)) {
                 ModalDrawerSheet(
                     modifier = Modifier.width(304.dp),
-                    drawerContainerColor = SupraGlass.Deep,
+                    drawerContainerColor = Color(0xFF17191E),
                     drawerContentColor = SupraGlass.Silver
                 ) {
                     Column(Modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 18.dp)) {
@@ -3042,7 +3042,7 @@ fun NaeemApp(
                         NavigationDrawerItem(
                             label = { Text(if (isEnglish) "Settings" else "تنظیمات", color = SupraGlass.Silver, fontWeight = FontWeight.Medium) },
                             selected = false,
-                            icon = { Icon(Icons.Default.Settings, contentDescription = null, tint = SupraGlass.Ice) },
+                            icon = { Icon(Icons.Default.Settings, contentDescription = null, tint = Color(0xFFD1B078)) },
                             onClick = {
                                 scope.launch {
                                     drawerState.close()
@@ -3051,7 +3051,7 @@ fun NaeemApp(
                             },
                             colors = NavigationDrawerItemDefaults.colors(
                                 unselectedContainerColor = Color.Transparent,
-                                selectedContainerColor = SupraGlass.GlassStrong
+                                selectedContainerColor = Color(0xFF292C33)
                             ),
                             modifier = Modifier.padding(horizontal = 4.dp)
                         )
@@ -3073,7 +3073,7 @@ fun NaeemApp(
                                 Text(if (isEnglish) "Previous chats" else "چت‌های پیشین", color = Gold, fontWeight = FontWeight.Bold)
                             }
                             TextButton(onClick = { scope.launch { drawerState.close(); showConversationManager = true } }) {
-                                Text(if (isEnglish) "All" else "همه", color = SupraGlass.Ice)
+                                Text(if (isEnglish) "All" else "همه", color = Color(0xFFD1B078))
                             }
                         }
                         if (showDrawerChatHistory) {
@@ -3125,10 +3125,10 @@ fun NaeemApp(
                         NavigationDrawerItem(
                             label = { Text(if (isEnglish) "Gallery" else "گالری", fontSize = 12.sp) },
                             selected = false,
-                            icon = { Icon(Icons.Default.Collections, contentDescription = null, tint = SupraGlass.Ice) },
+                            icon = { Icon(Icons.Default.Collections, contentDescription = null, tint = Color(0xFFD1B078)) },
                             onClick = { scope.launch { drawerState.close(); showAlbum = true; albumImages = dataStore.images(); albumVideos = dataStore.videos() } }
                         )
-                        HorizontalDivider(color = Color(0x334F6B8C), modifier = Modifier.padding(vertical = 10.dp))
+                        HorizontalDivider(color = Color(0x335B5F66), modifier = Modifier.padding(vertical = 10.dp))
                         NavigationDrawerItem(label = { Text(appText("فضاهای من و ابزارها", isEnglish), fontSize = 12.sp) }, selected = false,
                             icon = { Icon(Icons.Default.Apps, contentDescription = null) },
                             onClick = { scope.launch { drawerState.close(); showHub = true } })
@@ -3136,7 +3136,7 @@ fun NaeemApp(
                             icon = { Icon(Icons.Default.AccountBalanceWallet, contentDescription = null, tint = Gold) },
                             onClick = { scope.launch { drawerState.close(); showWallet = true } })
                         NavigationDrawerItem(label = { Text(appText("گفتگوی صوتی زنده", isEnglish), fontSize = 12.sp) }, selected = false,
-                            icon = { Icon(Icons.Default.GraphicEq, contentDescription = null, tint = SupraGlass.Ice) },
+                            icon = { Icon(Icons.Default.GraphicEq, contentDescription = null, tint = Color(0xFFD1B078)) },
                             onClick = { scope.launch { drawerState.close(); showLiveConversation = true } })
                         NavigationDrawerItem(label = { Text(appText("شبکه اجتماعی ایما", isEnglish), fontSize = 12.sp) }, selected = false,
                             icon = { Icon(Icons.Default.Groups, contentDescription = null) },
@@ -3156,7 +3156,7 @@ fun NaeemApp(
                         NavigationDrawerItem(label = { Text(appText("درباره سازنده", isEnglish), fontSize = 12.sp) }, selected = false,
                             icon = { Icon(Icons.Default.Info, contentDescription = null) },
                             onClick = { scope.launch { drawerState.close(); showCreatorInfo = true } })
-                        HorizontalDivider(color = Color(0x334F6B8C), modifier = Modifier.padding(vertical = 10.dp))
+                        HorizontalDivider(color = Color(0x335B5F66), modifier = Modifier.padding(vertical = 10.dp))
                         Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                             Column(Modifier.weight(1f)) {
@@ -3264,7 +3264,7 @@ fun NaeemApp(
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     Text(
                                         if (selectedChatImageBase64s.size > 1) "${selectedChatImageBase64s.size} تصویر پیوست‌شده" else if (selectedFileName.isNullOrBlank()) "فایل پیوست‌شده" else "فایل‌های پیوست‌شده",
-                                        color = SupraGlass.Ice, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold
+                                        color = Color(0xFFD1B078), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold
                                     )
                                     Text(
                                         selectedFileName ?: "تصویر آماده ارسال است",
@@ -3296,9 +3296,9 @@ fun NaeemApp(
                                     gisooInitialCategory = "image"
                                     showGisooStudio = true
                                 }, enabled = !busy) {
-                                    Icon(Icons.Default.Image, contentDescription = null, tint = SupraGlass.Ice)
+                                    Icon(Icons.Default.Image, contentDescription = null, tint = Color(0xFFD1B078))
                                     Spacer(Modifier.width(5.dp))
-                                    Text("تغییر مدل تصویر", color = SupraGlass.Ice)
+                                    Text("تغییر مدل تصویر", color = Color(0xFFD1B078))
                                 }
                             }
                         }
@@ -3311,7 +3311,7 @@ fun NaeemApp(
                                 Surface(
                                     onClick = { showComposerModeMenu = true },
                                     enabled = !busy,
-                                    color = SupraGlass.Navy,
+                                    color = Color(0xFF1B1D22),
                                     shape = RoundedCornerShape(10.dp),
                                     border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x558DE6C3))
                                 ) {
@@ -3322,14 +3322,14 @@ fun NaeemApp(
                                                 "video" -> Icons.Default.MovieCreation
                                                 else -> Icons.Default.Psychology
                                             },
-                                            null, tint = SupraGlass.Ice, modifier = Modifier.size(15.dp)
+                                            null, tint = Color(0xFFD1B078), modifier = Modifier.size(15.dp)
                                         )
                                         Spacer(Modifier.width(4.dp))
                                         Text(
                                             when (composerMode) { "image" -> "عکس"; "video" -> "ویدیو"; else -> "چت" },
                                             color = Color.White, style = MaterialTheme.typography.labelSmall, maxLines = 1
                                         )
-                                        Icon(Icons.Default.ExpandMore, null, tint = SupraGlass.Ice, modifier = Modifier.size(14.dp))
+                                        Icon(Icons.Default.ExpandMore, null, tint = Color(0xFFD1B078), modifier = Modifier.size(14.dp))
                                     }
                                 }
                                 DropdownMenu(
@@ -3375,13 +3375,13 @@ fun NaeemApp(
                                     }
                                 },
                                 enabled = !busy,
-                                color = SupraGlass.Navy,
+                                color = Color(0xFF1B1D22),
                                 shape = RoundedCornerShape(10.dp),
                                 border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x558DE6C3)),
                                 modifier = Modifier.onGloballyPositioned { toolbarModelBounds = it.boundsInWindow() }
                             ) {
                                 Row(Modifier.padding(horizontal = 7.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Default.Tune, null, tint = SupraGlass.Ice, modifier = Modifier.size(15.dp))
+                                    Icon(Icons.Default.Tune, null, tint = Color(0xFFD1B078), modifier = Modifier.size(15.dp))
                                     Spacer(Modifier.width(4.dp))
                                     Text(
                                         when (composerMode) {
@@ -3392,7 +3392,7 @@ fun NaeemApp(
                                         color = Color.White, style = MaterialTheme.typography.labelSmall, maxLines = 1
                                     )
                                     Spacer(Modifier.width(2.dp))
-                                    Icon(Icons.Default.ExpandMore, null, tint = SupraGlass.Ice, modifier = Modifier.size(14.dp))
+                                    Icon(Icons.Default.ExpandMore, null, tint = Color(0xFFD1B078), modifier = Modifier.size(14.dp))
                                 }
                             }
                             Spacer(Modifier.weight(1f))
@@ -3402,26 +3402,26 @@ fun NaeemApp(
                                     enabled = !busy,
                                     modifier = Modifier.size(32.dp).onGloballyPositioned { toolbarAppsBounds = it.boundsInWindow() }
                                 ) {
-                                    Icon(Icons.Default.Apps, contentDescription = if (isEnglish) "My spaces and tools" else "فضاهای من و مرکز فرماندهی امکانات", tint = SupraGlass.Ice)
+                                    Icon(Icons.Default.Apps, contentDescription = if (isEnglish) "My spaces and tools" else "فضاهای من و مرکز فرماندهی امکانات", tint = Color(0xFFD1B078))
                                 }
                                 IconButton(
                                     onClick = { requestDnaAccess() },
                                     modifier = Modifier.size(32.dp).onGloballyPositioned { dnaTargetBounds = it.boundsInWindow() }
                                 ) {
-                                    Icon(Icons.Default.Fingerprint, contentDescription = if (isEnglish) "My Digital DNA" else "شناخت دیجیتال من", tint = SupraGlass.Ice)
+                                    Icon(Icons.Default.Fingerprint, contentDescription = if (isEnglish) "My Digital DNA" else "شناخت دیجیتال من", tint = Color(0xFFD1B078))
                                 }
                                 IconButton(
                                     onClick = { showLiveConversation = true },
                                     modifier = Modifier.size(32.dp).onGloballyPositioned { toolbarLiveBounds = it.boundsInWindow() }
                                 ) {
-                                    Icon(Icons.Default.GraphicEq, contentDescription = if (isEnglish) "EMA Live" else "ایما لایو؛ گفتگوی زنده با ایما", tint = SupraGlass.Ice)
+                                    Icon(Icons.Default.GraphicEq, contentDescription = if (isEnglish) "EMA Live" else "ایما لایو؛ گفتگوی زنده با ایما", tint = Color(0xFFD1B078))
                                 }
                                 IconButton(
                                     onClick = { showGisooStudio = true },
                                     enabled = !busy,
                                     modifier = Modifier.size(32.dp).onGloballyPositioned { toolbarPlusBounds = it.boundsInWindow() }
                                 ) {
-                                    Icon(Icons.Default.AutoAwesome, contentDescription = "EMA Plus", tint = SupraGlass.Ice)
+                                    Icon(Icons.Default.AutoAwesome, contentDescription = "EMA Plus", tint = Color(0xFFD1B078))
                                 }
                             }
                         }
@@ -3464,7 +3464,7 @@ fun NaeemApp(
                                                     }
                                                 }) { Text("تلاش دوباره", color = Gold) }
                                             }
-                                            else -> LazyColumn(Modifier.fillMaxWidth().heightIn(max = 390.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                            else -> LazyColumn(Modifier.fillMaxWidth().heightIn(max = 230.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                                                 item {
                                                     Surface(
                                                         onClick = {
@@ -3474,17 +3474,17 @@ fun NaeemApp(
                                                             showEmaChatModelPicker = false
                                                             providerTestStatus = "چت هوشمند رایگان ایما فعال شد؛ مدل سازگار با متن یا تصویر به‌صورت خودکار انتخاب می‌شود."
                                                         },
-                                                        color = SupraGlass.Navy, shape = RoundedCornerShape(10.dp),
+                                                        color = Color(0xFF1B1D22), shape = RoundedCornerShape(10.dp),
                                                         border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x668DE6C3))
                                                     ) {
-                                                        Row(Modifier.fillMaxWidth().padding(11.dp), verticalAlignment = Alignment.CenterVertically) {
-                                                            Icon(Icons.Default.AutoAwesome, null, tint = SupraGlass.Ice)
+                                                        Row(Modifier.fillMaxWidth().padding(horizontal = 9.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                            Icon(Icons.Default.AutoAwesome, null, tint = Color(0xFFD1B078))
                                                             Spacer(Modifier.width(9.dp))
                                                             Column(Modifier.weight(1f)) {
                                                                 Text("چت هوشمند رایگان ایما", color = Color.White, fontWeight = FontWeight.SemiBold)
-                                                                Text("فهم خودکار متن و تصویر؛ انتخاب و جابه‌جایی خودکار مدل · بدون کسر اعتبار کیف پول", color = Muted, style = MaterialTheme.typography.labelSmall)
+                                                                Text("انتخاب خودکار مدل", color = Muted, style = MaterialTheme.typography.labelSmall)
                                                             }
-                                                            if (selectedChatProvider == "auto") Icon(Icons.Default.CheckCircle, null, tint = SupraGlass.Ice)
+                                                            if (selectedChatProvider == "auto") Icon(Icons.Default.CheckCircle, null, tint = Color(0xFFD1B078))
                                                         }
                                                     }
                                                 }
@@ -3499,10 +3499,10 @@ fun NaeemApp(
                                                             showEmaChatModelPicker = false
                                                             providerTestStatus = "مدل گفت‌وگو انتخاب شد: ${cleanEmaModelName(option.name)}"
                                                         },
-                                                        color = if (model == option.id) SupraGlass.Navy else SupraGlass.Deep,
+                                                        color = if (model == option.id) Color(0xFF1B1D22) else Color(0xFF17191E),
                                                         shape = RoundedCornerShape(10.dp)
                                                     ) {
-                                                        Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                        Row(Modifier.fillMaxWidth().padding(horizontal = 9.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                                                             Column(Modifier.weight(1f).padding(end = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                                                 Text(
                                                                     cleanEmaModelName(option.name),
@@ -3516,7 +3516,7 @@ fun NaeemApp(
                                                                 if (recommendedFlagship) Text("پیشنهادی", color = Color(0xFFFFD54F), fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
                                                             }
                                                             if (option.price.isNotBlank()) Text("$", color = Color(0xFFFFD54F), fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 3.dp))
-                                                            if (model == option.id) Icon(Icons.Default.CheckCircle, null, tint = SupraGlass.Ice, modifier = Modifier.size(17.dp))
+                                                            if (model == option.id) Icon(Icons.Default.CheckCircle, null, tint = Color(0xFFD1B078), modifier = Modifier.size(17.dp))
                                                         }
                                                     }
                                                 }
@@ -3541,7 +3541,7 @@ fun NaeemApp(
                                             else "مدل ساخت تصویر را انتخاب کن. عکس‌های پیوست‌شده حفظ می‌شوند و هزینه پیش از اجرا نمایش داده خواهد شد.",
                                             color = Muted
                                         )
-                                        LazyColumn(Modifier.fillMaxWidth().heightIn(max = 190.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        LazyColumn(Modifier.fillMaxWidth().heightIn(max = 230.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                                             items(chatImageEditModels) { option ->
                                                 val rates = option.pricingRates
                                                 val perImage = rates["per_image"] ?: rates["image_per_image"] ?: rates["price_per_image"] ?: rates["usd_per_image"] ?: rates["output_per_image"] ?: rates["image_output_per_image"] ?: 0.0
@@ -3573,9 +3573,9 @@ fun NaeemApp(
                                                 }
                                                 Surface(
                                                     onClick = chooseThisModel,
-                                                    color = SupraGlass.Navy,
+                                                    color = Color(0xFF1B1D22),
                                                     shape = RoundedCornerShape(12.dp),
-                                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x335E8F99))
+                                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x335B5F66))
                                                 ) {
                                                     Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                                                         Text(cleanEmaModelName(option.name), color = Color.White, fontWeight = FontWeight.SemiBold)
@@ -3591,7 +3591,7 @@ fun NaeemApp(
                                                         Button(
                                                             onClick = chooseThisModel,
                                                             enabled = estimate > 0.0,
-                                                            modifier = Modifier.fillMaxWidth().height(42.dp),
+                                                            modifier = Modifier.size(0.dp),
                                                             colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Color(0xFF171D25))
                                                         ) {
                                                             Text(if (pendingImageIsEdit) "انتخاب مدل و ادامه" else "انتخاب مدل و ادامه")
@@ -3708,7 +3708,7 @@ fun NaeemApp(
                                 Surface(
                                     modifier = Modifier.fillMaxWidth(0.92f).widthIn(max = 440.dp).padding(12.dp).clickable { },
                                     shape = RoundedCornerShape(22.dp), color = Panel,
-                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x665E8F99))
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x665B5F66))
                                 ) {
                                     Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                         Text(if (routeType == ChatToolIntentType.VIDEO) "برای ساخت ویدئو از کدام مسیر استفاده کنیم؟" else "برای ساخت تصویر از کدام مسیر استفاده کنیم؟",
@@ -3724,8 +3724,8 @@ fun NaeemApp(
                                                 higgsfieldMediaMode = false
                                                 if (type != null) openChatToolChooser(type, request, reference)
                                             },
-                                            color = Color(0xFF263746), shape = RoundedCornerShape(14.dp),
-                                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x665E8F99))
+                                            color = Color(0xFF24262C), shape = RoundedCornerShape(14.dp),
+                                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x665B5F66))
                                         ) {
                                             Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                                 Text("استودیوی خود ایما", color = Color.White, fontWeight = FontWeight.SemiBold)
@@ -3744,9 +3744,9 @@ fun NaeemApp(
                                                 }
                                             },
                                             enabled = higgsfieldConnected,
-                                            color = if (higgsfieldConnected) Color(0xFF263746) else Color(0xFF20252C),
+                                            color = if (higgsfieldConnected) Color(0xFF24262C) else Color(0xFF20252C),
                                             shape = RoundedCornerShape(14.dp),
-                                            border = androidx.compose.foundation.BorderStroke(1.dp, if (higgsfieldConnected) Gold.copy(alpha = 0.7f) else Color(0x334F6B8C))
+                                            border = androidx.compose.foundation.BorderStroke(1.dp, if (higgsfieldConnected) Gold.copy(alpha = 0.7f) else Color(0x335B5F66))
                                         ) {
                                             Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                                 Text("پلاگین Higgsfield", color = if (higgsfieldConnected) Color.White else Muted, fontWeight = FontWeight.SemiBold)
@@ -3777,7 +3777,7 @@ fun NaeemApp(
 
                                     shape = RoundedCornerShape(22.dp),
                                     color = Panel,
-                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x335E8F99))
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x335B5F66))
                                 ) {
                                     Column(
                                         Modifier.fillMaxWidth().padding(17.dp),
@@ -3797,9 +3797,9 @@ fun NaeemApp(
                                             pendingChatToolTypes.forEach { choice ->
                                                 Surface(
                                                     onClick = { openChatToolChooser(choice, pendingChatToolPrompt, pendingChatToolReference) },
-                                                    color = Color(0xFF242B35),
+                                                    color = Color(0xFF24262C),
                                                     shape = RoundedCornerShape(13.dp),
-                                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x665E8F99))
+                                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x665B5F66))
                                                 ) {
                                                     Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                                                         Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = Gold)
@@ -3808,7 +3808,7 @@ fun NaeemApp(
                                                             Text(choice.titleFa, color = Color.White, fontWeight = FontWeight.SemiBold)
                                                             Text(choice.hintFa, color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 2)
                                                         }
-                                                        Icon(Icons.Default.ChevronRight, contentDescription = null, tint = SupraGlass.Ice)
+                                                        Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Color(0xFFD1B078))
                                                     }
                                                 }
                                             }
@@ -3818,12 +3818,12 @@ fun NaeemApp(
                                             Text(
                                                 if (pendingChatToolReference.isNullOrBlank()) "عکس یا ویدئوی مرجع را می‌توانی در صفحه بعد اضافه کنی."
                                                 else "تصویر پیوست‌شده از همین چت به‌عنوان فریم آغازین منتقل می‌شود.",
-                                                color = SupraGlass.Ice,
+                                                color = Color(0xFFD1B078),
                                                 style = MaterialTheme.typography.labelSmall
                                             )
                                         }
                                         if (tool == ChatToolIntentType.IMAGE && !pendingChatToolReference.isNullOrBlank()) {
-                                            Text("تصویر پیوست‌شده به ابزار تصویر منتقل می‌شود.", color = SupraGlass.Ice, style = MaterialTheme.typography.labelSmall)
+                                            Text("تصویر پیوست‌شده به ابزار تصویر منتقل می‌شود.", color = Color(0xFFD1B078), style = MaterialTheme.typography.labelSmall)
                                         }
                                         if (tool == ChatToolIntentType.APP) {
                                             Text("برای ساخت و دریافت APK، اتصال مخزن پروژه و اجرای فرایند Build نیز لازم است.", color = Color(0xFFE7C77B), style = MaterialTheme.typography.labelSmall)
@@ -3836,9 +3836,9 @@ fun NaeemApp(
                                             Text("مسیر رایگان به‌صورت پیش‌فرض انتخاب شده است. اگر مدل پولی انتخاب کنی، بعد از ضبط و پیش از ارسال فایل، هزینه نمایش داده می‌شود.", color = Color.White, style = MaterialTheme.typography.bodySmall)
                                             Surface(
                                                 onClick = { pendingChatToolSelectedModel = null },
-                                                color = if (pendingChatToolSelectedModel == null) Color(0xFF34424D) else Color(0xFF242B35),
+                                                color = if (pendingChatToolSelectedModel == null) Color(0xFF34363C) else Color(0xFF24262C),
                                                 shape = RoundedCornerShape(12.dp),
-                                                border = androidx.compose.foundation.BorderStroke(1.dp, if (pendingChatToolSelectedModel == null) Gold else Color(0x334F6B8C))
+                                                border = androidx.compose.foundation.BorderStroke(1.dp, if (pendingChatToolSelectedModel == null) Gold else Color(0x335B5F66))
                                             ) {
                                                 Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                                                     Icon(if (pendingChatToolSelectedModel == null) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked, contentDescription = null, tint = if (pendingChatToolSelectedModel == null) Gold else Muted)
@@ -3859,9 +3859,9 @@ fun NaeemApp(
                                                         val isSelected = pendingChatToolSelectedModel?.id == option.id
                                                         Surface(
                                                             onClick = { pendingChatToolSelectedModel = option },
-                                                            color = if (isSelected) Color(0xFF34424D) else Color(0xFF242B35),
+                                                            color = if (isSelected) Color(0xFF34363C) else Color(0xFF24262C),
                                                             shape = RoundedCornerShape(12.dp),
-                                                            border = androidx.compose.foundation.BorderStroke(1.dp, if (isSelected) Gold else Color(0x334F6B8C))
+                                                            border = androidx.compose.foundation.BorderStroke(1.dp, if (isSelected) Gold else Color(0x335B5F66))
                                                         ) {
                                                             Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                                                 Text(cleanEmaModelName(option.name), color = Color.White, fontWeight = FontWeight.SemiBold)
@@ -3880,7 +3880,7 @@ fun NaeemApp(
                                                 Text("ایما به‌صورت خودکار بهترین مدل سازگارِ موجود را انتخاب کرده است:", color = Muted, style = MaterialTheme.typography.labelSmall)
                                                 if (recommended != null) {
                                                     Column(
-                                                        Modifier.fillMaxWidth().background(Color(0xFF242B35), RoundedCornerShape(12.dp)).padding(12.dp),
+                                                        Modifier.fillMaxWidth().background(Color(0xFF24262C), RoundedCornerShape(12.dp)).padding(12.dp),
                                                         verticalArrangement = Arrangement.spacedBy(4.dp)
                                                     ) {
                                                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -3901,9 +3901,9 @@ fun NaeemApp(
                                                             val selected = pendingChatToolSelectedModel?.id == option.id
                                                             Surface(
                                                                 onClick = { pendingChatToolSelectedModel = option },
-                                                                color = if (selected) Color(0xFF34424D) else Color(0xFF242B35),
+                                                                color = if (selected) Color(0xFF34363C) else Color(0xFF24262C),
                                                                 shape = RoundedCornerShape(11.dp),
-                                                                border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) Gold else Color(0x334F6B8C))
+                                                                border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) Gold else Color(0x335B5F66))
                                                             ) {
                                                                 Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                                                                     EmaThinkingBrandLogo("", option.id)
@@ -3923,7 +3923,7 @@ fun NaeemApp(
                                         }
                                         if (pendingChatToolShowDetails && pendingChatToolSelectedModel != null) {
                                             val details = pendingChatToolSelectedModel!!
-                                            HorizontalDivider(color = Color(0x334F6B8C))
+                                            HorizontalDivider(color = Color(0x335B5F66))
                                             Text(cleanEmaModelName(details.description.ifBlank { "توضیحات تکمیلی برای این مدل ثبت نشده است." }), color = Color.White, style = MaterialTheme.typography.bodySmall)
                                             if (details.capabilitiesJson.isNotBlank()) {
                                                 Text("قابلیت‌های ثبت‌شده: " + details.capabilitiesJson.take(420), color = Muted, style = MaterialTheme.typography.labelSmall)
@@ -3939,7 +3939,7 @@ fun NaeemApp(
                                             TextButton(
                                                 enabled = pendingChatToolSelectedModel != null && !pendingChatToolLoading,
                                                 onClick = { pendingChatToolShowDetails = !pendingChatToolShowDetails }
-                                            ) { Text("توضیح مدل", color = SupraGlass.Ice) }
+                                            ) { Text("توضیح مدل", color = Color(0xFFD1B078)) }
                                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                                 TextButton(onClick = { showChatToolChooser = false }) { Text("انصراف", color = Muted) }
                                                 Button(
@@ -4169,7 +4169,7 @@ fun NaeemApp(
                                                             Text(option.id, color = Muted, style = MaterialTheme.typography.labelSmall)
                                                             Text(
                                                                 if (option.freeOnly) "رایگان" else "پولی",
-                                                                color = if (option.freeOnly) SupraGlass.Ice else Color(0xFFFFCC80),
+                                                                color = if (option.freeOnly) Color(0xFFD1B078) else Color(0xFFFFCC80),
                                                                 style = MaterialTheme.typography.labelSmall
                                                             )
                                                         }
@@ -4266,7 +4266,7 @@ fun NaeemApp(
                                         // Technical provider pricing is not shown in the user interface.
                                         Text(
                                             if (option.freeOnly) "وضعیت: رایگان و قابل انتخاب" else "وضعیت: پولی یا بدون مسیر رایگان تأییدشده",
-                                            color = if (option.freeOnly) SupraGlass.Ice else Color(0xFFFFCC80)
+                                            color = if (option.freeOnly) Color(0xFFD1B078) else Color(0xFFFFCC80)
                                         )
                                         if (!option.freeOnly) {
                                             Text("برای جلوگیری از هزینه ناخواسته، این مدل تا فعال‌شدن تعرفه و رزرو کیف پول در ایما قابل اجرا نیست.", color = Muted)
@@ -4432,13 +4432,13 @@ fun NaeemApp(
                 Modifier.fillMaxSize()
                     .background(
                     Brush.verticalGradient(
-                        listOf(Color(0xFF080A0D), Color(0xFF11151A), Color(0xFF1A2028), Color(0xFF080A0D))
+                        listOf(Color(0xFF101114), Color(0xFF17191E), Color(0xFF202329), Color(0xFF101114))
                     )
                 )
                     .drawBehind {
                         drawCircle(
                             Brush.radialGradient(
-                                listOf(Color(0x225F9FE6), Color(0x123F6E9D), Color.Transparent),
+                                listOf(Color(0x22D1B078), Color(0x12D1B078), Color.Transparent),
                                 center = Offset(size.width * 0.5f, size.height * (0.92f - chatFlowPosition * 0.50f)),
                                 radius = size.height * 0.92f
                             ),
@@ -4541,7 +4541,7 @@ fun NaeemApp(
                 pendingEmaPluginToolApproval?.let { pending ->
                     Card(
                         modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                        colors = CardDefaults.cardColors(containerColor = SupraGlass.Glass),
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFF202329)),
                         shape = RoundedCornerShape(18.dp)
                     ) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -4571,7 +4571,7 @@ fun NaeemApp(
                 pendingAssistantAction?.let { action ->
                     Card(
                         modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                        colors = CardDefaults.cardColors(containerColor = SupraGlass.Glass),
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFF202329)),
                         shape = RoundedCornerShape(18.dp)
                     ) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -4609,9 +4609,9 @@ fun NaeemApp(
                             ) {
                                 Text(
                                     providerSwitchNotice,
-                                    color = Color(0xFF9FC7E8),
+                                    color = Color(0xFFD1B078),
                                     style = MaterialTheme.typography.labelSmall,
-                                    modifier = Modifier.background(Color(0x1A5B9BD5), RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 7.dp)
+                                    modifier = Modifier.background(Color(0x1AD1B078), RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 7.dp)
                                 )
                             }
                         }
@@ -4799,7 +4799,7 @@ fun NaeemApp(
                     modifier = Modifier.fillMaxSize()
                         .padding(top = 64.dp, bottom = contentBottomInset),
                     shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp),
-                    color = SupraGlass.Night
+                    color = Color(0xFF101114)
                 ) {
                     ModuleScreenBackdrop("music") {
                         ProfessionalVideoDashboard(
@@ -4842,7 +4842,7 @@ fun NaeemApp(
         }
         }
         if (showProfileDetails) {
-            AlertDialog(onDismissRequest = { showProfileDetails = false }, containerColor = SupraGlass.Navy,
+            AlertDialog(onDismissRequest = { showProfileDetails = false }, containerColor = Color(0xFF1B1D22),
                 title = { Text(appText("مشخصات حساب من", isEnglish), color = Gold) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -4863,7 +4863,7 @@ fun NaeemApp(
                         Image(painter = painterResource(R.drawable.ic_brain_mark), contentDescription = "لوگوی ایما", modifier = Modifier.size(72.dp))
                         Text("Naeem AI Studio", color = Color.White, fontWeight = FontWeight.Bold)
                         Text(if (isEnglish) "EMA is designed and developed by Naeem Dehghani — an intelligent companion for conversation, creativity, research, and managing personal spaces." else "ایما با طراحی و توسعه نعیم دهقانی ساخته شده؛ یک دستیار هوشمند برای گفت‌وگو، خلاقیت، پژوهش و مدیریت فضاهای شخصی.", color = Muted, textAlign = TextAlign.Center)
-                        Text("EMA ASI PLATFORM", color = Color(0xFF9EBBE5), style = MaterialTheme.typography.labelMedium)
+                        Text("EMA ASI PLATFORM", color = Color(0xFFD1B078), style = MaterialTheme.typography.labelMedium)
                     }
                 },
                 confirmButton = { TextButton(onClick = { showCreatorInfo = false }) { Text(appText("بستن", isEnglish), color = Gold) } })
@@ -4871,7 +4871,7 @@ fun NaeemApp(
 
         if (showPcControl) {
             Dialog(onDismissRequest = { showPcControl = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = SupraGlass.Night) {
+                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF101114)) {
                     ModuleScreenBackdrop("hub") {
                         PcControlScreen(
                             onClose = { showPcControl = false },
@@ -4886,7 +4886,7 @@ fun NaeemApp(
 
         if (showCommunicationHub) {
             Dialog(onDismissRequest = { showCommunicationHub = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = SupraGlass.Night) {
+                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF101114)) {
                     ModuleScreenBackdrop("hub") {
                         EmaCommunicationCenter(accessToken = chatAccessToken, onClose = { showCommunicationHub = false })
                     }
@@ -4896,7 +4896,7 @@ fun NaeemApp(
 
         if (showPluginCenter) {
             Dialog(onDismissRequest = { showPluginCenter = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = SupraGlass.Night) {
+                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF101114)) {
                     ModuleScreenBackdrop("hub") {
                         EmaPluginCenterScreen(
                             isEnglish = isEnglish,
@@ -4913,7 +4913,7 @@ fun NaeemApp(
 
         if (showEmaSocial) {
             Dialog(onDismissRequest = { showEmaSocial = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = SupraGlass.Night) {
+                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF101114)) {
                     ModuleScreenBackdrop("hub") {
                         EmaSocialScreen(accessToken = chatAccessToken, isEnglish = isEnglish, onClose = { showEmaSocial = false })
                     }
@@ -4923,7 +4923,7 @@ fun NaeemApp(
 
         if (showGisooStudio) {
             Dialog(onDismissRequest = { showGisooStudio = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = SupraGlass.Night) {
+                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF101114)) {
                     GisooStudioDashboard(
                         gatewayUrl = BuildConfig.CHAT_GATEWAY_URL,
                         initialCategory = gisooInitialCategory,
@@ -4994,7 +4994,7 @@ fun NaeemApp(
 
         if (showVoiceChanger) {
             Dialog(onDismissRequest = { showVoiceChanger = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = SupraGlass.Night) {
+                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF101114)) {
                     GisooVoiceChangerScreen(
                         gatewayUrl = BuildConfig.CHAT_GATEWAY_URL,
                         accessToken = chatAccessToken,
@@ -5078,7 +5078,7 @@ fun NaeemApp(
                                 blendMode = BlendMode.Clear
                             )
                             drawRoundRect(
-                                color = SupraGlass.Ice,
+                                color = Color(0xFFD1B078),
                                 topLeft = targetTopLeft,
                                 size = targetSize,
                                 cornerRadius = corner,
@@ -5088,7 +5088,7 @@ fun NaeemApp(
                     }
                     Surface(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 22.dp),
-                        color = SupraGlass.Navy,
+                        color = Color(0xFF1B1D22),
                         shape = RoundedCornerShape(24.dp),
                         border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x668DE6C3)),
                         shadowElevation = 18.dp
@@ -5099,7 +5099,7 @@ fun NaeemApp(
                         ) {
                             Text(
                                 if (isEnglish) "TOP TOOLBAR GUIDE" else "راهنمای دکمه‌های بالای صفحه",
-                                color = SupraGlass.Ice,
+                                color = Color(0xFFD1B078),
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold
                             )
@@ -5133,7 +5133,7 @@ fun NaeemApp(
                                         if (toolbarTutorialStep < 5) toolbarTutorialStep++ else finishToolbarTutorial()
                                     },
                                     colors = ButtonDefaults.buttonColors(
-                                        containerColor = SupraGlass.Ice,
+                                        containerColor = Color(0xFFD1B078),
                                         contentColor = Color(0xFF092019)
                                     ),
                                     shape = RoundedCornerShape(14.dp)
@@ -5156,7 +5156,7 @@ fun NaeemApp(
 
         if (showLiveConversation) {
             Dialog(onDismissRequest = { showLiveConversation = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = SupraGlass.Night) {
+                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF101114)) {
                     GeminiLiveScreen(
                         gatewayUrl = BuildConfig.CHAT_GATEWAY_URL,
                         accessTokenProvider = chatAccessTokenProvider,
@@ -5171,7 +5171,7 @@ fun NaeemApp(
                 Surface(
                     modifier = Modifier.fillMaxSize().safeDrawingPadding(),
                     shape = RoundedCornerShape(0.dp),
-                    color = SupraGlass.Night
+                    color = Color(0xFF101114)
                 ) {
                     EmaPlusUnifiedHub(
                         isEnglish = isEnglish,
@@ -5227,7 +5227,7 @@ fun NaeemApp(
         }
         if (showBeginnerVideo) {
             Dialog(onDismissRequest = { showBeginnerVideo = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = SupraGlass.Night) {
+                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF101114)) {
                     ModuleScreenBackdrop("music") {
                         ProfessionalVideoDashboard(
                             onClose = { showBeginnerVideo = false },
@@ -5273,7 +5273,7 @@ fun NaeemApp(
 
         if (showProductLens) {
             Dialog(onDismissRequest = { showProductLens = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = SupraGlass.Night) {
+                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF101114)) {
                     ProductLensDashboard(
                         onClose = { showProductLens = false },
                         gatewayUrl = BuildConfig.CHAT_GATEWAY_URL,
@@ -5287,7 +5287,7 @@ fun NaeemApp(
                 Surface(
                     modifier = Modifier.fillMaxSize().safeDrawingPadding(),
                     shape = RoundedCornerShape(0.dp),
-                    color = SupraGlass.Night
+                    color = Color(0xFF101114)
                 ) {
                     ModuleScreenBackdrop("finance") {
                         BillingScreen(
@@ -5308,7 +5308,7 @@ fun NaeemApp(
                 Surface(
                     modifier = Modifier.fillMaxSize().safeDrawingPadding(),
                     shape = RoundedCornerShape(0.dp),
-                    color = SupraGlass.Night
+                    color = Color(0xFF101114)
                 ) {
                     ModuleScreenBackdrop("hub") {
                         SupportScreen(
@@ -5329,7 +5329,7 @@ fun NaeemApp(
                 Surface(
                     modifier = Modifier.fillMaxSize().safeDrawingPadding(),
                     shape = RoundedCornerShape(0.dp),
-                    color = SupraGlass.Night
+                    color = Color(0xFF101114)
                 ) {
                     ModuleScreenBackdrop("hub") {
                         EmaWorkspaceScreen(
@@ -5361,7 +5361,7 @@ fun NaeemApp(
                 Surface(
                     modifier = Modifier.fillMaxSize().safeDrawingPadding(),
                     shape = RoundedCornerShape(0.dp),
-                    color = SupraGlass.Night
+                    color = Color(0xFF101114)
                 ) {
                     ModuleScreenBackdrop("hub") {
                         EvolutionScreen(
@@ -5380,7 +5380,7 @@ fun NaeemApp(
                 Surface(
                     modifier = Modifier.fillMaxSize().safeDrawingPadding(),
                     shape = RoundedCornerShape(0.dp),
-                    color = SupraGlass.Night
+                    color = Color(0xFF101114)
                 ) {
                     ModuleScreenBackdrop("hub") {
                         AgentScreen(
@@ -5397,35 +5397,35 @@ fun NaeemApp(
 
         if (showJournal) {
             Dialog(onDismissRequest = { showJournal = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = SupraGlass.Night) {
+                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF101114)) {
                     ModuleScreenBackdrop("journal") { DailyJournalDashboard(onClose = { showJournal = false }) }
                 }
             }
         }
         if (showNews) {
             Dialog(onDismissRequest = { showNews = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = SupraGlass.Night) {
+                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF101114)) {
                     ModuleScreenBackdrop("discover") { NewsDashboard(onClose = { showNews = false }) }
                 }
             }
         }
         if (showMedication) {
             Dialog(onDismissRequest = { showMedication = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = SupraGlass.Night) {
+                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF101114)) {
                     ModuleScreenBackdrop("health") { MedicationReminderDashboard(onClose = { showMedication = false }) }
                 }
             }
         }
         if (showPlanner) {
             Dialog(onDismissRequest = { showPlanner = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = SupraGlass.Night) {
+                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF101114)) {
                     ModuleScreenBackdrop("wrapped") { WeeklyPlannerDashboard(onClose = { showPlanner = false }) }
                 }
             }
         }
         if (showThinkRoom) {
             Dialog(onDismissRequest = { showThinkRoom = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = SupraGlass.Night) {
+                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF101114)) {
                     ModuleScreenBackdrop("discover") {
                         ThinkRoomScreen(
                             onClose = { showThinkRoom = false },
@@ -5438,7 +5438,7 @@ fun NaeemApp(
         }
         if (showFutureGateway) {
             Dialog(onDismissRequest = { showFutureGateway = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = SupraGlass.Night) {
+                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF101114)) {
                     ModuleScreenBackdrop("wrapped") {
                         FutureGatewayScreen(
                             onClose = { showFutureGateway = false },
@@ -5451,70 +5451,70 @@ fun NaeemApp(
         }
         if (showTravel) {
             Dialog(onDismissRequest = { showTravel = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = SupraGlass.Night) {
+                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF101114)) {
                     ModuleScreenBackdrop("travel") { TravelDashboard(onClose = { showTravel = false }) }
                 }
             }
         }
         if (showTrail) {
             Dialog(onDismissRequest = { showTrail = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = SupraGlass.Night) {
+                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF101114)) {
                     ModuleScreenBackdrop("trail") { TrailNavigationDashboard(onClose = { showTrail = false }) }
                 }
             }
         }
         if (showWrapped) {
             Dialog(onDismissRequest = { showWrapped = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = SupraGlass.Night) {
+                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF101114)) {
                     ModuleScreenBackdrop("wrapped") { MonthlyWrappedDashboard(onClose = { showWrapped = false }) }
                 }
             }
         }
         if (showMarkets) {
             Dialog(onDismissRequest = { showMarkets = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = SupraGlass.Night) {
+                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF101114)) {
                     ModuleScreenBackdrop("markets") { MarketsDashboard(onClose = { showMarkets = false }) }
                 }
             }
         }
         if (showSports) {
             Dialog(onDismissRequest = { showSports = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = SupraGlass.Night) {
+                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF101114)) {
                     ModuleScreenBackdrop("sports") { SportsDashboard(onClose = { showSports = false }) }
                 }
             }
         }
         if (showHealth) {
             Dialog(onDismissRequest = { showHealth = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = SupraGlass.Night) {
+                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF101114)) {
                     ModuleScreenBackdrop("health") { HealthDashboard(onClose = { showHealth = false }) }
                 }
             }
         }
         if (showGames) {
             Dialog(onDismissRequest = { showGames = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = SupraGlass.Night) {
+                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF101114)) {
                     ModuleScreenBackdrop("games") { GamesHub(onClose = { showGames = false }) }
                 }
             }
         }
         if (showDiscover) {
             Dialog(onDismissRequest = { showDiscover = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = SupraGlass.Night) {
+                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF101114)) {
                     ModuleScreenBackdrop("discover") { CinemaDashboard(onClose = { showDiscover = false }) }
                 }
             }
         }
         if (showPodcast) {
             Dialog(onDismissRequest = { showPodcast = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = SupraGlass.Night) {
+                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF101114)) {
                     ModuleScreenBackdrop("music") { PodcastDashboard(onClose = { showPodcast = false }) }
                 }
             }
         }
         if (showImageStudio) {
             Dialog(onDismissRequest = { showImageStudio = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = SupraGlass.Night) {
+                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF101114)) {
                     ModuleScreenBackdrop("image") {
                         ImageStudioDashboard(
                             gatewayUrl = BuildConfig.CHAT_GATEWAY_URL,
@@ -5536,7 +5536,7 @@ fun NaeemApp(
         }
         if (showVideoCreator) {
             Dialog(onDismissRequest = { showVideoCreator = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = SupraGlass.Night) {
+                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF101114)) {
                     ModuleScreenBackdrop("music") {
                         SupraStudioDashboard(
                             onClose = { showVideoCreator = false },
@@ -5549,7 +5549,7 @@ fun NaeemApp(
         }
         if (showMusicStudio) {
             Dialog(onDismissRequest = { showMusicStudio = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = SupraGlass.Night) {
+                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF101114)) {
                     ModuleScreenBackdrop("music") {
                         MusicStudioDashboard(
                             onClose = {
@@ -5570,14 +5570,14 @@ fun NaeemApp(
         }
         if (showMusic) {
             Dialog(onDismissRequest = { showMusic = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = SupraGlass.Night) {
+                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF101114)) {
                     ModuleScreenBackdrop("music") { MusicDashboard(onClose = { showMusic = false }, onAskAi = { question -> showMusic = false; prompt = question }, initialTab = if (musicCreationStart) "ساخت موسیقی" else "کشف آهنگ", gatewayUrl = BuildConfig.CHAT_GATEWAY_URL, accessToken = chatAccessToken) }
                 }
             }
         }
         if (showSocialAnalytics) {
             Dialog(onDismissRequest = { showSocialAnalytics = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = SupraGlass.Night) {
+                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF101114)) {
                     ModuleScreenBackdrop("social") {
                         SocialAnalyticsDashboard(
                             onClose = { showSocialAnalytics = false },
@@ -5590,7 +5590,7 @@ fun NaeemApp(
 
         if (showFinance) {
             Dialog(onDismissRequest = { showFinance = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = SupraGlass.Night) {
+                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF101114)) {
                     ModuleScreenBackdrop("finance") {
                         FinanceDashboard(
                             entries = ledgerEntries,
@@ -5605,7 +5605,7 @@ fun NaeemApp(
 
         if (showDigitalTwin) {
             Dialog(onDismissRequest = { showDigitalTwin = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF101116)) {
+                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF101114)) {
                     DigitalTwinScreen(store = twinStore, onClose = { showDigitalTwin = false })
                 }
             }
@@ -5613,7 +5613,7 @@ fun NaeemApp(
 
         if (showDailyPulse) {
             Dialog(onDismissRequest = { showDailyPulse = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF07111F)) {
+                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = Color(0xFF101114)) {
                     DailyPulseScreen(onClose = { showDailyPulse = false }, onSaved = { entry ->
                         twinStore.addInsight(TwinInsight(
                             title = "نبض روزانه ${entry.date}",
@@ -5764,7 +5764,7 @@ fun NaeemApp(
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 pair.forEach { item ->
                                     val bitmap = remember(item.file.absolutePath) { BitmapFactory.decodeFile(item.file.absolutePath)?.asImageBitmap() }
-                                    Card(Modifier.weight(1f), colors = CardDefaults.cardColors(containerColor = SupraGlass.Glass)) {
+                                    Card(Modifier.weight(1f), colors = CardDefaults.cardColors(containerColor = Color(0xFF202329))) {
                                         Column {
                                             bitmap?.let { Image(bitmap = it, contentDescription = item.prompt, modifier = Modifier.fillMaxWidth().height(112.dp), contentScale = ContentScale.Crop) }
                                             Text(item.prompt, color = Color.White, maxLines = 2, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(6.dp))
@@ -5780,14 +5780,14 @@ fun NaeemApp(
                                 if (pair.size == 1) Spacer(Modifier.weight(1f))
                             }
                         }
-                        HorizontalDivider(color = Color(0x334F6B8C))
+                        HorizontalDivider(color = Color(0x335B5F66))
                         Text("ویدیوها", color = Gold, fontWeight = FontWeight.SemiBold)
                         if (albumVideos.isEmpty()) Text("ویدیوهای ساخته‌شده بعد از تولید اینجا ذخیره می‌شوند.", color = Muted, style = MaterialTheme.typography.bodySmall)
                         albumVideos.forEach { item ->
-                            Card(colors = CardDefaults.cardColors(containerColor = SupraGlass.Glass)) {
+                            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF202329))) {
                                 Column(Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                     InlineVideoPlayer(item.file.absolutePath, Modifier.fillMaxWidth().height(190.dp))
-                                    Text(item.model, color = SupraGlass.Ice, style = MaterialTheme.typography.labelSmall)
+                                    Text(item.model, color = Color(0xFFD1B078), style = MaterialTheme.typography.labelSmall)
                                     Text(item.prompt, color = Color.White, maxLines = 2, style = MaterialTheme.typography.bodySmall)
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                         TextButton(onClick = { pendingVideoDownloadFile = item.file; videoDownloadLauncher.launch("EMA-Video-${item.createdAt}.mp4") }) {
@@ -5868,7 +5868,7 @@ fun NaeemApp(
                                 verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 items(visibleThreads, key = { it.id }) { thread ->
-                                    Card(colors = CardDefaults.cardColors(containerColor = SupraGlass.Glass)) {
+                                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF202329))) {
                                         Column(Modifier.fillMaxWidth().padding(horizontal = 7.dp, vertical = 5.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                                             Text(thread.title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1)
                                             val preview = thread.messages.lastOrNull { !it.fromUser }?.text
@@ -5997,12 +5997,12 @@ fun NaeemApp(
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(appText("اطلاعات اتصال شناسایی شد. قبل از ذخیره مرور کن:", isEnglish), color = Color.White)
                         Text((if (isEnglish) "Server address: " else "آدرس سرور: ") + config.baseUrl, color = SupraGlass.Silver, style = MaterialTheme.typography.bodySmall)
-                        Text(appText("کلید API: شناسایی شد •••••••• (نمایش داده نمی‌شود)", isEnglish), color = SupraGlass.Ice, style = MaterialTheme.typography.bodySmall)
+                        Text(appText("کلید API: شناسایی شد •••••••• (نمایش داده نمی‌شود)", isEnglish), color = Color(0xFFD1B078), style = MaterialTheme.typography.bodySmall)
                         config.chatModel?.let { Text(appText("مدل چت: $it", isEnglish), color = SupraGlass.Silver, style = MaterialTheme.typography.bodySmall) }
                         config.imageModel?.let { Text(appText("مدل تصویر: $it", isEnglish), color = SupraGlass.Silver, style = MaterialTheme.typography.bodySmall) }
                         config.videoModel?.let { Text(appText("مدل ویدیو: $it", isEnglish), color = SupraGlass.Silver, style = MaterialTheme.typography.bodySmall) }
                         config.speechModel?.let { Text(appText("مدل گفتار: $it", isEnglish), color = SupraGlass.Silver, style = MaterialTheme.typography.bodySmall) }
-                        Text(appText("کلید به‌صورت رمزگذاری‌شده روی گوشی ذخیره می‌شود و متن حاوی آن وارد تاریخچه چت یا درخواست مدل نمی‌شود.", isEnglish), color = SupraGlass.Ice, style = MaterialTheme.typography.bodySmall)
+                        Text(appText("کلید به‌صورت رمزگذاری‌شده روی گوشی ذخیره می‌شود و متن حاوی آن وارد تاریخچه چت یا درخواست مدل نمی‌شود.", isEnglish), color = Color(0xFFD1B078), style = MaterialTheme.typography.bodySmall)
                     }
                 },
                 confirmButton = {
@@ -6464,21 +6464,21 @@ private fun GuidedTourOverlay(step: Int, targetBounds: Rect, isEnglish: Boolean,
                         val width = targetBounds.width + pad * 2
                         val height = targetBounds.height + pad * 2
                         drawRoundRect(Color.Transparent, Offset(left, top), androidx.compose.ui.geometry.Size(width, height), androidx.compose.ui.geometry.CornerRadius(20.dp.toPx()), blendMode = BlendMode.Clear)
-                        drawRoundRect(SupraGlass.Blue, Offset(left, top), androidx.compose.ui.geometry.Size(width, height), androidx.compose.ui.geometry.CornerRadius(20.dp.toPx()), style = Stroke(2.dp.toPx()))
+                        drawRoundRect(Color(0xFFD1B078), Offset(left, top), androidx.compose.ui.geometry.Size(width, height), androidx.compose.ui.geometry.CornerRadius(20.dp.toPx()), style = Stroke(2.dp.toPx()))
                     }
                 }
-                Card(Modifier.align(Alignment.Center).fillMaxWidth().widthIn(max = 480.dp).padding(horizontal = 18.dp).heightIn(max = 560.dp), shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = SupraGlass.Navy), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF66758D).copy(alpha = 0.65f))) {
+                Card(Modifier.align(Alignment.Center).fillMaxWidth().widthIn(max = 480.dp).padding(horizontal = 18.dp).heightIn(max = 560.dp), shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF1B1D22)), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF66758D).copy(alpha = 0.65f))) {
                     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Text(if (isEnglish) "EMA guide · Digital DNA first" else "آموزش ایما · شناخت دیجیتال", color = SupraGlass.Silver, fontWeight = FontWeight.Bold)
                             Text(if (isEnglish) "Lesson ${index + 1} of ${guidedTourItems.size}" else "درس ${index + 1} از ${guidedTourItems.size}", color = Color(0xFF9EACC0), style = MaterialTheme.typography.labelMedium)
                         }
-                        LinearProgressIndicator(progress = { (index + 1).toFloat() / guidedTourItems.size }, modifier = Modifier.fillMaxWidth().height(3.dp), color = Color(0xFF9CB9F4), trackColor = Color(0xFF303847))
+                        LinearProgressIndicator(progress = { (index + 1).toFloat() / guidedTourItems.size }, modifier = Modifier.fillMaxWidth().height(3.dp), color = Color(0xFFD1B078), trackColor = Color(0xFF303847))
                         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                             Image(painter = painterResource(R.drawable.ic_brain_mark), contentDescription = "EMA",
                                 modifier = Modifier.size(112.dp), contentScale = ContentScale.Fit)
                         }
-                        Text(targetText, color = SupraGlass.Blue, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                        Text(targetText, color = Color(0xFFD1B078), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                         Text(titleText, color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Text(descriptionText, color = Color(0xFFB8C2CE), style = MaterialTheme.typography.bodySmall, lineHeight = MaterialTheme.typography.bodySmall.lineHeight * 1.35)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
