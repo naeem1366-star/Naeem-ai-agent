@@ -38,14 +38,14 @@ import com.ema.junior.data.JuniorPost
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 
-private val Ink = Color(0xFF10152B)
-private val Glass = Color(0xD91A2340)
-private val GlassLight = Color(0xB82B3658)
-private val Cyan = Color(0xFF69D8E8)
-private val Violet = Color(0xFF9C82FF)
-private val Gold = Color(0xFFFFD477)
+private val Ink = Color(0xFF07080B)
+private val Glass = Color(0xD914151B)
+private val GlassLight = Color(0xB824252D)
+private val Cyan = Color(0xFFB7C7E8)
+private val Violet = Color(0xFF9D8BC7)
+private val Gold = Color(0xFFE7C98D)
 private val TextSoft = Color(0xFFE0E7FF)
-private val Muted = Color(0xFFB7C3E2)
+private val Muted = Color(0xFFB5B5C0)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -71,7 +71,7 @@ private fun SharedBackdrop() {
     Box(
         Modifier.fillMaxSize().background(
             Brush.verticalGradient(
-                listOf(Color(0xFF090F28), Color(0xFF172650), Color(0xFF10152B)),
+                listOf(Color(0xFF050608), Color(0xFF111116), Color(0xFF08090D)),
                 startY = 0f, endY = 1900f
             )
         )
@@ -79,7 +79,7 @@ private fun SharedBackdrop() {
     Box(
         Modifier.fillMaxSize().background(
             Brush.radialGradient(
-                colors = listOf(Color(0x665D58B8), Color(0x223D8FA8), Color.Transparent),
+                colors = listOf(Color(0x443F3B55), Color(0x183B465A), Color.Transparent),
                 radius = 1150f
             )
         )
@@ -87,7 +87,7 @@ private fun SharedBackdrop() {
     Box(
         Modifier.fillMaxSize().background(
             Brush.horizontalGradient(
-                colors = listOf(Color(0x183B8FC2), Color.Transparent, Color(0x1C8C64D8))
+                colors = listOf(Color(0x142C3B50), Color.Transparent, Color(0x1A5B486A))
             )
         )
     )
@@ -381,40 +381,50 @@ private fun JuniorApp(auth: AuthRepository) {
 }
 
 @Composable
-private fun BrandHeader(compact: Boolean = false) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        Text("ایما", color = Color(0xFFE0E5ED), fontSize = if (compact) 23.sp else 31.sp, fontWeight = FontWeight.Black)
-        Text("کودکان", color = Color(0xFFB8C2D3), fontSize = if (compact) 9.sp else 11.sp, fontWeight = FontWeight.Medium)
+fun BrandHeader(compact: Boolean = false) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(1.dp)) {
+        Text("ایما", color = Color(0xFFE0E3E9), fontSize = if (compact) 21.sp else 27.sp, fontWeight = FontWeight.Black, letterSpacing = (-.5).sp)
+        Text("کودکان", color = Color(0xFFB7BAC4), fontSize = if (compact) 8.sp else 9.sp, fontWeight = FontWeight.Medium, letterSpacing = 1.sp)
     }
 }
 
 @Composable
 private fun WelcomeScreen(onLogin: () -> Unit, onSignup: () -> Unit) {
-    Spacer(Modifier.height(26.dp))
+    Spacer(Modifier.height(18.dp))
     BrandHeader()
-    Spacer(Modifier.height(32.dp))
-    Text("دنیای بزرگِ کشف‌های تو!", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
-    Spacer(Modifier.height(10.dp))
-    Text("یاد بگیر، دوست پیدا کن، مأموریت انجام بده و چیزهای تازه بساز.", color = TextSoft, fontSize = 15.sp, textAlign = TextAlign.Center)
-    Spacer(Modifier.height(26.dp))
-    GlassPanel {
-        FeatureRow(Icons.Rounded.School, "آکادمی بازی‌وار", "زبان، علوم، هنر و برنامه‌نویسی")
-        FeatureRow(Icons.Rounded.Explore, "مأموریت‌های واقعی", "چالش‌های امن بیرون از صفحه")
-        FeatureRow(Icons.Rounded.Groups, "جامعه دوستان", "با احترام و امنیت کنار هم")
-        FeatureRow(Icons.Rounded.EmojiEvents, "ستاره و جایزه", "پیشرفت با تلاش و خلاقیت")
+    Spacer(Modifier.height(20.dp))
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+        listOf(Icons.Rounded.SportsEsports, Icons.Rounded.AutoAwesome, Icons.Rounded.Forum).forEachIndexed { index, icon ->
+            Box(Modifier.padding(horizontal = 7.dp).size(48.dp).clip(CircleShape).background(
+                listOf(Color(0x332D394C), Color(0x334A3B55), Color(0x333C4857))[index]
+            ), contentAlignment = Alignment.Center) {
+                Icon(icon, null, tint = listOf(Color(0xFFC5D4EA), Color(0xFFD4C2E8), Color(0xFFE5D0A7))[index], modifier = Modifier.size(23.dp))
+            }
+        }
     }
-    Spacer(Modifier.height(22.dp))
-    GradientButton("ورود به دنیای من", onLogin)
+    Spacer(Modifier.height(17.dp))
+    Text("اتاق گپِ ایما", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+    Spacer(Modifier.height(7.dp))
+    Text("بازی‌ها، تکنولوژی، ایده‌های عجیب و خبرهای تازه؛ اینجا حرف تو هم شنیده می‌شه.", color = TextSoft, fontSize = 13.sp, lineHeight = 21.sp, textAlign = TextAlign.Center)
+    Spacer(Modifier.height(20.dp))
+    GlassPanel {
+        FeatureRow(Icons.Rounded.Forum, "گپ با بچه‌ها", "درباره چیزهایی که دوست داریم حرف بزنیم")
+        FeatureRow(Icons.Rounded.AutoAwesome, "همراه هوشمند ایما", "موضوع تازه میاره و به سؤال‌ها جواب می‌ده")
+        FeatureRow(Icons.Rounded.Shield, "جمع امن و محترمانه", "با قوانین روشن و نظارت انسانی")
+    }
+    Spacer(Modifier.height(20.dp))
+    GradientButton("ورود به جمع", onLogin)
     Spacer(Modifier.height(10.dp))
-    OutlinedButton(onClick = onSignup, modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(18.dp), colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)) {
-        Text("ساخت حساب جدید", fontWeight = FontWeight.Bold)
+    OutlinedButton(onClick = onSignup, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(18.dp), colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)) {
+        Text("ساخت حساب جدید", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+    }
+    Spacer(Modifier.height(14.dp))
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Rounded.FamilyRestroom, null, tint = Cyan, modifier = Modifier.size(17.dp))
+        Spacer(Modifier.width(7.dp))
+        Text("با همراهی و کنترل‌های خانواده", color = TextSoft, fontSize = 11.sp)
     }
     Spacer(Modifier.height(18.dp))
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(Icons.Rounded.Shield, null, tint = Cyan, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(7.dp))
-        Text("فضای امن با همراهی خانواده", color = TextSoft, fontSize = 12.sp)
-    }
 }
 
 @Composable
@@ -434,7 +444,7 @@ private fun AuthScreen(
     Spacer(Modifier.height(30.dp))
     Text(
         when (page) { "login" -> "دوباره دیدمت! ✨"; "signup" -> "ماجراجویی شروع می‌شه!"; else -> "رمزت رو پیدا کنیم" },
-        color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center
+        color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center
     )
     Spacer(Modifier.height(8.dp))
     Text("با حساب خودت وارد دنیای ایما جونیور شو", color = TextSoft, fontSize = 14.sp, textAlign = TextAlign.Center)
