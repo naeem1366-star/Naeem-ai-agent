@@ -119,7 +119,11 @@ internal class GisooCatalogClient(private val gatewayUrl: String, private val to
                     } else throw failure
                 }
             }
-        }.awaitAll().flatten().distinctBy { it.id }.sortedBy { it.name.lowercase() }
+        }.awaitAll().flatten().distinctBy { it.id }.sortedBy { it.name.lowercase() }.also { result ->
+            if (type == "all" && result.isEmpty()) {
+                throw IllegalStateException("فهرست مدل‌های گیسو از سرور خالی برگشت؛ وضعیت اتصال و دسترسی کاتالوگ باید بررسی شود.")
+            }
+        }
     }
 }
 
