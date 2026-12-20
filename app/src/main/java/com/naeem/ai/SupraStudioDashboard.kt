@@ -251,12 +251,12 @@ fun SupraStudioDashboard(
             }
             Column(Modifier.weight(1f)) {
                 Text("EMA ASI PLATFORM", color = Color.White, fontWeight = FontWeight.Black, style = MaterialTheme.typography.titleLarge)
-                Text("استودیوی تدوین ویدیو", color = Color(0xFF9EACBD), style = MaterialTheme.typography.labelMedium)
+                Text("استودیوی تدوین ویدیو", color = Color(0xFF9A9DA6), style = MaterialTheme.typography.labelMedium)
             }
-            Icon(Icons.Default.Movie, contentDescription = null, tint = Color(0xFF9CB9F4), modifier = Modifier.size(28.dp))
+            Icon(Icons.Default.Movie, contentDescription = null, tint = Color(0xFFD1B078), modifier = Modifier.size(28.dp))
         }
 
-        Surface(color = Color(0xFF111B29), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+        Surface(color = Color(0xFF1B1D22), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("پروژه تدوین", color = Color.White, fontWeight = FontWeight.Bold)
                 OutlinedTextField(value = projectName, onValueChange = { projectName = it }, label = { Text("نام پروژه") }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -267,12 +267,12 @@ fun SupraStudioDashboard(
                 Text(projectStatus, color = Color(0xFF9ED7B2), style = MaterialTheme.typography.labelSmall)
             }
         }
-        Surface(color = Color(0xFF111B29), shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+        Surface(color = Color(0xFF1B1D22), shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("پیش‌نمایش", color = Color.White, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.weight(1f))
-                    Text("${clips.size} کلیپ", color = Color(0xFF9CB9F4), style = MaterialTheme.typography.labelMedium)
+                    Text("${clips.size} کلیپ", color = Color(0xFFD1B078), style = MaterialTheme.typography.labelMedium)
                 }
                 if (player != null) {
                     AndroidView(
@@ -293,8 +293,8 @@ fun SupraStudioDashboard(
                         contentAlignment = Alignment.Center
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Icon(Icons.Default.PlayArrow, contentDescription = null, tint = Color(0xFF8296B4), modifier = Modifier.size(42.dp))
-                            Text("پیش‌نمایش پروژه اینجا نمایش داده می‌شود", color = Color(0xFF8795A8), style = MaterialTheme.typography.bodySmall)
+                            Icon(Icons.Default.PlayArrow, contentDescription = null, tint = Color(0xFFB7B9BE), modifier = Modifier.size(42.dp))
+                            Text("پیش‌نمایش پروژه اینجا نمایش داده می‌شود", color = Color(0xFF9A9DA6), style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }
@@ -325,12 +325,12 @@ fun SupraStudioDashboard(
             }
         }
 
-        Surface(color = Color(0xFF111B29), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+        Surface(color = Color(0xFF1B1D22), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("لایه موسیقی و صدا", color = Color.White, fontWeight = FontWeight.Bold)
-                        Text(musicName.ifBlank { "هنوز موسیقی پس‌زمینه انتخاب نشده" }, color = Color(0xFF9EACBD), style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                        Text(musicName.ifBlank { "هنوز موسیقی پس‌زمینه انتخاب نشده" }, color = Color(0xFF9A9DA6), style = MaterialTheme.typography.labelSmall, maxLines = 1)
                     }
                     OutlinedButton(onClick = { onExternalActivityStarted(); musicPicker.launch(arrayOf("audio/*")) }, enabled = !exporting) {
                         Icon(Icons.Default.Add, null); Spacer(Modifier.width(4.dp)); Text("افزودن موسیقی")
@@ -343,7 +343,7 @@ fun SupraStudioDashboard(
             }
         }
 
-        Surface(color = Color(0xFF111B29), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+        Surface(color = Color(0xFF1B1D22), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("قالب خروجی", color = Color.White, fontWeight = FontWeight.Bold)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { listOf("عمودی 9:16", "افقی 16:9", "مربع 1:1").forEach { ratio -> FilterChip(selected = aspectRatio == ratio, onClick = { aspectRatio = ratio }, enabled = !exporting, label = { Text(ratio) }) } }
@@ -355,7 +355,7 @@ fun SupraStudioDashboard(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("تایم‌لاین پروژه", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.weight(1f))
-            Text("برای تغییر ترتیب از فلش‌ها استفاده کن", color = Color(0xFF8996A8), style = MaterialTheme.typography.labelSmall)
+            Text("برای تغییر ترتیب از فلش‌ها استفاده کن", color = Color(0xFF9A9DA6), style = MaterialTheme.typography.labelSmall)
         }
 
         if (clips.isEmpty()) {
@@ -365,13 +365,13 @@ fun SupraStudioDashboard(
         } else {
             clips.forEachIndexed { index, clip ->
                 Surface(
-                    color = if (index == selectedIndex) Color(0xFF1B2A3D) else Color(0xFF141A23),
+                    color = if (index == selectedIndex) Color(0xFF292C33) else Color(0xFF141A23),
                     shape = RoundedCornerShape(14.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, if (index == selectedIndex) Color(0xFF7897C1) else Color(0xFF293241)),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, if (index == selectedIndex) Color(0xFF5B5F66) else Color(0xFF34363C)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("${index + 1}", color = Color(0xFF9CB9F4), fontWeight = FontWeight.Bold, modifier = Modifier.width(25.dp))
+                        Text("${index + 1}", color = Color(0xFFD1B078), fontWeight = FontWeight.Bold, modifier = Modifier.width(25.dp))
                         Text(clip.name, color = Color.White, modifier = Modifier.weight(1f), maxLines = 2, style = MaterialTheme.typography.bodySmall)
                         IconButton(onClick = {
                             if (index > 0) {
@@ -381,7 +381,7 @@ fun SupraStudioDashboard(
                                 else if (selectedIndex == index - 1) selectedIndex = index
                             }
                         }, enabled = index > 0 && !exporting) {
-                            Icon(Icons.Default.KeyboardArrowUp, contentDescription = "بالا", tint = Color(0xFFB8C9E4))
+                            Icon(Icons.Default.KeyboardArrowUp, contentDescription = "بالا", tint = Color(0xFFB7B9BE))
                         }
                         IconButton(onClick = {
                             if (index < clips.lastIndex) {
@@ -391,7 +391,7 @@ fun SupraStudioDashboard(
                                 else if (selectedIndex == index + 1) selectedIndex = index
                             }
                         }, enabled = index < clips.lastIndex && !exporting) {
-                            Icon(Icons.Default.KeyboardArrowDown, contentDescription = "پایین", tint = Color(0xFFB8C9E4))
+                            Icon(Icons.Default.KeyboardArrowDown, contentDescription = "پایین", tint = Color(0xFFB7B9BE))
                         }
                         IconButton(onClick = {
                             clips.removeAt(index)
@@ -405,15 +405,15 @@ fun SupraStudioDashboard(
         }
 
         clips.getOrNull(selectedIndex)?.let { clip ->
-            Surface(color = Color(0xFF111B29), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+            Surface(color = Color(0xFF1B1D22), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     Text("برش کلیپ انتخاب‌شده", color = Color.White, fontWeight = FontWeight.Bold)
                     if (clip.durationMs > 1000L) {
-                        Text("شروع: ${clip.trimStartMs / 1000.0}s", color = Color(0xFFB8C9E4), style = MaterialTheme.typography.labelMedium)
+                        Text("شروع: ${clip.trimStartMs / 1000.0}s", color = Color(0xFFB7B9BE), style = MaterialTheme.typography.labelMedium)
                         Slider(value = clip.trimStartMs.toFloat().coerceIn(0f, (clip.durationMs - 500L).toFloat()), onValueChange = { value ->
                             clips[selectedIndex] = clip.copy(trimStartMs = value.toLong().coerceIn(0L, clip.trimEndMs - 500L))
                         }, valueRange = 0f..(clip.durationMs - 500L).toFloat(), enabled = !exporting)
-                        Text("پایان: ${clip.trimEndMs / 1000.0}s از ${clip.durationMs / 1000.0}s", color = Color(0xFFB8C9E4), style = MaterialTheme.typography.labelMedium)
+                        Text("پایان: ${clip.trimEndMs / 1000.0}s از ${clip.durationMs / 1000.0}s", color = Color(0xFFB7B9BE), style = MaterialTheme.typography.labelMedium)
                         Slider(value = clip.trimEndMs.toFloat().coerceIn((clip.trimStartMs + 500L).toFloat(), clip.durationMs.toFloat()), onValueChange = { value ->
                             clips[selectedIndex] = clip.copy(trimEndMs = value.toLong().coerceIn(clip.trimStartMs + 500L, clip.durationMs))
                         }, valueRange = (clip.trimStartMs + 500L).toFloat()..clip.durationMs.toFloat(), enabled = !exporting)
@@ -426,11 +426,11 @@ fun SupraStudioDashboard(
                             }, enabled = !exporting, label = { Text("${rate}x") })
                         }
                     }
-                    Text("سرعت انتخابی در پیش‌نمایش اعمال می‌شود؛ اعمال سرعت در فایل خروجی در مرحله بعدی موتور تدوین تکمیل می‌شود.", color = Color(0xFF9EACBD), style = MaterialTheme.typography.labelSmall)
+                    Text("سرعت انتخابی در پیش‌نمایش اعمال می‌شود؛ اعمال سرعت در فایل خروجی در مرحله بعدی موتور تدوین تکمیل می‌شود.", color = Color(0xFF9A9DA6), style = MaterialTheme.typography.labelSmall)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text("بی‌صدا کردن صدای اصلی", color = Color.White, style = MaterialTheme.typography.bodyMedium)
-                            Text("برای همه کلیپ‌های پروژه", color = Color(0xFF8996A8), style = MaterialTheme.typography.labelSmall)
+                            Text("برای همه کلیپ‌های پروژه", color = Color(0xFF9A9DA6), style = MaterialTheme.typography.labelSmall)
                         }
                         Switch(checked = muteOriginalAudio, onCheckedChange = { muteOriginalAudio = it }, enabled = !exporting)
                     }
@@ -439,14 +439,14 @@ fun SupraStudioDashboard(
         }
 
         if (exporting) {
-            LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = Color(0xFF9CB9F4))
+            LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = Color(0xFFD1B078))
         }
         Text(exportStatus, color = if (exportStatus.contains("موفقیت")) Color(0xFF9ED7B2) else Color(0xFFAAB6C6), style = MaterialTheme.typography.bodySmall)
 
-        Surface(color = Color(0xFF111821), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+        Surface(color = Color(0xFF17191E), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("ابزارهای فعال این نسخه", color = Color.White, fontWeight = FontWeight.Bold)
-                Text("چند کلیپ در تایم‌لاین، پیش‌نمایش، جابه‌جایی ترتیب، حذف، برش ابتدا و انتها، سرعت ۰٫۵ تا ۲ برابر، لایه موسیقی مستقل، کنترل صدای اصلی و خروجی MP4. فیلترهای تصویری، متن و زیرنویس، استیکر، ترنزیشن و چندلایه تصویری در مرحله بعدی توسعه قرار دارند.", color = Color(0xFF9EACBD), style = MaterialTheme.typography.bodySmall)
+                Text("چند کلیپ در تایم‌لاین، پیش‌نمایش، جابه‌جایی ترتیب، حذف، برش ابتدا و انتها، سرعت ۰٫۵ تا ۲ برابر، لایه موسیقی مستقل، کنترل صدای اصلی و خروجی MP4. فیلترهای تصویری، متن و زیرنویس، استیکر، ترنزیشن و چندلایه تصویری در مرحله بعدی توسعه قرار دارند.", color = Color(0xFF9A9DA6), style = MaterialTheme.typography.bodySmall)
                 Text("پردازش روی دستگاه انجام می‌شود؛ فایل‌ها برای تدوین به سرور ارسال نمی‌شوند.", color = Color(0xFF9ED7B2), style = MaterialTheme.typography.labelSmall)
             }
         }
