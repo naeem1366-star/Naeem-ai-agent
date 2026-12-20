@@ -33,8 +33,10 @@ import com.ema.junior.data.JuniorApi
 import com.ema.junior.data.JuniorCourse
 import com.ema.junior.data.JuniorLesson
 import com.ema.junior.data.JuniorMission
+import com.ema.junior.data.JuniorNewsItem
 import com.ema.junior.data.JuniorPost
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 
 private val Ink = Color(0xFF10152B)
 private val Glass = Color(0xD91A2340)
@@ -104,6 +106,10 @@ private fun JuniorApp(auth: AuthRepository) {
     val juniorApi = remember { JuniorApi(auth) }
     var courses by remember { mutableStateOf<List<JuniorCourse>>(emptyList()) }
     var missions by remember { mutableStateOf<List<JuniorMission>>(emptyList()) }
+    var newsItems by remember { mutableStateOf<List<JuniorNewsItem>>(emptyList()) }
+    var newsLoading by remember { mutableStateOf(false) }
+    var newsError by remember { mutableStateOf<String?>(null) }
+    var newsLastUpdated by remember { mutableStateOf<String?>(null) }
     var dataLoading by remember { mutableStateOf(false) }
     var dataError by remember { mutableStateOf<String?>(null) }
     var selectedLesson by remember { mutableStateOf<JuniorLesson?>(null) }
@@ -120,6 +126,13 @@ private fun JuniorApp(auth: AuthRepository) {
 
     LaunchedEffect(page, auth.accessToken) {
         when (page) {
+            "news" -> {
+                newsLoading = true; newsError = null
+                val result = juniorApi.news()
+                if (result.data != null) { newsItems = result.data; newsLastUpdated = java.time.Instant.now().toString() }
+                newsError = result.error
+                newsLoading = false
+            }
             "academy" -> {
                 dataLoading = true; dataError = null
                 val result = juniorApi.academy()
@@ -147,6 +160,22 @@ private fun JuniorApp(auth: AuthRepository) {
                 rewardsData = result.data
                 rewardsError = result.error
                 rewardsLoading = false
+            }
+        }
+    }
+
+    LaunchedEffect(page, auth.accessToken) {
+        if (page == "news") {
+            while (true) {
+                delay(120_000L)
+                val result = juniorApi.news()
+                if (result.data != null) {
+                    newsItems = result.data
+                    newsLastUpdated = java.time.Instant.now().toString()
+                    newsError = null
+                } else {
+                    newsError = result.error
+                }
             }
         }
     }
@@ -287,7 +316,7 @@ private fun JuniorApp(auth: AuthRepository) {
                         onProfile = { profileReturnPage = "community"; page = "profile" }
                     )
                     "rewards" -> JuniorRewardsScreen(wallet = rewardsData, loading = rewardsLoading, error = rewardsError)
-                    "news" -> JuniorNewsScreen(onBack = { page = "home" })
+                    "news" -> JuniorNewsScreen(items = newsItems, loading = newsLoading, error = newsError, lastUpdated = newsLastUpdated, onRefresh = { scope.launch { newsLoading = true; val result = juniorApi.news(); if (result.data != null) { newsItems = result.data; newsLastUpdated = java.time.Instant.now().toString(); newsError = null } else newsError = result.error; newsLoading = false } }, onBack = { page = "home" })
                     "maker" -> JuniorMakerScreen(onBack = { page = "home" })
                     "skills" -> JuniorSkillsScreen(onBack = { page = "home" })
                     "family" -> JuniorFamilyScreen(onBack = { page = "home" })
