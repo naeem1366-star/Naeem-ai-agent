@@ -65,7 +65,9 @@ internal class GisooCatalogClient(private val gatewayUrl: String, private val to
         requestedTypes.map { requestedType ->
             async(Dispatchers.IO) {
                 runCatching {
-                    val request = Request.Builder().url("$root/" + (if (requestedType == "image") "v1/media/models?type=$requestedType" else "v1/gisoo/models?type=$requestedType"))
+                    // Keep every capability on the same Gisoo catalogue. The old image-only
+                    // /v1/media/models endpoint returned the NetArz media list, hiding Gisoo image models.
+                    val request = Request.Builder().url("$root/v1/gisoo/models?type=$requestedType")
                         .header("apikey", EmaSupabaseConfig.PUBLISHABLE_KEY)
                         .header("Authorization", "Bearer $token").get().build()
                     http.newCall(request).execute().use { response ->
