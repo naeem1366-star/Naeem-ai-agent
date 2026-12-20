@@ -2530,7 +2530,9 @@ fun NaeemApp(
                             caps.optBoolean("reference_images") || caps.optBoolean("supports_reference_images") ||
                             candidate.id.contains("nano-banana", true) ||
                             candidate.id in setOf("gemini-3.1-flash-image", "gemini-3-pro-image", "gemini-3.1-flash-lite-image")
-                        hasPrice && (referenceBase64.isNullOrBlank() || acceptsReference)
+                        // Keep free catalogue entries too; the previous hasPrice-only
+                        // predicate silently removed every free image model from the chooser.
+                        (candidate.isFree || hasPrice) && (referenceBase64.isNullOrBlank() || acceptsReference)
                     }
                 }
                 pendingChatToolModels = available
@@ -3880,7 +3882,8 @@ fun NaeemApp(
                             ) {
                                 Surface(
                                     modifier = Modifier.fillMaxWidth(0.94f).widthIn(max = 430.dp)
-                                        .fillMaxHeight(0.88f).padding(12.dp).clickable { },
+                                        .heightIn(min = 280.dp, max = (maxHeight * 0.78f).coerceAtMost(620.dp))
+                                        .padding(12.dp).clickable { },
                                     shape = RoundedCornerShape(22.dp),
                                     color = Color(0xFF171C22),
                                     border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x665E8F99))
@@ -3981,6 +3984,15 @@ fun NaeemApp(
                                                         }
                                                     }
                                                 }
+                                            }
+                                        } else if (pendingChatToolLoading) {
+                                            Column(
+                                                Modifier.fillMaxWidth().padding(vertical = 28.dp),
+                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                                            ) {
+                                                CircularProgressIndicator(color = SupraGlass.Ice, strokeWidth = 2.dp)
+                                                Text("در حال دریافت مدل‌های تصویر از فهرست گیسو…", color = Muted, style = MaterialTheme.typography.bodySmall)
                                             }
                                         } else if (pendingChatToolError.isNotBlank()) {
                                             Text(pendingChatToolError, color = Color(0xFFFFB8B8), style = MaterialTheme.typography.bodySmall)
