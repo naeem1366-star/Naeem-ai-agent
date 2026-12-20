@@ -165,3 +165,41 @@ private fun DiscoveryPanelCard(title:String,body:String,icon:androidx.compose.ui
   Column(Modifier.weight(1f)){Text(title,color=DiscoveryText,fontWeight=FontWeight.Bold,fontSize=14.sp);Spacer(Modifier.height(5.dp));Text(body,color=DiscoveryMuted,fontSize=11.sp,lineHeight=19.sp)}
  }
 }
+
+
+@Composable
+fun JuniorRewardsScreen(wallet:org.json.JSONObject?,loading:Boolean,error:String?) {
+ Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(13.dp)) {
+  Text("گنجینه‌ی پیشرفت",color=DiscoveryText,fontSize=24.sp,fontWeight=FontWeight.Black)
+  Text("امتیازهای واقعی از حساب امن دریافت می‌شوند؛ هیچ عدد آزمایشی نمایش داده نمی‌شود.",color=DiscoveryMuted,fontSize=11.sp)
+  if(loading) CircularProgressIndicator(color=DiscoveryCyan,modifier=Modifier.align(Alignment.CenterHorizontally))
+  if(!error.isNullOrBlank()) DiscoveryPanelCard("دریافت اطلاعات ممکن نشد",error,Icons.Rounded.Lock)
+  if(wallet!=null) {
+   Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+    listOf(Triple("XP",wallet.optInt("xp"),Icons.Rounded.Bolt),Triple("ستاره",wallet.optInt("stars"),Icons.Rounded.Star),Triple("سطح",wallet.optInt("level",1),Icons.Rounded.EmojiEvents)).forEach { stat ->
+     Column(Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(DiscoveryPanel).padding(13.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+      Icon(stat.third,null,tint=DiscoveryGold,modifier=Modifier.size(23.dp))
+      Text(stat.second.toString(),color=DiscoveryText,fontSize=20.sp,fontWeight=FontWeight.Black)
+      Text(stat.first,color=DiscoveryMuted,fontSize=10.sp)
+     }
+    }
+   }
+   val xp=wallet.optInt("xp").coerceAtLeast(0)
+   val levelTarget=100
+   Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(DiscoveryPanel).padding(15.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+    Text("مسیر سطح بعدی",color=DiscoveryText,fontWeight=FontWeight.Bold)
+    LinearProgressIndicator(progress={((xp%levelTarget)/levelTarget.toFloat()).coerceIn(0f,1f)},modifier=Modifier.fillMaxWidth().height(7.dp).clip(CircleShape),color=DiscoveryCyan,trackColor=Color(0x55445472))
+    Text("${xp%levelTarget} از ۱۰۰ XP تا گام بعدی",color=DiscoveryMuted,fontSize=10.sp)
+   }
+   val badges=wallet.optJSONArray("badges") ?: org.json.JSONArray()
+   Text("نشان‌های دریافت‌شده",color=DiscoveryText,fontSize=17.sp,fontWeight=FontWeight.Bold)
+   if(badges.length()==0) DiscoveryPanelCard("اولین نشان در راه است","با یادگیری و انجام مأموریت‌های تأییدشده، نشان‌های واقعی در اینجا ظاهر می‌شوند.",Icons.Rounded.EmojiEvents)
+   else for(i in 0 until badges.length()) {
+    val row=badges.optJSONObject(i) ?: continue
+    val badge=row.optJSONObject("badges") ?: continue
+    DiscoveryPanelCard(badge.optString("title","نشان ایما"),badge.optString("description","نشان ثبت‌شده در حساب"),Icons.Rounded.EmojiEvents)
+   }
+   Text("فروشگاه جایزه در حال حاضر جایزه‌ی فعال قابل دریافت ندارد؛ خرید یا خرج‌کردن CP نمایش داده نمی‌شود تا فهرست واقعی منتشر شود.",color=DiscoveryMuted,fontSize=10.sp)
+  }
+ }
+}
