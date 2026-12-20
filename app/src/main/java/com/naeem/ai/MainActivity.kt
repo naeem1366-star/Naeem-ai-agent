@@ -229,6 +229,13 @@ private fun naeemTypography(isEnglish: Boolean = false): Typography {
     )
 }
 
+private fun isFreeCatalogPrice(rawPrice: String): Boolean {
+    val value = rawPrice.trim().lowercase()
+    if (value.contains("free") || value.contains("رایگان") || value == "0" || value == "$0" || value == "$0.00") return true
+    val numeric = Regex("""-?\\d+(?:[.,]\\d+)?""").find(value)?.value?.replace(',', '.')?.toDoubleOrNull()
+    return numeric != null && numeric <= 0.0
+}
+
 private fun isRecommendedFlagshipChatModel(provider: String, name: String, id: String): Boolean {
     val key = (provider + " " + name + " " + id).lowercase()
         .replace('_', '-').replace(' ', '-')
@@ -1054,10 +1061,8 @@ fun NaeemApp(
     var providerTestStatus by remember { mutableStateOf("") }
     var selectedChatProvider by remember {
         val prefs = context.getSharedPreferences("ema_provider_preferences", Context.MODE_PRIVATE)
-        // A new app session always starts on the verified free route. Paid models require a fresh selection.
-        prefs.edit().putString("chat_provider", "auto")
-            .putBoolean("chat_provider_auto_default_v1", true).apply()
-        mutableStateOf("auto")
+        // Restore the user's last explicit choice; manual selection is their persistent default.
+        mutableStateOf(prefs.getString("chat_provider", "auto") ?: "auto")
     }
     var showChatProviderMenu by remember { mutableStateOf(false) }
     var showEmaChatModelPicker by remember { mutableStateOf(false) }
@@ -2966,10 +2971,10 @@ fun NaeemApp(
                     .onFailure { conversationCloudSyncStatus = "گفت‌وگوی قبلی روی گوشی حفظ شد؛ همگام‌سازی ابری ناموفق بود: ${it.message.orEmpty()}" }
             }
             activeConversationId = conversationStore.create()
-            selectedChatProvider = "auto"
+            // Keep the user's selected chat engine as the default in new conversations.
+            selectedChatProvider = context.getSharedPreferences("ema_provider_preferences", Context.MODE_PRIVATE)
+                .getString("chat_provider", "auto") ?: "auto"
             model = store.model()
-            context.getSharedPreferences("ema_provider_preferences", Context.MODE_PRIVATE)
-                .edit().putString("chat_provider", "auto").apply()
             pendingPaidChatModelId = ""
             pendingPaidFeature = null
             conversationReload++
@@ -3407,13 +3412,7 @@ fun NaeemApp(
                                 ) {
                                     Icon(Icons.Default.Fingerprint, contentDescription = if (isEnglish) "My Digital DNA" else "شناخت دیجیتال من", tint = SupraGlass.Ice)
                                 }
-                                IconButton(
-                                    onClick = { showLiveConversation = true },
-                                    modifier = Modifier.size(32.dp).onGloballyPositioned { toolbarLiveBounds = it.boundsInWindow() }
-                                ) {
-                                    Icon(Icons.Default.GraphicEq, contentDescription = if (isEnglish) "EMA Live" else "ایما لایو؛ گفتگوی زنده با ایما", tint = SupraGlass.Ice)
-                                }
-                                IconButton(
+remove live from upper toolbar                                IconButton(
                                     onClick = { showGisooStudio = true },
                                     enabled = !busy,
                                     modifier = Modifier.size(32.dp).onGloballyPositioned { toolbarPlusBounds = it.boundsInWindow() }
@@ -3423,31 +3422,33 @@ fun NaeemApp(
                             }
                         }
                         if (showEmaChatModelPicker) {
-                            // Hide models whose live catalog entry has no usable price; a paid model must be estimable before selection.
                             val filteredChatModels = emaChatModels.filter { it.price.isNotBlank() }.filter {
                                 val q = emaChatModelSearch.trim()
                                 q.isBlank() || it.name.contains(q, true) || it.id.contains(q, true) || it.provider.contains(q, true)
                             }
+                            val freeChatModels = filteredChatModels.filter { isFreeCatalogPrice(it.price) }
+                                .sortedByDescending { isRecommendedFlagshipChatModel(it.provider, it.name, it.id) }.take(3)
+                            val paidChatModels = filteredChatModels.filterNot { isFreeCatalogPrice(it.price) }
+                                .sortedByDescending { isRecommendedFlagshipChatModel(it.provider, it.name, it.id) }
                             AlertDialog(
                                 onDismissRequest = { showEmaChatModelPicker = false },
                                 modifier = Modifier.fillMaxWidth(0.94f),
                                 containerColor = Panel,
-                                title = { Text("انتخاب مدل گفت‌وگوی EMA", color = Gold) },
+                                title = { Text("انتخاب موتور گفت‌وگوی ایما", color = Color.White) },
                                 text = {
-                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        Text("مدل اصلی ایما یا یکی از مدل‌های فعال گفت‌وگو را انتخاب کن.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                                    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                                         OutlinedTextField(
                                             value = emaChatModelSearch,
                                             onValueChange = { emaChatModelSearch = it },
                                             modifier = Modifier.fillMaxWidth(),
                                             singleLine = true,
-                                            label = { Text("جست‌وجوی مدل یا سازنده") }
+                                            label = { Text("جست‌وجوی مدل") }
                                         )
                                         when {
                                             emaChatModelsLoading -> Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                                                CircularProgressIndicator(color = Gold, modifier = Modifier.size(22.dp))
+                                                CircularProgressIndicator(color = SupraGlass.Ice, modifier = Modifier.size(22.dp))
                                                 Spacer(Modifier.width(9.dp))
-                                                Text("در حال دریافت فهرست زنده مدل‌ها…", color = Color.White)
+                                                Text("در حال دریافت مدل‌ها…", color = Color.White)
                                             }
                                             emaChatModelsError.isNotBlank() -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                                 Text(emaChatModelsError, color = Color(0xFFFF8A80))
@@ -3459,9 +3460,9 @@ fun NaeemApp(
                                                             .onFailure { emaChatModelsError = it.message ?: "دریافت مدل‌ها ناموفق بود." }
                                                         emaChatModelsLoading = false
                                                     }
-                                                }) { Text("تلاش دوباره", color = Gold) }
+                                                }) { Text("تلاش دوباره", color = SupraGlass.Ice) }
                                             }
-                                            else -> LazyColumn(Modifier.fillMaxWidth().heightIn(max = 390.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                            else -> LazyColumn(Modifier.fillMaxWidth().heightIn(max = 330.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                                 item {
                                                     Surface(
                                                         onClick = {
@@ -3469,24 +3470,28 @@ fun NaeemApp(
                                                             context.getSharedPreferences("ema_provider_preferences", Context.MODE_PRIVATE).edit().putString("chat_provider", "auto").apply()
                                                             model = store.model()
                                                             showEmaChatModelPicker = false
-                                                            providerTestStatus = "پلن رایگان ایما فعال شد؛ استفاده از سهمیه رایگان سرویس‌های در دسترس."
+                                                            providerTestStatus = "حالت خودکار رایگان ایما فعال شد."
                                                         },
-                                                        color = SupraGlass.Navy, shape = RoundedCornerShape(10.dp),
-                                                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x668DE6C3))
+                                                        color = SupraGlass.Deep, shape = RoundedCornerShape(9.dp),
+                                                        border = androidx.compose.foundation.BorderStroke(1.dp, SupraGlass.Ice.copy(alpha = 0.55f))
                                                     ) {
-                                                        Row(Modifier.fillMaxWidth().padding(11.dp), verticalAlignment = Alignment.CenterVertically) {
-                                                            Icon(Icons.Default.AutoAwesome, null, tint = SupraGlass.Ice)
-                                                            Spacer(Modifier.width(9.dp))
+                                                        Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                            Icon(Icons.Default.AutoAwesome, null, tint = SupraGlass.Ice, modifier = Modifier.size(18.dp))
+                                                            Spacer(Modifier.width(8.dp))
                                                             Column(Modifier.weight(1f)) {
-                                                                Text("رایگان ایما", color = Color.White, fontWeight = FontWeight.SemiBold)
-                                                                Text("با محدودیت · بدون کسر اعتبار از کیف پول", color = Muted, style = MaterialTheme.typography.labelSmall)
+                                                                Text("خودکار · رایگان", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                                                                Text("انتخاب هوشمند موتور در هر درخواست", color = Muted, style = MaterialTheme.typography.labelSmall)
                                                             }
-                                                            if (selectedChatProvider == "auto") Icon(Icons.Default.CheckCircle, null, tint = SupraGlass.Ice)
+                                                            if (selectedChatProvider == "auto") Icon(Icons.Default.CheckCircle, null, tint = SupraGlass.Ice, modifier = Modifier.size(17.dp))
                                                         }
                                                     }
                                                 }
-                                                items(filteredChatModels.sortedByDescending { isRecommendedFlagshipChatModel(it.provider, it.name, it.id) }, key = { it.id }) { option ->
-                                                    val recommendedFlagship = isRecommendedFlagshipChatModel(option.provider, option.name, option.id)
+                                                if (freeChatModels.isNotEmpty()) item {
+                                                    Text("سه موتور رایگان", color = SupraGlass.Ice, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 5.dp, bottom = 1.dp))
+                                                }
+                                                items(freeChatModels, key = { "free-${it.id}" }) { option ->
+                                                    val selected = selectedChatProvider == "gisoo" && model == option.id
+                                                    val recommended = isRecommendedFlagshipChatModel(option.provider, option.name, option.id)
                                                     Surface(
                                                         onClick = {
                                                             model = option.id
@@ -3494,26 +3499,42 @@ fun NaeemApp(
                                                             selectedChatProvider = "gisoo"
                                                             context.getSharedPreferences("ema_provider_preferences", Context.MODE_PRIVATE).edit().putString("chat_provider", "gisoo").apply()
                                                             showEmaChatModelPicker = false
-                                                            providerTestStatus = "مدل گفت‌وگو انتخاب شد: ${cleanEmaModelName(option.name)}"
+                                                            providerTestStatus = "موتور رایگان انتخاب شد: ${cleanEmaModelName(option.name)}"
                                                         },
-                                                        color = if (model == option.id) SupraGlass.Navy else SupraGlass.Deep,
-                                                        shape = RoundedCornerShape(10.dp)
+                                                        color = if (selected) SupraGlass.Navy else SupraGlass.Deep,
+                                                        shape = RoundedCornerShape(8.dp)
                                                     ) {
-                                                        Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                                            Column(Modifier.weight(1f).padding(end = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                                                Text(
-                                                                    cleanEmaModelName(option.name),
-                                                                    color = Color.White,
-                                                                    fontWeight = FontWeight.Medium,
-                                                                    fontSize = 12.sp,
-                                                                    maxLines = 1,
-                                                                    softWrap = false,
-                                                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                                                                )
-                                                                if (recommendedFlagship) Text("پیشنهادی", color = Color(0xFFFFD54F), fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
-                                                            }
-                                                            if (option.price.isNotBlank()) Text("$", color = Color(0xFFFFD54F), fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 3.dp))
-                                                            if (model == option.id) Icon(Icons.Default.CheckCircle, null, tint = SupraGlass.Ice, modifier = Modifier.size(17.dp))
+                                                        Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                            Text(cleanEmaModelName(option.name), color = Color.White, fontSize = 12.sp, maxLines = 1, modifier = Modifier.weight(1f), overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                                            Text("رایگان", color = SupraGlass.Ice, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 5.dp))
+                                                            if (recommended) Text("پیشنهادی", color = Color(0xFFFFD54F), fontSize = 9.sp)
+                                                            if (selected) Icon(Icons.Default.CheckCircle, null, tint = SupraGlass.Ice, modifier = Modifier.size(16.dp))
+                                                        }
+                                                    }
+                                                }
+                                                if (paidChatModels.isNotEmpty()) item {
+                                                    Text("مدل‌های پولی", color = Color(0xFFFFCC80), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 7.dp, bottom = 1.dp))
+                                                }
+                                                items(paidChatModels, key = { "paid-${it.id}" }) { option ->
+                                                    val selected = selectedChatProvider == "gisoo" && model == option.id
+                                                    val recommended = isRecommendedFlagshipChatModel(option.provider, option.name, option.id)
+                                                    Surface(
+                                                        onClick = {
+                                                            model = option.id
+                                                            store.saveModelFor("chat", option.id)
+                                                            selectedChatProvider = "gisoo"
+                                                            context.getSharedPreferences("ema_provider_preferences", Context.MODE_PRIVATE).edit().putString("chat_provider", "gisoo").apply()
+                                                            showEmaChatModelPicker = false
+                                                            providerTestStatus = "مدل پولی انتخاب شد: ${cleanEmaModelName(option.name)}"
+                                                        },
+                                                        color = if (selected) SupraGlass.Navy else SupraGlass.Deep,
+                                                        shape = RoundedCornerShape(8.dp)
+                                                    ) {
+                                                        Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                            Text(cleanEmaModelName(option.name), color = Color.White, fontSize = 12.sp, maxLines = 1, modifier = Modifier.weight(1f), overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                                            Text("پولی", color = Color(0xFFFFCC80), fontSize = 10.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 5.dp))
+                                                            if (recommended) Text("پیشنهادی", color = Color(0xFFFFD54F), fontSize = 9.sp)
+                                                            if (selected) Icon(Icons.Default.CheckCircle, null, tint = SupraGlass.Ice, modifier = Modifier.size(16.dp))
                                                         }
                                                     }
                                                 }
@@ -3522,8 +3543,7 @@ fun NaeemApp(
                                         }
                                     }
                                 },
-                                confirmButton = { TextButton(onClick = { showEmaChatModelPicker = false }) { Text("بستن", color = Gold) }
-                                }
+                                confirmButton = { TextButton(onClick = { showEmaChatModelPicker = false }) { Text("بستن", color = SupraGlass.Ice) } }
                             )
                         }
                         if (showChatImageEditModelPicker) {
@@ -4411,6 +4431,12 @@ fun NaeemApp(
                                     focusedContainerColor = Color(0x16FFFFFF), unfocusedContainerColor = Color(0x10FFFFFF)
                                 )
                             )
+                            IconButton(
+                                onClick = { showLiveConversation = true },
+                                modifier = Modifier.size(36.dp).onGloballyPositioned { toolbarLiveBounds = it.boundsInWindow() }
+                            ) {
+                                Icon(Icons.Default.GraphicEq, contentDescription = if (isEnglish) "EMA Live" else "ایما لایو؛ گفتگوی زنده با ایما", tint = SupraGlass.Ice)
+                            }
                             IconButton(
                                 onClick = { sendMessage(false) },
                                 enabled = !busy && (prompt.isNotBlank() || !selectedImageBase64.isNullOrBlank() || !selectedFileText.isNullOrBlank() || selectedChatImageBase64s.isNotEmpty()),
