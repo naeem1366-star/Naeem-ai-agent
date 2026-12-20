@@ -28,9 +28,9 @@ fun EmaSocialScreen(
 ) {
     val client = remember { EmaSocialClient() }
     val scope = rememberCoroutineScope()
-    val accent = Color(0xFF8DD9E8)
-    val panel = Color(0xFF10243B)
-    val muted = Color(0xFFB9C8D9)
+    val accent = Color(0xFFD1B078)
+    val panel = Color(0xFF1B1D22)
+    val muted = Color(0xFF9A9DA6)
     var loading by remember { mutableStateOf(true) }
     var working by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
