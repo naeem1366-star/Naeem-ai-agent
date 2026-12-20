@@ -420,17 +420,17 @@ fun ProfessionalVideoDashboard(
             }
         } else {
             val model = selected!!
-            Surface(color = Color(0xFF17271F), shape = RoundedCornerShape(13.dp)) {
+            Surface(color = Color(0xFF202329), shape = RoundedCornerShape(13.dp)) {
                 Column(Modifier.padding(9.dp)) {
                     Text(cleanEmaModelName(model.name), color = Color(0xFFBCE4C5), fontWeight = FontWeight.Bold)
-                    Text(model.description.ifBlank { "تنظیمات این صفحه بر اساس قابلیت‌های اعلام‌شده برای این مدل نمایش داده می‌شود." }, color = Color(0xFFD2DBD4), style = MaterialTheme.typography.bodySmall)
+                    Text(model.description.ifBlank { "تنظیمات این صفحه بر اساس قابلیت‌های اعلام‌شده برای این مدل نمایش داده می‌شود." }, color = Color(0xFFB7B9BE), style = MaterialTheme.typography.bodySmall)
                 }
             }
             when (wizardStep) {
                 0 -> {
                     Text("مرحله ۱ از ۴ · ایده ویدیو", color = Color.White, fontWeight = FontWeight.Bold)
                     Text("اول بگو چه ویدیویی در ذهن داری؛ EMA بعدش سؤال‌های مخصوص همین مدل را می‌پرسد.", color = muted, style = MaterialTheme.typography.bodySmall)
-                    OutlinedTextField(prompt, { prompt = it.take(4000) }, modifier = Modifier.fillMaxWidth().bringIntoViewRequester(promptBringIntoViewRequester).onFocusChanged { focus -> if (focus.isFocused) scope.launch { promptBringIntoViewRequester.bringIntoView() } }, minLines = 2, maxLines = 4, placeholder = { Text("موضوع، سوژه، اتفاق و حال‌وهوای ویدیو را توضیح بده…") }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedBorderColor = silver, unfocusedBorderColor = Color(0xFF46515F)))
+                    OutlinedTextField(prompt, { prompt = it.take(4000) }, modifier = Modifier.fillMaxWidth().bringIntoViewRequester(promptBringIntoViewRequester).onFocusChanged { focus -> if (focus.isFocused) scope.launch { promptBringIntoViewRequester.bringIntoView() } }, minLines = 2, maxLines = 4, placeholder = { Text("موضوع، سوژه، اتفاق و حال‌وهوای ویدیو را توضیح بده…") }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedBorderColor = silver, unfocusedBorderColor = Color(0xFF5B5F66)))
                     Text("${prompt.length}/4000 نویسه", color = muted, style = MaterialTheme.typography.labelSmall)
                     Button(onClick = { wizardStep = 1 }, enabled = prompt.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("ادامه · انتخاب فایل مرجع") }
                 }
@@ -508,7 +508,7 @@ fun ProfessionalVideoDashboard(
                     Text("مرحله ۴ از ۴ · بررسی و تولید", color = Color.White, fontWeight = FontWeight.Bold)
                     if (model.supportsNegativePrompt) {
                         Text("چه چیزی در ویدیو نباشد؟ (اختیاری)", color = Color.White, fontWeight = FontWeight.SemiBold)
-                        OutlinedTextField(negativePrompt, { negativePrompt = it.take(2000) }, modifier = Modifier.fillMaxWidth(), minLines = 2, placeholder = { Text("مثلاً نوشته، واترمارک یا اشیای ناخواسته…") }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedBorderColor = silver, unfocusedBorderColor = Color(0xFF46515F)))
+                        OutlinedTextField(negativePrompt, { negativePrompt = it.take(2000) }, modifier = Modifier.fillMaxWidth(), minLines = 2, placeholder = { Text("مثلاً نوشته، واترمارک یا اشیای ناخواسته…") }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedBorderColor = silver, unfocusedBorderColor = Color(0xFF5B5F66)))
                     }
                     Text("مدل: ${cleanEmaModelName(model.name)}\nمدت: ${seconds} ثانیه\nابعاد: ${size}\nتعداد خروجی: یک ویدیو", color = Color.White, style = MaterialTheme.typography.bodyMedium)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
