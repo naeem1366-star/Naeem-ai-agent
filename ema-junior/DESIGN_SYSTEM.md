@@ -122,5 +122,6 @@ This section supersedes any earlier interpretation that EMA Junior should look l
 
 ### Implementation status
 - The Android home screen has received a first visual pass toward this direction: light canvas, photographic welcome hero, integrated community preview, friendly news prompt, and image-led destination tiles.
+- News, Maker, Skills, Family and Rewards have now received a first light-surface pass with navy typography, softer accent colors and white content cards. Their underlying data, safety and progression behavior is intentionally unchanged.
 - This is not yet a claim that every Android section has been redesigned. Apply the same design language section-by-section and verify navigation, loading/error/empty states, accessibility and build output before release.
 
