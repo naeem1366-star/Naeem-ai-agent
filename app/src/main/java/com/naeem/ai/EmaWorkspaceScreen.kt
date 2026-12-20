@@ -73,12 +73,12 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 
-private val WorkspaceBg = Color(0xFF080A0D)
+private val WorkspaceBg = Color(0xFF101114)
 private val WorkspacePanel = Color(0xFF14171B)
 private val WorkspacePanelAlt = Color(0xFF202429)
 private val WorkspaceGold = Color(0xFFD6B77A)
 private val WorkspacePurple = Color(0xFFD6B77A)
-private val WorkspaceMuted = Color(0xFFA7B0C2)
+private val WorkspaceMuted = Color(0xFF9A9DA6)
 private val WorkspaceGreen = Color(0xFF8AD5AE)
 
 private data class WorkspaceAgent(
@@ -614,12 +614,12 @@ fun EmaWorkspaceScreen(
                     Text("برآورد اولیهٔ مصرف: ${estimated} کردیت · مبلغ نهایی به مصرف واقعی مدل‌ها وابسته است.", color = WorkspaceMuted, fontSize = 10.sp)
                     if (notice.isNotBlank()) Text(notice, color = WorkspaceGreen, fontSize = 10.sp)
                     if (autoVideoBusy) {
-                        Text("تولید خودکار ویدیو · $autoVideoProgress%", color = Color(0xFFB8D5F2), fontSize = 9.sp)
+                        Text("تولید خودکار ویدیو · $autoVideoProgress%", color = Color(0xFFB7B9BE), fontSize = 9.sp)
                         LinearProgressIndicator(
                             progress = { autoVideoProgress.coerceIn(0, 100) / 100f },
                             modifier = Modifier.fillMaxWidth(),
                             color = WorkspaceGold,
-                            trackColor = Color(0xFF293444)
+                            trackColor = Color(0xFF34363C)
                         )
                     }
                     if (error.isNotBlank()) Text(error, color = Color(0xFFFFA5A0), fontSize = 10.sp)
@@ -762,13 +762,13 @@ fun EmaWorkspaceScreen(
                         Modifier.fillMaxWidth()
                             .shadow(18.dp, RoundedCornerShape(28.dp))
                             .clip(RoundedCornerShape(28.dp))
-                            .background(Brush.linearGradient(listOf(Color(0xFF25263A), Color(0xFF111923), Color(0xFF17131F))))
-                            .border(1.dp, Brush.linearGradient(listOf(Color(0x66E5C98F), Color(0x223D9DAB), Color(0x447C68B8))), RoundedCornerShape(28.dp))
+                            .background(Brush.linearGradient(listOf(Color(0xFF292C33), Color(0xFF17191E), Color(0xFF202329))))
+                            .border(1.dp, Brush.linearGradient(listOf(Color(0x66E5C98F), Color(0x225B5F66), Color(0x445B5F66))), RoundedCornerShape(28.dp))
                             .padding(18.dp)
                     ) {
                         Canvas(Modifier.matchParentSize()) {
-                            drawCircle(Color(0x227E75D6), radius = size.minDimension * 0.43f, center = androidx.compose.ui.geometry.Offset(size.width * 0.92f, size.height * 0.06f))
-                            drawCircle(Color(0x1C4CC6C0), radius = size.minDimension * 0.30f, center = androidx.compose.ui.geometry.Offset(size.width * 0.08f, size.height * 0.96f))
+                            drawCircle(Color(0x22D1B078), radius = size.minDimension * 0.43f, center = androidx.compose.ui.geometry.Offset(size.width * 0.92f, size.height * 0.06f))
+                            drawCircle(Color(0x12D1B078), radius = size.minDimension * 0.30f, center = androidx.compose.ui.geometry.Offset(size.width * 0.08f, size.height * 0.96f))
                             drawCircle(Color(0x66D6B77A), radius = size.minDimension * 0.19f, center = androidx.compose.ui.geometry.Offset(size.width * 0.83f, size.height * 0.18f), style = Stroke(width = 1.2.dp.toPx()))
                             drawCircle(Color(0x33FFFFFF), radius = size.minDimension * 0.25f, center = androidx.compose.ui.geometry.Offset(size.width * 0.83f, size.height * 0.18f), style = Stroke(width = 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 7.dp.toPx()))))
                         }
@@ -795,7 +795,7 @@ fun EmaWorkspaceScreen(
                                 }
                             }
                             Text(projectTitle.ifBlank { projectType }.ifBlank { "مأموریت هوشمند ایما" }, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                            Text("خروجی نهایی، گزارش مسیر اجرا و نتیجهٔ تیم ایجنت‌ها در یک فضای یکپارچه.", color = Color(0xFFB8C0D0), fontSize = 11.sp, lineHeight = 18.sp)
+                            Text("خروجی نهایی، گزارش مسیر اجرا و نتیجهٔ تیم ایجنت‌ها در یک فضای یکپارچه.", color = Color(0xFF9A9DA6), fontSize = 11.sp, lineHeight = 18.sp)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                                 listOf("تیم چندایجنتی", "گزارش اجرا", "خروجی مستقل").forEach { label ->
                                     Box(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(Color(0x22FFFFFF)).border(1.dp, Color(0x22FFFFFF), RoundedCornerShape(12.dp)).padding(vertical = 9.dp), contentAlignment = Alignment.Center) {
@@ -809,11 +809,11 @@ fun EmaWorkspaceScreen(
                     if (finalText.isBlank()) {
                         Box(
                             Modifier.fillMaxWidth().shadow(12.dp, RoundedCornerShape(22.dp)).clip(RoundedCornerShape(22.dp))
-                                .background(Brush.linearGradient(listOf(Color(0xFF202632), Color(0xFF141920))))
-                                .border(1.dp, Color(0x334D9EA9), RoundedCornerShape(22.dp)).padding(18.dp)
+                                .background(Brush.linearGradient(listOf(Color(0xFF292C33), Color(0xFF17191E))))
+                                .border(1.dp, Color(0x335B5F66), RoundedCornerShape(22.dp)).padding(18.dp)
                         ) {
                             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Box(Modifier.size(76.dp).shadow(14.dp, CircleShape).clip(CircleShape).background(Brush.radialGradient(listOf(Color(0xFF4A526B), Color(0xFF202738), Color(0xFF111722)))), contentAlignment = Alignment.Center) {
+                                Box(Modifier.size(76.dp).shadow(14.dp, CircleShape).clip(CircleShape).background(Brush.radialGradient(listOf(Color(0xFF34363C), Color(0xFF24262C), Color(0xFF17191E)))), contentAlignment = Alignment.Center) {
                                     Icon(Icons.Default.Memory, null, tint = Color(0xFFE5C98F), modifier = Modifier.size(34.dp))
                                 }
                                 Text("خروجی نهایی هنوز آماده نیست", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
@@ -823,7 +823,7 @@ fun EmaWorkspaceScreen(
                     } else {
                         Card(
                             modifier = Modifier.fillMaxWidth().shadow(14.dp, RoundedCornerShape(22.dp)).border(1.dp, Color(0x447CC7A4), RoundedCornerShape(22.dp)),
-                            colors = CardDefaults.cardColors(containerColor = Color(0xFF151E20)), shape = RoundedCornerShape(22.dp)
+                            colors = CardDefaults.cardColors(containerColor = Color(0xFF1B1D22)), shape = RoundedCornerShape(22.dp)
                         ) {
                             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
                                 Text("خروجی تأییدشدهٔ مأموریت", color = WorkspaceGreen, fontWeight = FontWeight.Bold, fontSize = 13.sp)
@@ -834,7 +834,7 @@ fun EmaWorkspaceScreen(
                             }
                         }
                         taskDetail?.steps?.filter { it.output.isNotBlank() }?.forEach { step ->
-                            Card(colors = CardDefaults.cardColors(containerColor = WorkspacePanel), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().border(1.dp, Color(0x223D9DAB), RoundedCornerShape(16.dp))) {
+                            Card(colors = CardDefaults.cardColors(containerColor = WorkspacePanel), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().border(1.dp, Color(0x225B5F66), RoundedCornerShape(16.dp))) {
                                 Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                                     Text(step.title, color = WorkspaceGold, fontWeight = FontWeight.Bold, fontSize = 11.sp)
                                     Text(step.output, color = Color.White, fontSize = 11.sp, lineHeight = 18.sp)
@@ -1095,7 +1095,7 @@ fun EmaWorkspaceScreen(
                                         Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { runCatching { uriHandler.openUri(source.url) } }.padding(vertical = 5.dp),
                                         verticalArrangement = Arrangement.spacedBy(2.dp)
                                     ) {
-                                        Text("[${index + 1}] ${source.title}", color = Color(0xFFB8D5F2), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                        Text("[${index + 1}] ${source.title}", color = Color(0xFFB7B9BE), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                                         Text(source.url, color = WorkspaceMuted, fontSize = 9.sp, maxLines = 1)
                                     }
                                 }
@@ -1848,7 +1848,7 @@ private fun AgentDeskStation(
                             ProviderLogo(agent.copy(modelMark = agent.mediaProvider, modelLabel = agent.mediaModelLabel, provider = agent.mediaProvider), Modifier.fillMaxSize())
                         }
                         Spacer(Modifier.width(2.dp))
-                        Text("ویدیو · " + agent.mediaModelLabel, color = Color(0xFFB8D5F2), fontSize = 5.5.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        Text("ویدیو · " + agent.mediaModelLabel, color = Color(0xFFB7B9BE), fontSize = 5.5.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     }
                 }
                 Text(if (active) "در حال کار" else "آماده‌به‌کار", color = if (active) Color(0xFFFFD88A) else WorkspaceMuted, fontSize = 6.5.sp)
