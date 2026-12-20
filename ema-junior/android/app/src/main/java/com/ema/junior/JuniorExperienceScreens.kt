@@ -301,6 +301,7 @@ fun JuniorServerLessonScreen(
     onBack: () -> Unit
 ) {
     var selected by remember(lesson.id) { mutableIntStateOf(-1) }
+    var practiceResponse by remember(lesson.id) { mutableStateOf("") }
     val blocks=lesson.content.optJSONArray("blocks")
     var explanation=""
     var practice=""
@@ -318,6 +319,12 @@ fun JuniorServerLessonScreen(
     val context=LocalContext.current
     val tts=remember { TextToSpeech(context) { } }
     DisposableEffect(tts) { onDispose { tts.stop();tts.shutdown() } }
+    val speakingPhrase = if(lesson.languageCode=="en") when(lesson.title) {
+        "سلام و معرفی خودت" -> "Hello! My name is Alex. Nice to meet you."
+        "رنگ‌ها و چیزهای اطراف" -> "The sky is blue. The grass is green."
+        "من دوست دارم" -> "I like music. I like reading."
+        else -> "Hello! How are you today?"
+    } else ""
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(13.dp)) {
         Row(verticalAlignment=Alignment.CenterVertically) {
             IconButton(onClick=onBack){Icon(Icons.Rounded.ArrowBack,null,tint=Color.White)}
@@ -333,9 +340,19 @@ fun JuniorServerLessonScreen(
             }
         }
         if(practice.isNotBlank()) Card(colors=CardDefaults.cardColors(containerColor=Color(0xCC294A52)),shape=RoundedCornerShape(20.dp)) {
-            Column(Modifier.padding(15.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
-                Text("تمرین کن",color=Amber,fontWeight=FontWeight.Bold)
+            Column(Modifier.padding(15.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                Text("تمرین کن · نوشتن",color=Amber,fontWeight=FontWeight.Bold)
                 Text(practice,color=SoftWhite,fontSize=13.sp,lineHeight=21.sp)
+                OutlinedTextField(value=practiceResponse,onValueChange={practiceResponse=it},modifier=Modifier.fillMaxWidth(),placeholder={Text("پاسخت را اینجا بنویس…")},minLines=2,colors=OutlinedTextFieldDefaults.colors(focusedTextColor=Color.White,unfocusedTextColor=Color.White,focusedBorderColor=Aqua,unfocusedBorderColor=Color(0x667F91BD),cursorColor=Aqua))
+                Text("این تمرین نوشتاری فعلاً روی دستگاه می‌ماند و امتیاز سروری ندارد.",color=Pale,fontSize=9.sp)
+            }
+        }
+        if(speakingPhrase.isNotBlank()) Card(colors=CardDefaults.cardColors(containerColor=Panel),shape=RoundedCornerShape(18.dp)) {
+            Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
+                Text("Listening & Speaking · انگلیسی آمریکایی",color=Aqua,fontWeight=FontWeight.Bold,fontSize=12.sp)
+                Text(speakingPhrase,color=SoftWhite,fontSize=15.sp,fontWeight=FontWeight.SemiBold)
+                OutlinedButton(onClick={tts.language=Locale.US;tts.speak(speakingPhrase,TextToSpeech.QUEUE_FLUSH,null,"english_phrase")}) { Icon(Icons.Rounded.VolumeUp,null);Spacer(Modifier.width(6.dp));Text("شنیدن و تکرار با صدای بلند") }
+                Text("ضبط صدا انجام نمی‌شود؛ فقط گوش کن و با صدای خودت تکرار کن.",color=Pale,fontSize=9.sp)
             }
         }
         if(question.isNotBlank()) {
