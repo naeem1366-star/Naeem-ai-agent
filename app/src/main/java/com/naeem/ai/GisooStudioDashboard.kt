@@ -101,10 +101,25 @@ internal class GisooCatalogClient(private val gatewayUrl: String, private val to
                                 .replace(Regex("\\s{2,}"), " ")
                                 .trim(' ', '·', '-', '—')
                             val publicName = publicText(item.optString("name")).ifBlank { id.substringAfterLast('/') }
-                            val publicOwner = publicText(item.optString("owned_by").ifBlank { item.optString("provider") })
-                                .ifBlank { "مدل گیسو" }
-                            val displayProvider = if (publicOwner.contains("گیسو", true) || publicOwner.contains("gisoo", true))
-                                publicOwner else "گیسو · $publicOwner"
+                            // The catalogue source is Gisoo, but the provider filter must represent
+                            // the actual model maker (Google, Anthropic, etc.), never the gateway.
+                            val rawOwner = publicText(item.optString("owned_by").ifBlank { item.optString("provider") })
+                            val idPrefix = id.substringBefore('/').takeIf { it != id }.orEmpty()
+                            val ownerLooksLikeGateway = rawOwner.isBlank() ||
+                                rawOwner.contains("gisoo", true) || rawOwner.contains("گیسو", true)
+                            val inferredMaker = when {
+                                idPrefix.equals("google", true) -> "Google"
+                                idPrefix.equals("anthropic", true) -> "Anthropic"
+                                idPrefix.equals("openai", true) -> "OpenAI"
+                                idPrefix.equals("x-ai", true) || idPrefix.equals("xai", true) -> "xAI"
+                                idPrefix.equals("meta-llama", true) || idPrefix.equals("meta", true) -> "Meta"
+                                idPrefix.equals("mistralai", true) || idPrefix.equals("mistral", true) -> "Mistral"
+                                idPrefix.equals("deepseek", true) -> "DeepSeek"
+                                idPrefix.equals("cohere", true) -> "Cohere"
+                                else -> ""
+                            }
+                            val displayProvider = if (ownerLooksLikeGateway) inferredMaker.ifBlank { "سایر مدل‌ها" }
+                                else rawOwner.removePrefix("گیسو ·").removePrefix("Gisoo ·").trim()
                             val publicDescription = publicText(item.optString("description"))
                             val publicCapabilities = publicText(caps.toString())
                             GisooCatalogModel(id, publicName, displayProvider, publicDescription,
