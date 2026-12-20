@@ -84,8 +84,7 @@ fun JuniorHomeScreen(onNavigate: (String) -> Unit, onProfile: () -> Unit) {
             Column(Modifier.align(Alignment.CenterStart).padding(20.dp)) {
                 Text("دنیای کشف", color=Color.White, fontSize=12.sp, fontWeight=FontWeight.Bold)
                 Spacer(Modifier.height(6.dp))
-                Text("هر روز، یک مهارت
-و یک ماجراجویی تازه", color=Color.White, fontSize=23.sp, fontWeight=FontWeight.Black, lineHeight=30.sp)
+                Text("هر روز، یک مهارت و یک ماجراجویی تازه", color=Color.White, fontSize=23.sp, fontWeight=FontWeight.Black, lineHeight=30.sp)
                 Spacer(Modifier.height(12.dp))
                 Text("شروع کن  ←", color=Amber, fontWeight=FontWeight.Bold, modifier=Modifier.clip(CircleShape).background(Color(0x44313A67)).clickable { onNavigate("academy") }.padding(horizontal=14.dp, vertical=8.dp))
             }
