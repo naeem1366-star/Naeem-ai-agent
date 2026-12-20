@@ -610,30 +610,15 @@ private fun SafetyRuleRow(number: String, rule: String) {
 
 @Composable
 private fun RewardsScreen(xp: Int, stars: Int) {
-    PageTitle("گنجینه جایزه‌ها", "پاداش برای تلاش، خلاقیت و مهربانی", Icons.Rounded.EmojiEvents)
+    PageTitle("گنجینه جایزه‌ها", "پاداش برای یادگیری و تلاش واقعی", Icons.Rounded.EmojiEvents)
     GlassPanel {
-        Text("موجودی و سطح واقعی پس از دریافت امن اطلاعات حساب نمایش داده می‌شود.", color = TextSoft, fontSize = 12.sp, textAlign = TextAlign.Center)
+        Icon(Icons.Rounded.Lock, null, tint = Gold, modifier = Modifier.size(34.dp))
+        Spacer(Modifier.height(10.dp))
+        Text("موجودی و نشان‌های واقعی هنوز از سرویس حساب دریافت نشده‌اند.", color = Color.White, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(6.dp))
+        Text("برای جلوگیری از نمایش امتیاز یا نشان ساختگی، تا زمان اتصال کامل سرویس پاداش، موجودی و وضعیت دریافت جایزه در این صفحه نمایش داده نمی‌شود.", color = TextSoft, fontSize = 12.sp, textAlign = TextAlign.Center)
     }
-    Spacer(Modifier.height(15.dp))
-    listOf("اولین قدم" to "اولین درس را کامل کن", "کاشف طبیعت" to "یک مأموریت طبیعت را انجام بده", "دوست همراه" to "به یک دوست کمک کن").forEachIndexed { i, pair ->
-        GlassPanel {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(48.dp).clip(CircleShape).background(Color(0x443F4D72)), contentAlignment = Alignment.Center) {
-                    Icon(if (i == 0) Icons.Rounded.School else if (i == 1) Icons.Rounded.Park else Icons.Rounded.Favorite, null, tint = if (i == 0) Gold else Muted, modifier = Modifier.size(25.dp))
-                }
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(pair.first, color = Color.White, fontWeight = FontWeight.Bold)
-                    Text(pair.second, color = Muted, fontSize = 12.sp)
-                }
-                Text(if (i == 0) "در راه" else "قفل", color = Muted, fontSize = 11.sp)
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-    }
-    Text("نشان‌ها و موجودی تا زمان اتصال به داده معتبر سرور، به‌صورت نمونه و غیرقابل دریافت نمایش داده می‌شوند.", color = Muted, fontSize = 11.sp, textAlign = TextAlign.Center)
 }
-
 @Composable
 private fun ProfileScreen(email: String, onBack: () -> Unit, onLogout: () -> Unit) {
     PageTitle("پروفایل من", "حساب و امنیت", Icons.Rounded.AccountCircle)
