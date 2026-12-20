@@ -492,6 +492,7 @@ fun GisooStudioDashboard(
                                 ) {
                                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                         Text(model.name, color = Color.White, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium, style = MaterialTheme.typography.bodyLarge, maxLines = 1)
+                                        Text(model.provider, color = Color(0xFF8DE6C3), style = MaterialTheme.typography.labelSmall, maxLines = 1)
                                         Text(if (model.price.isNotBlank()) (if (isEnglish) "Paid · EMA credits per unit" else "پولی · تعرفه به کردیت ایما") else (if (isEnglish) "Price not listed · unavailable until verified" else "تعرفه نامشخص · تا زمان تعیین هزینه اجرا نمی‌شود"), color = if (model.price.isNotBlank()) Color(0xFFFFD18A) else Color(0xFFFF8A80), style = MaterialTheme.typography.labelSmall)
                                         if (model.price.isNotBlank()) Text(model.price, color = Color(0xFFADB8C6), style = MaterialTheme.typography.labelSmall, maxLines = 1)
                                     }
