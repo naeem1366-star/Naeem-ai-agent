@@ -1,0 +1,167 @@
+package com.ema.junior
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+private val DiscoveryPanel = Color(0xD91B2742)
+private val DiscoveryText = Color(0xFFF3F5FF)
+private val DiscoveryMuted = Color(0xFFBBC7E5)
+private val DiscoveryCyan = Color(0xFF83E0E7)
+private val DiscoveryGold = Color(0xFFFFD18B)
+private val DiscoveryViolet = Color(0xFFB5A0FF)
+
+private data class JuniorStory(val category:String,val title:String,val summary:String,val detail:String,val readTime:String)
+private val juniorStories = listOf(
+ JuniorStory("فناوری","هوش مصنوعی چطور تصویر می‌سازد؟","مدل‌های تصویری از الگوهای فراوان یاد می‌گیرند و از توضیح تو تصویر تازه‌ای می‌سازند.","هوش مصنوعی مولد با دیدن نمونه‌های بسیار، رابطه‌ی میان واژه‌ها و ویژگی‌های تصویری را یاد می‌گیرد. وقتی تو می‌نویسی «یک شهر شناور روی ابرها»، مدل تلاش می‌کند تصویری بسازد که با این توصیف هماهنگ باشد. این تصویر الزاماً عکس واقعی نیست؛ ممکن است کاملاً خیالی باشد. همیشه درباره‌ی تصویرهای ساختگی سؤال بپرس و آن‌ها را با واقعیت اشتباه نگیر.","۳ دقیقه"),
+ JuniorStory("فضا","چرا ماه شکل‌های متفاوتی دارد؟","ماهِ هلالی، نیمه و کامل در واقع با نور خورشید و جایگاه ماه ارتباط دارند.","ماه خودش نور تولید نمی‌کند؛ نور خورشید را بازتاب می‌دهد. از زمین، بخش روشن‌شده‌ی ماه را در زاویه‌های مختلف می‌بینیم. به این تغییرها فازهای ماه می‌گویند. یک ماه قمری تقریباً ۲۹٫۵ روز طول می‌کشد. می‌توانی طی یک ماه، هر شب شکل ماه را نقاشی کنی و تغییرش را دنبال کنی.","۲ دقیقه"),
+ JuniorStory("طبیعت","درخت‌ها چگونه آب را بالا می‌برند؟","ریشه‌ها آب را جذب می‌کنند و مسیرهای باریک در تنه، آن را به برگ‌ها می‌رسانند.","آب از خاک وارد ریشه می‌شود و در لوله‌های بسیار باریکی به نام آوند چوبی حرکت می‌کند. تبخیر آب از سطح برگ‌ها به کشیده‌شدن آب به سمت بالا کمک می‌کند. این فرایند بخشی از چرخه‌ی آب در گیاه است. برای دیدن رگبرگ‌ها، یک برگ افتاده را با دقت نگاه کن؛ لازم نیست به گیاه زنده آسیب بزنی.","۳ دقیقه"),
+ JuniorStory("بازی و طراحی","بازی خوب فقط گرافیک قشنگ نیست","قانون‌های روشن، بازخورد خوب و چالش منصفانه بازی را جذاب می‌کنند.","یک بازی خوب معمولاً هدف روشن، قانون قابل فهم، بازخورد سریع و درجه‌ی سختی مناسب دارد. اگر مرحله خیلی آسان باشد، خسته‌کننده می‌شود؛ اگر بیش از حد سخت باشد، بازیکن ناامید می‌شود. طراح بازی با آزمایش و گرفتن نظر بازیکنان، تعادل را پیدا می‌کند. یک بازی کاغذی کوچک طراحی کن و از دوست یا خانواده بخواه امتحانش کنند.","۴ دقیقه"),
+ JuniorStory("علوم","چرا آسمان روز آبی دیده می‌شود؟","مولکول‌های هوا نور آبی خورشید را بیشتر از رنگ‌های دیگر پراکنده می‌کنند.","نور خورشید ترکیبی از رنگ‌های گوناگون است. وقتی نور وارد جو زمین می‌شود، مولکول‌های کوچک هوا طول موج‌های کوتاه‌تر، مثل آبی، را بیشتر در جهت‌های مختلف پخش می‌کنند. به این پدیده پراکندگی رایلی می‌گویند. نزدیک غروب، نور مسیر طولانی‌تری در جو می‌پیماید و رنگ‌های گرم بیشتر به چشم می‌آیند.","۳ دقیقه"),
+ JuniorStory("زندگی و مهارت","چطور یک خبر را بررسی کنیم؟","قبل از بازنشر، منبع، تاریخ و شواهد خبر را بررسی کن.","برای بررسی یک خبر، اول ببین چه کسی آن را منتشر کرده و آیا منبع اصلی مشخص است. تاریخ انتشار را نگاه کن؛ گاهی خبر قدیمی دوباره پخش می‌شود. سپس همان موضوع را در چند منبع معتبر و مستقل بررسی کن. تیتر هیجان‌انگیز به‌تنهایی مدرک نیست. اگر مطمئن نیستی، آن را بازنشر نکن و از یک بزرگ‌تر قابل اعتماد کمک بگیر.","۳ دقیقه")
+)
+
+@Composable
+fun JuniorNewsScreen(onBack:()->Unit) {
+ var category by remember { mutableStateOf("همه") }
+ var selected by remember { mutableStateOf<JuniorStory?>(null) }
+ val categories=listOf("همه","فناوری","فضا","طبیعت","علوم","بازی و طراحی","زندگی و مهارت")
+ val stories=juniorStories.filter { category=="همه" || it.category==category }
+ Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+  DiscoveryHeader("مجله‌ی کاوش","دانستنی‌های کوتاه، قابل بررسی و مناسب نوجوانان",onBack)
+  Text("این مجموعه، محتوای آموزشیِ ویرایش‌شده‌ی داخل برنامه است؛ خبر لحظه‌ای یا فید زنده نیست.",color=DiscoveryMuted,fontSize=11.sp)
+  androidx.compose.foundation.lazy.LazyRow(horizontalArrangement=Arrangement.spacedBy(7.dp)) {
+   items(categories){ c -> FilterChip(selected=category==c,onClick={category=c;selected=null},label={Text(c)},colors=FilterChipDefaults.filterChipColors(selectedContainerColor=Color(0xFF465A8A),labelColor=DiscoveryText,selectedLabelColor=Color.White)) }
+  }
+  if(selected==null) stories.forEach { story ->
+   Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(DiscoveryPanel).clickable { selected=story }.padding(16.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
+    Row(verticalAlignment=Alignment.CenterVertically){ Text(story.category,color=DiscoveryCyan,fontSize=10.sp,fontWeight=FontWeight.Bold); Spacer(Modifier.weight(1f)); Text(story.readTime,color=DiscoveryMuted,fontSize=10.sp) }
+    Text(story.title,color=DiscoveryText,fontSize=17.sp,fontWeight=FontWeight.ExtraBold)
+    Text(story.summary,color=DiscoveryMuted,fontSize=12.sp,lineHeight=19.sp)
+    Text("خواندن مطلب ←",color=DiscoveryGold,fontSize=11.sp,fontWeight=FontWeight.Bold)
+   }
+  } else {
+   TextButton(onClick={selected=null}){Text("← بازگشت به فهرست",color=DiscoveryCyan)}
+   Text(selected!!.category,color=DiscoveryCyan,fontWeight=FontWeight.Bold)
+   Text(selected!!.title,color=DiscoveryText,fontSize=24.sp,fontWeight=FontWeight.Black)
+   Text(selected!!.detail,color=DiscoveryText,fontSize=15.sp,lineHeight=27.sp)
+   DiscoveryPanelCard("یک قدم بعدی","موضوع را با زبان خودت در سه جمله توضیح بده یا یک پرسش تازه درباره‌اش بنویس.",Icons.Rounded.Edit)
+  }
+ }
+}
+
+@Composable
+fun JuniorMakerScreen(onBack:()->Unit) {
+ val projects=listOf(
+  Triple("بازی کاغذی معما","یک مسیر ۵ مرحله‌ای بکش؛ هر مرحله با حل یک معما باز شود.","تفکر منطقی"),
+  Triple("چراغ هشدار رطوبت","با لیوان، دستمال و آب یک آزمایش مشاهده‌ای امن طراحی کن؛ وسایل برقی استفاده نکن.","علوم"),
+  Triple("داستان تعاملی","سه انتخاب برای قهرمان داستان بنویس و برای هر انتخاب یک پایان متفاوت بساز.","داستان‌گویی"),
+  Triple("پوستر حفاظت از طبیعت","یک پوستر با یک پیام روشن و سه راهکار عملی برای کاهش زباله طراحی کن.","طراحی")
+ )
+ var index by remember { mutableIntStateOf(0) }
+ var notes by remember { mutableStateOf("") }
+ var saved by remember { mutableStateOf(false) }
+ val project=projects[index]
+ Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(13.dp)) {
+  DiscoveryHeader("کارگاه ساخت","ایده را به یک پروژه‌ی کوچک تبدیل کن",onBack)
+  Row(horizontalArrangement=Arrangement.spacedBy(7.dp)) { projects.forEachIndexed { i,_ -> Box(Modifier.weight(1f).height(5.dp).clip(CircleShape).background(if(i<=index)DiscoveryCyan else Color(0x55445472))) } }
+  Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Brush.linearGradient(listOf(Color(0xFF354D82),Color(0xFF5A477F),Color(0xFF23616D)))).padding(19.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+   Text("پروژه‌ی ${index+1} از ${projects.size}",color=DiscoveryGold,fontSize=11.sp,fontWeight=FontWeight.Bold)
+   Text(project.first,color=Color.White,fontSize=23.sp,fontWeight=FontWeight.Black)
+   Text(project.second,color=Color.White,fontSize=14.sp,lineHeight=23.sp)
+   Text(project.third,color=DiscoveryGold,fontSize=11.sp)
+  }
+  Text("نقشه‌ی ساخت تو",color=DiscoveryText,fontSize=17.sp,fontWeight=FontWeight.Bold)
+  listOf("هدف پروژه را در یک جمله بنویس.","سه مرحله‌ی انجام کار را مشخص کن.","نتیجه را امتحان کن و یک تغییر بهتر پیشنهاد بده.").forEachIndexed { i,s ->
+   Row(verticalAlignment=Alignment.Top,modifier=Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(DiscoveryPanel).padding(12.dp)){ Text("${i+1}",color=DiscoveryCyan,fontWeight=FontWeight.Black); Spacer(Modifier.width(10.dp)); Text(s,color=DiscoveryText,fontSize=12.sp) }
+  }
+  OutlinedTextField(value=notes,onValueChange={notes=it;saved=false},modifier=Modifier.fillMaxWidth(),label={Text("ایده‌ها و یادداشت‌های من")},minLines=4,colors=OutlinedTextFieldDefaults.colors(focusedTextColor=Color.White,unfocusedTextColor=Color.White,focusedBorderColor=DiscoveryCyan,unfocusedBorderColor=DiscoveryMuted))
+  Text("یادداشت در همین صفحه نگه‌داری می‌شود و هنوز به حساب ابری یا والدین ارسال نمی‌شود.",color=DiscoveryMuted,fontSize=10.sp)
+  if(saved) Text("یادداشت این پروژه ثبت شد.",color=DiscoveryCyan,fontSize=12.sp)
+  Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+   OutlinedButton(onClick={index=(index-1).coerceAtLeast(0);saved=false},modifier=Modifier.weight(1f),enabled=index>0){Text("قبلی")}
+   Button(onClick={if(index<projects.lastIndex){index++;saved=false}else saved=true},modifier=Modifier.weight(1f)){Text(if(index<projects.lastIndex)"پروژه‌ی بعدی" else "پایان مرور")}
+  }
+ }
+}
+
+@Composable
+fun JuniorSkillsScreen(onBack:()->Unit) {
+ val tracks=listOf(
+  Triple("زبان‌های دنیا","شنیدن، گفتن، خواندن و نوشتن؛ از جمله‌های ساده تا گفت‌وگوی واقعی.","امروز: سه جمله درباره‌ی علایقت بنویس."),
+  Triple("علوم و آزمایش","پرسش بساز، فرضیه بده، مشاهده کن و نتیجه را توضیح بده.","امروز: سایه‌ی یک شیء را در دو زمان مقایسه کن."),
+  Triple("برنامه‌نویسی و بازی‌سازی","الگوریتم، شرط، حلقه و طراحی مرحله را با پروژه تمرین کن.","امروز: مراحل یک بازی ساده را روی کاغذ رسم کن."),
+  Triple("هنر و طراحی","ترکیب‌بندی، رنگ، روایت تصویری و ساخت نمونه‌ی اولیه.","امروز: برای یک داستان سه قاب تصویری بکش."),
+  Triple("ریاضی و منطق","الگوها، اندازه‌گیری، احتمال و حل مسئله‌ی چندمرحله‌ای.","امروز: یک مسئله را با دو روش حل کن."),
+  Triple("تاریخ و جغرافیا","زمان، نقشه، فرهنگ‌ها و ارتباط رویدادها را کشف کن.","امروز: مسیر یک رود مهم را روی نقشه پیدا کن."),
+  Triple("رسانه و زندگی","سواد دیجیتال، تشخیص اطلاعات نادرست، همکاری و تصمیم‌گیری.","امروز: منبع یک ادعای اینترنتی را بررسی کن.")
+ )
+ Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+  DiscoveryHeader("نقشه‌ی مهارت‌ها","هفت مسیر برای یادگیری پیوسته و پروژه‌محور",onBack)
+  tracks.forEachIndexed { i,t ->
+   Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(19.dp)).background(DiscoveryPanel).padding(15.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+    Row(verticalAlignment=Alignment.CenterVertically){ Text("${i+1}".padStart(2,'0'),color=DiscoveryGold,fontSize=12.sp,fontWeight=FontWeight.Black); Spacer(Modifier.width(10.dp)); Text(t.first,color=DiscoveryText,fontSize=15.sp,fontWeight=FontWeight.Bold) }
+    Text(t.second,color=DiscoveryMuted,fontSize=11.sp,lineHeight=18.sp)
+    Text(t.third,color=DiscoveryCyan,fontSize=11.sp,fontWeight=FontWeight.SemiBold)
+   }
+  }
+  Text("این نقشه مسیرهای پیشنهادی است؛ تکمیل درس و پیشرفت رسمی فقط با دوره‌های منتشرشده و ثبت معتبر سرور محاسبه می‌شود.",color=DiscoveryMuted,fontSize=10.sp)
+ }
+}
+
+@Composable
+fun JuniorFamilyScreen(onBack:()->Unit) {
+ var expanded by remember { mutableStateOf(0) }
+ val topics=listOf(
+  "حساب و تأیید سرپرست" to "اتصال حساب کودک به سرپرست باید از مسیر امن و تأییدشده انجام شود. این صفحه به‌تنهایی وضعیت تأیید را تغییر نمی‌دهد.",
+  "حریم خصوصی کودک" to "آدرس خانه، مدرسه، شماره تماس و موقعیت مکانی را منتشر نکن. برای مأموریت‌ها ارسال چهره یا ویدئوی بدن لازم نیست.",
+  "گزارش و مسدودسازی" to "اگر محتوایی ناراحتت کرد، آن را گزارش کن، ارتباط را متوقف کن و با بزرگ‌تر مورد اعتماد صحبت کن.",
+  "زمان استفاده و تعادل" to "بین زمان صفحه، خواب، حرکت، بازی آزاد و گفت‌وگو با خانواده تعادل نگه دار. هیچ امتیازی نباید تو را مجبور به آنلاین ماندن کند.",
+  "داده‌ها و هوش مصنوعی" to "صدای کودک یا تصویر چهره نباید بدون رضایت روشن و ضرورت واقعی جمع‌آوری شود. اطلاعات خصوصی را در گفت‌وگو با ابزارهای هوشمند ننویس."
+ )
+ Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+  DiscoveryHeader("همراه خانواده","راهنمای شفاف ایمنی و همراهی والدین",onBack)
+  DiscoveryPanelCard("ایمنی از اولویت‌های ایماست","این صفحه راهنماست؛ وضعیت حساب، مجوز سرپرست یا کنترل‌های والدین را جعل نمی‌کند و هنوز پنل مدیریتی متصل به حساب سرپرست نیست.",Icons.Rounded.FamilyRestroom)
+  topics.forEachIndexed { i,p ->
+   Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp)).background(DiscoveryPanel).clickable{expanded=if(expanded==i)-1 else i}.padding(15.dp)) {
+    Row(verticalAlignment=Alignment.CenterVertically){ Text(p.first,color=DiscoveryText,fontWeight=FontWeight.Bold,fontSize=14.sp,modifier=Modifier.weight(1f)); Icon(if(expanded==i)Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,null,tint=DiscoveryCyan) }
+    if(expanded==i){ Spacer(Modifier.height(8.dp)); Text(p.second,color=DiscoveryMuted,fontSize=12.sp,lineHeight=21.sp) }
+   }
+  }
+  Text("برای فعال‌شدن کنترل‌های واقعی، اتصال حساب والدین و سرویس‌های سمت سرور باید جداگانه تکمیل و آزمایش شود.",color=DiscoveryGold,fontSize=11.sp)
+ }
+}
+
+@Composable
+private fun DiscoveryHeader(title:String,subtitle:String,onBack:()->Unit) {
+ Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+  IconButton(onClick=onBack){Icon(Icons.Rounded.ArrowBack,null,tint=Color.White)}
+  Column(Modifier.weight(1f)){Text(title,color=DiscoveryText,fontSize=23.sp,fontWeight=FontWeight.Black);Text(subtitle,color=DiscoveryMuted,fontSize=11.sp,lineHeight=17.sp)}
+ }
+}
+
+@Composable
+private fun DiscoveryPanelCard(title:String,body:String,icon:androidx.compose.ui.graphics.vector.ImageVector) {
+ Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(19.dp)).background(DiscoveryPanel).padding(15.dp),verticalAlignment=Alignment.Top) {
+  Icon(icon,null,tint=DiscoveryCyan,modifier=Modifier.size(25.dp))
+  Spacer(Modifier.width(10.dp))
+  Column(Modifier.weight(1f)){Text(title,color=DiscoveryText,fontWeight=FontWeight.Bold,fontSize=14.sp);Spacer(Modifier.height(5.dp));Text(body,color=DiscoveryMuted,fontSize=11.sp,lineHeight=19.sp)}
+ }
+}
