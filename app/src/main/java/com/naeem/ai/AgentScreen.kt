@@ -39,7 +39,7 @@ fun AgentScreen(
     var info by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     val gold = Color(0xFFD8B77A)
-    val muted = Color(0xFFB9C5D5)
+    val muted = Color(0xFF9A9DA6)
 
     suspend fun refresh() {
         loading = true
@@ -58,7 +58,7 @@ fun AgentScreen(
     }
 
     Column(
-        Modifier.fillMaxSize().background(Color(0xFF081321)).padding(16.dp),
+        Modifier.fillMaxSize().background(Color(0xFF101114)).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -71,7 +71,7 @@ fun AgentScreen(
                 Icon(Icons.Default.Refresh, null, tint = gold)
             }
         }
-        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF172B40)), shape = RoundedCornerShape(16.dp)) {
+        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1B1D22)), shape = RoundedCornerShape(16.dp)) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(if (isEnglish) "Early access · Task intake" else "نسخهٔ اولیه · ثبت مأموریت", color = gold, fontWeight = FontWeight.Bold)
                 Text(
@@ -126,7 +126,7 @@ fun AgentScreen(
                 Text(if (isEnglish) "Save task" else "ثبت مأموریت در ایجنت")
             }
         }
-        Divider(color = Color(0xFF3A4B5E))
+        Divider(color = Color(0xFF5B5F66))
         Text(if (isEnglish) "Your tasks" else "مأموریت‌های من", color = gold, fontWeight = FontWeight.Bold)
         if (loading && tasks.isEmpty()) Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
             CircularProgressIndicator(color = gold)
@@ -137,7 +137,7 @@ fun AgentScreen(
         } else {
             LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(tasks, key = { it.id }) { task ->
-                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF172B40)), shape = RoundedCornerShape(14.dp)) {
+                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1B1D22)), shape = RoundedCornerShape(14.dp)) {
                         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(task.title, color = Color.White, fontWeight = FontWeight.SemiBold)
                             Text(task.goal, color = muted, fontSize = 12.sp, maxLines = 3)
