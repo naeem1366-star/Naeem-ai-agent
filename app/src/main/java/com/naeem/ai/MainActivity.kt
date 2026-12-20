@@ -3412,7 +3412,7 @@ fun NaeemApp(
                                 ) {
                                     Icon(Icons.Default.Fingerprint, contentDescription = if (isEnglish) "My Digital DNA" else "شناخت دیجیتال من", tint = SupraGlass.Ice)
                                 }
-remove live from upper toolbar                                IconButton(
+                                IconButton(
                                     onClick = { showGisooStudio = true },
                                     enabled = !busy,
                                     modifier = Modifier.size(32.dp).onGloballyPositioned { toolbarPlusBounds = it.boundsInWindow() }
