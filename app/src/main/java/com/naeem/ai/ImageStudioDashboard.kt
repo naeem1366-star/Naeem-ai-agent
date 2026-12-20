@@ -320,7 +320,7 @@ fun ImageStudioDashboard(
                 placeholder = { Text("سوژه، سبک، نور، زاویه دوربین و جزئیات تصویر را بنویس…") },
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedTextColor = Color.White, unfocusedTextColor = Color.White,
-                    focusedBorderColor = SupraGlass.Ice, unfocusedBorderColor = Color(0xFF46515F)
+                    focusedBorderColor = SupraGlass.Ice, unfocusedBorderColor = Color(0xFF5B5F66)
                 )
             )
 
@@ -489,7 +489,7 @@ fun ImageStudioDashboard(
     if (modelPicker) {
         AlertDialog(
             onDismissRequest = { modelPicker = false },
-            containerColor = Color(0xFF17283B),
+            containerColor = Color(0xFF1B1D22),
             title = { Text("مدل‌های تصویر", color = Color.White) },
             text = {
                 LazyColumn(Modifier.heightIn(max = 440.dp)) {
@@ -510,7 +510,7 @@ fun ImageStudioDashboard(
     if (confirmCost) {
         AlertDialog(
             onDismissRequest = { confirmCost = false },
-            containerColor = Color(0xFF17283B),
+            containerColor = Color(0xFF1B1D22),
             title = { Text("تأیید هزینه ساخت تصویر", color = Color.White) },
             text = {
                 Text(
