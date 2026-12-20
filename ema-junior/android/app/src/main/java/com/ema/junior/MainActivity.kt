@@ -33,6 +33,7 @@ import com.ema.junior.data.JuniorApi
 import com.ema.junior.data.JuniorCourse
 import com.ema.junior.data.JuniorLesson
 import com.ema.junior.data.JuniorMission
+import com.ema.junior.data.JuniorPost
 import kotlinx.coroutines.launch
 
 private val Ink = Color(0xFF10152B)
@@ -109,6 +110,10 @@ private fun JuniorApp(auth: AuthRepository) {
     var lessonBusy by remember { mutableStateOf(false) }
     var lessonResult by remember { mutableStateOf("") }
     var missionSubmitting by remember { mutableStateOf(false) }
+    var posts by remember { mutableStateOf<List<JuniorPost>>(emptyList()) }
+    var socialLoading by remember { mutableStateOf(false) }
+    var socialError by remember { mutableStateOf<String?>(null) }
+    var socialSubmitting by remember { mutableStateOf(false) }
 
     LaunchedEffect(page, auth.accessToken) {
         when (page) {
@@ -125,6 +130,13 @@ private fun JuniorApp(auth: AuthRepository) {
                 missions = result.data ?: emptyList()
                 dataError = result.error
                 dataLoading = false
+            }
+            "community" -> {
+                socialLoading = true; socialError = null
+                val result = juniorApi.socialFeed()
+                posts = result.data ?: emptyList()
+                socialError = result.error
+                socialLoading = false
             }
         }
     }
@@ -252,7 +264,18 @@ private fun JuniorApp(auth: AuthRepository) {
                             }
                         }
                     )
-                    "community" -> CommunityScreen(onProfile = { profileReturnPage = "community"; page = "profile" })
+                    "community" -> JuniorCommunityScreen(
+                        posts = posts, loading = socialLoading, error = socialError, submitting = socialSubmitting,
+                        onSubmit = { postType, body, topic ->
+                            scope.launch {
+                                socialSubmitting = true
+                                val result = juniorApi.submitPost(postType, body, topic)
+                                socialSubmitting = false
+                                snackbar.showSnackbar(result.error ?: "نوشته برای بررسی ارسال شد؛ پس از تأیید در جامعه نمایش داده می‌شود.")
+                            }
+                        },
+                        onProfile = { profileReturnPage = "community"; page = "profile" }
+                    )
                     "rewards" -> RewardsScreen()
                     "profile" -> ProfileScreen(
                         email = email,
