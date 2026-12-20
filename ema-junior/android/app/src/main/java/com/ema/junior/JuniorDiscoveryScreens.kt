@@ -160,28 +160,31 @@ fun JuniorSkillsScreen(onBack:()->Unit) {
 }
 
 @Composable
-fun JuniorFamilyScreen(onBack:()->Unit) {
+fun JuniorFamilyScreen(onBack:()->Unit, requesting:Boolean, onRequestGuardian:(String)->Unit) {
  var expanded by remember { mutableStateOf(0) }
+ var guardianEmail by remember { mutableStateOf("") }
  val topics=listOf(
-  "حساب و تأیید سرپرست" to "اتصال حساب کودک به سرپرست باید از مسیر امن و تأییدشده انجام شود. این صفحه به‌تنهایی وضعیت تأیید را تغییر نمی‌دهد.",
+  "حساب و تأیید سرپرست" to "برای فعال شدن امکانات اجتماعی و بعضی مأموریت‌ها، حساب باید به سرپرست قانونی متصل و توسط او تأیید شود.",
   "حریم خصوصی کودک" to "آدرس خانه، مدرسه، شماره تماس و موقعیت مکانی را منتشر نکن. برای مأموریت‌ها ارسال چهره یا ویدئوی بدن لازم نیست.",
   "گزارش و مسدودسازی" to "اگر محتوایی ناراحتت کرد، آن را گزارش کن، ارتباط را متوقف کن و با بزرگ‌تر مورد اعتماد صحبت کن.",
   "زمان استفاده و تعادل" to "بین زمان صفحه، خواب، حرکت، بازی آزاد و گفت‌وگو با خانواده تعادل نگه دار. هیچ امتیازی نباید تو را مجبور به آنلاین ماندن کند.",
   "داده‌ها و هوش مصنوعی" to "صدای کودک یا تصویر چهره نباید بدون رضایت روشن و ضرورت واقعی جمع‌آوری شود. اطلاعات خصوصی را در گفت‌وگو با ابزارهای هوشمند ننویس."
  )
  Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-  DiscoveryHeader("همراه خانواده","راهنمای شفاف ایمنی و همراهی والدین",onBack)
-  DiscoveryPanelCard("ایمنی از اولویت‌های ایماست","این صفحه راهنماست؛ وضعیت حساب، مجوز سرپرست یا کنترل‌های والدین را جعل نمی‌کند و هنوز پنل مدیریتی متصل به حساب سرپرست نیست.",Icons.Rounded.FamilyRestroom)
+  DiscoveryHeader("همراه خانواده","اتصال امن سرپرست و راهنمای ایمنی",onBack)
+  DiscoveryPanelCard("درخواست اتصال سرپرست","ایمیل سرپرست را وارد کن. درخواست برای او ارسال می‌شود و فقط پس از ورود و تأیید از حساب خودش فعال خواهد شد.",Icons.Rounded.FamilyRestroom)
+  OutlinedTextField(value=guardianEmail,onValueChange={guardianEmail=it.trim().take(254)},modifier=Modifier.fillMaxWidth(),label={Text("ایمیل سرپرست")},singleLine=true,keyboardOptions=androidx.compose.foundation.text.KeyboardOptions(keyboardType=androidx.compose.ui.text.input.KeyboardType.Email),colors=OutlinedTextFieldDefaults.colors(focusedTextColor=Color.White,unfocusedTextColor=Color.White,focusedBorderColor=DiscoveryCyan,unfocusedBorderColor=DiscoveryMuted))
+  Button(onClick={onRequestGuardian(guardianEmail)},enabled=guardianEmail.contains("@")&&!requesting,modifier=Modifier.fillMaxWidth()) { Text(if(requesting)"در حال ارسال درخواست…" else "ارسال درخواست برای سرپرست") }
+  Text("ایما رمز عبور یا کد ورود سرپرست را از تو نمی‌خواهد. تأیید فقط در حساب خود سرپرست انجام می‌شود.",color=DiscoveryMuted,fontSize=10.sp)
   topics.forEachIndexed { i,p ->
    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp)).background(DiscoveryPanel).clickable{expanded=if(expanded==i)-1 else i}.padding(15.dp)) {
     Row(verticalAlignment=Alignment.CenterVertically){ Text(p.first,color=DiscoveryText,fontWeight=FontWeight.Bold,fontSize=14.sp,modifier=Modifier.weight(1f)); Icon(if(expanded==i)Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,null,tint=DiscoveryCyan) }
     if(expanded==i){ Spacer(Modifier.height(8.dp)); Text(p.second,color=DiscoveryMuted,fontSize=12.sp,lineHeight=21.sp) }
    }
   }
-  Text("برای فعال‌شدن کنترل‌های واقعی، اتصال حساب والدین و سرویس‌های سمت سرور باید جداگانه تکمیل و آزمایش شود.",color=DiscoveryGold,fontSize=11.sp)
+  Text("کنترل‌های والدین، گزارش و تنظیمات زمانی باید از پنل سرپرست تکمیل شوند؛ این صفحه جایگزین آن پنل نیست.",color=DiscoveryGold,fontSize=11.sp)
  }
 }
-
 @Composable
 private fun DiscoveryHeader(title:String,subtitle:String,onBack:()->Unit) {
  Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
