@@ -29,6 +29,7 @@ class AuthRepository(context: Context) {
     val configured: Boolean get() = BuildConfig.SUPABASE_URL.startsWith("https://") && BuildConfig.SUPABASE_ANON_KEY.isNotBlank()
     val hasSession: Boolean get() = !prefs.getString("access_token", null).isNullOrBlank()
     val accessToken: String? get() = prefs.getString("access_token", null)
+    val userEmail: String get() = prefs.getString("user_email", "").orEmpty()
 
     suspend fun signIn(email: String, password: String): Result = requestAuth(
         "/auth/v1/token?grant_type=password", JSONObject().put("email", email).put("password", password), true
@@ -77,7 +78,8 @@ class AuthRepository(context: Context) {
                     val access = data?.optString("access_token").orEmpty()
                     if (access.isNotBlank()) {
                         prefs.edit().putString("access_token", access)
-                            .putString("refresh_token", data?.optString("refresh_token")).apply()
+                            .putString("refresh_token", data?.optString("refresh_token"))
+                            .putString("user_email", payload.optString("email")).apply()
                         Result(true, "ورود با موفقیت انجام شد.")
                     } else Result(true, "حساب ساخته شد. ایمیلت را برای تأیید بررسی کن.")
                 } else Result(true, "اگر این ایمیل ثبت شده باشد، لینک بازیابی برایت ارسال می‌شود.")
