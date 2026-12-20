@@ -293,6 +293,73 @@ fun JuniorEnglishLessonScreen(onBack:()->Unit) {
 }
 
 @Composable
+fun JuniorServerLessonScreen(
+    lesson: JuniorLesson,
+    busy: Boolean,
+    result: String,
+    onComplete: (Int) -> Unit,
+    onBack: () -> Unit
+) {
+    var selected by remember(lesson.id) { mutableIntStateOf(-1) }
+    val blocks=lesson.content.optJSONArray("blocks")
+    var explanation=""
+    var practice=""
+    var quiz: org.json.JSONObject?=null
+    if(blocks!=null) for(i in 0 until blocks.length()) {
+        val block=blocks.optJSONObject(i) ?: continue
+        when(block.optString("kind")) {
+            "explain" -> explanation=block.optString("text")
+            "practice" -> practice=block.optString("prompt")
+            "quiz" -> quiz=block
+        }
+    }
+    val question=quiz?.optString("question").orEmpty()
+    val options=quiz?.optJSONArray("options")
+    val context=LocalContext.current
+    val tts=remember { TextToSpeech(context) { } }
+    DisposableEffect(tts) { onDispose { tts.stop();tts.shutdown() } }
+    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(13.dp)) {
+        Row(verticalAlignment=Alignment.CenterVertically) {
+            IconButton(onClick=onBack){Icon(Icons.Rounded.ArrowBack,null,tint=Color.White)}
+            Column { Text(lesson.title,color=SoftWhite,fontWeight=FontWeight.ExtraBold,fontSize=20.sp); Text("درس دریافت‌شده از آکادمی",color=Pale,fontSize=10.sp) }
+        }
+        if(explanation.isNotBlank()) Card(colors=CardDefaults.cardColors(containerColor=Panel),shape=RoundedCornerShape(20.dp)) {
+            Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                Text("یاد بگیر",color=Aqua,fontWeight=FontWeight.Bold)
+                Text(explanation,color=SoftWhite,fontSize=14.sp,lineHeight=23.sp)
+                OutlinedButton(onClick={tts.language=Locale.US;tts.speak(explanation,TextToSpeech.QUEUE_FLUSH,null,"lesson_explain")}) {
+                    Icon(Icons.Rounded.VolumeUp,null);Spacer(Modifier.width(6.dp));Text("شنیدن توضیح")
+                }
+            }
+        }
+        if(practice.isNotBlank()) Card(colors=CardDefaults.cardColors(containerColor=Color(0xCC294A52)),shape=RoundedCornerShape(20.dp)) {
+            Column(Modifier.padding(15.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                Text("تمرین کن",color=Amber,fontWeight=FontWeight.Bold)
+                Text(practice,color=SoftWhite,fontSize=13.sp,lineHeight=21.sp)
+            }
+        }
+        if(question.isNotBlank()) {
+            Text("حالا خودت امتحان کن",color=SoftWhite,fontSize=16.sp,fontWeight=FontWeight.ExtraBold)
+            Text(question,color=SoftWhite,fontSize=14.sp,fontWeight=FontWeight.Bold)
+            if(options!=null) for(i in 0 until options.length()) {
+                val option=options.optString(i)
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if(selected==i)Color(0x884A6592) else Panel).clickable(enabled=result.isBlank()&&!busy){selected=i}.padding(11.dp),verticalAlignment=Alignment.CenterVertically) {
+                    RadioButton(selected==i,onClick={if(result.isBlank()&&!busy)selected=i},colors=RadioButtonDefaults.colors(selectedColor=Aqua,unselectedColor=Pale))
+                    Text(option,color=SoftWhite,fontSize=13.sp)
+                }
+            }
+            if(result.isNotBlank()) Text(result,color=Aqua,fontSize=12.sp,fontWeight=FontWeight.Bold)
+            Button(onClick={onComplete(selected)},enabled=selected>=0&&!busy&&result.isBlank(),modifier=Modifier.fillMaxWidth().height(50.dp),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFF5368C8))) {
+                Text(if(busy)"در حال بررسی با سرور…" else if(result.isNotBlank())"پاسخ ارسال شد" else "بررسی پاسخ",color=Color.White,fontWeight=FontWeight.Bold)
+            }
+        } else {
+            Text("برای این درس هنوز تمرین پایانی منتشر نشده است.",color=Pale,fontSize=12.sp)
+        }
+        Text("پاسخ‌نامه در برنامه نگهداری نمی‌شود؛ بررسی و ثبت نتیجه توسط سرور انجام می‌شود.",color=Pale,fontSize=10.sp,textAlign=TextAlign.Center)
+    }
+}
+
+@Composable
 fun JuniorNatureScreen(onBack:()->Unit,onMission:()->Unit) {
     var selected by remember { mutableIntStateOf(0) }
     val topics=listOf(
