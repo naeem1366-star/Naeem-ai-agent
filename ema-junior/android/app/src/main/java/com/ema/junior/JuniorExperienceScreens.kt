@@ -103,6 +103,15 @@ fun JuniorHomeScreen(onNavigate: (String) -> Unit, onProfile: () -> Unit) {
             HomeAction("مأموریت‌ها","بیرون از صفحه",Icons.Rounded.Explore,Amber,Modifier.weight(1f)){onNavigate("missions")}
             HomeAction("دوستان","جامعه امن",Icons.Rounded.Groups,Color(0xFFFFA9B6),Modifier.weight(1f)){onNavigate("community")}
         }
+        Text("بیشتر کشف کن", color=SoftWhite, fontSize=18.sp, fontWeight=FontWeight.ExtraBold)
+        Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+            HomeAction("مجله کاوش","دانستنی‌های کوتاه",Icons.Rounded.Article,Aqua,Modifier.weight(1f)){onNavigate("news")}
+            HomeAction("کارگاه ساخت","پروژه و ایده",Icons.Rounded.Build,Lilac,Modifier.weight(1f)){onNavigate("maker")}
+        }
+        Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+            HomeAction("نقشه مهارت‌ها","۷ مسیر یادگیری",Icons.Rounded.Explore,Amber,Modifier.weight(1f)){onNavigate("skills")}
+            HomeAction("همراه خانواده","ایمنی و راهنما",Icons.Rounded.FamilyRestroom,Color(0xFFFFA9B6),Modifier.weight(1f)){onNavigate("family")}
+        }
         Text("پیشنهاد تصویری امروز", color=SoftWhite, fontSize=18.sp, fontWeight=FontWeight.ExtraBold)
         VisualFeatureCard("چرا برگ‌ها سبزند؟","یک کشف کوتاه در آزمایشگاه طبیعت","گیاه‌شناسی",Icons.Rounded.Eco,listOf(Color(0xFF1F665F),Color(0xFF79A77A))){onNavigate("nature")}
         Text("پیشرفت و امتیازها فقط پس از دریافت داده معتبر حساب نمایش داده می‌شوند.", color=Pale, fontSize=10.sp, textAlign=TextAlign.Center)
