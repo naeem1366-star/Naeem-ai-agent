@@ -28,7 +28,6 @@ class NetArzMediaGatewayClient(
         .build()
 
     private fun publicText(value: String): String = value
-        .replace(Regex("(?i)\\b(?:gisoo|گیسو)\\b"), "")
         .replace(Regex("\\s{2,}"), " ")
         .trim(' ', '·', '-', '—')
 

@@ -65,7 +65,9 @@ internal class GisooCatalogClient(private val gatewayUrl: String, private val to
         requestedTypes.map { requestedType ->
             async(Dispatchers.IO) {
                 runCatching {
-                    val request = Request.Builder().url("$root/" + (if (requestedType == "image") "v1/media/models?type=$requestedType" else "v1/gisoo/models?type=$requestedType"))
+                    // Keep every capability on the same Gisoo catalogue. The old image-only
+                    // /v1/media/models endpoint returned the NetArz media list, hiding Gisoo image models.
+                    val request = Request.Builder().url("$root/v1/gisoo/models?type=$requestedType")
                         .header("apikey", EmaSupabaseConfig.PUBLISHABLE_KEY)
                         .header("Authorization", "Bearer $token").get().build()
                     http.newCall(request).execute().use { response ->
@@ -93,23 +95,50 @@ internal class GisooCatalogClient(private val gatewayUrl: String, private val to
                             val priceText = if (isFree) "رایگان" else priceRates.entries.take(3).joinToString(" · ") { (key, value) -> "$key: ${String.format(java.util.Locale.US, "%.0f", value)} کردیت" }
                             val capText = caps.keys().asSequence().filter { key -> caps.opt(key) !is JSONObject }.take(6)
                                 .map { key -> "$key: ${caps.optString(key)}" }.joinToString(" · ")
+                            // Keep the Gisoo brand visible in the app. It identifies the catalogue
+                            // source and must not be stripped from provider labels.
                             fun publicText(value: String): String = value
-                                .replace(Regex("(?i)\\b(?:gisoo|گیسو)\\b"), "")
                                 .replace(Regex("\\s{2,}"), " ")
                                 .trim(' ', '·', '-', '—')
                             val publicName = publicText(item.optString("name")).ifBlank { id.substringAfterLast('/') }
-                            val publicOwner = publicText(item.optString("owned_by")).ifBlank { "EMA AI" }
+                            // The catalogue source is Gisoo, but the provider filter must represent
+                            // the actual model maker (Google, Anthropic, etc.), never the gateway.
+                            val rawOwner = publicText(item.optString("owned_by").ifBlank { item.optString("provider") })
+                            val idPrefix = id.substringBefore('/').takeIf { it != id }.orEmpty()
+                            val ownerLooksLikeGateway = rawOwner.isBlank() ||
+                                rawOwner.contains("gisoo", true) || rawOwner.contains("گیسو", true)
+                            val inferredMaker = when {
+                                idPrefix.equals("google", true) -> "Google"
+                                idPrefix.equals("anthropic", true) -> "Anthropic"
+                                idPrefix.equals("openai", true) -> "OpenAI"
+                                idPrefix.equals("x-ai", true) || idPrefix.equals("xai", true) -> "xAI"
+                                idPrefix.equals("meta-llama", true) || idPrefix.equals("meta", true) -> "Meta"
+                                idPrefix.equals("mistralai", true) || idPrefix.equals("mistral", true) -> "Mistral"
+                                idPrefix.equals("deepseek", true) -> "DeepSeek"
+                                idPrefix.equals("cohere", true) -> "Cohere"
+                                else -> ""
+                            }
+                            val displayProvider = if (ownerLooksLikeGateway) inferredMaker.ifBlank { "سایر مدل‌ها" }
+                                else rawOwner.removePrefix("گیسو ·").removePrefix("Gisoo ·").trim()
                             val publicDescription = publicText(item.optString("description"))
                             val publicCapabilities = publicText(caps.toString())
-                            GisooCatalogModel(id, publicName, publicOwner, publicDescription,
+                            GisooCatalogModel(id, publicName, displayProvider, publicDescription,
                                 priceText, priceRates, publicText(item.optString("pricing_unit")), publicText(capText), publicCapabilities, isFree)
                         }
                     }
                 }.getOrElse { failure ->
-                    if (type == "all") emptyList() else throw failure
+                    if (type == "all") {
+                        // Allow partial catalogs, but never silently report an empty
+                        // "all models" result when every upstream category failed.
+                        emptyList()
+                    } else throw failure
                 }
             }
-        }.awaitAll().flatten().distinctBy { it.id }.sortedBy { it.name.lowercase() }
+        }.awaitAll().flatten().distinctBy { it.id }.sortedBy { it.name.lowercase() }.also { result ->
+            if (type == "all" && result.isEmpty()) {
+                throw IllegalStateException("فهرست مدل‌های گیسو از سرور خالی برگشت؛ وضعیت اتصال و دسترسی کاتالوگ باید بررسی شود.")
+            }
+        }
     }
 }
 
@@ -478,6 +507,7 @@ fun GisooStudioDashboard(
                                 ) {
                                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                         Text(model.name, color = Color.White, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium, style = MaterialTheme.typography.bodyLarge, maxLines = 1)
+                                        Text(model.provider, color = Color(0xFF8DE6C3), style = MaterialTheme.typography.labelSmall, maxLines = 1)
                                         Text(if (model.price.isNotBlank()) (if (isEnglish) "Paid · EMA credits per unit" else "پولی · تعرفه به کردیت ایما") else (if (isEnglish) "Price not listed · unavailable until verified" else "تعرفه نامشخص · تا زمان تعیین هزینه اجرا نمی‌شود"), color = if (model.price.isNotBlank()) Color(0xFFFFD18A) else Color(0xFFFF8A80), style = MaterialTheme.typography.labelSmall)
                                         if (model.price.isNotBlank()) Text(model.price, color = Color(0xFFADB8C6), style = MaterialTheme.typography.labelSmall, maxLines = 1)
                                     }
