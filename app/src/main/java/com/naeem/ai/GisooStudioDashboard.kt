@@ -215,39 +215,39 @@ fun GisooStudioDashboard(
     }
 
     Column(
-        Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF101D2D), Color(0xFF080D17))))
+        Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF17191E), Color(0xFF101114))))
             .navigationBarsPadding().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("EMA PLUS", color = Color(0xFF8DE6C3), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
+                Text("EMA PLUS", color = Color(0xFFD1B078), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
                 Text(if (isEnglish) "AI Plus" else "EMA Plus", color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                Text(if (isEnglish) "Explore models and open creative workspaces" else "مرکز یکپارچه مدل‌ها و ابزارهای هوشمند EMA", color = Color(0xFFABB9C8), style = MaterialTheme.typography.bodySmall)
+                Text(if (isEnglish) "Explore models and open creative workspaces" else "مرکز یکپارچه مدل‌ها و ابزارهای هوشمند EMA", color = Color(0xFF9A9DA6), style = MaterialTheme.typography.bodySmall)
             }
             IconButton(onClick = onClose) { Text("✕", color = Color.White, fontSize = 20.sp) }
         }
 
         Surface(
-            color = Color(0xFF142A35),
+            color = Color(0xFF202329),
             shape = RoundedCornerShape(14.dp),
-            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF294653))
+            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF5B5F66))
         ) {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(Icons.Default.AutoAwesome, null, tint = Color(0xFF8DE6C3), modifier = Modifier.size(19.dp))
+                Icon(Icons.Default.AutoAwesome, null, tint = Color(0xFFD1B078), modifier = Modifier.size(19.dp))
                 Spacer(Modifier.width(9.dp))
                 Text(
                     if (isEnglish) "One workspace for every AI capability" else "همه ابزارهای هوشمند، در یک فضای یکپارچه",
-                    color = Color(0xFFD8E8E7),
+                    color = Color(0xFFF2F0EA),
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.Medium,
                     modifier = Modifier.weight(1f)
                 )
                 TextButton(onClick = onWallet, contentPadding = PaddingValues(horizontal = 7.dp, vertical = 2.dp)) {
-                    Text(if (isEnglish) "Wallet" else "کیف پول", color = Color(0xFF8DE6C3), style = MaterialTheme.typography.labelMedium)
+                    Text(if (isEnglish) "Wallet" else "کیف پول", color = Color(0xFFD1B078), style = MaterialTheme.typography.labelMedium)
                 }
             }
         }
@@ -257,7 +257,7 @@ fun GisooStudioDashboard(
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Text(if (isEnglish) "EMA Plus" else "EMA Plus", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.headlineSmall)
-                        Text(if (isEnglish) "Your AI workspace, organized around three core experiences." else "مرکز یکپارچه قابلیت‌های هوشمند؛ ساده، مرتب و همیشه در دسترس.", color = Color(0xFF9EADBD), style = MaterialTheme.typography.bodySmall)
+                        Text(if (isEnglish) "Your AI workspace, organized around three core experiences." else "مرکز یکپارچه قابلیت‌های هوشمند؛ ساده، مرتب و همیشه در دسترس.", color = Color(0xFF9A9DA6), style = MaterialTheme.typography.bodySmall)
                     }
                 }
                 item {
@@ -286,9 +286,9 @@ fun GisooStudioDashboard(
                                     cameraDistance = 18f * density
                                 },
                                 color = when (feature.first) {
-                                    "smart" -> Color(0xFF202C49)
-                                    "create" -> Color(0xFF193A40)
-                                    else -> Color(0xFF3A2D3F)
+                                    "smart" -> Color(0xFF292C33)
+                                    "create" -> Color(0xFF24262C)
+                                    else -> Color(0xFF292C33)
                                 },
                                 shape = RoundedCornerShape(20.dp),
                                 border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x668DE6C3))
@@ -300,11 +300,11 @@ fun GisooStudioDashboard(
                                             "create" -> Icons.Default.AutoAwesome
                                             else -> Icons.Default.GraphicEq
                                         },
-                                        null, tint = Color(0xFF8DE6C3), modifier = Modifier.size(25.dp)
+                                        null, tint = Color(0xFFD1B078), modifier = Modifier.size(25.dp)
                                     )
                                     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                         Text(feature.second, color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-                                        Text(feature.third, color = Color(0xFFB7C5D1), style = MaterialTheme.typography.labelSmall, maxLines = 2)
+                                        Text(feature.third, color = Color(0xFFB7B9BE), style = MaterialTheme.typography.labelSmall, maxLines = 2)
                                     }
                                 }
                             }
@@ -315,23 +315,23 @@ fun GisooStudioDashboard(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(if (isEnglish) "All tools" else "منوی همه ابزارها", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
                         Spacer(Modifier.weight(1f))
-                        Text(if (isEnglish) "Explore" else "دسترسی مستقیم", color = Color(0xFF8DE6C3), style = MaterialTheme.typography.labelSmall)
+                        Text(if (isEnglish) "Explore" else "دسترسی مستقیم", color = Color(0xFFD1B078), style = MaterialTheme.typography.labelSmall)
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.padding(top = 9.dp)) {
                         categories.filter { it.first != "all" }.forEach { category ->
                             Surface(
                                 onClick = { selectedType = category.first; selectedModel = ""; expandedModelId = ""; modelSearch = "" },
-                                color = Color(0xFF142235),
+                                color = Color(0xFF1B1D22),
                                 shape = RoundedCornerShape(12.dp),
-                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x222F5064))
+                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x225B5F66))
                             ) {
                                 Row(
                                     Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Icon(category.third, null, tint = Color(0xFF8DE6C3), modifier = Modifier.size(19.dp))
+                                    Icon(category.third, null, tint = Color(0xFFD1B078), modifier = Modifier.size(19.dp))
                                     Spacer(Modifier.width(11.dp))
-                                    Text(category.second, color = Color(0xFFEAF1F6), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                                    Text(category.second, color = Color(0xFFF2F0EA), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                                     Icon(Icons.Default.ArrowForward, null, tint = Color(0xFF71899B), modifier = Modifier.size(15.dp))
                                 }
                             }
@@ -339,7 +339,7 @@ fun GisooStudioDashboard(
                     }
                 }
                 item {
-                    OutlinedButton(onClick = onWallet, modifier = Modifier.fillMaxWidth().height(42.dp), colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF8DE6C3))) {
+                    OutlinedButton(onClick = onWallet, modifier = Modifier.fillMaxWidth().height(42.dp), colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFD1B078))) {
                         Text(if (isEnglish) "Wallet & usage" else "کیف پول و گزارش مصرف")
                     }
                 }
@@ -356,13 +356,13 @@ fun GisooStudioDashboard(
                 }
                 item {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedButton(onClick = { selectedType = "home" }, colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF8DE6C3))) {
+                        OutlinedButton(onClick = { selectedType = "home" }, colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFD1B078))) {
                             Text(if (isEnglish) "EMA Plus" else "بازگشت")
                         }
                         Spacer(Modifier.width(10.dp))
                         Text(groupTitle, color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
                     }
-                    Text(if (isEnglish) "Choose a tool to open its dedicated workspace." else "ابزار موردنظر را انتخاب کن تا وارد صفحه اختصاصی آن شوی.", color = Color(0xFF9EADBD), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 5.dp))
+                    Text(if (isEnglish) "Choose a tool to open its dedicated workspace." else "ابزار موردنظر را انتخاب کن تا وارد صفحه اختصاصی آن شوی.", color = Color(0xFF9A9DA6), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 5.dp))
                 }
                 groupIds.forEach { categoryId ->
                     val category = categories.firstOrNull { it.first == categoryId }
@@ -375,14 +375,14 @@ fun GisooStudioDashboard(
                         ) {
                             Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Surface(color = Color(0xFF24423F), shape = RoundedCornerShape(10.dp)) {
-                                    Icon(category.third, null, tint = Color(0xFF8DE6C3), modifier = Modifier.padding(8.dp).size(19.dp))
+                                    Icon(category.third, null, tint = Color(0xFFD1B078), modifier = Modifier.padding(8.dp).size(19.dp))
                                 }
                                 Spacer(Modifier.width(12.dp))
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                     Text(category.second, color = Color.White, fontWeight = FontWeight.SemiBold)
-                                    Text(categoryDescription(categoryId), color = Color(0xFF9EADBD), style = MaterialTheme.typography.labelSmall)
+                                    Text(categoryDescription(categoryId), color = Color(0xFF9A9DA6), style = MaterialTheme.typography.labelSmall)
                                 }
-                                Icon(Icons.Default.ArrowForward, null, tint = Color(0xFF8DE6C3))
+                                Icon(Icons.Default.ArrowForward, null, tint = Color(0xFFD1B078))
                             }
                         }
                     }
@@ -390,13 +390,13 @@ fun GisooStudioDashboard(
             } else {
                 item {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedButton(onClick = { selectedType = "home"; selectedModel = ""; expandedModelId = ""; error = "" }, colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF8DE6C3))) {
+                        OutlinedButton(onClick = { selectedType = "home"; selectedModel = ""; expandedModelId = ""; error = "" }, colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFD1B078))) {
                             Text(if (isEnglish) "All capabilities" else "همه قابلیت‌ها")
                         }
                         Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f)) {
                             Text(categories.firstOrNull { it.first == selectedType }?.second ?: selectedType, color = Color.White, fontWeight = FontWeight.Bold)
-                            Text(categoryDescription(selectedType), color = Color(0xFF9EADBD), style = MaterialTheme.typography.bodySmall)
+                            Text(categoryDescription(selectedType), color = Color(0xFF9A9DA6), style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }
@@ -406,8 +406,8 @@ fun GisooStudioDashboard(
                             Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(if (isEnglish) "Realtime is a separate streaming connection" else "Realtime با مدل‌های چت معمولی فرق دارد", color = Color(0xFFFFD89B), fontWeight = FontWeight.Bold)
                                 Text(if (isEnglish) "EMA must open a persistent WebSocket session for two-way audio. The normal chat model list cannot provide this by itself." else "برای مکالمه زنده باید نشست WebSocket پایدار و صوت دوطرفه برقرار شود؛ انتخاب یک مدل از فهرست چت به‌تنهایی این قابلیت را ایجاد نمی‌کند.", color = Color(0xFFE7D8C2), style = MaterialTheme.typography.bodySmall)
-                                Text("gpt-realtime-2.1 · gpt-realtime-2.1-mini · gemini-3.8-live · qwen3.8-omni-flash-realtime", color = Color(0xFF8DE6C3), style = MaterialTheme.typography.labelSmall)
-                                Button(onClick = onLive, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8DE6C3), contentColor = Color(0xFF09221D))) {
+                                Text("gpt-realtime-2.1 · gpt-realtime-2.1-mini · gemini-3.8-live · qwen3.8-omni-flash-realtime", color = Color(0xFFD1B078), style = MaterialTheme.typography.labelSmall)
+                                Button(onClick = onLive, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD1B078), contentColor = Color(0xFF09221D))) {
                                     Text(if (isEnglish) "Open Live conversation" else "باز کردن مکالمه زنده")
                                 }
                             }
@@ -421,11 +421,11 @@ fun GisooStudioDashboard(
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
                             placeholder = { Text(if (isEnglish) "Search model name, ID or capability" else "جست‌وجو در نام مدل، شناسه و قابلیت‌ها") },
-                            leadingIcon = { Icon(Icons.Default.Search, null, tint = Color(0xFF8DE6C3)) },
+                            leadingIcon = { Icon(Icons.Default.Search, null, tint = Color(0xFFD1B078)) },
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedTextColor = Color.White, unfocusedTextColor = Color.White,
-                                focusedBorderColor = Color(0xFF8DE6C3), unfocusedBorderColor = Color(0xFF42536A),
-                                cursorColor = Color(0xFF8DE6C3)
+                                focusedBorderColor = Color(0xFFD1B078), unfocusedBorderColor = Color(0xFF42536A),
+                                cursorColor = Color(0xFFD1B078)
                             )
                         )
                     }
@@ -443,10 +443,10 @@ fun GisooStudioDashboard(
                                         .onFailure { error = it.message ?: "خطا در دریافت مدل‌ها" }
                                     loading = false
                                 }
-                            }, enabled = !loading) { Icon(Icons.Default.Search, if (isEnglish) "Refresh" else "به‌روزرسانی", tint = Color(0xFF8DE6C3)) }
+                            }, enabled = !loading) { Icon(Icons.Default.Search, if (isEnglish) "Refresh" else "به‌روزرسانی", tint = Color(0xFFD1B078)) }
                         }
                     }
-                    if (loading) item { LinearProgressIndicator(Modifier.fillMaxWidth(), color = Color(0xFF8DE6C3)) }
+                    if (loading) item { LinearProgressIndicator(Modifier.fillMaxWidth(), color = Color(0xFFD1B078)) }
                     if (error.isNotBlank()) item {
                         Text(error, color = Color(0xFFFFB4AB), style = MaterialTheme.typography.bodySmall)
                         OutlinedButton(onClick = {
@@ -465,7 +465,7 @@ fun GisooStudioDashboard(
                         Surface(
                             color = if (isSelected) Color(0xFF23443F) else Color(0xFF172334),
                             shape = RoundedCornerShape(13.dp),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, if (isSelected) Color(0xFF8DE6C3) else Color(0xFF29394B))
+                            border = androidx.compose.foundation.BorderStroke(1.dp, if (isSelected) Color(0xFFD1B078) else Color(0xFF29394B))
                         ) {
                             Box {
                                 Row(
@@ -481,7 +481,7 @@ fun GisooStudioDashboard(
                                         Text(if (model.price.isNotBlank()) (if (isEnglish) "Paid · EMA credits per unit" else "پولی · تعرفه به کردیت ایما") else (if (isEnglish) "Price not listed · unavailable until verified" else "تعرفه نامشخص · تا زمان تعیین هزینه اجرا نمی‌شود"), color = if (model.price.isNotBlank()) Color(0xFFFFD18A) else Color(0xFFFF8A80), style = MaterialTheme.typography.labelSmall)
                                         if (model.price.isNotBlank()) Text(model.price, color = Color(0xFFADB8C6), style = MaterialTheme.typography.labelSmall, maxLines = 1)
                                     }
-                                    if (isSelected) Icon(Icons.Default.ArrowForward, null, tint = Color(0xFF8DE6C3), modifier = Modifier.size(17.dp))
+                                    if (isSelected) Icon(Icons.Default.ArrowForward, null, tint = Color(0xFFD1B078), modifier = Modifier.size(17.dp))
                                 }
                                 if (expandedModelId == model.id) {
                                     val functionalDescription = model.description.substringBefore("\n").substringBefore(". ").trim().take(190).ifBlank { categoryDescription(selectedType) }
@@ -514,7 +514,7 @@ fun GisooStudioDashboard(
                     }
                 },
                 modifier = Modifier.fillMaxWidth().height(50.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8DE6C3), contentColor = Color(0xFF09221D)),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD1B078), contentColor = Color(0xFF09221D)),
                 shape = RoundedCornerShape(14.dp)
             ) { Text(if (isEnglish) "Open with selected model" else "ورود به ابزار با مدل انتخاب‌شده", fontWeight = FontWeight.Bold) }
         }
