@@ -20,6 +20,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ema.junior.data.JuniorNewsItem
 
 private val DiscoveryPanel = Color(0xD91B2742)
 private val DiscoveryText = Color(0xFFF3F5FF)
@@ -38,31 +39,63 @@ private val juniorStories = listOf(
  JuniorStory("زندگی و مهارت","چطور یک خبر را بررسی کنیم؟","قبل از بازنشر، منبع، تاریخ و شواهد خبر را بررسی کن.","برای بررسی یک خبر، اول ببین چه کسی آن را منتشر کرده و آیا منبع اصلی مشخص است. تاریخ انتشار را نگاه کن؛ گاهی خبر قدیمی دوباره پخش می‌شود. سپس همان موضوع را در چند منبع معتبر و مستقل بررسی کن. تیتر هیجان‌انگیز به‌تنهایی مدرک نیست. اگر مطمئن نیستی، آن را بازنشر نکن و از یک بزرگ‌تر قابل اعتماد کمک بگیر.","۳ دقیقه")
 )
 
+
 @Composable
-fun JuniorNewsScreen(onBack:()->Unit) {
+fun JuniorNewsScreen(
+ items: List<JuniorNewsItem>,
+ loading: Boolean,
+ error: String?,
+ lastUpdated: String?,
+ onRefresh: () -> Unit,
+ onBack: () -> Unit
+) {
  var category by remember { mutableStateOf("همه") }
- var selected by remember { mutableStateOf<JuniorStory?>(null) }
- val categories=listOf("همه","فناوری","فضا","طبیعت","علوم","بازی و طراحی","زندگی و مهارت")
- val stories=juniorStories.filter { category=="همه" || it.category==category }
+ var selected by remember { mutableStateOf<JuniorNewsItem?>(null) }
+ val categories=listOf("همه","science","technology","sports","space","gaming","طبیعت","فناوری")
+ val visible=items.filter { category=="همه" || it.category.equals(category,true) }
  Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-  DiscoveryHeader("مجله‌ی کاوش","دانستنی‌های کوتاه، قابل بررسی و مناسب نوجوانان",onBack)
-  Text("این مجموعه، محتوای آموزشیِ ویرایش‌شده‌ی داخل برنامه است؛ خبر لحظه‌ای یا فید زنده نیست.",color=DiscoveryMuted,fontSize=11.sp)
-  androidx.compose.foundation.lazy.LazyRow(horizontalArrangement=Arrangement.spacedBy(7.dp)) {
-   items(categories){ c -> FilterChip(selected=category==c,onClick={category=c;selected=null},label={Text(c)},colors=FilterChipDefaults.filterChipColors(selectedContainerColor=Color(0xFF465A8A),labelColor=DiscoveryText,selectedLabelColor=Color.White)) }
+  DiscoveryHeader("مجله‌ی کاوش","خبرهای تازه‌ی علم، فناوری، بازی، فضا و ورزش",onBack)
+  Row(verticalAlignment=Alignment.CenterVertically) {
+   Column(Modifier.weight(1f)) {
+    Text(if(lastUpdated==null) "در انتظار دریافت نخستین به‌روزرسانی" else "آخرین دریافت: "+lastUpdated.take(16).replace("T"," "),color=DiscoveryMuted,fontSize=10.sp)
+    Text("جمع‌آوری خودکار هر دو دقیقه؛ نمایش فقط پس از تأیید تحریریه",color=DiscoveryCyan,fontSize=10.sp)
+   }
+   IconButton(onClick=onRefresh,enabled=!loading){Icon(Icons.Rounded.Refresh,null,tint=DiscoveryGold)}
   }
-  if(selected==null) stories.forEach { story ->
-   Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(DiscoveryPanel).clickable { selected=story }.padding(16.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
-    Row(verticalAlignment=Alignment.CenterVertically){ Text(story.category,color=DiscoveryCyan,fontSize=10.sp,fontWeight=FontWeight.Bold); Spacer(Modifier.weight(1f)); Text(story.readTime,color=DiscoveryMuted,fontSize=10.sp) }
-    Text(story.title,color=DiscoveryText,fontSize=17.sp,fontWeight=FontWeight.ExtraBold)
-    Text(story.summary,color=DiscoveryMuted,fontSize=12.sp,lineHeight=19.sp)
-    Text("خواندن مطلب ←",color=DiscoveryGold,fontSize=11.sp,fontWeight=FontWeight.Bold)
+  if(loading) LinearProgressIndicator(Modifier.fillMaxWidth(),color=DiscoveryCyan)
+  if(!error.isNullOrBlank()) DiscoveryPanelCard("دریافت خبرها",error,Icons.Rounded.Info)
+  if(items.isEmpty() && !loading) DiscoveryPanelCard(
+    "خبرهای تازه در صف بررسی‌اند",
+    "خبرها از منابع خبری دریافت می‌شوند، اما تا بررسی صحت، تناسب سنی و آماده‌سازی فارسی در فهرست عمومی نمایش داده نمی‌شوند. این کار از نمایش تیترهای تأییدنشده به کودکان جلوگیری می‌کند.",
+    Icons.Rounded.VerifiedUser
+  )
+  androidx.compose.foundation.lazy.LazyRow(horizontalArrangement=Arrangement.spacedBy(7.dp)) {
+   items(categories){ c -> FilterChip(selected=category==c,onClick={category=c;selected=null},label={Text(when(c){"science"->"علوم";"technology"->"فناوری";"sports"->"ورزش";"space"->"فضا";"gaming"->"بازی";else->c})},colors=FilterChipDefaults.filterChipColors(selectedContainerColor=Color(0xFF465A8A),labelColor=DiscoveryText,selectedLabelColor=Color.White)) }
+  }
+  if(selected==null) {
+   visible.forEach { item ->
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(DiscoveryPanel).clickable { selected=item }.padding(16.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
+     Row(verticalAlignment=Alignment.CenterVertically){Text(item.sourceName,color=DiscoveryCyan,fontSize=10.sp,fontWeight=FontWeight.Bold);Spacer(Modifier.weight(1f));Text(item.category,color=DiscoveryGold,fontSize=10.sp)}
+     Text(item.title,color=DiscoveryText,fontSize=17.sp,fontWeight=FontWeight.ExtraBold)
+     if(item.summary.isNotBlank()) Text(item.summary.replace(Regex("<[^>]*>"),"").take(260),color=DiscoveryMuted,fontSize=12.sp,lineHeight=19.sp)
+     Text("جزئیات خبر ←",color=DiscoveryGold,fontSize=11.sp,fontWeight=FontWeight.Bold)
+    }
    }
   } else {
    TextButton(onClick={selected=null}){Text("← بازگشت به فهرست",color=DiscoveryCyan)}
-   Text(selected!!.category,color=DiscoveryCyan,fontWeight=FontWeight.Bold)
-   Text(selected!!.title,color=DiscoveryText,fontSize=24.sp,fontWeight=FontWeight.Black)
-   Text(selected!!.detail,color=DiscoveryText,fontSize=15.sp,lineHeight=27.sp)
-   DiscoveryPanelCard("یک قدم بعدی","موضوع را با زبان خودت در سه جمله توضیح بده یا یک پرسش تازه درباره‌اش بنویس.",Icons.Rounded.Edit)
+   Text(selected!!.sourceName+" · "+selected!!.category,color=DiscoveryCyan,fontWeight=FontWeight.Bold)
+   Text(selected!!.title,color=DiscoveryText,fontSize=23.sp,fontWeight=FontWeight.Black)
+   Text(selected!!.summary.replace(Regex("<[^>]*>"),""),color=DiscoveryText,fontSize=14.sp,lineHeight=25.sp)
+   Text("این خبر از منبع اصلی دریافت شده است. برای متن کامل و جزئیات بیشتر، منبع اصلی را از مسیر امن مرورگر باز کن.",color=DiscoveryMuted,fontSize=11.sp)
+   Text(selected!!.sourceUrl,color=DiscoveryGold,fontSize=10.sp)
+  }
+  Text("مطالب آموزشی منتخب",color=DiscoveryText,fontSize=16.sp,fontWeight=FontWeight.Bold)
+  juniorStories.take(3).forEach { story ->
+   Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp)).background(DiscoveryPanel).padding(14.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
+    Text(story.category,color=DiscoveryCyan,fontSize=10.sp)
+    Text(story.title,color=DiscoveryText,fontSize=14.sp,fontWeight=FontWeight.Bold)
+    Text(story.summary,color=DiscoveryMuted,fontSize=11.sp,lineHeight=18.sp)
+   }
   }
  }
 }
