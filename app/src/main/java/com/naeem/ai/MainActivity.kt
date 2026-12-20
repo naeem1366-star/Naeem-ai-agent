@@ -3577,25 +3577,27 @@ fun NaeemApp(
                                                     shape = RoundedCornerShape(12.dp),
                                                     border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x335B5F66))
                                                 ) {
-                                                    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                                                        Text(cleanEmaModelName(option.name), color = Color.White, fontWeight = FontWeight.SemiBold)
-                                                        if (userDescription != null) {
-                                                            Text(cleanEmaModelName(userDescription), color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 2)
-                                                        } else {
-                                                            Text(if (pendingImageIsEdit) "سازگار با عکس مرجع" else "مدل ساخت تصویر", color = Muted, style = MaterialTheme.typography.labelSmall)
-                                                        }
+                                                    Row(
+                                                        Modifier.fillMaxWidth().padding(horizontal = 9.dp, vertical = 5.dp),
+                                                        verticalAlignment = Alignment.CenterVertically
+                                                    ) {
                                                         Text(
-                                                            if (estimate > 0.0) "برآورد اولیه: حدود " + java.text.NumberFormat.getNumberInstance(java.util.Locale.US).format(kotlin.math.ceil(estimate * 1.15).toLong().coerceAtLeast(1L)) + " کردیت" else "هزینه در دسترس نیست",
-                                                            color = Muted, style = MaterialTheme.typography.labelSmall
+                                                            cleanEmaModelName(option.name),
+                                                            modifier = Modifier.weight(1f),
+                                                            color = Color.White,
+                                                            fontWeight = FontWeight.Medium,
+                                                            style = MaterialTheme.typography.labelMedium,
+                                                            maxLines = 1
                                                         )
-                                                        Button(
-                                                            onClick = chooseThisModel,
-                                                            enabled = estimate > 0.0,
-                                                            modifier = Modifier.size(0.dp),
-                                                            colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Color(0xFF171D25))
-                                                        ) {
-                                                            Text(if (pendingImageIsEdit) "انتخاب مدل و ادامه" else "انتخاب مدل و ادامه")
-                                                        }
+                                                        Text(
+                                                            if (option.isFree) "رایگان" else if (estimate > 0.0)
+                                                                java.text.NumberFormat.getNumberInstance(java.util.Locale.US).format(kotlin.math.ceil(estimate * 1.15).toLong().coerceAtLeast(1L)) + " کردیت"
+                                                            else "—",
+                                                            color = Muted,
+                                                            style = MaterialTheme.typography.labelSmall
+                                                        )
+                                                        Spacer(Modifier.width(7.dp))
+                                                        Box(Modifier.size(7.dp).background(Gold.copy(alpha = 0.8f), CircleShape))
                                                     }
                                                 }
                                             }
