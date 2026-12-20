@@ -1065,6 +1065,7 @@ fun NaeemApp(
         mutableStateOf(prefs.getString("chat_provider", "auto") ?: "auto")
     }
     var showChatProviderMenu by remember { mutableStateOf(false) }
+    var selectedChatCatalogProviderFilter by remember { mutableStateOf("همه شرکت‌ها") }
     var showEmaChatModelPicker by remember { mutableStateOf(false) }
     var emaChatModels by remember { mutableStateOf<List<GisooCatalogModel>>(emptyList()) }
     var emaChatModelsLoading by remember { mutableStateOf(false) }
@@ -3356,6 +3357,69 @@ fun NaeemApp(
                                     )
                                 }
                             }
+                            Box {
+                                Surface(
+                                    onClick = {
+                                        showChatProviderMenu = true
+                                        if (!emaChatModelsLoaded && !emaChatModelsLoading) {
+                                            emaChatModelsLoading = true
+                                            emaChatModelsError = ""
+                                            scope.launch {
+                                                runCatching { GisooCatalogClient(BuildConfig.CHAT_GATEWAY_URL, chatAccessToken).models("chat") }
+                                                    .onSuccess { emaChatModels = it; emaChatModelsLoaded = true }
+                                                    .onFailure { emaChatModelsError = it.message ?: "دریافت شرکت‌های مدل ناموفق بود." }
+                                                emaChatModelsLoading = false
+                                            }
+                                        }
+                                    },
+                                    enabled = !busy,
+                                    color = SupraGlass.Navy,
+                                    shape = RoundedCornerShape(10.dp),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x558DE6C3))
+                                ) {
+                                    Row(Modifier.padding(horizontal = 7.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(Icons.Default.Business, null, tint = SupraGlass.Ice, modifier = Modifier.size(14.dp))
+                                        Spacer(Modifier.width(4.dp))
+                                        Text(selectedChatCatalogProviderFilter, color = Color.White, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                                        Icon(Icons.Default.ExpandMore, null, tint = SupraGlass.Ice, modifier = Modifier.size(13.dp))
+                                    }
+                                }
+                                DropdownMenu(
+                                    expanded = showChatProviderMenu,
+                                    onDismissRequest = { showChatProviderMenu = false },
+                                    containerColor = Panel
+                                ) {
+                                    DropdownMenuItem(
+                                        text = { Text("همه شرکت‌ها") },
+                                        onClick = { selectedChatCatalogProviderFilter = "همه شرکت‌ها"; showChatProviderMenu = false }
+                                    )
+                                    emaChatModels.map { it.provider.trim() }
+                                        .filter { it.isNotBlank() }.distinct().sorted().forEach { providerName ->
+                                            DropdownMenuItem(
+                                                text = { Text(providerName) },
+                                                onClick = { selectedChatCatalogProviderFilter = providerName; showChatProviderMenu = false }
+                                            )
+                                        }
+                                    if (emaChatModelsLoading) DropdownMenuItem(
+                                        text = { Text("در حال دریافت فهرست شرکت‌ها…") },
+                                        onClick = { }
+                                    )
+                                    if (emaChatModelsError.isNotBlank()) DropdownMenuItem(
+                                        text = { Text("تلاش دوباره") },
+                                        onClick = {
+                                            showChatProviderMenu = false
+                                            emaChatModelsLoading = true
+                                            emaChatModelsError = ""
+                                            scope.launch {
+                                                runCatching { GisooCatalogClient(BuildConfig.CHAT_GATEWAY_URL, chatAccessToken).models("chat") }
+                                                    .onSuccess { emaChatModels = it; emaChatModelsLoaded = true }
+                                                    .onFailure { emaChatModelsError = it.message ?: "دریافت شرکت‌های مدل ناموفق بود." }
+                                                emaChatModelsLoading = false
+                                            }
+                                        }
+                                    )
+                                }
+                            }
                             Surface(
                                 onClick = {
                                     when (composerMode) {
@@ -3424,7 +3488,8 @@ fun NaeemApp(
                         if (showEmaChatModelPicker) {
                             val filteredChatModels = emaChatModels.filter {
                                 val q = emaChatModelSearch.trim()
-                                q.isBlank() || it.name.contains(q, true) || it.id.contains(q, true) || it.provider.contains(q, true)
+                                (selectedChatCatalogProviderFilter == "همه شرکت‌ها" || it.provider.equals(selectedChatCatalogProviderFilter, true)) &&
+                                    (q.isBlank() || it.name.contains(q, true) || it.id.contains(q, true) || it.provider.contains(q, true))
                             }
                             val freeChatModels = filteredChatModels.filter { isFreeCatalogPrice(it.price) }
                                 .sortedByDescending { isRecommendedFlagshipChatModel(it.provider, it.name, it.id) }
