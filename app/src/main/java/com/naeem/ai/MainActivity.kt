@@ -3807,23 +3807,22 @@ fun NaeemApp(
                         }
                         if (showChatToolChooser) {
                             val tool = pendingChatToolType
-                            Box(
+                            BoxWithConstraints(
                                 modifier = Modifier.fillMaxSize()
-                                    .background(Color.Black.copy(alpha = 0.54f))
+                                    .background(Color.Black.copy(alpha = 0.68f))
                                     .clickable { showChatToolChooser = false },
                                 contentAlignment = Alignment.Center
                             ) {
                                 Surface(
                                     modifier = Modifier.fillMaxWidth(0.94f).widthIn(max = 430.dp)
-                                        .padding(12.dp).clickable { },
-
+                                        .fillMaxHeight(0.88f).padding(12.dp).clickable { },
                                     shape = RoundedCornerShape(22.dp),
-                                    color = Panel,
-                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x335E8F99))
+                                    color = Color(0xFF171C22),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x665E8F99))
                                 ) {
                                     Column(
-                                        Modifier.fillMaxWidth().padding(17.dp),
-                                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                                        Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
                                         Row(verticalAlignment = Alignment.CenterVertically) {
                                             Column(Modifier.weight(1f)) {
@@ -3834,6 +3833,10 @@ fun NaeemApp(
                                                 Icon(Icons.Default.Close, contentDescription = "بستن", tint = Muted)
                                             }
                                         }
+                                        Column(
+                                            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+                                            verticalArrangement = Arrangement.spacedBy(9.dp)
+                                        ) {
                                         if (tool == null && pendingChatToolTypes.isNotEmpty()) {
                                             Text("درخواستت چند بخش دارد؛ یکی از ابزارها را انتخاب کن تا محیط اختصاصی آن باز شود.", color = Color.White, style = MaterialTheme.typography.bodySmall)
                                             pendingChatToolTypes.forEach { choice ->
@@ -3973,8 +3976,10 @@ fun NaeemApp(
 
                                         }
                                         }
+                                        }
+                                        HorizontalDivider(color = Color(0x334F8A94))
                                         Row(
-                                            Modifier.fillMaxWidth(),
+                                            Modifier.fillMaxWidth().navigationBarsPadding(),
                                             horizontalArrangement = Arrangement.SpaceBetween,
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
