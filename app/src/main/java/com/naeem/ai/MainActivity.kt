@@ -3440,7 +3440,7 @@ fun NaeemApp(
                                 title = { Text("انتخاب مدل گفت‌وگوی EMA", color = Gold) },
                                 text = {
                                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        Text("مدل اصلی ایما یا یکی از مدل‌های فعال گفت‌وگو را انتخاب کن.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                                        Text("مدل موردنظر را انتخاب کن.", color = Muted, style = MaterialTheme.typography.labelSmall)
                                         OutlinedTextField(
                                             value = emaChatModelSearch,
                                             onValueChange = { emaChatModelSearch = it },
@@ -4381,6 +4381,7 @@ fun NaeemApp(
                                     onClick = {
                                         showComposerMenu = false
                                         showEmaChatModelPicker = true
+                                        pendingChatModelId = if (selectedChatProvider == "auto") "auto" else model
                                         if (!emaChatModelsLoading) {
                                             emaChatModelsLoading = true
                                             emaChatModelsError = ""
