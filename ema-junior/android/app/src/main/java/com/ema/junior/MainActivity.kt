@@ -60,7 +60,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun SharedBackdrop() {
+private fun JuniorBackdrop() {
     Box(
         Modifier.fillMaxSize().background(
             Brush.verticalGradient(
@@ -104,7 +104,7 @@ private fun JuniorApp(auth: AuthRepository) {
     val backTarget = when (page) {
         "lesson" -> "academy"
         "profile" -> profileReturnPage
-        "academy", "missions", "community", "rewards" -> "home"
+        "academy", "nature", "missions", "community", "rewards" -> "home"
         "login", "signup", "recover" -> "welcome"
         else -> "welcome"
     }
@@ -145,7 +145,7 @@ private fun JuniorApp(auth: AuthRepository) {
                 Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 18.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                if (page in listOf("academy", "lesson", "missions", "community", "rewards", "profile")) {
+                if (page in listOf("academy", "lesson", "nature", "missions", "community", "rewards", "profile")) {
                     Row(
                         Modifier.fillMaxWidth().padding(bottom = 10.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -186,25 +186,19 @@ private fun JuniorApp(auth: AuthRepository) {
                             }
                         }
                     )
-                    "home" -> HomeScreen(xp, stars, onNavigate = { page = it }, onProfile = { profileReturnPage = "home"; page = "profile" })
-                    "academy" -> AcademyScreen(
-                        onLesson = { page = "lesson"; selectedAnswer = -1; quizDone = false },
-                        onBack = { page = "home" }
+                    "home" -> JuniorHomeScreen(onNavigate = { page = it }, onProfile = { profileReturnPage = "home"; page = "profile" })
+                    "academy" -> JuniorAcademyScreen(
+                        onLesson = { page = "lesson" },
+                        onNature = { page = "nature" }
                     )
-                    "lesson" -> LessonScreen(
-                        selected = selectedAnswer, done = quizDone,
-                        onSelect = { selectedAnswer = it },
-                        onCheck = {
-                            quizDone = true
-                            // XP and stars must only be granted by the verified server completion response.
-                        },
-                        onBack = { page = "academy" }
+                    "nature" -> JuniorNatureScreen(
+                        onBack = { page = "home" },
+                        onMission = { page = "missions" }
                     )
-                    "missions" -> MissionsScreen(
-                        claimed = missionClaimed,
-                        onClaim = {
-                            missionClaimed = true
-                            scope.launch { snackbar.showSnackbar("این مأموریت هنوز به ثبت و بررسی سرور متصل نیست؛ امتیازی اضافه نشده است.") }
+                    "lesson" -> JuniorEnglishLessonScreen(onBack = { page = "academy" })
+                    "missions" -> JuniorMissionsScreen(
+                        onSubmit = {
+                            scope.launch { snackbar.showSnackbar("درخواست نمایشی است؛ تا اتصال گردش ثبت و بررسی سرور، امتیازی اضافه نمی‌شود.") }
                         }
                     )
                     "community" -> CommunityScreen(onProfile = { profileReturnPage = "community"; page = "profile" })
@@ -220,7 +214,7 @@ private fun JuniorApp(auth: AuthRepository) {
                             }
                         }
                     )
-                    else -> HomeScreen(xp, stars, onNavigate = { page = it }, onProfile = { profileReturnPage = "home"; page = "profile" })
+                    else -> JuniorHomeScreen(onNavigate = { page = it }, onProfile = { profileReturnPage = "home"; page = "profile" })
                 }
                 Spacer(Modifier.height(20.dp))
                 Text("ایما جونیور  •  یاد بگیر، کشف کن، رشد کن", color = Color(0xFFB7C3E2), fontSize = 11.sp, textAlign = TextAlign.Center)
