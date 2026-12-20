@@ -3422,7 +3422,7 @@ fun NaeemApp(
                             }
                         }
                         if (showEmaChatModelPicker) {
-                            val filteredChatModels = emaChatModels.filter { it.price.isNotBlank() }.filter {
+                            val filteredChatModels = emaChatModels.filter {
                                 val q = emaChatModelSearch.trim()
                                 q.isBlank() || it.name.contains(q, true) || it.id.contains(q, true) || it.provider.contains(q, true)
                             }
@@ -3556,7 +3556,7 @@ fun NaeemApp(
                                                     ) {
                                                         Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
                                                             Text(cleanEmaModelName(option.name), color = Color.White, fontSize = 12.sp, maxLines = 1, modifier = Modifier.weight(1f), overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                                                            Text("پولی", color = Color(0xFFFFCC80), fontSize = 10.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 5.dp))
+                                                            Text(if (option.price.isBlank()) "تعرفه نامشخص" else "پولی", color = Color(0xFFFFCC80), fontSize = 10.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 5.dp))
                                                             if (recommended) Text("پیشنهادی", color = Color(0xFFFFD54F), fontSize = 9.sp)
                                                             if (selected) Icon(Icons.Default.CheckCircle, null, tint = SupraGlass.Ice, modifier = Modifier.size(16.dp))
                                                         }
