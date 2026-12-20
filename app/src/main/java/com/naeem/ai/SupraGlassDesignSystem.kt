@@ -36,21 +36,21 @@ import androidx.compose.ui.res.painterResource
 
 /** Shared SUPRA visual language. Keep effects translucent and inexpensive for mid-range phones. */
 object SupraGlass {
-    // EMA Obsidian palette: layered charcoal, cool blue accents, and restrained warm highlights.
-    val Night = Color(0xFF07090C)
-    val Deep = Color(0xFF101317)
-    val Navy = Color(0xFF1A1E23)
-    val Ice = Color(0xFFB7C0CA)
-    val Blue = Color(0xFF8293A5)
-    val Violet = Color(0xFFD0A47D)
-    val Silver = Color(0xFFF0F2F4)
-    val Muted = Color(0xFFA7ADB5)
-    val Glass = Color(0xD0181C21)
-    val GlassStrong = Color(0xC02A3037)
-    val Edge = Color(0x667B858F)
-    val Glow = Color(0x334D5966)
-    val Loading = Color(0xFF9AA2AB)
-    val LoadingTrack = Color(0xFF343A41)
+    // Unified EMA charcoal palette: black, graphite and soft silver with a restrained champagne accent.
+    val Night = Color(0xFF101114)
+    val Deep = Color(0xFF17191E)
+    val Navy = Color(0xFF1B1D22)
+    val Ice = Color(0xFFD1B078)
+    val Blue = Color(0xFFADB1B8)
+    val Violet = Color(0xFFB7A17C)
+    val Silver = Color(0xFFF2F0EA)
+    val Muted = Color(0xFF9A9DA6)
+    val Glass = Color(0xD01B1D22)
+    val GlassStrong = Color(0xC0292C33)
+    val Edge = Color(0x665B5F66)
+    val Glow = Color(0x22D1B078)
+    val Loading = Color(0xFF9A9DA6)
+    val LoadingTrack = Color(0xFF34363C)
 }
 
 @Composable
@@ -59,7 +59,7 @@ fun SupraGlassBackdrop(content: @Composable BoxScope.() -> Unit) {
     val drift = 0.45f
     Box(
         Modifier.fillMaxSize().background(
-            Brush.verticalGradient(listOf(Color(0xFF252A30), SupraGlass.Deep, Color(0xFF15191E), SupraGlass.Night))
+            Brush.verticalGradient(listOf(Color(0xFF202329), SupraGlass.Deep, Color(0xFF15171B), SupraGlass.Night))
         )
     ) {
         // Soft, blurred mountain photography remains behind every screen without reducing text contrast.
@@ -71,20 +71,20 @@ fun SupraGlassBackdrop(content: @Composable BoxScope.() -> Unit) {
         )
         Canvas(Modifier.fillMaxSize()) {
             val radius = size.maxDimension * 0.82f
-            val cyanCenter = Offset(size.width * drift, size.height * 0.18f)
+            val accentCenter = Offset(size.width * drift, size.height * 0.18f)
             drawCircle(
                 Brush.radialGradient(
-                    listOf(SupraGlass.Blue.copy(alpha = 0.14f), SupraGlass.Ice.copy(alpha = 0.06f), Color.Transparent),
-                    center = cyanCenter,
+                    listOf(SupraGlass.Ice.copy(alpha = 0.10f), SupraGlass.Blue.copy(alpha = 0.04f), Color.Transparent),
+                    center = accentCenter,
                     radius = radius
                 ),
                 radius = radius,
-                center = cyanCenter
+                center = accentCenter
             )
             val violetCenter = Offset(size.width * 0.12f, size.height * 0.82f)
             drawCircle(
                 Brush.radialGradient(
-                    listOf(SupraGlass.Violet.copy(alpha = 0.07f), SupraGlass.Blue.copy(alpha = 0.045f), Color.Transparent),
+                    listOf(SupraGlass.Violet.copy(alpha = 0.055f), SupraGlass.Ice.copy(alpha = 0.025f), Color.Transparent),
                     center = violetCenter,
                     radius = size.maxDimension * 0.58f
                 ),
