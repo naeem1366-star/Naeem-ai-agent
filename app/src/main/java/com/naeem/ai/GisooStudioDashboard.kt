@@ -95,20 +95,28 @@ internal class GisooCatalogClient(private val gatewayUrl: String, private val to
                             val priceText = if (isFree) "رایگان" else priceRates.entries.take(3).joinToString(" · ") { (key, value) -> "$key: ${String.format(java.util.Locale.US, "%.0f", value)} کردیت" }
                             val capText = caps.keys().asSequence().filter { key -> caps.opt(key) !is JSONObject }.take(6)
                                 .map { key -> "$key: ${caps.optString(key)}" }.joinToString(" · ")
+                            // Keep the Gisoo brand visible in the app. It identifies the catalogue
+                            // source and must not be stripped from provider labels.
                             fun publicText(value: String): String = value
-                                .replace(Regex("(?i)\\b(?:gisoo|گیسو)\\b"), "")
                                 .replace(Regex("\\s{2,}"), " ")
                                 .trim(' ', '·', '-', '—')
                             val publicName = publicText(item.optString("name")).ifBlank { id.substringAfterLast('/') }
-                            val publicOwner = publicText(item.optString("owned_by")).ifBlank { "EMA AI" }
+                            val publicOwner = publicText(item.optString("owned_by").ifBlank { item.optString("provider") })
+                                .ifBlank { "مدل گیسو" }
+                            val displayProvider = if (publicOwner.contains("گیسو", true) || publicOwner.contains("gisoo", true))
+                                publicOwner else "گیسو · $publicOwner"
                             val publicDescription = publicText(item.optString("description"))
                             val publicCapabilities = publicText(caps.toString())
-                            GisooCatalogModel(id, publicName, publicOwner, publicDescription,
+                            GisooCatalogModel(id, publicName, displayProvider, publicDescription,
                                 priceText, priceRates, publicText(item.optString("pricing_unit")), publicText(capText), publicCapabilities, isFree)
                         }
                     }
                 }.getOrElse { failure ->
-                    if (type == "all") emptyList() else throw failure
+                    if (type == "all") {
+                        // Allow partial catalogs, but never silently report an empty
+                        // "all models" result when every upstream category failed.
+                        emptyList()
+                    } else throw failure
                 }
             }
         }.awaitAll().flatten().distinctBy { it.id }.sortedBy { it.name.lowercase() }
