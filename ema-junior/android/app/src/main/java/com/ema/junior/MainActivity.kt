@@ -29,6 +29,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ema.junior.data.AuthRepository
+import com.ema.junior.data.JuniorApi
+import com.ema.junior.data.JuniorCourse
+import com.ema.junior.data.JuniorLesson
+import com.ema.junior.data.JuniorMission
 import kotlinx.coroutines.launch
 
 private val Ink = Color(0xFF10152B)
@@ -94,13 +98,36 @@ private fun JuniorApp(auth: AuthRepository) {
     var password by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf("") }
-    var selectedAnswer by remember { mutableIntStateOf(-1) }
-    var quizDone by remember { mutableStateOf(false) }
-    var missionClaimed by remember { mutableStateOf(false) }
-    var xp by remember { mutableIntStateOf(120) }
-    var stars by remember { mutableIntStateOf(8) }
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
+    val juniorApi = remember { JuniorApi(auth) }
+    var courses by remember { mutableStateOf<List<JuniorCourse>>(emptyList()) }
+    var missions by remember { mutableStateOf<List<JuniorMission>>(emptyList()) }
+    var dataLoading by remember { mutableStateOf(false) }
+    var dataError by remember { mutableStateOf<String?>(null) }
+    var selectedLesson by remember { mutableStateOf<JuniorLesson?>(null) }
+    var lessonBusy by remember { mutableStateOf(false) }
+    var lessonResult by remember { mutableStateOf("") }
+    var missionSubmitting by remember { mutableStateOf(false) }
+
+    LaunchedEffect(page, auth.accessToken) {
+        when (page) {
+            "academy" -> {
+                dataLoading = true; dataError = null
+                val result = juniorApi.academy()
+                courses = result.data ?: emptyList()
+                dataError = result.error
+                dataLoading = false
+            }
+            "missions" -> {
+                dataLoading = true; dataError = null
+                val result = juniorApi.missions()
+                missions = result.data ?: emptyList()
+                dataError = result.error
+                dataLoading = false
+            }
+        }
+    }
     val backTarget = when (page) {
         "lesson" -> "academy"
         "profile" -> profileReturnPage
@@ -188,21 +215,45 @@ private fun JuniorApp(auth: AuthRepository) {
                     )
                     "home" -> JuniorHomeScreen(onNavigate = { page = it }, onProfile = { profileReturnPage = "home"; page = "profile" })
                     "academy" -> JuniorAcademyScreen(
-                        onLesson = { page = "lesson" },
+                        courses = courses, loading = dataLoading, error = dataError,
+                        onLesson = { selectedLesson = it; lessonResult = ""; page = "lesson" },
                         onNature = { page = "nature" }
                     )
                     "nature" -> JuniorNatureScreen(
                         onBack = { page = "home" },
                         onMission = { page = "missions" }
                     )
-                    "lesson" -> JuniorEnglishLessonScreen(onBack = { page = "academy" })
+                    "lesson" -> {
+                        val lesson = selectedLesson
+                        if (lesson == null) {
+                            Text("درسی انتخاب نشده است.", color = TextSoft)
+                            OutlinedButton(onClick = { page = "academy" }) { Text("بازگشت به آکادمی") }
+                        } else JuniorServerLessonScreen(
+                            lesson = lesson, busy = lessonBusy, result = lessonResult,
+                            onComplete = { answerIndex ->
+                                scope.launch {
+                                    lessonBusy = true
+                                    val result = juniorApi.completeLesson(lesson.id, answerIndex)
+                                    lessonBusy = false
+                                    lessonResult = result.error ?: "پاسخ به سرور رسید؛ نتیجه و امتیاز فقط طبق بررسی سرور ثبت می‌شود."
+                                }
+                            },
+                            onBack = { page = "academy" }
+                        )
+                    }
                     "missions" -> JuniorMissionsScreen(
-                        onSubmit = {
-                            scope.launch { snackbar.showSnackbar("درخواست نمایشی است؛ تا اتصال گردش ثبت و بررسی سرور، امتیازی اضافه نمی‌شود.") }
+                        missions = missions, loading = dataLoading, error = dataError, submitting = missionSubmitting,
+                        onSubmit = { missionId, reflection ->
+                            scope.launch {
+                                missionSubmitting = true
+                                val result = juniorApi.submitMission(missionId, reflection)
+                                missionSubmitting = false
+                                snackbar.showSnackbar(result.error ?: "درخواستت به سرور ارسال شد و برای بررسی ثبت شد؛ امتیاز بعد از تأیید داده می‌شود.")
+                            }
                         }
                     )
                     "community" -> CommunityScreen(onProfile = { profileReturnPage = "community"; page = "profile" })
-                    "rewards" -> RewardsScreen(xp, stars)
+                    "rewards" -> RewardsScreen()
                     "profile" -> ProfileScreen(
                         email = email,
                         onBack = { page = profileReturnPage },
@@ -603,7 +654,7 @@ private fun SafetyRuleRow(number: String, rule: String) {
 }
 
 @Composable
-private fun RewardsScreen(xp: Int, stars: Int) {
+private fun RewardsScreen() {
     PageTitle("گنجینه جایزه‌ها", "پاداش برای یادگیری و تلاش واقعی", Icons.Rounded.EmojiEvents)
     GlassPanel {
         Icon(Icons.Rounded.Lock, null, tint = Gold, modifier = Modifier.size(34.dp))
