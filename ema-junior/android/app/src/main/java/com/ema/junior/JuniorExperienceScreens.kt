@@ -34,6 +34,7 @@ import com.ema.junior.data.JuniorCourse
 import com.ema.junior.data.JuniorLesson
 import com.ema.junior.data.JuniorMission
 import com.ema.junior.data.JuniorPost
+import com.ema.junior.data.JuniorNewsItem
 
 private val Night = Color(0xFF090F20)
 private val Panel = Color(0xD91B2742)
@@ -65,56 +66,91 @@ fun JuniorBackdrop() {
 }
 
 @Composable
-fun JuniorHomeScreen(onNavigate: (String) -> Unit, onProfile: () -> Unit) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+fun JuniorHomeScreen(
+    onNavigate: (String) -> Unit, onProfile: () -> Unit,
+    newsItems: List<JuniorNewsItem>, communityPosts: List<JuniorPost>,
+    newsLoading: Boolean, communityLoading: Boolean,
+    onCommunity: () -> Unit, onNews: () -> Unit
+) {
+    val featuredNews = newsItems.firstOrNull()
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(15.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("سلام، کاشف کوچک! ✨", color=SoftWhite, fontSize=25.sp, fontWeight=FontWeight.Black)
-                Text("امروز یک دنیای تازه منتظر توست.", color=Pale, fontSize=13.sp)
+                Text("سلام رفقا! 👋", color=SoftWhite, fontSize=25.sp, fontWeight=FontWeight.Black)
+                Text("اینجا می‌تونیم یاد بگیریم، کشف کنیم و با هم حرف بزنیم.", color=Pale, fontSize=12.sp)
             }
             IconButton(onClick=onProfile) { Icon(Icons.Rounded.AccountCircle, null, tint=Amber, modifier=Modifier.size(34.dp)) }
         }
-        Box(Modifier.fillMaxWidth().height(204.dp).clip(RoundedCornerShape(28.dp)).background(Brush.linearGradient(listOf(Color(0xFF354D82),Color(0xFF5A477F),Color(0xFF23616D))))) {
-            androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
-                drawCircle(Color.White.copy(alpha=.07f), radius=size.width*.45f, center=androidx.compose.ui.geometry.Offset(size.width*.88f,size.height*.08f))
-                drawCircle(Color(0x337CE2E6), radius=size.width*.25f, center=androidx.compose.ui.geometry.Offset(size.width*.92f,size.height*.85f))
-                val hill = androidx.compose.ui.graphics.Path().apply { moveTo(0f,size.height*.82f); quadraticTo(size.width*.35f,size.height*.45f,size.width*.58f,size.height*.78f); quadraticTo(size.width*.82f,size.height*.48f,size.width,size.height*.72f); lineTo(size.width,size.height); lineTo(0f,size.height); close() }
-                drawPath(hill, Color(0x5548A2A0))
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(27.dp)).background(Brush.linearGradient(listOf(Color(0xF02D426D),Color(0xF01E2B49),Color(0xF02C3157)))).padding(16.dp), verticalArrangement=Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment=Alignment.CenterVertically) {
+                Box(Modifier.size(42.dp).clip(CircleShape).background(Color(0xFF526B9C)), contentAlignment=Alignment.Center) { Icon(Icons.Rounded.AutoAwesome, null, tint=Amber, modifier=Modifier.size(23.dp)) }
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("ایما جونیور", color=Aqua, fontSize=14.sp, fontWeight=FontWeight.Black)
+                    Text("گپ و گفت بچه‌ها · فضای امن و دوستانه", color=Pale, fontSize=10.sp)
+                }
+                Text("● جمع دوستان", color=Color(0xFF9FE6C2), fontSize=10.sp, fontWeight=FontWeight.Bold)
             }
-            Column(Modifier.align(Alignment.CenterStart).padding(20.dp)) {
-                Text("دنیای کشف", color=Color.White, fontSize=12.sp, fontWeight=FontWeight.Bold)
-                Spacer(Modifier.height(6.dp))
-                Text("هر روز، یک مهارت و یک ماجراجویی تازه", color=Color.White, fontSize=23.sp, fontWeight=FontWeight.Black, lineHeight=30.sp)
-                Spacer(Modifier.height(12.dp))
-                Text("شروع کن  ←", color=Amber, fontWeight=FontWeight.Bold, modifier=Modifier.clip(CircleShape).background(Color(0x44313A67)).clickable { onNavigate("academy") }.padding(horizontal=14.dp, vertical=8.dp))
+            Text("سلام بچه‌ها! امروز چه چیز جالبی کشف کردید؟ من چندتا موضوع تازه آوردم تا با هم درباره‌شون گپ بزنیم. 💬", color=SoftWhite, fontSize=15.sp, lineHeight=24.sp, fontWeight=FontWeight.SemiBold)
+            if (featuredNews != null) {
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(19.dp)).background(Color(0x553D527C)).clickable(onClick=onNews).padding(13.dp), verticalArrangement=Arrangement.spacedBy(7.dp)) {
+                    Text("موضوع داغ امروز · ${featuredNews.category}", color=Amber, fontSize=10.sp, fontWeight=FontWeight.Bold)
+                    Text(featuredNews.title, color=Color.White, fontSize=16.sp, fontWeight=FontWeight.ExtraBold, lineHeight=23.sp)
+                    val summary = featuredNews.summary.replace(Regex("<[^>]*>"), "").replace(Regex("\\s+"), " ").trim()
+                    if (summary.isNotBlank()) Text(summary.take(125) + if(summary.length>125) "…" else "", color=Pale, fontSize=11.sp, lineHeight=18.sp)
+                    Text("ایما: نظرتون چیه؟ بیاید درباره‌ش حرف بزنیم ←", color=Aqua, fontSize=11.sp, fontWeight=FontWeight.Bold)
+                }
+            } else {
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0x553D527C)).padding(13.dp)) {
+                    Text(if(newsLoading) "دارم موضوع‌های تازه رو پیدا می‌کنم…" else "به‌زودی موضوع‌های تازه و بررسی‌شده رو همین‌جا با هم می‌بینیم.", color=Pale, fontSize=12.sp)
+                }
             }
-            Icon(Icons.Rounded.AutoAwesome, null, tint=Color(0x99FFFFFF), modifier=Modifier.align(Alignment.TopEnd).padding(22.dp).size(28.dp))
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0x443F527D)).clickable(onClick=onCommunity).padding(13.dp), verticalAlignment=Alignment.CenterVertically) {
+                Icon(Icons.Rounded.ChatBubbleOutline, null, tint=Aqua)
+                Spacer(Modifier.width(9.dp))
+                Text("بیا توی گفت‌وگوی بچه‌ها شرکت کن", color=SoftWhite, fontSize=12.sp, fontWeight=FontWeight.Bold, modifier=Modifier.weight(1f))
+                Icon(Icons.Rounded.ArrowBack, null, tint=Amber)
+            }
         }
-        Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-            HomeStat("مسیرهای یادگیری","۸ حوزه",Icons.Rounded.School,Aqua,Modifier.weight(1f))
-            HomeStat("کشف‌های واقعی","هر روز",Icons.Rounded.Explore,Amber,Modifier.weight(1f))
+        Row(verticalAlignment=Alignment.CenterVertically) {
+            Text("گفت‌وگوهای جمع", color=SoftWhite, fontSize=18.sp, fontWeight=FontWeight.ExtraBold, modifier=Modifier.weight(1f))
+            TextButton(onClick=onCommunity) { Text("همه گفت‌وگوها ←", color=Aqua, fontSize=10.sp) }
         }
-        Text("از کجا شروع کنیم؟", color=SoftWhite, fontSize=18.sp, fontWeight=FontWeight.ExtraBold)
+        if (communityLoading && communityPosts.isEmpty()) LinearProgressIndicator(Modifier.fillMaxWidth(), color=Aqua)
+        else if (communityPosts.isEmpty()) {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(19.dp)).background(Panel).padding(15.dp), verticalArrangement=Arrangement.spacedBy(7.dp)) {
+                Text("اولین گفت‌وگوی جمع رو شروع کنیم؟", color=SoftWhite, fontWeight=FontWeight.Bold, fontSize=14.sp)
+                Text("یک سؤال علمی، ایده‌ی بازی یا پروژه‌ای که ساختی رو با بقیه به اشتراک بذار.", color=Pale, fontSize=11.sp, lineHeight=18.sp)
+                TextButton(onClick=onCommunity) { Text("نوشتن یک پیام ←", color=Amber) }
+            }
+        } else communityPosts.take(3).forEach { post ->
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(19.dp)).background(Panel).clickable(onClick=onCommunity).padding(14.dp), verticalArrangement=Arrangement.spacedBy(7.dp)) {
+                Row(verticalAlignment=Alignment.CenterVertically) {
+                    Box(Modifier.size(30.dp).clip(CircleShape).background(Color(0x443F527D)), contentAlignment=Alignment.Center) { Icon(Icons.Rounded.Person, null, tint=Aqua, modifier=Modifier.size(18.dp)) }
+                    Spacer(Modifier.width(8.dp))
+                    Text(post.authorName, color=SoftWhite, fontSize=12.sp, fontWeight=FontWeight.Bold, modifier=Modifier.weight(1f))
+                    Text(post.topic, color=Amber, fontSize=9.sp)
+                }
+                Text(post.body, color=Pale, fontSize=12.sp, lineHeight=20.sp, maxLines=4)
+                Text("تأییدشده برای نمایش · برای دیدن جمع بزن", color=Aqua, fontSize=9.sp)
+            }
+        }
+        Text("امکانات ایما جونیور", color=SoftWhite, fontSize=18.sp, fontWeight=FontWeight.ExtraBold)
         Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
             HomeAction("آکادمی","زبان، علوم، هنر",Icons.Rounded.MenuBook,Aqua,Modifier.weight(1f)){onNavigate("academy")}
             HomeAction("طبیعت","جهان زنده را ببین",Icons.Rounded.Park,Lilac,Modifier.weight(1f)){onNavigate("nature")}
         }
         Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
             HomeAction("مأموریت‌ها","بیرون از صفحه",Icons.Rounded.Explore,Amber,Modifier.weight(1f)){onNavigate("missions")}
-            HomeAction("دوستان","جامعه امن",Icons.Rounded.Groups,Color(0xFFFFA9B6),Modifier.weight(1f)){onNavigate("community")}
-        }
-        Text("بیشتر کشف کن", color=SoftWhite, fontSize=18.sp, fontWeight=FontWeight.ExtraBold)
-        Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-            HomeAction("مجله کاوش","دانستنی‌های کوتاه",Icons.Rounded.Article,Aqua,Modifier.weight(1f)){onNavigate("news")}
-            HomeAction("کارگاه ساخت","پروژه و ایده",Icons.Rounded.Build,Lilac,Modifier.weight(1f)){onNavigate("maker")}
+            HomeAction("کارگاه ساخت","پروژه و ایده",Icons.Rounded.Build,Color(0xFFFFA9B6),Modifier.weight(1f)){onNavigate("maker")}
         }
         Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-            HomeAction("نقشه مهارت‌ها","۷ مسیر یادگیری",Icons.Rounded.Explore,Amber,Modifier.weight(1f)){onNavigate("skills")}
-            HomeAction("همراه خانواده","ایمنی و راهنما",Icons.Rounded.FamilyRestroom,Color(0xFFFFA9B6),Modifier.weight(1f)){onNavigate("family")}
+            HomeAction("نقشه مهارت‌ها","۷ مسیر یادگیری",Icons.Rounded.Explore,Aqua,Modifier.weight(1f)){onNavigate("skills")}
+            HomeAction("همراه خانواده","ایمنی و راهنما",Icons.Rounded.FamilyRestroom,Lilac,Modifier.weight(1f)){onNavigate("family")}
         }
-        Text("پیشنهاد تصویری امروز", color=SoftWhite, fontSize=18.sp, fontWeight=FontWeight.ExtraBold)
+        Text("پیشنهاد تصویری امروز", color=SoftWhite, fontSize=17.sp, fontWeight=FontWeight.ExtraBold)
         VisualFeatureCard("چرا برگ‌ها سبزند؟","یک کشف کوتاه در آزمایشگاه طبیعت","گیاه‌شناسی",Icons.Rounded.Eco,listOf(Color(0xFF1F665F),Color(0xFF79A77A))){onNavigate("nature")}
-        Text("پیشرفت و امتیازها فقط پس از دریافت داده معتبر حساب نمایش داده می‌شوند.", color=Pale, fontSize=10.sp, textAlign=TextAlign.Center)
+        Text("نوشته‌های بچه‌ها پس از بررسی ایمنی در جمع نمایش داده می‌شوند.", color=Pale, fontSize=10.sp, textAlign=TextAlign.Center)
     }
 }
 
