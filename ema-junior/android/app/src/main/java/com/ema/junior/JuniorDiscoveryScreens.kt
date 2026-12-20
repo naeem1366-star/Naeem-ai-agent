@@ -22,13 +22,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ema.junior.data.JuniorNewsItem
 
-private val DiscoveryCanvas = Color(0xFFF4F6FC)
-private val DiscoveryPanel = Color(0xFFFFFFFF)
-private val DiscoveryText = Color(0xFF202B45)
-private val DiscoveryMuted = Color(0xFF66738D)
-private val DiscoveryCyan = Color(0xFF287E8A)
-private val DiscoveryGold = Color(0xFFB66A2D)
-private val DiscoveryViolet = Color(0xFF7560B5)
+private val DiscoveryCanvas = Color(0xFF08090C)
+private val DiscoveryPanel = Color(0xFF17181E)
+private val DiscoveryText = Color(0xFFF0EFF3)
+private val DiscoveryMuted = Color(0xFFB4B2BC)
+private val DiscoveryCyan = Color(0xFFB7C7DC)
+private val DiscoveryGold = Color(0xFFE5C995)
+private val DiscoveryViolet = Color(0xFFB5A2C9)
 
 private data class JuniorStory(val category:String,val title:String,val summary:String,val detail:String,val readTime:String)
 private val juniorStories = listOf(
