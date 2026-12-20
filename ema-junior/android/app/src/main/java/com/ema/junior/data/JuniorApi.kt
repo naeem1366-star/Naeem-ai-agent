@@ -155,7 +155,12 @@ class JuniorApi(private val auth: AuthRepository) {
                         "guardian_approval_required" -> "برای دیدن محتوای حساب، تأیید سرپرست لازم است."
                         "verified_email_required" -> "ابتدا ایمیل حسابت را تأیید کن و دوباره وارد شو."
                         "invalid_reflection" -> "توضیح مأموریت باید بین ۱ تا ۱۰۰۰ نویسه باشد."
-                        else -> "دریافت اطلاعات انجام نشد ($code)."
+                        "personal_contact_details_not_allowed" -> "ایمیل، شماره تلفن یا اطلاعات تماس را از نوشته حذف کن."
+                        "daily_post_limit" -> "سقف ارسال نوشته برای امروز تکمیل شده است."
+                        "invalid_post_payload" -> "متن یا دسته‌بندی نوشته معتبر نیست."
+                        "mission_submission_failed" -> "ثبت مأموریت انجام نشد؛ دوباره تلاش کن."
+                        "feed_unavailable" -> "دریافت نوشته‌های تأییدشده موقتاً ممکن نیست."
+                        else -> "درخواست به سرور انجام نشد ($code)."
                     }
                     return@withContext JuniorApiResult(error = message)
                 }
