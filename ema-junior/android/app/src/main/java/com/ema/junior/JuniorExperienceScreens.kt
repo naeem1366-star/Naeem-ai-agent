@@ -30,6 +30,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.util.Locale
+import com.ema.junior.data.JuniorCourse
+import com.ema.junior.data.JuniorLesson
+import com.ema.junior.data.JuniorMission
 
 private val Night = Color(0xFF090F20)
 private val Panel = Color(0xD91B2742)
@@ -127,21 +130,63 @@ private fun HomeAction(title:String,subtitle:String,icon:ImageVector,tint:Color,
 }
 
 @Composable
-fun JuniorAcademyScreen(onLesson:()->Unit,onNature:()->Unit) {
+fun JuniorAcademyScreen(
+    courses: List<JuniorCourse>,
+    loading: Boolean,
+    error: String?,
+    onLesson: (JuniorLesson) -> Unit,
+    onNature: () -> Unit
+) {
     var category by remember { mutableStateOf("همه") }
-    val categories=listOf("همه","زبان","علوم","کدنویسی","هنر","زندگی")
+    val categories=listOf("همه","زبان","کدنویسی","علوم")
+    val filtered = courses.filter { course ->
+        category=="همه" ||
+            (category=="زبان" && course.subject=="language") ||
+            (category=="کدنویسی" && course.subject=="coding") ||
+            (category=="علوم" && course.subject=="science")
+    }
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(13.dp)) {
         Text("آکادمی کشف",color=SoftWhite,fontSize=25.sp,fontWeight=FontWeight.Black)
-        Text("یادگیری با تصویر، تجربه و تمرین؛ نه حفظ‌کردن سؤال‌های تکراری.",color=Pale,fontSize=12.sp)
+        Text("مسیرها و درس‌های منتشرشده از حساب تو دریافت می‌شوند.",color=Pale,fontSize=12.sp)
         LazyRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
             items(categories){ c -> FilterChip(selected=category==c,onClick={category=c},label={Text(c)},colors=FilterChipDefaults.filterChipColors(selectedContainerColor=Color(0xFF465A8A),labelColor=SoftWhite,selectedLabelColor=Color.White)) }
         }
-        if(category=="همه"||category=="زبان") VisualFeatureCard("انگلیسی در دنیای واقعی","واژه، شنیدن، گفتن، خواندن و ساخت جمله","زبان انگلیسی · سطح پایه",Icons.Rounded.MenuBook,listOf(Color(0xFF265A83),Color(0xFF7161A4)),onLesson)
-        if(category=="همه"||category=="علوم") VisualFeatureCard("آزمایشگاه طبیعت","گیاهان، جانوران، زیست‌بوم و آب‌وهوا","علوم · کاوش تصویری",Icons.Rounded.Eco,listOf(Color(0xFF1E665D),Color(0xFF76A77A)),onNature)
-        if(category=="همه"||category=="کدنویسی") VisualFeatureCard("بازی‌ساز کوچک","منطق، الگوریتم و ساخت بازی مرحله‌ای","کدنویسی · پروژه‌محور",Icons.Rounded.Lightbulb,listOf(Color(0xFF4C4389),Color(0xFF8C6BA8)),onLesson)
-        if(category=="همه"||category=="هنر") VisualFeatureCard("استودیو خلاقیت","رنگ، ترکیب‌بندی، طراحی و روایت تصویری","هنر · تمرین عملی",Icons.Rounded.AutoAwesome,listOf(Color(0xFF8A4F69),Color(0xFFC17A81)),onLesson)
-        if(category=="همه"||category=="زندگی") VisualFeatureCard("هوش رسانه‌ای","خبر، تبلیغ، منبع معتبر و تفکر نقاد","مهارت زندگی",Icons.Rounded.Lightbulb,listOf(Color(0xFF315D73),Color(0xFF6D82A2)),onLesson)
-        Text("هر مسیر باید با درس‌های کامل، تمرین متنوع و بازخورد روشن تکمیل شود. این نسخه محتوای آموزشی اولیه را برای بازبینی ارائه می‌کند.",color=Pale,fontSize=10.sp)
+        if(loading) { CircularProgressIndicator(color=Aqua,modifier=Modifier.align(Alignment.CenterHorizontally)) }
+        if(!error.isNullOrBlank()) {
+            Card(colors=CardDefaults.cardColors(containerColor=Color(0xCC553B48)),shape=RoundedCornerShape(18.dp)) {
+                Text(error,color=SoftWhite,fontSize=12.sp,modifier=Modifier.padding(14.dp))
+            }
+        }
+        if(!loading && error.isNullOrBlank() && filtered.isEmpty()) {
+            Card(colors=CardDefaults.cardColors(containerColor=Panel),shape=RoundedCornerShape(18.dp)) {
+                Text(if(courses.isEmpty())"هنوز دوره‌ی منتشرشده‌ای برای حساب تو دریافت نشده است." else "در این دسته فعلاً دوره‌ی منتشرشده‌ای وجود ندارد.",color=Pale,fontSize=12.sp,modifier=Modifier.padding(15.dp))
+            }
+        }
+        filtered.forEach { course ->
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Panel).padding(15.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
+                Row(verticalAlignment=Alignment.CenterVertically) {
+                    Box(Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(Aqua.copy(alpha=.15f)),contentAlignment=Alignment.Center) {
+                        Icon(if(course.subject=="language")Icons.Rounded.MenuBook else Icons.Rounded.Lightbulb,null,tint=Aqua)
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(course.title,color=SoftWhite,fontWeight=FontWeight.ExtraBold,fontSize=15.sp)
+                        Text("${course.lessons.size} درس منتشرشده · ${course.difficulty}",color=Pale,fontSize=10.sp)
+                    }
+                }
+                if(course.description.isNotBlank()) Text(course.description,color=Pale,fontSize=11.sp,lineHeight=18.sp)
+                course.lessons.forEach { lesson ->
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(Color(0x443D4E73)).clickable { onLesson(lesson) }.padding(11.dp),verticalAlignment=Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.PlayCircleOutline,null,tint=Aqua)
+                        Spacer(Modifier.width(8.dp))
+                        Text(lesson.title,color=SoftWhite,fontSize=12.sp,modifier=Modifier.weight(1f))
+                        Text(if(lesson.progress?.optString("status")=="completed")"تکمیل‌شده" else "شروع",color=Amber,fontSize=10.sp)
+                    }
+                }
+            }
+        }
+        VisualFeatureCard("اطلس طبیعت","کاتالوگ تصویری جنگل، جانوران و زیست‌بوم‌ها","کشف تصویری",Icons.Rounded.Park,listOf(Color(0xFF1E665D),Color(0xFF76A77A)),onNature)
+        Text("فقط دوره‌هایی نمایش داده می‌شوند که سرور برای حساب فعال و دارای تأیید سرپرست منتشر کرده باشد.",color=Pale,fontSize=10.sp)
     }
 }
 
@@ -285,37 +330,44 @@ fun JuniorNatureScreen(onBack:()->Unit,onMission:()->Unit) {
 }
 
 @Composable
-fun JuniorMissionsScreen(onSubmit:()->Unit) {
-    val missions=listOf(
-        Triple("شکارچی الگوهای طبیعت","سه برگ متفاوت پیدا کن و تفاوت لبه، رگبرگ و شکل آن‌ها را در دفترت ثبت کن.","۱۰ تا ۱۵ دقیقه"),
-        Triple("ردیاب آسمان","با همراهی بزرگ‌تر، ابرها را مشاهده کن و شکل و حرکتشان را توصیف کن.","۱۰ دقیقه"),
-        Triple("حرکت هوشمند","با همراهی خانواده یک پیاده‌روی سبک انجام بده و سه صدای طبیعت را تشخیص بده.","۱۵ دقیقه"),
-        Triple("سازنده‌ی خلاق","با کاغذهای دورریختنی یک وسیله‌ی کاربردی طراحی کن و مراحل ساخت را بنویس.","۲۰ دقیقه")
-    )
+fun JuniorMissionsScreen(
+    missions: List<JuniorMission>,
+    loading: Boolean,
+    error: String?,
+    submitting: Boolean,
+    onSubmit: (String, String) -> Unit
+) {
+    var selectedMission by remember { mutableStateOf("") }
+    var reflection by remember { mutableStateOf("") }
+    val selected = missions.firstOrNull { it.id==selectedMission }
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(13.dp)) {
         Text("مأموریت‌های دنیای واقعی",color=SoftWhite,fontSize=23.sp,fontWeight=FontWeight.Black)
-        Text("یادگیری را از صفحه بیرون ببر؛ با انتخاب امن و همراهی خانواده.",color=Pale,fontSize=12.sp)
-        missions.forEachIndexed { i,m ->
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(21.dp)).background(Panel).padding(15.dp)) {
+        Text("مأموریت‌های فعال از سرور دریافت می‌شوند؛ امتیاز فقط بعد از بررسی ثبت خواهد شد.",color=Pale,fontSize=12.sp)
+        if(loading) CircularProgressIndicator(color=Aqua,modifier=Modifier.align(Alignment.CenterHorizontally))
+        if(!error.isNullOrBlank()) Card(colors=CardDefaults.cardColors(containerColor=Color(0xCC553B48)),shape=RoundedCornerShape(18.dp)){Text(error,color=SoftWhite,fontSize=12.sp,modifier=Modifier.padding(14.dp))}
+        missions.forEach { mission ->
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(if(selectedMission==mission.id)Color(0xCC304B65) else Panel).clickable { selectedMission=mission.id;reflection="" }.padding(15.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
                 Row(verticalAlignment=Alignment.CenterVertically) {
-                    Box(Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(listOf(Aqua,Lilac,Amber,Color(0xFFFFA9B6))[i].copy(alpha=.17f)),contentAlignment=Alignment.Center) {
-                        Icon(listOf(Icons.Rounded.Eco,Icons.Rounded.Explore,Icons.Rounded.DirectionsWalk,Icons.Rounded.Handyman)[i],null,tint=listOf(Aqua,Lilac,Amber,Color(0xFFFFA9B6))[i])
-                    }
-                    Spacer(Modifier.width(10.dp))
-                    Column(Modifier.weight(1f)){Text(m.first,color=SoftWhite,fontWeight=FontWeight.Bold);Text(m.third,color=Amber,fontSize=10.sp)}
+                    Icon(if(mission.category=="nature")Icons.Rounded.Park else if(mission.category=="movement")Icons.Rounded.DirectionsWalk else Icons.Rounded.AutoAwesome,null,tint=Amber)
+                    Spacer(Modifier.width(9.dp))
+                    Text(mission.title,color=SoftWhite,fontWeight=FontWeight.Bold,fontSize=14.sp,modifier=Modifier.weight(1f))
+                    Text("+${mission.xpReward} XP پس از تأیید",color=Aqua,fontSize=9.sp)
                 }
-                Spacer(Modifier.height(8.dp))
-                Text(m.second,color=Pale,fontSize=12.sp,lineHeight=20.sp)
+                Text(mission.description,color=Pale,fontSize=12.sp,lineHeight=20.sp)
+                Text(if(selectedMission==mission.id)"انتخاب شده" else "برای ثبت، انتخاب کن",color=if(selectedMission==mission.id)Aqua else Amber,fontSize=10.sp,fontWeight=FontWeight.Bold)
             }
         }
-        Card(colors=CardDefaults.cardColors(containerColor=Color(0xCC294A52)),shape=RoundedCornerShape(18.dp)) {
-            Column(Modifier.padding(15.dp)) {
-                Text("مدرک انجام مأموریت",color=SoftWhite,fontWeight=FontWeight.Bold)
-                Text("می‌توانی توضیح متنی، چک‌لیست یا عکسِ خودِ شیء را ثبت کنی. چهره، بدن، لباس مدرسه، نشانی خانه و موقعیت مکانی لازم نیست.",color=Pale,fontSize=11.sp,lineHeight=18.sp)
-                Spacer(Modifier.height(10.dp))
-                Button(onClick=onSubmit,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFF5368C8))){Text("ثبت درخواست بررسی")}
+        if(selected!=null) {
+            Card(colors=CardDefaults.cardColors(containerColor=Color(0xCC294A52)),shape=RoundedCornerShape(18.dp)) {
+                Column(Modifier.padding(15.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
+                    Text("گزارش انجام مأموریت: ${selected.title}",color=SoftWhite,fontWeight=FontWeight.Bold)
+                    OutlinedTextField(value=reflection,onValueChange={if(it.length<=1000)reflection=it},modifier=Modifier.fillMaxWidth(),placeholder={Text("چه چیزی دیدی یا انجام دادی؟")},minLines=3,colors=OutlinedTextFieldDefaults.colors(focusedTextColor=Color.White,unfocusedTextColor=Color.White,focusedBorderColor=Aqua,unfocusedBorderColor=Color(0x667F91BD),cursorColor=Aqua))
+                    Button(onClick={onSubmit(selected.id,reflection.trim())},enabled=reflection.trim().isNotEmpty()&&!submitting,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFF5368C8))) {
+                        Text(if(submitting)"در حال ثبت…" else "ارسال برای بررسی")
+                    }
+                }
             }
         }
-        Text("ثبت درخواست به معنی دریافت امتیاز نیست؛ پاداش فقط پس از بررسی و تأیید معتبر سرور داده می‌شود.",color=Pale,fontSize=10.sp,textAlign=TextAlign.Center)
+        Text("برای مدرک انجام کار، متن کافی است. ارسال چهره، بدن، نشانی یا موقعیت مکانی لازم نیست.",color=Pale,fontSize=10.sp,textAlign=TextAlign.Center)
     }
 }
