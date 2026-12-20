@@ -487,24 +487,43 @@ fun ImageStudioDashboard(
     }
 
     if (modelPicker) {
-        AlertDialog(
+        androidx.compose.ui.window.Dialog(
             onDismissRequest = { modelPicker = false },
-            containerColor = Color(0xFF17283B),
-            title = { Text("مدل‌های تصویر", color = Color.White) },
-            text = {
-                LazyColumn(Modifier.heightIn(max = 440.dp)) {
-                    items(models, key = { it.id }) { item ->
-                        TextButton(onClick = { selectModel(item); modelPicker = false }, modifier = Modifier.fillMaxWidth()) {
-                            Column(Modifier.fillMaxWidth()) {
-                                Text(item.name, color = Color.White, fontWeight = FontWeight.SemiBold)
-                                Text(item.price.ifBlank { "تعرفه نامشخص" }, color = SupraGlass.Muted, style = MaterialTheme.typography.labelSmall)
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(0.86f).heightIn(min = 250.dp, max = 310.dp),
+                color = Color(0xFF111318),
+                shape = RoundedCornerShape(18.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, SupraGlass.Edge)
+            ) {
+                Column(Modifier.fillMaxSize().padding(12.dp)) {
+                    Text("مدل‌های تصویر", color = Color.White, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.height(7.dp))
+                    LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        items(models, key = { it.id }) { item ->
+                            Surface(
+                                onClick = { selectModel(item); modelPicker = false },
+                                color = SupraGlass.Deep,
+                                shape = RoundedCornerShape(8.dp)
+                            ) {
+                                Row(
+                                    Modifier.fillMaxWidth().heightIn(min = 34.dp).padding(horizontal = 9.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(item.name, color = Color.White, fontSize = 11.sp, maxLines = 1, modifier = Modifier.weight(1f), overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                    Text(item.price.ifBlank { "تعرفه نامشخص" }, color = SupraGlass.Muted, fontSize = 9.sp, maxLines = 1)
+                                }
                             }
                         }
                     }
+                    Spacer(Modifier.height(8.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        TextButton(onClick = { modelPicker = false }) { Text("بستن", color = SupraGlass.Silver) }
+                    }
                 }
-            },
-            confirmButton = { TextButton(onClick = { modelPicker = false }) { Text("بستن") } }
-        )
+            }
+        }
     }
 
     if (confirmCost) {
