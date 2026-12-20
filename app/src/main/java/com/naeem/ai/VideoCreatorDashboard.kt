@@ -155,7 +155,7 @@ fun VideoCreatorDashboard(onClose: () -> Unit, initialPrompt: String = "") {
             Icon(Icons.Default.MovieCreation, contentDescription = null, tint = SupraGlass.Ice, modifier = Modifier.size(27.dp))
         }
 
-        Surface(color = Color(0xFF17251F), shape = RoundedCornerShape(14.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF477A5B))) {
+        Surface(color = Color(0xFF202329), shape = RoundedCornerShape(14.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF5B5F66))) {
             Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("ساخت ویدیو در سرویس بیرونی انجام می‌شود", color = Color(0xFFB9E5C9), fontWeight = FontWeight.Bold)
                 Text("این صفحه به‌تنهایی ویدیو تولید نمی‌کند. توضیحت کپی می‌شود و صفحه سرویس باز خواهد شد؛ عکس مرجع را آنجا بارگذاری کن و پس از ساخت، فایل MP4 را از بخش پایین وارد کن.", color = Color(0xFFD0DBD2), style = MaterialTheme.typography.bodySmall)
@@ -170,7 +170,7 @@ fun VideoCreatorDashboard(onClose: () -> Unit, initialPrompt: String = "") {
                 Text("انتخاب عکس از گوشی")
             }
         } else {
-            Surface(color = Color(0xFF171C24), shape = RoundedCornerShape(16.dp)) {
+            Surface(color = Color(0xFF1B1D22), shape = RoundedCornerShape(16.dp)) {
                 Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     if (imageBitmap != null) {
                         Image(
@@ -201,10 +201,10 @@ fun VideoCreatorDashboard(onClose: () -> Unit, initialPrompt: String = "") {
             colors = OutlinedTextFieldDefaults.colors(
                 focusedTextColor = Color.White,
                 unfocusedTextColor = Color.White,
-                focusedBorderColor = Color(0xFF9CB9D2),
-                unfocusedBorderColor = Color(0xFF46515F),
-                focusedPlaceholderColor = Color(0xFF7F8B9A),
-                unfocusedPlaceholderColor = Color(0xFF7F8B9A),
+                focusedBorderColor = Color(0xFFD1B078),
+                unfocusedBorderColor = Color(0xFF5B5F66),
+                focusedPlaceholderColor = Color(0xFF9A9DA6),
+                unfocusedPlaceholderColor = Color(0xFF9A9DA6),
                 cursorColor = Color.White
             )
         )
@@ -217,7 +217,7 @@ fun VideoCreatorDashboard(onClose: () -> Unit, initialPrompt: String = "") {
         Text("۳. ساخت و دریافت ویدیو", color = Color.White, fontWeight = FontWeight.Bold)
         Text(
             "با زدن دکمه، صفحه سرویس باز می‌شود. توضیح ویدیو در حافظه کپی شده و عکس انتخابی را باید در همان صفحه بارگذاری کنی. بعد از دانلود MP4، آن را در مرحله بعد وارد کن.",
-            color = Color(0xFFB8C3D1), style = MaterialTheme.typography.bodySmall
+            color = Color(0xFFB7B9BE), style = MaterialTheme.typography.bodySmall
         )
 
         Button(
@@ -242,7 +242,7 @@ fun VideoCreatorDashboard(onClose: () -> Unit, initialPrompt: String = "") {
             Text("انتخاب ویدیوی ساخته‌شده (MP4)")
         }
         if (outputUri != null) {
-            Surface(color = Color(0xFF17251F), shape = RoundedCornerShape(13.dp)) {
+            Surface(color = Color(0xFF202329), shape = RoundedCornerShape(13.dp)) {
                 Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Color(0xFF8BC6A0))
                     Spacer(Modifier.width(8.dp))
@@ -265,7 +265,7 @@ fun VideoCreatorDashboard(onClose: () -> Unit, initialPrompt: String = "") {
 
         Text(
             "حریم خصوصی: عکس و متن با انتخاب تو به سرویس بیرونی فرستاده می‌شوند. سهمیه سه‌تایی فقط روی همین نصب برنامه ذخیره می‌شود؛ برای سهمیه ضدتقلب و یکسان بین چند گوشی، سرور اختصاصی لازم است.",
-            color = Color(0xFF8793A2), style = MaterialTheme.typography.labelSmall
+            color = Color(0xFF9A9DA6), style = MaterialTheme.typography.labelSmall
         )
         Spacer(Modifier.height(18.dp))
     }
