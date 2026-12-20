@@ -74,11 +74,33 @@ fun JuniorNewsScreen(
   }
   if(selected==null) {
    visible.forEach { item ->
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(DiscoveryPanel).clickable { selected=item }.padding(16.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
-     Row(verticalAlignment=Alignment.CenterVertically){Text(item.sourceName,color=DiscoveryCyan,fontSize=10.sp,fontWeight=FontWeight.Bold);Spacer(Modifier.weight(1f));Text(item.category,color=DiscoveryGold,fontSize=10.sp)}
-     Text(item.title,color=DiscoveryText,fontSize=17.sp,fontWeight=FontWeight.ExtraBold)
-     if(item.summary.isNotBlank()) Text(item.summary.replace(Regex("<[^>]*>"),"").take(260),color=DiscoveryMuted,fontSize=12.sp,lineHeight=19.sp)
-     Text("جزئیات خبر ←",color=DiscoveryGold,fontSize=11.sp,fontWeight=FontWeight.Bold)
+    val cleanSummary = item.summary.replace(Regex("<[^>]*>"), "").replace(Regex("\\s+"), " ").trim()
+    val teaser = cleanSummary.take(155).let { if(cleanSummary.length>155) "$it…" else it }
+    val greeting = when(item.category.lowercase()) {
+     "gaming" -> "بچه‌ها، یه خبر تازه از دنیای بازی‌ها پیدا کردم! 🎮"
+     "technology" -> "بچه‌ها، ببینید توی دنیای فناوری چه خبره! 🤖"
+     "science" -> "یه کشف علمی جالب دارم براتون! 🔬"
+     "space" -> "بچه‌ها، بریم یه سر به دنیای فضا بزنیم! 🚀"
+     "sports" -> "یه خبر ورزشی تازه براتون دارم! ⚽"
+     else -> "سلام بچه‌ها! یه خبر جالب براتون پیدا کردم! ✨"
+    }
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Brush.linearGradient(listOf(Color(0xE52B3D61),Color(0xE51D2943)))).padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+     Row(verticalAlignment=Alignment.CenterVertically) {
+      Box(Modifier.size(34.dp).clip(CircleShape).background(Color(0xFF526B9C)),contentAlignment=Alignment.Center) { Icon(Icons.Rounded.AutoAwesome,null,tint=DiscoveryGold,modifier=Modifier.size(20.dp)) }
+      Spacer(Modifier.width(9.dp))
+      Column(Modifier.weight(1f)) {
+       Text("ایما جونیور",color=DiscoveryCyan,fontSize=12.sp,fontWeight=FontWeight.Black)
+       Text("همراه کنجکاو تو",color=DiscoveryMuted,fontSize=9.sp)
+      }
+      Text(item.category,color=DiscoveryGold,fontSize=10.sp)
+     }
+     Text(greeting,color=DiscoveryText,fontSize=15.sp,fontWeight=FontWeight.Bold,lineHeight=23.sp)
+     Text(item.title,color=Color.White,fontSize=17.sp,fontWeight=FontWeight.ExtraBold,lineHeight=25.sp)
+     if(teaser.isNotBlank()) Text(teaser,color=DiscoveryMuted,fontSize=12.sp,lineHeight=20.sp)
+     Row(verticalAlignment=Alignment.CenterVertically) {
+      Text("منبع: "+item.sourceName,color=DiscoveryMuted,fontSize=9.sp,modifier=Modifier.weight(1f))
+      TextButton(onClick={selected=item}) { Text("بیا با هم ببینیم ←",color=DiscoveryGold,fontSize=11.sp,fontWeight=FontWeight.Bold) }
+     }
     }
    }
   } else {
