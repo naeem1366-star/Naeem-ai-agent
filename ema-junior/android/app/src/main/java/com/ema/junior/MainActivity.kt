@@ -209,13 +209,14 @@ private fun JuniorApp(auth: AuthRepository) {
             containerColor = Color.Transparent,
             snackbarHost = { SnackbarHost(snackbar) },
             bottomBar = {
-                if (page in listOf("home", "academy", "missions", "community", "rewards", "profile")) {
+                if (page in listOf("home", "community", "news", "maker", "academy", "missions", "rewards", "profile")) {
                     NavigationBar(containerColor = Color(0xE9151D36), tonalElevation = 0.dp) {
                         val tabs = listOf(
                             Triple("home", "خانه", Icons.Rounded.Home),
-                            Triple("community", "گپ جمعی", Icons.Rounded.Groups),
-                            Triple("missions", "مأموریت", Icons.Rounded.Explore),
-                            Triple("academy", "آموزش", Icons.Rounded.School)
+                            Triple("community", "جمع", Icons.Rounded.Groups),
+                            Triple("news", "کشف", Icons.Rounded.Explore),
+                            Triple("maker", "بساز", Icons.Rounded.AutoAwesome),
+                            Triple("academy", "یادگیری", Icons.Rounded.School)
                         )
                         tabs.forEach { (key, label, icon) ->
                             NavigationBarItem(
