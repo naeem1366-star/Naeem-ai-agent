@@ -3962,15 +3962,20 @@ Deno.serve(async (request: Request) => {
         const pricing = selected.pricing || {};
         const inputRate = Number(pricing.input_per_million || pricing.input_usd_per_million || pricing.prompt_per_million || 0);
         const outputRate = Number(pricing.output_per_million || pricing.output_usd_per_million || pricing.completion_per_million || 0);
+        const maxTokens = Math.max(1, Math.min(4096, Number(body?.max_tokens) || 2400));
+        let estimateUsd = 0;
+        let usdToToman = 0;
+        let creditsPerToman = 0;
+        let markupBps = 0;
         if (!(inputRate > 0 || outputRate > 0)) return reply({ error: { code: "GISOO_MODEL_PRICE_MISSING", message: "تعرفه این مدل دریافت نشد." } }, 503);
         const [billingRows, walletRows] = await Promise.all([
           serviceFetch("ema_billing_settings?select=ai_billing_enabled,usd_to_toman,markup_bps,credits_per_toman&singleton=eq.true&limit=1"),
           serviceFetch("ema_credit_wallets?select=balance_credits&user_id=eq." + userId + "&limit=1"),
         ]);
         const billing = billingRows?.[0] || {};
-        const usdToToman = Number(billing.usd_to_toman || 0);
-        const creditsPerToman = Number(billing.credits_per_toman || 0);
-        const markupBps = Math.max(0, Number(billing.markup_bps || 0));
+        usdToToman = Number(billing.usd_to_toman || 0);
+        creditsPerToman = Number(billing.credits_per_toman || 0);
+        markupBps = Math.max(0, Number(billing.markup_bps || 0));
         if (billing.ai_billing_enabled !== true || !(usdToToman > 0) || !(creditsPerToman > 0)) {
           return reply({ error: { code: "AI_BILLING_NOT_ENABLED", message: "تعرفه و نرخ تبدیل کردیت هنوز آماده نیست." } }, 503);
         }
@@ -4461,10 +4466,9 @@ Deno.serve(async (request: Request) => {
         if (billing.ai_billing_enabled !== true || !(usdToToman > 0) || !(creditsPerToman > 0)) {
           return reply({ error: { code: "AI_BILLING_NOT_ENABLED", message: "تعرفه و تبدیل دلار به کردیت هنوز در تنظیمات کیف پول فعال نشده است." } }, 503);
         }
-        const maxTokens = Math.max(1, Math.min(4096, Number(body?.max_tokens) || 2400));
         const messageJson = JSON.stringify(body.messages);
         const estimatedInputTokens = Math.max(1, Math.ceil(messageJson.length / 3) + 64);
-        const estimateUsd = ((estimatedInputTokens * inputRate) + (maxTokens * outputRate)) / 1_000_000;
+        estimateUsd = ((estimatedInputTokens * inputRate) + (maxTokens * outputRate)) / 1_000_000;
         {
           reserveCredits = Math.max(1, Math.ceil(estimateUsd * usdToToman * (1 + markupBps / 10000) * creditsPerToman));
           if (walletBalance < reserveCredits) {
