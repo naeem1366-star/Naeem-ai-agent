@@ -4407,9 +4407,6 @@ Deno.serve(async (request: Request) => {
       ? await isSuperAdmin()
       : false;
     if (requestedProvider === "gisoo") {
-      if (body?.allow_paid !== true) {
-        return reply({ error: { code: "EXPLICIT_PAID_MODEL_CONFIRMATION_REQUIRED", message: "برای اجرای مدل پولی تحلیل تصویر، ابتدا هزینه را در سایت بررسی و صریحاً تأیید کن." } }, 409);
-      }
       const requestedModel = String(body?.model || "").trim();
       if (!requestedModel || !/^[a-zA-Z0-9._:/-]{1,180}$/.test(requestedModel)) {
         return reply({ error: { code: "GISOO_MODEL_REQUIRED", message: "ابتدا یک مدل چت از فهرست گیسو انتخاب کن." } }, 400);
@@ -4424,6 +4421,11 @@ Deno.serve(async (request: Request) => {
         const catalog = await fetchGisooCatalog("chat");
         const selected = (catalog.data || []).find((item: any) => item.id === requestedModel);
         if (!selected) return reply({ error: { code: "GISOO_MODEL_NOT_ALLOWED", message: "این مدل در فهرست مجاز کلید گیسو نیست." } }, 403);
+        const selectedIsFree = selected.free === true || selected.is_free === true || selected.isFree === true ||
+          selected.pricing?.free === true || selected.pricing?.is_free === true;
+        if (!selectedIsFree && body?.allow_paid !== true) {
+          return reply({ error: { code: "EXPLICIT_PAID_MODEL_CONFIRMATION_REQUIRED", message: "برای اجرای مدل پولی، ابتدا هزینه را بررسی و صریحاً تأیید کن." } }, 409);
+        }
         if (containsImage) {
           const capabilities = selected.capabilities || {};
           const supportsVision = capabilities.vision === true || capabilities.image_input === true ||
@@ -4435,9 +4437,10 @@ Deno.serve(async (request: Request) => {
         const pricing = selected.pricing || {};
         const inputRate = Number(pricing.input_per_million || pricing.input_usd_per_million || pricing.prompt_per_million || 0);
         const outputRate = Number(pricing.output_per_million || pricing.output_usd_per_million || pricing.completion_per_million || 0);
-        if (!(inputRate > 0 || outputRate > 0)) {
-          return reply({ error: { code: "GISOO_MODEL_PRICE_MISSING", message: "قیمت ورودی و خروجی این مدل از کاتالوگ گیسو دریافت نشد؛ اجرا متوقف شد." } }, 503);
+        if (!selectedIsFree && !(inputRate > 0 || outputRate > 0)) {
+          return reply({ error: { code: "GISOO_MODEL_PRICE_MISSING", message: "قیمت ورودی و خروجی این مدل از کاتالوگ دریافت نشد؛ اجرا متوقف شد." } }, 503);
         }
+        if (!selectedIsFree) {
         const profileRows = await serviceFetch("ema_profiles?select=status&user_id=eq." + userId + "&limit=1");
         if (!Array.isArray(profileRows) || profileRows.length === 0 || profileRows[0].status !== "active") {
           return reply({ error: { code: "ACCOUNT_NOT_ACTIVE", message: "حساب کاربری برای استفاده از مدل پولی فعال نیست." } }, 403);
@@ -4476,6 +4479,7 @@ Deno.serve(async (request: Request) => {
           }
           reservationId = String(reserved.reservation_id);
         }
+        }
         const upstream = await fetch(gisooBase + "/chat/completions", {
           method: "POST",
           headers: { Authorization: "Bearer " + gisooApiKey, "Content-Type": "application/json", Accept: "application/json" },
@@ -4513,8 +4517,8 @@ Deno.serve(async (request: Request) => {
           reservationId = null;
         }
         return reply({ ...data, ema_provider: { name: "Gisoo", model: requestedModel }, ema_billing: {
-          provider_cost_usd: actualUsd, input_tokens: inputTokens, output_tokens: outputTokens,
-          charged_by_ema_wallet: true, super_admin_bypass: false,
+          provider_cost_usd: selectedIsFree ? 0 : actualUsd, input_tokens: inputTokens, output_tokens: outputTokens,
+          charged_by_ema_wallet: !selectedIsFree, super_admin_bypass: false,
         } });
       } catch (error) {
         if (reservationId) await serviceFetch("rpc/ema_release_credits", {
