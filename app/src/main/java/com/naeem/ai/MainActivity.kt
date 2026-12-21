@@ -5300,66 +5300,87 @@ fun NaeemApp(
                                         }
                                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                                             OutlinedButton(onClick = { showChatToolChooser = false; pendingChatToolPickerOnly = false }, modifier = Modifier.weight(1f)) { Text("انصراف") }
-                                            Button(enabled = !pendingChatToolLoading && pendingChatToolSelectedModel != null, modifier = Modifier.weight(1f), onClick = {
-                                                val selectedTool = tool ?: return@Button
-                                                val selected = pendingChatToolSelectedModel ?: return@Button
-                                                when (selectedTool) {
-                                                    ChatToolIntentType.IMAGE -> {
-                                                        imageModel = if (selected.isFree) selected.id else "gisoo:" + selected.id
-                                                        imageModelExplicitlySelected = true
-                                                        store.saveImageModel(imageModel)
-                                                        if (!pendingChatToolPickerOnly) {
-                                                            imageMode = true
-                                                            composerMode = "image"
-                                                            prompt = pendingChatToolPrompt
-                                                            sendMessage(toolIntentConfirmed = true)
-                                                        }
-                                                    }
-                                                    ChatToolIntentType.VIDEO -> {
-                                                        selectedProfessionalVideoModel = "gisoo:" + selected.id
-                                                        if (!pendingChatToolPickerOnly) prepareInlineMediaConfirmation(
-                                                            ChatToolIntentType.VIDEO, selected, pendingChatToolPrompt, pendingChatToolReference
-                                                        )
-                                                    }
-                                                    ChatToolIntentType.MUSIC -> {
-                                                        musicStudioInitialModelId = "gisoo:" + selected.id
-                                                        if (!pendingChatToolPickerOnly) prepareInlineMediaConfirmation(
-                                                            ChatToolIntentType.MUSIC, selected, pendingChatToolPrompt, pendingChatToolReference
-                                                        )
-                                                    }
-                                                    ChatToolIntentType.APP -> {
-                                                        if (!pendingChatToolPickerOnly) {
-                                                            gisooInitialCategory = "app"
-                                                            showGisooStudio = true
-                                                            prompt = pendingChatToolPrompt
-                                                        }
-                                                    }
-                                                    ChatToolIntentType.RESEARCH -> {
+                                            Button(
+                                                enabled = !pendingChatToolLoading &&
+                                                    (pendingChatToolError.isBlank() || tool == ChatToolIntentType.SPEECH_TO_TEXT) &&
+                                                    (tool == ChatToolIntentType.RESEARCH || tool == ChatToolIntentType.SPEECH_TO_TEXT || pendingChatToolSelectedModel != null),
+                                                modifier = Modifier.weight(1f),
+                                                onClick = {
+                                                    val selectedTool = tool ?: return@Button
+                                                    val selected = pendingChatToolSelectedModel
+                                                    if (selectedTool == ChatToolIntentType.RESEARCH) {
                                                         searchMode = true
                                                         prompt = pendingChatToolPrompt
-                                                        if (!pendingChatToolPickerOnly) sendMessage(toolIntentConfirmed = true)
-                                                    }
-                                                    ChatToolIntentType.SPEECH_TO_TEXT -> {
-                                                        store.saveModelFor("audio_stt", "gisoo:" + selected.id)
+                                                        showChatToolChooser = false
+                                                        sendMessage(toolIntentConfirmed = true)
+                                                    } else if (selectedTool == ChatToolIntentType.SPEECH_TO_TEXT) {
+                                                        val sttModel = selected?.let { "gisoo:" + it.id } ?: "groq:whisper-large-v3-turbo"
+                                                        store.saveModelFor("audio_stt", sttModel)
+                                                        prompt = ""
                                                         if (!pendingChatToolPickerOnly) startVoiceCapture?.invoke()
+                                                    } else {
+                                                        val selectedModel = selected ?: return@Button
+                                                        when (selectedTool) {
+                                                            ChatToolIntentType.IMAGE -> {
+                                                                imageModel = if (selectedModel.isFree) selectedModel.id else "gisoo:" + selectedModel.id
+                                                                imageModelExplicitlySelected = true
+                                                                store.saveImageModel(imageModel)
+                                                                if (!pendingChatToolPickerOnly) {
+                                                                    imageMode = true
+                                                                    composerMode = "image"
+                                                                    prompt = pendingChatToolPrompt
+                                                                    sendMessage(toolIntentConfirmed = true)
+                                                                }
+                                                            }
+                                                            ChatToolIntentType.VIDEO -> {
+                                                                selectedProfessionalVideoModel = "gisoo:" + selectedModel.id
+                                                                if (!pendingChatToolPickerOnly) prepareInlineMediaConfirmation(
+                                                                    ChatToolIntentType.VIDEO, selectedModel, pendingChatToolPrompt, pendingChatToolReference
+                                                                )
+                                                            }
+                                                            ChatToolIntentType.MUSIC -> {
+                                                                musicStudioInitialModelId = "gisoo:" + selectedModel.id
+                                                                if (!pendingChatToolPickerOnly) prepareInlineMediaConfirmation(
+                                                                    ChatToolIntentType.MUSIC, selectedModel, pendingChatToolPrompt, pendingChatToolReference
+                                                                )
+                                                            }
+                                                            ChatToolIntentType.APP -> {
+                                                                if (!pendingChatToolPickerOnly) {
+                                                                    gisooInitialCategory = "app"
+                                                                    showGisooStudio = true
+                                                                    prompt = pendingChatToolPrompt
+                                                                }
+                                                            }
+                                                            ChatToolIntentType.VOICE_CHANGE -> {
+                                                                selectedVoiceChangerModel = "gisoo:" + selectedModel.id
+                                                                store.saveModelFor("audio_sts", selectedVoiceChangerModel)
+                                                                if (!pendingChatToolPickerOnly) showVoiceChanger = true
+                                                            }
+                                                            ChatToolIntentType.TEXT_TO_SPEECH -> {
+                                                                store.saveModelFor("audio_tts", selectedModel.id)
+                                                                if (!pendingChatToolPickerOnly) playAnswer(pendingChatToolPrompt)
+                                                            }
+                                                            else -> Unit
+                                                        }
                                                     }
-                                                    ChatToolIntentType.VOICE_CHANGE -> {
-                                                        selectedVoiceChangerModel = "gisoo:" + selected.id
-                                                        store.saveModelFor("audio_sts", selectedVoiceChangerModel)
-                                                        if (!pendingChatToolPickerOnly) showVoiceChanger = true
-                                                    }
-                                                    ChatToolIntentType.TEXT_TO_SPEECH -> {
-                                                        store.saveModelFor("audio_tts", selected.id)
-                                                        if (!pendingChatToolPickerOnly) playAnswer(pendingChatToolPrompt)
-                                                    }
+                                                    showChatToolChooser = false
+                                                    pendingChatToolPickerOnly = false
+                                                    pendingChatToolType = null
+                                                    pendingChatToolTypes = emptyList()
+                                                    pendingChatToolModels = emptyList()
+                                                    pendingChatToolSelectedModel = null
                                                 }
-                                                showChatToolChooser = false
-                                                pendingChatToolPickerOnly = false
-                                                pendingChatToolType = null
-                                                pendingChatToolTypes = emptyList()
-                                                pendingChatToolModels = emptyList()
-                                                pendingChatToolSelectedModel = null
-                                            }) { Text(if (pendingChatToolPickerOnly) "انتخاب مدل" else "تأیید انتخاب") }
+                                            ) {
+                                                Text(
+                                                    when {
+                                                        pendingChatToolPickerOnly -> "انتخاب مدل"
+                                                        tool == ChatToolIntentType.RESEARCH -> "شروع تحقیق"
+                                                        tool == ChatToolIntentType.SPEECH_TO_TEXT && pendingChatToolSelectedModel == null -> "شروع ضبط رایگان"
+                                                        tool == ChatToolIntentType.SPEECH_TO_TEXT -> "ضبط و برآورد هزینه"
+                                                        else -> "تأیید انتخاب"
+                                                    }
+                                                )
+                                            }
                                         }
                                     }
                                 }
