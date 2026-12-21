@@ -222,7 +222,7 @@ private fun JuniorApp(auth: AuthRepository) {
         "lesson" -> "academy"
         "profile" -> profileReturnPage
         "academy", "nature", "missions", "community", "rewards", "news", "maker", "skills", "family", "mentor" -> "home"
-        "login", "signup", "recover" -> "welcome"\n        "profileSetup" -> "welcome"
+        "login", "signup", "recover", "profileSetup" -> "welcome"
         else -> "welcome"
     }
     BackHandler(enabled = page !in listOf("welcome")) {
