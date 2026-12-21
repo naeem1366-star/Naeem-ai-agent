@@ -3389,8 +3389,8 @@ fun NaeemApp(
                                             emaChatModelsLoading = true
                                             emaChatModelsError = ""
                                             scope.launch {
-                                                runCatching { GisooCatalogClient(BuildConfig.CHAT_GATEWAY_URL, chatAccessToken).models("chat") }
-                                                    .onSuccess { emaChatModels = it; emaChatModelsLoaded = true }
+                                                runCatching { GisooCatalogClient(BuildConfig.CHAT_GATEWAY_URL, chatAccessToken).models(composerMode) }
+                                                    .onSuccess { emaChatModels = it; emaChatModelsLoaded = true; emaChatModelsCategory = composerMode }
                                                     .onFailure { emaChatModelsError = it.message ?: "دریافت شرکت‌های مدل ناموفق بود." }
                                                 emaChatModelsLoading = false
                                             }
@@ -3417,10 +3417,10 @@ fun NaeemApp(
                                         text = { Text("همه شرکت‌ها") },
                                         onClick = { selectedChatCatalogProviderFilter = "همه شرکت‌ها"; showChatProviderMenu = false }
                                     )
-                                    emaChatModels.map { it.provider.trim() }
-                                        .filter { it.isNotBlank() }.distinct().sorted().forEach { providerName ->
+                                    emaChatModels.groupBy { it.provider.trim() }
+                                        .filterKeys { it.isNotBlank() }.toSortedMap().forEach { (providerName, providerModels) ->
                                             DropdownMenuItem(
-                                                text = { Text(providerName) },
+                                                text = { Text(providerName + " · " + providerModels.size + " مدل") },
                                                 onClick = { selectedChatCatalogProviderFilter = providerName; showChatProviderMenu = false }
                                             )
                                         }
@@ -3435,8 +3435,8 @@ fun NaeemApp(
                                             emaChatModelsLoading = true
                                             emaChatModelsError = ""
                                             scope.launch {
-                                                runCatching { GisooCatalogClient(BuildConfig.CHAT_GATEWAY_URL, chatAccessToken).models("chat") }
-                                                    .onSuccess { emaChatModels = it; emaChatModelsLoaded = true }
+                                                runCatching { GisooCatalogClient(BuildConfig.CHAT_GATEWAY_URL, chatAccessToken).models(composerMode) }
+                                                    .onSuccess { emaChatModels = it; emaChatModelsLoaded = true; emaChatModelsCategory = composerMode }
                                                     .onFailure { emaChatModelsError = it.message ?: "دریافت شرکت‌های مدل ناموفق بود." }
                                                 emaChatModelsLoading = false
                                             }
@@ -3455,8 +3455,8 @@ fun NaeemApp(
                                                 emaChatModelsLoading = true
                                                 emaChatModelsError = ""
                                                 scope.launch {
-                                                    runCatching { GisooCatalogClient(BuildConfig.CHAT_GATEWAY_URL, chatAccessToken).models("chat") }
-                                                        .onSuccess { emaChatModels = it; emaChatModelsLoaded = true }
+                                                    runCatching { GisooCatalogClient(BuildConfig.CHAT_GATEWAY_URL, chatAccessToken).models(composerMode) }
+                                                        .onSuccess { emaChatModels = it; emaChatModelsLoaded = true; emaChatModelsCategory = composerMode }
                                                         .onFailure { emaChatModelsError = it.message ?: "دریافت مدل‌های چت ناموفق بود." }
                                                     emaChatModelsLoading = false
                                                 }
@@ -3544,8 +3544,8 @@ fun NaeemApp(
                                                 TextButton(onClick = {
                                                     emaChatModelsLoading = true; emaChatModelsError = ""
                                                     scope.launch {
-                                                        runCatching { GisooCatalogClient(BuildConfig.CHAT_GATEWAY_URL, chatAccessToken).models("chat") }
-                                                            .onSuccess { emaChatModels = it; emaChatModelsLoaded = true }
+                                                        runCatching { GisooCatalogClient(BuildConfig.CHAT_GATEWAY_URL, chatAccessToken).models(composerMode) }
+                                                            .onSuccess { emaChatModels = it; emaChatModelsLoaded = true; emaChatModelsCategory = composerMode }
                                                             .onFailure { emaChatModelsError = it.message ?: "دریافت مدل‌ها ناموفق بود." }
                                                         emaChatModelsLoading = false
                                                     }
@@ -4514,8 +4514,8 @@ fun NaeemApp(
                                             emaChatModelsLoading = true
                                             emaChatModelsError = ""
                                             scope.launch {
-                                                runCatching { GisooCatalogClient(BuildConfig.CHAT_GATEWAY_URL, chatAccessToken).models("chat") }
-                                                    .onSuccess { emaChatModels = it; emaChatModelsLoaded = true }
+                                                runCatching { GisooCatalogClient(BuildConfig.CHAT_GATEWAY_URL, chatAccessToken).models(composerMode) }
+                                                    .onSuccess { emaChatModels = it; emaChatModelsLoaded = true; emaChatModelsCategory = composerMode }
                                                     .onFailure { emaChatModelsError = it.message ?: "دریافت مدل‌های چت ناموفق بود." }
                                                 emaChatModelsLoading = false
                                             }
