@@ -2874,6 +2874,7 @@ fun NaeemApp(
                 .distinct()
                 .filter { File(it).isFile }
                 .take(maxEarlierImages)
+                .asReversed()
             val earlierImages = recentImagePaths.mapNotNull { path ->
                 runCatching { Base64.encodeToString(File(path).readBytes(), Base64.NO_WRAP) }.getOrNull()
             }
