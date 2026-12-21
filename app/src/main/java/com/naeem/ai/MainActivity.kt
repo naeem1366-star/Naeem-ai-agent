@@ -2671,6 +2671,10 @@ fun NaeemApp(
             error = "برای ساخت یا ویرایش تصویر، ابتدا مدل تصویر را از انتخاب مدل در نوار پایین انتخاب کن. مدل چت بدون اجازه جایگزین نمی‌شود."
             return
         }
+        if ((shouldGenerateImage || shouldEditImage) && imageAttachmentsToSend.size > 4) {
+            error = "برای ساخت یا ویرایش تصویر حداکثر ۴ عکس مرجع قابل ارسال است؛ یک عکس را حذف کن و دوباره بفرست."
+            return
+        }
         if (!toolIntentConfirmed && !useHiggsfieldForThisRequest) {
             val toolIntents = ChatToolIntentRouter.detectAll(
                 finalQuestion,
@@ -2804,7 +2808,7 @@ fun NaeemApp(
                         model.removePrefix("gisoo:"),
                         finalQuestion,
                         history = messages.takeLast(16).map { it.fromUser to it.text },
-                        hasImage = !imageToSend.isNullOrBlank()
+                        hasImage = imageAttachmentsToSend.isNotEmpty()
                     )
                     val estimatedCredits = estimate.optLong("estimatedCredits", 0L)
                     if (estimatedCredits <= 0L) throw IllegalStateException("هزینه این مدل قابل برآورد نیست؛ اجرا متوقف شد.")
