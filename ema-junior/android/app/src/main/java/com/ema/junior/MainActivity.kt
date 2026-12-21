@@ -102,7 +102,7 @@ private fun SharedBackdrop() {
 
 @Composable
 private fun JuniorApp(auth: AuthRepository) {
-    var page by remember { mutableStateOf(if (auth.hasSession) "home" else "welcome") }
+    var page by remember { mutableStateOf(if (auth.hasSession) "mentor" else "welcome") }
     var profileReturnPage by remember { mutableStateOf("home") }
     var email by remember { mutableStateOf(auth.userEmail) }
     var password by remember { mutableStateOf("") }
@@ -219,10 +219,10 @@ private fun JuniorApp(auth: AuthRepository) {
             containerColor = Color.Transparent,
             snackbarHost = { SnackbarHost(snackbar) },
             bottomBar = {
-                if (page in listOf("home", "community", "news", "maker", "academy", "missions", "rewards", "profile")) {
+                if (page in listOf("home", "mentor", "community", "news", "maker", "academy", "missions", "rewards", "profile")) {
                     NavigationBar(containerColor = Color(0xE9151D36), tonalElevation = 0.dp) {
                         val tabs = listOf(
-                            Triple("home", "خانه | Home", Icons.Rounded.Home),
+                            Triple("mentor", "چت | Chat", Icons.Rounded.Forum),
                             Triple("community", "جمع | Community", Icons.Rounded.Groups),
                             Triple("news", "کشف | Discover", Icons.Rounded.Explore),
                             Triple("maker", "بساز | Studio", Icons.Rounded.AutoAwesome),
@@ -280,7 +280,7 @@ private fun JuniorApp(auth: AuthRepository) {
                                     }
                                     busy = false
                                     notice = result.message
-                                    if (result.ok && page == "login" && auth.hasSession) page = "home"
+                                    if (result.ok && page == "login" && auth.hasSession) page = "mentor"
                                     if (result.ok && page == "signup") page = "login"
                                 }
                             }
