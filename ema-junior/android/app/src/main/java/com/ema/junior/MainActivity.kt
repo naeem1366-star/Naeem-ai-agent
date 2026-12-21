@@ -124,6 +124,9 @@ private fun JuniorApp(auth: AuthRepository) {
     var rewardsData by remember { mutableStateOf<org.json.JSONObject?>(null) }
     var rewardsLoading by remember { mutableStateOf(false) }
     var rewardsError by remember { mutableStateOf<String?>(null) }
+    var mentorMessages by remember { mutableStateOf<List<MentorMessage>>(emptyList()) }
+    var mentorBusy by remember { mutableStateOf(false) }
+    var mentorError by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(page, auth.accessToken) {
         when (page) {
@@ -194,7 +197,7 @@ private fun JuniorApp(auth: AuthRepository) {
     val backTarget = when (page) {
         "lesson" -> "academy"
         "profile" -> profileReturnPage
-        "academy", "nature", "missions", "community", "rewards", "news", "maker", "skills", "family" -> "home"
+        "academy", "nature", "missions", "community", "rewards", "news", "maker", "skills", "family", "mentor" -> "home"
         "login", "signup", "recover" -> "welcome"
         else -> "welcome"
     }
@@ -235,7 +238,7 @@ private fun JuniorApp(auth: AuthRepository) {
                 Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).then(if (page == "home") Modifier else Modifier.padding(horizontal = 20.dp)).padding(vertical = if (page == "home") 4.dp else 18.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                if (page in listOf("academy", "missions", "community", "rewards", "profile", "news", "maker", "skills", "family")) {
+                if (page in listOf("academy", "missions", "community", "rewards", "profile", "news", "maker", "skills", "family", "mentor")) {
                     Row(
                         Modifier.fillMaxWidth().padding(bottom = 10.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -285,6 +288,44 @@ private fun JuniorApp(auth: AuthRepository) {
                         communityLoading = socialLoading,
                         onCommunity = { page = "community" },
                         onNews = { page = "news" }
+                    )
+                    "mentor" -> JuniorAiMentorScreen(
+                        messages = mentorMessages,
+                        busy = mentorBusy,
+                        error = mentorError,
+                        onSend = { question ->
+                            val history = org.json.JSONArray()
+                            mentorMessages.takeLast(8).forEach { item ->
+                                history.put(org.json.JSONObject().put("role", item.role).put("content", item.text))
+                            }
+                            mentorMessages = mentorMessages + MentorMessage("user", question)
+                            mentorBusy = true
+                            mentorError = null
+                            scope.launch {
+                                val result = juniorApi.askMentor(question, history)
+                                mentorBusy = false
+                                if (result.data != null) {
+                                    mentorMessages = mentorMessages + MentorMessage("assistant", result.data)
+                                } else mentorError = result.error ?: "پاسخی دریافت نشد؛ دوباره تلاش کن."
+                            }
+                        },
+                        onRetry = {
+                            val question = mentorMessages.lastOrNull { it.role == "user" }?.text
+                            if (!question.isNullOrBlank() && !mentorBusy) {
+                                val history = org.json.JSONArray()
+                                mentorMessages.dropLast(1).takeLast(8).forEach { item ->
+                                    history.put(org.json.JSONObject().put("role", item.role).put("content", item.text))
+                                }
+                                mentorBusy = true
+                                mentorError = null
+                                scope.launch {
+                                    val result = juniorApi.askMentor(question, history)
+                                    mentorBusy = false
+                                    if (result.data != null) mentorMessages = mentorMessages + MentorMessage("assistant", result.data)
+                                    else mentorError = result.error ?: "پاسخی دریافت نشد؛ دوباره تلاش کن."
+                                }
+                            }
+                        }
                     )
                     "academy" -> JuniorAcademyScreen(
                         courses = courses, loading = dataLoading, error = dataError,
