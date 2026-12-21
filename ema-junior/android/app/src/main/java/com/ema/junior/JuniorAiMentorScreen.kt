@@ -10,8 +10,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalContext
+import android.speech.tts.TextToSpeech
+import java.util.Locale
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -32,6 +36,12 @@ fun JuniorAiMentorScreen(
     onRetry: () -> Unit
 ) {
     var draft by remember { mutableStateOf("") }
+    val context = LocalContext.current
+    var speechReady by remember { mutableStateOf(false) }
+    val speech = remember { TextToSpeech(context) { status -> speechReady = status == TextToSpeech.SUCCESS } }
+    DisposableEffect(speech) {
+        onDispose { speech.stop(); speech.shutdown() }
+    }
     val suggestions = listOf("چطور یه بازی موبایلی بسازم؟", "رباتم حرکت نمی‌کنه؛ کمکم می‌کنی؟", "این مسئله ریاضی رو ساده توضیح بده", "برای ساخت انیمیشن از کجا شروع کنم؟")
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
@@ -103,6 +113,23 @@ fun JuniorAiMentorScreen(
                             Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                 Text(if (isUser) "تو" else "ایما جونیور", color = if (isUser) Color(0xFFD8CCFF) else Color(0xFF8FE3E1), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                 Text(message.text, color = Color(0xFFF4F2FA), fontSize = 12.sp, lineHeight = 20.sp)
+                                if (!isUser) {
+                                    TextButton(
+                                        onClick = {
+                                            if (speechReady) {
+                                                val language = speech.setLanguage(Locale("fa", "IR"))
+                                                if (language < 0) speech.language = Locale.getDefault()
+                                                speech.speak(message.text, TextToSpeech.QUEUE_FLUSH, null, "ema-junior-answer")
+                                            }
+                                        },
+                                        enabled = speechReady,
+                                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
+                                    ) {
+                                        Icon(Icons.Rounded.VolumeUp, contentDescription = null, tint = Color(0xFF8FE3E1), modifier = Modifier.size(16.dp))
+                                        Spacer(Modifier.width(5.dp))
+                                        Text("بلند بخون", color = Color(0xFF8FE3E1), fontSize = 10.sp)
+                                    }
+                                }
                             }
                         }
                     }
