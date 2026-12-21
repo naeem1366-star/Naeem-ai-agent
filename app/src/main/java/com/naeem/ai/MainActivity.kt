@@ -3446,21 +3446,16 @@ fun NaeemApp(
                             }
                             Surface(
                                 onClick = {
-                                    when (composerMode) {
-                                        "image" -> { gisooInitialCategory = "image"; showGisooStudio = true }
-                                        "video" -> { gisooInitialCategory = "video"; showGisooStudio = true }
-                                        else -> {
-                                            showEmaChatModelPicker = true
-                                            if (!emaChatModelsLoading) {
-                                                emaChatModelsLoading = true
-                                                emaChatModelsError = ""
-                                                scope.launch {
-                                                    runCatching { GisooCatalogClient(BuildConfig.CHAT_GATEWAY_URL, chatAccessToken).models(composerMode) }
-                                                        .onSuccess { emaChatModels = it; emaChatModelsLoaded = true; emaChatModelsCategory = composerMode }
-                                                        .onFailure { emaChatModelsError = it.message ?: "دریافت مدل‌های چت ناموفق بود." }
-                                                    emaChatModelsLoading = false
-                                                }
-                                            }
+                                    showEmaChatModelPicker = true
+                                    emaChatModelSearch = ""
+                                    if (emaChatModelsCategory != composerMode || !emaChatModelsLoaded) {
+                                        emaChatModelsLoading = true
+                                        emaChatModelsError = ""
+                                        scope.launch {
+                                            runCatching { GisooCatalogClient(BuildConfig.CHAT_GATEWAY_URL, chatAccessToken).models(composerMode) }
+                                                .onSuccess { emaChatModels = it; emaChatModelsLoaded = true; emaChatModelsCategory = composerMode }
+                                                .onFailure { emaChatModelsError = it.message ?: "دریافت مدل‌های سازگار ناموفق بود." }
+                                            emaChatModelsLoading = false
                                         }
                                     }
                                 },
@@ -3476,7 +3471,9 @@ fun NaeemApp(
                                     Text(
                                         when (composerMode) {
                                             "image" -> imageModel.removePrefix("gisoo:").ifBlank { "مدل عکس" }
-                                            "video" -> selectedProfessionalVideoModel.removePrefix("gisoo:").ifBlank { "مدل ویدیو" }
+                                            "video" -> selectedProfessionalVideoModel.removePrefix("gisoo:").ifBlank { "مدل ویدئو" }
+                                            "music" -> selectedMusicComposerModel.removePrefix("gisoo:").ifBlank { "مدل موزیک" }
+                                            "app" -> selectedAppBuilderModelId.ifBlank { "مدل ساخت اپ" }
                                             else -> if (selectedChatProvider == "auto") "مدل رایگان ایما" else "مدل گفت‌وگو"
                                         },
                                         color = Color.White, style = MaterialTheme.typography.labelSmall, maxLines = 1
@@ -3523,7 +3520,15 @@ fun NaeemApp(
                                 onDismissRequest = { showEmaChatModelPicker = false },
                                 modifier = Modifier.fillMaxWidth(0.90f).widthIn(max = 360.dp).heightIn(max = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp * 0.68f).coerceAtMost(420.dp)),
                                 containerColor = Panel,
-                                title = { Text("انتخاب موتور گفت‌وگوی ایما", color = Color.White) },
+                                title = { Text(
+                                    when (composerMode) {
+                                        "image" -> "انتخاب مدل ساخت عکس"
+                                        "video" -> "انتخاب مدل ساخت ویدئو"
+                                        "music" -> "انتخاب مدل ساخت موزیک"
+                                        "app" -> "انتخاب موتور ساخت اپ"
+                                        else -> "انتخاب موتور گفت‌وگوی ایما"
+                                    }, color = Color.White
+                                ) },
                                 text = {
                                     Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                                         OutlinedTextField(
