@@ -1097,6 +1097,16 @@ fun NaeemApp(
     var pendingChatToolProviderFilter by remember { mutableStateOf("همه شرکت‌ها") }
     var pendingChatToolModelSearch by remember { mutableStateOf("") }
     var pendingChatToolPickerOnly by remember { mutableStateOf(false) }
+    var showInlineMediaCostConfirm by remember { mutableStateOf(false) }
+    var pendingInlineMediaType by remember { mutableStateOf<ChatToolIntentType?>(null) }
+    var pendingInlineMediaModelId by remember { mutableStateOf("") }
+    var pendingInlineMediaModelName by remember { mutableStateOf("") }
+    var pendingInlineMediaPrompt by remember { mutableStateOf("") }
+    var pendingInlineMediaReference by remember { mutableStateOf<String?>(null) }
+    var pendingInlineMediaCredits by remember { mutableLongStateOf(0L) }
+    var pendingInlineMediaCanAfford by remember { mutableStateOf(false) }
+    var pendingInlineMediaSeconds by remember { mutableIntStateOf(5) }
+    var pendingInlineMediaSize by remember { mutableStateOf("720p") }
     var showMediaRouteChooser by remember { mutableStateOf(false) }
     var pendingMediaRouteType by remember { mutableStateOf<ChatToolIntentType?>(null) }
     var pendingMediaRoutePrompt by remember { mutableStateOf("") }
@@ -2569,6 +2579,169 @@ fun NaeemApp(
             } finally {
                 pendingChatToolLoading = false
                 busy = false
+            }
+        }
+    }
+
+    fun prepareInlineMediaConfirmation(
+        type: ChatToolIntentType,
+        selected: GisooCatalogModel,
+        requestText: String,
+        referenceBase64: String?
+    ) {
+        busy = true
+        error = ""
+        scope.launch {
+            try {
+                val token = chatAccessTokenProvider()
+                val api = NetArzMediaGatewayClient(BuildConfig.CHAT_GATEWAY_URL, token)
+                val estimate: Double
+                var seconds = 30
+                var size = "720p"
+                when (type) {
+                    ChatToolIntentType.VIDEO -> {
+                        val videoModel = api.videoModelCatalog().firstOrNull { it.id == "gisoo:" + selected.id }
+                            ?: throw IllegalStateException("مشخصات زنده مدل ویدئو دریافت نشد؛ هیچ هزینه‌ای کسر نشده است.")
+                        seconds = videoModel.seconds.firstOrNull() ?: 5
+                        size = videoModel.sizes.firstOrNull() ?: "720p"
+                        val unit = when {
+                            videoModel.pricePerSecondCredits > 0.0 -> videoModel.pricePerSecondCredits * seconds
+                            videoModel.pricePerMinuteCredits > 0.0 -> videoModel.pricePerMinuteCredits * seconds / 60.0
+                            else -> videoModel.pricePerRequestCredits
+                        }
+                        estimate = unit * (videoModel.sizeMultipliers[size] ?: 1.0)
+                    }
+                    ChatToolIntentType.MUSIC -> {
+                        val pricing = api.musicModelPricing().firstOrNull { it.id == "gisoo:" + selected.id }
+                        val capability = runCatching { JSONObject(selected.capabilitiesJson) }.getOrDefault(JSONObject())
+                        val durations = capability.optJSONArray("seconds")
+                        seconds = durations?.let { if (it.length() > 0) it.optString(0).toIntOrNull() ?: 30 else 30 } ?: 30
+                        estimate = when {
+                            (pricing?.perSecondCredits ?: 0.0) > 0.0 -> pricing!!.perSecondCredits * seconds
+                            (pricing?.perMinuteCredits ?: 0.0) > 0.0 -> pricing!!.perMinuteCredits * seconds / 60.0
+                            else -> pricing?.perRequestCredits ?: 0.0
+                        }
+                    }
+                    else -> throw IllegalArgumentException("این ابزار در مسیر تولید مستقیم چت پشتیبانی نمی‌شود.")
+                }
+                if (estimate <= 0.0 && !selected.isFree) {
+                    throw IllegalStateException("تعرفه مدل قابل برآورد نیست؛ برای جلوگیری از هزینه نامشخص، تولید شروع نشد.")
+                }
+                pendingInlineMediaType = type
+                pendingInlineMediaModelId = selected.id
+                pendingInlineMediaModelName = cleanEmaModelName(selected.name)
+                pendingInlineMediaPrompt = requestText
+                pendingInlineMediaReference = referenceBase64
+                pendingInlineMediaSeconds = seconds
+                pendingInlineMediaSize = size
+                pendingInlineMediaCredits = if (selected.isFree) 0L else kotlin.math.ceil(estimate * 1.15).toLong().coerceAtLeast(1L)
+                pendingInlineMediaCanAfford = selected.isFree || creditBalance >= pendingInlineMediaCredits
+                showInlineMediaCostConfirm = true
+            } catch (failure: Exception) {
+                error = failure.message ?: "برآورد هزینه رسانه ناموفق بود."
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    fun startInlineMediaGeneration() {
+        val type = pendingInlineMediaType ?: return
+        val requestText = pendingInlineMediaPrompt
+        val reference = pendingInlineMediaReference
+        val modelId = pendingInlineMediaModelId
+        val modelName = pendingInlineMediaModelName
+        val approvedCredits = pendingInlineMediaCredits
+        val seconds = pendingInlineMediaSeconds
+        val size = pendingInlineMediaSize
+        showInlineMediaCostConfirm = false
+        prompt = ""
+        selectedImageBase64 = null
+        selectedChatImageBase64s = emptyList()
+        selectedChatImagePreviews = emptyList()
+        selectedImage = null
+        selectedFileText = null
+        selectedFileName = null
+        messages.add(ChatMessage(requestText, true))
+        val assistantIndex = messages.size
+        messages.add(ChatMessage(if (type == ChatToolIntentType.VIDEO) "در حال آماده‌سازی ویدئو…" else "در حال ساخت موسیقی…", false))
+        busy = true
+        mediaGenerationLabel = if (type == ChatToolIntentType.VIDEO) "در حال ساخت ویدئو…" else "در حال ساخت موسیقی…"
+        error = ""
+        scope.launch {
+            try {
+                val api = NetArzMediaGatewayClient(BuildConfig.CHAT_GATEWAY_URL, chatAccessTokenProvider())
+                when (type) {
+                    ChatToolIntentType.VIDEO -> {
+                        val job = api.createVideo(
+                            model = "gisoo:" + modelId,
+                            prompt = requestText,
+                            seconds = seconds,
+                            size = size,
+                            imageBase64 = reference,
+                            approvedMaxCredits = approvedCredits
+                        )
+                        val bytes = api.waitForVideo(job.id) { progressUpdate ->
+                            withContext(Dispatchers.Main) {
+                                if (assistantIndex in messages.indices) {
+                                    messages[assistantIndex] = messages[assistantIndex].copy(
+                                        text = when (progressUpdate.status) {
+                                            "queued" -> "ویدئو در صف پردازش است…"
+                                            "in_progress" -> "در حال ساخت ویدئو · ${progressUpdate.progress}٪"
+                                            else -> "وضعیت ساخت ویدئو: ${progressUpdate.status}"
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                        val saved = withContext(Dispatchers.IO) { dataStore.saveVideo(bytes, requestText, modelName) }
+                        albumVideos = dataStore.videos()
+                        if (assistantIndex in messages.indices) {
+                            messages[assistantIndex] = ChatMessage(
+                                "ویدئو با مدل «$modelName» ساخته شد و در همین گفتگو آماده است.",
+                                false,
+                                mediaPath = saved.file.absolutePath,
+                                mediaKind = "video"
+                            )
+                        }
+                    }
+                    ChatToolIntentType.MUSIC -> {
+                        val result = api.generateMusic(
+                            model = "gisoo:" + modelId,
+                            prompt = requestText,
+                            seconds = seconds.toDouble(),
+                            approvedMaxCredits = approvedCredits
+                        )
+                        val audioDirectory = File(context.filesDir, "ema-audio").apply { mkdirs() }
+                        val audioFile = File(audioDirectory, "ema-music-${System.currentTimeMillis()}.${result.format}")
+                        withContext(Dispatchers.IO) { audioFile.writeBytes(result.bytes) }
+                        if (assistantIndex in messages.indices) {
+                            messages[assistantIndex] = ChatMessage(
+                                "موسیقی با مدل «$modelName» ساخته شد و همین‌جا قابل پخش است.",
+                                false,
+                                mediaPath = audioFile.absolutePath,
+                                mediaKind = "audio"
+                            )
+                        }
+                    }
+                    else -> Unit
+                }
+                conversationStore.save(activeConversationId, messages)
+                conversationRefresh++
+            } catch (failure: Exception) {
+                if (assistantIndex in messages.indices) messages[assistantIndex] = ChatMessage(
+                    "ساخت رسانه کامل نشد: ${failure.message ?: "خطای نامشخص"}",
+                    false
+                )
+            } finally {
+                busy = false
+                mediaGenerationLabel = ""
+                pendingInlineMediaType = null
+                pendingInlineMediaModelId = ""
+                pendingInlineMediaModelName = ""
+                pendingInlineMediaPrompt = ""
+                pendingInlineMediaReference = null
+                pendingInlineMediaCredits = 0L
             }
         }
     }
