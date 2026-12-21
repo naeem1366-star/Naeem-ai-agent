@@ -242,10 +242,10 @@ private fun JuniorApp(auth: AuthRepository) {
             }
         ) { padding ->
             Column(
-                Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).then(if (page == "home") Modifier else Modifier.padding(horizontal = 20.dp)).padding(vertical = if (page == "home") 4.dp else 18.dp),
+                Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).then(if (page == "home" || page == "mentor") Modifier else Modifier.padding(horizontal = 20.dp)).padding(vertical = if (page == "home" || page == "mentor") 4.dp else 18.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                if (page in listOf("academy", "missions", "community", "rewards", "profile", "news", "maker", "skills", "family", "mentor")) {
+                if (page in listOf("academy", "missions", "community", "rewards", "profile", "news", "maker", "skills", "family")) {
                     Row(
                         Modifier.fillMaxWidth().padding(bottom = 10.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -439,7 +439,7 @@ fun BrandHeader(compact: Boolean = false) {
         if (logo != null) {
             Image(bitmap = logo, contentDescription = "لوگوی اصلی ایما کودکان", modifier = Modifier.width(if (compact) 92.dp else 206.dp).height(if (compact) 58.dp else 126.dp), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
         }
-        Text("EMA JUNIOR  •  ایما جونیور", color = Color(0xFFB9C8E4), fontSize = if (compact) 8.sp else 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+        Text("کودکان  •  JUNIOR", color = Color(0xFFE0DCE8), fontSize = if (compact) 8.sp else 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
     }
 }
 @Composable
