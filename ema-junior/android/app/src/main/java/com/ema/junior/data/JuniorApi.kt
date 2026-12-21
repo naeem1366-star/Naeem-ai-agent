@@ -65,7 +65,7 @@ data class JuniorApiResult<T>(val data: T? = null, val error: String? = null) {
 }
 
 class JuniorApi(private val auth: AuthRepository) {
-    private val client = OkHttpClient.Builder().callTimeout(25, TimeUnit.SECONDS).build()
+    private val client = OkHttpClient.Builder().callTimeout(40, TimeUnit.SECONDS).build()
     private val jsonType = "application/json; charset=utf-8".toMediaType()
 
     suspend fun academy(): JuniorApiResult<List<JuniorCourse>> = request("junior-academy", null) { root ->
