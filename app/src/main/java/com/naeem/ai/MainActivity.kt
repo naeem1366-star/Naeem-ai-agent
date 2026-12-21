@@ -2656,6 +2656,13 @@ fun NaeemApp(
             imageAttachmentsToSend.isNotEmpty() && isImageEditRequest(finalQuestion)
         val shouldGenerateImage = !useHiggsfieldForThisRequest && !explicitVideoRequest && !isVideoAttachment &&
             !shouldEditImage && (imageModelActive || isImageGenerationRequest(finalQuestion))
+        val asksImageAnalysis = imageAttachmentsToSend.isNotEmpty() &&
+            Regex("(چی|چه چیزی|چه کسی|توضیح|شرح|تحلیل|describe|what(?:'s| is)|who is|analy[sz]e|explain)", RegexOption.IGNORE_CASE)
+                .containsMatchIn(finalQuestion)
+        if (imageModelActive && asksImageAnalysis && !isImageEditRequest(finalQuestion) && !isImageGenerationRequest(finalQuestion)) {
+            error = "مدل انتخاب‌شده برای تصویرسازی است؛ برای تحلیل متنی عکس، مدل گفت‌وگو را از همین انتخاب مدل انتخاب کن."
+            return
+        }
         if (isVideoAttachment && imageModelActive) {
             error = "مدل انتخاب‌شده برای تصویرسازی است؛ برای تحلیل ویدئو، مدل گفت‌وگو را از همین نوار انتخاب کن."
             return
@@ -2667,14 +2674,13 @@ fun NaeemApp(
         if (!toolIntentConfirmed && !useHiggsfieldForThisRequest) {
             val toolIntents = ChatToolIntentRouter.detectAll(
                 finalQuestion,
-                imageMode = imageMode && !explicitVideoRequest,
+                imageMode = false,
                 imageGeneration = shouldGenerateImage,
                 imageEdit = shouldEditImage,
                 searchMode = searchMode
             )
-            // If the composer is already in image mode (or the request is clearly
-            // an image edit/generation), route straight to the selected image model.
-            // Do not open the generic media chooser and do not let Send fall through to chat.
+            // An image model selected in the toolbar routes image generation/editing directly.
+            // No second model picker or silent provider fallback is allowed.
             val mediaIntent = toolIntents.firstOrNull { it == ChatToolIntentType.IMAGE || it == ChatToolIntentType.VIDEO }
             if (mediaIntent != null && !shouldGenerateImage && !shouldEditImage) {
                 pendingMediaRouteType = mediaIntent
@@ -4520,8 +4526,8 @@ fun NaeemApp(
                         )
                         Spacer(Modifier.height(14.dp))
                         Text(
-                            if (isEnglish) "Just tell me what you'd like to do. For example, ask me to create a video, music, or an image, and I'll take you straight to the right workspace. If you'd rather just chat, we can talk right here."
-                            else "فقط کافیه خواسته‌ات رو همین‌جا بگی؛ مثلاً بگو می‌خوام ویدیو، موسیقی یا عکس بسازم. خودم می‌برمت به فضای مناسب تا همون‌جا کارت رو انجام بدی. اگر هم دوست داری فقط گپ بزنیم، همین‌جا با هم صحبت می‌کنیم.",
+                            if (isEnglish) "Just tell me what you'd like to do. You can create or edit images right here in this chat; choose the model below, attach your pictures, and describe the change. Video and music tools remain available separately."
+                            else "خواسته‌ات رو همین‌جا بنویس؛ برای ساخت یا ویرایش عکس، مدل رو از نوار پایین انتخاب کن، تصویرت رو پیوست کن و دستور بده. همه‌چیز داخل همین گفت‌وگو انجام می‌شه. ابزار ویدئو و موسیقی هم جداگانه در دسترس‌اند.",
                             color = SupraGlass.Silver.copy(alpha = 0.78f),
                             style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp, lineHeight = 20.sp),
                             textAlign = TextAlign.Center
@@ -4535,15 +4541,14 @@ fun NaeemApp(
                             if (error.contains("503") && messages.lastOrNull { it.fromUser } != null) {
                                 OutlinedButton(
                                     onClick = {
-                                        val lastRequest = messages.lastOrNull { it.fromUser }?.text.orEmpty()
                                         error = ""
-                                        openChatToolChooser(ChatToolIntentType.IMAGE, lastRequest, null)
+                                        openUnifiedModelPicker()
                                     },
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    Icon(Icons.Default.AutoAwesome, contentDescription = null)
+                                    Icon(Icons.Default.Tune, contentDescription = null)
                                     Spacer(Modifier.width(7.dp))
-                                    Text("ادامه ساخت با ابزارهای استودیوی ایما")
+                                    Text("انتخاب مدل دیگر از نوار پایین")
                                 }
                             } else if (error.contains("403") || error.contains("مدل گفت‌وگو") || error.contains("تشخیص گفتار")) {
                                 OutlinedButton(
