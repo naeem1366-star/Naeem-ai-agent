@@ -2655,22 +2655,10 @@ fun NaeemApp(
                     if (compatible.isEmpty()) {
                         throw IllegalStateException("مدل فعالِ دارای قابلیت ویرایش با عکس مرجع و تعرفه مشخص پیدا نشد؛ هیچ هزینه‌ای کسر نشد.")
                     }
-                    val chosen = compatible.first()
-                    val rates = chosen.pricingRates
-                    val perImage = rates["per_image"] ?: rates["image_per_image"] ?: rates["price_per_image"] ?: rates["usd_per_image"] ?: rates["output_per_image"] ?: rates["image_output_per_image"] ?: 0.0
-                    val perRequest = rates["per_request"] ?: rates["price_per_request"] ?: rates["usd_per_request"] ?: 0.0
-                    val outputRate = rates["output_per_million"] ?: rates["image_output_per_million"] ?: rates["output_usd_per_million"] ?: rates["usd_output_per_million"] ?: rates["completion_per_million"] ?: rates["output_tokens_per_million"] ?: rates["image_output_tokens_per_million"] ?: 0.0
-                    val inputRate = rates["input_per_million"] ?: rates["image_input_per_million"] ?: rates["input_usd_per_million"] ?: rates["usd_input_per_million"] ?: rates["prompt_per_million"] ?: rates["input_tokens_per_million"] ?: rates["image_input_tokens_per_million"] ?: 0.0
-                    val estimate = when { perImage > 0 -> perImage; perRequest > 0 -> perRequest; outputRate > 0 -> outputRate * 8000.0 / 1_000_000.0 + inputRate * 1200.0 / 1_000_000.0; else -> 0.0 }
-                    if (estimate <= 0.0 && !chosen.isFree) throw IllegalStateException("هزینه مدل مناسب قابل برآورد نیست؛ هیچ هزینه‌ای کسر نشد.")
+                    chatImageEditModels = compatible
                     pendingImageIsEdit = true
-                    pendingImageEditModelId = chosen.id
-                    pendingImageEditModelName = cleanEmaModelName(chosen.name)
-                    imageModel = if (chosen.isFree) chosen.id else "gisoo:" + chosen.id
-                    store.saveImageModel(imageModel)
-                    pendingImageEstimateCredits = if (chosen.isFree) 0L else kotlin.math.ceil(estimate * 1.15).toLong().coerceAtLeast(1L)
                     pendingImagePrompt = finalQuestion
-                    showImageCostConfirm = true
+                    showChatImageEditModelPicker = true
                 } catch (e: Exception) {
                     error = e.message ?: "دریافت مدل‌های ویرایش تصویر ناموفق بود."
                 } finally {
@@ -2708,22 +2696,10 @@ fun NaeemApp(
                     if (compatible.isEmpty()) {
                         throw IllegalStateException("مدل فعال ساخت تصویر با تعرفه مشخص و قابلیت ورودی مرجع پیدا نشد؛ هیچ هزینه‌ای کسر نشد.")
                     }
-                    val chosen = compatible.first()
-                    val rates = chosen.pricingRates
-                    val perImage = rates["per_image"] ?: rates["image_per_image"] ?: rates["price_per_image"] ?: rates["usd_per_image"] ?: rates["output_per_image"] ?: rates["image_output_per_image"] ?: 0.0
-                    val perRequest = rates["per_request"] ?: rates["price_per_request"] ?: rates["usd_per_request"] ?: 0.0
-                    val outputRate = rates["output_per_million"] ?: rates["image_output_per_million"] ?: rates["output_usd_per_million"] ?: rates["usd_output_per_million"] ?: rates["completion_per_million"] ?: rates["output_tokens_per_million"] ?: rates["image_output_tokens_per_million"] ?: 0.0
-                    val inputRate = rates["input_per_million"] ?: rates["image_input_per_million"] ?: rates["input_usd_per_million"] ?: rates["usd_input_per_million"] ?: rates["prompt_per_million"] ?: rates["input_tokens_per_million"] ?: rates["image_input_tokens_per_million"] ?: 0.0
-                    val estimate = when { perImage > 0 -> perImage; perRequest > 0 -> perRequest; outputRate > 0 -> outputRate * 8000.0 / 1_000_000.0 + inputRate * 1200.0 / 1_000_000.0; else -> 0.0 }
-                    if (estimate <= 0.0 && !chosen.isFree) throw IllegalStateException("هزینه مدل ساخت تصویر قابل برآورد نیست؛ هیچ هزینه‌ای کسر نشد.")
+                    chatImageEditModels = compatible
                     pendingImageIsEdit = false
-                    pendingImageEditModelId = ""
-                    pendingImageEditModelName = cleanEmaModelName(chosen.name)
-                    imageModel = if (chosen.isFree) chosen.id else "gisoo:" + chosen.id
-                    store.saveImageModel(imageModel)
-                    pendingImageEstimateCredits = if (chosen.isFree) 0L else kotlin.math.ceil(estimate * 1.15).toLong().coerceAtLeast(1L)
                     pendingImagePrompt = finalQuestion
-                    showImageCostConfirm = true
+                    showChatImageEditModelPicker = true
                 } catch (e: Exception) {
                     error = e.message ?: "دریافت مدل‌های ساخت تصویر ناموفق بود."
                 } finally {
@@ -3644,111 +3620,6 @@ fun NaeemApp(
                                 confirmButton = { TextButton(onClick = { showEmaChatModelPicker = false }) { Text("بستن", color = SupraGlass.Ice) } }
                             )
                         }
-                        if (showChatImageEditModelPicker) {
-                            AlertDialog(
-                                onDismissRequest = { showChatImageEditModelPicker = false },
-                                modifier = Modifier.fillMaxWidth(0.90f).widthIn(max = 360.dp).heightIn(max = 340.dp),
-                                containerColor = Panel,
-                                title = { Text(if (pendingImageIsEdit) "انتخاب مدل ویرایش تصویر" else "انتخاب مدل ساخت تصویر", color = Gold) },
-                                text = {
-                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        Text(
-                                            if (pendingImageIsEdit) "مدلی را انتخاب کن که از عکس مرجع پشتیبانی کند. بعد از انتخاب، هزینه را می‌بینی و تأیید می‌کنی."
-                                            else "مدل ساخت تصویر را انتخاب کن. عکس‌های پیوست‌شده حفظ می‌شوند و هزینه پیش از اجرا نمایش داده خواهد شد.",
-                                            color = Muted
-                                        )
-                                        LazyColumn(Modifier.fillMaxWidth().heightIn(min = 48.dp, max = 132.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                            items(chatImageEditModels) { option ->
-                                                val rates = option.pricingRates
-                                                val perImage = rates["per_image"] ?: rates["image_per_image"] ?: rates["price_per_image"] ?: rates["usd_per_image"] ?: rates["output_per_image"] ?: rates["image_output_per_image"] ?: 0.0
-                                                val perRequest = rates["per_request"] ?: rates["price_per_request"] ?: rates["usd_per_request"] ?: 0.0
-                                                val outputRate = rates["output_per_million"] ?: rates["image_output_per_million"] ?: rates["output_usd_per_million"] ?: rates["usd_output_per_million"] ?: rates["completion_per_million"] ?: rates["output_tokens_per_million"] ?: rates["image_output_tokens_per_million"] ?: 0.0
-                                                val inputRate = rates["input_per_million"] ?: rates["image_input_per_million"] ?: rates["input_usd_per_million"] ?: rates["usd_input_per_million"] ?: rates["prompt_per_million"] ?: rates["input_tokens_per_million"] ?: rates["image_input_tokens_per_million"] ?: 0.0
-                                                val estimate = when {
-                                                    perImage > 0 -> perImage
-                                                    perRequest > 0 -> perRequest
-                                                    outputRate > 0 -> outputRate * 8000.0 / 1_000_000.0 + inputRate * 1200.0 / 1_000_000.0
-                                                    else -> 0.0
-                                                }
-                                                val chooseThisModel = {
-                                                    if (estimate <= 0.0 && !option.isFree) {
-                                                        error = "هزینه مدل «${cleanEmaModelName(option.name)}» قابل محاسبه نیست؛ هیچ هزینه‌ای کسر نمی‌شود."
-                                                    } else {
-                                                        pendingImageEditModelId = if (pendingImageIsEdit) option.id else ""
-                                                        pendingImageEditModelName = cleanEmaModelName(option.name)
-                                                        imageModel = if (option.isFree) option.id else "gisoo:" + option.id
-                                                        store.saveImageModel(imageModel)
-                                                        pendingImageEstimateCredits = if (option.isFree) 0L else kotlin.math.ceil(estimate * 1.15).toLong().coerceAtLeast(1L)
-                                                        showChatImageEditModelPicker = false
-                                                        showImageCostConfirm = true
-                                                    }
-                                                }
-                                                val userDescription = option.description.takeIf {
-                                                    it.isNotBlank() && !it.contains("input_per_million", true) &&
-                                                        !it.contains("output_per_million", true) && !it.contains("per_million", true)
-                                                }
-                                                Surface(
-                                                    onClick = chooseThisModel,
-                                                    color = SupraGlass.Navy,
-                                                    shape = RoundedCornerShape(12.dp),
-                                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x335E8F99))
-                                                ) {
-                                                    Column(Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                                        Text(cleanEmaModelName(option.name), color = Color.White, fontWeight = FontWeight.SemiBold)
-                                                        if (userDescription != null) {
-                                                            Text(cleanEmaModelName(userDescription), color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 2)
-                                                        } else {
-                                                            Text(if (pendingImageIsEdit) "سازگار با عکس مرجع" else "مدل ساخت تصویر", color = Muted, style = MaterialTheme.typography.labelSmall)
-                                                        }
-                                                        Text(
-                                                            if (estimate > 0.0) "برآورد اولیه: حدود " + java.text.NumberFormat.getNumberInstance(java.util.Locale.US).format(kotlin.math.ceil(estimate * 1.15).toLong().coerceAtLeast(1L)) + " کردیت" else "هزینه در دسترس نیست",
-                                                            color = Muted, style = MaterialTheme.typography.labelSmall
-                                                        )
-                                                        Button(
-                                                            onClick = chooseThisModel,
-                                                            enabled = estimate > 0.0,
-                                                            modifier = Modifier.fillMaxWidth().height(34.dp),
-                                                            colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Color(0xFF171D25))
-                                                        ) {
-                                                            Text(if (pendingImageIsEdit) "انتخاب مدل و ادامه" else "انتخاب مدل و ادامه")
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                },
-                                confirmButton = { TextButton(onClick = { showChatImageEditModelPicker = false }) { Text("انصراف", color = Gold) } }
-                            )
-                        }
-                        if (showImageCostConfirm) {
-                            AlertDialog(
-                                onDismissRequest = {
-                                    showImageCostConfirm = false
-                                    pendingImageEditModelId = ""
-                                    pendingImageEditModelName = ""
-                                    pendingImageIsEdit = false
-                                },
-                                containerColor = Panel,
-                                title = { Text(if (pendingImageIsEdit) "تأیید هزینه ویرایش عکس" else "تأیید هزینه ساخت تصویر", color = Gold) },
-                                text = { Text(
-                                    if (pendingImageEstimateCredits <= 0L) "مدل انتخابی: $pendingImageEditModelName. این مدل در مسیر رایگان اجرا می‌شود و از کیف پول ایما اعتباری کسر نمی‌شود."
-                                    else "مدل انتخابی: $pendingImageEditModelName. برآورد اولیه حدود " +
-                                        java.text.NumberFormat.getNumberInstance(java.util.Locale.US).format(pendingImageEstimateCredits) +
-                                        " کردیت است. مبلغ نهایی براساس تعرفه و مصرف واقعی محاسبه می‌شود؛ پیش از تأیید هیچ هزینه‌ای کسر نمی‌شود."
-                                ) },
-                                confirmButton = { TextButton(onClick = {
-                                    showImageCostConfirm = false
-                                    sendMessage(questionOverride = pendingImagePrompt, imageConfirmed = true)
-                                }) { Text(if (pendingImageIsEdit) "تأیید و ویرایش" else "تأیید و ساخت", color = Gold) } },
-                                dismissButton = { TextButton(onClick = {
-                                    showImageCostConfirm = false
-                                    pendingImageEditModelId = ""
-                                    pendingImageEditModelName = ""
-                                    pendingImageIsEdit = false
-                                }) { Text("انصراف") } }
-                            )
-                        }
                         if (showSttCostConfirm) {
                             AlertDialog(
                                 onDismissRequest = {
@@ -4424,6 +4295,89 @@ fun NaeemApp(
                                     TextButton(onClick = { selectedModelInfo = null }) { Text("بستن", color = Muted) }
                                 }
                             )
+                        }
+                        if (showChatImageEditModelPicker || showImageCostConfirm) {
+                            Surface(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 5.dp),
+                                color = Panel,
+                                shape = RoundedCornerShape(14.dp),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x665E8F99))
+                            ) {
+                                Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(if (pendingImageIsEdit) "انتخاب مدل ویرایش عکس" else "انتخاب مدل ساخت تصویر", color = Gold, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                                        TextButton(onClick = {
+                                            showChatImageEditModelPicker = false
+                                            showImageCostConfirm = false
+                                            pendingImageEditModelId = ""
+                                            pendingImageEditModelName = ""
+                                            pendingImageIsEdit = false
+                                        }) { Text("بستن", color = Muted) }
+                                    }
+                                    if (showChatImageEditModelPicker) {
+                                        Text("مدل تصویر مستقل از مدل گفت‌وگو است. مدل موردنظر را انتخاب کن؛ متن و عکس‌های پیوست‌شده همراه درخواست ارسال می‌شوند.", color = Muted, style = MaterialTheme.typography.labelSmall)
+                                        Column(Modifier.fillMaxWidth().heightIn(max = 180.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                            chatImageEditModels.forEach { option ->
+                                                val rates = option.pricingRates
+                                                val perImage = rates["per_image"] ?: rates["image_per_image"] ?: rates["price_per_image"] ?: rates["usd_per_image"] ?: rates["output_per_image"] ?: rates["image_output_per_image"] ?: 0.0
+                                                val perRequest = rates["per_request"] ?: rates["price_per_request"] ?: rates["usd_per_request"] ?: 0.0
+                                                val outputRate = rates["output_per_million"] ?: rates["image_output_per_million"] ?: rates["output_usd_per_million"] ?: rates["usd_output_per_million"] ?: rates["completion_per_million"] ?: rates["output_tokens_per_million"] ?: rates["image_output_tokens_per_million"] ?: 0.0
+                                                val inputRate = rates["input_per_million"] ?: rates["image_input_per_million"] ?: rates["input_usd_per_million"] ?: rates["usd_input_per_million"] ?: rates["prompt_per_million"] ?: rates["input_tokens_per_million"] ?: rates["image_input_tokens_per_million"] ?: 0.0
+                                                val estimate = when {
+                                                    perImage > 0 -> perImage
+                                                    perRequest > 0 -> perRequest
+                                                    outputRate > 0 -> outputRate * 8000.0 / 1_000_000.0 + inputRate * 1200.0 / 1_000_000.0
+                                                    else -> 0.0
+                                                }
+                                                Surface(
+                                                    onClick = {
+                                                        if (estimate <= 0.0 && !option.isFree) {
+                                                            error = "هزینه مدل «${cleanEmaModelName(option.name)}» قابل محاسبه نیست؛ اجرا نشد."
+                                                        } else {
+                                                            pendingImageEditModelId = if (pendingImageIsEdit) option.id else ""
+                                                            pendingImageEditModelName = cleanEmaModelName(option.name)
+                                                            imageModel = if (option.isFree) option.id else "gisoo:" + option.id
+                                                            store.saveImageModel(imageModel)
+                                                            pendingImageEstimateCredits = if (option.isFree) 0L else kotlin.math.ceil(estimate * 1.15).toLong().coerceAtLeast(1L)
+                                                            showChatImageEditModelPicker = false
+                                                            showImageCostConfirm = true
+                                                        }
+                                                    },
+                                                    color = SupraGlass.Navy,
+                                                    shape = RoundedCornerShape(10.dp),
+                                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x335E8F99))
+                                                ) {
+                                                    Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                        Column(Modifier.weight(1f)) {
+                                                            Text(cleanEmaModelName(option.name), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                                            Text(if (option.isFree) "رایگان" else if (estimate > 0.0) "برآورد حدود ${kotlin.math.ceil(estimate * 1.15).toLong()} کردیت" else "تعرفه نامشخص", color = Muted, style = MaterialTheme.typography.labelSmall)
+                                                        }
+                                                        Icon(Icons.Default.ChevronRight, null, tint = SupraGlass.Ice)
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                    if (showImageCostConfirm) {
+                                        Text("مدل انتخاب‌شده: $pendingImageEditModelName", color = Color.White, style = MaterialTheme.typography.bodySmall)
+                                        Text(if (pendingImageEstimateCredits <= 0L) "این مدل رایگان است؛ اعتباری از کیف پول کسر نمی‌شود." else "برآورد اولیه: $pendingImageEstimateCredits کردیت؛ مبلغ نهایی براساس مصرف واقعی محاسبه می‌شود.", color = Muted, style = MaterialTheme.typography.labelSmall)
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                            Button(onClick = {
+                                                showImageCostConfirm = false
+                                                sendMessage(questionOverride = pendingImagePrompt, imageConfirmed = true)
+                                            }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Color(0xFF171D25))) {
+                                                Text(if (pendingImageIsEdit) "تأیید و ویرایش" else "تأیید و ساخت")
+                                            }
+                                            TextButton(onClick = {
+                                                showImageCostConfirm = false
+                                                pendingImageEditModelId = ""
+                                                pendingImageEditModelName = ""
+                                                pendingImageIsEdit = false
+                                            }) { Text("لغو", color = Muted) }
+                                        }
+                                    }
+                                }
+                            }
                         }
                         CompositionLocalProvider(LocalMinimumInteractiveComponentEnforcement provides false) {
                         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
