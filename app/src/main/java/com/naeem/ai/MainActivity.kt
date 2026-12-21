@@ -159,6 +159,35 @@ private val NaeemPersianFont = FontFamily(
     Font(R.font.vazirmatn_bold, FontWeight.Bold)
 )
 
+
+private data class DailyOccasionSuggestion(val title: String, val detail: String, val prompt: String)
+
+private fun dailyOccasionSuggestion(): DailyOccasionSuggestion? {
+    val today = java.util.Calendar.getInstance().apply {
+        set(java.util.Calendar.HOUR_OF_DAY, 12); set(java.util.Calendar.MINUTE, 0)
+        set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
+    }
+    val year = today.get(java.util.Calendar.YEAR)
+    val events = listOf(
+        Triple(12, 21, DailyOccasionSuggestion("شب یلدا", "امشب شب یلداست؛ دوست داری یک پوستر یا استوری یلدایی بسازیم؟", "یک پوستر و استوری شیک و خلاقانه برای شب یلدا طراحی کن.")),
+        Triple(3, 20, DailyOccasionSuggestion("نوروز", "به استقبال نوروز برویم؟ می‌توانیم پوستر تبریک یا ویدیوی کوتاه بسازیم.", "یک پوستر تبریک نوروز با حال‌وهوای بهاری طراحی کن.")),
+        Triple(1, 1, DailyOccasionSuggestion("سال نو میلادی", "سال نو میلادی نزدیک است؛ دوست داری یک کارت تبریک یا استوری بسازیم؟", "یک کارت تبریک مدرن برای سال نو میلادی طراحی کن.")),
+        Triple(2, 14, DailyOccasionSuggestion("روز عشق", "برای روز عشق یک کارت یا استوری اختصاصی بسازیم؟", "یک کارت تبریک لطیف و مدرن برای روز عشق طراحی کن.")),
+        Triple(3, 8, DailyOccasionSuggestion("روز جهانی زن", "برای این مناسبت یک طرح گرافیکی الهام‌بخش آماده کنیم؟", "یک پوستر الهام‌بخش و مینیمال برای روز جهانی زن طراحی کن.")),
+        Triple(4, 22, DailyOccasionSuggestion("روز زمین", "وقت یک پیام تصویری برای مراقبت از زمین است؛ دوست داری طراحی‌اش کنیم؟", "یک پوستر خلاقانه درباره حفاظت از زمین و طبیعت طراحی کن.")),
+        Triple(6, 5, DailyOccasionSuggestion("روز محیط زیست", "می‌توانیم یک استوری جذاب درباره مراقبت از طبیعت بسازیم.", "یک استوری چشم‌نواز برای روز جهانی محیط زیست طراحی کن.")),
+        Triple(8, 19, DailyOccasionSuggestion("روز جهانی عکاسی", "دوست داری یک قاب یا پوستر خلاقانه با موضوع عکاسی بسازیم؟", "یک پوستر هنری برای روز جهانی عکاسی طراحی کن.")),
+        Triple(10, 31, DailyOccasionSuggestion("هالووین", "برای هالووین یک پوستر یا تصویر فانتزی بسازیم؟", "یک پوستر خلاقانه و فانتزی با حال‌وهوای هالووین طراحی کن."))
+    )
+    return events.firstNotNullOfOrNull { (month, day, suggestion) ->
+        val eventDate = java.util.Calendar.getInstance().apply {
+            set(year, month - 1, day, 12, 0, 0); set(java.util.Calendar.MILLISECOND, 0)
+        }
+        val diff = (eventDate.timeInMillis - today.timeInMillis) / 86_400_000L
+        if (diff in 0L..1L) suggestion else null
+    }
+}
+
 @Composable
 private fun WelcomeActionCard(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
@@ -985,6 +1014,12 @@ fun NaeemApp(
     val isEnglish = appLanguage == "en"
     val userName = remember { profilePrefs.getString("user_name", "").orEmpty() }
     val firstName = remember(userName) { userName.trim().split(Regex("\\s+")).firstOrNull().orEmpty().ifBlank { "نعیم" } }
+
+    val occasionSuggestion = remember { dailyOccasionSuggestion() }
+    val occasionPrefs = remember { context.getSharedPreferences("ema_daily_suggestions", Context.MODE_PRIVATE) }
+    var dismissedOccasion by remember { mutableStateOf(occasionPrefs.getString("dismissed_occasion", "").orEmpty()) }
+    val todayKey = remember { java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date()) }
+
     val userInterests = remember { profilePrefs.getString("user_interests", "").orEmpty() }
     val userAbout = remember { profilePrefs.getString("user_about", "").orEmpty() }
     val responseStyle = remember { profilePrefs.getString("response_style", "صمیمی و طبیعی").orEmpty() }
@@ -4608,7 +4643,43 @@ fun NaeemApp(
                             color = SupraGlass.Silver.copy(alpha = 0.78f),
                             style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp, lineHeight = 20.sp),
                             textAlign = TextAlign.Center
+
                         )
+                        val occasion = occasionSuggestion
+                        if (occasion != null && dismissedOccasion != "${todayKey}:${occasion.title}") {
+                            Spacer(Modifier.height(16.dp))
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = CardDefaults.cardColors(containerColor = Color(0xFF202B38)),
+                                shape = RoundedCornerShape(18.dp),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF53677D).copy(alpha = 0.55f))
+                            ) {
+                                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(Icons.Default.Event, contentDescription = null, tint = Color(0xFFE7D5A8))
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(if (isEnglish) "A timely idea · ${occasion.title}" else "پیشنهاد مناسبتی · ${occasion.title}", color = Color.White, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                                        IconButton(onClick = {
+                                            val key = "${todayKey}:${occasion.title}"
+                                            dismissedOccasion = key
+                                            occasionPrefs.edit().putString("dismissed_occasion", key).apply()
+                                        }, modifier = Modifier.size(30.dp)) {
+                                            Icon(Icons.Default.Close, contentDescription = if (isEnglish) "Dismiss" else "بستن", tint = SupraGlass.Muted)
+                                        }
+                                    }
+                                    Text(if (isEnglish) "A special moment is coming up. Want to create something for it?" else occasion.detail, color = SupraGlass.Silver, style = MaterialTheme.typography.bodySmall)
+                                    Button(
+                                        onClick = { prompt = if (isEnglish) "Create a polished visual for ${occasion.title}." else occasion.prompt },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE7D5A8), contentColor = Color(0xFF17202A))
+                                    ) {
+                                        Icon(Icons.Default.AutoAwesome, contentDescription = null)
+                                        Spacer(Modifier.width(7.dp))
+                                        Text(if (isEnglish) "Let's create it" else "بیا بسازیم")
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
                 if (error.isNotBlank()) {
