@@ -3460,7 +3460,7 @@ fun NaeemApp(
                                         when (composerMode) {
                                             "image" -> imageModel.removePrefix("gisoo:").ifBlank { "مدل عکس" }
                                             "video" -> selectedProfessionalVideoModel.removePrefix("gisoo:").ifBlank { "مدل ویدیو" }
-                                            else -> if (selectedChatProvider == "auto") "مدل رایگان ایما" else "مدل گفت‌وگو"
+                                            else -> if (selectedChatProvider == "auto") "خودکار · رایگان" else cleanEmaModelName(model)
                                         },
                                         color = Color.White, style = MaterialTheme.typography.labelSmall, maxLines = 1
                                     )
