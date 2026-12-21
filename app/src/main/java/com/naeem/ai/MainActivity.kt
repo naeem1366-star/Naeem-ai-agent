@@ -1721,6 +1721,7 @@ fun NaeemApp(
                     val imageNames = mutableListOf<String>()
                     val documentParts = mutableListOf<String>()
                     val documentNames = mutableListOf<String>()
+                    val videoNames = mutableListOf<String>()
                     var firstPreview: androidx.compose.ui.graphics.ImageBitmap? = null
                     withContext(Dispatchers.IO) {
                         uris.forEach { uri ->
@@ -1736,6 +1737,37 @@ fun NaeemApp(
                                 preparedImagePreviews += resized.asImageBitmap()
                                 imageNames += uri.lastPathSegment?.substringAfterLast('/') ?: "تصویر"
                                 if (firstPreview == null) firstPreview = resized.asImageBitmap()
+                            } else if (mime.startsWith("video/")) {
+                                val retriever = android.media.MediaMetadataRetriever()
+                                try {
+                                    retriever.setDataSource(context, uri)
+                                    val durationMs = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
+                                        ?: throw IllegalStateException("مدت ویدیوی انتخاب‌شده قابل‌خواندن نیست.")
+                                    require(durationMs > 0L) { "ویدیوی انتخاب‌شده خالی یا نامعتبر است." }
+                                    val availableFrameSlots = (5 - selectedChatImageBase64s.size - preparedImages.size).coerceAtLeast(0)
+                                    require(availableFrameSlots > 0) { "برای پیوست این ویدیو، ظرفیت تصویرهای پیام پر شده است." }
+                                    val frameCount = minOf(4, availableFrameSlots)
+                                    var extractedFrames = 0
+                                    for (frameIndex in 0 until frameCount) {
+                                        val fraction = if (frameCount == 1) 0.5 else frameIndex.toDouble() / (frameCount - 1).toDouble()
+                                        val frame = retriever.getFrameAtTime((durationMs * fraction * 1000.0).toLong(), android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC) ?: continue
+                                        val scale = minOf(1f, 1280f / maxOf(frame.width, frame.height).toFloat())
+                                        val resized = if (scale < 1f) Bitmap.createScaledBitmap(frame, (frame.width * scale).toInt().coerceAtLeast(1), (frame.height * scale).toInt().coerceAtLeast(1), true) else frame
+                                        if (resized !== frame) frame.recycle()
+                                        val output = ByteArrayOutputStream()
+                                        if (!resized.compress(Bitmap.CompressFormat.JPEG, 82, output)) throw IllegalStateException("آماده‌سازی فریم ویدیو ناموفق بود.")
+                                        preparedImages += Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP)
+                                        preparedImagePreviews += resized.asImageBitmap()
+                                        if (firstPreview == null) firstPreview = resized.asImageBitmap()
+                                        extractedFrames++
+                                    }
+                                    require(extractedFrames > 0) { "استخراج فریم از ویدیوی انتخاب‌شده ناموفق بود." }
+                                    val videoName = uri.lastPathSegment?.substringAfterLast('/') ?: "ویدیو"
+                                    videoNames += videoName
+                                    documentParts += "===== ویدیو: $videoName =====\nاین ویدیو برای تحلیل به $extractedFrames فریم کلیدی تبدیل و همراه پیام ارسال شده است. لطفاً ترتیب فریم‌ها و تغییرات قابل‌مشاهده را در تحلیل در نظر بگیر."
+                                } finally {
+                                    runCatching { retriever.release() }
+                                }
                             } else {
                                 val item = DocumentTextExtractor.extract(context, uri)
                                 documentParts += "===== ${item.fileName} (${item.format}) =====\n${item.text}"
@@ -1752,7 +1784,7 @@ fun NaeemApp(
                     if (selectedImage == null) selectedImage = firstPreview
                     selectedFileText = allText.takeIf { it.isNotBlank() }
                     val previousNames = selectedFileName?.split(" · ")?.filter { it.isNotBlank() }.orEmpty()
-                    selectedFileName = (previousNames + imageNames + documentNames).distinct().joinToString(" · ").take(240)
+                    selectedFileName = (previousNames + imageNames + documentNames + videoNames).distinct().joinToString(" · ").take(240)
                     error = ""
                 } catch (e: Exception) {
                     error = e.message ?: "خواندن فایل ناموفق بود."
@@ -3487,7 +3519,7 @@ fun NaeemApp(
                                         when (composerMode) {
                                             "image" -> imageModel.removePrefix("gisoo:").ifBlank { "مدل عکس" }
                                             "video" -> selectedProfessionalVideoModel.removePrefix("gisoo:").ifBlank { "مدل ویدیو" }
-                                            else -> if (selectedChatProvider == "auto") "مدل رایگان ایما" else "مدل گفت‌وگو"
+                                            else -> emaChatModels.firstOrNull { it.id == model }?.let { "${it.provider} · ${cleanEmaModelName(it.name)}" } ?: if (selectedChatProvider == "auto") "مدل رایگان ایما" else "مدل گفت‌وگو"
                                         },
                                         color = Color.White, style = MaterialTheme.typography.labelSmall, maxLines = 1
                                     )
@@ -3594,6 +3626,7 @@ fun NaeemApp(
                                                     val recommended = isRecommendedFlagshipChatModel(option.provider, option.name, option.id)
                                                     Surface(
                                                         onClick = {
+                                                            selectedChatCatalogProviderFilter = option.provider
                                                             model = option.id
                                                             store.saveModelFor("chat", option.id)
                                                             selectedChatProvider = "gisoo"
@@ -3643,6 +3676,7 @@ fun NaeemApp(
                                                     val recommended = isRecommendedFlagshipChatModel(option.provider, option.name, option.id)
                                                     Surface(
                                                         onClick = {
+                                                            selectedChatCatalogProviderFilter = option.provider
                                                             model = option.id
                                                             store.saveModelFor("chat", option.id)
                                                             selectedChatProvider = "gisoo"
@@ -4516,7 +4550,7 @@ fun NaeemApp(
                                     DropdownMenuItem(
                                     text = { Text(if (isEnglish) "Add files (up to 5)" else "افزودن فایل‌ها (حداکثر ۵ مورد)") },
                                     leadingIcon = { Icon(Icons.Default.AttachFile, contentDescription = null) },
-                                    onClick = { showComposerMenu = false; textFilePicker.launch(arrayOf("image/*", "application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/vnd.openxmlformats-officedocument.presentationml.presentation", "text/*", "application/json", "application/xml")) }
+                                    onClick = { showComposerMenu = false; textFilePicker.launch(arrayOf("image/*", "video/*", "application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/vnd.openxmlformats-officedocument.presentationml.presentation", "text/*", "application/json", "application/xml")) }
                                     )
                                     DropdownMenuItem(
                                     text = { Text(if (isEnglish) "Take a photo" else "گرفتن عکس با دوربین") },
