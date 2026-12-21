@@ -4907,6 +4907,7 @@ fun NaeemApp(
                     }
                     if (showToolbarModelPanel) {
                         item(key = "ema-inline-model-panel") {
+                            val panelCatalogType = when (composerMode) { "image" -> "image"; "video" -> "video"; else -> "chat" }
                             val providerNames = emaChatModels.map { it.provider.trim() }.filter { it.isNotBlank() }.distinct().sorted()
                             val filteredModels = emaChatModels.filter {
                                 (selectedChatCatalogProviderFilter == "همه شرکت‌ها" || it.provider.equals(selectedChatCatalogProviderFilter, true)) &&
@@ -4921,7 +4922,7 @@ fun NaeemApp(
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Column(Modifier.weight(1f)) {
                                             Text("انتخاب شرکت و مدل", color = Gold, fontWeight = FontWeight.Bold)
-                                            Text(when (activeCatalogType) { "image" -> "فقط مدل‌های ساخت و ویرایش تصویر"; "video" -> "فقط مدل‌های ساخت ویدئو"; else -> "مدل‌های سازگار گفت‌وگو" }, color = Muted, style = MaterialTheme.typography.labelSmall)
+                                            Text(when (panelCatalogType) { "image" -> "فقط مدل‌های ساخت و ویرایش تصویر"; "video" -> "فقط مدل‌های ساخت ویدئو"; else -> "مدل‌های سازگار گفت‌وگو" }, color = Muted, style = MaterialTheme.typography.labelSmall)
                                         }
                                         IconButton(onClick = { showToolbarModelPanel = false }) { Icon(Icons.Default.Close, contentDescription = "بستن", tint = Muted) }
                                     }
@@ -4950,8 +4951,8 @@ fun NaeemApp(
                                             TextButton(onClick = {
                                                 emaChatModelsLoading = true; emaChatModelsError = ""
                                                 scope.launch {
-                                                    runCatching { GisooCatalogClient(BuildConfig.CHAT_GATEWAY_URL, chatAccessToken).models(activeCatalogType) }
-                                                        .onSuccess { emaChatModels = it; emaChatModelsLoaded = true; emaChatModelsCategory = activeCatalogType }
+                                                    runCatching { GisooCatalogClient(BuildConfig.CHAT_GATEWAY_URL, chatAccessToken).models(panelCatalogType) }
+                                                        .onSuccess { emaChatModels = it; emaChatModelsLoaded = true; emaChatModelsCategory = panelCatalogType }
                                                         .onFailure { emaChatModelsError = it.message ?: "دریافت مدل‌های سازگار ناموفق بود." }
                                                     emaChatModelsLoading = false
                                                 }
@@ -4959,14 +4960,14 @@ fun NaeemApp(
                                         }
                                         else -> Column(Modifier.fillMaxWidth().heightIn(max = 260.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                             filteredModels.forEach { option ->
-                                                val selected = when (activeCatalogType) {
+                                                val selected = when (panelCatalogType) {
                                                     "image" -> imageModel.removePrefix("gisoo:") == option.id
                                                     "video" -> selectedProfessionalVideoModel.removePrefix("gisoo:") == option.id
                                                     else -> selectedChatProvider == "gisoo" && model == option.id
                                                 }
                                                 Surface(
                                                     onClick = {
-                                                        when (activeCatalogType) {
+                                                        when (panelCatalogType) {
                                                             "image" -> { imageModel = if (option.isFree) option.id else "gisoo:${option.id}"; store.saveImageModel(imageModel) }
                                                             "video" -> selectedProfessionalVideoModel = "gisoo:${option.id}"
                                                             else -> {
