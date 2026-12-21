@@ -2695,7 +2695,7 @@ fun NaeemApp(
                 pendingInlineMediaSeconds = seconds
                 pendingInlineMediaSize = size
                 pendingInlineMediaCredits = if (selected.isFree) 0L else kotlin.math.ceil(estimate * 1.15).toLong().coerceAtLeast(1L)
-                pendingInlineMediaCanAfford = selected.isFree || creditBalance >= pendingInlineMediaCredits
+                pendingInlineMediaCanAfford = selected.isFree || !creditBalanceLoaded || creditBalance >= pendingInlineMediaCredits
                 showInlineMediaCostConfirm = true
             } catch (failure: Exception) {
                 error = failure.message ?: "برآورد هزینه رسانه ناموفق بود."
@@ -5269,10 +5269,10 @@ fun NaeemApp(
                                         if (!pendingChatToolLoading && pendingChatToolModels.isNotEmpty()) {
                                             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                                 (listOf("همه شرکت‌ها" to pendingChatToolModels.size) + providers.map { p -> p to pendingChatToolModels.count { it.provider.equals(p, true) } }).forEach { (providerName, count) ->
-                                                    FilterChip(selected = pendingChatToolProviderFilter == providerName, onClick = { pendingChatToolProviderFilter = providerName }, label = { Text("$providerName · $count", maxLines = 1) })
+                                                    FilterChip(selected = pendingChatToolProviderFilter == providerName, onClick = { pendingChatToolProviderFilter = providerName; pendingChatToolSelectedModel = null }, label = { Text("$providerName · $count", maxLines = 1) })
                                                 }
                                             }
-                                            OutlinedTextField(value = pendingChatToolModelSearch, onValueChange = { pendingChatToolModelSearch = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("جست‌وجوی مدل") })
+                                            OutlinedTextField(value = pendingChatToolModelSearch, onValueChange = { pendingChatToolModelSearch = it; pendingChatToolSelectedModel = null }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("جست‌وجوی مدل") })
                                             Column(Modifier.fillMaxWidth().heightIn(max = 245.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                                 filteredToolModels.forEach { option ->
                                                     val selected = pendingChatToolSelectedModel?.id == option.id
@@ -5379,10 +5379,10 @@ fun NaeemApp(
                                     } else {
                                         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                             (listOf("همه شرکت‌ها" to chatImageEditModels.size) + imageEditProviders.map { p -> p to chatImageEditModels.count { it.provider.equals(p, true) } }).forEach { (providerName, count) ->
-                                                FilterChip(selected = pendingChatToolProviderFilter == providerName, onClick = { pendingChatToolProviderFilter = providerName }, label = { Text("$providerName · $count", maxLines = 1) })
+                                                FilterChip(selected = pendingChatToolProviderFilter == providerName, onClick = { pendingChatToolProviderFilter = providerName; pendingChatToolSelectedModel = null }, label = { Text("$providerName · $count", maxLines = 1) })
                                             }
                                         }
-                                        OutlinedTextField(value = pendingChatToolModelSearch, onValueChange = { pendingChatToolModelSearch = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("جست‌وجوی مدل") })
+                                        OutlinedTextField(value = pendingChatToolModelSearch, onValueChange = { pendingChatToolModelSearch = it; pendingChatToolSelectedModel = null }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("جست‌وجوی مدل") })
                                         Column(Modifier.fillMaxWidth().heightIn(max = 260.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                             visibleImageEditModels.forEach { option ->
                                                 val rates = option.pricingRates
