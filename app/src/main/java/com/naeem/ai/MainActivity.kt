@@ -1023,6 +1023,8 @@ fun NaeemApp(
     var selectedImage by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
     var imageMode by remember { mutableStateOf(false) }
     var composerMode by remember { mutableStateOf("chat") }
+    var selectedMusicComposerModel by remember { mutableStateOf("") }
+    var selectedAppBuilderModelId by remember { mutableStateOf("") }
     var showImageCostConfirm by remember { mutableStateOf(false) }
     var pendingImagePrompt by remember { mutableStateOf("") }
     var pendingImageEstimateCredits by remember { mutableLongStateOf(0L) }
@@ -1084,6 +1086,7 @@ fun NaeemApp(
     var emaChatModelsError by remember { mutableStateOf("") }
     var emaChatModelSearch by remember { mutableStateOf("") }
     var emaChatModelsLoaded by remember { mutableStateOf(false) }
+    var emaChatModelsCategory by remember { mutableStateOf("") }
     var showChatToolChooser by remember { mutableStateOf(false) }
     var pendingChatToolType by remember { mutableStateOf<ChatToolIntentType?>(null) }
     var pendingChatToolTypes by remember { mutableStateOf<List<ChatToolIntentType>>(emptyList()) }
@@ -3332,13 +3335,15 @@ fun NaeemApp(
                                             when (composerMode) {
                                                 "image" -> Icons.Default.Image
                                                 "video" -> Icons.Default.MovieCreation
+                                                "music" -> Icons.Default.MusicNote
+                                                "app" -> Icons.Default.Apps
                                                 else -> Icons.Default.Psychology
                                             },
                                             null, tint = SupraGlass.Ice, modifier = Modifier.size(15.dp)
                                         )
                                         Spacer(Modifier.width(4.dp))
                                         Text(
-                                            when (composerMode) { "image" -> "عکس"; "video" -> "ویدیو"; else -> "چت" },
+                                            when (composerMode) { "image" -> "عکس"; "video" -> "ویدئو"; "music" -> "موزیک"; "app" -> "اپ"; else -> "چت" },
                                             color = Color.White, style = MaterialTheme.typography.labelSmall, maxLines = 1
                                         )
                                         Icon(Icons.Default.ExpandMore, null, tint = SupraGlass.Ice, modifier = Modifier.size(14.dp))
@@ -3352,17 +3357,27 @@ fun NaeemApp(
                                     DropdownMenuItem(
                                         text = { Text("چت") },
                                         leadingIcon = { Icon(Icons.Default.Psychology, null) },
-                                        onClick = { composerMode = "chat"; imageMode = false; showComposerModeMenu = false }
+                                        onClick = { composerMode = "chat"; imageMode = false; selectedChatCatalogProviderFilter = "همه شرکت‌ها"; emaChatModelsLoaded = false; showComposerModeMenu = false }
                                     )
                                     DropdownMenuItem(
                                         text = { Text("ساخت عکس") },
                                         leadingIcon = { Icon(Icons.Default.Image, null) },
-                                        onClick = { composerMode = "image"; imageMode = true; showComposerModeMenu = false }
+                                        onClick = { composerMode = "image"; imageMode = true; selectedChatCatalogProviderFilter = "همه شرکت‌ها"; emaChatModelsLoaded = false; showComposerModeMenu = false }
                                     )
                                     DropdownMenuItem(
                                         text = { Text("ساخت ویدیو") },
                                         leadingIcon = { Icon(Icons.Default.MovieCreation, null) },
-                                        onClick = { composerMode = "video"; imageMode = false; showComposerModeMenu = false }
+                                        onClick = { composerMode = "video"; imageMode = false; selectedChatCatalogProviderFilter = "همه شرکت‌ها"; emaChatModelsLoaded = false; showComposerModeMenu = false }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("ساخت موزیک") },
+                                        leadingIcon = { Icon(Icons.Default.MusicNote, null) },
+                                        onClick = { composerMode = "music"; imageMode = false; selectedChatCatalogProviderFilter = "همه شرکت‌ها"; emaChatModelsLoaded = false; showComposerModeMenu = false }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("ساخت اپ") },
+                                        leadingIcon = { Icon(Icons.Default.Apps, null) },
+                                        onClick = { composerMode = "app"; imageMode = false; selectedChatCatalogProviderFilter = "همه شرکت‌ها"; emaChatModelsLoaded = false; showComposerModeMenu = false }
                                     )
                                 }
                             }
