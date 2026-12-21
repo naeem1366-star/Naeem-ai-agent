@@ -3032,7 +3032,10 @@ fun NaeemApp(
         selectedImage = null
         selectedFileText = null
         selectedFileName = null
-        messages.add(ChatMessage(if (shouldEditImage) "ویرایش تصویر: $question" else if (shouldGenerateImage) "ساخت تصویر: $question" else question + fileNameToSend?.let { "\n📎 $it" }.orEmpty(), true, imagePreview))
+        val filePreview = fileTextToSend?.takeIf { it.isNotBlank() }?.let { text ->
+            "\n\nپیش‌نمایش فایل پیوست «${fileNameToSend ?: "فایل"}»:\n" + text.take(900) + if (text.length > 900) "…" else ""
+        }.orEmpty()
+        messages.add(ChatMessage((if (shouldEditImage) "ویرایش تصویر: $question" else if (shouldGenerateImage) "ساخت تصویر: $question" else question) + fileNameToSend?.let { "\n📎 $it" }.orEmpty() + filePreview, true, imagePreview))
         // Save an explicit first-person preference immediately, before any network request.
         if (!shouldGenerateImage && !shouldEditImage && twinStore.learnExplicitPreference(finalQuestion) != null) {
             messages[messages.lastIndex] = messages.last().copy(dnaSaved = true)
@@ -5187,6 +5190,11 @@ fun NaeemApp(
                     }
                     if (showChatImageEditModelPicker) {
                         item(key = "ema-inline-image-edit-model-picker") {
+                            val imageEditProviders = chatImageEditModels.map { it.provider.trim() }.filter { it.isNotBlank() }.distinct().sorted()
+                            val visibleImageEditModels = chatImageEditModels.filter { option ->
+                                (pendingChatToolProviderFilter == "همه شرکت‌ها" || option.provider.equals(pendingChatToolProviderFilter, true)) &&
+                                    (pendingChatToolModelSearch.isBlank() || option.name.contains(pendingChatToolModelSearch, true) || option.id.contains(pendingChatToolModelSearch, true))
+                            }
                             Card(Modifier.fillMaxWidth().padding(horizontal = 10.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF1B242E)), shape = RoundedCornerShape(16.dp)) {
                                 Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -5199,8 +5207,14 @@ fun NaeemApp(
                                     if (chatImageEditModels.isEmpty()) {
                                         Text("مدل سازگار در فهرست موجود نیست.", color = Muted, style = MaterialTheme.typography.bodySmall)
                                     } else {
+                                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            (listOf("همه شرکت‌ها" to chatImageEditModels.size) + imageEditProviders.map { p -> p to chatImageEditModels.count { it.provider.equals(p, true) } }).forEach { (providerName, count) ->
+                                                FilterChip(selected = pendingChatToolProviderFilter == providerName, onClick = { pendingChatToolProviderFilter = providerName }, label = { Text("$providerName · $count", maxLines = 1) })
+                                            }
+                                        }
+                                        OutlinedTextField(value = pendingChatToolModelSearch, onValueChange = { pendingChatToolModelSearch = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("جست‌وجوی مدل") })
                                         Column(Modifier.fillMaxWidth().heightIn(max = 260.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                            chatImageEditModels.forEach { option ->
+                                            visibleImageEditModels.forEach { option ->
                                                 val rates = option.pricingRates
                                                 val perImage = rates["per_image"] ?: rates["image_per_image"] ?: rates["price_per_image"] ?: rates["usd_per_image"] ?: rates["output_per_image"] ?: rates["image_output_per_image"] ?: 0.0
                                                 val perRequest = rates["per_request"] ?: rates["price_per_request"] ?: rates["usd_per_request"] ?: 0.0
