@@ -3529,7 +3529,7 @@ fun NaeemApp(
                                                     }
                                                 }
                                                 if (freeChatModels.isNotEmpty()) item {
-                                                    Text("مدل‌های رایگان گیسو", color = SupraGlass.Ice, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 5.dp, bottom = 1.dp))
+                                                    Text("مدل‌های رایگان گفتگو", color = SupraGlass.Ice, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 5.dp, bottom = 1.dp))
                                                 }
                                                 items(freeChatModels, key = { "free-${it.id}" }) { option ->
                                                     val selected = selectedComposerModelType == "chat" && selectedChatProvider == "gisoo" && model == option.id
@@ -3941,7 +3941,7 @@ fun NaeemApp(
                                                 verticalArrangement = Arrangement.spacedBy(10.dp)
                                             ) {
                                                 CircularProgressIndicator(color = SupraGlass.Ice, strokeWidth = 2.dp)
-                                                Text("در حال دریافت مدل‌های تصویر از فهرست گیسو…", color = Muted, style = MaterialTheme.typography.bodySmall)
+                                                Text("در حال دریافت فهرست مدل‌های تصویر…", color = Muted, style = MaterialTheme.typography.bodySmall)
                                             }
                                         } else if (pendingChatToolError.isNotBlank()) {
                                             Text(pendingChatToolError, color = Color(0xFFFFB8B8), style = MaterialTheme.typography.bodySmall)
