@@ -2666,7 +2666,7 @@ fun NaeemApp(
                     pendingImageIsEdit = true
                     pendingImageEditModelId = chosen.id
                     pendingImageEditModelName = cleanEmaModelName(chosen.name)
-                    imageModel = if (chosen.isFree) chosen.id else "gisoo:" + chosen.id
+                    imageModel = if (chosen.isFree || chosen.id.contains(":")) chosen.id else "gisoo:" + chosen.id
                     store.saveImageModel(imageModel)
                     pendingImageEstimateCredits = if (chosen.isFree) 0L else kotlin.math.ceil(estimate * 1.15).toLong().coerceAtLeast(1L)
                     pendingImagePrompt = finalQuestion
@@ -2719,7 +2719,7 @@ fun NaeemApp(
                     pendingImageIsEdit = false
                     pendingImageEditModelId = ""
                     pendingImageEditModelName = cleanEmaModelName(chosen.name)
-                    imageModel = if (chosen.isFree) chosen.id else "gisoo:" + chosen.id
+                    imageModel = if (chosen.isFree || chosen.id.contains(":")) chosen.id else "gisoo:" + chosen.id
                     store.saveImageModel(imageModel)
                     pendingImageEstimateCredits = if (chosen.isFree) 0L else kotlin.math.ceil(estimate * 1.15).toLong().coerceAtLeast(1L)
                     pendingImagePrompt = finalQuestion
@@ -3676,7 +3676,7 @@ fun NaeemApp(
                                                     } else {
                                                         pendingImageEditModelId = if (pendingImageIsEdit) option.id else ""
                                                         pendingImageEditModelName = cleanEmaModelName(option.name)
-                                                        imageModel = if (option.isFree) option.id else "gisoo:" + option.id
+                                                        imageModel = if (option.isFree || option.id.contains(":")) option.id else "gisoo:" + option.id
                                                         store.saveImageModel(imageModel)
                                                         pendingImageEstimateCredits = if (option.isFree) 0L else kotlin.math.ceil(estimate * 1.15).toLong().coerceAtLeast(1L)
                                                         showChatImageEditModelPicker = false
