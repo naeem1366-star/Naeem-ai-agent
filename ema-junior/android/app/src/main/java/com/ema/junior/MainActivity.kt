@@ -19,6 +19,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
@@ -215,11 +216,11 @@ private fun JuniorApp(auth: AuthRepository) {
                 if (page in listOf("home", "community", "news", "maker", "academy", "missions", "rewards", "profile")) {
                     NavigationBar(containerColor = Color(0xE9151D36), tonalElevation = 0.dp) {
                         val tabs = listOf(
-                            Triple("home", "خانه", Icons.Rounded.Home),
-                            Triple("community", "جمع", Icons.Rounded.Groups),
-                            Triple("news", "کشف", Icons.Rounded.Explore),
-                            Triple("maker", "بساز", Icons.Rounded.AutoAwesome),
-                            Triple("academy", "یادگیری", Icons.Rounded.School)
+                            Triple("home", "خانه | Home", Icons.Rounded.Home),
+                            Triple("community", "جمع | Community", Icons.Rounded.Groups),
+                            Triple("news", "کشف | Discover", Icons.Rounded.Explore),
+                            Triple("maker", "بساز | Studio", Icons.Rounded.AutoAwesome),
+                            Triple("academy", "آموزش | Academy", Icons.Rounded.School)
                         )
                         tabs.forEach { (key, label, icon) ->
                             NavigationBarItem(
@@ -425,8 +426,8 @@ private fun JuniorApp(auth: AuthRepository) {
 @Composable
 fun BrandHeader(compact: Boolean = false) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(1.dp)) {
-        Text("ایما", color = Color(0xFFE0E3E9), fontSize = if (compact) 21.sp else 27.sp, fontWeight = FontWeight.Black, letterSpacing = (-.5).sp)
-        Text("کودکان", color = Color(0xFFB7BAC4), fontSize = if (compact) 8.sp else 9.sp, fontWeight = FontWeight.Medium, letterSpacing = 1.sp)
+        Text("EMA", color = Color(0xFFE9EDF7), fontSize = if (compact) 21.sp else 34.sp, fontWeight = FontWeight.Black, letterSpacing = 4.sp)
+        Text("ایما جونیور  •  JUNIOR", color = Color(0xFFB9C8E4), fontSize = if (compact) 8.sp else 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
     }
 }
 
@@ -445,9 +446,9 @@ private fun WelcomeScreen(onLogin: () -> Unit, onSignup: () -> Unit) {
         }
     }
     Spacer(Modifier.height(17.dp))
-    Text("اتاق گپِ ایما", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+    Text("دنیای ایما | EMA World", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
     Spacer(Modifier.height(7.dp))
-    Text("بازی‌ها، تکنولوژی، ایده‌های عجیب و خبرهای تازه؛ اینجا حرف تو هم شنیده می‌شه.", color = TextSoft, fontSize = 13.sp, lineHeight = 21.sp, textAlign = TextAlign.Center)
+    Text("Play • Learn • Create  |  بازی کن • یاد بگیر • خلق کن", color = Color(0xFFD8D3EA), fontSize = 12.sp, lineHeight = 21.sp, textAlign = TextAlign.Center)
     Spacer(Modifier.height(20.dp))
     GlassPanel {
         FeatureRow(Icons.Rounded.Forum, "گپ با بچه‌ها", "درباره چیزهایی که دوست داریم حرف بزنیم")
@@ -455,10 +456,10 @@ private fun WelcomeScreen(onLogin: () -> Unit, onSignup: () -> Unit) {
         FeatureRow(Icons.Rounded.Shield, "جمع امن و محترمانه", "با قوانین روشن و نظارت انسانی")
     }
     Spacer(Modifier.height(20.dp))
-    GradientButton("ورود به جمع", onLogin)
+    GradientButton("ورود به جمع  |  Sign in", onLogin)
     Spacer(Modifier.height(10.dp))
     OutlinedButton(onClick = onSignup, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(18.dp), colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)) {
-        Text("ساخت حساب جدید", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        Text("ساخت حساب جدید  |  Create account", fontWeight = FontWeight.Bold, fontSize = 13.sp)
     }
     Spacer(Modifier.height(14.dp))
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -864,7 +865,8 @@ private fun PageTitle(title: String, subtitle: String, icon: androidx.compose.ui
 private fun GlassPanel(content: @Composable ColumnScope.() -> Unit) {
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
-            .background(Brush.verticalGradient(listOf(Color(0xD9273454), Color(0xD916203B))))
+            .background(Brush.verticalGradient(listOf(Color(0xE62B3550), Color(0xD9151D32))))
+            .then(Modifier)
             .padding(18.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         content = content
@@ -889,8 +891,9 @@ private fun FeatureRow(icon: androidx.compose.ui.graphics.vector.ImageVector, ti
 private fun GradientButton(label: String, onClick: () -> Unit, enabled: Boolean = true) {
     Button(
         onClick = onClick, enabled = enabled,
-        modifier = Modifier.fillMaxWidth().height(54.dp),
+        modifier = Modifier.fillMaxWidth().height(56.dp).shadow(16.dp, RoundedCornerShape(18.dp)),
         shape = RoundedCornerShape(17.dp),
+        elevation = ButtonDefaults.buttonElevation(defaultElevation = 9.dp, pressedElevation = 2.dp),
         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF5468D9), disabledContainerColor = Color(0xFF424B70))
     ) {
         Text(label, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
