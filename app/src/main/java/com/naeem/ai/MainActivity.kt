@@ -2870,6 +2870,10 @@ fun NaeemApp(
             shouldGenerateImage || shouldEditImage -> "در حال ساخت تصویر…"
             else -> ""
         }
+        if (shouldEditImage && !imageConfirmed && !imageModelExplicitlySelected && !toolIntentConfirmed) {
+            openChatToolChooser(ChatToolIntentType.IMAGE, finalQuestion, imageToSend)
+            return
+        }
         if (shouldGenerateImage && !imageConfirmed && !imageModelExplicitlySelected && !toolIntentConfirmed) {
             openChatToolChooser(ChatToolIntentType.IMAGE, finalQuestion, imageToSend)
             return
