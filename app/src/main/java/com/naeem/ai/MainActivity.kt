@@ -5076,19 +5076,15 @@ fun NaeemApp(
                                                     }
                                                     ChatToolIntentType.VIDEO -> {
                                                         selectedProfessionalVideoModel = "gisoo:" + selected.id
-                                                        if (!pendingChatToolPickerOnly) {
-                                                            professionalVideoInitialPrompt = pendingChatToolPrompt
-                                                            professionalVideoInitialReferenceBase64 = pendingChatToolReference
-                                                            showProfessionalVideo = true
-                                                        }
+                                                        if (!pendingChatToolPickerOnly) prepareInlineMediaConfirmation(
+                                                            ChatToolIntentType.VIDEO, selected, pendingChatToolPrompt, pendingChatToolReference
+                                                        )
                                                     }
                                                     ChatToolIntentType.MUSIC -> {
                                                         musicStudioInitialModelId = "gisoo:" + selected.id
-                                                        if (!pendingChatToolPickerOnly) {
-                                                            musicStudioInitialPrompt = pendingChatToolPrompt
-                                                            showMusicStudio = true
-                                                            musicCreationStart = true
-                                                        }
+                                                        if (!pendingChatToolPickerOnly) prepareInlineMediaConfirmation(
+                                                            ChatToolIntentType.MUSIC, selected, pendingChatToolPrompt, pendingChatToolReference
+                                                        )
                                                     }
                                                     ChatToolIntentType.APP -> {
                                                         if (!pendingChatToolPickerOnly) {
@@ -5179,6 +5175,23 @@ fun NaeemApp(
                                         }
                                     }
                                     TextButton(onClick = { showChatImageEditModelPicker = false }) { Text("انصراف") }
+                                }
+                            }
+                        }
+                    }
+                    if (showInlineMediaCostConfirm) {
+                        item(key = "ema-inline-media-cost") {
+                            Card(Modifier.fillMaxWidth().padding(horizontal = 10.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF1B242E)), shape = RoundedCornerShape(16.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x665E8F99))) {
+                                Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text(if (pendingInlineMediaType == ChatToolIntentType.VIDEO) "تأیید ساخت ویدئو در چت" else "تأیید ساخت موسیقی در چت", color = Gold, fontWeight = FontWeight.Bold)
+                                    Text("مدل: $pendingInlineMediaModelName\nمدت: $pendingInlineMediaSeconds ثانیه" + if (pendingInlineMediaType == ChatToolIntentType.VIDEO) "\nاندازه: $pendingInlineMediaSize" else "" + "\n" + if (pendingInlineMediaCredits == 0L) "مسیر رایگان؛ اعتباری از کیف پول کسر نمی‌شود." else "سقف هزینه تأییدشده: ${NumberFormat.getNumberInstance(Locale.US).format(pendingInlineMediaCredits)} کردیت. هزینه واقعی نباید از این سقف بیشتر شود.", color = Color.White, style = MaterialTheme.typography.bodySmall)
+                                    if (!pendingInlineMediaCanAfford) Text("موجودی کیف پول برای این سقف کافی نیست؛ ابتدا آن را شارژ کن.", color = Color(0xFFFFB4A8), style = MaterialTheme.typography.labelSmall)
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                        OutlinedButton(onClick = { showInlineMediaCostConfirm = false; pendingInlineMediaType = null }, modifier = Modifier.weight(1f)) { Text("انصراف") }
+                                        Button(onClick = { startInlineMediaGeneration() }, enabled = pendingInlineMediaCanAfford && !busy, modifier = Modifier.weight(1f)) {
+                                            Text(if (pendingInlineMediaType == ChatToolIntentType.VIDEO) "تأیید و ساخت ویدئو" else "تأیید و ساخت موسیقی")
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -5355,6 +5368,10 @@ fun NaeemApp(
                                             pendingVideoDownloadFile = File(path)
                                             videoDownloadLauncher.launch("EMA-Video-${System.currentTimeMillis()}.mp4")
                                         }) { Icon(Icons.Default.Download, null); Spacer(Modifier.width(5.dp)); Text("دانلود ویدیو") }
+                                    }
+                                    msg.mediaPath?.takeIf { msg.mediaKind == "audio" && File(it).isFile }?.let { path ->
+                                        Spacer(Modifier.height(8.dp))
+                                        InlineAudioPlayer(path, Modifier.fillMaxWidth())
                                     }
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
