@@ -3962,15 +3962,20 @@ Deno.serve(async (request: Request) => {
         const pricing = selected.pricing || {};
         const inputRate = Number(pricing.input_per_million || pricing.input_usd_per_million || pricing.prompt_per_million || 0);
         const outputRate = Number(pricing.output_per_million || pricing.output_usd_per_million || pricing.completion_per_million || 0);
+        const maxTokens = Math.max(1, Math.min(4096, Number(body?.max_tokens) || 2400));
+        let estimateUsd = 0;
+        let usdToToman = 0;
+        let creditsPerToman = 0;
+        let markupBps = 0;
         if (!(inputRate > 0 || outputRate > 0)) return reply({ error: { code: "GISOO_MODEL_PRICE_MISSING", message: "تعرفه این مدل دریافت نشد." } }, 503);
         const [billingRows, walletRows] = await Promise.all([
           serviceFetch("ema_billing_settings?select=ai_billing_enabled,usd_to_toman,markup_bps,credits_per_toman&singleton=eq.true&limit=1"),
           serviceFetch("ema_credit_wallets?select=balance_credits&user_id=eq." + userId + "&limit=1"),
         ]);
         const billing = billingRows?.[0] || {};
-        const usdToToman = Number(billing.usd_to_toman || 0);
-        const creditsPerToman = Number(billing.credits_per_toman || 0);
-        const markupBps = Math.max(0, Number(billing.markup_bps || 0));
+        usdToToman = Number(billing.usd_to_toman || 0);
+        creditsPerToman = Number(billing.credits_per_toman || 0);
+        markupBps = Math.max(0, Number(billing.markup_bps || 0));
         if (billing.ai_billing_enabled !== true || !(usdToToman > 0) || !(creditsPerToman > 0)) {
           return reply({ error: { code: "AI_BILLING_NOT_ENABLED", message: "تعرفه و نرخ تبدیل کردیت هنوز آماده نیست." } }, 503);
         }
@@ -4407,9 +4412,6 @@ Deno.serve(async (request: Request) => {
       ? await isSuperAdmin()
       : false;
     if (requestedProvider === "gisoo") {
-      if (body?.allow_paid !== true) {
-        return reply({ error: { code: "EXPLICIT_PAID_MODEL_CONFIRMATION_REQUIRED", message: "برای اجرای مدل پولی تحلیل تصویر، ابتدا هزینه را در سایت بررسی و صریحاً تأیید کن." } }, 409);
-      }
       const requestedModel = String(body?.model || "").trim();
       if (!requestedModel || !/^[a-zA-Z0-9._:/-]{1,180}$/.test(requestedModel)) {
         return reply({ error: { code: "GISOO_MODEL_REQUIRED", message: "ابتدا یک مدل چت از فهرست گیسو انتخاب کن." } }, 400);
@@ -4424,6 +4426,11 @@ Deno.serve(async (request: Request) => {
         const catalog = await fetchGisooCatalog("chat");
         const selected = (catalog.data || []).find((item: any) => item.id === requestedModel);
         if (!selected) return reply({ error: { code: "GISOO_MODEL_NOT_ALLOWED", message: "این مدل در فهرست مجاز کلید گیسو نیست." } }, 403);
+        const selectedIsFree = selected.free === true || selected.is_free === true || selected.isFree === true ||
+          selected.pricing?.free === true || selected.pricing?.is_free === true;
+        if (!selectedIsFree && body?.allow_paid !== true) {
+          return reply({ error: { code: "EXPLICIT_PAID_MODEL_CONFIRMATION_REQUIRED", message: "برای اجرای مدل پولی، ابتدا هزینه را بررسی و صریحاً تأیید کن." } }, 409);
+        }
         if (containsImage) {
           const capabilities = selected.capabilities || {};
           const supportsVision = capabilities.vision === true || capabilities.image_input === true ||
@@ -4435,9 +4442,10 @@ Deno.serve(async (request: Request) => {
         const pricing = selected.pricing || {};
         const inputRate = Number(pricing.input_per_million || pricing.input_usd_per_million || pricing.prompt_per_million || 0);
         const outputRate = Number(pricing.output_per_million || pricing.output_usd_per_million || pricing.completion_per_million || 0);
-        if (!(inputRate > 0 || outputRate > 0)) {
-          return reply({ error: { code: "GISOO_MODEL_PRICE_MISSING", message: "قیمت ورودی و خروجی این مدل از کاتالوگ گیسو دریافت نشد؛ اجرا متوقف شد." } }, 503);
+        if (!selectedIsFree && !(inputRate > 0 || outputRate > 0)) {
+          return reply({ error: { code: "GISOO_MODEL_PRICE_MISSING", message: "قیمت ورودی و خروجی این مدل از کاتالوگ دریافت نشد؛ اجرا متوقف شد." } }, 503);
         }
+        if (!selectedIsFree) {
         const profileRows = await serviceFetch("ema_profiles?select=status&user_id=eq." + userId + "&limit=1");
         if (!Array.isArray(profileRows) || profileRows.length === 0 || profileRows[0].status !== "active") {
           return reply({ error: { code: "ACCOUNT_NOT_ACTIVE", message: "حساب کاربری برای استفاده از مدل پولی فعال نیست." } }, 403);
@@ -4458,10 +4466,9 @@ Deno.serve(async (request: Request) => {
         if (billing.ai_billing_enabled !== true || !(usdToToman > 0) || !(creditsPerToman > 0)) {
           return reply({ error: { code: "AI_BILLING_NOT_ENABLED", message: "تعرفه و تبدیل دلار به کردیت هنوز در تنظیمات کیف پول فعال نشده است." } }, 503);
         }
-        const maxTokens = Math.max(1, Math.min(4096, Number(body?.max_tokens) || 2400));
         const messageJson = JSON.stringify(body.messages);
         const estimatedInputTokens = Math.max(1, Math.ceil(messageJson.length / 3) + 64);
-        const estimateUsd = ((estimatedInputTokens * inputRate) + (maxTokens * outputRate)) / 1_000_000;
+        estimateUsd = ((estimatedInputTokens * inputRate) + (maxTokens * outputRate)) / 1_000_000;
         {
           reserveCredits = Math.max(1, Math.ceil(estimateUsd * usdToToman * (1 + markupBps / 10000) * creditsPerToman));
           if (walletBalance < reserveCredits) {
@@ -4475,6 +4482,7 @@ Deno.serve(async (request: Request) => {
             return reply({ error: { code: reserved?.code || "AI_RESERVATION_FAILED", message: "رزرو اعتبار کیف پول انجام نشد." } }, 402);
           }
           reservationId = String(reserved.reservation_id);
+        }
         }
         const upstream = await fetch(gisooBase + "/chat/completions", {
           method: "POST",
@@ -4513,8 +4521,8 @@ Deno.serve(async (request: Request) => {
           reservationId = null;
         }
         return reply({ ...data, ema_provider: { name: "Gisoo", model: requestedModel }, ema_billing: {
-          provider_cost_usd: actualUsd, input_tokens: inputTokens, output_tokens: outputTokens,
-          charged_by_ema_wallet: true, super_admin_bypass: false,
+          provider_cost_usd: selectedIsFree ? 0 : actualUsd, input_tokens: inputTokens, output_tokens: outputTokens,
+          charged_by_ema_wallet: !selectedIsFree, super_admin_bypass: false,
         } });
       } catch (error) {
         if (reservationId) await serviceFetch("rpc/ema_release_credits", {
@@ -4557,14 +4565,15 @@ Deno.serve(async (request: Request) => {
     const orderedFreeProviders = [...configuredFreeProviders].sort((a, b) =>
       freeProviderPriority(a) - freeProviderPriority(b)
     );
+    // Explicit user selections are fail-closed: never silently switch to a different
+    // provider. Automatic fallback is reserved exclusively for provider="auto".
     const candidates = superAdminChatAccess && paidProviderNames[requestedProvider]
       ? aiProviderConfigs().filter((provider) => provider.name === paidProviderNames[requestedProvider])
-      : selectedFreeProvider
-        ? [
-            ...configuredFreeProviders.filter((provider) => provider.name === selectedFreeProvider),
-            ...configuredFreeProviders.filter((provider) => provider.name !== selectedFreeProvider),
-          ]
-        : requestedProvider === "auto" ? orderedFreeProviders : [];
+      : requestedModelId
+        ? configuredFreeProviders.filter((provider) => provider.name === "Experiential Labs")
+        : selectedFreeProvider
+          ? configuredFreeProviders.filter((provider) => provider.name === selectedFreeProvider)
+          : requestedProvider === "auto" ? orderedFreeProviders : [];
     // OpenRouter is an automatic fallback for ordinary text chat only.
     // Fail closed: require a live :free model ID and explicit zero prompt/completion prices.
     if (requestedProvider === "auto" && !containsImage) {
@@ -4627,13 +4636,15 @@ Deno.serve(async (request: Request) => {
       return [...compactSystems, ...compactTurns.reverse()];
     };
     const payloadFor = (provider: typeof candidates[number]) => ({
-      model: containsImage
-        ? provider.visionModel
-        : provider.name === "NetArz"
-          ? ((!String(body.model || "").trim() || ["default", "gpt-4o-mini"].includes(String(body.model).trim()))
-              ? provider.model
-              : String(body.model).trim())
-          : provider.model,
+      model: requestedModelId
+        ? requestedModelId
+        : containsImage
+          ? provider.visionModel
+          : provider.name === "NetArz"
+            ? ((!String(body.model || "").trim() || ["default", "gpt-4o-mini"].includes(String(body.model).trim()))
+                ? provider.model
+                : String(body.model).trim())
+            : provider.model,
       messages: provider.name === "Groq" ? compactMessagesForGroq(body.messages) : body.messages,
       stream: body?.stream === true,
       max_tokens: provider.name === "Groq"
@@ -4800,10 +4811,8 @@ Deno.serve(async (request: Request) => {
         if (provider.experiential && requestedProvider === "experiential_luna") modelCandidates = modelCandidates.filter((id) => /gpt-6-luna|luna/i.test(id));
         if (provider.experiential && requestedProvider === "experiential_deepseek") modelCandidates = modelCandidates.filter((id) => /deepseek/i.test(id));
         if (provider.experiential && requestedModelId) {
-          const selectedFirst = modelCandidates.filter((id) => id === requestedModelId);
-          if (selectedFirst.length) {
-            modelCandidates = [...selectedFirst, ...modelCandidates.filter((id) => id !== requestedModelId)];
-          }
+          // A concrete model ID means exactly that model, not "try it first".
+          modelCandidates = modelCandidates.filter((id) => id === requestedModelId);
         }
         if (!modelCandidates.length) {
           // Do not overwrite a concrete upstream failure (for example Groq 429)

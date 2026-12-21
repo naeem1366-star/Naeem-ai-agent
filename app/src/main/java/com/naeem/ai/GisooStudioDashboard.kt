@@ -134,7 +134,12 @@ internal class GisooCatalogClient(private val gatewayUrl: String, private val to
                     } else throw failure
                 }
             }
-        }.awaitAll().flatten().distinctBy { it.id }.sortedBy { it.name.lowercase() }.also { result ->
+        }.awaitAll().flatten().let { rows ->
+            if (type != "app") rows else rows.filter { item ->
+                val caps = runCatching { JSONObject(item.capabilitiesJson) }.getOrDefault(JSONObject())
+                listOf("app_builder", "app_building", "app_generation", "software_building", "agentic_app_builder").any { key -> caps.optBoolean(key, false) }
+            }
+        }.distinctBy { it.id }.sortedBy { it.name.lowercase() }.also { result ->
             if (type == "all" && result.isEmpty()) {
                 throw IllegalStateException("فهرست مدل‌های گیسو از سرور خالی برگشت؛ وضعیت اتصال و دسترسی کاتالوگ باید بررسی شود.")
             }
