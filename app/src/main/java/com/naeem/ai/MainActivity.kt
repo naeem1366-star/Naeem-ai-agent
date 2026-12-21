@@ -2732,6 +2732,23 @@ fun NaeemApp(
         val size = pendingInlineMediaSize
         showInlineMediaCostConfirm = false
         val imagePreviewForMessage = selectedImage
+        val attachedImagesForMessage = selectedChatImageBase64s.ifEmpty { listOfNotNull(reference) }.distinct().take(4)
+        val savedMediaReferencePaths = attachedImagesForMessage.mapIndexedNotNull { index, encoded ->
+            runCatching {
+                val raw = encoded.substringAfter("base64,", encoded)
+                val bytes = Base64.decode(raw, Base64.DEFAULT)
+                val directory = File(context.filesDir, "ema-chat-images").apply { mkdirs() }
+                val file = File(directory, "ema-chat-media-${System.currentTimeMillis()}-$index.img")
+                file.writeBytes(bytes)
+                file.absolutePath
+            }.getOrNull()
+        }
+        val mediaReferenceKind = when (savedMediaReferencePaths.size) { 0 -> null; 1 -> "image"; else -> "images" }
+        val mediaReferencePath = when (savedMediaReferencePaths.size) {
+            0 -> null
+            1 -> savedMediaReferencePaths.first()
+            else -> "ema-images:" + JSONArray(savedMediaReferencePaths).toString()
+        }
         prompt = ""
         selectedImageBase64 = null
         selectedChatImageBase64s = emptyList()
@@ -2739,7 +2756,7 @@ fun NaeemApp(
         selectedImage = null
         selectedFileText = null
         selectedFileName = null
-        messages.add(ChatMessage(requestText, true, imagePreviewForMessage))
+        messages.add(ChatMessage(requestText, true, imagePreviewForMessage, mediaPath = mediaReferencePath, mediaKind = mediaReferenceKind))
         val assistantIndex = messages.size
         messages.add(ChatMessage(if (type == ChatToolIntentType.VIDEO) "در حال آماده‌سازی ویدئو…" else "در حال ساخت موسیقی…", false))
         busy = true
