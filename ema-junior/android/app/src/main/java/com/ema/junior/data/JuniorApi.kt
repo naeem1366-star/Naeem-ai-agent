@@ -154,6 +154,21 @@ class JuniorApi(private val auth: AuthRepository) {
         }
     }
 
+    suspend fun accountStatus(): JuniorApiResult<JSONObject> =
+        request("junior-account-status", null) { it }
+
+    suspend fun bootstrapProfile(
+        handle: String,
+        displayName: String,
+        birthYear: Int
+    ): JuniorApiResult<JSONObject> = request(
+        "junior-bootstrap-profile",
+        JSONObject()
+            .put("handle", handle.trim().lowercase())
+            .put("display_name", displayName.trim())
+            .put("birth_year", birthYear)
+    ) { it }
+
     suspend fun rewards(): JuniorApiResult<JSONObject> = request("junior-rewards", null) { it }
 
     suspend fun socialFeed(): JuniorApiResult<List<JuniorPost>> = request("junior-social-feed", null) { root ->
