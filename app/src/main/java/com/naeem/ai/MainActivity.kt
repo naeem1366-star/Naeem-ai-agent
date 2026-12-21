@@ -283,6 +283,23 @@ private fun isBackgroundRemovalPrompt(text: String): Boolean {
     ).containsMatchIn(normalized)
 }
 
+private fun estimateImageModelCredits(option: GisooCatalogModel): Long? {
+    if (option.isFree) return 0L
+    val rates = option.pricingRates
+    val perImage = rates["per_image"] ?: rates["image_per_image"] ?: rates["price_per_image"] ?: rates["usd_per_image"] ?: rates["output_per_image"] ?: rates["image_output_per_image"] ?: 0.0
+    val perRequest = rates["per_request"] ?: rates["price_per_request"] ?: rates["usd_per_request"] ?: 0.0
+    val outputRate = rates["output_per_million"] ?: rates["image_output_per_million"] ?: rates["output_usd_per_million"] ?: rates["usd_output_per_million"] ?: rates["completion_per_million"] ?: rates["output_tokens_per_million"] ?: rates["image_output_tokens_per_million"] ?: 0.0
+    val inputRate = rates["input_per_million"] ?: rates["image_input_per_million"] ?: rates["input_usd_per_million"] ?: rates["usd_input_per_million"] ?: rates["prompt_per_million"] ?: rates["input_tokens_per_million"] ?: rates["image_input_tokens_per_million"] ?: 0.0
+    val estimate = when {
+        perImage > 0 -> perImage
+        perRequest > 0 -> perRequest
+        outputRate > 0 -> outputRate * 8000.0 / 1_000_000.0 + inputRate * 1200.0 / 1_000_000.0
+        else -> 0.0
+    }
+    if (estimate <= 0.0) return null
+    return kotlin.math.ceil(estimate * 1.15).toLong().coerceAtLeast(1L)
+}
+
 private fun isImageEditRequest(text: String): Boolean {
     val normalized = text.lowercase().replace('ي', 'ی').replace('ك', 'ک')
     // Only explicit edit language may route a reference image to image editing.
@@ -1039,6 +1056,10 @@ fun NaeemApp(
     var pendingImageEstimateCredits by remember { mutableLongStateOf(0L) }
     var showChatImageEditModelPicker by remember { mutableStateOf(false) }
     var chatImageEditModels by remember { mutableStateOf<List<GisooCatalogModel>>(emptyList()) }
+    var imageModelPickerLoading by remember { mutableStateOf(false) }
+    var imageModelPickerError by remember { mutableStateOf("") }
+    var imageModelPickerOnly by remember { mutableStateOf(false) }
+    var pendingImageProviderFilter by remember { mutableStateOf("همه شرکت‌ها") }
     var pendingImageEditModelId by remember { mutableStateOf("") }
     var pendingImageIsEdit by remember { mutableStateOf(false) }
     var pendingImageEditModelName by remember { mutableStateOf("") }
@@ -2666,10 +2687,24 @@ fun NaeemApp(
                     if (compatible.isEmpty()) {
                         throw IllegalStateException("مدل فعالِ دارای قابلیت ویرایش با عکس مرجع و تعرفه مشخص پیدا نشد؛ هیچ هزینه‌ای کسر نشد.")
                     }
-                    chatImageEditModels = compatible
-                    pendingImageIsEdit = true
-                    pendingImagePrompt = finalQuestion
-                    showChatImageEditModelPicker = true
+                    val preselected = compatible.firstOrNull { it.id == preferredId }
+                    if (preselected != null) {
+                        val estimateCredits = estimateImageModelCredits(preselected)
+                            ?: throw IllegalStateException("هزینه مدل ویرایش تصویر قابل برآورد نیست؛ اجرا نشد.")
+                        pendingImageIsEdit = true
+                        pendingImageEditModelId = preselected.id
+                        pendingImageEditModelName = cleanEmaModelName(preselected.name)
+                        imageModel = if (preselected.isFree) preselected.id else "gisoo:" + preselected.id
+                        store.saveImageModel(imageModel)
+                        pendingImageEstimateCredits = estimateCredits
+                        pendingImagePrompt = finalQuestion
+                        showImageCostConfirm = true
+                    } else {
+                        chatImageEditModels = compatible
+                        pendingImageIsEdit = true
+                        pendingImagePrompt = finalQuestion
+                        showChatImageEditModelPicker = true
+                    }
                 } catch (e: Exception) {
                     error = e.message ?: "دریافت مدل‌های ویرایش تصویر ناموفق بود."
                 } finally {
@@ -2707,10 +2742,24 @@ fun NaeemApp(
                     if (compatible.isEmpty()) {
                         throw IllegalStateException("مدل فعال ساخت تصویر با تعرفه مشخص و قابلیت ورودی مرجع پیدا نشد؛ هیچ هزینه‌ای کسر نشد.")
                     }
-                    chatImageEditModels = compatible
-                    pendingImageIsEdit = false
-                    pendingImagePrompt = finalQuestion
-                    showChatImageEditModelPicker = true
+                    val preselected = compatible.firstOrNull { it.id == preferredId }
+                    if (preselected != null) {
+                        val estimateCredits = estimateImageModelCredits(preselected)
+                            ?: throw IllegalStateException("هزینه مدل ساخت تصویر قابل برآورد نیست؛ اجرا نشد.")
+                        pendingImageIsEdit = false
+                        pendingImageEditModelId = ""
+                        pendingImageEditModelName = cleanEmaModelName(preselected.name)
+                        imageModel = if (preselected.isFree) preselected.id else "gisoo:" + preselected.id
+                        store.saveImageModel(imageModel)
+                        pendingImageEstimateCredits = estimateCredits
+                        pendingImagePrompt = finalQuestion
+                        showImageCostConfirm = true
+                    } else {
+                        chatImageEditModels = compatible
+                        pendingImageIsEdit = false
+                        pendingImagePrompt = finalQuestion
+                        showChatImageEditModelPicker = true
+                    }
                 } catch (e: Exception) {
                     error = e.message ?: "دریافت مدل‌های ساخت تصویر ناموفق بود."
                 } finally {
@@ -3421,7 +3470,23 @@ fun NaeemApp(
                             Surface(
                                 onClick = {
                                     when (composerMode) {
-                                        "image" -> { gisooInitialCategory = "image"; showGisooStudio = true }
+                                        "image" -> {
+                                            imageModelPickerOnly = true
+                                            pendingImageIsEdit = false
+                                            pendingImagePrompt = ""
+                                            pendingImageProviderFilter = "همه شرکت‌ها"
+                                            imageModelPickerError = ""
+                                            showChatImageEditModelPicker = true
+                                            if (!imageModelPickerLoading) {
+                                                imageModelPickerLoading = true
+                                                scope.launch {
+                                                    runCatching { GisooCatalogClient(BuildConfig.CHAT_GATEWAY_URL, chatAccessToken).models("image") }
+                                                        .onSuccess { chatImageEditModels = it }
+                                                        .onFailure { imageModelPickerError = it.message ?: "دریافت مدل‌های تصویر ناموفق بود." }
+                                                    imageModelPickerLoading = false
+                                                }
+                                            }
+                                        }
                                         "video" -> { gisooInitialCategory = "video"; showGisooStudio = true }
                                         else -> {
                                             showEmaChatModelPicker = true
@@ -4322,15 +4387,32 @@ fun NaeemApp(
                                         TextButton(onClick = {
                                             showChatImageEditModelPicker = false
                                             showImageCostConfirm = false
+                                            imageModelPickerOnly = false
                                             pendingImageEditModelId = ""
                                             pendingImageEditModelName = ""
                                             pendingImageIsEdit = false
                                         }) { Text("بستن", color = Muted) }
                                     }
                                     if (showChatImageEditModelPicker) {
-                                        Text("مدل تصویر مستقل از مدل گفت‌وگو است. مدل موردنظر را انتخاب کن؛ متن و عکس‌های پیوست‌شده همراه درخواست ارسال می‌شوند.", color = Muted, style = MaterialTheme.typography.labelSmall)
+                                        val imageProviders = chatImageEditModels.map { it.provider }.distinct().filter { it.isNotBlank() }.sorted()
+                                        val visibleImageModels = chatImageEditModels.filter { pendingImageProviderFilter == "همه شرکت‌ها" || it.provider.equals(pendingImageProviderFilter, true) }
+                                        Text("ابتدا شرکت ارائه‌دهنده را انتخاب کن، سپس مدل تصویر را انتخاب کن. مدل تصویر مستقل از موتور گفت‌وگو است.", color = Muted, style = MaterialTheme.typography.labelSmall)
+                                        if (imageModelPickerLoading) {
+                                            Row(Modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                                                CircularProgressIndicator(modifier = Modifier.size(18.dp), color = SupraGlass.Ice)
+                                                Spacer(Modifier.width(8.dp))
+                                                Text("در حال دریافت فهرست زنده مدل‌های تصویر…", color = Muted, style = MaterialTheme.typography.labelSmall)
+                                            }
+                                        }
+                                        if (imageModelPickerError.isNotBlank()) Text(imageModelPickerError, color = Color(0xFFFF8A80), style = MaterialTheme.typography.labelSmall)
+                                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                            FilterChip(selected = pendingImageProviderFilter == "همه شرکت‌ها", onClick = { pendingImageProviderFilter = "همه شرکت‌ها" }, label = { Text("همه شرکت‌ها") })
+                                            imageProviders.forEach { providerName ->
+                                                FilterChip(selected = pendingImageProviderFilter.equals(providerName, true), onClick = { pendingImageProviderFilter = providerName }, label = { Text(cleanEmaModelName(providerName)) })
+                                            }
+                                        }
                                         Column(Modifier.fillMaxWidth().heightIn(max = 180.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                            chatImageEditModels.forEach { option ->
+                                            visibleImageModels.forEach { option ->
                                                 val rates = option.pricingRates
                                                 val perImage = rates["per_image"] ?: rates["image_per_image"] ?: rates["price_per_image"] ?: rates["usd_per_image"] ?: rates["output_per_image"] ?: rates["image_output_per_image"] ?: 0.0
                                                 val perRequest = rates["per_request"] ?: rates["price_per_request"] ?: rates["usd_per_request"] ?: 0.0
@@ -4351,9 +4433,14 @@ fun NaeemApp(
                                                             pendingImageEditModelName = cleanEmaModelName(option.name)
                                                             imageModel = if (option.isFree) option.id else "gisoo:" + option.id
                                                             store.saveImageModel(imageModel)
-                                                            pendingImageEstimateCredits = if (option.isFree) 0L else kotlin.math.ceil(estimate * 1.15).toLong().coerceAtLeast(1L)
                                                             showChatImageEditModelPicker = false
-                                                            showImageCostConfirm = true
+                                                            if (imageModelPickerOnly) {
+                                                                imageModelPickerOnly = false
+                                                                pendingImageEstimateCredits = 0L
+                                                            } else {
+                                                                pendingImageEstimateCredits = if (option.isFree) 0L else kotlin.math.ceil(estimate * 1.15).toLong().coerceAtLeast(1L)
+                                                                showImageCostConfirm = true
+                                                            }
                                                         }
                                                     },
                                                     color = SupraGlass.Navy,
