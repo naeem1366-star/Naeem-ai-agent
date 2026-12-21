@@ -225,6 +225,10 @@ class JuniorApi(private val auth: AuthRepository) {
                         "guardian_request_failed" -> "درخواست اتصال سرپرست ثبت نشد؛ ایمیل را بررسی کن."
                         "invalid_guardian_email" -> "ایمیل سرپرست معتبر نیست."
                         "feed_unavailable" -> "دریافت نوشته‌های تأییدشده موقتاً ممکن نیست."
+                        "rate_limited" -> "فعلاً تعداد درخواست‌ها زیاد شده؛ کمی بعد دوباره امتحان کن."
+                        "provider_auth_failed" -> "اتصال هوش مصنوعی نیاز به بررسی کلید سرور دارد."
+                        "server_configuration_error" -> "تنظیمات امن هوش مصنوعی روی سرور کامل نیست."
+                        "mentor_temporarily_unavailable" -> "ایما فعلاً در دسترس نیست؛ کمی بعد دوباره تلاش کن."
                         else -> "درخواست به سرور انجام نشد ($code)."
                     }
                     return@withContext JuniorApiResult(error = message)
