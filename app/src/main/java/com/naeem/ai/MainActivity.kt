@@ -3663,7 +3663,7 @@ fun NaeemApp(
                                     Row(Modifier.padding(horizontal = 7.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Icon(Icons.Default.Business, null, tint = SupraGlass.Ice, modifier = Modifier.size(14.dp))
                                         Spacer(Modifier.width(4.dp))
-                                        Text(selectedChatCatalogProviderFilter, color = Color.White, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                                        Text(if (composerMode == "image" || composerMode == "video") pendingChatToolProviderFilter else selectedChatCatalogProviderFilter, color = Color.White, style = MaterialTheme.typography.labelSmall, maxLines = 1)
                                         Icon(Icons.Default.ExpandMore, null, tint = SupraGlass.Ice, modifier = Modifier.size(13.dp))
                                     }
                                 }
