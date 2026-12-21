@@ -216,6 +216,52 @@ fun JuniorSkillsScreen(onBack:()->Unit) {
 }
 
 @Composable
+fun JuniorProfileSetupScreen(
+    busy: Boolean,
+    error: String?,
+    onSubmit: (String, String, Int) -> Unit
+) {
+    var displayName by remember { mutableStateOf("") }
+    var handle by remember { mutableStateOf("") }
+    var birthYear by remember { mutableStateOf("2014") }
+    val year = birthYear.toIntOrNull()
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(25.dp))
+            .background(DiscoveryCanvas).padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text("ساخت حساب کودک", color = DiscoveryText, fontSize = 23.sp, fontWeight = FontWeight.Black)
+        Text("برای شروع، یک نام نمایشی و شناسه انتخاب کن. نام خانوادگی، مدرسه و شماره تماس لازم نیست.", color = DiscoveryMuted, fontSize = 12.sp, lineHeight = 19.sp)
+        OutlinedTextField(
+            value = displayName, onValueChange = { displayName = it.take(32) },
+            modifier = Modifier.fillMaxWidth(), singleLine = true,
+            label = { Text("نام نمایشی") },
+            colors = OutlinedTextFieldDefaults.colors(focusedTextColor = DiscoveryText, unfocusedTextColor = DiscoveryText, focusedBorderColor = DiscoveryCyan, unfocusedBorderColor = DiscoveryMuted)
+        )
+        OutlinedTextField(
+            value = handle, onValueChange = { handle = it.lowercase().filter { ch -> ch.isLetterOrDigit() || ch == '_' }.take(20) },
+            modifier = Modifier.fillMaxWidth(), singleLine = true,
+            label = { Text("شناسه انگلیسی (۳ تا ۲۰ حرف)") },
+            colors = OutlinedTextFieldDefaults.colors(focusedTextColor = DiscoveryText, unfocusedTextColor = DiscoveryText, focusedBorderColor = DiscoveryCyan, unfocusedBorderColor = DiscoveryMuted)
+        )
+        OutlinedTextField(
+            value = birthYear, onValueChange = { birthYear = it.filter(Char::isDigit).take(4) },
+            modifier = Modifier.fillMaxWidth(), singleLine = true,
+            label = { Text("سال تولد (شمسی وارد نکن؛ میلادی)") },
+            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
+            colors = OutlinedTextFieldDefaults.colors(focusedTextColor = DiscoveryText, unfocusedTextColor = DiscoveryText, focusedBorderColor = DiscoveryCyan, unfocusedBorderColor = DiscoveryMuted)
+        )
+        if (!error.isNullOrBlank()) Text(error, color = Color(0xFFFF9A9A), fontSize = 12.sp)
+        Button(
+            onClick = { if (year != null) onSubmit(handle, displayName.trim(), year) },
+            enabled = !busy && displayName.isNotBlank() && handle.length in 3..20 && year != null && year in 2011..2016,
+            modifier = Modifier.fillMaxWidth()
+        ) { Text(if (busy) "در حال ساخت حساب…" else "ساخت پروفایل و ادامه") }
+        Text("پس از ساخت پروفایل، اتصال سرپرست و تأیید او برای فعال شدن امکانات حساب لازم است.", color = DiscoveryGold, fontSize = 10.sp, lineHeight = 16.sp)
+    }
+}
+
+@Composable
 fun JuniorFamilyScreen(onBack:()->Unit, requesting:Boolean, onRequestGuardian:(String)->Unit) {
  var expanded by remember { mutableStateOf(0) }
  var guardianEmail by remember { mutableStateOf("") }
