@@ -4956,6 +4956,60 @@ fun NaeemApp(
                             }
                         }
                     }
+                    if (showChatImageEditModelPicker) {
+                        item(key = "ema-inline-image-edit-model-picker") {
+                            Card(Modifier.fillMaxWidth().padding(horizontal = 10.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF1B242E)), shape = RoundedCornerShape(16.dp)) {
+                                Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Column(Modifier.weight(1f)) {
+                                            Text(if (pendingImageIsEdit) "انتخاب مدل ویرایش تصویر" else "انتخاب مدل ساخت تصویر", color = Gold, fontWeight = FontWeight.Bold)
+                                            Text("فقط مدل‌های سازگار با تصویر و ورودی‌های پیوست‌شده نمایش داده می‌شوند.", color = Muted, style = MaterialTheme.typography.labelSmall)
+                                        }
+                                        IconButton(onClick = { showChatImageEditModelPicker = false }) { Icon(Icons.Default.Close, "بستن", tint = Muted) }
+                                    }
+                                    if (chatImageEditModels.isEmpty()) {
+                                        Text("مدل سازگار در فهرست موجود نیست.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                                    } else {
+                                        Column(Modifier.fillMaxWidth().heightIn(max = 260.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            chatImageEditModels.forEach { option ->
+                                                val rates = option.pricingRates
+                                                val perImage = rates["per_image"] ?: rates["image_per_image"] ?: rates["price_per_image"] ?: rates["usd_per_image"] ?: rates["output_per_image"] ?: rates["image_output_per_image"] ?: 0.0
+                                                val perRequest = rates["per_request"] ?: rates["price_per_request"] ?: rates["usd_per_request"] ?: 0.0
+                                                val outputRate = rates["output_per_million"] ?: rates["image_output_per_million"] ?: rates["output_usd_per_million"] ?: rates["usd_output_per_million"] ?: rates["completion_per_million"] ?: rates["output_tokens_per_million"] ?: rates["image_output_tokens_per_million"] ?: 0.0
+                                                val inputRate = rates["input_per_million"] ?: rates["image_input_per_million"] ?: rates["input_usd_per_million"] ?: rates["usd_input_per_million"] ?: rates["prompt_per_million"] ?: rates["input_tokens_per_million"] ?: rates["image_input_tokens_per_million"] ?: 0.0
+                                                val estimate = when { perImage > 0 -> perImage; perRequest > 0 -> perRequest; outputRate > 0 -> outputRate * 8000.0 / 1_000_000.0 + inputRate * 1200.0 / 1_000_000.0; else -> 0.0 }
+                                                Surface(
+                                                    onClick = {
+                                                        if (estimate <= 0.0 && !option.isFree) {
+                                                            error = "هزینه مدل «${cleanEmaModelName(option.name)}» قابل محاسبه نیست؛ هیچ هزینه‌ای کسر نمی‌شود."
+                                                        } else {
+                                                            pendingImageEditModelId = if (pendingImageIsEdit) option.id else ""
+                                                            pendingImageEditModelName = cleanEmaModelName(option.name)
+                                                            imageModel = if (option.isFree) option.id else "gisoo:" + option.id
+                                                            store.saveImageModel(imageModel)
+                                                            pendingImageEstimateCredits = if (option.isFree) 0L else kotlin.math.ceil(estimate * 1.15).toLong().coerceAtLeast(1L)
+                                                            showChatImageEditModelPicker = false
+                                                            showImageCostConfirm = true
+                                                        }
+                                                    },
+                                                    color = Color(0xFF242B35),
+                                                    shape = RoundedCornerShape(11.dp),
+                                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x334F6B8C))
+                                                ) {
+                                                    Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                                        Text(cleanEmaModelName(option.name), color = Color.White, fontWeight = FontWeight.SemiBold)
+                                                        Text(option.provider, color = SupraGlass.Ice, style = MaterialTheme.typography.labelSmall)
+                                                        Text(if (option.isFree) "رایگان" else if (estimate > 0.0) "برآورد اولیه: حدود ${kotlin.math.ceil(estimate * 1.15).toLong()} کردیت" else "هزینه قابل برآورد نیست", color = if (option.isFree) Color(0xFF9ED8B0) else Gold, style = MaterialTheme.typography.labelSmall)
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                    TextButton(onClick = { showChatImageEditModelPicker = false }) { Text("انصراف") }
+                                }
+                            }
+                        }
+                    }
                     if (showImageCostConfirm) {
                         item(key = "ema-inline-image-cost") {
                             Card(Modifier.fillMaxWidth().padding(horizontal = 10.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF1B242E)), shape = RoundedCornerShape(16.dp)) {
