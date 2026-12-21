@@ -125,3 +125,17 @@ This section supersedes any earlier interpretation that EMA Junior should look l
 - News, Maker, Skills, Family and Rewards have now received a first light-surface pass with navy typography, softer accent colors and white content cards. Their underlying data, safety and progression behavior is intentionally unchanged.
 - This is not yet a claim that every Android section has been redesigned. Apply the same design language section-by-section and verify navigation, loading/error/empty states, accessibility and build output before release.
 
+
+
+## Color refresh — approved 2026-12-21
+
+This update combines the official black EMA Junior identity with the user's request for a more cheerful, attractive experience for ages 10–15. It supersedes the earlier light-canvas default for the current Android visual pass.
+
+- Keep a deep near-black / midnight-violet base so the official black logo remains legible and coherent.
+- Make the interface feel lively through purposeful color: electric-but-soft violet, bright turquoise, sky blue, coral/peach and warm yellow.
+- Use colorful gradient hero panels and selected actions, not a rainbow on every component.
+- Use translucent dark-glass cards with clear borders and generous spacing; avoid flat gray admin panels.
+- Keep body text high-contrast white or soft lavender; never use saturated color for long text.
+- Reserve coral for community/social accents and attention states, turquoise for learning/help, violet for creative tools, and warm yellow for small highlights.
+- Avoid neon green, harsh fluorescent colors, preschool illustration styles and excessive emoji.
+- The home page remains social-first; the AI mentor is a prominent, clearly identified shortcut and a separate tool from the community feed.
