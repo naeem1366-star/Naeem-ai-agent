@@ -1,0 +1,1 @@
+Diagnostic-only marker. Android application source is pinned to the user-confirmed stable baseline commit 55dfb1b9099f5459a404e8ee317efb13f8b66cff. No app source, resources, manifest, or build configuration changes.
