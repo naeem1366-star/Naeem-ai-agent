@@ -136,6 +136,21 @@ private fun JuniorApp(auth: AuthRepository) {
     var mentorMessages by remember { mutableStateOf<List<MentorMessage>>(emptyList()) }
     var mentorBusy by remember { mutableStateOf(false) }
     var mentorError by remember { mutableStateOf<String?>(null) }
+    var profileBusy by remember { mutableStateOf(false) }
+    var profileError by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(auth.accessToken) {
+        if (!auth.accessToken.isNullOrBlank()) {
+            val status = juniorApi.accountStatus()
+            val accountState = status.data?.optString("status")
+            page = when (accountState) {
+                "profile_setup_required" -> "profileSetup"
+                "guardian_approval_required" -> "family"
+                "active" -> "mentor"
+                else -> if (status.error?.contains("ایمیل") == true) "welcome" else page
+            }
+        }
+    }
 
     LaunchedEffect(page, auth.accessToken) {
         when (page) {
@@ -207,7 +222,7 @@ private fun JuniorApp(auth: AuthRepository) {
         "lesson" -> "academy"
         "profile" -> profileReturnPage
         "academy", "nature", "missions", "community", "rewards", "news", "maker", "skills", "family", "mentor" -> "home"
-        "login", "signup", "recover" -> "welcome"
+        "login", "signup", "recover" -> "welcome"\n        "profileSetup" -> "welcome"
         else -> "welcome"
     }
     BackHandler(enabled = page !in listOf("welcome")) {
@@ -282,8 +297,35 @@ private fun JuniorApp(auth: AuthRepository) {
                                     }
                                     busy = false
                                     notice = result.message
-                                    if (result.ok && page == "login" && auth.hasSession) page = "mentor"
+                                    if (result.ok && page == "login" && auth.hasSession) {
+                                        val status = juniorApi.accountStatus()
+                                        page = when (status.data?.optString("status")) {
+                                            "profile_setup_required" -> "profileSetup"
+                                            "guardian_approval_required" -> "family"
+                                            "active" -> "mentor"
+                                            else -> "welcome"
+                                        }
+                                    }
                                     if (result.ok && page == "signup") page = "login"
+                                }
+                            }
+                        }
+                    )
+                    "profileSetup" -> JuniorProfileSetupScreen(
+                        busy = profileBusy,
+                        error = profileError,
+                        onSubmit = { handle, displayName, birthYear ->
+                            profileBusy = true
+                            profileError = null
+                            scope.launch {
+                                val result = juniorApi.bootstrapProfile(handle, displayName, birthYear)
+                                profileBusy = false
+                                if (result.data != null) page = "family"
+                                else profileError = when (result.error) {
+                                    "age_range_not_supported" -> "سال تولد باید بین ۲۰۱۱ تا ۲۰۱۶ باشد."
+                                    "handle_unavailable" -> "این شناسه قبلاً انتخاب شده؛ یکی دیگر امتحان کن."
+                                    "verified_email_required" -> "اول ایمیلت را تأیید کن و دوباره وارد شو."
+                                    else -> result.error ?: "ساخت پروفایل انجام نشد؛ دوباره تلاش کن."
                                 }
                             }
                         }
