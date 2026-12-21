@@ -2870,7 +2870,7 @@ fun NaeemApp(
         if (wantsEarlierImage) {
             val maxEarlierImages = if (currentImageAttachments.isNotEmpty()) 1 else 4
             val recentImagePaths = messages.asReversed().take(16)
-                .flatMap { parseChatImagePaths(it.mediaPath, it.mediaKind) }
+                .flatMap { parseChatImagePaths(it.mediaPath, it.mediaKind).asReversed() }
                 .distinct()
                 .filter { File(it).isFile }
                 .take(maxEarlierImages)
