@@ -299,7 +299,8 @@ data class ChatMessage(
     val dnaSaved: Boolean = false,
     val provider: String? = null,
     val mediaPath: String? = null,
-    val mediaKind: String? = null
+    val mediaKind: String? = null,
+    val images: List<androidx.compose.ui.graphics.ImageBitmap> = emptyList()
 )
 
 @Composable
@@ -2628,7 +2629,8 @@ fun NaeemApp(
         val question = (questionOverride ?: prompt).trim()
         val imageToSend = selectedImageBase64
         val imageAttachmentsToSend = (if (selectedChatImageBase64s.isNotEmpty()) selectedChatImageBase64s else listOfNotNull(imageToSend)).distinct().take(5)
-        val imagePreview = selectedImage
+        val imagePreview = selectedImage ?: selectedChatImagePreviews.firstOrNull()
+        val imagePreviewsToSend = selectedChatImagePreviews.toList().ifEmpty { listOfNotNull(imagePreview) }
         val fileTextToSend = selectedFileText
         val fileNameToSend = selectedFileName
         if ((question.isBlank() && imageAttachmentsToSend.isEmpty() && fileTextToSend.isNullOrBlank()) || busy) return
@@ -2854,7 +2856,7 @@ fun NaeemApp(
         selectedImage = null
         selectedFileText = null
         selectedFileName = null
-        messages.add(ChatMessage(if (shouldEditImage) "ویرایش تصویر: $question" else if (shouldGenerateImage) "ساخت تصویر: $question" else question + fileNameToSend?.let { "\n📎 $it" }.orEmpty(), true, imagePreview))
+        messages.add(ChatMessage(if (shouldEditImage) "ویرایش تصویر: $question" else if (shouldGenerateImage) "ساخت تصویر: $question" else question + fileNameToSend?.let { "\n📎 $it" }.orEmpty(), true, imagePreview, images = imagePreviewsToSend))
         // Save an explicit first-person preference immediately, before any network request.
         if (!shouldGenerateImage && !shouldEditImage && twinStore.learnExplicitPreference(finalQuestion) != null) {
             messages[messages.lastIndex] = messages.last().copy(dnaSaved = true)
@@ -4781,18 +4783,44 @@ fun NaeemApp(
                                         }
                                     }
                                     val savedImagePath = msg.mediaPath?.takeIf { msg.mediaKind == "image" && File(it).isFile }
-                                    val imageToDisplay = msg.image ?: savedImagePath?.let { path ->
+                                    val savedImage = savedImagePath?.let { path ->
                                         remember(path) { BitmapFactory.decodeFile(path)?.asImageBitmap() }
                                     }
-                                    imageToDisplay?.let { image ->
+                                    val messageImages = msg.images.ifEmpty { listOfNotNull(msg.image ?: savedImage) }
+                                    if (messageImages.size > 1) {
                                         Spacer(Modifier.height(8.dp))
-                                        Image(bitmap = image, contentDescription = "تصویر گفتگو", modifier = Modifier.fillMaxWidth().heightIn(max = 280.dp), contentScale = ContentScale.Fit)
-                                        savedImagePath?.let { path ->
-                                            TextButton(onClick = {
-                                                pendingImageDownloadFile = File(path)
-                                                imageDownloadLauncher.launch("EMA-Image-${System.currentTimeMillis()}.jpg")
-                                            }) { Icon(Icons.Default.Download, null); Spacer(Modifier.width(5.dp)); Text("دانلود تصویر") }
+                                        Row(
+                                            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                            horizontalArrangement = Arrangement.spacedBy(7.dp)
+                                        ) {
+                                            messageImages.forEachIndexed { index, image ->
+                                                Box {
+                                                    Image(
+                                                        bitmap = image,
+                                                        contentDescription = "تصویر پیوست‌شده ${index + 1}",
+                                                        modifier = Modifier.size(132.dp),
+                                                        contentScale = ContentScale.Crop
+                                                    )
+                                                    Text(
+                                                        "${index + 1}",
+                                                        color = Color.White,
+                                                        modifier = Modifier.align(Alignment.BottomEnd).background(Color(0xAA000000), CircleShape).padding(horizontal = 5.dp, vertical = 2.dp),
+                                                        style = MaterialTheme.typography.labelSmall
+                                                    )
+                                                }
+                                            }
                                         }
+                                    } else {
+                                        messageImages.firstOrNull()?.let { image ->
+                                            Spacer(Modifier.height(8.dp))
+                                            Image(bitmap = image, contentDescription = "تصویر گفتگو", modifier = Modifier.fillMaxWidth().heightIn(max = 280.dp), contentScale = ContentScale.Fit)
+                                        }
+                                    }
+                                    savedImagePath?.let { path ->
+                                        TextButton(onClick = {
+                                            pendingImageDownloadFile = File(path)
+                                            imageDownloadLauncher.launch("EMA-Image-${System.currentTimeMillis()}.jpg")
+                                        }) { Icon(Icons.Default.Download, null); Spacer(Modifier.width(5.dp)); Text("دانلود تصویر") }
                                     }
                                     msg.mediaPath?.takeIf { msg.mediaKind == "video" && File(it).isFile }?.let { path ->
                                         Spacer(Modifier.height(8.dp))
@@ -4818,7 +4846,7 @@ fun NaeemApp(
                                             Spacer(Modifier.width(4.dp))
                                             Text("کپی متن", color = Gold, style = MaterialTheme.typography.labelMedium)
                                         }
-                                        if (!msg.fromUser && msg.image == null) {
+                                        if (!msg.fromUser && msg.image == null && msg.images.isEmpty()) {
                                             TextButton(onClick = { playAnswer(msg.text) }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) {
                                                 Icon(Icons.Default.VolumeUp, contentDescription = null, tint = Gold)
                                                 Spacer(Modifier.width(5.dp))
