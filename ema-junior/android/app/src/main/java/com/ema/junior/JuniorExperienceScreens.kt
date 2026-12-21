@@ -46,22 +46,9 @@ private val Amber = Color(0xFFE6C994)
 
 @Composable
 fun JuniorBackdrop() {
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF050608), Color(0xFF111116), Color(0xFF08090D))))) {
-        AsyncImage(model = ImageRequest.Builder(LocalContext.current).data("https://images.unsplash.com/photo-1470770841072-f978cf4d019e?w=1200&q=80").crossfade(true).build(), contentDescription = null, modifier = Modifier.fillMaxSize().alpha(.38f), contentScale = ContentScale.Crop)
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xD9050608), Color(0xA8111116), Color(0xE608090D)))))
-        Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0x444A405C), Color(0x183A4555), Color.Transparent), radius = 1050f)))
-        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0x142C3B50), Color.Transparent, Color(0x1A5B486A)))))
-        androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
-            val points = listOf(
-                androidx.compose.ui.geometry.Offset(size.width*.12f,size.height*.12f),
-                androidx.compose.ui.geometry.Offset(size.width*.82f,size.height*.08f),
-                androidx.compose.ui.geometry.Offset(size.width*.68f,size.height*.30f),
-                androidx.compose.ui.geometry.Offset(size.width*.22f,size.height*.47f),
-                androidx.compose.ui.geometry.Offset(size.width*.91f,size.height*.62f)
-            )
-            points.forEachIndexed { i, p -> drawCircle(Color.White.copy(alpha=.20f), radius=if(i%2==0) 2.2f else 1.4f, center=p) }
-            drawCircle(Brush.radialGradient(listOf(Color(0x335E8CBF), Color.Transparent)), radius=size.width*.52f, center=androidx.compose.ui.geometry.Offset(size.width*.88f,size.height*.16f))
-        }
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF050507), Color(0xFF111015), Color(0xFF07070A))))) {
+        Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0x283D3048), Color(0x142C3442), Color.Transparent), radius = 1250f)))
+        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0x102B2632), Color.Transparent, Color(0x142D3038)))))
     }
 }
 
@@ -72,153 +59,122 @@ fun JuniorHomeScreen(
     newsLoading: Boolean, communityLoading: Boolean,
     onCommunity: () -> Unit, onNews: () -> Unit
 ) {
-    val ink = Color(0xFFF4F6FF)
-    val muted = Color(0xFFB8C6E8)
-    val glass = Color(0xB91B2A49)
-    val line = Color(0x665F83B8)
+    val ink = Color(0xFFF4F2F7)
+    val muted = Color(0xFFAAA7B2)
+    val panel = Color(0xFF15151A)
+    val stroke = Color(0xFF303039)
     val featured = newsItems.firstOrNull()
-    Column(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(15.dp)
-    ) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(17.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("ایما کودکان", color = Color(0xFFD8D8DE), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = .7.sp)
-                Text("سلام رفیق! 👋", color = ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                Text("اینجا دور هم از چیزهای باحال حرف می‌زنیم.", color = muted, fontSize = 12.sp)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("ایما جونیور", color = Color(0xFFD8D5DF), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text("سلام رفیق! 👋", color = ink, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
+                Text("اینجا جمعِ علاقه‌مندهای چیزهای باحاله.", color = muted, fontSize = 11.sp)
             }
-            IconButton(onClick=onProfile, modifier=Modifier.size(48.dp).clip(CircleShape).background(Color(0x553C6C9C))) {
-                Icon(Icons.Rounded.AccountCircle, null, tint=Color(0xFFB9EFFF), modifier=Modifier.size(31.dp))
-            }
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.spacedBy(8.dp), verticalAlignment=Alignment.CenterVertically) {
-            Surface(onClick={onNavigate("academy")}, shape=RoundedCornerShape(50), color=Color(0x443B8BA8), border=androidx.compose.foundation.BorderStroke(1.dp, Color(0x7774D9EB))) {
-                Row(Modifier.padding(horizontal=13.dp, vertical=9.dp), verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                    Icon(Icons.Rounded.School,null,tint=Color(0xFF9CEBFA),modifier=Modifier.size(17.dp))
-                    Text("آموزش",color=ink,fontSize=12.sp,fontWeight=FontWeight.Bold)
-                }
-            }
-            Surface(onClick={onNavigate("missions")}, shape=RoundedCornerShape(50), color=Color(0x443B8BA8), border=androidx.compose.foundation.BorderStroke(1.dp, line)) {
-                Row(Modifier.padding(horizontal=13.dp, vertical=9.dp), verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                    Icon(Icons.Rounded.Explore,null,tint=Color(0xFFB9A7FF),modifier=Modifier.size(17.dp))
-                    Text("مأموریت‌ها",color=ink,fontSize=12.sp,fontWeight=FontWeight.Bold)
-                }
-            }
-            Spacer(Modifier.weight(1f))
-            IconButton(onClick=onCommunity, modifier=Modifier.size(40.dp).clip(CircleShape).background(Color(0x443B8BA8))) {
-                Icon(Icons.Rounded.Edit,null,tint=Color(0xFF9CEBFA))
+            IconButton(onClick = onProfile, modifier = Modifier.size(43.dp).clip(CircleShape).background(Color(0xFF24232B))) {
+                Icon(Icons.Rounded.AccountCircle, null, tint = Color(0xFFD7C9E9), modifier = Modifier.size(29.dp))
             }
         }
-        // The AI host is a distinct, clearly labelled participant in the shared room.
-        Surface(
-            shape = RoundedCornerShape(24.dp),
-            color = Color(0xD916171D),
-            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x557E718F)),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(48.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFF4A3E5B), Color(0xFF273748)))), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Rounded.SmartToy, null, tint = Color(0xFFE1D4F0), modifier = Modifier.size(27.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Surface(onClick = onCommunity, shape = RoundedCornerShape(15.dp), color = Color(0xFF292431), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF51445E)), modifier = Modifier.weight(1f)) {
+                Row(Modifier.padding(horizontal = 11.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Icon(Icons.Rounded.Edit, null, tint = Color(0xFFD9C6EE), modifier = Modifier.size(18.dp))
+                    Text("نوشتن برای جمع", color = ink, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+            Surface(onClick = { onNavigate("maker") }, shape = RoundedCornerShape(15.dp), color = panel, border = androidx.compose.foundation.BorderStroke(1.dp, stroke), modifier = Modifier.weight(1f)) {
+                Row(Modifier.padding(horizontal = 11.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Icon(Icons.Rounded.AutoAwesome, null, tint = Color(0xFFC9B7D8), modifier = Modifier.size(18.dp))
+                    Text("استودیو ساخت", color = ink, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+        Surface(shape = RoundedCornerShape(23.dp), color = Color(0xFF1A171F), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF514357)), modifier = Modifier.fillMaxWidth()) {
+            Row(Modifier.padding(15.dp), verticalAlignment = Alignment.Top) {
+                Box(Modifier.size(43.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFF65536D), Color(0xFF302A38)))), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Rounded.AutoAwesome, null, tint = Color(0xFFE7D8EF), modifier = Modifier.size(23.dp))
                 }
                 Spacer(Modifier.width(11.dp))
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("ایما جونیور", color = ink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                    Text("میزبان هوشمند جمع", color = Color(0xFFC9B9DC), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-                    Text("اینجا درباره بازی‌ها، کنسول‌ها و کشف‌های تازه گپ می‌زنیم.", color = muted, fontSize = 11.sp, lineHeight = 17.sp)
-                }
-                TextButton(onClick = onCommunity) { Text("گپ بزن", color = Color(0xFFE1D4F0), fontSize = 11.sp) }
-            }
-        }
-        // The host's featured topic is part of the shared conversation stream, not a separate news dashboard.
-        if (featured != null) {
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(25.dp)).background(Brush.linearGradient(listOf(Color(0xDD263F70),Color(0xCC493B79),Color(0xCC244C66)))).then(Modifier).clickable(onClick=onNews).padding(16.dp), verticalArrangement=Arrangement.spacedBy(9.dp)) {
-                Row(verticalAlignment=Alignment.CenterVertically) {
-                    Box(Modifier.size(34.dp).clip(CircleShape).background(Color(0x5577DDEC)),contentAlignment=Alignment.Center) {
-                        Icon(Icons.Rounded.AutoAwesome,null,tint=Color(0xFF9CEBFA))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("ایما جونیور", color = ink, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
+                        Spacer(Modifier.width(7.dp))
+                        Surface(shape = RoundedCornerShape(50), color = Color(0xFF3B3042)) {
+                            Text("میزبان هوشمند", color = Color(0xFFE0CDEB), fontSize = 9.sp, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
+                        }
                     }
-                    Spacer(Modifier.width(9.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text("ایما جونیور · موضوع برای گپ",color=Color(0xFF9CEBFA),fontSize=12.sp,fontWeight=FontWeight.ExtraBold)
-                        Text(featured.category,color=muted,fontSize=10.sp)
-                    }
-                    Icon(Icons.Rounded.ChevronLeft,null,tint=ink)
-                }
-                Text(featured.title,color=ink,fontSize=19.sp,fontWeight=FontWeight.Black,lineHeight=27.sp)
-                val summary=featured.summary.replace(Regex("<[^>]*>"),"").replace(Regex("\\s+")," ").trim()
-                if(summary.isNotBlank()) Text(summary.take(190)+(if(summary.length>190)"…" else ""),color=Color(0xFFE0E9FF),fontSize=13.sp,lineHeight=21.sp)
-                Text("تو درباره‌اش چی می‌دونی؟ بیا توی گفت‌وگو بگو.",color=Color(0xFFFFD98A),fontSize=12.sp,fontWeight=FontWeight.Bold)
-            }
-        } else if(newsLoading) {
-            Surface(shape=RoundedCornerShape(20.dp),color=glass,border=androidx.compose.foundation.BorderStroke(1.dp,line)) {
-                Row(Modifier.fillMaxWidth().padding(15.dp),verticalAlignment=Alignment.CenterVertically) {
-                    CircularProgressIndicator(Modifier.size(18.dp),color=Color(0xFF8BE5F1),strokeWidth=2.dp)
-                    Spacer(Modifier.width(10.dp))
-                    Text("ایما داره موضوع‌های تازه و مناسب سن شما رو پیدا می‌کنه…",color=muted,fontSize=12.sp)
+                    Text("موضوع‌های باحال، کشف‌های تازه و خبرهای مناسب سن شما؛ برای شروع یک گفت‌وگوی خوب.", color = Color(0xFFC8C2CE), fontSize = 11.sp, lineHeight = 18.sp)
+                    if (featured != null) {
+                        Spacer(Modifier.height(4.dp))
+                        Text("موضوع امروز · ${featured.category}", color = Color(0xFFD8C3E8), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text(featured.title, color = ink, fontSize = 13.sp, fontWeight = FontWeight.Bold, lineHeight = 19.sp, modifier = Modifier.clickable(onClick = onNews))
+                        Text("بیا درباره‌اش بیشتر بخونیم  ←", color = Color(0xFFE5CFA4), fontSize = 10.sp, modifier = Modifier.clickable(onClick = onNews))
+                    } else if (newsLoading) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            CircularProgressIndicator(Modifier.size(13.dp), color = Color(0xFFC9B3D8), strokeWidth = 2.dp)
+                            Spacer(Modifier.width(7.dp))
+                            Text("در حال بررسی موضوع‌های تازه…", color = muted, fontSize = 10.sp)
+                        }
+                    } else Text("به‌زودی موضوع‌های تأییدشده اینجا می‌آیند.", color = muted, fontSize = 10.sp)
                 }
             }
         }
-        Row(verticalAlignment=Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("گپِ بچه‌ها",color=ink,fontSize=20.sp,fontWeight=FontWeight.Black)
-                Text("حرف‌ها و ایده‌هایی که بچه‌ها به اشتراک گذاشتن",color=muted,fontSize=11.sp)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("دورهمی بچه‌ها", color = ink, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
+                Text("پست‌هایی که بررسی و تأیید شده‌اند", color = muted, fontSize = 10.sp)
             }
-            TextButton(onClick=onCommunity) { Text("همهٔ گفت‌وگوها",color=Color(0xFF9CEBFA),fontSize=11.sp) }
+            TextButton(onClick = onCommunity) { Text("دیدن همه", color = Color(0xFFD9C6E8), fontSize = 11.sp) }
         }
-        if(communityLoading && communityPosts.isEmpty()) {
+        if (communityLoading && communityPosts.isEmpty()) {
             repeat(2) {
-                Surface(shape=RoundedCornerShape(22.dp),color=glass,border=androidx.compose.foundation.BorderStroke(1.dp,line)) {
-                    Row(Modifier.fillMaxWidth().padding(16.dp),verticalAlignment=Alignment.CenterVertically) {
-                        CircularProgressIndicator(Modifier.size(18.dp),color=Color(0xFF8BE5F1),strokeWidth=2.dp)
-                        Spacer(Modifier.width(12.dp))
-                        Text("داریم پیام‌های تأییدشده رو میاریم…",color=muted,fontSize=12.sp)
+                Surface(shape = RoundedCornerShape(20.dp), color = panel, border = androidx.compose.foundation.BorderStroke(1.dp, stroke)) {
+                    Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        CircularProgressIndicator(Modifier.size(17.dp), color = Color(0xFFC9B3D8), strokeWidth = 2.dp)
+                        Spacer(Modifier.width(10.dp))
+                        Text("داریم نوشته‌های تأییدشده رو میاریم…", color = muted, fontSize = 11.sp)
                     }
                 }
             }
-        } else if(communityPosts.isEmpty()) {
-            Surface(shape=RoundedCornerShape(23.dp),color=glass,border=androidx.compose.foundation.BorderStroke(1.dp,line),modifier=Modifier.fillMaxWidth().clickable(onClick=onCommunity)) {
-                Column(Modifier.padding(17.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                    Text("💬 اولین موضوع رو تو شروع کن",color=ink,fontSize=15.sp,fontWeight=FontWeight.Bold)
-                    Text("از بازی‌ای که دوست داری، کنسول جدید، ایده یا چیزی که کشف کردی بنویس.",color=muted,fontSize=12.sp,lineHeight=19.sp)
-                    Text("رفتن به جمع و نوشتن پیام  ←",color=Color(0xFF9CEBFA),fontSize=12.sp,fontWeight=FontWeight.Bold)
+        } else if (communityPosts.isEmpty()) {
+            Surface(shape = RoundedCornerShape(22.dp), color = panel, border = androidx.compose.foundation.BorderStroke(1.dp, stroke), modifier = Modifier.fillMaxWidth().clickable(onClick = onCommunity)) {
+                Column(Modifier.padding(17.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("💬 اولین موضوع این جمع رو تو شروع کن", color = ink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Text("از بازی محبوبت، ایده‌ای که به ذهنت رسیده یا چیزی که تازه کشف کردی بنویس.", color = muted, fontSize = 11.sp, lineHeight = 18.sp)
+                    Text("نوشتن پیام برای بررسی  ←", color = Color(0xFFDCC9EB), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
             }
         } else {
-            communityPosts.take(12).forEachIndexed { index, post ->
-                val colors=listOf(Color(0xFF69D8E8),Color(0xFFB5A0FF),Color(0xFFFFD18B),Color(0xFF8BD7B5))
-                val accent=colors[index%colors.size]
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(glass).then(Modifier).clickable(onClick=onCommunity).padding(14.dp),verticalAlignment=Alignment.Top) {
-                    Box(Modifier.size(40.dp).clip(CircleShape).background(accent.copy(alpha=.20f)),contentAlignment=Alignment.Center) {
-                        Text(post.authorName.take(1),color=accent,fontSize=17.sp,fontWeight=FontWeight.Black)
-                    }
-                    Spacer(Modifier.width(11.dp))
-                    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp)) {
-                        Row(verticalAlignment=Alignment.CenterVertically) {
-                            Text(post.authorName,color=ink,fontSize=13.sp,fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f))
-                            Text(post.topic,color=accent,fontSize=10.sp,fontWeight=FontWeight.SemiBold)
+            communityPosts.take(10).forEachIndexed { index, post ->
+                val accents = listOf(Color(0xFFC8B4D9), Color(0xFFB7C3D7), Color(0xFFE1C99F), Color(0xFFB6CDBE))
+                val accent = accents[index % accents.size]
+                Surface(shape = RoundedCornerShape(21.dp), color = panel, border = androidx.compose.foundation.BorderStroke(1.dp, stroke), modifier = Modifier.fillMaxWidth().clickable(onClick = onCommunity)) {
+                    Row(Modifier.padding(14.dp), verticalAlignment = Alignment.Top) {
+                        Box(Modifier.size(39.dp).clip(CircleShape).background(accent.copy(alpha = .14f)), contentAlignment = Alignment.Center) {
+                            Text(post.authorName.take(1), color = accent, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
                         }
-                        Text(post.body,color=Color(0xFFE3E9F8),fontSize=13.sp,lineHeight=21.sp)
-                        Text("نمایش در جمع · پس از بررسی",color=muted,fontSize=10.sp)
+                        Spacer(Modifier.width(11.dp))
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(post.authorName, color = ink, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                                Text(post.topic, color = accent, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                            Text(post.body, color = Color(0xFFE1DEE6), fontSize = 12.sp, lineHeight = 20.sp)
+                            Text("نمایش پس از بررسی مدیر", color = muted, fontSize = 9.sp)
+                        }
                     }
                 }
             }
         }
-        Surface(shape=RoundedCornerShape(22.dp),color=Color(0x332D6D8A),border=androidx.compose.foundation.BorderStroke(1.dp,Color(0x5574D9EB)),modifier=Modifier.fillMaxWidth().clickable(onClick=onCommunity)) {
-            Row(Modifier.padding(15.dp),verticalAlignment=Alignment.CenterVertically) {
-                Icon(Icons.Rounded.ChatBubbleOutline,null,tint=Color(0xFF9CEBFA),modifier=Modifier.size(22.dp))
+        Surface(shape = RoundedCornerShape(20.dp), color = Color(0xFF1C1920), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF4A3E50)), modifier = Modifier.fillMaxWidth().clickable(onClick = onCommunity)) {
+            Row(Modifier.padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.ChatBubbleOutline, null, tint = Color(0xFFD9C6E8), modifier = Modifier.size(22.dp))
                 Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("حرفی برای جمع داری؟",color=ink,fontSize=13.sp,fontWeight=FontWeight.Bold)
-                    Text("موضوعت رو بنویس تا بعد از بررسی به جمع اضافه بشه.",color=muted,fontSize=11.sp)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("حرفی برای گفتن داری؟", color = ink, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text("موضوعت رو بفرست؛ بعد از بررسی به جمع اضافه می‌شه.", color = muted, fontSize = 10.sp)
                 }
-                Icon(Icons.Rounded.ArrowBack,null,tint=Color(0xFF9CEBFA))
-            }
-        }
-        Text("موضوع‌های مورد علاقهٔ جمع",color=muted,fontSize=12.sp,fontWeight=FontWeight.Bold)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.spacedBy(7.dp)) {
-            listOf("🎮 گیم و کنسول", "🤖 تکنولوژی", "🎬 فیلم و انیمیشن").forEach { topic ->
-                Surface(shape=RoundedCornerShape(50), color=Color(0x332D303A), border=androidx.compose.foundation.BorderStroke(1.dp,Color(0x447F718F)), modifier=Modifier.weight(1f).clickable(onClick=onCommunity)) {
-                    Text(topic,color=Color(0xFFE0D9E8),fontSize=9.sp,fontWeight=FontWeight.SemiBold,textAlign=TextAlign.Center,modifier=Modifier.padding(horizontal=5.dp,vertical=10.dp),maxLines=1)
-                }
+                Icon(Icons.Rounded.ArrowBack, null, tint = Color(0xFFD9C6E8))
             }
         }
         Spacer(Modifier.height(8.dp))
