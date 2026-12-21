@@ -276,7 +276,7 @@ private fun isImageEditRequest(text: String): Boolean {
     val normalized = text.lowercase().replace('ي', 'ی').replace('ك', 'ک')
     // Only explicit edit language may route a reference image to image editing.
     // Generic creation/conversion verbs (e.g. «ویدیو بساز») must not trigger this path.
-    val editTerms = "(?:ادیت|ویرایش|تغییر بده|تغییرش بده|اصلاح|بازسازی تصویر|رتوش|رنگ\\s*و\\s*رو|حذف کن|جایگزین کن|پس\\s*زمینه|سافت\\s*لایت|soft\\s*light|edit|retouch|modify|restyle|recreate|replace|remove|relight|background)"
+    val editTerms = "(?:ادیت|ویرایش|تغییر بده|تغییرش بده|اصلاح|بازسازی تصویر|رتوش|رنگ\\s*و\\s*رو|حذف کن|جایگزین کن|پس\\s*زمینه|سافت\\s*لایت|ادغام|ترکیب|با\\s*هم\\s*ترکیب|روی.{0,35}(?:قرار بده|بذار|بگذار)|به.{0,35}(?:اضافه کن|منتقل کن)|soft\\s*light|edit|retouch|modify|restyle|recreate|replace|remove|relight|background|merge|combine|composite)"
     return Regex(editTerms).containsMatchIn(normalized)
 }
 
@@ -1065,6 +1065,7 @@ fun NaeemApp(
         mutableStateOf(prefs.getString("chat_provider", "auto") ?: "auto")
     }
     var showChatProviderMenu by remember { mutableStateOf(false) }
+    var selectedChatCatalogProviderFilter by remember { mutableStateOf("همه شرکت‌ها") }
     var showEmaChatModelPicker by remember { mutableStateOf(false) }
     var emaChatModels by remember { mutableStateOf<List<GisooCatalogModel>>(emptyList()) }
     var emaChatModelsLoading by remember { mutableStateOf(false) }
@@ -2510,26 +2511,16 @@ fun NaeemApp(
                     }
                 }
                 if (type == ChatToolIntentType.IMAGE) {
-                    // Show only models that EMA can actually quote and run. If a
-                    // reference image is attached, keep only models advertising image input.
+                    // Keep the complete live Gisoo image catalogue visible. Billing metadata
+                    // varies by model and must not decide whether a model appears in the picker.
+                    // The generation endpoint validates price and access before execution.
                     available = available.filter { candidate ->
-                        val rates = candidate.pricingRates
-                        val hasPrice = listOf(
-                            "per_image", "image_per_image", "price_per_image", "usd_per_image",
-                            "output_per_image", "image_output_per_image", "per_request",
-                            "price_per_request", "usd_per_request", "output_per_million",
-                            "image_output_per_million", "output_usd_per_million", "usd_output_per_million",
-                            "completion_per_million", "output_tokens_per_million", "image_output_tokens_per_million",
-                            "input_per_million", "image_input_per_million", "input_usd_per_million",
-                            "usd_input_per_million", "prompt_per_million", "input_tokens_per_million",
-                            "image_input_tokens_per_million"
-                        ).any { (rates[it] ?: 0.0) > 0.0 }
                         val caps = runCatching { org.json.JSONObject(candidate.capabilitiesJson) }.getOrDefault(org.json.JSONObject())
                         val acceptsReference = caps.optBoolean("image_input") || caps.optBoolean("input_image") ||
                             caps.optBoolean("reference_images") || caps.optBoolean("supports_reference_images") ||
                             candidate.id.contains("nano-banana", true) ||
                             candidate.id in setOf("gemini-3.1-flash-image", "gemini-3-pro-image", "gemini-3.1-flash-lite-image")
-                        hasPrice && (referenceBase64.isNullOrBlank() || acceptsReference)
+                        referenceBase64.isNullOrBlank() || acceptsReference
                     }
                 }
                 pendingChatToolModels = available
@@ -2595,19 +2586,26 @@ fun NaeemApp(
                 imageEdit = shouldEditImage,
                 searchMode = searchMode
             )
+            // If the composer is already in image mode (or the request is clearly
+            // an image edit/generation), route straight to the selected image model.
+            // Do not open the generic media chooser and do not let Send fall through to chat.
             val mediaIntent = toolIntents.firstOrNull { it == ChatToolIntentType.IMAGE || it == ChatToolIntentType.VIDEO }
-            if (mediaIntent != null) {
+            if (mediaIntent != null && !shouldGenerateImage && !shouldEditImage) {
                 pendingMediaRouteType = mediaIntent
                 pendingMediaRoutePrompt = finalQuestion
                 pendingMediaRouteReference = imageToSend
                 showMediaRouteChooser = true
                 return
             }
-            if (toolIntents.isNotEmpty()) {
-                if (toolIntents.size > 1) {
-                    openChatToolChoices(toolIntents, finalQuestion, imageToSend)
+            val remainingToolIntents = toolIntents.filterNot {
+                (it == ChatToolIntentType.IMAGE && (shouldGenerateImage || shouldEditImage)) ||
+                    (it == ChatToolIntentType.VIDEO && explicitVideoRequest)
+            }
+            if (remainingToolIntents.isNotEmpty()) {
+                if (remainingToolIntents.size > 1) {
+                    openChatToolChoices(remainingToolIntents, finalQuestion, imageToSend)
                 } else {
-                    openChatToolChooser(toolIntents.first(), finalQuestion, imageToSend)
+                    openChatToolChooser(remainingToolIntents.first(), finalQuestion, imageToSend)
                 }
                 return
             }
@@ -2624,7 +2622,7 @@ fun NaeemApp(
                 try {
                     val token = chatAccessTokenProvider()
                     val catalog = GisooCatalogClient(BuildConfig.CHAT_GATEWAY_URL, token).models("image")
-                    val preferredId = if (selectedChatProvider == "gisoo") model.removePrefix("gisoo:") else imageModel.removePrefix("gisoo:")
+                    val preferredId = imageModel.removePrefix("gisoo:")
                     val compatible = catalog.filter { candidate ->
                         val caps = runCatching { org.json.JSONObject(candidate.capabilitiesJson) }.getOrDefault(org.json.JSONObject())
                         val supportsReferences = caps.optBoolean("image_input") || caps.optBoolean("input_image") ||
@@ -2656,7 +2654,7 @@ fun NaeemApp(
                     pendingImageIsEdit = true
                     pendingImageEditModelId = chosen.id
                     pendingImageEditModelName = cleanEmaModelName(chosen.name)
-                    imageModel = if (chosen.isFree) chosen.id else "gisoo:" + chosen.id
+                    imageModel = if (chosen.isFree || chosen.id.contains(":")) chosen.id else "gisoo:" + chosen.id
                     store.saveImageModel(imageModel)
                     pendingImageEstimateCredits = if (chosen.isFree) 0L else kotlin.math.ceil(estimate * 1.15).toLong().coerceAtLeast(1L)
                     pendingImagePrompt = finalQuestion
@@ -2676,7 +2674,7 @@ fun NaeemApp(
                 try {
                     val token = chatAccessTokenProvider()
                     val catalog = GisooCatalogClient(BuildConfig.CHAT_GATEWAY_URL, token).models("image")
-                    val preferredId = if (selectedChatProvider == "gisoo") model.removePrefix("gisoo:") else imageModel.removePrefix("gisoo:")
+                    val preferredId = imageModel.removePrefix("gisoo:")
                     val compatible = catalog.filter { candidate ->
                         val rates = candidate.pricingRates
                         val hasPrice = listOf(
@@ -2709,7 +2707,7 @@ fun NaeemApp(
                     pendingImageIsEdit = false
                     pendingImageEditModelId = ""
                     pendingImageEditModelName = cleanEmaModelName(chosen.name)
-                    imageModel = if (chosen.isFree) chosen.id else "gisoo:" + chosen.id
+                    imageModel = if (chosen.isFree || chosen.id.contains(":")) chosen.id else "gisoo:" + chosen.id
                     store.saveImageModel(imageModel)
                     pendingImageEstimateCredits = if (chosen.isFree) 0L else kotlin.math.ceil(estimate * 1.15).toLong().coerceAtLeast(1L)
                     pendingImagePrompt = finalQuestion
@@ -2795,7 +2793,7 @@ fun NaeemApp(
                     val bitmap = imageClient.generateViaGateway(
                         gatewayUrl = BuildConfig.CHAT_GATEWAY_URL,
                         accessToken = chatAccessTokenProvider(),
-                        model = if (selectedEditModel.endsWith(":free")) selectedEditModel else "gisoo:" + selectedEditModel,
+                        model = if (selectedEditModel.endsWith(":free") || selectedEditModel.contains(":")) selectedEditModel else "gisoo:" + selectedEditModel,
                         prompt = finalQuestion,
                         outputFormat = "png",
                         referenceImages = imageAttachmentsToSend.ifEmpty { listOf(imageToSend ?: throw IllegalStateException("تصویر مرجع پیدا نشد.")) },
@@ -2811,7 +2809,7 @@ fun NaeemApp(
                     val bitmap = imageClient.generateViaGateway(
                         BuildConfig.CHAT_GATEWAY_URL,
                         chatAccessTokenProvider(),
-                        if (imageModel.startsWith("gisoo:") || imageModel.endsWith(":free")) imageModel else "gisoo:" + imageModel,
+                        if (imageModel.startsWith("gisoo:") || imageModel.endsWith(":free") || imageModel.contains(":")) imageModel else "gisoo:" + imageModel,
                         finalQuestion,
                         referenceImages = imageAttachmentsToSend,
                         approvedMaxCredits = pendingImageEstimateCredits
@@ -3356,6 +3354,69 @@ fun NaeemApp(
                                     )
                                 }
                             }
+                            Box {
+                                Surface(
+                                    onClick = {
+                                        showChatProviderMenu = true
+                                        if (!emaChatModelsLoaded && !emaChatModelsLoading) {
+                                            emaChatModelsLoading = true
+                                            emaChatModelsError = ""
+                                            scope.launch {
+                                                runCatching { GisooCatalogClient(BuildConfig.CHAT_GATEWAY_URL, chatAccessToken).models("chat") }
+                                                    .onSuccess { emaChatModels = it; emaChatModelsLoaded = true }
+                                                    .onFailure { emaChatModelsError = it.message ?: "دریافت شرکت‌های مدل ناموفق بود." }
+                                                emaChatModelsLoading = false
+                                            }
+                                        }
+                                    },
+                                    enabled = !busy,
+                                    color = SupraGlass.Navy,
+                                    shape = RoundedCornerShape(10.dp),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x558DE6C3))
+                                ) {
+                                    Row(Modifier.padding(horizontal = 7.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(Icons.Default.Business, null, tint = SupraGlass.Ice, modifier = Modifier.size(14.dp))
+                                        Spacer(Modifier.width(4.dp))
+                                        Text(selectedChatCatalogProviderFilter, color = Color.White, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                                        Icon(Icons.Default.ExpandMore, null, tint = SupraGlass.Ice, modifier = Modifier.size(13.dp))
+                                    }
+                                }
+                                DropdownMenu(
+                                    expanded = showChatProviderMenu,
+                                    onDismissRequest = { showChatProviderMenu = false },
+                                    containerColor = Panel
+                                ) {
+                                    DropdownMenuItem(
+                                        text = { Text("همه شرکت‌ها") },
+                                        onClick = { selectedChatCatalogProviderFilter = "همه شرکت‌ها"; showChatProviderMenu = false }
+                                    )
+                                    emaChatModels.map { it.provider.trim() }
+                                        .filter { it.isNotBlank() }.distinct().sorted().forEach { providerName ->
+                                            DropdownMenuItem(
+                                                text = { Text(providerName) },
+                                                onClick = { selectedChatCatalogProviderFilter = providerName; showChatProviderMenu = false }
+                                            )
+                                        }
+                                    if (emaChatModelsLoading) DropdownMenuItem(
+                                        text = { Text("در حال دریافت فهرست شرکت‌ها…") },
+                                        onClick = { }
+                                    )
+                                    if (emaChatModelsError.isNotBlank()) DropdownMenuItem(
+                                        text = { Text("تلاش دوباره") },
+                                        onClick = {
+                                            showChatProviderMenu = false
+                                            emaChatModelsLoading = true
+                                            emaChatModelsError = ""
+                                            scope.launch {
+                                                runCatching { GisooCatalogClient(BuildConfig.CHAT_GATEWAY_URL, chatAccessToken).models("chat") }
+                                                    .onSuccess { emaChatModels = it; emaChatModelsLoaded = true }
+                                                    .onFailure { emaChatModelsError = it.message ?: "دریافت شرکت‌های مدل ناموفق بود." }
+                                                emaChatModelsLoading = false
+                                            }
+                                        }
+                                    )
+                                }
+                            }
                             Surface(
                                 onClick = {
                                     when (composerMode) {
@@ -3422,17 +3483,18 @@ fun NaeemApp(
                             }
                         }
                         if (showEmaChatModelPicker) {
-                            val filteredChatModels = emaChatModels.filter { it.price.isNotBlank() }.filter {
+                            val filteredChatModels = emaChatModels.filter {
                                 val q = emaChatModelSearch.trim()
-                                q.isBlank() || it.name.contains(q, true) || it.id.contains(q, true) || it.provider.contains(q, true)
+                                (selectedChatCatalogProviderFilter == "همه شرکت‌ها" || it.provider.equals(selectedChatCatalogProviderFilter, true)) &&
+                                    (q.isBlank() || it.name.contains(q, true) || it.id.contains(q, true) || it.provider.contains(q, true))
                             }
                             val freeChatModels = filteredChatModels.filter { isFreeCatalogPrice(it.price) }
-                                .sortedByDescending { isRecommendedFlagshipChatModel(it.provider, it.name, it.id) }.take(3)
+                                .sortedByDescending { isRecommendedFlagshipChatModel(it.provider, it.name, it.id) }
                             val paidChatModels = filteredChatModels.filterNot { isFreeCatalogPrice(it.price) }
                                 .sortedByDescending { isRecommendedFlagshipChatModel(it.provider, it.name, it.id) }
                             AlertDialog(
                                 onDismissRequest = { showEmaChatModelPicker = false },
-                                modifier = Modifier.fillMaxWidth(0.94f),
+                                modifier = Modifier.fillMaxWidth(0.90f).widthIn(max = 360.dp).heightIn(max = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp * 0.68f).coerceAtMost(420.dp)),
                                 containerColor = Panel,
                                 title = { Text("انتخاب موتور گفت‌وگوی ایما", color = Color.White) },
                                 text = {
@@ -3462,32 +3524,33 @@ fun NaeemApp(
                                                     }
                                                 }) { Text("تلاش دوباره", color = SupraGlass.Ice) }
                                             }
-                                            else -> LazyColumn(Modifier.fillMaxWidth().heightIn(max = 330.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            else -> LazyColumn(Modifier.fillMaxWidth().heightIn(max = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp * 0.32f).coerceAtMost(200.dp)), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                                 item {
                                                     Surface(
                                                         onClick = {
-                                                            selectedChatProvider = "auto"
-                                                            context.getSharedPreferences("ema_provider_preferences", Context.MODE_PRIVATE).edit().putString("chat_provider", "auto").apply()
+                                                            selectedChatProvider = "groq"
+                                                            context.getSharedPreferences("ema_provider_preferences", Context.MODE_PRIVATE).edit().putString("chat_provider", "groq").apply()
                                                             model = store.model()
                                                             showEmaChatModelPicker = false
-                                                            providerTestStatus = "حالت خودکار رایگان ایما فعال شد."
+                                                            providerTestStatus = "موتور سریع Groq انتخاب شد؛ پاسخ‌گویی مستقیم از مسیر Groq انجام می‌شود."
                                                         },
-                                                        color = SupraGlass.Deep, shape = RoundedCornerShape(9.dp),
-                                                        border = androidx.compose.foundation.BorderStroke(1.dp, SupraGlass.Ice.copy(alpha = 0.55f))
+                                                        color = if (selectedChatProvider == "groq") SupraGlass.Navy else SupraGlass.Deep,
+                                                        shape = RoundedCornerShape(9.dp),
+                                                        border = androidx.compose.foundation.BorderStroke(1.dp, if (selectedChatProvider == "groq") SupraGlass.Ice else Color(0x335E8F99))
                                                     ) {
                                                         Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                                            Icon(Icons.Default.AutoAwesome, null, tint = SupraGlass.Ice, modifier = Modifier.size(18.dp))
+                                                            Icon(Icons.Default.Speed, null, tint = SupraGlass.Ice, modifier = Modifier.size(18.dp))
                                                             Spacer(Modifier.width(8.dp))
                                                             Column(Modifier.weight(1f)) {
-                                                                Text("خودکار · رایگان", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
-                                                                Text("انتخاب هوشمند موتور در هر درخواست", color = Muted, style = MaterialTheme.typography.labelSmall)
+                                                                Text("Groq · سریع و رایگان", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                                                                Text("پاسخ‌گویی مستقیم با موتور Groq", color = Muted, style = MaterialTheme.typography.labelSmall)
                                                             }
-                                                            if (selectedChatProvider == "auto") Icon(Icons.Default.CheckCircle, null, tint = SupraGlass.Ice, modifier = Modifier.size(17.dp))
+                                                            if (selectedChatProvider == "groq") Icon(Icons.Default.CheckCircle, null, tint = SupraGlass.Ice, modifier = Modifier.size(17.dp))
                                                         }
                                                     }
                                                 }
                                                 if (freeChatModels.isNotEmpty()) item {
-                                                    Text("سه موتور رایگان", color = SupraGlass.Ice, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 5.dp, bottom = 1.dp))
+                                                    Text("مدل‌های رایگان گیسو", color = SupraGlass.Ice, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 5.dp, bottom = 1.dp))
                                                 }
                                                 items(freeChatModels, key = { "free-${it.id}" }) { option ->
                                                     val selected = selectedChatProvider == "gisoo" && model == option.id
@@ -3512,6 +3575,29 @@ fun NaeemApp(
                                                         }
                                                     }
                                                 }
+                                                item {
+                                                    Surface(
+                                                        onClick = {
+                                                            selectedChatProvider = "auto"
+                                                            context.getSharedPreferences("ema_provider_preferences", Context.MODE_PRIVATE).edit().putString("chat_provider", "auto").apply()
+                                                            model = store.model()
+                                                            showEmaChatModelPicker = false
+                                                            providerTestStatus = "حالت خودکار رایگان ایما فعال شد."
+                                                        },
+                                                        color = SupraGlass.Deep, shape = RoundedCornerShape(9.dp),
+                                                        border = androidx.compose.foundation.BorderStroke(1.dp, SupraGlass.Ice.copy(alpha = 0.55f))
+                                                    ) {
+                                                        Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                            Icon(Icons.Default.AutoAwesome, null, tint = SupraGlass.Ice, modifier = Modifier.size(18.dp))
+                                                            Spacer(Modifier.width(8.dp))
+                                                            Column(Modifier.weight(1f)) {
+                                                                Text("خودکار · رایگان", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                                                                Text("انتخاب هوشمند موتور در هر درخواست", color = Muted, style = MaterialTheme.typography.labelSmall)
+                                                            }
+                                                            if (selectedChatProvider == "auto") Icon(Icons.Default.CheckCircle, null, tint = SupraGlass.Ice, modifier = Modifier.size(17.dp))
+                                                        }
+                                                    }
+                                                }
                                                 if (paidChatModels.isNotEmpty()) item {
                                                     Text("مدل‌های پولی", color = Color(0xFFFFCC80), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 7.dp, bottom = 1.dp))
                                                 }
@@ -3532,7 +3618,7 @@ fun NaeemApp(
                                                     ) {
                                                         Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
                                                             Text(cleanEmaModelName(option.name), color = Color.White, fontSize = 12.sp, maxLines = 1, modifier = Modifier.weight(1f), overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                                                            Text("پولی", color = Color(0xFFFFCC80), fontSize = 10.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 5.dp))
+                                                            Text(if (option.price.isBlank()) "تعرفه نامشخص" else "پولی", color = Color(0xFFFFCC80), fontSize = 10.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 5.dp))
                                                             if (recommended) Text("پیشنهادی", color = Color(0xFFFFD54F), fontSize = 9.sp)
                                                             if (selected) Icon(Icons.Default.CheckCircle, null, tint = SupraGlass.Ice, modifier = Modifier.size(16.dp))
                                                         }
@@ -3549,6 +3635,7 @@ fun NaeemApp(
                         if (showChatImageEditModelPicker) {
                             AlertDialog(
                                 onDismissRequest = { showChatImageEditModelPicker = false },
+                                modifier = Modifier.fillMaxWidth(0.90f).widthIn(max = 360.dp).heightIn(max = 340.dp),
                                 containerColor = Panel,
                                 title = { Text(if (pendingImageIsEdit) "انتخاب مدل ویرایش تصویر" else "انتخاب مدل ساخت تصویر", color = Gold) },
                                 text = {
@@ -3558,7 +3645,7 @@ fun NaeemApp(
                                             else "مدل ساخت تصویر را انتخاب کن. عکس‌های پیوست‌شده حفظ می‌شوند و هزینه پیش از اجرا نمایش داده خواهد شد.",
                                             color = Muted
                                         )
-                                        LazyColumn(Modifier.fillMaxWidth().heightIn(max = 190.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        LazyColumn(Modifier.fillMaxWidth().heightIn(min = 48.dp, max = 132.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                             items(chatImageEditModels) { option ->
                                                 val rates = option.pricingRates
                                                 val perImage = rates["per_image"] ?: rates["image_per_image"] ?: rates["price_per_image"] ?: rates["usd_per_image"] ?: rates["output_per_image"] ?: rates["image_output_per_image"] ?: 0.0
@@ -3577,7 +3664,7 @@ fun NaeemApp(
                                                     } else {
                                                         pendingImageEditModelId = if (pendingImageIsEdit) option.id else ""
                                                         pendingImageEditModelName = cleanEmaModelName(option.name)
-                                                        imageModel = if (option.isFree) option.id else "gisoo:" + option.id
+                                                        imageModel = if (option.isFree || option.id.contains(":")) option.id else "gisoo:" + option.id
                                                         store.saveImageModel(imageModel)
                                                         pendingImageEstimateCredits = if (option.isFree) 0L else kotlin.math.ceil(estimate * 1.15).toLong().coerceAtLeast(1L)
                                                         showChatImageEditModelPicker = false
@@ -3594,7 +3681,7 @@ fun NaeemApp(
                                                     shape = RoundedCornerShape(12.dp),
                                                     border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x335E8F99))
                                                 ) {
-                                                    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                                    Column(Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                                         Text(cleanEmaModelName(option.name), color = Color.White, fontWeight = FontWeight.SemiBold)
                                                         if (userDescription != null) {
                                                             Text(cleanEmaModelName(userDescription), color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 2)
@@ -3608,7 +3695,7 @@ fun NaeemApp(
                                                         Button(
                                                             onClick = chooseThisModel,
                                                             enabled = estimate > 0.0,
-                                                            modifier = Modifier.fillMaxWidth().height(42.dp),
+                                                            modifier = Modifier.fillMaxWidth().height(34.dp),
                                                             colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Color(0xFF171D25))
                                                         ) {
                                                             Text(if (pendingImageIsEdit) "انتخاب مدل و ادامه" else "انتخاب مدل و ادامه")
@@ -3782,23 +3869,23 @@ fun NaeemApp(
                         }
                         if (showChatToolChooser) {
                             val tool = pendingChatToolType
-                            Box(
+                            BoxWithConstraints(
                                 modifier = Modifier.fillMaxSize()
-                                    .background(Color.Black.copy(alpha = 0.54f))
+                                    .background(Color.Black.copy(alpha = 0.68f))
                                     .clickable { showChatToolChooser = false },
                                 contentAlignment = Alignment.Center
                             ) {
                                 Surface(
                                     modifier = Modifier.fillMaxWidth(0.94f).widthIn(max = 430.dp)
+                                        .heightIn(min = 280.dp, max = (maxHeight * 0.78f).coerceAtMost(620.dp))
                                         .padding(12.dp).clickable { },
-
                                     shape = RoundedCornerShape(22.dp),
-                                    color = Panel,
-                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x335E8F99))
+                                    color = Color(0xFF171C22),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x665E8F99))
                                 ) {
                                     Column(
-                                        Modifier.fillMaxWidth().padding(17.dp),
-                                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                                        Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
                                         Row(verticalAlignment = Alignment.CenterVertically) {
                                             Column(Modifier.weight(1f)) {
@@ -3809,6 +3896,10 @@ fun NaeemApp(
                                                 Icon(Icons.Default.Close, contentDescription = "بستن", tint = Muted)
                                             }
                                         }
+                                        Column(
+                                            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+                                            verticalArrangement = Arrangement.spacedBy(9.dp)
+                                        ) {
                                         if (tool == null && pendingChatToolTypes.isNotEmpty()) {
                                             Text("درخواستت چند بخش دارد؛ یکی از ابزارها را انتخاب کن تا محیط اختصاصی آن باز شود.", color = Color.White, style = MaterialTheme.typography.bodySmall)
                                             pendingChatToolTypes.forEach { choice ->
@@ -3889,6 +3980,15 @@ fun NaeemApp(
                                                     }
                                                 }
                                             }
+                                        } else if (pendingChatToolLoading) {
+                                            Column(
+                                                Modifier.fillMaxWidth().padding(vertical = 28.dp),
+                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                                            ) {
+                                                CircularProgressIndicator(color = SupraGlass.Ice, strokeWidth = 2.dp)
+                                                Text("در حال دریافت مدل‌های تصویر از فهرست گیسو…", color = Muted, style = MaterialTheme.typography.bodySmall)
+                                            }
                                         } else if (pendingChatToolError.isNotBlank()) {
                                             Text(pendingChatToolError, color = Color(0xFFFFB8B8), style = MaterialTheme.typography.bodySmall)
                                         } else {
@@ -3911,8 +4011,8 @@ fun NaeemApp(
                                                         if (recommended.description.isNotBlank()) Text(cleanEmaModelName(recommended.description), color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 2)
                                                     }
                                                 }
-                                                if (tool == ChatToolIntentType.IMAGE && pendingChatToolModels.size > 1) {
-                                                    Text("یا خودت یکی از ابزارهای دیگر را انتخاب کن:", color = Color.White, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelSmall)
+                                                if (pendingChatToolModels.size > 1) {
+                                                    Text("یا خودت یکی از مدل‌های موجود را انتخاب کن:", color = Color.White, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelSmall)
                                                     LazyColumn(Modifier.fillMaxWidth().heightIn(max = 230.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                                         items(pendingChatToolModels.filter { it.id != recommended?.id }, key = { it.id }) { option ->
                                                             val selected = pendingChatToolSelectedModel?.id == option.id
@@ -3948,8 +4048,10 @@ fun NaeemApp(
 
                                         }
                                         }
+                                        }
+                                        HorizontalDivider(color = Color(0x334F8A94))
                                         Row(
-                                            Modifier.fillMaxWidth(),
+                                            Modifier.fillMaxWidth().navigationBarsPadding(),
                                             horizontalArrangement = Arrangement.SpaceBetween,
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
@@ -3982,8 +4084,10 @@ fun NaeemApp(
                                                                 startVoiceCapture?.invoke()
                                                             }
                                                             ChatToolIntentType.IMAGE -> {
-                                                                // Respect the selected EMA Studio model before starting its wallet quote flow.
+                                                                // The explicit IMAGE tool choice must force the image pipeline.
+                                                                // Keep the user's selected image model and every attached reference image.
                                                                 selectedModel?.let { imageModel = "gisoo:" + it.id; store.saveImageModel(imageModel) }
+                                                                imageMode = true
                                                                 prompt = requestText
                                                                 sendMessage(toolIntentConfirmed = true)
                                                             }

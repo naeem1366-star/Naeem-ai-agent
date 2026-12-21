@@ -73,12 +73,16 @@ Deno.serve(async (request: Request) => {
 
   const primaryKey = Deno.env.get("CHAT_PRIMARY_API_KEY") || "";
   const secondaryKey = Deno.env.get("CHAT_SECONDARY_API_KEY") || "";
+  const groqKey = Deno.env.get("GROQ_API_KEY") || Deno.env.get("CHAT_GROQ_API_KEY") || "";
   const primaryBase = (Deno.env.get("CHAT_PRIMARY_BASE_URL") || "https://netarz.ir/api/ai/v1").replace(/\/+$/, "");
   const secondaryBase = (Deno.env.get("CHAT_SECONDARY_BASE_URL") || "https://api.gapgpt.app/v1").replace(/\/+$/, "");
   const primaryModel = Deno.env.get("CHAT_PRIMARY_MODEL") || "gpt-4o-mini";
   const secondaryModel = Deno.env.get("CHAT_SECONDARY_MODEL") || primaryModel;
-  if (!primaryKey || !primaryBase.startsWith("https://")) {
-    return reply({ error: { code: "CHAT_GATEWAY_NOT_CONFIGURED", message: "سرویس اصلی گفتگو روی سرور تنظیم نشده است." } }, 503);
+  const groqBase = (Deno.env.get("GROQ_BASE_URL") || "https://api.groq.com/openai/v1").replace(/\/+$/, "");
+  const groqModel = Deno.env.get("GROQ_CHAT_MODEL") || "llama-3.3-70b-versatile";
+  const requestedProvider = String(body.provider || "auto").toLowerCase();
+  if (!primaryKey && !groqKey) {
+    return reply({ error: { code: "CHAT_GATEWAY_NOT_CONFIGURED", message: "کلید سرویس گفتگو یا Groq روی سرور تنظیم نشده است." } }, 503);
   }
 
   const payload = {
@@ -88,10 +92,18 @@ Deno.serve(async (request: Request) => {
     max_tokens: Math.min(1200, Math.max(1, Number(body.max_tokens) || 1200)),
     temperature: typeof body.temperature === "number" ? Math.min(1, Math.max(0, body.temperature)) : 0.7,
   };
-  const providers = [
-    { name: "NetArz", base: primaryBase, key: primaryKey, model: primaryModel },
-    ...(secondaryKey ? [{ name: "GapGPT", base: secondaryBase, key: secondaryKey, model: secondaryModel }] : []),
+  const groqProvider = groqKey && groqBase.startsWith("https://")
+    ? [{ name: "Groq", base: groqBase, key: groqKey, model: groqModel }]
+    : [];
+  const currentProviders = [
+    ...(primaryKey && primaryBase.startsWith("https://") ? [{ name: "NetArz", base: primaryBase, key: primaryKey, model: primaryModel }] : []),
+    ...(secondaryKey && secondaryBase.startsWith("https://") ? [{ name: "GapGPT", base: secondaryBase, key: secondaryKey, model: secondaryModel }] : []),
   ];
+  const providers = requestedProvider === "groq"
+    ? [...groqProvider, ...currentProviders]
+    : requestedProvider === "auto"
+      ? [...groqProvider, ...currentProviders]
+      : currentProviders;
   let lastStatus = 502;
   let lastBody = "";
   for (const provider of providers) {

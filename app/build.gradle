@@ -23,8 +23,8 @@ android {
         applicationId 'com.naeem.ai'
         minSdk 26
         targetSdk 35
-        versionCode 167
-        versionName '167-EMA-TOOLBAR-AND-CHAT-ENGINE-PICKER'
+        versionCode 168
+        versionName 'Finishing 1'
         buildConfigField 'String', 'CHAT_GATEWAY_URL', '"' + chatGatewayUrl.replace('\\', '\\\\').replace('"', '\\"') + '"'
     }
 
