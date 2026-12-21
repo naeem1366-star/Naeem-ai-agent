@@ -4557,14 +4557,15 @@ Deno.serve(async (request: Request) => {
     const orderedFreeProviders = [...configuredFreeProviders].sort((a, b) =>
       freeProviderPriority(a) - freeProviderPriority(b)
     );
+    // Explicit user selections are fail-closed: never silently switch to a different
+    // provider. Automatic fallback is reserved exclusively for provider="auto".
     const candidates = superAdminChatAccess && paidProviderNames[requestedProvider]
       ? aiProviderConfigs().filter((provider) => provider.name === paidProviderNames[requestedProvider])
-      : selectedFreeProvider
-        ? [
-            ...configuredFreeProviders.filter((provider) => provider.name === selectedFreeProvider),
-            ...configuredFreeProviders.filter((provider) => provider.name !== selectedFreeProvider),
-          ]
-        : requestedProvider === "auto" ? orderedFreeProviders : [];
+      : requestedModelId
+        ? configuredFreeProviders.filter((provider) => provider.name === "Experiential Labs")
+        : selectedFreeProvider
+          ? configuredFreeProviders.filter((provider) => provider.name === selectedFreeProvider)
+          : requestedProvider === "auto" ? orderedFreeProviders : [];
     // OpenRouter is an automatic fallback for ordinary text chat only.
     // Fail closed: require a live :free model ID and explicit zero prompt/completion prices.
     if (requestedProvider === "auto" && !containsImage) {
@@ -4627,13 +4628,15 @@ Deno.serve(async (request: Request) => {
       return [...compactSystems, ...compactTurns.reverse()];
     };
     const payloadFor = (provider: typeof candidates[number]) => ({
-      model: containsImage
-        ? provider.visionModel
-        : provider.name === "NetArz"
-          ? ((!String(body.model || "").trim() || ["default", "gpt-4o-mini"].includes(String(body.model).trim()))
-              ? provider.model
-              : String(body.model).trim())
-          : provider.model,
+      model: requestedModelId
+        ? requestedModelId
+        : containsImage
+          ? provider.visionModel
+          : provider.name === "NetArz"
+            ? ((!String(body.model || "").trim() || ["default", "gpt-4o-mini"].includes(String(body.model).trim()))
+                ? provider.model
+                : String(body.model).trim())
+            : provider.model,
       messages: provider.name === "Groq" ? compactMessagesForGroq(body.messages) : body.messages,
       stream: body?.stream === true,
       max_tokens: provider.name === "Groq"
@@ -4800,10 +4803,8 @@ Deno.serve(async (request: Request) => {
         if (provider.experiential && requestedProvider === "experiential_luna") modelCandidates = modelCandidates.filter((id) => /gpt-6-luna|luna/i.test(id));
         if (provider.experiential && requestedProvider === "experiential_deepseek") modelCandidates = modelCandidates.filter((id) => /deepseek/i.test(id));
         if (provider.experiential && requestedModelId) {
-          const selectedFirst = modelCandidates.filter((id) => id === requestedModelId);
-          if (selectedFirst.length) {
-            modelCandidates = [...selectedFirst, ...modelCandidates.filter((id) => id !== requestedModelId)];
-          }
+          // A concrete model ID means exactly that model, not "try it first".
+          modelCandidates = modelCandidates.filter((id) => id === requestedModelId);
         }
         if (!modelCandidates.length) {
           // Do not overwrite a concrete upstream failure (for example Groq 429)
