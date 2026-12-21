@@ -1084,6 +1084,8 @@ fun NaeemApp(
     var emaChatModelsError by remember { mutableStateOf("") }
     var emaChatModelSearch by remember { mutableStateOf("") }
     var emaChatModelsLoaded by remember { mutableStateOf(false) }
+    var emaChatModelsCategory by remember { mutableStateOf("") }
+    var showToolbarModelPanel by remember { mutableStateOf(false) }
     var showChatToolChooser by remember { mutableStateOf(false) }
     var pendingChatToolType by remember { mutableStateOf<ChatToolIntentType?>(null) }
     var pendingChatToolTypes by remember { mutableStateOf<List<ChatToolIntentType>>(emptyList()) }
@@ -3314,6 +3316,11 @@ fun NaeemApp(
                                 }
                             }
                         }
+                        val activeCatalogType = when (composerMode) {
+                            "image" -> "image"
+                            "video" -> "video"
+                            else -> "chat"
+                        }
                         Row(
                             Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
@@ -3369,13 +3376,13 @@ fun NaeemApp(
                             Box {
                                 Surface(
                                     onClick = {
-                                        showChatProviderMenu = true
-                                        if (!emaChatModelsLoaded && !emaChatModelsLoading) {
+                                        showToolbarModelPanel = true
+                                        if (emaChatModelsCategory != activeCatalogType && !emaChatModelsLoading) {
                                             emaChatModelsLoading = true
                                             emaChatModelsError = ""
                                             scope.launch {
-                                                runCatching { GisooCatalogClient(BuildConfig.CHAT_GATEWAY_URL, chatAccessToken).models("chat") }
-                                                    .onSuccess { emaChatModels = it; emaChatModelsLoaded = true }
+                                                runCatching { GisooCatalogClient(BuildConfig.CHAT_GATEWAY_URL, chatAccessToken).models(activeCatalogType) }
+                                                    .onSuccess { emaChatModels = it; emaChatModelsLoaded = true; emaChatModelsCategory = activeCatalogType; selectedChatCatalogProviderFilter = "همه شرکت‌ها" }
                                                     .onFailure { emaChatModelsError = it.message ?: "دریافت شرکت‌های مدل ناموفق بود." }
                                                 emaChatModelsLoading = false
                                             }
@@ -3394,7 +3401,7 @@ fun NaeemApp(
                                     }
                                 }
                                 DropdownMenu(
-                                    expanded = showChatProviderMenu,
+                                    expanded = false,
                                     onDismissRequest = { showChatProviderMenu = false },
                                     containerColor = Panel
                                 ) {
@@ -3431,21 +3438,15 @@ fun NaeemApp(
                             }
                             Surface(
                                 onClick = {
-                                    when (composerMode) {
-                                        "image" -> { gisooInitialCategory = "image"; showGisooStudio = true }
-                                        "video" -> { gisooInitialCategory = "video"; showGisooStudio = true }
-                                        else -> {
-                                            showEmaChatModelPicker = true
-                                            if (!emaChatModelsLoading) {
-                                                emaChatModelsLoading = true
-                                                emaChatModelsError = ""
-                                                scope.launch {
-                                                    runCatching { GisooCatalogClient(BuildConfig.CHAT_GATEWAY_URL, chatAccessToken).models("chat") }
-                                                        .onSuccess { emaChatModels = it; emaChatModelsLoaded = true }
-                                                        .onFailure { emaChatModelsError = it.message ?: "دریافت مدل‌های چت ناموفق بود." }
-                                                    emaChatModelsLoading = false
-                                                }
-                                            }
+                                    showToolbarModelPanel = true
+                                    if (emaChatModelsCategory != activeCatalogType && !emaChatModelsLoading) {
+                                        emaChatModelsLoading = true
+                                        emaChatModelsError = ""
+                                        scope.launch {
+                                            runCatching { GisooCatalogClient(BuildConfig.CHAT_GATEWAY_URL, chatAccessToken).models(activeCatalogType) }
+                                                .onSuccess { emaChatModels = it; emaChatModelsLoaded = true; emaChatModelsCategory = activeCatalogType; selectedChatCatalogProviderFilter = "همه شرکت‌ها" }
+                                                .onFailure { emaChatModelsError = it.message ?: "دریافت مدل‌های سازگار ناموفق بود." }
+                                            emaChatModelsLoading = false
                                         }
                                     }
                                 },
@@ -3494,7 +3495,7 @@ fun NaeemApp(
                                 }
                             }
                         }
-                        if (showEmaChatModelPicker) {
+                        if (false && showEmaChatModelPicker) {
                             val filteredChatModels = emaChatModels.filter {
                                 val q = emaChatModelSearch.trim()
                                 (selectedChatCatalogProviderFilter == "همه شرکت‌ها" || it.provider.equals(selectedChatCatalogProviderFilter, true)) &&
@@ -4740,6 +4741,99 @@ fun NaeemApp(
                     contentPadding = PaddingValues(vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
+                    if (showToolbarModelPanel) {
+                        item(key = "ema-inline-model-panel") {
+                            val providerNames = emaChatModels.map { it.provider.trim() }.filter { it.isNotBlank() }.distinct().sorted()
+                            val filteredModels = emaChatModels.filter {
+                                (selectedChatCatalogProviderFilter == "همه شرکت‌ها" || it.provider.equals(selectedChatCatalogProviderFilter, true)) &&
+                                    (emaChatModelSearch.isBlank() || it.name.contains(emaChatModelSearch, true) || it.id.contains(emaChatModelSearch, true) || it.provider.contains(emaChatModelSearch, true))
+                            }
+                            Surface(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
+                                color = Color(0xFF171E27), shape = RoundedCornerShape(18.dp),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x665E8F99))
+                            ) {
+                                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Column(Modifier.weight(1f)) {
+                                            Text("انتخاب شرکت و مدل", color = Gold, fontWeight = FontWeight.Bold)
+                                            Text(when (activeCatalogType) { "image" -> "فقط مدل‌های ساخت و ویرایش تصویر"; "video" -> "فقط مدل‌های ساخت ویدئو"; else -> "مدل‌های سازگار گفت‌وگو" }, color = Muted, style = MaterialTheme.typography.labelSmall)
+                                        }
+                                        IconButton(onClick = { showToolbarModelPanel = false }) { Icon(Icons.Default.Close, contentDescription = "بستن", tint = Muted) }
+                                    }
+                                    if (providerNames.isNotEmpty()) {
+                                        Text("شرکت سازنده", color = SupraGlass.Ice, style = MaterialTheme.typography.labelSmall)
+                                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            (listOf("همه شرکت‌ها") + providerNames).forEach { providerName ->
+                                                val count = if (providerName == "همه شرکت‌ها") emaChatModels.size else emaChatModels.count { it.provider.equals(providerName, true) }
+                                                Surface(
+                                                    onClick = { selectedChatCatalogProviderFilter = providerName },
+                                                    color = if (selectedChatCatalogProviderFilter == providerName) SupraGlass.Navy else Color(0xFF242B35),
+                                                    shape = RoundedCornerShape(10.dp),
+                                                    border = androidx.compose.foundation.BorderStroke(1.dp, if (selectedChatCatalogProviderFilter == providerName) Gold else Color(0x334F6B8C))
+                                                ) { Text("$providerName · $count مدل", color = Color.White, modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp), style = MaterialTheme.typography.labelSmall, maxLines = 1) }
+                                            }
+                                        }
+                                    }
+                                    OutlinedTextField(value = emaChatModelSearch, onValueChange = { emaChatModelSearch = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("جست‌وجوی مدل") })
+                                    when {
+                                        emaChatModelsLoading -> Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                                            CircularProgressIndicator(color = SupraGlass.Ice, modifier = Modifier.size(20.dp))
+                                            Spacer(Modifier.width(8.dp)); Text("در حال دریافت مدل‌های سازگار…", color = Color.White, style = MaterialTheme.typography.bodySmall)
+                                        }
+                                        emaChatModelsError.isNotBlank() -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            Text(emaChatModelsError, color = Color(0xFFFF8A80), style = MaterialTheme.typography.bodySmall)
+                                            TextButton(onClick = {
+                                                emaChatModelsLoading = true; emaChatModelsError = ""
+                                                scope.launch {
+                                                    runCatching { GisooCatalogClient(BuildConfig.CHAT_GATEWAY_URL, chatAccessToken).models(activeCatalogType) }
+                                                        .onSuccess { emaChatModels = it; emaChatModelsLoaded = true; emaChatModelsCategory = activeCatalogType }
+                                                        .onFailure { emaChatModelsError = it.message ?: "دریافت مدل‌های سازگار ناموفق بود." }
+                                                    emaChatModelsLoading = false
+                                                }
+                                            }) { Text("تلاش دوباره", color = SupraGlass.Ice) }
+                                        }
+                                        else -> Column(Modifier.fillMaxWidth().heightIn(max = 260.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                            filteredModels.forEach { option ->
+                                                val selected = when (activeCatalogType) {
+                                                    "image" -> imageModel.removePrefix("gisoo:") == option.id
+                                                    "video" -> selectedProfessionalVideoModel.removePrefix("gisoo:") == option.id
+                                                    else -> selectedChatProvider == "gisoo" && model == option.id
+                                                }
+                                                Surface(
+                                                    onClick = {
+                                                        when (activeCatalogType) {
+                                                            "image" -> { imageModel = if (option.isFree) option.id else "gisoo:${option.id}"; store.saveImageModel(imageModel) }
+                                                            "video" -> selectedProfessionalVideoModel = "gisoo:${option.id}"
+                                                            else -> {
+                                                                model = option.id; store.saveModelFor("chat", option.id); selectedChatProvider = "gisoo"
+                                                                context.getSharedPreferences("ema_provider_preferences", Context.MODE_PRIVATE).edit().putString("chat_provider", "gisoo").apply()
+                                                            }
+                                                        }
+                                                        showToolbarModelPanel = false
+                                                        providerTestStatus = "مدل انتخاب شد: ${cleanEmaModelName(option.name)}"
+                                                    },
+                                                    color = if (selected) Color(0xFF34424D) else Color(0xFF242B35),
+                                                    shape = RoundedCornerShape(10.dp),
+                                                    border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) Gold else Color(0x224F6B8C))
+                                                ) {
+                                                    Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                        EmaThinkingBrandLogo(option.provider, option.id)
+                                                        Column(Modifier.weight(1f)) {
+                                                            Text(cleanEmaModelName(option.name), color = Color.White, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                                                            Text(option.provider + " · " + if (option.isFree) "رایگان" else "پولی", color = if (option.isFree) SupraGlass.Ice else Color(0xFFFFCC80), style = MaterialTheme.typography.labelSmall)
+                                                        }
+                                                        if (selected) Icon(Icons.Default.CheckCircle, null, tint = Gold, modifier = Modifier.size(18.dp))
+                                                    }
+                                                }
+                                            }
+                                            if (filteredModels.isEmpty()) Text("برای این شرکت و این نوع درخواست مدلی پیدا نشد.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                     if (providerSwitchNotice.isNotBlank()) {
                         item {
                             Row(
