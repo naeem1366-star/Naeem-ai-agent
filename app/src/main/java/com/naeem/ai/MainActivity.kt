@@ -351,6 +351,16 @@ private fun normalizeImageModelRoute(rawId: String): String {
     }
 }
 
+private fun parseChatImagePaths(mediaPath: String?, mediaKind: String?): List<String> = when (mediaKind) {
+    "image" -> listOfNotNull(mediaPath)
+    "images" -> runCatching {
+        val raw = mediaPath.orEmpty().removePrefix("ema-images:")
+        val array = JSONArray(raw)
+        (0 until array.length()).mapNotNull { index -> array.optString(index).takeIf { it.isNotBlank() && it != "null" } }
+    }.getOrDefault(emptyList())
+    else -> emptyList()
+}
+
 data class ChatMessage(
     val text: String,
     val fromUser: Boolean,
@@ -2815,8 +2825,9 @@ fun NaeemApp(
 
     fun sendMessage(speakAnswer: Boolean = false, questionOverride: String? = null, imageConfirmed: Boolean = false, paidFeatureConfirmed: Boolean = false, chatModelConfirmed: Boolean = false, approvedPaidCredits: Long = 0L, toolIntentConfirmed: Boolean = false) {
         val question = (questionOverride ?: prompt).trim()
-        val imageToSend = selectedImageBase64
-        val imageAttachmentsToSend = (if (selectedChatImageBase64s.isNotEmpty()) selectedChatImageBase64s else listOfNotNull(imageToSend)).distinct().take(5)
+        var imageToSend = selectedImageBase64 ?: selectedChatImageBase64s.firstOrNull()
+        val currentImageAttachments = (if (selectedChatImageBase64s.isNotEmpty()) selectedChatImageBase64s else listOfNotNull(imageToSend)).distinct().take(4)
+        var imageAttachmentsToSend = currentImageAttachments
         val imagePreview = selectedImage
         val fileTextToSend = selectedFileText
         val fileNameToSend = selectedFileName
@@ -2832,6 +2843,25 @@ fun NaeemApp(
         val fileContext = fileTextToSend?.let { "\n\nمحتوای فایل پیوست «${fileNameToSend ?: "فایل متنی"}»:\n$it" }.orEmpty()
         val typedQuestion = question.ifBlank { if (imageAttachmentsToSend.isNotEmpty()) "همه تصاویر پیوست‌شده را با هم بررسی و تحلیل کن." else "این فایل‌ها را بررسی کن." }
         val finalQuestion = ((if (composerMode == "video") "ویدیو بساز: " else "") + typedQuestion + fileContext).trim()
+        val refersToEarlierImage = Regex(
+            "(?:عکس|تصویر).{0,55}(?:بالا|قبلی|قبل|پیشین|فرستادم|اولی|دومی|همون|همان|قبلی)|(?:previous|earlier|above|first|second).{0,35}(?:image|photo)|(?:image|photo).{0,35}(?:above|earlier|previous|first|second)"
+        ).containsMatchIn(finalQuestion.lowercase())
+        val wantsEarlierImage = refersToEarlierImage || (currentImageAttachments.isEmpty() && isImageEditRequest(finalQuestion))
+        if (wantsEarlierImage) {
+            val recentImagePaths = messages.asReversed().take(16)
+                .flatMap { parseChatImagePaths(it.mediaPath, it.mediaKind) }
+                .distinct()
+                .filter { File(it).isFile }
+                .take(4)
+            val earlierImages = recentImagePaths.mapNotNull { path ->
+                runCatching { Base64.encodeToString(File(path).readBytes(), Base64.NO_WRAP) }.getOrNull()
+            }
+            if (earlierImages.isNotEmpty()) {
+                val roomForCurrent = (4 - earlierImages.size).coerceAtLeast(0)
+                imageAttachmentsToSend = (earlierImages + currentImageAttachments.take(roomForCurrent)).distinct().take(4)
+                imageToSend = imageAttachmentsToSend.firstOrNull() ?: imageToSend
+            }
+        }
         val explicitVideoRequest = Regex(
             "(?:video|clip|ویدیو|ویدئو|کلیپ|فیلم).{0,55}(?:بساز|تولید|ایجاد|ساخت|generate|create|make)|(?:بساز|تولید|ایجاد|ساخت|generate|create|make).{0,55}(?:video|clip|ویدیو|ویدئو|کلیپ|فیلم)"
         ).containsMatchIn(finalQuestion.lowercase())
@@ -3050,7 +3080,29 @@ fun NaeemApp(
         val filePreview = fileTextToSend?.takeIf { it.isNotBlank() }?.let { text ->
             "\n\nپیش‌نمایش فایل پیوست «${fileNameToSend ?: "فایل"}»:\n" + text.take(900) + if (text.length > 900) "…" else ""
         }.orEmpty()
-        messages.add(ChatMessage((if (shouldEditImage) "ویرایش تصویر: $question" else if (shouldGenerateImage) "ساخت تصویر: $question" else question) + fileNameToSend?.let { "\n📎 $it" }.orEmpty() + filePreview, true, imagePreview))
+        val savedChatImagePaths = currentImageAttachments.mapIndexedNotNull { index, encoded ->
+            runCatching {
+                val raw = encoded.substringAfter("base64,", encoded)
+                val bytes = Base64.decode(raw, Base64.DEFAULT)
+                val directory = File(context.filesDir, "ema-chat-images").apply { mkdirs() }
+                val file = File(directory, "ema-chat-${System.currentTimeMillis()}-$index.img")
+                file.writeBytes(bytes)
+                file.absolutePath
+            }.getOrNull()
+        }
+        val chatImageMediaKind = when (savedChatImagePaths.size) { 0 -> null; 1 -> "image"; else -> "images" }
+        val chatImageMediaPath = when (savedChatImagePaths.size) {
+            0 -> null
+            1 -> savedChatImagePaths.first()
+            else -> "ema-images:" + JSONArray(savedChatImagePaths).toString()
+        }
+        messages.add(ChatMessage(
+            (if (shouldEditImage) "ویرایش تصویر: $question" else if (shouldGenerateImage) "ساخت تصویر: $question" else question) + fileNameToSend?.let { "\n📎 $it" }.orEmpty() + filePreview,
+            true,
+            imagePreview,
+            mediaPath = chatImageMediaPath,
+            mediaKind = chatImageMediaKind
+        ))
         // Save an explicit first-person preference immediately, before any network request.
         if (!shouldGenerateImage && !shouldEditImage && twinStore.learnExplicitPreference(finalQuestion) != null) {
             messages[messages.lastIndex] = messages.last().copy(dnaSaved = true)
