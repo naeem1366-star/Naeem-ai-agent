@@ -3880,7 +3880,7 @@ fun NaeemApp(
                                 }
                             }
                         }
-                        if (showChatToolChooser) {
+                        if (false && showChatToolChooser) {
                             val tool = pendingChatToolType
                             BoxWithConstraints(
                                 modifier = Modifier.fillMaxSize()
@@ -4741,6 +4741,120 @@ fun NaeemApp(
                     contentPadding = PaddingValues(vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
+                    if (showChatToolChooser) {
+                        item(key = "ema-inline-chat-tool-chooser") {
+                            val tool = pendingChatToolType
+                            Surface(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp), color = Color(0xFF171E27), shape = RoundedCornerShape(18.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x665E8F99))) {
+                                Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Column(Modifier.weight(1f)) {
+                                            Text(tool?.titleFa ?: "انتخاب ابزار برای این درخواست", color = Gold, fontWeight = FontWeight.Bold)
+                                            Text("همه انتخاب‌ها در همین گفت‌وگو انجام می‌شوند.", color = Muted, style = MaterialTheme.typography.labelSmall)
+                                        }
+                                        IconButton(onClick = { showChatToolChooser = false; pendingChatToolType = null; pendingChatToolTypes = emptyList() }) { Icon(Icons.Default.Close, null, tint = Muted) }
+                                    }
+                                    if (tool == null && pendingChatToolTypes.isNotEmpty()) {
+                                        pendingChatToolTypes.forEach { choice ->
+                                            Surface(onClick = { openChatToolChooser(choice, pendingChatToolPrompt, pendingChatToolReference) }, color = Color(0xFF242B35), shape = RoundedCornerShape(11.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x334F6B8C))) {
+                                                Row(Modifier.fillMaxWidth().padding(11.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                    Column(Modifier.weight(1f)) {
+                                                        Text(choice.titleFa, color = Color.White, fontWeight = FontWeight.SemiBold)
+                                                        Text(choice.hintFa, color = Muted, style = MaterialTheme.typography.labelSmall)
+                                                    }
+                                                    Icon(Icons.Default.ChevronRight, null, tint = SupraGlass.Ice)
+                                                }
+                                            }
+                                        }
+                                    } else {
+                                        Text(tool?.hintFa.orEmpty(), color = Color.White, style = MaterialTheme.typography.bodySmall)
+                                        if (pendingChatToolLoading) {
+                                            Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                                                CircularProgressIndicator(Modifier.size(20.dp), color = SupraGlass.Ice)
+                                                Spacer(Modifier.width(8.dp)); Text("در حال دریافت مدل‌های سازگار…", color = Muted, style = MaterialTheme.typography.bodySmall)
+                                            }
+                                        }
+                                        if (pendingChatToolError.isNotBlank()) Text(pendingChatToolError, color = Color(0xFFFFB8B8), style = MaterialTheme.typography.bodySmall)
+                                        if (pendingChatToolModels.isNotEmpty()) {
+                                            val grouped = pendingChatToolModels.groupBy { it.provider }.toSortedMap()
+                                            grouped.forEach { (providerName, options) ->
+                                                Text("$providerName · ${options.size} مدل", color = SupraGlass.Ice, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
+                                                options.forEach { option ->
+                                                    val selected = pendingChatToolSelectedModel?.id == option.id
+                                                    Surface(onClick = { pendingChatToolSelectedModel = option }, color = if (selected) Color(0xFF34424D) else Color(0xFF242B35), shape = RoundedCornerShape(10.dp), border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) Gold else Color(0x224F6B8C))) {
+                                                        Row(Modifier.fillMaxWidth().padding(9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                            EmaThinkingBrandLogo(option.provider, option.id)
+                                                            Column(Modifier.weight(1f)) {
+                                                                Text(cleanEmaModelName(option.name), color = Color.White, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                                                                Text(if (option.isFree) "رایگان" else "پولی · هزینه پیش از اجرا برآورد می‌شود", color = if (option.isFree) SupraGlass.Ice else Gold, style = MaterialTheme.typography.labelSmall)
+                                                            }
+                                                            if (selected) Icon(Icons.Default.CheckCircle, null, tint = Gold)
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        if (pendingChatToolShowDetails && pendingChatToolSelectedModel != null) {
+                                            Text(pendingChatToolSelectedModel!!.description.ifBlank { "توضیحات تکمیلی برای این مدل ثبت نشده است." }, color = Muted, style = MaterialTheme.typography.bodySmall)
+                                        }
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                                            TextButton(onClick = { pendingChatToolShowDetails = !pendingChatToolShowDetails }, enabled = pendingChatToolSelectedModel != null) { Text("جزئیات مدل", color = SupraGlass.Ice) }
+                                            Button(
+                                                enabled = !pendingChatToolLoading && (tool == ChatToolIntentType.RESEARCH || tool == ChatToolIntentType.SPEECH_TO_TEXT || pendingChatToolSelectedModel != null),
+                                                onClick = {
+                                                    val selectedTool = tool
+                                                    val selectedModel = pendingChatToolSelectedModel
+                                                    val requestText = pendingChatToolPrompt
+                                                    val reference = pendingChatToolReference
+                                                    showChatToolChooser = false
+                                                    pendingChatToolShowDetails = false
+                                                    when (selectedTool) {
+                                                        ChatToolIntentType.RESEARCH -> { searchMode = true; prompt = requestText; sendMessage(toolIntentConfirmed = true) }
+                                                        ChatToolIntentType.SPEECH_TO_TEXT -> { store.saveModelFor("audio_stt", selectedModel?.let { "gisoo:" + it.id } ?: "groq:whisper-large-v3-turbo"); prompt = ""; startVoiceCapture?.invoke() }
+                                                        ChatToolIntentType.IMAGE -> {
+                                                            selectedModel?.let { imageModel = if (it.isFree) it.id else "gisoo:" + it.id; store.saveImageModel(imageModel) }
+                                                            imageMode = true; composerMode = "image"; prompt = requestText; sendMessage(toolIntentConfirmed = true)
+                                                        }
+                                                        ChatToolIntentType.VIDEO -> {
+                                                            val item = selectedModel ?: return@Button
+                                                            selectedProfessionalVideoModel = "gisoo:" + item.id
+                                                            professionalVideoInitialPrompt = requestText
+                                                            professionalVideoInitialReferenceBase64 = reference
+                                                            messages.add(ChatMessage(requestText, true, selectedImage))
+                                                            conversationStore.save(activeConversationId, messages); conversationRefresh++
+                                                            prompt = ""; selectedImageBase64 = null; selectedImage = null
+                                                            showProfessionalVideo = true
+                                                        }
+                                                        ChatToolIntentType.MUSIC -> {
+                                                            val item = selectedModel ?: return@Button
+                                                            musicStudioInitialPrompt = requestText; musicStudioInitialModelId = "gisoo:" + item.id
+                                                            messages.add(ChatMessage(requestText, true)); conversationStore.save(activeConversationId, messages); conversationRefresh++
+                                                            prompt = ""; showMusicStudio = true; musicCreationStart = true
+                                                        }
+                                                        ChatToolIntentType.VOICE_CHANGE -> {
+                                                            val item = selectedModel ?: return@Button
+                                                            selectedVoiceChangerModel = "gisoo:" + item.id; store.saveModelFor("audio_sts", selectedVoiceChangerModel)
+                                                            messages.add(ChatMessage(requestText, true)); conversationStore.save(activeConversationId, messages); conversationRefresh++
+                                                            prompt = ""; showVoiceChanger = true
+                                                        }
+                                                        ChatToolIntentType.TEXT_TO_SPEECH -> {
+                                                            val item = selectedModel ?: return@Button
+                                                            store.saveModelFor("audio_tts", item.id)
+                                                            messages.add(ChatMessage(requestText, true)); conversationStore.save(activeConversationId, messages); conversationRefresh++
+                                                            prompt = ""; playAnswer(requestText)
+                                                        }
+                                                        ChatToolIntentType.APP -> { gisooInitialCategory = "app"; showGisooStudio = true; prompt = requestText }
+                                                        null -> Unit
+                                                    }
+                                                    pendingChatToolType = null; pendingChatToolTypes = emptyList(); pendingChatToolModels = emptyList()
+                                                    pendingChatToolSelectedModel = null; pendingChatToolReference = null; pendingChatToolError = ""
+                                                }
+                                            ) { Text(if (tool == ChatToolIntentType.RESEARCH) "شروع تحقیق" else if (tool == ChatToolIntentType.SPEECH_TO_TEXT) "شروع ضبط" else "تأیید و ادامه") }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                     if (showToolbarModelPanel) {
                         item(key = "ema-inline-model-panel") {
                             val providerNames = emaChatModels.map { it.provider.trim() }.filter { it.isNotBlank() }.distinct().sorted()
