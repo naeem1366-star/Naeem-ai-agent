@@ -2749,7 +2749,8 @@ fun NaeemApp(
             }
             return
         }
-        if (!shouldGenerateImage && !shouldEditImage && !imageConfirmed && selectedChatProvider == "gisoo" && !chatModelConfirmed) {
+        val selectedChatCatalogModelIsFree = emaChatModels.firstOrNull { it.id == model }?.let { it.isFree || isFreeCatalogPrice(it.price) } == true
+        if (!shouldGenerateImage && !shouldEditImage && !imageConfirmed && selectedChatProvider == "gisoo" && !chatModelConfirmed && !selectedChatCatalogModelIsFree) {
             busy = true
             error = ""
             scope.launch {
@@ -3599,7 +3600,13 @@ fun NaeemApp(
                                                     Text(if (composerMode == "chat") "مدل‌های رایگان" else "مدل‌های رایگان سازگار", color = SupraGlass.Ice, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 5.dp, bottom = 1.dp))
                                                 }
                                                 items(freeChatModels, key = { "free-${it.id}" }) { option ->
-                                                    val selected = selectedChatProvider == "gisoo" && model == option.id
+                                                    val selected = when (composerMode) {
+                                                        "image" -> imageModel.removePrefix("gisoo:") == option.id
+                                                        "video" -> selectedProfessionalVideoModel.removePrefix("gisoo:") == option.id
+                                                        "music" -> selectedMusicComposerModel.removePrefix("gisoo:") == option.id
+                                                        "app" -> selectedAppBuilderModelId == option.id
+                                                        else -> selectedChatProvider == "gisoo" && model == option.id
+                                                    }
                                                     val recommended = isRecommendedFlagshipChatModel(option.provider, option.name, option.id)
                                                     Surface(
                                                         onClick = {
@@ -3656,7 +3663,13 @@ fun NaeemApp(
                                                     Text(if (composerMode == "chat") "مدل‌های پولی" else "مدل‌های پولی سازگار", color = Color(0xFFFFCC80), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 7.dp, bottom = 1.dp))
                                                 }
                                                 items(paidChatModels, key = { "paid-${it.id}" }) { option ->
-                                                    val selected = selectedChatProvider == "gisoo" && model == option.id
+                                                    val selected = when (composerMode) {
+                                                        "image" -> imageModel.removePrefix("gisoo:") == option.id
+                                                        "video" -> selectedProfessionalVideoModel.removePrefix("gisoo:") == option.id
+                                                        "music" -> selectedMusicComposerModel.removePrefix("gisoo:") == option.id
+                                                        "app" -> selectedAppBuilderModelId == option.id
+                                                        else -> selectedChatProvider == "gisoo" && model == option.id
+                                                    }
                                                     val recommended = isRecommendedFlagshipChatModel(option.provider, option.name, option.id)
                                                     Surface(
                                                         onClick = {
