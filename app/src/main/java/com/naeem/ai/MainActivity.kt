@@ -207,6 +207,65 @@ private fun InlineVideoPlayer(filePath: String, modifier: Modifier = Modifier) {
     )
 }
 
+@Composable
+private fun InlineAudioPlayer(filePath: String, modifier: Modifier = Modifier) {
+    var player by remember(filePath) { mutableStateOf<MediaPlayer?>(null) }
+    var playing by remember(filePath) { mutableStateOf(false) }
+    var preparing by remember(filePath) { mutableStateOf(false) }
+    DisposableEffect(filePath) {
+        onDispose {
+            runCatching { player?.stop() }
+            runCatching { player?.release() }
+            player = null
+        }
+    }
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton(
+            enabled = !preparing,
+            onClick = {
+                val current = player
+                if (current != null) {
+                    if (playing) {
+                        runCatching { current.pause() }
+                        playing = false
+                    } else {
+                        runCatching { current.start() }
+                        playing = true
+                    }
+                } else {
+                    preparing = true
+                    val created = MediaPlayer()
+                    player = created
+                    created.setOnPreparedListener { media ->
+                        preparing = false
+                        runCatching { media.start() }
+                        playing = true
+                    }
+                    created.setOnCompletionListener { playing = false }
+                    created.setOnErrorListener { _, _, _ ->
+                        preparing = false
+                        playing = false
+                        true
+                    }
+                    runCatching {
+                        created.setDataSource(filePath)
+                        created.prepareAsync()
+                    }.onFailure {
+                        preparing = false
+                        runCatching { created.release() }
+                        player = null
+                    }
+                }
+            }
+        ) {
+            Icon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow, null)
+            Spacer(Modifier.width(6.dp))
+            Text(when { preparing -> "در حال آماده‌سازی…"; playing -> "مکث"; else -> "پخش موسیقی" })
+        }
+        Text("فایل صوتی آماده است", color = Muted, style = MaterialTheme.typography.labelSmall)
+    }
+}
+
 private fun naeemTypography(isEnglish: Boolean = false): Typography {
     val base = Typography()
     fun persian(style: androidx.compose.ui.text.TextStyle) = style.copy(fontFamily = if (isEnglish) FontFamily.Default else NaeemPersianFont, textDirection = if (isEnglish) TextDirection.Ltr else TextDirection.ContentOrRtl)
@@ -2655,6 +2714,7 @@ fun NaeemApp(
         val seconds = pendingInlineMediaSeconds
         val size = pendingInlineMediaSize
         showInlineMediaCostConfirm = false
+        val imagePreviewForMessage = selectedImage
         prompt = ""
         selectedImageBase64 = null
         selectedChatImageBase64s = emptyList()
@@ -2662,7 +2722,7 @@ fun NaeemApp(
         selectedImage = null
         selectedFileText = null
         selectedFileName = null
-        messages.add(ChatMessage(requestText, true))
+        messages.add(ChatMessage(requestText, true, imagePreviewForMessage))
         val assistantIndex = messages.size
         messages.add(ChatMessage(if (type == ChatToolIntentType.VIDEO) "در حال آماده‌سازی ویدئو…" else "در حال ساخت موسیقی…", false))
         busy = true
@@ -5184,7 +5244,13 @@ fun NaeemApp(
                             Card(Modifier.fillMaxWidth().padding(horizontal = 10.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF1B242E)), shape = RoundedCornerShape(16.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x665E8F99))) {
                                 Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Text(if (pendingInlineMediaType == ChatToolIntentType.VIDEO) "تأیید ساخت ویدئو در چت" else "تأیید ساخت موسیقی در چت", color = Gold, fontWeight = FontWeight.Bold)
-                                    Text("مدل: $pendingInlineMediaModelName\nمدت: $pendingInlineMediaSeconds ثانیه" + if (pendingInlineMediaType == ChatToolIntentType.VIDEO) "\nاندازه: $pendingInlineMediaSize" else "" + "\n" + if (pendingInlineMediaCredits == 0L) "مسیر رایگان؛ اعتباری از کیف پول کسر نمی‌شود." else "سقف هزینه تأییدشده: ${NumberFormat.getNumberInstance(Locale.US).format(pendingInlineMediaCredits)} کردیت. هزینه واقعی نباید از این سقف بیشتر شود.", color = Color.White, style = MaterialTheme.typography.bodySmall)
+                                    val inlineMediaCostText = buildString {
+                                        append("مدل: $pendingInlineMediaModelName\nمدت: $pendingInlineMediaSeconds ثانیه")
+                                        if (pendingInlineMediaType == ChatToolIntentType.VIDEO) append("\nاندازه: $pendingInlineMediaSize")
+                                        append("\n")
+                                        append(if (pendingInlineMediaCredits == 0L) "مسیر رایگان؛ اعتباری از کیف پول کسر نمی‌شود." else "سقف هزینه تأییدشده: ${NumberFormat.getNumberInstance(Locale.US).format(pendingInlineMediaCredits)} کردیت. هزینه واقعی نباید از این سقف بیشتر شود.")
+                                    }
+                                    Text(inlineMediaCostText, color = Color.White, style = MaterialTheme.typography.bodySmall)
                                     if (!pendingInlineMediaCanAfford) Text("موجودی کیف پول برای این سقف کافی نیست؛ ابتدا آن را شارژ کن.", color = Color(0xFFFFB4A8), style = MaterialTheme.typography.labelSmall)
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                                         OutlinedButton(onClick = { showInlineMediaCostConfirm = false; pendingInlineMediaType = null }, modifier = Modifier.weight(1f)) { Text("انصراف") }
