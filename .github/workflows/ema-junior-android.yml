@@ -4,11 +4,11 @@ on:
   push:
     branches: [main, ema-junior-development]
     paths:
-      - 'android/**'
+      - 'ema-junior/android/**'
       - '.github/workflows/ema-junior-android.yml'
   pull_request:
     paths:
-      - 'android/**'
+      - 'ema-junior/android/**'
       - '.github/workflows/ema-junior-android.yml'
   workflow_dispatch:
 
@@ -37,11 +37,11 @@ jobs:
         uses: gradle/gradle-build-action@v3
         with:
           gradle-version: '8.10.2'
-          arguments: --no-daemon -p android assembleDebug
+          arguments: --no-daemon -p ema-junior/android assembleDebug
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: EMA-Junior-debug
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: ema-junior/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
