@@ -2585,7 +2585,21 @@ fun NaeemApp(
         }
         val fileContext = fileTextToSend?.let { "\n\nمحتوای فایل پیوست «${fileNameToSend ?: "فایل متنی"}»:\n$it" }.orEmpty()
         val typedQuestion = question.ifBlank { if (imageAttachmentsToSend.isNotEmpty()) "همه تصاویر پیوست‌شده را با هم بررسی و تحلیل کن." else "این فایل‌ها را بررسی کن." }
-        val finalQuestion = ((if (composerMode == "video") "ویدیو بساز: " else "") + typedQuestion + fileContext).trim()
+        val finalQuestion = ((if (composerMode == "video") "ویدیو بساز: " else if (composerMode == "music") "موسیقی بساز: " else "") + typedQuestion + fileContext).trim()
+        if (composerMode == "music") {
+            if (imageAttachmentsToSend.isNotEmpty() || !fileTextToSend.isNullOrBlank()) {
+                error = "در حالت ساخت موزیک، فعلاً فایل مرجع پشتیبانی نمی‌شود. متن درخواست را نگه داشتم؛ فایل را جداگانه بررسی کن."
+                return
+            }
+            musicStudioInitialPrompt = typedQuestion
+            musicStudioInitialModelId = selectedMusicComposerModel
+            showMusicStudio = true
+            return
+        }
+        if (composerMode == "app") {
+            error = "مسیر ساخت، اجرا و بسته‌بندی اپ هنوز به موتور اجرایی متصل نشده است؛ برای جلوگیری از ارسال اشتباه، درخواست به مدل چت یا Groq فرستاده نشد."
+            return
+        }
         val explicitVideoRequest = Regex(
             "(?:video|clip|ویدیو|ویدئو|کلیپ|فیلم).{0,55}(?:بساز|تولید|ایجاد|ساخت|generate|create|make)|(?:بساز|تولید|ایجاد|ساخت|generate|create|make).{0,55}(?:video|clip|ویدیو|ویدئو|کلیپ|فیلم)"
         ).containsMatchIn(finalQuestion.lowercase())
@@ -3582,7 +3596,7 @@ fun NaeemApp(
                                                     }
                                                 }
                                                 if (freeChatModels.isNotEmpty()) item {
-                                                    Text("مدل‌های رایگان گیسو", color = SupraGlass.Ice, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 5.dp, bottom = 1.dp))
+                                                    Text(if (composerMode == "chat") "مدل‌های رایگان" else "مدل‌های رایگان سازگار", color = SupraGlass.Ice, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 5.dp, bottom = 1.dp))
                                                 }
                                                 items(freeChatModels, key = { "free-${it.id}" }) { option ->
                                                     val selected = selectedChatProvider == "gisoo" && model == option.id
@@ -3639,7 +3653,7 @@ fun NaeemApp(
                                                     }
                                                 }
                                                 if (paidChatModels.isNotEmpty()) item {
-                                                    Text("مدل‌های پولی", color = Color(0xFFFFCC80), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 7.dp, bottom = 1.dp))
+                                                    Text(if (composerMode == "chat") "مدل‌های پولی" else "مدل‌های پولی سازگار", color = Color(0xFFFFCC80), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 7.dp, bottom = 1.dp))
                                                 }
                                                 items(paidChatModels, key = { "paid-${it.id}" }) { option ->
                                                     val selected = selectedChatProvider == "gisoo" && model == option.id
