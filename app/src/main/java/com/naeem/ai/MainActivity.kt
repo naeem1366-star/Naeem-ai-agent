@@ -3255,6 +3255,31 @@ fun NaeemApp(
                             .padding(horizontal = 7.dp, vertical = 5.dp),
                         verticalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
+                        if (showImageStudio) {
+                            Surface(
+                                modifier = Modifier.fillMaxWidth().height(440.dp),
+                                color = SupraGlass.Night,
+                                shape = RoundedCornerShape(18.dp),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x558DE6C3))
+                            ) {
+                                ModuleScreenBackdrop("image") {
+                                    ImageStudioDashboard(
+                                        gatewayUrl = BuildConfig.CHAT_GATEWAY_URL,
+                                        accessToken = chatAccessToken,
+                                        initialModelId = imageModel,
+                                        onClose = { showImageStudio = false },
+                                        onModelSelected = { selectedImageModel ->
+                                            imageModel = selectedImageModel
+                                            store.saveImageModel(selectedImageModel)
+                                        },
+                                        onImageCreated = { bitmap, imagePrompt ->
+                                            dataStore.saveImage(bitmap, imagePrompt)
+                                            albumImages = dataStore.images()
+                                        }
+                                    )
+                                }
+                            }
+                        }
                         if (selectedImage != null || selectedFileName != null) {
                             Row(
                                 Modifier.fillMaxWidth().padding(horizontal = 4.dp),
@@ -3722,32 +3747,41 @@ fun NaeemApp(
                             )
                         }
                         if (showImageCostConfirm) {
-                            AlertDialog(
-                                onDismissRequest = {
-                                    showImageCostConfirm = false
-                                    pendingImageEditModelId = ""
-                                    pendingImageEditModelName = ""
-                                    pendingImageIsEdit = false
-                                },
-                                containerColor = Panel,
-                                title = { Text(if (pendingImageIsEdit) "تأیید هزینه ویرایش عکس" else "تأیید هزینه ساخت تصویر", color = Gold) },
-                                text = { Text(
-                                    if (pendingImageEstimateCredits <= 0L) "مدل انتخابی: $pendingImageEditModelName. این مدل در مسیر رایگان اجرا می‌شود و از کیف پول ایما اعتباری کسر نمی‌شود."
-                                    else "مدل انتخابی: $pendingImageEditModelName. برآورد اولیه حدود " +
-                                        java.text.NumberFormat.getNumberInstance(java.util.Locale.US).format(pendingImageEstimateCredits) +
-                                        " کردیت است. مبلغ نهایی براساس تعرفه و مصرف واقعی محاسبه می‌شود؛ پیش از تأیید هیچ هزینه‌ای کسر نمی‌شود."
-                                ) },
-                                confirmButton = { TextButton(onClick = {
-                                    showImageCostConfirm = false
-                                    sendMessage(questionOverride = pendingImagePrompt, imageConfirmed = true)
-                                }) { Text(if (pendingImageIsEdit) "تأیید و ویرایش" else "تأیید و ساخت", color = Gold) } },
-                                dismissButton = { TextButton(onClick = {
-                                    showImageCostConfirm = false
-                                    pendingImageEditModelId = ""
-                                    pendingImageEditModelName = ""
-                                    pendingImageIsEdit = false
-                                }) { Text("انصراف") } }
-                            )
+                            Surface(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                                color = SupraGlass.Navy,
+                                shape = RoundedCornerShape(16.dp),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x668DE6C3))
+                            ) {
+                                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text(if (pendingImageIsEdit) "تأیید ویرایش تصویر" else "تأیید ساخت تصویر", color = SupraGlass.Ice, fontWeight = FontWeight.Bold)
+                                    Text("مدل انتخاب‌شده: $pendingImageEditModelName", color = Color.White, style = MaterialTheme.typography.bodySmall)
+                                    Text(
+                                        if (pendingImageEstimateCredits <= 0L)
+                                            "این مدل در مسیر رایگان اجرا می‌شود و از کیف پول ایما اعتباری کسر نمی‌شود."
+                                        else
+                                            "برآورد اولیه حدود " + NumberFormat.getNumberInstance(Locale.US).format(pendingImageEstimateCredits) +
+                                                " کردیت است. مبلغ نهایی براساس تعرفه و مصرف واقعی محاسبه می‌شود؛ پیش از تأیید هزینه‌ای کسر نمی‌شود.",
+                                        color = Muted, style = MaterialTheme.typography.bodySmall
+                                    )
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        TextButton(onClick = {
+                                            showImageCostConfirm = false
+                                            pendingImageEditModelId = ""
+                                            pendingImageEditModelName = ""
+                                            pendingImageIsEdit = false
+                                        }, modifier = Modifier.weight(1f)) { Text("انصراف", color = Muted) }
+                                        Button(
+                                            onClick = {
+                                                showImageCostConfirm = false
+                                                sendMessage(questionOverride = pendingImagePrompt, imageConfirmed = true)
+                                            },
+                                            modifier = Modifier.weight(1f),
+                                            colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Color(0xFF171D25))
+                                        ) { Text(if (pendingImageIsEdit) "تأیید و ویرایش" else "تأیید و ساخت") }
+                                    }
+                                }
+                            }
                         }
                         if (showSttCostConfirm) {
                             AlertDialog(
@@ -5648,28 +5682,6 @@ fun NaeemApp(
             Dialog(onDismissRequest = { showPodcast = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
                 Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = SupraGlass.Night) {
                     ModuleScreenBackdrop("music") { PodcastDashboard(onClose = { showPodcast = false }) }
-                }
-            }
-        }
-        if (showImageStudio) {
-            Dialog(onDismissRequest = { showImageStudio = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = SupraGlass.Night) {
-                    ModuleScreenBackdrop("image") {
-                        ImageStudioDashboard(
-                            gatewayUrl = BuildConfig.CHAT_GATEWAY_URL,
-                            accessToken = chatAccessToken,
-                            initialModelId = imageModel,
-                            onClose = { showImageStudio = false },
-                            onModelSelected = { selectedImageModel ->
-                                imageModel = selectedImageModel
-                                store.saveImageModel(selectedImageModel)
-                            },
-                            onImageCreated = { bitmap, imagePrompt ->
-                                dataStore.saveImage(bitmap, imagePrompt)
-                                albumImages = dataStore.images()
-                            }
-                        )
-                    }
                 }
             }
         }
