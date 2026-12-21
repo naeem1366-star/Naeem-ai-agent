@@ -1081,6 +1081,7 @@ fun NaeemApp(
     var selectedChatImagePreviews by remember { mutableStateOf<List<androidx.compose.ui.graphics.ImageBitmap>>(emptyList()) }
     var selectedImage by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
     var imageMode by remember { mutableStateOf(false) }
+    var imageModelExplicitlySelected by rememberSaveable { mutableStateOf(false) }
     var composerMode by remember { mutableStateOf("chat") }
     var showImageCostConfirm by remember { mutableStateOf(false) }
     var pendingImagePrompt by remember { mutableStateOf("") }
@@ -2868,6 +2869,10 @@ fun NaeemApp(
             explicitVideoRequest -> "در حال ساخت ویدئو…"
             shouldGenerateImage || shouldEditImage -> "در حال ساخت تصویر…"
             else -> ""
+        }
+        if (shouldGenerateImage && !imageConfirmed && !imageModelExplicitlySelected && !toolIntentConfirmed) {
+            openChatToolChooser(ChatToolIntentType.IMAGE, finalQuestion, imageToSend)
+            return
         }
         if (shouldEditImage && !imageConfirmed) {
             busy = true
@@ -5289,6 +5294,7 @@ fun NaeemApp(
                                                 when (selectedTool) {
                                                     ChatToolIntentType.IMAGE -> {
                                                         imageModel = if (selected.isFree) selected.id else "gisoo:" + selected.id
+                                                        imageModelExplicitlySelected = true
                                                         store.saveImageModel(imageModel)
                                                         if (!pendingChatToolPickerOnly) {
                                                             imageMode = true
@@ -5389,6 +5395,7 @@ fun NaeemApp(
                                                             pendingImageEditModelId = if (pendingImageIsEdit) option.id else ""
                                                             pendingImageEditModelName = cleanEmaModelName(option.name)
                                                             imageModel = if (option.isFree) option.id else "gisoo:" + option.id
+                                                            imageModelExplicitlySelected = true
                                                             store.saveImageModel(imageModel)
                                                             pendingImageEstimateCredits = if (option.isFree) 0L else kotlin.math.ceil(estimate * 1.15).toLong().coerceAtLeast(1L)
                                                             showChatImageEditModelPicker = false
