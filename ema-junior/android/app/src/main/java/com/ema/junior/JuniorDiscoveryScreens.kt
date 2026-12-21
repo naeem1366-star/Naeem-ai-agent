@@ -149,27 +149,60 @@ fun JuniorMakerScreen(onBack:()->Unit) {
  var category by remember { mutableStateOf("همه") }
  var selected by remember { mutableIntStateOf(0) }
  var notes by remember { mutableStateOf("") }
+ var gamePrompt by remember { mutableStateOf("") }
+ var gameCreated by remember { mutableStateOf(false) }
+ var gameScore by remember { mutableIntStateOf(0) }
  val filtered=tracks.filter { category=="همه" || it.category==category || (category=="اپلیکیشن موبایل" && it.category=="اپلیکیشن موبایل") }
  val project=filtered.getOrNull(selected.coerceIn(0,(filtered.size-1).coerceAtLeast(0)))
  Column(Modifier.fillMaxWidth().padding(bottom=18.dp),verticalArrangement=Arrangement.spacedBy(13.dp)) {
   DiscoveryHeader("استودیو ساخت و خلاقیت","ایده انتخاب کن؛ بساز، امتحان کن و بهترش کن.",onBack)
-  Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Brush.linearGradient(listOf(Color(0xFF263B59),Color(0xFF3B3150)))).padding(16.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
+  Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(23.dp)).background(Brush.linearGradient(listOf(Color(0xFF293C5D),Color(0xFF3C3152)))).padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
    Row(verticalAlignment=Alignment.CenterVertically) {
-    Icon(Icons.Rounded.SportsEsports,null,tint=Color(0xFFFFD98A),modifier=Modifier.size(27.dp))
+    Icon(Icons.Rounded.AutoAwesome,null,tint=DiscoveryGold,modifier=Modifier.size(28.dp))
     Spacer(Modifier.width(9.dp))
     Column(Modifier.weight(1f)) {
-     Text("ساخت بازی با هوش مصنوعی Aippy",color=DiscoveryText,fontSize=15.sp,fontWeight=FontWeight.Black)
-     Text("ایده‌ات را بنویس و بازی تعاملی بساز؛ بدون کدنویسی.",color=DiscoveryMuted,fontSize=11.sp,lineHeight=18.sp)
+     Text("بازی‌ساز ایما",color=DiscoveryText,fontSize=18.sp,fontWeight=FontWeight.Black)
+     Text("ایده‌ات را بنویس؛ بازی‌ات را داخل ایما طراحی و امتحان کن.",color=DiscoveryMuted,fontSize=11.sp,lineHeight=18.sp)
     }
    }
-   Button(onClick={
+   OutlinedTextField(value=gamePrompt,onValueChange={gamePrompt=it.take(500);gameCreated=false;gameScore=0},modifier=Modifier.fillMaxWidth(),label={Text("چه بازی‌ای دوست داری بسازی؟")},placeholder={Text("مثلاً یک بازی فضایی که سفینه ستاره‌ها را جمع می‌کند…")},minLines=3,colors=OutlinedTextFieldDefaults.colors(focusedTextColor=DiscoveryText,unfocusedTextColor=DiscoveryText,focusedBorderColor=DiscoveryCyan,unfocusedBorderColor=DiscoveryMuted,focusedLabelColor=DiscoveryCyan,unfocusedLabelColor=DiscoveryMuted))
+   Button(onClick={gameCreated=true;gameScore=0},enabled=gamePrompt.isNotBlank(),modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(14.dp),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFB7C7DC),contentColor=Color(0xFF151923))) {
+    Icon(Icons.Rounded.SportsEsports,null);Spacer(Modifier.width(7.dp));Text("ساخت نمونه‌ی بازی",fontWeight=FontWeight.Bold)
+   }
+   if(gameCreated) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp)).background(Color(0xFF101A2C)).padding(14.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
+     Text("پیش‌نمایش تعاملی بازی",color=DiscoveryCyan,fontWeight=FontWeight.Bold,fontSize=13.sp)
+     Text(gamePrompt,color=DiscoveryText,fontSize=12.sp,lineHeight=19.sp)
+     Text("امتیاز: $gameScore",color=DiscoveryGold,fontWeight=FontWeight.Black,fontSize=16.sp)
+     Button(onClick={gameScore++},modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFF5368D9))) {
+      Icon(Icons.Rounded.Star,null);Spacer(Modifier.width(6.dp));Text("ستاره را بگیر!")
+     }
+     Text("این یک نمونه‌ی آزمایشی داخل برنامه است؛ تولید خودکار بازی با هوش مصنوعی و ذخیره‌سازی پروژه هنوز به موتور و سرویس ساخت بازی متصل نشده است.",color=DiscoveryMuted,fontSize=10.sp,lineHeight=16.sp)
+    }
+   } else {
+    Text("فعلاً می‌توانیم مسیر ساخت و پیش‌نمایش را در خود ایما آزمایش کنیم. موتور هوش مصنوعی بازی‌ساز باید در مرحله‌ی بعد به این صفحه وصل شود.",color=DiscoveryMuted,fontSize=10.sp,lineHeight=16.sp)
+   }
+  }
+  Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(DiscoveryPanel).padding(16.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
+   Row(verticalAlignment=Alignment.CenterVertically) {
+    Icon(Icons.Rounded.Download,null,tint=DiscoveryGold,modifier=Modifier.size(26.dp))
+    Spacer(Modifier.width(9.dp))
+    Column(Modifier.weight(1f)) {
+     Text("دانلود Aippy",color=DiscoveryText,fontSize=16.sp,fontWeight=FontWeight.Black)
+     Text("اگر خواستی از یک بازی‌ساز آماده‌ی دیگر هم استفاده کنی، Aippy را نصب کن.",color=DiscoveryMuted,fontSize=11.sp,lineHeight=18.sp)
+    }
+   }
+   Button(onClick={context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://play.google.com/store/apps/details?id=com.nadaai.aippy")))},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(14.dp),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFF303D59),contentColor=DiscoveryText)) {
+    Icon(Icons.Rounded.Shop,null);Spacer(Modifier.width(7.dp));Text("دانلود Aippy از گوگل‌پلی",fontWeight=FontWeight.Bold)
+   }
+   OutlinedButton(onClick={
     val launchIntent=context.packageManager.getLaunchIntentForPackage("com.nadaai.aippy")
     if(launchIntent!=null) context.startActivity(launchIntent)
     else context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://play.google.com/store/apps/details?id=com.nadaai.aippy")))
-   },modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(14.dp),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFB7C7DC),contentColor=Color(0xFF151923))) {
-    Icon(Icons.Rounded.OpenInNew,null); Spacer(Modifier.width(7.dp)); Text("باز کردن Aippy",fontWeight=FontWeight.Bold)
+   },modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(14.dp),colors=ButtonDefaults.outlinedButtonColors(contentColor=DiscoveryCyan)) {
+    Icon(Icons.Rounded.OpenInNew,null);Spacer(Modifier.width(7.dp));Text("ورود به Aippy")
    }
-   Text("Aippy یک برنامه‌ی جداگانه است و برای استفاده باید نصب شود. رده‌بندی فروشگاه آن ۱۳+ است؛ برای کاربران کم‌سن‌تر، بررسی و همراهی سرپرست لازم است.",color=DiscoveryMuted,fontSize=10.sp,lineHeight=16.sp)
+   Text("Aippy یک برنامه‌ی جداگانه است. رده‌بندی فروشگاه آن ۱۳+ است؛ پیش از استفاده‌ی کودک، سرپرست باید تناسب سنی و شرایط استفاده را بررسی کند.",color=DiscoveryMuted,fontSize=10.sp,lineHeight=16.sp)
   }
   Text("برای همه‌ی سلیقه‌ها؛ از ربات و اپ تا طراحی، هنر و داستان.",color=DiscoveryMuted,fontSize=11.sp)
   androidx.compose.foundation.lazy.LazyRow(horizontalArrangement=Arrangement.spacedBy(7.dp)) {
