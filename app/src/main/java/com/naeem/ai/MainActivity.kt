@@ -272,6 +272,17 @@ private fun isImageGenerationRequest(text: String): Boolean {
         .containsMatchIn(normalized)
 }
 
+private fun isBackgroundRemovalPrompt(text: String): Boolean {
+    val normalized = text.lowercase()
+        .replace('ي', 'ی')
+        .replace('ك', 'ک')
+        .replace("‌", " ")
+        .replace(Regex("\\s+"), " ")
+    return Regex(
+        "(?:حذف|پاک\\s*کن|بردار|جدا\\s*کن).{0,35}پس\\s*زمینه|پس\\s*زمینه.{0,35}(?:حذف|پاک|بردار)|remove\\s+(?:the\\s+)?background|background\\s+removal|transparent\\s+background"
+    ).containsMatchIn(normalized)
+}
+
 private fun isImageEditRequest(text: String): Boolean {
     val normalized = text.lowercase().replace('ي', 'ی').replace('ك', 'ک')
     // Only explicit edit language may route a reference image to image editing.
@@ -2784,6 +2795,7 @@ fun NaeemApp(
                         model = normalizeImageModelRoute(selectedEditModel),
                         prompt = finalQuestion,
                         outputFormat = "png",
+                        background = if (isBackgroundRemovalPrompt(finalQuestion)) "transparent" else null,
                         referenceImages = imageAttachmentsToSend.ifEmpty { listOf(imageToSend ?: throw IllegalStateException("تصویر مرجع پیدا نشد.")) },
                         approvedMaxCredits = pendingImageEstimateCredits
                     )
@@ -2799,6 +2811,7 @@ fun NaeemApp(
                         chatAccessTokenProvider(),
                         normalizeImageModelRoute(imageModel),
                         finalQuestion,
+                        background = if (isBackgroundRemovalPrompt(finalQuestion)) "transparent" else null,
                         referenceImages = imageAttachmentsToSend,
                         approvedMaxCredits = pendingImageEstimateCredits
                     )
