@@ -3015,6 +3015,13 @@ fun NaeemApp(
         if (messages.isNotEmpty()) listState.animateScrollToItem(messages.lastIndex)
     }
 
+    LaunchedEffect(showToolbarModelPanel, showChatToolChooser, showImageCostConfirm, showPaidCostConfirm) {
+        if (showToolbarModelPanel || showChatToolChooser || showImageCostConfirm || showPaidCostConfirm) {
+            delay(90)
+            if (listState.layoutInfo.totalItemsCount > 0) listState.animateScrollToItem(0)
+        }
+    }
+
     DisposableEffect(conversationStore, messages, activeConversationId) {
         onDispose { conversationStore.save(activeConversationId, messages) }
     }
