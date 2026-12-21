@@ -60,7 +60,7 @@ fun JuniorBackdrop() {
                 0.28f to 0.88f, 0.58f to 0.54f, 0.42f to 0.28f, 0.03f to 0.91f
             )
             motifs.forEachIndexed { index, motif ->
-                Text(motif, modifier = Modifier.offset(x = maxWidth * spots[index].first, y = maxHeight * spots[index].second).alpha(0.10f), fontSize = 27.sp)
+                Text(motif, modifier = Modifier.offset(x = maxWidth * spots[index].first, y = maxHeight * spots[index].second).alpha(0.16f), fontSize = 33.sp)
             }
         }
         // Layered luminous glass orbs add a soft 3D depth to every screen.
