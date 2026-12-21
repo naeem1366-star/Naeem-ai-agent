@@ -59,7 +59,7 @@ class ImageGenerationClient {
         require(root.startsWith("https://", ignoreCase = true)) { "نشانی درگاه امن ساخت تصویر تنظیم نشده است." }
         require(accessToken.isNotBlank()) { "برای ساخت تصویر وارد حساب شو." }
         require(prompt.isNotBlank()) { "توضیح تصویر را بنویس." }
-        require(referenceImages.size <= 4) { "حداکثر چهار تصویر مرجع مجاز است." }
+        require(referenceImages.size <= 5) { "حداکثر پنج تصویر مرجع مجاز است." }
         require(count in 1..10) { "تعداد خروجی باید بین ۱ تا ۱۰ باشد." }
         val payload = JSONObject()
             .put("model", model.trim().ifBlank { "gpt-image-1-mini" })
