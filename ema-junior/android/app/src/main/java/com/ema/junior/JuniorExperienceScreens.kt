@@ -18,6 +18,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
@@ -46,9 +48,24 @@ private val Amber = Color(0xFFE6C994)
 
 @Composable
 fun JuniorBackdrop() {
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF080711), Color(0xFF171126), Color(0xFF090D19))))) {
-        Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0x665D3B91), Color(0x33416C9C), Color.Transparent), radius = 1250f)))
-        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0x244A3C9C), Color.Transparent, Color(0x263E8791)))))
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF05060B), Color(0xFF10101E), Color(0xFF070A13))))) {
+        Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0x775A36B5), Color(0x33416C9C), Color.Transparent), radius = 1350f)))
+        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0x223A68A8), Color.Transparent, Color(0x285F347E)))))
+        // Faint original character motifs: decorative only, never compete with page content.
+        val motifs = listOf("🤖", "🎮", "👾", "🧱", "🌸", "⚔️", "🐱", "✨", "🚀", "🦄", "🎧", "💎")
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val spots = listOf(
+                0.06f to 0.12f, 0.82f to 0.18f, 0.08f to 0.38f, 0.86f to 0.46f,
+                0.12f to 0.67f, 0.78f to 0.73f, 0.50f to 0.09f, 0.91f to 0.88f,
+                0.28f to 0.88f, 0.58f to 0.54f, 0.42f to 0.28f, 0.03f to 0.91f
+            )
+            motifs.forEachIndexed { index, motif ->
+                Text(motif, modifier = Modifier.offset(x = maxWidth * spots[index].first, y = maxHeight * spots[index].second).alpha(0.10f), fontSize = 27.sp)
+            }
+        }
+        // Layered luminous glass orbs add a soft 3D depth to every screen.
+        Box(Modifier.align(Alignment.TopEnd).padding(top = 86.dp, end = 16.dp).size(112.dp).shadow(24.dp, CircleShape).background(Brush.radialGradient(listOf(Color(0x446DBBFF), Color(0x087A6BFF), Color.Transparent)), CircleShape))
+        Box(Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = 78.dp).size(148.dp).shadow(28.dp, CircleShape).background(Brush.radialGradient(listOf(Color(0x445C3BCB), Color(0x0CDE69D8), Color.Transparent)), CircleShape))
     }
 }
 
@@ -67,9 +84,9 @@ fun JuniorHomeScreen(
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(17.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("ایما جونیور", color = Color(0xFFD8D5DF), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                Text("سلام رفیق! 👋", color = ink, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
-                Text("اینجا جمعِ علاقه‌مندهای چیزهای باحاله.", color = muted, fontSize = 11.sp)
+                Text("EMA JUNIOR  •  ایما جونیور", color = Color(0xFFD8D5DF), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Text("سلام رفیق! 👋  |  Hey, Explorer!", color = ink, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                Text("بازی • یادگیری • دوستی • خلاقیت  |  Play • Learn • Create", color = muted, fontSize = 10.sp)
             }
             IconButton(onClick = onProfile, modifier = Modifier.size(43.dp).clip(CircleShape).background(Color(0xFF24232B))) {
                 Icon(Icons.Rounded.AccountCircle, null, tint = Color(0xFFD7C9E9), modifier = Modifier.size(29.dp))
@@ -79,13 +96,13 @@ fun JuniorHomeScreen(
             Surface(onClick = onCommunity, shape = RoundedCornerShape(15.dp), color = Color(0xFF292431), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF51445E)), modifier = Modifier.weight(1f)) {
                 Row(Modifier.padding(horizontal = 11.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     Icon(Icons.Rounded.Edit, null, tint = Color(0xFFD9C6EE), modifier = Modifier.size(18.dp))
-                    Text("نوشتن برای جمع", color = ink, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text("نوشتن | Share", color = ink, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 }
             }
             Surface(onClick = { onNavigate("maker") }, shape = RoundedCornerShape(15.dp), color = panel, border = androidx.compose.foundation.BorderStroke(1.dp, stroke), modifier = Modifier.weight(1f)) {
                 Row(Modifier.padding(horizontal = 11.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     Icon(Icons.Rounded.AutoAwesome, null, tint = Color(0xFFC9B7D8), modifier = Modifier.size(18.dp))
-                    Text("استودیو ساخت", color = ink, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text("استودیو ساخت | Studio", color = ink, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -94,7 +111,7 @@ fun JuniorHomeScreen(
             shape = RoundedCornerShape(22.dp),
             color = Color.Transparent,
             border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF7C65A5)),
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth().shadow(22.dp, RoundedCornerShape(22.dp))
         ) {
             Row(
                 Modifier.background(Brush.linearGradient(listOf(Color(0xFF3B2861), Color(0xFF1E4260), Color(0xFF633B57))))
@@ -106,8 +123,8 @@ fun JuniorHomeScreen(
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("از ایما بپرس ✨", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
-                    Text("برای ایده‌ها، درس‌ها و ساختن چیزهای تازه", color = Color(0xFFE7E0F5), fontSize = 10.sp)
+                    Text("از ایما بپرس | Ask EMA ✨", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("ایده، درس و ماجراجویی تازه  •  Your AI buddy", color = Color(0xFFE7E0F5), fontSize = 10.sp)
                 }
                 Icon(Icons.Rounded.ArrowBack, null, tint = Color.White)
             }
@@ -144,8 +161,8 @@ fun JuniorHomeScreen(
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("دورهمی بچه‌ها", color = ink, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
-                Text("پست‌هایی که بررسی و تأیید شده‌اند", color = muted, fontSize = 10.sp)
+                Text("دورهمی بچه‌ها  |  Community", color = ink, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
+                Text("ایده‌ها و پروژه‌های تأییدشده  •  Safe feed", color = muted, fontSize = 10.sp)
             }
             TextButton(onClick = onCommunity) { Text("دیدن همه", color = Color(0xFFD9C6E8), fontSize = 11.sp) }
         }
