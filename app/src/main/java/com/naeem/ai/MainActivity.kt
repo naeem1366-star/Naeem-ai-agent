@@ -2863,19 +2863,22 @@ fun NaeemApp(
         val refersToEarlierImage = Regex(
             "(?:عکس|تصویر).{0,55}(?:بالا|قبلی|قبل|پیشین|فرستادم|اولی|دومی|همون|همان|قبلی)|(?:previous|earlier|above|first|second).{0,35}(?:image|photo)|(?:image|photo).{0,35}(?:above|earlier|previous|first|second)"
         ).containsMatchIn(finalQuestion.lowercase())
-        val wantsEarlierImage = refersToEarlierImage || (currentImageAttachments.isEmpty() && isImageEditRequest(finalQuestion))
+        val asksToCombineImages = Regex("(?:ادغام|ترکیب|با\\s*هم|دو\\s*(?:تا\\s*)?(?:عکس|تصویر)|merge|combine|composite|both\\s*(?:images|photos)|two\\s*(?:images|photos))", RegexOption.IGNORE_CASE).containsMatchIn(finalQuestion)
+        val wantsEarlierImage = refersToEarlierImage ||
+            (currentImageAttachments.isEmpty() && isImageEditRequest(finalQuestion)) ||
+            (currentImageAttachments.size == 1 && asksToCombineImages)
         if (wantsEarlierImage) {
+            val maxEarlierImages = if (currentImageAttachments.isNotEmpty()) 1 else 4
             val recentImagePaths = messages.asReversed().take(16)
                 .flatMap { parseChatImagePaths(it.mediaPath, it.mediaKind) }
                 .distinct()
                 .filter { File(it).isFile }
-                .take(4)
+                .take(maxEarlierImages)
             val earlierImages = recentImagePaths.mapNotNull { path ->
                 runCatching { Base64.encodeToString(File(path).readBytes(), Base64.NO_WRAP) }.getOrNull()
             }
             if (earlierImages.isNotEmpty()) {
-                val roomForCurrent = (4 - earlierImages.size).coerceAtLeast(0)
-                imageAttachmentsToSend = (earlierImages + currentImageAttachments.take(roomForCurrent)).distinct().take(4)
+                imageAttachmentsToSend = (earlierImages + currentImageAttachments).distinct().take(4)
                 imageToSend = imageAttachmentsToSend.firstOrNull() ?: imageToSend
             }
         }
