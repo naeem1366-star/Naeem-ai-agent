@@ -3557,7 +3557,7 @@ fun NaeemApp(
                                                 }) { Text("تلاش دوباره", color = SupraGlass.Ice) }
                                             }
                                             else -> LazyColumn(Modifier.fillMaxWidth().heightIn(max = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp * 0.32f).coerceAtMost(200.dp)), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                                item {
+                                                if (composerMode == "chat") item {
                                                     Surface(
                                                         onClick = {
                                                             selectedChatProvider = "groq"
@@ -3589,12 +3589,20 @@ fun NaeemApp(
                                                     val recommended = isRecommendedFlagshipChatModel(option.provider, option.name, option.id)
                                                     Surface(
                                                         onClick = {
-                                                            model = option.id
-                                                            store.saveModelFor("chat", option.id)
-                                                            selectedChatProvider = "gisoo"
-                                                            context.getSharedPreferences("ema_provider_preferences", Context.MODE_PRIVATE).edit().putString("chat_provider", "gisoo").apply()
+                                                            when (composerMode) {
+                                                                "image" -> { imageModel = if (option.isFree || option.id.contains(":")) option.id else "gisoo:" + option.id; store.saveImageModel(imageModel) }
+                                                                "video" -> selectedProfessionalVideoModel = "gisoo:" + option.id
+                                                                "music" -> selectedMusicComposerModel = "gisoo:" + option.id
+                                                                "app" -> selectedAppBuilderModelId = option.id
+                                                                else -> {
+                                                                    model = option.id
+                                                                    store.saveModelFor("chat", option.id)
+                                                                    selectedChatProvider = "gisoo"
+                                                                    context.getSharedPreferences("ema_provider_preferences", Context.MODE_PRIVATE).edit().putString("chat_provider", "gisoo").apply()
+                                                                }
+                                                            }
                                                             showEmaChatModelPicker = false
-                                                            providerTestStatus = "موتور رایگان انتخاب شد: ${cleanEmaModelName(option.name)}"
+                                                            providerTestStatus = "مدل انتخاب شد: ${cleanEmaModelName(option.name)}"
                                                         },
                                                         color = if (selected) SupraGlass.Navy else SupraGlass.Deep,
                                                         shape = RoundedCornerShape(8.dp)
@@ -3607,7 +3615,7 @@ fun NaeemApp(
                                                         }
                                                     }
                                                 }
-                                                item {
+                                                if (composerMode == "chat") item {
                                                     Surface(
                                                         onClick = {
                                                             selectedChatProvider = "auto"
@@ -3638,10 +3646,18 @@ fun NaeemApp(
                                                     val recommended = isRecommendedFlagshipChatModel(option.provider, option.name, option.id)
                                                     Surface(
                                                         onClick = {
-                                                            model = option.id
-                                                            store.saveModelFor("chat", option.id)
-                                                            selectedChatProvider = "gisoo"
-                                                            context.getSharedPreferences("ema_provider_preferences", Context.MODE_PRIVATE).edit().putString("chat_provider", "gisoo").apply()
+                                                            when (composerMode) {
+                                                                "image" -> { imageModel = "gisoo:" + option.id; store.saveImageModel(imageModel) }
+                                                                "video" -> selectedProfessionalVideoModel = "gisoo:" + option.id
+                                                                "music" -> selectedMusicComposerModel = "gisoo:" + option.id
+                                                                "app" -> selectedAppBuilderModelId = option.id
+                                                                else -> {
+                                                                    model = option.id
+                                                                    store.saveModelFor("chat", option.id)
+                                                                    selectedChatProvider = "gisoo"
+                                                                    context.getSharedPreferences("ema_provider_preferences", Context.MODE_PRIVATE).edit().putString("chat_provider", "gisoo").apply()
+                                                                }
+                                                            }
                                                             showEmaChatModelPicker = false
                                                             providerTestStatus = "مدل پولی انتخاب شد: ${cleanEmaModelName(option.name)}"
                                                         },
