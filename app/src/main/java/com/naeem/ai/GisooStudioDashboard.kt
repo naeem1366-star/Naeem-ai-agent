@@ -134,11 +134,27 @@ internal class GisooCatalogClient(private val gatewayUrl: String, private val to
                     } else throw failure
                 }
             }
-        }.awaitAll().flatten().distinctBy { it.id }.sortedBy { it.name.lowercase() }.also { result ->
-            if (type == "all" && result.isEmpty()) {
-                throw IllegalStateException("فهرست مدل‌های گیسو از سرور خالی برگشت؛ وضعیت اتصال و دسترسی کاتالوگ باید بررسی شود.")
+        }.awaitAll().flatten().distinctBy { it.id }
+            // App mode is deliberately stricter than chat mode. A general-purpose
+            // language model that can write code is NOT an app builder. Only models
+            // explicitly marked by the live catalogue as having an app/project
+            // generation capability may be offered in the app selector.
+            .let { catalog ->
+                if (type != "app") catalog
+                else catalog.filter { candidate ->
+                    val caps = runCatching { JSONObject(candidate.capabilitiesJson) }
+                        .getOrDefault(JSONObject())
+                    sequenceOf(
+                        "app_builder", "app_generation", "software_builder",
+                        "build_app", "app_development", "project_generation"
+                    ).any { key -> caps.opt(key) == true }
+                }
             }
-        }
+            .sortedBy { it.name.lowercase() }.also { result ->
+                if (type == "all" && result.isEmpty()) {
+                    throw IllegalStateException("فهرست همه مدل‌ها از سرور خالی برگشت؛ وضعیت اتصال و دسترسی کاتالوگ باید بررسی شود.")
+                }
+            }
     }
 }
 
