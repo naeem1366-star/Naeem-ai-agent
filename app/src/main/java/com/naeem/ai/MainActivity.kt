@@ -2564,8 +2564,10 @@ fun NaeemApp(
 
     fun openChatToolChooser(type: ChatToolIntentType, requestPrompt: String, referenceBase64: String?, pickerOnly: Boolean = false) {
         pendingChatToolPickerOnly = pickerOnly
-        pendingChatToolProviderFilter = "همه شرکت‌ها"
-        pendingChatToolModelSearch = ""
+        if (!pickerOnly) {
+            pendingChatToolProviderFilter = "همه شرکت‌ها"
+            pendingChatToolModelSearch = ""
+        }
         pendingChatToolTypes = emptyList()
         pendingChatToolType = type
         pendingChatToolPrompt = requestPrompt
@@ -2615,6 +2617,10 @@ fun NaeemApp(
                     }
                 }
                 pendingChatToolModels = available
+                val providerScopedModels = available.filter { option ->
+                    (pendingChatToolProviderFilter == "همه شرکت‌ها" || option.provider.equals(pendingChatToolProviderFilter, true)) &&
+                        (pendingChatToolModelSearch.isBlank() || option.name.contains(pendingChatToolModelSearch, true) || option.id.contains(pendingChatToolModelSearch, true))
+                }
                 val preferredId = when (type) {
                     ChatToolIntentType.IMAGE -> imageModel.removePrefix("gisoo:")
                     ChatToolIntentType.VIDEO -> selectedProfessionalVideoModel.removePrefix("gisoo:")
@@ -2624,7 +2630,7 @@ fun NaeemApp(
                     else -> ""
                 }
                 pendingChatToolSelectedModel = if (type == ChatToolIntentType.SPEECH_TO_TEXT) null
-                    else available.firstOrNull { it.id == preferredId } ?: available.firstOrNull()
+                    else providerScopedModels.firstOrNull { it.id == preferredId } ?: providerScopedModels.firstOrNull()
                 if (available.isEmpty() && type != ChatToolIntentType.SPEECH_TO_TEXT) {
                     pendingChatToolError = if (!referenceBase64.isNullOrBlank()) {
                         "مدل فعالی که هم این کار را انجام دهد و هم تصویر مرجع را بپذیرد، در فهرست زنده پیدا نشد."
