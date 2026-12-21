@@ -125,36 +125,69 @@ fun JuniorNewsScreen(
 
 @Composable
 fun JuniorMakerScreen(onBack:()->Unit) {
- val projects=listOf(
-  Triple("بازی کاغذی معما","یک مسیر ۵ مرحله‌ای بکش؛ هر مرحله با حل یک معما باز شود.","تفکر منطقی"),
-  Triple("چراغ هشدار رطوبت","با لیوان، دستمال و آب یک آزمایش مشاهده‌ای امن طراحی کن؛ وسایل برقی استفاده نکن.","علوم"),
-  Triple("داستان تعاملی","سه انتخاب برای قهرمان داستان بنویس و برای هر انتخاب یک پایان متفاوت بساز.","داستان‌گویی"),
-  Triple("پوستر حفاظت از طبیعت","یک پوستر با یک پیام روشن و سه راهکار عملی برای کاهش زباله طراحی کن.","طراحی")
+ data class BuildTrack(val category:String,val title:String,val intro:String,val difficulty:String,val time:String,val materials:String,val steps:List<String>,val outcome:String)
+ val tracks=listOf(
+  BuildTrack("ربات و اختراع","ربات نقاش کوچولو","یک وسیله‌ی ساده طراحی کن که با حرکت دست یا چرخاندن چرخ، مسیرهای رنگی بکشد.","شروع","۴۵ تا ۶۰ دقیقه","مقوا، ماژیک، لیوان کاغذی، چسب کاغذی؛ بدون موتور یا برق در نسخه‌ی اول.",listOf("بدنه‌ی ربات را با لیوان یا مقوا طراحی کن.","برای حرکتش یک روش مکانیکی ساده بساز؛ مثلاً چرخ یا دسته‌ی دستی.","روی کاغذ مسیر بکش، آزمایش کن و طرح را بهتر کن."),"یک نمونه‌ی اولیه‌ی دست‌ساز و نقشه‌ی نسخه‌ی بعدی"),
+  BuildTrack("ربات و اختراع","بازوی مکانیکی مقوایی","با اهرم‌ها و مفصل‌های ساده یک بازوی مقوایی بساز و ببین چطور می‌تواند یک شیء سبک را جابه‌جا کند.","متوسط","۶۰ تا ۹۰ دقیقه","مقوای محکم، نی کاغذی، نخ، چسب و قیچی با نظارت بزرگسال.",listOf("طرح بازو و محل مفصل‌ها را روی کاغذ بکش.","قطعه‌ها را ببُر و با اتصال‌های ساده به هم وصل کن.","با یک شیء خیلی سبک آزمایش کن و نقطه‌های ضعف را یادداشت کن."),"مدل مکانیکی و توضیح عملکرد اهرم‌ها"),
+  BuildTrack("اپلیکیشن موبایل","اپلیکیشن برنامه‌ریز روزانه","یک نمونه‌ی اولیه‌ی اپلیکیشن برای برنامه‌ریزی درس، ورزش، سرگرمی و استراحت طراحی کن.","شروع","۴۵ دقیقه","کاغذ و مداد یا ابزار طراحی رابط کاربری؛ بدون نیاز به انتشار یا ساخت حساب عمومی.",listOf("مشکل کاربر را در یک جمله تعریف کن.","سه صفحه‌ی خانه، برنامه و یادآور را طراحی کن.","مسیر حرکت بین صفحه‌ها را با لینک نمونه بساز و از یک نفر بازخورد بگیر."),"نمونه‌ی قابل کلیک یا طرح کامل اپ"),
+  BuildTrack("اپلیکیشن موبایل","اپلیکیشن معرفی کتاب و فیلم","یک اپلیکیشن کوچک با دسته‌بندی، جست‌وجو و صفحه‌ی معرفی آثار مناسب سن طراحی کن.","متوسط","۲ تا ۳ جلسه","ابزار طراحی نمونه‌ی اولیه یا محیط آموزشی ساخت اپ؛ اطلاعات ساختگی و بدون اطلاعات شخصی.",listOf("سه دسته و شش کارت نمونه انتخاب کن.","صفحه‌ی جزئیات و جست‌وجو را طراحی کن.","نمونه را آزمایش کن؛ هیچ نام، عکس یا اطلاعات واقعی دوستان را وارد نکن."),"نمونه‌ی اولیه‌ی اپلیکیشن با چند صفحه"),
+  BuildTrack("بازی‌سازی","بازی ماجراجویی دو‌بُعدی","یک بازی مرحله‌ای طراحی کن که قهرمان با حل معما راهش را پیدا می‌کند.","شروع","۲ تا ۳ جلسه","کاغذ برای نقشه‌ی مرحله یا محیط آموزشی ساخت بازی دو‌بعدی.",listOf("قهرمان، هدف و مانع را مشخص کن.","یک مرحله با شروع، چالش و پایان طراحی کن.","قانون برد و باخت را بساز و بازی را با یک نفر آزمایش کن."),"یک مرحله‌ی قابل بازی و قوانین روشن"),
+  BuildTrack("هنر و طراحی","استودیوی طراحی لباس و کفش","برای یک شخصیت خیالی مجموعه‌ای از لباس، کفش و اکسسوری با هویت بصری هماهنگ طراحی کن.","شروع","۶۰ دقیقه","کاغذ، مداد رنگی یا ابزار طراحی دیجیتال.",listOf("برای شخصیتت یک داستان و سبک انتخاب کن.","سه طرح متفاوت با رنگ و بافت بساز.","یک طرح را انتخاب کن و جزئیات، کاربرد و مواد آن را توضیح بده."),"کالکشن کوچک و شیت طراحی"),
+  BuildTrack("هنر و طراحی","اتاق رؤیایی من","یک اتاق کوچک را با توجه به نور، رنگ، کاربرد و بودجه طراحی کن.","شروع","۶۰ تا ۹۰ دقیقه","کاغذ شطرنجی، خط‌کش، مداد رنگی یا ابزار طراحی سه‌بعدی ساده.",listOf("ابعاد فرضی اتاق را مشخص کن.","جای میز، تخت، نور و فضای نگهداری را بچین.","یک نسخه‌ی کم‌هزینه‌تر و سازگار با محیط زیست پیشنهاد بده."),"نقشه‌ی چیدمان و moodboard"),
+  BuildTrack("انیمیشن و داستان","انیمیشن ۱۰ ثانیه‌ای","یک داستان کوتاه را با چند فریم ساده به انیمیشن تبدیل کن.","شروع","۲ جلسه","کاغذ و مداد یا ابزار انیمیشن فریم‌به‌فریم.",listOf("یک اتفاق ساده با شروع و پایان انتخاب کن.","۸ تا ۱۲ فریم کلیدی طراحی کن.","فریم‌ها را پشت سر هم پخش کن و زمان‌بندی را اصلاح کن."),"انیمیشن کوتاه با داستان مشخص"),
+  BuildTrack("علوم و طبیعت","گلخانه‌ی کوچک مشاهده‌ای","شرایط رشد یک گیاه را بررسی کن و نتیجه‌ها را در دفترچه‌ی آزمایش ثبت کن.","شروع","چند روز مشاهده","ظرف مناسب، پنبه یا خاک، چند دانه‌ی مجاز و آب؛ با همراهی بزرگسال.",listOf("یک پرسش قابل آزمایش بنویس.","دو شرایط متفاوت و امن برای مشاهده انتخاب کن.","هر روز تغییرها را ثبت و در پایان مقایسه کن."),"گزارش مشاهده و نمودار ساده"),
+  BuildTrack("ساخت و کاردستی","چراغ کاغذی بدون برق","یک چراغ تزئینی کاغذی بساز که با نور محیط و سایه‌ها بازی می‌کند؛ بدون شعله و برق.","شروع","۴۵ دقیقه","کاغذ نیمه‌شفاف، مقوا، چسب و قیچی با نظارت بزرگسال.",listOf("شکل و الگوی برش را طراحی کن.","سازه را با اتصال‌های کاغذی بساز.","کنار پنجره امتحان کن و شکل سایه‌ها را تغییر بده."),"چراغ تزئینی ایمن و الگوی ساخت"),
+  BuildTrack("موسیقی و صدا","ساز ریتم‌ساز خانگی","یک ساز ساده‌ی ضربی بساز و برای آن یک الگوی ریتم طراحی کن.","شروع","۳۰ تا ۴۵ دقیقه","ظرف سبک و تمیز، کاغذ، برنج یا حبوبات در ظرف کاملاً دربسته؛ قطعات ریز دور از کودکان کوچک.",listOf("صدای مورد نظرت را انتخاب کن.","یک ساز ساده با ظرف دربسته بساز.","یک ریتم چهار ضربی طراحی و ضبط یا اجرا کن."),"ساز دست‌ساز و الگوی ریتم"),
+  BuildTrack("هوش مصنوعی و خلاقیت","کتاب مصور تعاملی","با کمک هوش مصنوعی ایده‌پردازی کن، اما داستان و انتخاب‌های نهایی را خودت بساز.","متوسط","۲ جلسه","دفتر یا ابزار طراحی؛ فقط از ابزارهای مجاز سن و با نظارت لازم استفاده کن.",listOf("شخصیت و مسئله‌ی داستان را خودت تعریف کن.","سه صحنه و دو انتخاب برای خواننده طراحی کن.","متن و تصویرها را بازبینی کن؛ اطلاعات شخصی یا تصویر افراد واقعی را وارد نکن."),"کتابچه‌ی کوتاه با مسیرهای انتخاب"),
+  BuildTrack("طراحی و کارآفرینی","برند خیالی خودت","برای یک محصول خیالی نام، لوگو، بسته‌بندی و معرفی کوتاه بساز.","شروع","۶۰ دقیقه","کاغذ، مداد و ابزار طراحی؛ از لوگوها و نام‌های ثبت‌شده کپی نکن.",listOf("یک محصول خیالی و مخاطب آن را مشخص کن.","نام و نشانه‌ی اختصاصی طراحی کن.","بسته‌بندی و یک پوستر معرفی بساز."),"هویت بصری و بسته‌بندی نمونه")
  )
- var index by remember { mutableIntStateOf(0) }
+ val categories=listOf("همه","ربات و اختراع","اپلیکیشن موبایل","بازی‌سازی","هنر و طراحی","انیمیشن و داستان","علوم و طبیعت","ساخت و کاردستی","موسیقی و صدا","هوش مصنوعی و خلاقیت","طراحی و کارآفرینی")
+ var category by remember { mutableStateOf("همه") }
+ var selected by remember { mutableIntStateOf(0) }
  var notes by remember { mutableStateOf("") }
- var saved by remember { mutableStateOf(false) }
- val project=projects[index]
- Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(25.dp)).background(DiscoveryCanvas).padding(16.dp),verticalArrangement=Arrangement.spacedBy(13.dp)) {
-  DiscoveryHeader("کارگاه ساخت","ایده را به یک پروژه‌ی کوچک تبدیل کن",onBack)
-  Row(horizontalArrangement=Arrangement.spacedBy(7.dp)) { projects.forEachIndexed { i,_ -> Box(Modifier.weight(1f).height(5.dp).clip(CircleShape).background(if(i<=index)DiscoveryCyan else Color(0xFFDCE3EF))) } }
-  Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Brush.linearGradient(listOf(Color(0xFFE5EAF8),Color(0xFFF6E7F0),Color(0xFFE3F2EF)))).padding(19.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-   Text("پروژه‌ی ${index+1} از ${projects.size}",color=DiscoveryGold,fontSize=11.sp,fontWeight=FontWeight.Bold)
-   Text(project.first,color=DiscoveryText,fontSize=23.sp,fontWeight=FontWeight.Black)
-   Text(project.second,color=DiscoveryText,fontSize=14.sp,lineHeight=23.sp)
-   Text(project.third,color=DiscoveryGold,fontSize=11.sp)
+ val filtered=tracks.filter { category=="همه" || it.category==category || (category=="اپلیکیشن موبایل" && it.category=="اپلیکیشن موبایل") }
+ val project=filtered.getOrNull(selected.coerceIn(0,(filtered.size-1).coerceAtLeast(0)))
+ Column(Modifier.fillMaxWidth().padding(bottom=18.dp),verticalArrangement=Arrangement.spacedBy(13.dp)) {
+  DiscoveryHeader("استودیو ساخت و خلاقیت","ایده انتخاب کن؛ بساز، امتحان کن و بهترش کن.",onBack)
+  Text("برای همه‌ی سلیقه‌ها؛ از ربات و اپ تا طراحی، هنر و داستان.",color=DiscoveryMuted,fontSize=11.sp)
+  androidx.compose.foundation.lazy.LazyRow(horizontalArrangement=Arrangement.spacedBy(7.dp)) {
+   items(categories){ c -> FilterChip(selected=category==c,onClick={category=c;selected=0;notes=""},label={Text(c,fontSize=10.sp)},colors=FilterChipDefaults.filterChipColors(selectedContainerColor=Color(0xFF39313F),selectedLabelColor=DiscoveryText,labelColor=DiscoveryMuted,containerColor=DiscoveryPanel)) }
   }
-  Text("نقشه‌ی ساخت تو",color=DiscoveryText,fontSize=17.sp,fontWeight=FontWeight.Bold)
-  listOf("هدف پروژه را در یک جمله بنویس.","سه مرحله‌ی انجام کار را مشخص کن.","نتیجه را امتحان کن و یک تغییر بهتر پیشنهاد بده.").forEachIndexed { i,s ->
-   Row(verticalAlignment=Alignment.Top,modifier=Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(DiscoveryPanel).padding(12.dp)){ Text("${i+1}",color=DiscoveryCyan,fontWeight=FontWeight.Black); Spacer(Modifier.width(10.dp)); Text(s,color=DiscoveryText,fontSize=12.sp) }
+  Text("${filtered.size} پروژه برای انتخاب",color=DiscoveryGold,fontSize=11.sp,fontWeight=FontWeight.Bold)
+  filtered.forEachIndexed { i,t ->
+   Surface(onClick={selected=i;notes=""},shape=RoundedCornerShape(18.dp),color=if(selected==i)Color(0xFF28232D) else DiscoveryPanel,border=androidx.compose.foundation.BorderStroke(1.dp,if(selected==i)DiscoveryViolet else Color(0xFF303039)),modifier=Modifier.fillMaxWidth()) {
+    Row(Modifier.padding(13.dp),verticalAlignment=Alignment.CenterVertically) {
+     Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+      Text(t.title,color=DiscoveryText,fontSize=13.sp,fontWeight=FontWeight.Bold)
+      Text("${t.category}  •  ${t.difficulty}  •  ${t.time}",color=DiscoveryMuted,fontSize=10.sp)
+     }
+     Icon(if(selected==i)Icons.Rounded.ExpandLess else Icons.Rounded.ChevronLeft,null,tint=DiscoveryCyan)
+    }
+   }
   }
-  OutlinedTextField(value=notes,onValueChange={notes=it;saved=false},modifier=Modifier.fillMaxWidth(),label={Text("ایده‌ها و یادداشت‌های من")},minLines=4,colors=OutlinedTextFieldDefaults.colors(focusedTextColor=DiscoveryText,unfocusedTextColor=DiscoveryText,focusedBorderColor=DiscoveryCyan,unfocusedBorderColor=DiscoveryMuted))
-  Text("یادداشت در همین صفحه نگه‌داری می‌شود و هنوز به حساب ابری یا والدین ارسال نمی‌شود.",color=DiscoveryMuted,fontSize=10.sp)
-  if(saved) Text("یادداشت این پروژه ثبت شد.",color=DiscoveryCyan,fontSize=12.sp)
-  Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-   OutlinedButton(onClick={index=(index-1).coerceAtLeast(0);saved=false},modifier=Modifier.weight(1f),enabled=index>0){Text("قبلی")}
-   Button(onClick={if(index<projects.lastIndex){index++;saved=false}else saved=true},modifier=Modifier.weight(1f)){Text(if(index<projects.lastIndex)"پروژه‌ی بعدی" else "پایان مرور")}
+  if(project!=null) {
+   Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(23.dp)).background(DiscoveryPanel).padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+    Text("پروژه‌ی انتخابی",color=DiscoveryGold,fontSize=10.sp,fontWeight=FontWeight.Bold)
+    Text(project.title,color=DiscoveryText,fontSize=20.sp,fontWeight=FontWeight.Black)
+    Text(project.intro,color=DiscoveryMuted,fontSize=12.sp,lineHeight=20.sp)
+    Text("وسایل و ابزار",color=DiscoveryText,fontSize=13.sp,fontWeight=FontWeight.Bold)
+    Text(project.materials,color=DiscoveryMuted,fontSize=11.sp,lineHeight=19.sp)
+    Text("مراحل ساخت",color=DiscoveryText,fontSize=13.sp,fontWeight=FontWeight.Bold)
+    project.steps.forEachIndexed { i,step ->
+     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(Color(0xFF202027)).padding(11.dp),verticalAlignment=Alignment.Top) {
+      Text("${i+1}",color=DiscoveryGold,fontSize=12.sp,fontWeight=FontWeight.Black)
+      Spacer(Modifier.width(9.dp))
+      Text(step,color=DiscoveryText,fontSize=11.sp,lineHeight=18.sp)
+     }
+    }
+    Text("خروجی پروژه",color=DiscoveryText,fontSize=13.sp,fontWeight=FontWeight.Bold)
+    Text(project.outcome,color=DiscoveryCyan,fontSize=11.sp)
+    OutlinedTextField(value=notes,onValueChange={notes=it.take(1200)},modifier=Modifier.fillMaxWidth(),label={Text("ایده‌ها و یادداشت‌های من")},minLines=3,colors=OutlinedTextFieldDefaults.colors(focusedTextColor=DiscoveryText,unfocusedTextColor=DiscoveryText,focusedBorderColor=DiscoveryCyan,unfocusedBorderColor=DiscoveryMuted))
+    Text("یادداشت‌ها فعلاً فقط در همین صفحه نگه داشته می‌شوند؛ هنوز ذخیره‌ی دائمی یا ارسال پروژه فعال نیست.",color=DiscoveryMuted,fontSize=10.sp,lineHeight=16.sp)
+   }
   }
+  Text("ایمنی کارگاه",color=DiscoveryText,fontSize=13.sp,fontWeight=FontWeight.Bold)
+  Text("برای برش، ابزار تیز، قطعات ریز، مواد خوراکی یا هر وسیله‌ی برقی از بزرگسال کمک بگیر. پروژه‌ها بدون نیاز به انتشار چهره، صدا، نشانی یا اطلاعات مدرسه طراحی شده‌اند.",color=DiscoveryMuted,fontSize=10.sp,lineHeight=17.sp)
  }
 }
 
