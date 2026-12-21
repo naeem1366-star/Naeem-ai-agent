@@ -1,9 +1,12 @@
 package com.ema.junior
 
 import android.os.Bundle
+import android.graphics.BitmapFactory
+import android.util.Base64
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -20,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
@@ -47,6 +51,8 @@ private val Violet = Color(0xFFB69AFF)
 private val Gold = Color(0xFFFFD36E)
 private val TextSoft = Color(0xFFE0E7FF)
 private val Muted = Color(0xFFA8A4C4)
+
+private const val EMA_JUNIOR_LOGO_BASE64 = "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"
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -425,12 +431,17 @@ private fun JuniorApp(auth: AuthRepository) {
 
 @Composable
 fun BrandHeader(compact: Boolean = false) {
+    val logo = remember {
+        val bytes = Base64.decode(EMA_JUNIOR_LOGO_BASE64, Base64.DEFAULT)
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+    }
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(1.dp)) {
-        Text("EMA", color = Color(0xFFE9EDF7), fontSize = if (compact) 21.sp else 34.sp, fontWeight = FontWeight.Black, letterSpacing = 4.sp)
-        Text("ایما جونیور  •  JUNIOR", color = Color(0xFFB9C8E4), fontSize = if (compact) 8.sp else 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+        if (logo != null) {
+            Image(bitmap = logo, contentDescription = "لوگوی اصلی ایما کودکان", modifier = Modifier.width(if (compact) 92.dp else 206.dp).height(if (compact) 58.dp else 126.dp), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+        }
+        Text("EMA JUNIOR  •  ایما جونیور", color = Color(0xFFB9C8E4), fontSize = if (compact) 8.sp else 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
     }
 }
-
 @Composable
 private fun WelcomeScreen(onLogin: () -> Unit, onSignup: () -> Unit) {
     Spacer(Modifier.height(18.dp))
