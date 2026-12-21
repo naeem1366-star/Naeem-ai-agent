@@ -1094,6 +1094,9 @@ fun NaeemApp(
     var pendingChatToolLoading by remember { mutableStateOf(false) }
     var pendingChatToolError by remember { mutableStateOf("") }
     var pendingChatToolShowDetails by remember { mutableStateOf(false) }
+    var pendingChatToolProviderFilter by remember { mutableStateOf("همه شرکت‌ها") }
+    var pendingChatToolModelSearch by remember { mutableStateOf("") }
+    var pendingChatToolPickerOnly by remember { mutableStateOf(false) }
     var showMediaRouteChooser by remember { mutableStateOf(false) }
     var pendingMediaRouteType by remember { mutableStateOf<ChatToolIntentType?>(null) }
     var pendingMediaRoutePrompt by remember { mutableStateOf("") }
@@ -2483,10 +2486,16 @@ fun NaeemApp(
         pendingChatToolError = ""
         pendingChatToolShowDetails = false
         pendingChatToolLoading = false
+        pendingChatToolPickerOnly = false
+        pendingChatToolProviderFilter = "همه شرکت‌ها"
+        pendingChatToolModelSearch = ""
         showChatToolChooser = true
     }
 
-    fun openChatToolChooser(type: ChatToolIntentType, requestPrompt: String, referenceBase64: String?) {
+    fun openChatToolChooser(type: ChatToolIntentType, requestPrompt: String, referenceBase64: String?, pickerOnly: Boolean = false) {
+        pendingChatToolPickerOnly = pickerOnly
+        pendingChatToolProviderFilter = "همه شرکت‌ها"
+        pendingChatToolModelSearch = ""
         pendingChatToolTypes = emptyList()
         pendingChatToolType = type
         pendingChatToolPrompt = requestPrompt
@@ -3369,15 +3378,21 @@ fun NaeemApp(
                             Box {
                                 Surface(
                                     onClick = {
-                                        showChatProviderMenu = true
-                                        if (!emaChatModelsLoaded && !emaChatModelsLoading) {
-                                            emaChatModelsLoading = true
-                                            emaChatModelsError = ""
-                                            scope.launch {
-                                                runCatching { GisooCatalogClient(BuildConfig.CHAT_GATEWAY_URL, chatAccessToken).models("chat") }
-                                                    .onSuccess { emaChatModels = it; emaChatModelsLoaded = true }
-                                                    .onFailure { emaChatModelsError = it.message ?: "دریافت شرکت‌های مدل ناموفق بود." }
-                                                emaChatModelsLoading = false
+                                        when (composerMode) {
+                                            "image" -> openChatToolChooser(ChatToolIntentType.IMAGE, "", null, pickerOnly = true)
+                                            "video" -> openChatToolChooser(ChatToolIntentType.VIDEO, "", null, pickerOnly = true)
+                                            else -> {
+                                                showEmaChatModelPicker = true
+                                                if (!emaChatModelsLoaded && !emaChatModelsLoading) {
+                                                    emaChatModelsLoading = true
+                                                    emaChatModelsError = ""
+                                                    scope.launch {
+                                                        runCatching { GisooCatalogClient(BuildConfig.CHAT_GATEWAY_URL, chatAccessToken).models("chat") }
+                                                            .onSuccess { emaChatModels = it; emaChatModelsLoaded = true }
+                                                            .onFailure { emaChatModelsError = it.message ?: "دریافت شرکت‌های مدل ناموفق بود." }
+                                                        emaChatModelsLoading = false
+                                                    }
+                                                }
                                             }
                                         }
                                     },
@@ -3432,8 +3447,8 @@ fun NaeemApp(
                             Surface(
                                 onClick = {
                                     when (composerMode) {
-                                        "image" -> { gisooInitialCategory = "image"; showGisooStudio = true }
-                                        "video" -> { gisooInitialCategory = "video"; showGisooStudio = true }
+                                        "image" -> openChatToolChooser(ChatToolIntentType.IMAGE, "", null, pickerOnly = true)
+                                        "video" -> openChatToolChooser(ChatToolIntentType.VIDEO, "", null, pickerOnly = true)
                                         else -> {
                                             showEmaChatModelPicker = true
                                             if (!emaChatModelsLoading) {
@@ -3494,7 +3509,7 @@ fun NaeemApp(
                                 }
                             }
                         }
-                        if (showEmaChatModelPicker) {
+                        if (false && showEmaChatModelPicker) {
                             val filteredChatModels = emaChatModels.filter {
                                 val q = emaChatModelSearch.trim()
                                 (selectedChatCatalogProviderFilter == "همه شرکت‌ها" || it.provider.equals(selectedChatCatalogProviderFilter, true)) &&
@@ -3644,7 +3659,7 @@ fun NaeemApp(
                                 confirmButton = { TextButton(onClick = { showEmaChatModelPicker = false }) { Text("بستن", color = SupraGlass.Ice) } }
                             )
                         }
-                        if (showChatImageEditModelPicker) {
+                        if (false && showChatImageEditModelPicker) {
                             AlertDialog(
                                 onDismissRequest = { showChatImageEditModelPicker = false },
                                 modifier = Modifier.fillMaxWidth(0.90f).widthIn(max = 360.dp).heightIn(max = 340.dp),
@@ -3721,7 +3736,7 @@ fun NaeemApp(
                                 confirmButton = { TextButton(onClick = { showChatImageEditModelPicker = false }) { Text("انصراف", color = Gold) } }
                             )
                         }
-                        if (showImageCostConfirm) {
+                        if (false && showImageCostConfirm) {
                             AlertDialog(
                                 onDismissRequest = {
                                     showImageCostConfirm = false
@@ -3813,7 +3828,7 @@ fun NaeemApp(
                             )
                         }
 
-                        if (showMediaRouteChooser) {
+                        if (false && showMediaRouteChooser) {
                             val routeType = pendingMediaRouteType
                             val higgsfieldConnected = EmaMcpConnector.isHiggsfieldConnected(context)
                             Box(
@@ -3879,7 +3894,7 @@ fun NaeemApp(
                                 }
                             }
                         }
-                        if (showChatToolChooser) {
+                        if (false && showChatToolChooser) {
                             val tool = pendingChatToolType
                             BoxWithConstraints(
                                 modifier = Modifier.fillMaxSize()
@@ -4223,7 +4238,7 @@ fun NaeemApp(
                                 }) { Text("انصراف") } }
                             )
                         }
-                        if (showPaidCostConfirm) {
+                        if (false && showPaidCostConfirm) {
                             AlertDialog(
                                 onDismissRequest = { showPaidCostConfirm = false; pendingPaidFeature = null; pendingPaidChatModelId = "" },
                                 containerColor = Panel,
@@ -4752,6 +4767,244 @@ fun NaeemApp(
                                     style = MaterialTheme.typography.labelSmall,
                                     modifier = Modifier.background(Color(0x1A5B9BD5), RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 7.dp)
                                 )
+                            }
+                        }
+                    }
+                    if (showEmaChatModelPicker) {
+                        item(key = "ema-inline-chat-model-picker") {
+                            val providers = emaChatModels.map { it.provider.trim() }.filter { it.isNotBlank() }.distinct().sorted()
+                            val filtered = emaChatModels.filter { option ->
+                                (selectedChatCatalogProviderFilter == "همه شرکت‌ها" || option.provider.equals(selectedChatCatalogProviderFilter, true)) &&
+                                    (emaChatModelSearch.isBlank() || option.name.contains(emaChatModelSearch, true) || option.id.contains(emaChatModelSearch, true))
+                            }
+                            Card(Modifier.fillMaxWidth().padding(horizontal = 10.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF1B242E)), shape = RoundedCornerShape(18.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x665E8F99))) {
+                                Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Column(Modifier.weight(1f)) {
+                                            Text("انتخاب شرکت و مدل چت", color = Gold, fontWeight = FontWeight.Bold)
+                                            Text("تعداد مدل‌های هر شرکت از فهرست زنده محاسبه شده است.", color = Muted, style = MaterialTheme.typography.labelSmall)
+                                        }
+                                        IconButton(onClick = { showEmaChatModelPicker = false }) { Icon(Icons.Default.Close, "بستن", tint = Muted) }
+                                    }
+                                    if (emaChatModelsLoading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Gold)
+                                    if (emaChatModelsError.isNotBlank()) Text(emaChatModelsError, color = Color(0xFFFF8A80), style = MaterialTheme.typography.bodySmall)
+                                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        (listOf("همه شرکت‌ها" to emaChatModels.size) + providers.map { p -> p to emaChatModels.count { it.provider.equals(p, true) } }).forEach { (providerName, count) ->
+                                            FilterChip(selected = selectedChatCatalogProviderFilter == providerName, onClick = { selectedChatCatalogProviderFilter = providerName }, label = { Text("$providerName · $count", maxLines = 1) })
+                                        }
+                                    }
+                                    OutlinedTextField(value = emaChatModelSearch, onValueChange = { emaChatModelSearch = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("جست‌وجوی مدل") })
+                                    Row(horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.fillMaxWidth()) {
+                                        OutlinedButton(onClick = {
+                                            selectedChatProvider = "groq"
+                                            context.getSharedPreferences("ema_provider_preferences", Context.MODE_PRIVATE).edit().putString("chat_provider", "groq").apply()
+                                            model = store.model()
+                                            showEmaChatModelPicker = false
+                                            providerTestStatus = "موتور سریع Groq انتخاب شد."
+                                        }, modifier = Modifier.weight(1f)) { Text("Groq · رایگان") }
+                                        OutlinedButton(onClick = {
+                                            selectedChatProvider = "auto"
+                                            context.getSharedPreferences("ema_provider_preferences", Context.MODE_PRIVATE).edit().putString("chat_provider", "auto").apply()
+                                            model = store.model()
+                                            showEmaChatModelPicker = false
+                                            providerTestStatus = "انتخاب خودکار رایگان فعال شد."
+                                        }, modifier = Modifier.weight(1f)) { Text("خودکار · رایگان") }
+                                    }
+                                    Column(Modifier.fillMaxWidth().heightIn(max = 260.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        filtered.forEach { option ->
+                                            val selected = selectedChatProvider == "gisoo" && model == option.id
+                                            Surface(onClick = {
+                                                model = option.id
+                                                store.saveModelFor("chat", option.id)
+                                                selectedChatProvider = "gisoo"
+                                                context.getSharedPreferences("ema_provider_preferences", Context.MODE_PRIVATE).edit().putString("chat_provider", "gisoo").apply()
+                                                showEmaChatModelPicker = false
+                                                providerTestStatus = "مدل انتخاب شد: ${cleanEmaModelName(option.name)}"
+                                            }, color = if (selected) Color(0xFF34424D) else Color(0xFF242B35), shape = RoundedCornerShape(10.dp), border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) Gold else Color(0x334F6B8C))) {
+                                                Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                    Column(Modifier.weight(1f)) {
+                                                        Text(cleanEmaModelName(option.name), color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                                        Text(option.provider, color = SupraGlass.Ice, style = MaterialTheme.typography.labelSmall)
+                                                    }
+                                                    Text(if (isFreeCatalogPrice(option.price)) "رایگان" else "پولی", color = if (isFreeCatalogPrice(option.price)) SupraGlass.Ice else Gold, style = MaterialTheme.typography.labelSmall)
+                                                    if (selected) Icon(Icons.Default.CheckCircle, null, tint = Gold, modifier = Modifier.padding(start = 5.dp).size(16.dp))
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if (showChatToolChooser) {
+                        item(key = "ema-inline-tool-picker") {
+                            val tool = pendingChatToolType
+                            val providers = pendingChatToolModels.map { it.provider.trim() }.filter { it.isNotBlank() }.distinct().sorted()
+                            val filteredToolModels = pendingChatToolModels.filter { option ->
+                                (pendingChatToolProviderFilter == "همه شرکت‌ها" || option.provider.equals(pendingChatToolProviderFilter, true)) &&
+                                    (pendingChatToolModelSearch.isBlank() || option.name.contains(pendingChatToolModelSearch, true) || option.id.contains(pendingChatToolModelSearch, true))
+                            }
+                            Card(Modifier.fillMaxWidth().padding(horizontal = 10.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF1B242E)), shape = RoundedCornerShape(18.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x665E8F99))) {
+                                Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Column(Modifier.weight(1f)) {
+                                            Text(tool?.titleFa ?: "انتخاب ابزار", color = Gold, fontWeight = FontWeight.Bold)
+                                            Text(if (pendingChatToolPickerOnly) "شرکت را انتخاب کن؛ فقط مدل‌های سازگار با همین ابزار نمایش داده می‌شوند." else "درخواستت در همین گفتگو باقی می‌ماند؛ شرکت و مدل سازگار را انتخاب کن.", color = Muted, style = MaterialTheme.typography.labelSmall)
+                                        }
+                                        IconButton(onClick = { showChatToolChooser = false; pendingChatToolPickerOnly = false }) { Icon(Icons.Default.Close, "بستن", tint = Muted) }
+                                    }
+                                    if (pendingChatToolTypes.isNotEmpty()) {
+                                        pendingChatToolTypes.forEach { choice ->
+                                            OutlinedButton(onClick = { openChatToolChooser(choice, pendingChatToolPrompt, pendingChatToolReference) }, modifier = Modifier.fillMaxWidth()) { Text(choice.titleFa) }
+                                        }
+                                    } else {
+                                        Text(tool?.hintFa.orEmpty(), color = Color.White, style = MaterialTheme.typography.bodySmall)
+                                        if (pendingChatToolLoading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Gold)
+                                        if (pendingChatToolError.isNotBlank()) Text(pendingChatToolError, color = Color(0xFFFF8A80), style = MaterialTheme.typography.bodySmall)
+                                        if (!pendingChatToolLoading && pendingChatToolModels.isNotEmpty()) {
+                                            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                (listOf("همه شرکت‌ها" to pendingChatToolModels.size) + providers.map { p -> p to pendingChatToolModels.count { it.provider.equals(p, true) } }).forEach { (providerName, count) ->
+                                                    FilterChip(selected = pendingChatToolProviderFilter == providerName, onClick = { pendingChatToolProviderFilter = providerName }, label = { Text("$providerName · $count", maxLines = 1) })
+                                                }
+                                            }
+                                            OutlinedTextField(value = pendingChatToolModelSearch, onValueChange = { pendingChatToolModelSearch = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("جست‌وجوی مدل") })
+                                            Column(Modifier.fillMaxWidth().heightIn(max = 245.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                                filteredToolModels.forEach { option ->
+                                                    val selected = pendingChatToolSelectedModel?.id == option.id
+                                                    Surface(onClick = { pendingChatToolSelectedModel = option }, color = if (selected) Color(0xFF34424D) else Color(0xFF242B35), shape = RoundedCornerShape(10.dp), border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) Gold else Color(0x334F6B8C))) {
+                                                        Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                            EmaThinkingBrandLogo("", option.id)
+                                                            Column(Modifier.weight(1f)) {
+                                                                Text(cleanEmaModelName(option.name), color = Color.White, fontWeight = FontWeight.SemiBold)
+                                                                Text(option.provider, color = SupraGlass.Ice, style = MaterialTheme.typography.labelSmall)
+                                                                Text(if (option.isFree) "رایگان" else option.price.ifBlank { "هزینه پیش از اجرا برآورد می‌شود" }, color = if (option.isFree) Color(0xFF9ED8B0) else Gold, style = MaterialTheme.typography.labelSmall)
+                                                            }
+                                                            if (selected) Icon(Icons.Default.CheckCircle, null, tint = Gold)
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                            OutlinedButton(onClick = { showChatToolChooser = false; pendingChatToolPickerOnly = false }, modifier = Modifier.weight(1f)) { Text("انصراف") }
+                                            Button(enabled = !pendingChatToolLoading && pendingChatToolSelectedModel != null, modifier = Modifier.weight(1f), onClick = {
+                                                val selectedTool = tool ?: return@Button
+                                                val selected = pendingChatToolSelectedModel ?: return@Button
+                                                when (selectedTool) {
+                                                    ChatToolIntentType.IMAGE -> {
+                                                        imageModel = if (selected.isFree) selected.id else "gisoo:" + selected.id
+                                                        store.saveImageModel(imageModel)
+                                                        if (!pendingChatToolPickerOnly) {
+                                                            imageMode = true
+                                                            composerMode = "image"
+                                                            prompt = pendingChatToolPrompt
+                                                            sendMessage(toolIntentConfirmed = true)
+                                                        }
+                                                    }
+                                                    ChatToolIntentType.VIDEO -> {
+                                                        selectedProfessionalVideoModel = "gisoo:" + selected.id
+                                                        if (!pendingChatToolPickerOnly) {
+                                                            professionalVideoInitialPrompt = pendingChatToolPrompt
+                                                            professionalVideoInitialReferenceBase64 = pendingChatToolReference
+                                                            showProfessionalVideo = true
+                                                        }
+                                                    }
+                                                    ChatToolIntentType.MUSIC -> {
+                                                        musicStudioInitialModelId = "gisoo:" + selected.id
+                                                        if (!pendingChatToolPickerOnly) {
+                                                            musicStudioInitialPrompt = pendingChatToolPrompt
+                                                            showMusicStudio = true
+                                                            musicCreationStart = true
+                                                        }
+                                                    }
+                                                    ChatToolIntentType.APP -> {
+                                                        if (!pendingChatToolPickerOnly) {
+                                                            gisooInitialCategory = "app"
+                                                            showGisooStudio = true
+                                                            prompt = pendingChatToolPrompt
+                                                        }
+                                                    }
+                                                    ChatToolIntentType.RESEARCH -> {
+                                                        searchMode = true
+                                                        prompt = pendingChatToolPrompt
+                                                        if (!pendingChatToolPickerOnly) sendMessage(toolIntentConfirmed = true)
+                                                    }
+                                                    ChatToolIntentType.SPEECH_TO_TEXT -> {
+                                                        store.saveModelFor("audio_stt", "gisoo:" + selected.id)
+                                                        if (!pendingChatToolPickerOnly) startVoiceCapture?.invoke()
+                                                    }
+                                                    ChatToolIntentType.VOICE_CHANGE -> {
+                                                        selectedVoiceChangerModel = "gisoo:" + selected.id
+                                                        store.saveModelFor("audio_sts", selectedVoiceChangerModel)
+                                                        if (!pendingChatToolPickerOnly) showVoiceChanger = true
+                                                    }
+                                                    ChatToolIntentType.TEXT_TO_SPEECH -> {
+                                                        store.saveModelFor("audio_tts", selected.id)
+                                                        if (!pendingChatToolPickerOnly) playAnswer(pendingChatToolPrompt)
+                                                    }
+                                                }
+                                                showChatToolChooser = false
+                                                pendingChatToolPickerOnly = false
+                                                pendingChatToolType = null
+                                                pendingChatToolTypes = emptyList()
+                                                pendingChatToolModels = emptyList()
+                                                pendingChatToolSelectedModel = null
+                                            }) { Text(if (pendingChatToolPickerOnly) "انتخاب مدل" else "تأیید انتخاب") }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if (showImageCostConfirm) {
+                        item(key = "ema-inline-image-cost") {
+                            Card(Modifier.fillMaxWidth().padding(horizontal = 10.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF1B242E)), shape = RoundedCornerShape(16.dp)) {
+                                Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text(if (pendingImageIsEdit) "تأیید هزینه ویرایش عکس" else "تأیید هزینه ساخت تصویر", color = Gold, fontWeight = FontWeight.Bold)
+                                    Text(if (pendingImageEstimateCredits <= 0L) "مدل انتخابی: $pendingImageEditModelName؛ مسیر رایگان است." else "مدل انتخابی: $pendingImageEditModelName · برآورد اولیه: ${NumberFormat.getNumberInstance(Locale.US).format(pendingImageEstimateCredits)} کردیت. هزینه نهایی براساس مصرف واقعی محاسبه می‌شود.", color = Color.White, style = MaterialTheme.typography.bodySmall)
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                        OutlinedButton(onClick = { showImageCostConfirm = false; pendingImageEditModelId = ""; pendingImageEditModelName = ""; pendingImageIsEdit = false }, modifier = Modifier.weight(1f)) { Text("انصراف") }
+                                        Button(onClick = { showImageCostConfirm = false; sendMessage(questionOverride = pendingImagePrompt, imageConfirmed = true) }, modifier = Modifier.weight(1f)) { Text(if (pendingImageIsEdit) "تأیید و ویرایش" else "تأیید و ساخت") }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if (showPaidCostConfirm) {
+                        item(key = "ema-inline-paid-cost") {
+                            Card(Modifier.fillMaxWidth().padding(horizontal = 10.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF1B242E)), shape = RoundedCornerShape(16.dp)) {
+                                Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text("تأیید هزینه اجرای مدل", color = Gold, fontWeight = FontWeight.Bold)
+                                    Text("برآورد هزینه: ${NumberFormat.getNumberInstance(Locale.US).format(pendingPaidEstimateCredits)} کردیت. هزینه نهایی براساس مصرف واقعی محاسبه می‌شود." + if (pendingPaidCanAfford) "" else "\nموجودی کیف پول کافی نیست؛ ابتدا آن را شارژ کن.", color = Color.White, style = MaterialTheme.typography.bodySmall)
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                        OutlinedButton(onClick = { showPaidCostConfirm = false; pendingPaidFeature = null; pendingPaidChatModelId = "" }, modifier = Modifier.weight(1f)) { Text("انصراف") }
+                                        Button(enabled = pendingPaidCanAfford, onClick = {
+                                            showPaidCostConfirm = false
+                                            if (pendingPaidChatModelId.isNotBlank()) {
+                                                sendMessage(questionOverride = pendingPaidPrompt, chatModelConfirmed = true, approvedPaidCredits = pendingPaidEstimateCredits)
+                                                pendingPaidChatModelId = ""
+                                            } else {
+                                                pendingPaidFeature = pendingPaidFeatureForConfirm
+                                                sendMessage(questionOverride = pendingPaidPrompt, paidFeatureConfirmed = true)
+                                            }
+                                        }, modifier = Modifier.weight(1f)) { Text("تأیید و ادامه") }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if (showMediaRouteChooser) {
+                        item(key = "ema-inline-media-route") {
+                            Card(Modifier.fillMaxWidth().padding(horizontal = 10.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF1B242E)), shape = RoundedCornerShape(16.dp)) {
+                                Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text(if (pendingMediaRouteType == ChatToolIntentType.VIDEO) "انتخاب مسیر ساخت ویدئو" else "انتخاب مسیر ساخت تصویر", color = Gold, fontWeight = FontWeight.Bold)
+                                    Text("مسیر و مدل سازگار را همین‌جا در گفتگو انتخاب کن.", color = Color.White, style = MaterialTheme.typography.bodySmall)
+                                    OutlinedButton(onClick = { val type = pendingMediaRouteType; val request = pendingMediaRoutePrompt; val ref = pendingMediaRouteReference; showMediaRouteChooser = false; if (type != null) openChatToolChooser(type, request, ref) }, modifier = Modifier.fillMaxWidth()) { Text("مدل‌های ایما") }
+                                    if (EmaMcpConnector.isHiggsfieldConnected(context)) {
+                                        OutlinedButton(onClick = { val request = pendingMediaRoutePrompt; showMediaRouteChooser = false; higgsfieldMediaMode = true; prompt = request; sendMessage(toolIntentConfirmed = true, questionOverride = request) }, modifier = Modifier.fillMaxWidth()) { Text("Higgsfield") }
+                                    }
+                                    TextButton(onClick = { showMediaRouteChooser = false }) { Text("انصراف") }
+                                }
                             }
                         }
                     }
