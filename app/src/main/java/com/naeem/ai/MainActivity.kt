@@ -5006,6 +5006,166 @@ fun NaeemApp(
                             }
                         }
                     }
+                    items(messages) { msg ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = if (msg.fromUser) Arrangement.End else Arrangement.Start) {
+                            Column(
+                                Modifier.fillMaxWidth(0.90f).padding(horizontal = 8.dp, vertical = 5.dp)
+                            ) {
+                                    Text(if (msg.fromUser) "شما" else "ایما", color = Gold, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                                    Spacer(Modifier.height(5.dp))
+                                    if (!msg.fromUser && msg.text == "…" && busy) {
+                                        Column(
+                                            modifier = Modifier.padding(top = 2.dp, bottom = 3.dp),
+                                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                                        ) {
+                                            Text(
+                                                appText(mediaGenerationLabel.ifBlank { "دارم فکر می‌کنم…" }, isEnglish),
+                                                color = SupraGlass.Silver,
+                                                fontWeight = FontWeight.SemiBold,
+                                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp)
+                                            )
+                                            if (mediaGenerationLabel.contains("تصویر")) {
+                                                Surface(
+                                                    color = Color(0x33243242),
+                                                    shape = RoundedCornerShape(14.dp),
+                                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x446F8FA8))
+                                                ) {
+                                                    Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                            CircularProgressIndicator(modifier = Modifier.size(18.dp), color = Gold, strokeWidth = 2.dp)
+                                                            Text(
+                                                                if (isEnglish) "EMA is creating your image" else "ایما در حال ساخت تصویر توست",
+                                                                color = SupraGlass.Silver,
+                                                                fontWeight = FontWeight.SemiBold,
+                                                                style = MaterialTheme.typography.labelMedium
+                                                            )
+                                                        }
+                                                        Text(if (isEnglish) "• Checking and combining reference images" else "• بررسی و ترکیب تصاویر مرجع", color = SupraGlass.Muted, style = MaterialTheme.typography.labelSmall)
+                                                        Text(if (isEnglish) "• Applying your written instructions" else "• اجرای دستور متنی روی تصاویر", color = SupraGlass.Muted, style = MaterialTheme.typography.labelSmall)
+                                                        Text(if (isEnglish) "• Preparing the final image" else "• آماده‌سازی تصویر نهایی", color = SupraGlass.Muted, style = MaterialTheme.typography.labelSmall)
+                                                        LinearProgressIndicator(Modifier.fillMaxWidth().height(3.dp), color = Gold, trackColor = Panel)
+                                                    }
+                                                }
+                                            }
+                                            if (activeThinkingConnector.isNotBlank()) {
+                                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                    EmaThinkingBrandLogo("", activeThinkingConnector)
+                                                    Text("در حال کار با Higgsfield", color = SupraGlass.Muted, style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp))
+                                                }
+                                            }
+                                            if (thinkingProviderLabel.isNotBlank()) {
+                                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                    EmaThinkingBrandLogo(thinkingProviderLabel)
+                                                    Text(thinkingProviderLabel, color = SupraGlass.Muted, style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp), maxLines = 1)
+                                                }
+                                            }
+                                            LinearProgressIndicator(
+                                                modifier = Modifier.width(92.dp).height(2.dp),
+                                                color = Gold,
+                                                trackColor = Panel
+                                            )
+                                        }
+                                    } else {
+                                        SelectionContainer {
+                                            Text(msg.text, color = SupraGlass.Silver, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 20.sp))
+                                        }
+                                    }
+                                    if (!msg.fromUser && !msg.provider.isNullOrBlank() && msg.text != "…") {
+                                        Row(
+                                            modifier = Modifier.padding(top = 5.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            EmaThinkingBrandLogo(msg.provider)
+                                            Text(
+                                                msg.provider,
+                                                color = SupraGlass.Muted,
+                                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp)
+                                            )
+                                        }
+                                    }
+                                    if (msg.fromUser && msg.dnaSaved) {
+                                        var showDnaBadge by remember(msg.text) { mutableStateOf(true) }
+                                        val dnaBadgeAlpha by animateFloatAsState(
+                                            targetValue = if (showDnaBadge) 1f else 0f,
+                                            animationSpec = tween(durationMillis = 850),
+                                            label = "dnaSavedBadge"
+                                        )
+                                        LaunchedEffect(msg.text) {
+                                            delay(1450)
+                                            showDnaBadge = false
+                                        }
+                                        if (dnaBadgeAlpha > 0.01f) {
+                                            Text(
+                                                "در دی‌اِن‌اِی تو ثبت شد",
+                                                color = Color(0xFF9BE0C1),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                modifier = Modifier.fillMaxWidth().padding(top = 5.dp).graphicsLayer { alpha = dnaBadgeAlpha },
+                                                textAlign = TextAlign.End
+                                            )
+                                        }
+                                    }
+                                    val savedImagePath = msg.mediaPath?.takeIf { msg.mediaKind == "image" && File(it).isFile }
+                                    val imageToDisplay = msg.image ?: savedImagePath?.let { path ->
+                                        remember(path) { BitmapFactory.decodeFile(path)?.asImageBitmap() }
+                                    }
+                                    imageToDisplay?.let { image ->
+                                        Spacer(Modifier.height(8.dp))
+                                        Image(bitmap = image, contentDescription = "تصویر گفتگو", modifier = Modifier.fillMaxWidth().heightIn(max = 280.dp), contentScale = ContentScale.Fit)
+                                        savedImagePath?.let { path ->
+                                            TextButton(onClick = {
+                                                pendingImageDownloadFile = File(path)
+                                                imageDownloadLauncher.launch("EMA-Image-${System.currentTimeMillis()}.jpg")
+                                            }) { Icon(Icons.Default.Download, null); Spacer(Modifier.width(5.dp)); Text("دانلود تصویر") }
+                                        }
+                                    }
+                                    msg.mediaPath?.takeIf { msg.mediaKind == "video" && File(it).isFile }?.let { path ->
+                                        Spacer(Modifier.height(8.dp))
+                                        InlineVideoPlayer(path, Modifier.fillMaxWidth().height(220.dp))
+                                        TextButton(onClick = {
+                                            pendingVideoDownloadFile = File(path)
+                                            videoDownloadLauncher.launch("EMA-Video-${System.currentTimeMillis()}.mp4")
+                                        }) { Icon(Icons.Default.Download, null); Spacer(Modifier.width(5.dp)); Text("دانلود ویدیو") }
+                                    }
+                                    msg.mediaPath?.takeIf { msg.mediaKind == "audio" && File(it).isFile }?.let { path ->
+                                        Spacer(Modifier.height(8.dp))
+                                        InlineAudioPlayer(path, Modifier.fillMaxWidth())
+                                    }
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
+                                        TextButton(
+                                            onClick = {
+                                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("EMA", msg.text))
+                                                Toast.makeText(context, "متن پیام کپی شد.", Toast.LENGTH_SHORT).show()
+                                            },
+                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                                        ) {
+                                            Icon(Icons.Default.ContentCopy, contentDescription = null, tint = Gold, modifier = Modifier.size(16.dp))
+                                            Spacer(Modifier.width(4.dp))
+                                            Text("کپی متن", color = Gold, style = MaterialTheme.typography.labelMedium)
+                                        }
+                                        if (!msg.fromUser && msg.image == null) {
+                                            TextButton(onClick = { playAnswer(msg.text) }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) {
+                                                Icon(Icons.Default.VolumeUp, contentDescription = null, tint = Gold)
+                                                Spacer(Modifier.width(5.dp))
+                                                Text(appText("پخش کامل", isEnglish), color = Gold)
+                                            }
+                                            if (speechPlaying) {
+                                                IconButton(onClick = { pauseOrResumeSpeech() }) {
+                                                    Icon(if (speechPaused) Icons.Default.PlayArrow else Icons.Default.Pause, contentDescription = if (speechPaused) "ادامه صدا" else "مکث صدا", tint = Gold)
+                                                }
+                                                IconButton(onClick = { stopSpeech() }) {
+                                                    Icon(Icons.Default.Stop, contentDescription = "توقف صدا", tint = Color(0xFFFF8B80))
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                        }
+                    }
                     if (showEmaChatModelPicker) {
                         item(key = "ema-inline-chat-model-picker") {
                             val providers = emaChatModels.map { it.provider.trim() }.filter { it.isNotBlank() }.distinct().sorted()
@@ -5326,166 +5486,6 @@ fun NaeemApp(
                                     TextButton(onClick = { showMediaRouteChooser = false }) { Text("انصراف") }
                                 }
                             }
-                        }
-                    }
-                    items(messages) { msg ->
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = if (msg.fromUser) Arrangement.End else Arrangement.Start) {
-                            Column(
-                                Modifier.fillMaxWidth(0.90f).padding(horizontal = 8.dp, vertical = 5.dp)
-                            ) {
-                                    Text(if (msg.fromUser) "شما" else "ایما", color = Gold, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
-                                    Spacer(Modifier.height(5.dp))
-                                    if (!msg.fromUser && msg.text == "…" && busy) {
-                                        Column(
-                                            modifier = Modifier.padding(top = 2.dp, bottom = 3.dp),
-                                            verticalArrangement = Arrangement.spacedBy(5.dp)
-                                        ) {
-                                            Text(
-                                                appText(mediaGenerationLabel.ifBlank { "دارم فکر می‌کنم…" }, isEnglish),
-                                                color = SupraGlass.Silver,
-                                                fontWeight = FontWeight.SemiBold,
-                                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp)
-                                            )
-                                            if (mediaGenerationLabel.contains("تصویر")) {
-                                                Surface(
-                                                    color = Color(0x33243242),
-                                                    shape = RoundedCornerShape(14.dp),
-                                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x446F8FA8))
-                                                ) {
-                                                    Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                            CircularProgressIndicator(modifier = Modifier.size(18.dp), color = Gold, strokeWidth = 2.dp)
-                                                            Text(
-                                                                if (isEnglish) "EMA is creating your image" else "ایما در حال ساخت تصویر توست",
-                                                                color = SupraGlass.Silver,
-                                                                fontWeight = FontWeight.SemiBold,
-                                                                style = MaterialTheme.typography.labelMedium
-                                                            )
-                                                        }
-                                                        Text(if (isEnglish) "• Checking and combining reference images" else "• بررسی و ترکیب تصاویر مرجع", color = SupraGlass.Muted, style = MaterialTheme.typography.labelSmall)
-                                                        Text(if (isEnglish) "• Applying your written instructions" else "• اجرای دستور متنی روی تصاویر", color = SupraGlass.Muted, style = MaterialTheme.typography.labelSmall)
-                                                        Text(if (isEnglish) "• Preparing the final image" else "• آماده‌سازی تصویر نهایی", color = SupraGlass.Muted, style = MaterialTheme.typography.labelSmall)
-                                                        LinearProgressIndicator(Modifier.fillMaxWidth().height(3.dp), color = Gold, trackColor = Panel)
-                                                    }
-                                                }
-                                            }
-                                            if (activeThinkingConnector.isNotBlank()) {
-                                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                                    EmaThinkingBrandLogo("", activeThinkingConnector)
-                                                    Text("در حال کار با Higgsfield", color = SupraGlass.Muted, style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp))
-                                                }
-                                            }
-                                            if (thinkingProviderLabel.isNotBlank()) {
-                                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                                    EmaThinkingBrandLogo(thinkingProviderLabel)
-                                                    Text(thinkingProviderLabel, color = SupraGlass.Muted, style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp), maxLines = 1)
-                                                }
-                                            }
-                                            LinearProgressIndicator(
-                                                modifier = Modifier.width(92.dp).height(2.dp),
-                                                color = Gold,
-                                                trackColor = Panel
-                                            )
-                                        }
-                                    } else {
-                                        SelectionContainer {
-                                            Text(msg.text, color = SupraGlass.Silver, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 20.sp))
-                                        }
-                                    }
-                                    if (!msg.fromUser && !msg.provider.isNullOrBlank() && msg.text != "…") {
-                                        Row(
-                                            modifier = Modifier.padding(top = 5.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                        ) {
-                                            EmaThinkingBrandLogo(msg.provider)
-                                            Text(
-                                                msg.provider,
-                                                color = SupraGlass.Muted,
-                                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp)
-                                            )
-                                        }
-                                    }
-                                    if (msg.fromUser && msg.dnaSaved) {
-                                        var showDnaBadge by remember(msg.text) { mutableStateOf(true) }
-                                        val dnaBadgeAlpha by animateFloatAsState(
-                                            targetValue = if (showDnaBadge) 1f else 0f,
-                                            animationSpec = tween(durationMillis = 850),
-                                            label = "dnaSavedBadge"
-                                        )
-                                        LaunchedEffect(msg.text) {
-                                            delay(1450)
-                                            showDnaBadge = false
-                                        }
-                                        if (dnaBadgeAlpha > 0.01f) {
-                                            Text(
-                                                "در دی‌اِن‌اِی تو ثبت شد",
-                                                color = Color(0xFF9BE0C1),
-                                                style = MaterialTheme.typography.labelSmall,
-                                                modifier = Modifier.fillMaxWidth().padding(top = 5.dp).graphicsLayer { alpha = dnaBadgeAlpha },
-                                                textAlign = TextAlign.End
-                                            )
-                                        }
-                                    }
-                                    val savedImagePath = msg.mediaPath?.takeIf { msg.mediaKind == "image" && File(it).isFile }
-                                    val imageToDisplay = msg.image ?: savedImagePath?.let { path ->
-                                        remember(path) { BitmapFactory.decodeFile(path)?.asImageBitmap() }
-                                    }
-                                    imageToDisplay?.let { image ->
-                                        Spacer(Modifier.height(8.dp))
-                                        Image(bitmap = image, contentDescription = "تصویر گفتگو", modifier = Modifier.fillMaxWidth().heightIn(max = 280.dp), contentScale = ContentScale.Fit)
-                                        savedImagePath?.let { path ->
-                                            TextButton(onClick = {
-                                                pendingImageDownloadFile = File(path)
-                                                imageDownloadLauncher.launch("EMA-Image-${System.currentTimeMillis()}.jpg")
-                                            }) { Icon(Icons.Default.Download, null); Spacer(Modifier.width(5.dp)); Text("دانلود تصویر") }
-                                        }
-                                    }
-                                    msg.mediaPath?.takeIf { msg.mediaKind == "video" && File(it).isFile }?.let { path ->
-                                        Spacer(Modifier.height(8.dp))
-                                        InlineVideoPlayer(path, Modifier.fillMaxWidth().height(220.dp))
-                                        TextButton(onClick = {
-                                            pendingVideoDownloadFile = File(path)
-                                            videoDownloadLauncher.launch("EMA-Video-${System.currentTimeMillis()}.mp4")
-                                        }) { Icon(Icons.Default.Download, null); Spacer(Modifier.width(5.dp)); Text("دانلود ویدیو") }
-                                    }
-                                    msg.mediaPath?.takeIf { msg.mediaKind == "audio" && File(it).isFile }?.let { path ->
-                                        Spacer(Modifier.height(8.dp))
-                                        InlineAudioPlayer(path, Modifier.fillMaxWidth())
-                                    }
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(2.dp)
-                                    ) {
-                                        TextButton(
-                                            onClick = {
-                                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                                                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("EMA", msg.text))
-                                                Toast.makeText(context, "متن پیام کپی شد.", Toast.LENGTH_SHORT).show()
-                                            },
-                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
-                                        ) {
-                                            Icon(Icons.Default.ContentCopy, contentDescription = null, tint = Gold, modifier = Modifier.size(16.dp))
-                                            Spacer(Modifier.width(4.dp))
-                                            Text("کپی متن", color = Gold, style = MaterialTheme.typography.labelMedium)
-                                        }
-                                        if (!msg.fromUser && msg.image == null) {
-                                            TextButton(onClick = { playAnswer(msg.text) }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) {
-                                                Icon(Icons.Default.VolumeUp, contentDescription = null, tint = Gold)
-                                                Spacer(Modifier.width(5.dp))
-                                                Text(appText("پخش کامل", isEnglish), color = Gold)
-                                            }
-                                            if (speechPlaying) {
-                                                IconButton(onClick = { pauseOrResumeSpeech() }) {
-                                                    Icon(if (speechPaused) Icons.Default.PlayArrow else Icons.Default.Pause, contentDescription = if (speechPaused) "ادامه صدا" else "مکث صدا", tint = Gold)
-                                                }
-                                                IconButton(onClick = { stopSpeech() }) {
-                                                    Icon(Icons.Default.Stop, contentDescription = "توقف صدا", tint = Color(0xFFFF8B80))
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
                         }
                     }
                 }
