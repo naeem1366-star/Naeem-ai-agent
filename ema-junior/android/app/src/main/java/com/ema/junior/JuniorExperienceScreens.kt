@@ -90,9 +90,9 @@ fun JuniorHomeScreen(
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(17.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("EMA JUNIOR  •  ایما جونیور", color = Color(0xFFD8D5DF), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                Text("سلام رفیق! 👋  |  Hey, Explorer!", color = ink, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
-                Text("بازی • یادگیری • دوستی • خلاقیت  |  Play • Learn • Create", color = muted, fontSize = 10.sp)
+                Text("ایما جونیور", color = Color(0xFFBFCBE3), fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+                Text("سلام! آماده‌ای؟", color = ink, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.2.sp)
+                Text("بازی، یادگیری و ساختن چیزهای تازه", color = muted, fontSize = 11.sp)
             }
             IconButton(onClick = onProfile, modifier = Modifier.size(43.dp).clip(CircleShape).background(Color(0xFF24232B))) {
                 Icon(Icons.Rounded.AccountCircle, null, tint = Color(0xFFD7C9E9), modifier = Modifier.size(29.dp))
@@ -129,8 +129,8 @@ fun JuniorHomeScreen(
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("از ایما بپرس | Ask EMA ✨", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
-                    Text("ایده، درس و ماجراجویی تازه  •  Your AI buddy", color = Color(0xFFE7E0F5), fontSize = 10.sp)
+                    Text("از ایما بپرس", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("برای سؤال‌ها و ایده‌های تازه", color = Color(0xFFE7E0F5), fontSize = 11.sp)
                 }
                 Icon(Icons.Rounded.ArrowBack, null, tint = Color.White)
             }
@@ -143,7 +143,7 @@ fun JuniorHomeScreen(
                 Spacer(Modifier.width(11.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("ایما جونیور", color = ink, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("همراه هوشمند", color = ink, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
                         Spacer(Modifier.width(7.dp))
                         Surface(shape = RoundedCornerShape(50), color = Color(0xFF3B3042)) {
                             Text("میزبان هوشمند", color = Color(0xFFE0CDEB), fontSize = 9.sp, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
