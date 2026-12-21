@@ -3386,7 +3386,7 @@ fun NaeemApp(
                                         )
                                         Spacer(Modifier.width(4.dp))
                                         Text(
-                                            if (composerMode == "video") "ویدیو" else "چت",
+                                            when (composerMode) { "video" -> "ویدیو"; "image" -> "عکس"; else -> "چت" },
                                             color = Color.White, style = MaterialTheme.typography.labelSmall, maxLines = 1
                                         )
                                         Icon(Icons.Default.ExpandMore, null, tint = SupraGlass.Ice, modifier = Modifier.size(14.dp))
@@ -3395,27 +3395,31 @@ fun NaeemApp(
                                 DropdownMenu(
                                     expanded = showComposerModeMenu,
                                     onDismissRequest = { showComposerModeMenu = false },
-                                    containerColor = Panel
+                                    containerColor = Color(0xFF151B24)
                                 ) {
                                     DropdownMenuItem(
-                                        text = { Text("چت") },
-                                        leadingIcon = { Icon(Icons.Default.Psychology, null) },
-                                        onClick = { composerMode = "chat"; imageMode = false; showComposerModeMenu = false }
+                                        text = { Text("چت", color = Color(0xFFE7ECF3)) },
+                                        leadingIcon = { Icon(Icons.Default.Psychology, null, tint = Color(0xFFB8C8DC)) },
+                                        onClick = { composerMode = "chat"; selectedComposerModelType = "chat"; imageMode = false; showComposerModeMenu = false }
                                     )
                                     DropdownMenuItem(
-                                        text = { Text("ساخت ویدیو") },
-                                        leadingIcon = { Icon(Icons.Default.MovieCreation, null) },
+                                        text = { Text("ساخت عکس", color = Color(0xFFE7ECF3)) },
+                                        leadingIcon = { Icon(Icons.Default.Image, null, tint = Color(0xFFB8C8DC)) },
+                                        onClick = { composerMode = "image"; selectedComposerModelType = "image"; imageMode = true; showComposerModeMenu = false; openUnifiedModelPicker() }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("ساخت ویدیو", color = Color(0xFFE7ECF3)) },
+                                        leadingIcon = { Icon(Icons.Default.MovieCreation, null, tint = Color(0xFFB8C8DC)) },
                                         onClick = { composerMode = "video"; imageMode = false; showComposerModeMenu = false }
                                     )
                                 }
                             }
                             Surface(
                                 onClick = {
-                                    if (composerMode == "video") {
-                                        gisooInitialCategory = "video"
-                                        showGisooStudio = true
-                                    } else {
-                                        openUnifiedModelPicker()
+                                    when (composerMode) {
+                                        "video" -> { gisooInitialCategory = "video"; showGisooStudio = true }
+                                        "image" -> { selectedComposerModelType = "image"; openUnifiedModelPicker() }
+                                        else -> { selectedComposerModelType = "chat"; openUnifiedModelPicker() }
                                     }
                                 },
                                 enabled = !busy,
@@ -3430,6 +3434,9 @@ fun NaeemApp(
                                     Text(
                                         when {
                                             composerMode == "video" -> selectedProfessionalVideoModel.removePrefix("gisoo:").ifBlank { "مدل ویدیو" }
+                                            composerMode == "image" -> emaImageModels.firstOrNull { it.id == imageModel.removePrefix("gisoo:") }
+                                                ?.let { "${it.provider} · ${cleanEmaModelName(it.name)}" }
+                                                ?: imageModel.removePrefix("gisoo:").ifBlank { "انتخاب مدل تصویر" }
                                             selectedComposerModelType == "image" -> emaImageModels.firstOrNull { it.id == imageModel.removePrefix("gisoo:") }
                                                 ?.let { "${it.provider} · ${cleanEmaModelName(it.name)}" }
                                                 ?: imageModel.removePrefix("gisoo:").ifBlank { "مدل تصویر" }
