@@ -46,9 +46,9 @@ private val Amber = Color(0xFFE6C994)
 
 @Composable
 fun JuniorBackdrop() {
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF050507), Color(0xFF111015), Color(0xFF07070A))))) {
-        Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0x283D3048), Color(0x142C3442), Color.Transparent), radius = 1250f)))
-        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0x102B2632), Color.Transparent, Color(0x142D3038)))))
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF080711), Color(0xFF171126), Color(0xFF090D19))))) {
+        Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0x665D3B91), Color(0x33416C9C), Color.Transparent), radius = 1250f)))
+        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0x244A3C9C), Color.Transparent, Color(0x263E8791)))))
     }
 }
 
@@ -60,9 +60,9 @@ fun JuniorHomeScreen(
     onCommunity: () -> Unit, onNews: () -> Unit
 ) {
     val ink = Color(0xFFF4F2F7)
-    val muted = Color(0xFFAAA7B2)
-    val panel = Color(0xFF15151A)
-    val stroke = Color(0xFF303039)
+    val muted = Color(0xFFB9B7CF)
+    val panel = Color(0xD91B1928)
+    val stroke = Color(0xFF48405D)
     val featured = newsItems.firstOrNull()
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(17.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -89,7 +89,30 @@ fun JuniorHomeScreen(
                 }
             }
         }
-        Surface(shape = RoundedCornerShape(23.dp), color = Color(0xFF1A171F), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF514357)), modifier = Modifier.fillMaxWidth()) {
+        Surface(
+            onClick = { onNavigate("mentor") },
+            shape = RoundedCornerShape(22.dp),
+            color = Color.Transparent,
+            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF7C65A5)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                Modifier.background(Brush.linearGradient(listOf(Color(0xFF3B2861), Color(0xFF1E4260), Color(0xFF633B57))))
+                    .padding(horizontal = 16.dp, vertical = 15.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(Modifier.size(45.dp).clip(RoundedCornerShape(15.dp)).background(Color(0x55FFFFFF)), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Rounded.AutoAwesome, null, tint = Color(0xFFFFE08A), modifier = Modifier.size(25.dp))
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("از ایما بپرس ✨", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("برای ایده‌ها، درس‌ها و ساختن چیزهای تازه", color = Color(0xFFE7E0F5), fontSize = 10.sp)
+                }
+                Icon(Icons.Rounded.ArrowBack, null, tint = Color.White)
+            }
+        }
+        Surface(shape = RoundedCornerShape(23.dp), color = Color(0xFF241B35), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF70548A)), modifier = Modifier.fillMaxWidth()) {
             Row(Modifier.padding(15.dp), verticalAlignment = Alignment.Top) {
                 Box(Modifier.size(43.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFF65536D), Color(0xFF302A38)))), contentAlignment = Alignment.Center) {
                     Icon(Icons.Rounded.AutoAwesome, null, tint = Color(0xFFE7D8EF), modifier = Modifier.size(23.dp))
@@ -146,7 +169,7 @@ fun JuniorHomeScreen(
             }
         } else {
             communityPosts.take(10).forEachIndexed { index, post ->
-                val accents = listOf(Color(0xFFC8B4D9), Color(0xFFB7C3D7), Color(0xFFE1C99F), Color(0xFFB6CDBE))
+                val accents = listOf(Color(0xFFFF9E9E), Color(0xFF7EDDE0), Color(0xFFFFD477), Color(0xFFB9A2FF))
                 val accent = accents[index % accents.size]
                 Surface(shape = RoundedCornerShape(21.dp), color = panel, border = androidx.compose.foundation.BorderStroke(1.dp, stroke), modifier = Modifier.fillMaxWidth().clickable(onClick = onCommunity)) {
                     Row(Modifier.padding(14.dp), verticalAlignment = Alignment.Top) {
