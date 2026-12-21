@@ -23,6 +23,7 @@ on:
       - "fix/ema-161-chat-inline-thinking-indicators-20261219"
       - "feature/ema-162-task-first-composer"
       - "fix/ema-model-picker-compact-20261220"
+      - "feature/ema-finishing-1-unified-chat-20261221b"
 
 permissions:
   contents: write
