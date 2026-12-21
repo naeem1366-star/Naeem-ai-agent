@@ -2605,10 +2605,7 @@ fun NaeemApp(
             // Do not open the generic media chooser and do not let Send fall through to chat.
             val mediaIntent = toolIntents.firstOrNull { it == ChatToolIntentType.IMAGE || it == ChatToolIntentType.VIDEO }
             if (mediaIntent != null && !shouldGenerateImage && !shouldEditImage) {
-                pendingMediaRouteType = mediaIntent
-                pendingMediaRoutePrompt = finalQuestion
-                pendingMediaRouteReference = imageToSend
-                showMediaRouteChooser = true
+                openChatToolChooser(mediaIntent, finalQuestion, imageToSend)
                 return
             }
             val remainingToolIntents = toolIntents.filterNot {
@@ -3722,7 +3719,7 @@ fun NaeemApp(
                                 confirmButton = { TextButton(onClick = { showChatImageEditModelPicker = false }) { Text("انصراف", color = Gold) } }
                             )
                         }
-                        if (showImageCostConfirm) {
+                        if (false && showImageCostConfirm) {
                             AlertDialog(
                                 onDismissRequest = {
                                     showImageCostConfirm = false
@@ -3814,7 +3811,7 @@ fun NaeemApp(
                             )
                         }
 
-                        if (showMediaRouteChooser) {
+                        if (false && showMediaRouteChooser) {
                             val routeType = pendingMediaRouteType
                             val higgsfieldConnected = EmaMcpConnector.isHiggsfieldConnected(context)
                             Box(
@@ -4741,6 +4738,29 @@ fun NaeemApp(
                     contentPadding = PaddingValues(vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
+                    if (showImageCostConfirm) {
+                        item(key = "ema-inline-image-cost-confirm") {
+                            Surface(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp), color = Color(0xFF1B242E), shape = RoundedCornerShape(16.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x665E8F99))) {
+                                Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                                    Text(if (pendingImageIsEdit) "تأیید ویرایش تصویر" else "تأیید ساخت تصویر", color = Gold, fontWeight = FontWeight.Bold)
+                                    Text(
+                                        if (pendingImageEstimateCredits <= 0L) "مدل انتخابی: $pendingImageEditModelName. این مدل در مسیر رایگان اجرا می‌شود و از کیف پول ایما اعتباری کسر نمی‌شود."
+                                        else "مدل انتخابی: $pendingImageEditModelName. برآورد اولیه حدود " + NumberFormat.getNumberInstance(Locale.US).format(pendingImageEstimateCredits) + " کردیت است. مبلغ نهایی براساس تعرفه و مصرف واقعی محاسبه می‌شود؛ پیش از تأیید هیچ هزینه‌ای کسر نمی‌شود.",
+                                        color = Color.White, style = MaterialTheme.typography.bodySmall
+                                    )
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                        TextButton(onClick = {
+                                            showImageCostConfirm = false; pendingImageEditModelId = ""; pendingImageEditModelName = ""; pendingImageIsEdit = false
+                                        }) { Text("انصراف", color = Muted) }
+                                        Button(onClick = {
+                                            showImageCostConfirm = false
+                                            sendMessage(questionOverride = pendingImagePrompt, imageConfirmed = true)
+                                        }) { Text(if (pendingImageIsEdit) "تأیید و ویرایش" else "تأیید و ساخت") }
+                                    }
+                                }
+                            }
+                        }
+                    }
                     if (showChatToolChooser) {
                         item(key = "ema-inline-chat-tool-chooser") {
                             val tool = pendingChatToolType
