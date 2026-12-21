@@ -4221,7 +4221,7 @@ fun NaeemApp(
                                 }) { Text("انصراف") } }
                             )
                         }
-                        if (showPaidCostConfirm) {
+                        if (false && showPaidCostConfirm) {
                             AlertDialog(
                                 onDismissRequest = { showPaidCostConfirm = false; pendingPaidFeature = null; pendingPaidChatModelId = "" },
                                 containerColor = Panel,
@@ -4738,6 +4738,29 @@ fun NaeemApp(
                     contentPadding = PaddingValues(vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
+                    if (showPaidCostConfirm) {
+                        item(key = "ema-inline-paid-cost-confirm") {
+                            Surface(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp), color = Color(0xFF1B242E), shape = RoundedCornerShape(16.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x665E8F99))) {
+                                Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                                    Text("تأیید هزینه اجرای مدل", color = Gold, fontWeight = FontWeight.Bold)
+                                    Text("برآورد هزینه این اجرا: حدود " + NumberFormat.getNumberInstance(Locale.US).format(pendingPaidEstimateCredits) + " کردیت. هزینه نهایی بر اساس مصرف واقعی محاسبه و از کیف پول ایما کسر می‌شود." + if (pendingPaidCanAfford) "" else "\nموجودی کیف پول برای این اجرا کافی نیست؛ ابتدا آن را شارژ کن.", color = Color.White, style = MaterialTheme.typography.bodySmall)
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                        TextButton(onClick = { showPaidCostConfirm = false; pendingPaidFeature = null; pendingPaidChatModelId = "" }) { Text("انصراف", color = Muted) }
+                                        Button(enabled = pendingPaidCanAfford, onClick = {
+                                            showPaidCostConfirm = false
+                                            if (pendingPaidChatModelId.isNotBlank()) {
+                                                sendMessage(questionOverride = pendingPaidPrompt, chatModelConfirmed = true, approvedPaidCredits = pendingPaidEstimateCredits)
+                                                pendingPaidChatModelId = ""
+                                            } else {
+                                                pendingPaidFeature = pendingPaidFeatureForConfirm
+                                                sendMessage(questionOverride = pendingPaidPrompt, paidFeatureConfirmed = true)
+                                            }
+                                        }) { Text("تأیید و ادامه") }
+                                    }
+                                }
+                            }
+                        }
+                    }
                     if (showImageCostConfirm) {
                         item(key = "ema-inline-image-cost-confirm") {
                             Surface(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp), color = Color(0xFF1B242E), shape = RoundedCornerShape(16.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x665E8F99))) {
