@@ -185,6 +185,12 @@ class JuniorApi(private val auth: AuthRepository) {
     suspend fun completeLesson(lessonId: String, answerIndex: Int): JuniorApiResult<JSONObject> =
         request("junior-lesson-complete", JSONObject().put("lesson_id", lessonId).put("answer_index", answerIndex)) { it }
 
+    suspend fun askMentor(question: String, history: JSONArray): JuniorApiResult<String> =
+        request(
+            "junior-ai-mentor",
+            JSONObject().put("message", question.trim()).put("history", history)
+        ) { root -> root.optString("answer").takeIf { it.isNotBlank() } ?: throw IllegalStateException("empty_answer") }
+
     private suspend fun <T> request(
         function: String,
         payload: JSONObject?,
