@@ -1,5 +1,8 @@
 package com.ema.junior
 
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -125,6 +128,7 @@ fun JuniorNewsScreen(
 
 @Composable
 fun JuniorMakerScreen(onBack:()->Unit) {
+ val context = LocalContext.current
  data class BuildTrack(val category:String,val title:String,val intro:String,val difficulty:String,val time:String,val materials:String,val steps:List<String>,val outcome:String)
  val tracks=listOf(
   BuildTrack("ربات و اختراع","ربات نقاش کوچولو","یک وسیله‌ی ساده طراحی کن که با حرکت دست یا چرخاندن چرخ، مسیرهای رنگی بکشد.","شروع","۴۵ تا ۶۰ دقیقه","مقوا، ماژیک، لیوان کاغذی، چسب کاغذی؛ بدون موتور یا برق در نسخه‌ی اول.",listOf("بدنه‌ی ربات را با لیوان یا مقوا طراحی کن.","برای حرکتش یک روش مکانیکی ساده بساز؛ مثلاً چرخ یا دسته‌ی دستی.","روی کاغذ مسیر بکش، آزمایش کن و طرح را بهتر کن."),"یک نمونه‌ی اولیه‌ی دست‌ساز و نقشه‌ی نسخه‌ی بعدی"),
@@ -149,6 +153,24 @@ fun JuniorMakerScreen(onBack:()->Unit) {
  val project=filtered.getOrNull(selected.coerceIn(0,(filtered.size-1).coerceAtLeast(0)))
  Column(Modifier.fillMaxWidth().padding(bottom=18.dp),verticalArrangement=Arrangement.spacedBy(13.dp)) {
   DiscoveryHeader("استودیو ساخت و خلاقیت","ایده انتخاب کن؛ بساز، امتحان کن و بهترش کن.",onBack)
+  Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Brush.linearGradient(listOf(Color(0xFF263B59),Color(0xFF3B3150)))).padding(16.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
+   Row(verticalAlignment=Alignment.CenterVertically) {
+    Icon(Icons.Rounded.SportsEsports,null,tint=Color(0xFFFFD98A),modifier=Modifier.size(27.dp))
+    Spacer(Modifier.width(9.dp))
+    Column(Modifier.weight(1f)) {
+     Text("ساخت بازی با هوش مصنوعی Aippy",color=DiscoveryText,fontSize=15.sp,fontWeight=FontWeight.Black)
+     Text("ایده‌ات را بنویس و بازی تعاملی بساز؛ بدون کدنویسی.",color=DiscoveryMuted,fontSize=11.sp,lineHeight=18.sp)
+    }
+   }
+   Button(onClick={
+    val launchIntent=context.packageManager.getLaunchIntentForPackage("com.nadaai.aippy")
+    if(launchIntent!=null) context.startActivity(launchIntent)
+    else context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://play.google.com/store/apps/details?id=com.nadaai.aippy")))
+   },modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(14.dp),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFB7C7DC),contentColor=Color(0xFF151923))) {
+    Icon(Icons.Rounded.OpenInNew,null); Spacer(Modifier.width(7.dp)); Text("باز کردن Aippy",fontWeight=FontWeight.Bold)
+   }
+   Text("Aippy یک برنامه‌ی جداگانه است و برای استفاده باید نصب شود. رده‌بندی فروشگاه آن ۱۳+ است؛ برای کاربران کم‌سن‌تر، بررسی و همراهی سرپرست لازم است.",color=DiscoveryMuted,fontSize=10.sp,lineHeight=16.sp)
+  }
   Text("برای همه‌ی سلیقه‌ها؛ از ربات و اپ تا طراحی، هنر و داستان.",color=DiscoveryMuted,fontSize=11.sp)
   androidx.compose.foundation.lazy.LazyRow(horizontalArrangement=Arrangement.spacedBy(7.dp)) {
    items(categories){ c -> FilterChip(selected=category==c,onClick={category=c;selected=0;notes=""},label={Text(c,fontSize=10.sp)},colors=FilterChipDefaults.filterChipColors(selectedContainerColor=Color(0xFF39313F),selectedLabelColor=DiscoveryText,labelColor=DiscoveryMuted,containerColor=DiscoveryPanel)) }
