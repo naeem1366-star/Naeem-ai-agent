@@ -3270,6 +3270,14 @@ fun NaeemApp(
         if (messages.isNotEmpty()) listState.animateScrollToItem(messages.lastIndex)
     }
 
+    LaunchedEffect(showEmaChatModelPicker, showChatToolChooser, showChatImageEditModelPicker, showImageCostConfirm, showPaidCostConfirm, showInlineMediaCostConfirm, showMediaRouteChooser) {
+        if (showEmaChatModelPicker || showChatToolChooser || showChatImageEditModelPicker || showImageCostConfirm || showPaidCostConfirm || showInlineMediaCostConfirm || showMediaRouteChooser) {
+            delay(70)
+            val lastVisibleItem = listState.layoutInfo.totalItemsCount - 1
+            if (lastVisibleItem >= 0) listState.animateScrollToItem(lastVisibleItem)
+        }
+    }
+
     DisposableEffect(conversationStore, messages, activeConversationId) {
         onDispose { conversationStore.save(activeConversationId, messages) }
     }
