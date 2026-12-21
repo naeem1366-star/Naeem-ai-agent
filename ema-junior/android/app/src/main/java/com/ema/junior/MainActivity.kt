@@ -41,11 +41,11 @@ import kotlinx.coroutines.delay
 private val Ink = Color(0xFF07080B)
 private val Glass = Color(0xD914151B)
 private val GlassLight = Color(0xB824252D)
-private val Cyan = Color(0xFFB7C7E8)
-private val Violet = Color(0xFF9D8BC7)
-private val Gold = Color(0xFFE7C98D)
+private val Cyan = Color(0xFF69DAD2)
+private val Violet = Color(0xFFB69AFF)
+private val Gold = Color(0xFFFFD36E)
 private val TextSoft = Color(0xFFE0E7FF)
-private val Muted = Color(0xFFB5B5C0)
+private val Muted = Color(0xFFA8A4C4)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
