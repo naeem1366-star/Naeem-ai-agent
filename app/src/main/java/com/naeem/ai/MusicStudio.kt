@@ -169,7 +169,7 @@ fun MusicStudioDashboard(onClose:()->Unit,onAskAi:(String)->Unit,initialTab:Stri
                 current=prepareMixPlayer(queue.first().url);activePlayer=current
                 current.setVolume(1f,1f);current.start();nowPlaying=queue.first().title
                 for(i in 0 until queue.lastIndex){
-                    delay(30_000)
+                    delay(26_000)
                     val next=prepareMixPlayer(queue[i+1].url)
                     next.setVolume(0f,0f);next.start();nowPlaying=queue[i+1].title
                     repeat(40){step->
@@ -181,7 +181,7 @@ fun MusicStudioDashboard(onClose:()->Unit,onAskAi:(String)->Unit,initialTab:Stri
                     runCatching{current?.stop()};runCatching{current?.release()}
                     current=next;activePlayer=next
                 }
-                delay(30_000)
+                delay(26_000)
                 message="میکس تمام شد."
             }catch(e:CancellationException){throw e}
             catch(e:Exception){message="پخش متوقف شد: "+(e.message?:"خطای صوتی")}
