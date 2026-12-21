@@ -5,6 +5,13 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.draw.rotate
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -424,6 +431,85 @@ private fun JuniorApp(auth: AuthRepository) {
         if (page !in listOf("welcome", "login", "signup", "recover")) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomEnd) {
                 JuniorFloatingCompanion()
+            }
+        }
+    }
+}
+
+@Composable
+private fun JuniorFloatingCompanion() {
+    var expanded by remember { mutableStateOf(false) }
+    val motion = rememberInfiniteTransition(label = "junior_companion")
+    val bob by motion.animateFloat(
+        initialValue = -5f,
+        targetValue = 5f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1700, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "bob"
+    )
+    val tilt by motion.animateFloat(
+        initialValue = -3f,
+        targetValue = 3f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(2300, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "tilt"
+    )
+    Column(
+        horizontalAlignment = Alignment.End,
+        modifier = Modifier.padding(end = 14.dp, bottom = 92.dp)
+    ) {
+        if (expanded) {
+            Surface(
+                color = Color(0xF01B1D2B),
+                shape = RoundedCornerShape(18.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF72DAD8)),
+                modifier = Modifier.widthIn(max = 220.dp).padding(bottom = 8.dp)
+            ) {
+                Text(
+                    "سلام! 😊 هر چیزی دوست داری یاد بگیری، از من بپرس.",
+                    color = Color.White,
+                    fontSize = 12.sp,
+                    lineHeight = 18.sp,
+                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp)
+                )
+            }
+        }
+        Box(
+            modifier = Modifier
+                .size(66.dp)
+                .offset(y = bob.dp)
+                .rotate(tilt)
+                .shadow(14.dp, CircleShape)
+                .clip(CircleShape)
+                .background(
+                    Brush.linearGradient(
+                        listOf(Color(0xFF79E8DF), Color(0xFF7775F8), Color(0xFFFF91C8))
+                    )
+                )
+                .clickable { expanded = !expanded },
+            contentAlignment = Alignment.Center
+        ) {
+            Box(
+                Modifier.fillMaxSize().padding(5.dp).clip(CircleShape)
+                    .background(Color(0xFF171827)),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(11.dp)) {
+                        Box(Modifier.size(8.dp).clip(CircleShape).background(Color.White))
+                        Box(Modifier.size(8.dp).clip(CircleShape).background(Color.White))
+                    }
+                    Spacer(Modifier.height(5.dp))
+                    Box(
+                        Modifier.width(15.dp).height(6.dp)
+                            .clip(RoundedCornerShape(bottomStart = 8.dp, bottomEnd = 8.dp))
+                            .background(Color(0xFFFF91C8))
+                    )
+                }
             }
         }
     }
