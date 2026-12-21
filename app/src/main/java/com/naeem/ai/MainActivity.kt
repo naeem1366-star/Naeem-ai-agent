@@ -5180,14 +5180,26 @@ fun NaeemApp(
                                             )
                                         }
                                     }
-                                    val savedImagePath = msg.mediaPath?.takeIf { msg.mediaKind == "image" && File(it).isFile }
-                                    val imageToDisplay = msg.image ?: savedImagePath?.let { path ->
+                                    val savedImagePaths = parseChatImagePaths(msg.mediaPath, msg.mediaKind).filter { File(it).isFile }
+                                    val savedImagePath = savedImagePaths.firstOrNull()
+                                    val imageToDisplay = savedImagePath?.let { path ->
                                         remember(path) { BitmapFactory.decodeFile(path)?.asImageBitmap() }
-                                    }
+                                    } ?: msg.image
                                     imageToDisplay?.let { image ->
                                         Spacer(Modifier.height(8.dp))
                                         Image(bitmap = image, contentDescription = "تصویر گفتگو", modifier = Modifier.fillMaxWidth().heightIn(max = 280.dp), contentScale = ContentScale.Fit)
                                         savedImagePath?.let { path ->
+                                            TextButton(onClick = {
+                                                pendingImageDownloadFile = File(path)
+                                                imageDownloadLauncher.launch("EMA-Image-${System.currentTimeMillis()}.jpg")
+                                            }) { Icon(Icons.Default.Download, null); Spacer(Modifier.width(5.dp)); Text("دانلود تصویر") }
+                                        }
+                                    }
+                                    savedImagePaths.drop(1).forEach { path ->
+                                        val extraImage = runCatching { BitmapFactory.decodeFile(path)?.asImageBitmap() }.getOrNull()
+                                        extraImage?.let { image ->
+                                            Spacer(Modifier.height(8.dp))
+                                            Image(bitmap = image, contentDescription = "تصویر پیوست گفتگو", modifier = Modifier.fillMaxWidth().heightIn(max = 260.dp), contentScale = ContentScale.Fit)
                                             TextButton(onClick = {
                                                 pendingImageDownloadFile = File(path)
                                                 imageDownloadLauncher.launch("EMA-Image-${System.currentTimeMillis()}.jpg")
