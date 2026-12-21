@@ -280,6 +280,18 @@ private fun isImageEditRequest(text: String): Boolean {
     return Regex(editTerms).containsMatchIn(normalized)
 }
 
+
+
+// Keep an explicitly selected provider route intact. Bare legacy catalog IDs use the EMA gateway route.
+private fun normalizeImageModelRoute(rawId: String): String {
+    val id = rawId.trim()
+    return when {
+        id.isBlank() -> throw IllegalStateException("مدل تصویر انتخاب نشده است؛ عملیات اجرا نشد.")
+        id.startsWith("gisoo:", true) || id.endsWith(":free", true) || id.contains(":") -> id
+        else -> "gisoo:$id"
+    }
+}
+
 data class ChatMessage(
     val text: String,
     val fromUser: Boolean,
@@ -2793,7 +2805,7 @@ fun NaeemApp(
                     val bitmap = imageClient.generateViaGateway(
                         gatewayUrl = BuildConfig.CHAT_GATEWAY_URL,
                         accessToken = chatAccessTokenProvider(),
-                        model = if (selectedEditModel.endsWith(":free")) selectedEditModel else "gisoo:" + selectedEditModel,
+                        model = normalizeImageModelRoute(selectedEditModel),
                         prompt = finalQuestion,
                         outputFormat = "png",
                         referenceImages = imageAttachmentsToSend.ifEmpty { listOf(imageToSend ?: throw IllegalStateException("تصویر مرجع پیدا نشد.")) },
@@ -2809,7 +2821,7 @@ fun NaeemApp(
                     val bitmap = imageClient.generateViaGateway(
                         BuildConfig.CHAT_GATEWAY_URL,
                         chatAccessTokenProvider(),
-                        if (imageModel.startsWith("gisoo:") || imageModel.endsWith(":free")) imageModel else "gisoo:" + imageModel,
+                        normalizeImageModelRoute(imageModel),
                         finalQuestion,
                         referenceImages = imageAttachmentsToSend,
                         approvedMaxCredits = pendingImageEstimateCredits
