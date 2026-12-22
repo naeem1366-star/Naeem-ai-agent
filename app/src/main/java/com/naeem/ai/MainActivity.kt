@@ -4657,7 +4657,7 @@ fun NaeemApp(
                                             if (thinkingProviderLabel.isNotBlank()) {
                                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                                     EmaThinkingBrandLogo(thinkingProviderLabel)
-                                                    Text(thinkingProviderLabel, color = SupraGlass.Muted, style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp), maxLines = 1)
+                                                    Text(if (isEnglish) "Working with $thinkingProviderLabel" else "در حال پاسخ‌گویی با $thinkingProviderLabel", color = SupraGlass.Muted, style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp), maxLines = 1)
                                                 }
                                             }
                                             LinearProgressIndicator(
