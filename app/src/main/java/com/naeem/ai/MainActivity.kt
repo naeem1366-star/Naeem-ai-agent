@@ -2590,7 +2590,8 @@ fun NaeemApp(
             // an image edit/generation), route straight to the selected image model.
             // Do not open the generic media chooser and do not let Send fall through to chat.
             val mediaIntent = toolIntents.firstOrNull { it == ChatToolIntentType.IMAGE || it == ChatToolIntentType.VIDEO }
-            if (mediaIntent != null && !shouldGenerateImage && !shouldEditImage) {
+            if ((mediaIntent == ChatToolIntentType.IMAGE && !shouldGenerateImage && !shouldEditImage) ||
+                (mediaIntent == ChatToolIntentType.VIDEO && selectedProfessionalVideoModel.isNotBlank())) {
                 pendingMediaRouteType = mediaIntent
                 pendingMediaRoutePrompt = finalQuestion
                 pendingMediaRouteReference = imageToSend
@@ -2667,7 +2668,8 @@ fun NaeemApp(
             }
             return
         }
-        if (shouldGenerateImage && !imageConfirmed && !useHiggsfieldForThisRequest) {
+        if (shouldGenerateImage && !imageConfirmed && !useHiggsfieldForThisRequest &&
+            imageModel.isNotBlank() && imageModel != "auto" && imageModel != "auto-free" && !imageModel.endsWith(":free")) {
             busy = true
             error = ""
             scope.launch {
@@ -2809,16 +2811,79 @@ fun NaeemApp(
                     val bitmap = imageClient.generateViaGateway(
                         BuildConfig.CHAT_GATEWAY_URL,
                         chatAccessTokenProvider(),
-                        if (imageModel.startsWith("gisoo:") || imageModel.endsWith(":free") || imageModel.contains(":")) imageModel else "gisoo:" + imageModel,
+                        when {
+                            imageModel.isBlank() || imageModel == "auto" || imageModel == "auto-free" -> "auto"
+                            imageModel.startsWith("gisoo:") || imageModel.endsWith(":free") || imageModel.contains(":") -> imageModel
+                            else -> "gisoo:" + imageModel
+                        },
                         finalQuestion,
                         referenceImages = imageAttachmentsToSend,
-                        approvedMaxCredits = pendingImageEstimateCredits
+                        approvedMaxCredits = if (imageModel.isBlank() || imageModel == "auto" || imageModel == "auto-free" || imageModel.endsWith(":free")) 0L else pendingImageEstimateCredits
                     )
                     val savedImage = dataStore.saveImage(bitmap, finalQuestion)
                     albumImages = dataStore.images()
-                    messages.add(ChatMessage("تصویر با مدل «$pendingImageEditModelName» ساخته شد و در آلبوم ذخیره شد.", false, bitmap.asImageBitmap(), mediaPath = savedImage.file.absolutePath, mediaKind = "image"))
+                    val generatedImageLabel = pendingImageEditModelName.ifBlank { if (imageModel.isBlank() || imageModel == "auto" || imageModel == "auto-free" || imageModel.endsWith(":free")) "مدل رایگان" else imageModel }
+                    messages.add(ChatMessage("تصویر با مدل «$generatedImageLabel» ساخته شد و در آلبوم ذخیره شد.", false, bitmap.asImageBitmap(), mediaPath = savedImage.file.absolutePath, mediaKind = "image"))
                     pendingImageEditModelName = ""
                     pendingImageIsEdit = false
+                } else if (explicitVideoRequest && selectedProfessionalVideoModel.isBlank()) {
+                    val mediaClient = NetArzMediaGatewayClient(BuildConfig.CHAT_GATEWAY_URL, chatAccessTokenProvider())
+                    val freeModels = mediaClient.freeVideoModels()
+                    if (freeModels.isEmpty()) {
+                        val notice = "در حال حاضر مدل رایگان قابل‌استفاده‌ای برای ساخت ویدیو پیدا نشد؛ هیچ هزینه‌ای پرداخت نشده است. اگر خواستی، یک مدل پولی را خودت از نوار مدل‌ها انتخاب کن."
+                        messages.add(ChatMessage(notice, false))
+                        conversationStore.save(activeConversationId, messages)
+                        conversationRefresh++
+                        return@launch
+                    }
+                    var generatedVideo: Triple<ByteArray, String, String>? = null
+                    var lastFreeFailure: Exception? = null
+                    for ((freeModelId, freeModelName) in freeModels) {
+                        try {
+                            mediaGenerationLabel = "در حال ساخت ویدیو با مدل رایگان…"
+                            val job = mediaClient.createVideo(
+                                model = freeModelId,
+                                prompt = finalQuestion,
+                                seconds = 4,
+                                size = "720x1280",
+                                imageBase64 = imageToSend ?: imageAttachmentsToSend.firstOrNull(),
+                                approvedMaxCredits = 0L
+                            )
+                            val bytes = mediaClient.waitForVideo(job.id) { update ->
+                                withContext(Dispatchers.Main) {
+                                    mediaGenerationLabel = when (update.status) {
+                                        "queued" -> "در صف ساخت ویدیوی رایگان…"
+                                        "in_progress" -> "در حال ساخت ویدیوی رایگان…"
+                                        else -> "در حال آماده‌سازی ویدیو…"
+                                    }
+                                }
+                            }
+                            generatedVideo = Triple(bytes, freeModelId, freeModelName)
+                            break
+                        } catch (failure: Exception) {
+                            lastFreeFailure = failure
+                        }
+                    }
+                    val completedVideo = generatedVideo
+                    if (completedVideo == null) {
+                        val detail = lastFreeFailure?.message?.take(180).orEmpty()
+                        val notice = "همه مدل‌های رایگان ساخت ویدیو ناموفق بودند. هیچ مدل پولی به‌صورت خودکار اجرا نشد و هزینه‌ای از کیف پول ایما کسر نشد. برای ادامه، مدل پولی را خودت از نوار مدل‌ها انتخاب کن." +
+                            if (detail.isBlank()) "" else "\nجزئیات: $detail"
+                        messages.add(ChatMessage(notice, false))
+                        conversationStore.save(activeConversationId, messages)
+                        conversationRefresh++
+                        return@launch
+                    }
+                    val savedVideo = dataStore.saveVideo(completedVideo.first, finalQuestion, completedVideo.third)
+                    albumVideos = dataStore.videos()
+                    messages.add(ChatMessage(
+                        "ویدیو با مدل رایگان «${completedVideo.third}» ساخته شد و در همین گفتگو و گالری ایما ذخیره شد.",
+                        false,
+                        mediaPath = savedVideo.file.absolutePath,
+                        mediaKind = "video"
+                    ))
+                    conversationStore.save(activeConversationId, messages)
+                    conversationRefresh++
                 } else {
                     val featureForThisMessage = pendingPaidFeature?.takeIf { it.isNotBlank() }
                     pendingPaidFeature = null
@@ -2951,6 +3016,12 @@ fun NaeemApp(
                     messages.removeAt(messages.lastIndex)
                 }
                 error = e.message ?: "خطای نامشخص"
+                if (shouldGenerateImage || explicitVideoRequest) {
+                    val mediaNotice = if (shouldGenerateImage) "ساخت تصویر انجام نشد." else "ساخت ویدیو انجام نشد."
+                    messages.add(ChatMessage("$mediaNotice می‌توانی دوباره تلاش کنی یا مدل دیگری را انتخاب کنی؛ برای مدل پولی باید خودت آن را از نوار مدل‌ها انتخاب و هزینه را تأیید کنی.\n${e.message.orEmpty().take(240)}", false))
+                    conversationStore.save(activeConversationId, messages)
+                    conversationRefresh++
+                }
             } finally { busy = false; mediaGenerationLabel = "" }
         }
     }
