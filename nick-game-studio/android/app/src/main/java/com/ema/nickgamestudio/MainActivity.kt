@@ -28,7 +28,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
-import org.json.JSONObject
+import org.json.JSONObject\nimport org.json.JSONArray
 import kotlin.random.Random
 
 private val Night = Color(0xFF101522)
@@ -56,7 +56,7 @@ fun StudioApp() {
     var playerX by remember { mutableFloatStateOf(.5f) }
     var starX by remember { mutableFloatStateOf(.25f) }
     var starY by remember { mutableFloatStateOf(.28f) }
-    var projects by remember { mutableStateOf(listOf<GameProject>()) }
+    var projects by remember { mutableStateOf(loadProjects(context)) }
     var status by remember { mutableStateOf("آفلاین هم می‌توانی بازی‌های نمونه را بسازی و امتحان کنی.") }
     val genres = listOf("سکوبازی", "هزارتو", "مسابقه‌ای", "پازل", "دانش‌نامه", "ماجراجویی از بالا")
     val speech = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -79,7 +79,7 @@ fun StudioApp() {
             Row(verticalAlignment=Alignment.CenterVertically) {
                 Text(projectName, Modifier.weight(1f), color=Color.White, fontSize=20.sp, fontWeight=FontWeight.Bold)
                 Text("⭐ $score", color=Gold, fontWeight=FontWeight.Bold)
-                TextButton(onClick={screen="home"}) { Text("بازگشت") }
+                TextButton(onClick={\n                    val saved = GameProject(projectName.ifBlank { "بازی من" }, idea, selectedGenre)\n                    projects = (projects.filterNot { it.name == saved.name } + saved)\n                    persistProjects(context, projects)\n                    status = "بازی ذخیره شد."\n                }) { Text("ذخیره") }\n                TextButton(onClick={screen="home"}) { Text("بازگشت") }
             }
             Text("ستاره‌ها را بگیر و امتیاز جمع کن!", color=Color.LightGray)
             Spacer(Modifier.height(12.dp))
@@ -100,7 +100,7 @@ fun StudioApp() {
             if (projects.isEmpty()) Text("هنوز بازی‌ای ذخیره نکردی. اولین بازی‌ات را بساز!", color=Color.LightGray)
             LazyColumn { items(projects) { p ->
                 Card(Modifier.fillMaxWidth().padding(vertical=5.dp).clickable { projectName=p.name; idea=p.idea; selectedGenre=p.genre; screen="play"; score=0 }, colors=CardDefaults.cardColors(containerColor=Panel)) {
-                    Column(Modifier.padding(14.dp)) { Text(p.name, color=Color.White, fontWeight=FontWeight.Bold); Text(p.genre+" • "+p.idea, color=Color.LightGray, fontSize=12.sp) }
+                    Column(Modifier.padding(14.dp)) { Text(p.name, color=Color.White, fontWeight=FontWeight.Bold); Text(p.genre+" • "+p.idea, color=Color.LightGray, fontSize=12.sp); Row { TextButton(onClick={ projectName=p.name+" (کپی)"; idea=p.idea; selectedGenre=p.genre; screen="home" }) { Text("کپی") }; TextButton(onClick={ val send=Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "بازی: "+p.name+"\\nنوع: "+p.genre+"\\nایده: "+p.idea); context.startActivity(Intent.createChooser(send,"اشتراک بازی")) }) { Text("اشتراک") } } }
                 }
             } }
             Button(onClick={screen="home"}, Modifier.fillMaxWidth()) { Text("ساخت بازی تازه") }
@@ -168,4 +168,19 @@ fun GameBoard(playerX: Float, starX: Float, starY: Float, modifier: Modifier = M
         Box(Modifier.fillMaxSize().clickable { onCollect() })
         Text("برای گرفتن ستاره، روی صفحه بزن!", Modifier.align(Alignment.TopCenter).padding(8.dp), color=Color.White, fontSize=12.sp)
     }
+}
+
+private fun loadProjects(context: android.content.Context): List<GameProject> = runCatching {
+    val raw = context.getSharedPreferences("nick_studio", android.content.Context.MODE_PRIVATE).getString("projects", "[]") ?: "[]"
+    val arr = JSONArray(raw)
+    (0 until arr.length()).map { i ->
+        val o = arr.getJSONObject(i)
+        GameProject(o.optString("name"), o.optString("idea"), o.optString("genre"), o.optLong("created"))
+    }
+}.getOrDefault(emptyList())
+
+private fun persistProjects(context: android.content.Context, projects: List<GameProject>) {
+    val arr = JSONArray()
+    projects.forEach { p -> arr.put(JSONObject().put("name",p.name).put("idea",p.idea).put("genre",p.genre).put("created",p.created)) }
+    context.getSharedPreferences("nick_studio", android.content.Context.MODE_PRIVATE).edit().putString("projects",arr.toString()).apply()
 }
