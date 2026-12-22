@@ -409,8 +409,11 @@ Deno.serve(async (request: Request) => {
   // Never silently select a paid model. APInex credentials remain server-side.
   const displayModelName = (modelId: string): string => {
     const raw = String(modelId || "");
-    const id = raw.replace(/^free\//i, "");
+    const id = raw.replace(/^free\//i, "").replace(/:free$/i, "");
     const known: Record<string, string> = {
+      "nvidia/nemotron-3.5-lightning": "NVIDIA Nemotron 3.5 Lightning",
+      "nvidia/nemotron-3.5-super-vl": "NVIDIA Nemotron 3.5 Super VL",
+      "nvidia/nemotron-3-ultra-550b-a55b": "NVIDIA Nemotron 3 Ultra",
       "claude-opus-4.6": "Claude Opus 4.6",
       "claude-sonnet-4.6": "Claude Sonnet 4.6",
       "gpt-6-luna": "GPT-6 Luna",
@@ -444,6 +447,14 @@ Deno.serve(async (request: Request) => {
       // Groq is the first automatic route. Never bill the EMA wallet for this lane.
       {
         name: "Groq", key: Deno.env.get("GROQ_API_KEY") || "",
+        base: "https://api.groq.com/openai/v1",
+        model: Deno.env.get("GROQ_CHAT_MODEL") || "openai/gpt-oss-120b",
+        visionModel: Deno.env.get("GROQ_VISION_MODEL") || "",
+        imageModel: "", speechModel: "",
+      },
+      // Second Groq credential: retry the same free route with key 2 if key 1 fails.
+      {
+        name: "Groq", key: Deno.env.get("GROQ_API_KEY2") || "",
         base: "https://api.groq.com/openai/v1",
         model: Deno.env.get("GROQ_CHAT_MODEL") || "openai/gpt-oss-120b",
         visionModel: Deno.env.get("GROQ_VISION_MODEL") || "",
@@ -1626,9 +1637,9 @@ Deno.serve(async (request: Request) => {
           (background && background !== "transparent")) {
         return reply({ error: { code: "INVALID_IMAGE_REQUEST", message: "مدل، توضیح یا تنظیمات تصویر معتبر نیست." } }, 400);
       }
-      if (inputImages.length > 4 || inputImages.reduce((total, value) => total + value.length, 0) > 5_500_000 || inputImages.some((value) =>
+      if (inputImages.length > 5 || inputImages.reduce((total, value) => total + value.length, 0) > 5_500_000 || inputImages.some((value) =>
         value.length > 5_500_000 || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=\s]+$/i.test(value))) {
-        return reply({ error: { code: "INVALID_IMAGE_REFERENCES", message: "حداکثر چهار تصویر مرجع با فرمت JPEG، PNG یا WebP و حجم مناسب مجاز است." } }, 400);
+        return reply({ error: { code: "INVALID_IMAGE_REFERENCES", message: "حداکثر پنج تصویر مرجع با فرمت JPEG، PNG یا WebP و حجم مناسب مجاز است." } }, 400);
       }
       if (requestedModel === "auto") {
         try {
@@ -1721,7 +1732,7 @@ Deno.serve(async (request: Request) => {
           const supportsReferences = caps.image_input === true || caps.input_image === true ||
             caps.reference_images === true || caps.supports_reference_images === true ||
             ["gemini-3.1-flash-image", "gemini-3-pro-image", "gemini-3.1-flash-lite-image", "gemini-nano-banana-2.1"].includes(gisooModel);
-          const maxReferenceImages = Math.max(0, Math.min(4, Number(caps.max_reference_images || caps.max_input_images || 4)));
+          const maxReferenceImages = Math.max(0, Math.min(5, Number(caps.max_reference_images || caps.max_input_images || 5)));
           if (inputImages.length && (!supportsReferences || inputImages.length > maxReferenceImages)) {
             return reply({ error: { code: "IMAGE_REFERENCES_UNSUPPORTED", message: "این مدل از تعداد تصاویر مرجع انتخاب‌شده پشتیبانی نمی‌کند." } }, 400);
           }
@@ -2340,7 +2351,7 @@ Deno.serve(async (request: Request) => {
         try {
           const fxResponse = await fetch("https://netarz.ir/api/fx/v1/status", {
             headers: { Authorization: `Bearer ${fxKey}`, Accept: "application/json" },
-            signal: AbortSignal.timeout(10000),
+            signal: AbortSignal.timeout(2500),
           });
           if (fxResponse.ok) {
             const fx = await fxResponse.json();
@@ -4525,7 +4536,7 @@ Deno.serve(async (request: Request) => {
               : upstream.status === 429
                 ? "سرویس‌دهنده فعلاً محدودیت درخواست اعمال کرده است؛ کمی بعد دوباره تلاش کن."
                 : upstream.status >= 500
-                  ? "سرور سرویس‌دهنده موقتاً دچار مشکل شده است؛ اعتبار کیف پول ایما برای این درخواست نباید مصرف شود."
+                  ? "سرویس‌دهنده موقتاً خطای فنی برگردانده است؛ این خطا به‌تنهایی نشانه کمبود اعتبار نیست."
                   : "سرویس‌دهنده درخواست این مدل را نپذیرفت؛ تنظیمات مدل و دسترسی سرور باید بررسی شود.";
           return reply({
             error: {
@@ -4610,9 +4621,10 @@ Deno.serve(async (request: Request) => {
             ...configuredFreeProviders.filter((provider) => provider.name !== selectedFreeProvider),
           ]
         : requestedProvider === "auto" ? orderedFreeProviders : [];
-    // OpenRouter is an automatic fallback for ordinary text chat only.
-    // Fail closed: require a live :free model ID and explicit zero prompt/completion prices.
-    if (requestedProvider === "auto" && !containsImage) {
+    // OpenRouter is the first automatic free lane so verified NVIDIA Nemotron
+    // models can be preferred. The catalog resolver enforces modality and zero-cost
+    // eligibility; Groq and Experiential remain independent automatic fallbacks.
+    if (requestedProvider === "auto") {
       const openRouterKey = Deno.env.get("OPENROUTER_API_KEY") || "";
       if (openRouterKey) {
         const openRouterFreeProvider = {
@@ -4620,7 +4632,7 @@ Deno.serve(async (request: Request) => {
           key: openRouterKey,
           base: "https://openrouter.ai/api/v1",
           model: "openrouter-free-catalog",
-          visionModel: "",
+          visionModel: "openrouter-free-catalog",
           imageModel: "",
           speechModel: "",
           openrouterFree: true,
@@ -4629,10 +4641,8 @@ Deno.serve(async (request: Request) => {
             "X-OpenRouter-Title": "EMA",
           },
         };
-        // OpenRouter remains primary: recent live tests returned answers
-        // successfully. Groq is retained as the next fallback and is being
-        // tuned separately for its strict TPM ceiling.
-        candidates.unshift(openRouterFreeProvider);
+        // Groq key 1 and key 2 are tested first; OpenRouter follows as fallback.
+        candidates.push(openRouterFreeProvider);
       }
     }
 
@@ -4680,7 +4690,10 @@ Deno.serve(async (request: Request) => {
               : String(body.model).trim())
           : provider.model,
       messages: provider.name === "Groq" ? compactMessagesForGroq(body.messages) : body.messages,
-      stream: body?.stream === true,
+      // Image requests are buffered internally so EMA can detect a model that
+      // claims it cannot inspect the image and retry another vision-capable model.
+      // The final answer is still returned as SSE when the Android client streams.
+      stream: body?.stream === true && !containsImage,
       max_tokens: provider.name === "Groq"
         ? Math.min(384, Math.max(1, Number(body.max_tokens) || 384))
         : Math.min(4096, Math.max(1, Number(body.max_tokens) || 1400)),
@@ -4787,14 +4800,15 @@ Deno.serve(async (request: Request) => {
 
     const resolveOpenRouterFreeModels = async (
       provider: typeof candidates[number],
+      requiresVision: boolean,
     ): Promise<string[]> => {
-      const cacheKey = provider.base + "|" + provider.key.slice(-6);
+      const cacheKey = provider.base + "|" + provider.key.slice(-6) + "|" + (requiresVision ? "vision" : "text");
       const cached = openrouterFreeModelCache.get(cacheKey);
       if (cached && cached.expiresAt > Date.now()) return cached.models;
       const response = await fetch(provider.base + "/models", {
         method: "GET",
         headers: { Authorization: "Bearer " + provider.key, Accept: "application/json" },
-        signal: AbortSignal.timeout(15000),
+        signal: AbortSignal.timeout(10000),
       });
       if (!response.ok) throw new Error("OpenRouter_free_catalog_http_" + response.status);
       const catalog: any = await response.json();
@@ -4807,21 +4821,46 @@ Deno.serve(async (request: Request) => {
           : [];
         const promptPrice = Number(pricing.prompt);
         const completionPrice = Number(pricing.completion);
+        const imageInputPrice = Number(pricing.image_input || pricing.image_token || pricing.image || 0);
+        const imageOutputPrice = Number(pricing.image_output || 0);
         // Some catalogs label tool-only models as free text models. They
         // reject ordinary chat unless a tools array is supplied, so exclude them.
         const toolOnlyModel = /tool.?call|function.?call/i.test(id);
-        return id.toLowerCase().endsWith(":free") &&
-          !toolOnlyModel &&
-          modalities.includes("text") &&
+        const isExplicitlyFree = id.toLowerCase().endsWith(":free") &&
           Number.isFinite(promptPrice) && promptPrice === 0 &&
-          Number.isFinite(completionPrice) && completionPrice === 0;
-      }).map((item: any) => String(item.id).trim()).slice(0, 2);
+          Number.isFinite(completionPrice) && completionPrice === 0 &&
+          (!requiresVision || (
+            Number.isFinite(imageInputPrice) && imageInputPrice === 0 &&
+            Number.isFinite(imageOutputPrice) && imageOutputPrice === 0
+          ));
+        return id && isExplicitlyFree && !toolOnlyModel &&
+          modalities.includes("text") && (!requiresVision || modalities.includes("image"));
+      }).map((item: any) => String(item.id).trim());
+      const rank = (id: string) => {
+        const value = id.toLowerCase();
+        if (requiresVision) {
+          if (/nvidia\/nemotron-3\.5-super-vl/.test(value)) return 0;
+          if (/nvidia\/nemotron.*(vl|vision|omni)/.test(value)) return 1;
+          return 10;
+        }
+        if (/nvidia\/nemotron-3\.5-lightning/.test(value)) return 0;
+        if (/nvidia\/nemotron-3-ultra/.test(value)) return 1;
+        if (/nvidia\/nemotron/.test(value)) return 2;
+        if (/z-ai\/glm/.test(value)) return 3;
+        if (/prime-intellect\/intellect/.test(value)) return 4;
+        return 10;
+      };
+      models.sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
+      const resolvedModels = models.slice(0, 1);
       openrouterFreeModelCache.set(cacheKey, {
         expiresAt: Date.now() + PROVIDER_CATALOG_TTL_MS,
-        models,
+        models: resolvedModels,
       });
-      return models;
+      return resolvedModels;
     };
+
+    const visionModelDeclined = (value: string): boolean =>
+      /(?:i\s*(?:cannot|can't|can not|am unable to)\s+(?:see|view|access|analy[sz]e|process)\s+(?:the\s+)?(?:image|picture|photo)|(?:no|there is no)\s+image\s+(?:attached|provided)|image\s+input\s+(?:isn't|is not|isn't currently)\s+supported|unable to (?:view|inspect|analyze) (?:the )?image|نمی‌توانم (?:تصویر|عکس) را (?:ببینم|تحلیل کنم)|امکان (?:مشاهده|تحلیل) (?:تصویر|عکس) را ندارم)/i.test(value);
 
     let result: any = null;
     let usedProvider = "";
@@ -4829,7 +4868,7 @@ Deno.serve(async (request: Request) => {
     let lastFailure = "provider_unavailable";
     let stopFallbacks = false;
     // Bound the entire fallback chain so a dead provider cannot hold the chat open indefinitely.
-    const fallbackDeadline = Date.now() + 30000;
+    const fallbackDeadline = Date.now() + 35000;
     let fallbackAttempts = 0;
     const fallbackSwitches: string[] = [];
     let lastAttemptLabel = "";
@@ -4840,7 +4879,7 @@ Deno.serve(async (request: Request) => {
         let modelCandidates = provider.experiential
           ? await resolveExperientialFreeModels(provider, containsImage)
           : provider.openrouterFree
-            ? await resolveOpenRouterFreeModels(provider)
+            ? await resolveOpenRouterFreeModels(provider, containsImage)
             : [String(providerPayload.model || "")].filter(Boolean);
         if (provider.experiential && requestedProvider === "experiential_luna") modelCandidates = modelCandidates.filter((id) => /gpt-6-luna|luna/i.test(id));
         if (provider.experiential && requestedProvider === "experiential_deepseek") modelCandidates = modelCandidates.filter((id) => /deepseek/i.test(id));
@@ -4855,7 +4894,7 @@ Deno.serve(async (request: Request) => {
           // with a secondary "no Experiential model" result from a later lane.
           if (lastFailure === "provider_unavailable") {
             lastFailure = provider.openrouterFree
-              ? "OpenRouter_no_verified_free_text_model"
+              ? (containsImage ? "OpenRouter_no_verified_free_vision_model" : "OpenRouter_no_verified_free_text_model")
               : provider.name === "Groq"
                 ? "Groq_no_callable_text_model"
                 : provider.experiential && containsImage
@@ -4882,7 +4921,8 @@ Deno.serve(async (request: Request) => {
           providerPayload.model = modelCandidate;
           const attemptStartedAt = Date.now();
           console.info("EMA free chat attempt started", { provider: provider.name, model: modelCandidate, attempt: fallbackAttempts });
-          const upstream = await callChatProvider(provider, providerPayload, provider.name === "Groq" ? 3000 : 5000);
+          const providerResponseTimeoutMs = provider.openrouterFree ? 5000 : provider.name === "Groq" ? 8000 : 5000;
+          const upstream = await callChatProvider(provider, providerPayload, providerResponseTimeoutMs);
           if (!upstream.ok) {
             const providerText = await upstream.text();
             const providerDetail = providerText.slice(0, 240);
@@ -5075,6 +5115,19 @@ Deno.serve(async (request: Request) => {
             if (provider.apinexFree || provider.experiential || provider.name === "Groq" || provider.openrouterFree) continue;
             break;
           }
+          const responseTextForVision = typeof responseContent === "string"
+            ? responseContent
+            : Array.isArray(responseContent)
+              ? responseContent.map((part: any) => typeof part?.text === "string" ? part.text : "").join("")
+              : "";
+          if (containsImage && responseTextForVision && visionModelDeclined(responseTextForVision)) {
+            lastFailure = "vision_model_declined";
+            console.warn("EMA vision model declined image input; trying the next verified-free vision model", {
+              provider: provider.name, model: modelCandidate,
+            });
+            if (provider.apinexFree || provider.experiential || provider.name === "Groq" || provider.openrouterFree) continue;
+            break;
+          }
           usedProvider = provider.name;
           usedModel = modelCandidate;
           console.info("EMA free chat provider selected", { provider: usedProvider, model: usedModel, elapsed_ms: Date.now() - attemptStartedAt });
@@ -5125,10 +5178,36 @@ Deno.serve(async (request: Request) => {
       return reply({ error: { code: publicCode, message: publicMessage } }, 503);
     }
     console.log("EMA free chat completed", { provider: usedProvider, model: usedModel, user_id: userId });
-    return reply({
-      ...result,
-      ema_provider: { name: usedProvider, model: displayModelName(usedModel) },
-    });
+    const finalProvider = { name: usedProvider, model: displayModelName(usedModel) };
+    if (body?.stream === true && containsImage && !Array.isArray(result?.choices?.[0]?.message?.tool_calls)) {
+      const content = result?.choices?.[0]?.message?.content;
+      const finalText = typeof content === "string"
+        ? content
+        : Array.isArray(content)
+          ? content.map((part: any) => typeof part?.text === "string" ? part.text : "").join("")
+          : "";
+      if (finalText) {
+        const encoder = new TextEncoder();
+        const frames = [
+          "data: " + JSON.stringify({ ema_provider: finalProvider }) + "\n\n",
+          "data: " + JSON.stringify({ choices: [{ index: 0, delta: { content: finalText }, finish_reason: null }] }) + "\n\n",
+          "data: " + JSON.stringify({ choices: [{ index: 0, delta: {}, finish_reason: "stop" }] }) + "\n\n",
+          "data: [DONE]\\n\\n",
+        ].join("");
+        return new Response(encoder.encode(frames), {
+          status: 200,
+          headers: {
+            ...corsHeaders,
+            "Content-Type": "text/event-stream; charset=utf-8",
+            "Cache-Control": "no-cache, no-transform",
+            "Connection": "keep-alive",
+            "X-EMA-Provider": usedProvider,
+            "X-EMA-Model": displayModelName(usedModel),
+          },
+        });
+      }
+    }
+    return reply({ ...result, ema_provider: finalProvider });
 
   } catch (error) {
     const code = error instanceof Error ? error.message : "INTERNAL_ERROR";
