@@ -470,11 +470,6 @@ private fun JuniorApp(auth: AuthRepository) {
                 Text("یاد بگیر • کشف کن • رشد کن", color = Color(0xFFB7C3E2), fontSize = 11.sp, textAlign = TextAlign.Center)
             }
         }
-        if (page !in listOf("welcome", "login", "signup", "recover")) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomEnd) {
-                JuniorFloatingCompanion()
-            }
-        }
     }
 }
 
