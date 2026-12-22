@@ -2672,7 +2672,9 @@ fun NaeemApp(
             return
         }
         if ((shouldGenerateImage || shouldEditImage) && !imageModelActive) {
-            error = "برای ساخت یا ویرایش تصویر، ابتدا مدل تصویر را از انتخاب مدل در نوار پایین انتخاب کن. مدل چت بدون اجازه جایگزین نمی‌شود."
+            // A media request without a selected image model opens the live catalogue
+            // and asks the user to choose manually or approve EMA's recommendation.
+            openChatToolChooser(ChatToolIntentType.IMAGE, finalQuestion, imageToSend)
             return
         }
         if ((shouldGenerateImage || shouldEditImage) && imageAttachmentsToSend.size > 4) {
