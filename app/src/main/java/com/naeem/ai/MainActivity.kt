@@ -189,7 +189,6 @@ private fun WelcomeActionCard(
 @Composable
 private fun InlineVideoPlayer(filePath: String, modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    val emaPicker = remember { EmaModelPickerState() }
     val player = remember(filePath) {
         ExoPlayer.Builder(context).build().apply {
             setMediaItem(MediaItem.fromUri(android.net.Uri.fromFile(File(filePath))))
@@ -994,6 +993,7 @@ fun NaeemApp(
     orbWelcomeCompleted: Boolean = false
 ) {
     val context = LocalContext.current
+    val emaPicker = remember { EmaModelPickerState() }
     val profilePrefs = remember { context.getSharedPreferences("naeem_user_profile", Context.MODE_PRIVATE) }
     val toolbarTutorialPrefs = remember { context.getSharedPreferences("naeem_app_state", Context.MODE_PRIVATE) }
     var appLanguage by remember { mutableStateOf(context.getSharedPreferences("naeem_app_state", Context.MODE_PRIVATE).getString("app_language", "en") ?: "en") }
