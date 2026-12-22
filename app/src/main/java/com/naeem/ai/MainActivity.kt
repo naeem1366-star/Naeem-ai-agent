@@ -975,6 +975,7 @@ private class EmaModelPickerState {
     var selectedComposerModelType by mutableStateOf("chat")
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NaeemApp(
     store: SecureConfigStore,
