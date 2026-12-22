@@ -4675,6 +4675,25 @@ Deno.serve(async (request: Request) => {
     // OpenRouter is the first automatic free lane so verified NVIDIA Nemotron
     // models can be preferred. The catalog resolver enforces modality and zero-cost
     // eligibility; Groq and Experiential remain independent automatic fallbacks.
+    // Z.ai's second credential is reserved exclusively for image understanding.
+    // It is intentionally appended after verified free vision routes and is never
+    // considered for ordinary text chat or image generation.
+    if (requestedProvider === "auto" && containsImage) {
+      const zaiVisionKey = Deno.env.get("ZAI_API_KEY_2") || "";
+      if (zaiVisionKey) {
+        candidates.push({
+          name: "Z.ai",
+          key: zaiVisionKey,
+          base: "https://api.z.ai/api/paas/v4",
+          model: "glm-4.5v",
+          visionModel: "glm-4.5v",
+          imageModel: "",
+          speechModel: "",
+          zaiVision: true,
+        });
+      }
+    }
+
     if (requestedProvider === "auto") {
       const openRouterKey = Deno.env.get("OPENROUTER_API_KEY") || "";
       if (openRouterKey) {
@@ -4978,7 +4997,7 @@ Deno.serve(async (request: Request) => {
             const providerText = await upstream.text();
             const providerDetail = providerText.slice(0, 240);
             lastFailure = provider.name + "_http_" + upstream.status;
-            const isFreeRoute = provider.apinexFree || provider.experiential || provider.name === "Groq" || provider.openrouterFree;
+            const isFreeRoute = provider.apinexFree || provider.experiential || provider.name === "Groq" || provider.openrouterFree || provider.zaiVision || provider.zaiVision;
             // A 413 from a free provider can mean its TPM/context ceiling is lower
             // than this conversation. Do not stop the automatic free chain: try
             // the next verified-free provider/model with the same user request.
@@ -5015,7 +5034,7 @@ Deno.serve(async (request: Request) => {
                 console.warn("EMA provider returned no text for a streaming request; trying the next free model", {
                   provider: provider.name, model: modelCandidate,
                 });
-                if (provider.apinexFree || provider.experiential || provider.name === "Groq" || provider.openrouterFree) continue;
+                if (provider.apinexFree || provider.experiential || provider.name === "Groq" || provider.openrouterFree || provider.zaiVision) continue;
                 break;
               }
               const frame1 = "data: " + JSON.stringify({ choices: [{ index: 0, delta: { content: completionText }, finish_reason: null }] }) + "\\n\\n";
@@ -5028,7 +5047,7 @@ Deno.serve(async (request: Request) => {
             if (!upstreamReader) {
               lastFailure = "empty_stream_body";
               console.warn("EMA provider returned HTTP 200 without a readable stream", { provider: provider.name, model: modelCandidate });
-              if (provider.apinexFree || provider.experiential || provider.name === "Groq" || provider.openrouterFree) continue;
+              if (provider.apinexFree || provider.experiential || provider.name === "Groq" || provider.openrouterFree || provider.zaiVision) continue;
               break;
             }
 
@@ -5102,7 +5121,7 @@ Deno.serve(async (request: Request) => {
               console.warn("EMA provider stream produced no usable first token; trying the next free model", {
                 provider: provider.name, model: modelCandidate, timed_out: firstTokenTimedOut,
               });
-              if (provider.apinexFree || provider.experiential || provider.name === "Groq" || provider.openrouterFree) continue;
+              if (provider.apinexFree || provider.experiential || provider.name === "Groq" || provider.openrouterFree || provider.zaiVision) continue;
               break;
             }
 
@@ -5149,7 +5168,7 @@ Deno.serve(async (request: Request) => {
           try { result = JSON.parse(providerText); } catch {
             lastFailure = "invalid_json";
             console.warn("EMA chat provider returned invalid JSON", { provider: provider.name, model: modelCandidate });
-            if (provider.apinexFree || provider.experiential || provider.name === "Groq" || provider.openrouterFree) continue;
+            if (provider.apinexFree || provider.experiential || provider.name === "Groq" || provider.openrouterFree || provider.zaiVision) continue;
             break;
           }
           const firstChoice = result?.choices?.[0];
@@ -5163,7 +5182,7 @@ Deno.serve(async (request: Request) => {
           if (!Array.isArray(result?.choices) || !result.choices.length || (!hasResponseText && !hasToolCalls)) {
             lastFailure = "empty_choices_or_content";
             console.warn("EMA provider returned an empty completion; trying the next free model", { provider: provider.name, model: modelCandidate });
-            if (provider.apinexFree || provider.experiential || provider.name === "Groq" || provider.openrouterFree) continue;
+            if (provider.apinexFree || provider.experiential || provider.name === "Groq" || provider.openrouterFree || provider.zaiVision) continue;
             break;
           }
           const responseTextForVision = typeof responseContent === "string"
@@ -5176,7 +5195,7 @@ Deno.serve(async (request: Request) => {
             console.warn("EMA vision model declined image input; trying the next verified-free vision model", {
               provider: provider.name, model: modelCandidate,
             });
-            if (provider.apinexFree || provider.experiential || provider.name === "Groq" || provider.openrouterFree) continue;
+            if (provider.apinexFree || provider.experiential || provider.name === "Groq" || provider.openrouterFree || provider.zaiVision) continue;
             break;
           }
           usedProvider = provider.name;
