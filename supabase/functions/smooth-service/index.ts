@@ -4495,7 +4495,8 @@ Deno.serve(async (request: Request) => {
             max_tokens: maxTokens,
             temperature: typeof body.temperature === "number" ? Math.min(1, Math.max(0, body.temperature)) : 0.65,
           }),
-          signal: AbortSignal.timeout(120000),
+          // Leave enough Edge Runtime time to refund a reservation before the function deadline.
+          signal: AbortSignal.timeout(60000),
         });
         const raw = await upstream.text();
         if (!upstream.ok) {
@@ -4573,13 +4574,48 @@ Deno.serve(async (request: Request) => {
           charged_by_ema_wallet: true, super_admin_bypass: false,
         } });
       } catch (error) {
-        if (reservationId) await serviceFetch("rpc/ema_release_credits", {
-          method: "POST", body: JSON.stringify({ p_reservation_id: reservationId, p_reason: "gisoo_chat_failed" }),
-        }).catch(() => null);
         const detail = error instanceof Error ? error.message : "GISOO_CHAT_FAILED";
-        console.error("EMA Gisoo chat failed", detail.slice(0, 220));
-        return reply({ error: { code: detail === "GISOO_USAGE_MISSING" ? detail : "GISOO_CHAT_FAILED",
-          message: "اجرای مدل چت گیسو ناموفق بود؛ اعتبار و تنظیمات کیف پول را بررسی کن." } }, 502);
+        const timedOut = error instanceof Error &&
+          (error.name === "TimeoutError" || error.name === "AbortError" || /timeout|timed out/i.test(error.message));
+        let walletRefunded = reservationId === null;
+        if (reservationId) {
+          try {
+            await serviceFetch("rpc/ema_release_credits", {
+              method: "POST",
+              body: JSON.stringify({ p_reservation_id: reservationId, p_reason: timedOut ? "gisoo_chat_timeout" : "gisoo_chat_failed" }),
+            });
+            walletRefunded = true;
+            reservationId = null;
+          } catch (refundError) {
+            walletRefunded = false;
+            console.error("EMA failed to release Gisoo chat reservation after request failure", {
+              user_id: userId, timed_out: timedOut,
+              error: refundError instanceof Error ? refundError.message.slice(0, 180) : "unknown",
+            });
+          }
+        }
+        console.error("EMA Gisoo chat failed", {
+          user_id: userId, model: requestedModel, timed_out: timedOut,
+          detail: detail.slice(0, 220), wallet_refund_completed: walletRefunded,
+        });
+        if (detail === "GISOO_USAGE_MISSING") {
+          return reply({ error: { code: detail, source: "ema_billing", message: "اطلاعات مصرف مدل از سرویس‌دهنده دریافت نشد؛ درخواست نهایی نشد و اعتبار رزروشده بازگردانده شد.", wallet_refund_completed: walletRefunded } }, 502);
+        }
+        const publicMessage = timedOut
+          ? (walletRefunded
+            ? "سرویس مدل در مهلت مقرر پاسخ نداد؛ درخواست متوقف شد و اعتبار رزروشده به کیف پول ایما بازگردانده شد."
+            : "سرویس مدل در مهلت مقرر پاسخ نداد؛ وضعیت بازگشت اعتبار رزروشده نیاز به بررسی مدیر سیستم دارد.")
+          : (walletRefunded
+            ? "ارتباط سرور ایما با سرویس‌دهنده برقرار نشد؛ این خطا به‌تنهایی نشانه کمبود اعتبار نیست و اعتبار رزروشده بازگردانده شد."
+            : "ارتباط با سرویس‌دهنده ناموفق بود؛ وضعیت بازگشت اعتبار رزروشده نیاز به بررسی مدیر سیستم دارد.");
+        return reply({
+          error: {
+            code: timedOut ? "GISOO_CHAT_PROVIDER_TIMEOUT" : "GISOO_CHAT_PROVIDER_CONNECTION_FAILED",
+            source: timedOut ? "provider_timeout" : "provider_connection",
+            message: publicMessage,
+            wallet_refund_completed: walletRefunded,
+          },
+        }, timedOut ? 504 : 502);
       }
     }
 
