@@ -2812,17 +2812,32 @@ Deno.serve(async (request: Request) => {
       if (!response.ok) throw new Error("GISOO_CATALOG_HTTP_" + response.status + ":" + raw.slice(0, 180));
       const data = JSON.parse(raw);
       const allRows = Array.isArray(data?.data) ? data.data : [];
-      const rows = type === "audio_sts"
-        ? allRows.filter((item: any) => /sts|voice.change|speech.to.speech/i.test(
-            [item?.id, item?.type, item?.name, item?.description].map((value) => String(value || "")).join(" ")
-          ))
-        : allRows;
+      const typeAliases: Record<string, string[]> = {
+        chat: ["chat", "text", "language", "llm", "completion"],
+        image: ["image"],
+        video: ["video"],
+        music: ["music"],
+        audio_stt: ["audio_stt", "speech_to_text", "transcription", "stt"],
+        audio_tts: ["audio_tts", "text_to_speech", "tts"],
+        audio_sts: ["audio_sts", "speech_to_speech", "voice_change", "sts"],
+        embedding: ["embedding"],
+        moderation: ["moderation"],
+      };
+      const rows = allRows.filter((item: any) => {
+        const declaredType = String(item?.type || item?.model_type || item?.category || item?.modality || "").toLowerCase();
+        if (!declaredType) return true;
+        if (type === "all") return true;
+        const aliases = typeAliases[type] || [type];
+        return aliases.some((alias) => declaredType.includes(alias));
+      }).filter((item: any) => type !== "audio_sts" || /sts|voice.change|speech.to.speech/i.test(
+        [item?.id, item?.type, item?.name, item?.description].map((value) => String(value || "")).join(" ")
+      ));
       const normalizedCatalog = {
         object: "list", provider: "Gisoo", type,
         data: rows.filter((item: any) => typeof item?.id === "string" && item.id.trim()).map((item: any) => ({
           id: String(item.id), name: String(item.name || item.display_name || item.id),
           owned_by: String(item.owned_by || item.provider || "Gisoo"),
-          description: String(item.description || ""), type: String(item.type || type),
+          description: String(item.description || ""), type: String(item.type || type), model_type: String(item.type || item.model_type || item.category || item.modality || ""),
           pricing: (() => {
           if (item.pricing && typeof item.pricing === "object") return item.pricing;
           const rawPrice = item.pricing ?? item.price ?? item.usd_price ?? item.price_per_image ?? item.usd_per_image;
