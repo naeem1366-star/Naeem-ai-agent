@@ -1096,6 +1096,7 @@ fun NaeemApp(
     var pendingChatToolReference by remember { mutableStateOf<String?>(null) }
     var pendingChatToolModels by remember { mutableStateOf<List<GisooCatalogModel>>(emptyList()) }
     var pendingChatToolSelectedModel by remember { mutableStateOf<GisooCatalogModel?>(null) }
+    var pendingChatToolSelectionMode by remember { mutableStateOf("") }
     var pendingChatToolLoading by remember { mutableStateOf(false) }
     var pendingChatToolError by remember { mutableStateOf("") }
     var pendingChatToolShowDetails by remember { mutableStateOf(false) }
@@ -2516,6 +2517,7 @@ fun NaeemApp(
         pendingChatToolReference = referenceBase64
         pendingChatToolModels = emptyList()
         pendingChatToolSelectedModel = null
+        pendingChatToolSelectionMode = ""
         pendingChatToolError = ""
         pendingChatToolShowDetails = false
         pendingChatToolLoading = false
@@ -2582,6 +2584,7 @@ fun NaeemApp(
                 }
                 pendingChatToolSelectedModel = if (type == ChatToolIntentType.SPEECH_TO_TEXT) null
                     else available.firstOrNull { it.id == preferredId } ?: available.firstOrNull()
+                pendingChatToolSelectionMode = if (type == ChatToolIntentType.SPEECH_TO_TEXT) "auto" else ""
                 if (available.isEmpty() && type != ChatToolIntentType.SPEECH_TO_TEXT) {
                     pendingChatToolError = if (!referenceBase64.isNullOrBlank()) {
                         "مدل فعالی که هم این کار را انجام دهد و هم تصویر مرجع را بپذیرد، در فهرست زنده پیدا نشد."
@@ -3850,7 +3853,7 @@ fun NaeemApp(
                                         } else {
                                             if (pendingChatToolModels.isNotEmpty()) {
                                                 val recommended = pendingChatToolSelectedModel
-                                                Text("ایما به‌صورت خودکار بهترین مدل سازگارِ موجود را انتخاب کرده است:", color = Muted, style = MaterialTheme.typography.labelSmall)
+                                                Text("۴ گزینهٔ سازگار از کاتالوگ زندهٔ همین ابزار؛ انتخاب نهایی با توست:", color = Muted, style = MaterialTheme.typography.labelSmall)
                                                 if (recommended != null) {
                                                     Column(
                                                         Modifier.fillMaxWidth().background(Color(0xFF242B35), RoundedCornerShape(12.dp)).padding(12.dp),
@@ -3860,20 +3863,33 @@ fun NaeemApp(
                                                             EmaThinkingBrandLogo("", recommended.id)
                                                             Column(Modifier.weight(1f)) {
                                                                 Text(cleanEmaModelName(recommended.name), color = Color.White, fontWeight = FontWeight.SemiBold)
-                                                                Text("پیشنهاد ایما", color = Gold, style = MaterialTheme.typography.labelSmall)
+                                                                Text(recommended.provider, color = Muted, style = MaterialTheme.typography.labelSmall)
                                                             }
-                                                            Text(if (recommended.isFree) "رایگان" else recommended.price.ifBlank { "پولی" }, color = if (recommended.isFree) Color(0xFF9ED8B0) else Gold, style = MaterialTheme.typography.labelSmall)
+                                                            Text(if (recommended.isFree) "رایگان" else recommended.price.ifBlank { "هزینه پیش از اجرا" }, color = if (recommended.isFree) Color(0xFF9ED8B0) else Gold, style = MaterialTheme.typography.labelSmall)
                                                         }
                                                         if (recommended.description.isNotBlank()) Text(cleanEmaModelName(recommended.description), color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 2)
                                                     }
+                                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                        OutlinedButton(
+                                                            modifier = Modifier.weight(1f),
+                                                            onClick = { pendingChatToolSelectionMode = "auto"; pendingChatToolSelectedModel = recommended }
+                                                        ) { Text("ایما انتخاب کند", color = Gold, fontSize = 11.sp) }
+                                                        OutlinedButton(
+                                                            modifier = Modifier.weight(1f),
+                                                            onClick = { pendingChatToolSelectionMode = "manual"; pendingChatToolSelectedModel = null }
+                                                        ) { Text("خودم انتخاب می‌کنم", color = Color.White, fontSize = 11.sp) }
+                                                    }
+                                                    if (pendingChatToolSelectionMode == "auto") {
+                                                        Text("انتخاب خودکار فعال شد. اگر مدل پولی باشد، هزینه پیش از اجرا جداگانه تأیید می‌شود.", color = Color(0xFF9ED8B0), style = MaterialTheme.typography.labelSmall)
+                                                    }
                                                 }
-                                                if (pendingChatToolModels.size > 1) {
+                                                if (pendingChatToolSelectionMode == "manual" && pendingChatToolModels.isNotEmpty()) {
                                                     Text("یا خودت یکی از مدل‌های موجود را انتخاب کن:", color = Color.White, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelSmall)
                                                     LazyColumn(Modifier.fillMaxWidth().heightIn(max = 230.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                                        items(pendingChatToolModels.filter { it.id != recommended?.id }, key = { it.id }) { option ->
+                                                        items(pendingChatToolModels.filter { it.id != recommended?.id }.take(4), key = { it.id }) { option ->
                                                             val selected = pendingChatToolSelectedModel?.id == option.id
                                                             Surface(
-                                                                onClick = { pendingChatToolSelectedModel = option },
+                                                                onClick = { pendingChatToolSelectionMode = "manual"; pendingChatToolSelectedModel = option },
                                                                 color = if (selected) Color(0xFF34424D) else Color(0xFF242B35),
                                                                 shape = RoundedCornerShape(11.dp),
                                                                 border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) Gold else Color(0x334F6B8C))
@@ -3919,7 +3935,7 @@ fun NaeemApp(
                                                 TextButton(onClick = { showChatToolChooser = false }) { Text("انصراف", color = Muted) }
                                                 Button(
                                                     enabled = !pendingChatToolLoading && (pendingChatToolError.isBlank() || tool == ChatToolIntentType.SPEECH_TO_TEXT) &&
-                                                        (tool == ChatToolIntentType.RESEARCH || tool == ChatToolIntentType.SPEECH_TO_TEXT || pendingChatToolSelectedModel != null),
+                                                        (tool == ChatToolIntentType.RESEARCH || tool == ChatToolIntentType.SPEECH_TO_TEXT || (pendingChatToolSelectedModel != null && pendingChatToolSelectionMode.isNotBlank())),
                                                     onClick = {
                                                         val selectedTool = tool
                                                         val selectedModel = pendingChatToolSelectedModel
