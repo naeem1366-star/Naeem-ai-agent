@@ -2846,7 +2846,7 @@ fun NaeemApp(
                                 prompt = finalQuestion,
                                 seconds = 4,
                                 size = "720x1280",
-                                imageBase64 = imageToSend,
+                                imageBase64 = imageToSend ?: imageAttachmentsToSend.firstOrNull(),
                                 approvedMaxCredits = 0L
                             )
                             val bytes = mediaClient.waitForVideo(job.id) { update ->
