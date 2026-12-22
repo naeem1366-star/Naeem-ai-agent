@@ -4525,6 +4525,7 @@ fun NaeemApp(
                             }
                             if (busy && thinkingProviderLabel.isNotBlank()) {
                                 EmaThinkingBrandLogo(thinkingProviderLabel)
+                                Text(if (isEnglish) "Working with $thinkingProviderLabel" else "در حال پاسخ‌گویی با $thinkingProviderLabel", color = SupraGlass.Muted, style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp), maxLines = 1)
                             }
                         }
                     }
