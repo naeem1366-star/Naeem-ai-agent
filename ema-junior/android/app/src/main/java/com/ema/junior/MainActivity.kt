@@ -141,14 +141,9 @@ private fun JuniorApp(auth: AuthRepository) {
 
     LaunchedEffect(auth.accessToken) {
         if (!auth.accessToken.isNullOrBlank()) {
-            val status = juniorApi.accountStatus()
-            val accountState = status.data?.optString("status")
-            page = when (accountState) {
-                "profile_setup_required" -> "profileSetup"
-                "guardian_approval_required" -> "family"
-                "active" -> "mentor"
-                else -> if (status.error?.contains("ایمیل") == true) "welcome" else page
-            }
+            // Development UX: open the mentor immediately after sign-in.
+            // Server-side authorization remains enforced by the mentor endpoint.
+            page = "mentor"
         }
     }
 
