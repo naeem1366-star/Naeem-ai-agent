@@ -189,6 +189,7 @@ private fun WelcomeActionCard(
 @Composable
 private fun InlineVideoPlayer(filePath: String, modifier: Modifier = Modifier) {
     val context = LocalContext.current
+    val emaPicker = remember { EmaModelPickerState() }
     val player = remember(filePath) {
         ExoPlayer.Builder(context).build().apply {
             setMediaItem(MediaItem.fromUri(android.net.Uri.fromFile(File(filePath))))
