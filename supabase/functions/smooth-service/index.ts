@@ -4675,25 +4675,6 @@ Deno.serve(async (request: Request) => {
     // OpenRouter is the first automatic free lane so verified NVIDIA Nemotron
     // models can be preferred. The catalog resolver enforces modality and zero-cost
     // eligibility; Groq and Experiential remain independent automatic fallbacks.
-    // Z.ai's second credential is reserved exclusively for image understanding.
-    // It is intentionally appended after verified free vision routes and is never
-    // considered for ordinary text chat or image generation.
-    if (requestedProvider === "auto" && containsImage) {
-      const zaiVisionKey = Deno.env.get("ZAI_API_KEY_2") || "";
-      if (zaiVisionKey) {
-        candidates.push({
-          name: "Z.ai",
-          key: zaiVisionKey,
-          base: "https://api.z.ai/api/paas/v4",
-          model: "glm-4.5v",
-          visionModel: "glm-4.5v",
-          imageModel: "",
-          speechModel: "",
-          zaiVision: true,
-        });
-      }
-    }
-
     if (requestedProvider === "auto") {
       const openRouterKey = Deno.env.get("OPENROUTER_API_KEY") || "";
       if (openRouterKey) {
@@ -4713,6 +4694,25 @@ Deno.serve(async (request: Request) => {
         };
         // Groq key 1 and key 2 are tested first; OpenRouter follows as fallback.
         candidates.push(openRouterFreeProvider);
+      }
+    }
+
+    // Z.ai's second credential is reserved exclusively for image understanding.
+    // It is intentionally appended after verified free vision routes and is never
+    // considered for ordinary text chat or image generation.
+    if (requestedProvider === "auto" && containsImage) {
+      const zaiVisionKey = Deno.env.get("ZAI_API_KEY_2") || "";
+      if (zaiVisionKey) {
+        candidates.push({
+          name: "Z.ai",
+          key: zaiVisionKey,
+          base: "https://api.z.ai/api/paas/v4",
+          model: "glm-4.5v",
+          visionModel: "glm-4.5v",
+          imageModel: "",
+          speechModel: "",
+          zaiVision: true,
+        });
       }
     }
 
