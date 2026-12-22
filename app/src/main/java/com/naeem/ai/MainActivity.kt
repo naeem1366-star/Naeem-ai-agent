@@ -3898,7 +3898,9 @@ fun NaeemApp(
                                                                     EmaThinkingBrandLogo("", option.id)
                                                                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                                                         Text(cleanEmaModelName(option.name), color = Color.White, fontWeight = FontWeight.Medium)
+                                                                        Text(option.provider, color = Muted, style = MaterialTheme.typography.labelSmall)
                                                                         Text(if (option.isFree) "رایگان" else option.price.ifBlank { "هزینه پیش از اجرا برآورد می‌شود" }, color = if (option.isFree) Color(0xFF9ED8B0) else Gold, style = MaterialTheme.typography.labelSmall)
+                                                                        if (option.description.isNotBlank()) Text(cleanEmaModelName(option.description).take(100), color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 2)
                                                                     }
                                                                     if (selected) Icon(Icons.Default.CheckCircle, null, tint = Gold)
                                                                 }
