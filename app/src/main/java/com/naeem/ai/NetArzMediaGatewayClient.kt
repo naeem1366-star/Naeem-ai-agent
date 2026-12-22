@@ -60,6 +60,20 @@ class NetArzMediaGatewayClient(
             ?: json.optString("error").takeIf { it.isNotBlank() && it != "null" }.orEmpty())
     )
 
+    suspend fun freeVideoModels(): List<Pair<String, String>> = withContext(Dispatchers.IO) {
+        http.newCall(request("/v1/media/models?type=video").get().build()).execute().use { response ->
+            val body = response.body?.string().orEmpty()
+            if (!response.isSuccessful) throw IllegalStateException(errorMessage(response.code, body))
+            val data = JSONObject(body).optJSONArray("data") ?: return@withContext emptyList()
+            (0 until data.length()).mapNotNull { index ->
+                val item = data.optJSONObject(index) ?: return@mapNotNull null
+                val id = item.optString("id").takeIf { it.endsWith(":free") } ?: return@mapNotNull null
+                val name = publicText(item.optString("name")).ifBlank { id.removeSuffix(":free") }
+                id to name
+            }.distinctBy { it.first }
+        }
+    }
+
     suspend fun videoModelCatalog(): List<NetArzVideoModel> = withContext(Dispatchers.IO) {
         http.newCall(request("/v1/gisoo/models?type=video").get().build()).execute().use { response ->
             val body = response.body?.string().orEmpty()
