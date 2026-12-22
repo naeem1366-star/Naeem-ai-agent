@@ -3561,7 +3561,8 @@ fun NaeemApp(
                                 },
                                 confirmButton = { TextButton(onClick = { showEmaChatModelPicker = false }) { Text("بستن", color = Gold) } }
                             )
-                        }                        if (showImageCostConfirm) {
+                        }
+                        if (showImageCostConfirm) {
                             Surface(
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
                                 color = SupraGlass.Navy,
