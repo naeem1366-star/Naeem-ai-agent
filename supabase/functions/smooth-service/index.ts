@@ -4488,10 +4488,55 @@ Deno.serve(async (request: Request) => {
         });
         const raw = await upstream.text();
         if (!upstream.ok) {
-          if (reservationId) await serviceFetch("rpc/ema_release_credits", {
-            method: "POST", body: JSON.stringify({ p_reservation_id: reservationId, p_reason: "gisoo_chat_http_" + upstream.status }),
-          }).catch(() => null);
-          return reply({ error: { code: "GISOO_CHAT_UPSTREAM_FAILED", message: "گیسو درخواست چت را نپذیرفت؛ مدل یا اعتبار کلید را بررسی کن.", upstream_status: upstream.status } }, upstream.status === 402 ? 402 : 502);
+          const providerError = (() => {
+            try {
+              const parsed = JSON.parse(raw);
+              return {
+                code: String(parsed?.error?.code || parsed?.code || "").slice(0, 100),
+                type: String(parsed?.error?.type || parsed?.type || "").slice(0, 100),
+              };
+            } catch { return { code: "", type: "" }; }
+          })();
+          let walletRefunded = true;
+          if (reservationId) {
+            try {
+              await serviceFetch("rpc/ema_release_credits", {
+                method: "POST",
+                body: JSON.stringify({ p_reservation_id: reservationId, p_reason: "gisoo_chat_http_" + upstream.status }),
+              });
+            } catch (refundError) {
+              walletRefunded = false;
+              console.error("EMA failed to release Gisoo chat reservation", {
+                user_id: userId, upstream_status: upstream.status,
+                reservation_id_present: true,
+                error: refundError instanceof Error ? refundError.message.slice(0, 180) : "unknown",
+              });
+            }
+          }
+          console.warn("EMA Gisoo chat upstream rejected request", {
+            user_id: userId, model: requestedModel, upstream_status: upstream.status,
+            provider_error_code: providerError.code, provider_error_type: providerError.type,
+            wallet_refund_completed: walletRefunded,
+          });
+          const providerMessage = upstream.status === 402
+            ? "اعتبار حساب سرویس‌دهنده برای اجرای این مدل کافی نیست؛ این مشکل از سمت سرور ایماست، نه کیف پول شما."
+            : upstream.status === 401 || upstream.status === 403
+              ? "کلید یا مجوز دسترسی سرور ایما به این مدل معتبر نیست؛ مدیر سیستم باید تنظیمات سرویس‌دهنده را بررسی کند."
+              : upstream.status === 429
+                ? "سرویس‌دهنده فعلاً محدودیت درخواست اعمال کرده است؛ کمی بعد دوباره تلاش کن."
+                : upstream.status >= 500
+                  ? "سرور سرویس‌دهنده موقتاً دچار مشکل شده است؛ اعتبار کیف پول ایما برای این درخواست نباید مصرف شود."
+                  : "سرویس‌دهنده درخواست این مدل را نپذیرفت؛ تنظیمات مدل و دسترسی سرور باید بررسی شود.";
+          return reply({
+            error: {
+              code: "GISOO_CHAT_UPSTREAM_FAILED",
+              message: providerMessage,
+              source: "provider_server",
+              upstream_status: upstream.status,
+              provider_error_code: providerError.code || undefined,
+              wallet_refund_completed: walletRefunded,
+            },
+          }, upstream.status === 402 ? 402 : 502);
         }
         const data = JSON.parse(raw);
         const usage = data?.usage || {};
