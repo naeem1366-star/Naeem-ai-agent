@@ -61,8 +61,46 @@ class ImageGenerationClient {
         require(prompt.isNotBlank()) { "توضیح تصویر را بنویس." }
         require(referenceImages.size <= 4) { "حداکثر چهار تصویر مرجع مجاز است." }
         require(count in 1..10) { "تعداد خروجی باید بین ۱ تا ۱۰ باشد." }
+        if (model.trim().equals("auto", ignoreCase = true)) {
+            val catalogRequest = Request.Builder()
+                .url("$root/v1/media/models?type=image")
+                .header("apikey", EmaSupabaseConfig.PUBLISHABLE_KEY)
+                .header("Authorization", "Bearer $accessToken")
+                .header("Accept", "application/json")
+                .get()
+                .build()
+            val freeCandidates = http.newCall(catalogRequest).execute().use { response ->
+                val raw = response.body?.string().orEmpty()
+                if (!response.isSuccessful) throw IllegalStateException("دریافت فهرست مدل‌های رایگان تصویر ناموفق بود (HTTP ${response.code}).")
+                val rows = JSONObject(raw).optJSONArray("data") ?: JSONArray()
+                (0 until rows.length()).mapNotNull { index ->
+                    val item = rows.optJSONObject(index) ?: return@mapNotNull null
+                    val id = item.optString("id")
+                    val caps = item.optJSONObject("capabilities") ?: JSONObject()
+                    if (!id.endsWith(":free") || (referenceImages.isNotEmpty() && !caps.optBoolean("image_input"))) null else id
+                }.distinct()
+            }
+            if (freeCandidates.isEmpty()) {
+                throw IllegalStateException("هیچ مدل رایگان سازگار برای ساخت تصویر در دسترس نیست؛ هیچ مدل پولی خودکار انتخاب نشد. برای ادامه، مدل پولی را خودت از نوار مدل‌ها انتخاب کن.")
+            }
+            var lastFailure: Exception? = null
+            for (candidate in freeCandidates) {
+                try {
+                    return@withContext generateViaGatewayBatch(
+                        gatewayUrl, accessToken, candidate, prompt, size, quality, outputFormat,
+                        aspectRatio, resolution, background, referenceImages, count, 0L
+                    )
+                } catch (failure: Exception) {
+                    lastFailure = failure
+                }
+            }
+            throw IllegalStateException(
+                "همه مدل‌های رایگان ساخت تصویر ناموفق بودند؛ هیچ مدل پولی خودکار اجرا نشد. برای ادامه، مدل پولی را خودت از نوار مدل‌ها انتخاب کن." +
+                    (lastFailure?.message?.take(180)?.let { "\nجزئیات: $it" } ?: "")
+            )
+        }
         val payload = JSONObject()
-            .put("model", model.trim().ifBlank { "gpt-image-1-mini" })
+            .put("model", model.trim().ifBlank { "auto" })
             .put("prompt", prompt.trim())
             .put("n", count)
             .put("allow_paid", approvedMaxCredits > 0L)
