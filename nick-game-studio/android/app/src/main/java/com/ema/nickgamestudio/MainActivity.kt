@@ -100,7 +100,9 @@ fun StudioApp() {
             if (projects.isEmpty()) Text("هنوز بازی‌ای ذخیره نکردی. اولین بازی‌ات را بساز!", color=Color.LightGray)
             LazyColumn { items(projects) { p ->
                 Card(Modifier.fillMaxWidth().padding(vertical=5.dp).clickable { projectName=p.name; idea=p.idea; selectedGenre=p.genre; screen="play"; score=0 }, colors=CardDefaults.cardColors(containerColor=Panel)) {
-                    Column(Modifier.padding(14.dp)) { Text(p.name, color=Color.White, fontWeight=FontWeight.Bold); Text(p.genre+" • "+p.idea, color=Color.LightGray, fontSize=12.sp); Row { TextButton(onClick={ projectName=p.name+" (کپی)"; idea=p.idea; selectedGenre=p.genre; screen="home" }) { Text("کپی") }; TextButton(onClick={ val send=Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "بازی: "+p.name+"\\nنوع: "+p.genre+"\\nایده: "+p.idea); context.startActivity(Intent.createChooser(send,"اشتراک بازی")) }) { Text("اشتراک") } } }
+                    Column(Modifier.padding(14.dp)) { Text(p.name, color=Color.White, fontWeight=FontWeight.Bold); Text(p.genre+" • "+p.idea, color=Color.LightGray, fontSize=12.sp); Row { TextButton(onClick={ projectName=p.name+" (کپی)"; idea=p.idea; selectedGenre=p.genre; screen="home" }) { Text("کپی") }; TextButton(onClick={ val send=Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "بازی: "+p.name+"
+نوع: "+p.genre+"
+ایده: "+p.idea); context.startActivity(Intent.createChooser(send,"اشتراک بازی")) }) { Text("اشتراک") } } }
                 }
             } }
             Button(onClick={screen="home"}, Modifier.fillMaxWidth()) { Text("ساخت بازی تازه") }
