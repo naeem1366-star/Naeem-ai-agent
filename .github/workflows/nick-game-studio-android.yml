@@ -1,0 +1,32 @@
+name: Nick Game Studio Android
+on:
+  push:
+    branches: [nick-game-studio]
+    paths:
+      - 'nick-game-studio/android/**'
+      - '.github/workflows/nick-game-studio-android.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - uses: android-actions/setup-android@v3
+      - name: Build debug APK
+        working-directory: nick-game-studio/android
+        run: gradle --no-daemon :app:assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Nick-Game-Studio-debug
+          path: nick-game-studio/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
