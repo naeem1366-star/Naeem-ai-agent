@@ -2669,7 +2669,7 @@ fun NaeemApp(
             return
         }
         if (shouldGenerateImage && !imageConfirmed && !useHiggsfieldForThisRequest &&
-            imageModel.isNotBlank() && imageModel != "auto" && !imageModel.endsWith(":free")) {
+            imageModel.isNotBlank() && imageModel != "auto" && imageModel != "auto-free" && !imageModel.endsWith(":free")) {
             busy = true
             error = ""
             scope.launch {
@@ -2812,17 +2812,17 @@ fun NaeemApp(
                         BuildConfig.CHAT_GATEWAY_URL,
                         chatAccessTokenProvider(),
                         when {
-                            imageModel.isBlank() || imageModel == "auto" -> "auto"
+                            imageModel.isBlank() || imageModel == "auto" || imageModel == "auto-free" -> "auto"
                             imageModel.startsWith("gisoo:") || imageModel.endsWith(":free") || imageModel.contains(":") -> imageModel
                             else -> "gisoo:" + imageModel
                         },
                         finalQuestion,
                         referenceImages = imageAttachmentsToSend,
-                        approvedMaxCredits = if (imageModel.isBlank() || imageModel == "auto" || imageModel.endsWith(":free")) 0L else pendingImageEstimateCredits
+                        approvedMaxCredits = if (imageModel.isBlank() || imageModel == "auto" || imageModel == "auto-free" || imageModel.endsWith(":free")) 0L else pendingImageEstimateCredits
                     )
                     val savedImage = dataStore.saveImage(bitmap, finalQuestion)
                     albumImages = dataStore.images()
-                    val generatedImageLabel = pendingImageEditModelName.ifBlank { if (imageModel.isBlank() || imageModel == "auto" || imageModel.endsWith(":free")) "مدل رایگان" else imageModel }
+                    val generatedImageLabel = pendingImageEditModelName.ifBlank { if (imageModel.isBlank() || imageModel == "auto" || imageModel == "auto-free" || imageModel.endsWith(":free")) "مدل رایگان" else imageModel }
                     messages.add(ChatMessage("تصویر با مدل «$generatedImageLabel» ساخته شد و در آلبوم ذخیره شد.", false, bitmap.asImageBitmap(), mediaPath = savedImage.file.absolutePath, mediaKind = "image"))
                     pendingImageEditModelName = ""
                     pendingImageIsEdit = false
