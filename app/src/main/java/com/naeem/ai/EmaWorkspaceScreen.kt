@@ -1273,7 +1273,7 @@ fun EmaWorkspaceScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) {
-                Icon(Icons.Default.Psychology, null, tint = Color(0xFFE5E5E5), modifier = Modifier.size(25.dp))
+                Icon(Icons.Default.SmartToy, null, tint = Color(0xFFE5E5E5), modifier = Modifier.size(25.dp))
                 Text("+", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Black,
                     modifier = Modifier.align(Alignment.TopEnd).offset(x = 2.dp, y = (-2).dp))
                 Text("+", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Black,
