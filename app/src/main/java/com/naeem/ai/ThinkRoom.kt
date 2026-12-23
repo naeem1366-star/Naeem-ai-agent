@@ -139,8 +139,8 @@ fun ThinkRoomScreen(
         Row(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onClose) { Icon(Icons.Default.ArrowBack, null, tint = ThinkText) }
             Column(Modifier.weight(1f)) {
-                Text("اتاق فکر", color = ThinkText, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                Text("از ایده تا اجرا", color = ThinkMuted, style = MaterialTheme.typography.bodySmall)
+                Text("شورای ایما", color = ThinkText, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text("بررسی چندجانبه و تصمیم‌سازی", color = ThinkMuted, style = MaterialTheme.typography.bodySmall)
             }
             Icon(Icons.Default.AutoAwesome, null, tint = ThinkMuted)
         }

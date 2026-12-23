@@ -85,8 +85,8 @@ fun ProfessionalVideoDashboard(
     gatewayUrl: String,
     accessToken: String,
     initialPrompt: String = "",
-    freeOnly: Boolean = false,
     initialModelId: String = "",
+    onOpenWallet: () -> Unit = {},
     initialReferenceImageBase64: String? = null,
     onVideoCreated: (ByteArray, String, String) -> Unit = { _, _, _ -> }
 ) {
@@ -120,6 +120,7 @@ fun ProfessionalVideoDashboard(
     var error by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf(false) }
     var showModelPicker by remember { mutableStateOf(false) }
+    var showCreditPaywall by remember { mutableStateOf(false) }
     var wizardStep by remember { mutableIntStateOf(0) }
     var resultBytes by remember { mutableStateOf<ByteArray?>(null) }
     val promptBringIntoViewRequester = remember { BringIntoViewRequester() }
@@ -130,58 +131,26 @@ fun ProfessionalVideoDashboard(
             error = ""
             runCatching { api.videoModelCatalog() }
                 .onSuccess { allModels ->
-                    val requestedModelId = initialModelId.trim()
-                    models = if (freeOnly) {
-                        allModels.filter { it.id.endsWith(":free") }
+                    val requestedModelId = initialModelId.trim().takeUnless { it.equals("auto-free", true) }.orEmpty()
+                    // Paid-only video catalogue. Free aliases are never shown or invoked.
+                    models = allModels.filterNot { it.id.endsWith(":free", true) }
+                    val preferred = models.firstOrNull { item ->
+                        item.id == requestedModelId ||
+                            item.id == "gisoo:$requestedModelId" ||
+                            item.id.removePrefix("gisoo:") == requestedModelId.removePrefix("gisoo:")
+                    }
+                    if (preferred != null) {
+                        selected = preferred
+                        seconds = preferred.seconds.firstOrNull() ?: 4
+                        size = preferred.sizes.firstOrNull() ?: "720x1280"
                     } else {
-                        // Keep the explicitly selected external model (for example OpenRouter Veo)
-                        // alongside the studio's native paid catalog. Previously this filter kept
-                        // only gisoo:* models, silently dropping the model chosen in the chat bar.
-                        allModels.filter { item ->
-                            item.id.startsWith("gisoo:") ||
-                                (requestedModelId.isNotBlank() && (
-                                    item.id == requestedModelId ||
-                                    item.id == "gisoo:$requestedModelId" ||
-                                    item.id.removePrefix("gisoo:") == requestedModelId.removePrefix("gisoo:")
-                                ))
-                        }
-                    }
-                    if (selected == null && models.isNotEmpty()) {
-                        val preferred = models.firstOrNull { item ->
-                            item.id == requestedModelId ||
-                                item.id == "gisoo:$requestedModelId" ||
-                                item.id.removePrefix("gisoo:") == requestedModelId.removePrefix("gisoo:")
-                        }
-                        val recommended = models.maxByOrNull { item ->
-                            val key = (item.name + " " + item.id).lowercase()
-                            when {
-                                key.contains("veo 3.1") || key.contains("veo3.1") || key.contains("veo-3.1") -> 100
-                                key.contains("seedance 2.5") || key.contains("seedance25") -> 95
-                                key.contains("kling 3") -> 90
-                                key.contains("gemini omni") -> 88
-                                key.contains("seedance 2") -> 85
-                                key.contains("veo") -> 80
-                                else -> 50
-                            }
-                        }
-                        if (requestedModelId.isNotBlank() && preferred == null) {
-                            // Never silently substitute Alibaba/another provider when the user
-                            // explicitly chose a different model in the composer.
-                            selected = null
-                            error = "مدل انتخاب‌شده «$requestedModelId» در فهرست ویدیوساز موجود نیست. برای جلوگیری از تولید با مدل اشتباه، مدل دیگری خودکار انتخاب نشد."
-                        } else {
-                            selected = preferred ?: recommended ?: models.first()
-                            seconds = selected?.seconds?.firstOrNull() ?: 4
-                            size = selected?.sizes?.firstOrNull() ?: "720x1280"
-                        }
-                    } else if (selected != null && models.none { it.id == selected?.id }) {
                         selected = null
+                        showModelPicker = models.isNotEmpty()
                     }
-                    status = when {
-                        models.isNotEmpty() && freeOnly -> "فقط مدل‌های رایگان قابل‌فراخوانی Experiential نمایش داده می‌شوند؛ با پایان سهمیه، ساخت متوقف می‌شود."
-                        models.isNotEmpty() -> "مدل‌های حرفه‌ای پولی EMA؛ برآورد هزینه پیش از شروع نمایش داده می‌شود."
-                        freeOnly -> "در حال حاضر هیچ مدل ویدیوساز رایگان و قابل‌فراخوانی در حساب Experiential پیدا نشد. هیچ مدل پولی جایگزین نمی‌شود."
-                        else -> "مدل حرفه‌ای پولی در دسترس نیست؛ فهرست را دوباره بررسی کن."
+                    status = if (models.isNotEmpty()) {
+                        "برای ساخت ویدیو یک مدل پولی انتخاب کن. هزینه پیش از شروع نمایش داده می‌شود؛ برای استفاده باید کیف پول ایما اعتبار کافی داشته باشد."
+                    } else {
+                        "فعلاً مدل پولی ویدیوساز در فهرست فعال نیست. بعداً دوباره بررسی کن یا از منوی مدل‌ها برگرد."
                     }
                 }
                 .onFailure { error = it.message ?: "دریافت فهرست مدل‌ها ناموفق بود." }
@@ -325,11 +294,11 @@ fun ProfessionalVideoDashboard(
             Box {
                 IconButton(onClick = {
                     if (running) return@IconButton
-                    if (selected != null) showModelPicker = true else onClose()
+                    if (models.isNotEmpty()) showModelPicker = true else onClose()
                 }, enabled = !running) {
                     Icon(
-                        if (selected != null) Icons.Default.Add else Icons.Default.ArrowBack,
-                        if (selected != null) "انتخاب مدل دیگر" else "بازگشت",
+                        if (models.isNotEmpty()) Icons.Default.Add else Icons.Default.ArrowBack,
+                        if (models.isNotEmpty()) "انتخاب مدل دیگر" else "بازگشت",
                         tint = silver
                     )
                 }
@@ -351,13 +320,12 @@ fun ProfessionalVideoDashboard(
                                         if (item.description.isNotBlank()) Text(item.description, color = muted, style = MaterialTheme.typography.labelSmall, maxLines = 2)
                                         Text(
                                             buildList {
-                                                if (item.id.endsWith(":free")) add("رایگان")
-                                                else if (item.id.startsWith("gisoo:")) add("پولی")
+                                                add("پولی · نیازمند اعتبار کیف پول")
                                                 if (item.imageInput) add("ورودی تصویر")
                                                 if (item.videoInput) add("ورودی ویدیو")
                                                 if (item.audio) add("صدا")
                                             }.joinToString(" • "),
-                                            color = if (item.id.endsWith(":free")) Color(0xFFBCE4C5) else SupraGlass.Ice,
+                                            color = SupraGlass.Ice,
                                             style = MaterialTheme.typography.labelSmall
                                         )
                                     }
@@ -393,7 +361,7 @@ fun ProfessionalVideoDashboard(
         }
 
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (accessToken.isBlank()) Text(if (freeOnly) "برای استفاده از ویدیوساز رایگان ابتدا وارد حساب ایما شو." else "برای استفاده از تولید ویدیوی حرفه‌ای ابتدا وارد حساب ایما شو.", color = Color(0xFFFFB2A8), style = MaterialTheme.typography.bodySmall)
+        if (accessToken.isBlank()) Text("برای استفاده از ویدیوساز پولی ابتدا وارد حساب ایما شو.", color = Color(0xFFFFB2A8), style = MaterialTheme.typography.bodySmall)
 
         if (selected == null) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -405,7 +373,7 @@ fun ProfessionalVideoDashboard(
             }
             if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (models.isEmpty() && !loading) {
-                Text(if (freeOnly) "فعلاً مدل ویدیوساز رایگان قابل‌استفاده‌ای برای حساب پیدا نشد. مدل‌های حرفه‌ای پولی در بخش جداگانه باقی می‌مانند." else "فهرست مدل‌های ویدیویی دریافت نشد؛ اتصال را بررسی و دوباره تلاش کن.", color = muted)
+                Text("فهرست مدل‌های پولی ویدیویی دریافت نشد؛ اتصال را بررسی و دوباره تلاش کن.", color = muted)
             } else if (models.isNotEmpty()) {
                 OutlinedButton(
                     onClick = { showModelPicker = true },
@@ -541,15 +509,25 @@ fun ProfessionalVideoDashboard(
         }
     }
 
+    if (showCreditPaywall) {
+        AlertDialog(
+            onDismissRequest = { showCreditPaywall = false },
+            title = { Text("اعتبار کافی نیست") },
+            text = { Text("اعتبار کیف پول ایما برای ساخت این ویدیو کافی نیست یا سهمیهٔ پولی شما به پایان رسیده است. برای ادامه، حساب‌تان را شارژ کنید.") },
+            confirmButton = {
+                TextButton(onClick = { showCreditPaywall = false; onOpenWallet() }) { Text("شارژ حساب / خرید اشتراک", color = SupraGlass.Ice) }
+            },
+            dismissButton = { TextButton(onClick = { showCreditPaywall = false }) { Text("بعداً") } }
+        )
+    }
+
     if (confirm && selected != null) {
         val model = selected!!
         AlertDialog(
             onDismissRequest = { confirm = false },
             title = { Text("تأیید تولید") },
             text = {
-                val charge = if (model.id.endsWith(":free")) {
-                    "این مدل از سهمیه رایگان Experiential استفاده می‌کند. اگر سهمیه تمام شود، درخواست متوقف می‌شود و به مدل پولی منتقل نخواهد شد."
-                } else {
+                val charge = run {
                     val unitEstimate = when {
                         model.pricePerSecondCredits > 0 -> model.pricePerSecondCredits * seconds
                         model.pricePerMinuteCredits > 0 -> model.pricePerMinuteCredits * seconds / 60.0
@@ -582,14 +560,14 @@ fun ProfessionalVideoDashboard(
                                 else -> model.pricePerRequestCredits
                             }
                             val estimate = unitEstimate * (model.sizeMultipliers[size] ?: 1.0)
-                            val approvedMaxCredits = if (model.id.endsWith(":free")) 0L
-                                else kotlin.math.ceil(estimate * 1.15).toLong().coerceAtLeast(1L)
+                            require(!model.id.endsWith(":free", true)) { "مدل رایگان در این بخش غیرفعال است؛ یک مدل پولی انتخاب کن." }
+                            val approvedMaxCredits = kotlin.math.ceil(estimate * 1.15).toLong().coerceAtLeast(1L)
                             val job = api.createVideo(
                                 model.id, finalPrompt, seconds, size, imageData,
                                 referenceImagesData, referenceVideoUrl, referenceAudioData, negativePrompt,
                                 approvedMaxCredits = approvedMaxCredits
                             )
-                            status = if (model.id.endsWith(":free")) "درخواست رایگان Experiential پذیرفته شد؛ در حال ساخت ویدیو…" else "درخواست پذیرفته شد؛ اعتبار لازم رزرو شد و پس از محاسبه مصرف واقعی تسویه می‌شود."
+                            status = "درخواست پذیرفته شد؛ اعتبار لازم رزرو شد و پس از محاسبه مصرف واقعی تسویه می‌شود."
                             val bytes = api.waitForVideo(job.id) { update ->
                                 withContext(Dispatchers.Main) {
                                     progress = update.progress
@@ -605,7 +583,17 @@ fun ProfessionalVideoDashboard(
                             progress = 100
                             status = "ویدیو آماده شد و در گالری EMA و همین گفتگو ذخیره شد."
                         } catch (e: Exception) {
-                            error = e.message ?: "تولید ویدیو ناموفق بود."; status = "فرآیند تولید کامل نشد."
+                            val detail = generateSequence<Throwable>(e) { it.cause }.joinToString(" ") { it.message.orEmpty() }
+                            val creditExhausted = listOf("HTTP 402", "INSUFFICIENT_AI_CREDIT", "PAID_ACCESS_REQUIRED", "INSUFFICIENT_CREDITS", "اعتبار کیف پول", "اعتبار کافی نیست")
+                                .any { detail.contains(it, ignoreCase = true) }
+                            if (creditExhausted) {
+                                error = ""
+                                showCreditPaywall = true
+                                status = "برای ادامه، کیف پول ایما را شارژ کن."
+                            } else {
+                                error = e.message ?: "تولید ویدیو ناموفق بود."
+                                status = "فرآیند تولید کامل نشد."
+                            }
                         } finally { running = false }
                     }
                 }) { Text("بله، تولید کن") }
