@@ -1046,6 +1046,7 @@ fun NaeemApp(
     var selectedImage by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
     var imageMode by remember { mutableStateOf(false) }
     var composerMode by remember { mutableStateOf("chat") }
+    var composerToolModelLabel by remember { mutableStateOf("") }
     var showImageCostConfirm by remember { mutableStateOf(false) }
     var pendingImagePrompt by remember { mutableStateOf("") }
     var pendingImageEstimateCredits by remember { mutableLongStateOf(0L) }
@@ -3453,12 +3454,32 @@ fun NaeemApp(
                                 ) {
                                     Row(Modifier.padding(horizontal = 7.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Icon(
-                                            if (composerMode == "video") Icons.Default.MovieCreation else Icons.Default.Psychology,
+                                            when (composerMode) {
+                                                "video" -> Icons.Default.MovieCreation
+                                                "image" -> Icons.Default.Image
+                                                "music" -> Icons.Default.MusicNote
+                                                "research" -> Icons.Default.Search
+                                                "voice_change" -> Icons.Default.GraphicEq
+                                                "speech_to_text" -> Icons.Default.Mic
+                                                "text_to_speech" -> Icons.Default.VolumeUp
+                                                "app" -> Icons.Default.Apps
+                                                else -> Icons.Default.Psychology
+                                            },
                                             null, tint = SupraGlass.Ice, modifier = Modifier.size(15.dp)
                                         )
                                         Spacer(Modifier.width(4.dp))
                                         Text(
-                                            when (composerMode) { "video" -> "ویدیو"; "image" -> "عکس"; else -> "چت" },
+                                            when (composerMode) {
+                                                "video" -> "ویدیو"
+                                                "image" -> "تصویر"
+                                                "music" -> "موسیقی"
+                                                "research" -> "جست‌وجو"
+                                                "voice_change" -> "تغییر صدا"
+                                                "speech_to_text" -> "گفتار به متن"
+                                                "text_to_speech" -> "متن به گفتار"
+                                                "app" -> "اپلیکیشن"
+                                                else -> "چت"
+                                            },
                                             color = Color.White, style = MaterialTheme.typography.labelSmall, maxLines = 1
                                         )
                                         Icon(Icons.Default.ExpandMore, null, tint = SupraGlass.Ice, modifier = Modifier.size(14.dp))
@@ -3472,17 +3493,47 @@ fun NaeemApp(
                                     DropdownMenuItem(
                                         text = { Text("چت", color = Color(0xFFE7ECF3)) },
                                         leadingIcon = { Icon(Icons.Default.Psychology, null, tint = Color(0xFFB8C8DC)) },
-                                        onClick = { composerMode = "chat"; emaPicker.selectedComposerModelType = "chat"; imageMode = false; showComposerModeMenu = false }
+                                        onClick = { composerMode = "chat"; composerToolModelLabel = ""; emaPicker.selectedComposerModelType = "chat"; imageMode = false; showComposerModeMenu = false }
                                     )
                                     DropdownMenuItem(
-                                        text = { Text("ساخت عکس", color = Color(0xFFE7ECF3)) },
+                                        text = { Text("ساخت تصویر", color = Color(0xFFE7ECF3)) },
                                         leadingIcon = { Icon(Icons.Default.Image, null, tint = Color(0xFFB8C8DC)) },
-                                        onClick = { composerMode = "image"; emaPicker.selectedComposerModelType = "image"; imageMode = true; showComposerModeMenu = false; openUnifiedModelPicker() }
+                                        onClick = { composerMode = "image"; composerToolModelLabel = ""; emaPicker.selectedComposerModelType = "image"; imageMode = true; showComposerModeMenu = false }
                                     )
                                     DropdownMenuItem(
                                         text = { Text("ساخت ویدیو", color = Color(0xFFE7ECF3)) },
                                         leadingIcon = { Icon(Icons.Default.MovieCreation, null, tint = Color(0xFFB8C8DC)) },
-                                        onClick = { composerMode = "video"; imageMode = false; showComposerModeMenu = false }
+                                        onClick = { composerMode = "video"; composerToolModelLabel = ""; imageMode = false; showComposerModeMenu = false }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("ساخت موسیقی", color = Color(0xFFE7ECF3)) },
+                                        leadingIcon = { Icon(Icons.Default.MusicNote, null, tint = Color(0xFFB8C8DC)) },
+                                        onClick = { composerMode = "music"; composerToolModelLabel = ""; imageMode = false; showComposerModeMenu = false }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("جست‌وجوگر و تحقیق", color = Color(0xFFE7ECF3)) },
+                                        leadingIcon = { Icon(Icons.Default.Search, null, tint = Color(0xFFB8C8DC)) },
+                                        onClick = { composerMode = "research"; composerToolModelLabel = "جست‌وجوی وب"; imageMode = false; showComposerModeMenu = false }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("تبدیل متن به گفتار", color = Color(0xFFE7ECF3)) },
+                                        leadingIcon = { Icon(Icons.Default.VolumeUp, null, tint = Color(0xFFB8C8DC)) },
+                                        onClick = { composerMode = "text_to_speech"; composerToolModelLabel = ""; imageMode = false; showComposerModeMenu = false }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("تبدیل گفتار به متن", color = Color(0xFFE7ECF3)) },
+                                        leadingIcon = { Icon(Icons.Default.Mic, null, tint = Color(0xFFB8C8DC)) },
+                                        onClick = { composerMode = "speech_to_text"; composerToolModelLabel = ""; imageMode = false; showComposerModeMenu = false }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("تغییر صدا", color = Color(0xFFE7ECF3)) },
+                                        leadingIcon = { Icon(Icons.Default.GraphicEq, null, tint = Color(0xFFB8C8DC)) },
+                                        onClick = { composerMode = "voice_change"; composerToolModelLabel = ""; imageMode = false; showComposerModeMenu = false }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("ساخت اپلیکیشن", color = Color(0xFFE7ECF3)) },
+                                        leadingIcon = { Icon(Icons.Default.Apps, null, tint = Color(0xFFB8C8DC)) },
+                                        onClick = { composerMode = "app"; composerToolModelLabel = ""; imageMode = false; showComposerModeMenu = false }
                                     )
                                 }
                             }
@@ -3491,6 +3542,12 @@ fun NaeemApp(
                                     when (composerMode) {
                                         "video" -> { emaPicker.selectedComposerModelType = "video"; openUnifiedModelPicker() }
                                         "image" -> { emaPicker.selectedComposerModelType = "image"; openUnifiedModelPicker() }
+                                        "music" -> openChatToolChooser(ChatToolIntentType.MUSIC, prompt, selectedImageBase64)
+                                        "research" -> openChatToolChooser(ChatToolIntentType.RESEARCH, prompt, selectedImageBase64)
+                                        "voice_change" -> openChatToolChooser(ChatToolIntentType.VOICE_CHANGE, prompt, selectedImageBase64)
+                                        "speech_to_text" -> openChatToolChooser(ChatToolIntentType.SPEECH_TO_TEXT, prompt, selectedImageBase64)
+                                        "text_to_speech" -> openChatToolChooser(ChatToolIntentType.TEXT_TO_SPEECH, prompt, selectedImageBase64)
+                                        "app" -> openChatToolChooser(ChatToolIntentType.APP, prompt, selectedImageBase64)
                                         else -> { emaPicker.selectedComposerModelType = "chat"; openUnifiedModelPicker() }
                                     }
                                 },
@@ -3505,6 +3562,12 @@ fun NaeemApp(
                                     Spacer(Modifier.width(4.dp))
                                     Text(
                                         when {
+                                            composerMode == "music" -> composerToolModelLabel.ifBlank { "انتخاب مدل موسیقی" }
+                                            composerMode == "research" -> "جست‌وجوی وب"
+                                            composerMode == "voice_change" -> composerToolModelLabel.ifBlank { "انتخاب مدل تغییر صدا" }
+                                            composerMode == "speech_to_text" -> composerToolModelLabel.ifBlank { "انتخاب مدل گفتار به متن" }
+                                            composerMode == "text_to_speech" -> composerToolModelLabel.ifBlank { "انتخاب مدل گفتار" }
+                                            composerMode == "app" -> composerToolModelLabel.ifBlank { "انتخاب مدل اپلیکیشن" }
                                             composerMode == "video" && selectedProfessionalVideoModel.equals("auto-free", true) -> "رایگان ایما"
                                             composerMode == "video" -> selectedProfessionalVideoModel.removePrefix("gisoo:").ifBlank { "مدل ویدیو" }
                                             composerMode == "image" && imageModel.equals("auto-free", true) -> "رایگان ایما"
@@ -4098,6 +4161,11 @@ fun NaeemApp(
                                                         val selectedModel = pendingChatToolSelectedModel
                                                         val requestText = pendingChatToolPrompt
                                                         val reference = pendingChatToolReference
+                                                        composerToolModelLabel = if (selectedTool == ChatToolIntentType.RESEARCH) {
+                                                            "جست‌وجوی وب"
+                                                        } else {
+                                                            selectedModel?.let { "${it.provider} · ${cleanEmaModelName(it.name)}" }.orEmpty()
+                                                        }
                                                         showChatToolChooser = false
                                                         pendingChatToolShowDetails = false
                                                         when (selectedTool) {
