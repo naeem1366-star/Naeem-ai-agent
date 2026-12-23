@@ -4635,7 +4635,9 @@ Deno.serve(async (request: Request) => {
     }
 
     const requestedModelId = requestedProvider.startsWith("experiential_model:")
-      ? requestedProvider.slice("experiential_model:".length) : "";
+      ? requestedProvider.slice("experiential_model:".length)
+      : requestedProvider.startsWith("openrouter_free:")
+        ? requestedProvider.slice("openrouter_free:".length) : "";
     if (!validProviderChoices.has(requestedProvider) &&
         !(requestedModelId && /^[a-zA-Z0-9._:/-]{1,180}$/.test(requestedModelId))) {
       return reply({ error: { code: "INVALID_PROVIDER_SELECTION", message: "موتور انتخاب‌شده معتبر نیست." } }, 400);
@@ -4675,7 +4677,7 @@ Deno.serve(async (request: Request) => {
     // OpenRouter is the first automatic free lane so verified NVIDIA Nemotron
     // models can be preferred. The catalog resolver enforces modality and zero-cost
     // eligibility; Groq and Experiential remain independent automatic fallbacks.
-    if (requestedProvider === "auto") {
+    if (requestedProvider === "auto" || requestedProvider.startsWith("openrouter_free:")) {
       const openRouterKey = Deno.env.get("OPENROUTER_API_KEY") || "";
       if (openRouterKey) {
         const openRouterFreeProvider = {
@@ -4695,6 +4697,9 @@ Deno.serve(async (request: Request) => {
         // OpenRouter is the first verified-free automatic route for text and vision.
         // Groq key 1, Groq key 2, and Experiential remain free fallbacks.
         candidates.unshift(openRouterFreeProvider);
+        if (requestedProvider.startsWith("openrouter_free:")) {
+          candidates.push(...configuredFreeProviders);
+        }
       }
     }
 
@@ -4956,6 +4961,10 @@ Deno.serve(async (request: Request) => {
             : [String(providerPayload.model || "")].filter(Boolean);
         if (provider.experiential && requestedProvider === "experiential_luna") modelCandidates = modelCandidates.filter((id) => /gpt-6-luna|luna/i.test(id));
         if (provider.experiential && requestedProvider === "experiential_deepseek") modelCandidates = modelCandidates.filter((id) => /deepseek/i.test(id));
+        if (provider.openrouterFree && requestedProvider.startsWith("openrouter_free:") && requestedModelId) {
+          const selectedFirst = modelCandidates.filter((id) => id === requestedModelId);
+          if (selectedFirst.length) modelCandidates = [...selectedFirst, ...modelCandidates.filter((id) => id !== requestedModelId)];
+        }
         if (provider.experiential && requestedModelId) {
           const selectedFirst = modelCandidates.filter((id) => id === requestedModelId);
           if (selectedFirst.length) {
