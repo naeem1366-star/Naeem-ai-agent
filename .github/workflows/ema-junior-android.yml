@@ -1,4 +1,5 @@
 name: EMA Junior Android
+# Build on the latest Junior onboarding and crash-fix changes.
 
 on:
   push:
