@@ -119,7 +119,8 @@ private fun JuniorApp(auth: AuthRepository) {
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     val juniorApi = remember { JuniorApi(auth) }
-    val familyVault = remember { FamilyVault(LocalContext.current.applicationContext) }
+    val appContext = LocalContext.current.applicationContext
+    val familyVault = remember(appContext) { FamilyVault(appContext) }
     var courses by remember { mutableStateOf<List<JuniorCourse>>(emptyList()) }
     var missions by remember { mutableStateOf<List<JuniorMission>>(emptyList()) }
     var newsItems by remember { mutableStateOf<List<JuniorNewsItem>>(emptyList()) }
