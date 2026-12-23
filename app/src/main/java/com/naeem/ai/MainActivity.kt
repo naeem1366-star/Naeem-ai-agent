@@ -3611,12 +3611,13 @@ fun NaeemApp(
                                 ) {
                                     Text("+", color = SupraGlass.Ice, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                                     Icon(
-                                        painterResource(R.drawable.ic_brain_small),
+                                        painterResource(R.drawable.ic_brain_mark),
                                         contentDescription = if (isEnglish) "Intelligence" else "اینتلیجنس",
                                         tint = SupraGlass.Ice,
-                                        modifier = Modifier.size(17.dp).padding(horizontal = 1.dp)
+                                        modifier = Modifier.size(19.dp)
                                     )
-                                    Text("+", color = SupraGlass.Ice, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                    Spacer(Modifier.width(1.dp))
+                                    Text("Intelligence", color = SupraGlass.Ice, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
                                 IconButton(
