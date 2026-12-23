@@ -3593,7 +3593,7 @@ fun NaeemApp(
                                 modifier = Modifier.size(32.dp).padding(start = 2.dp).onGloballyPositioned { toolbarPlusBounds = it.boundsInWindow() }
                             ) {
                                 Row(
-                                    Modifier.size(25.dp),
+                                    Modifier.width(30.dp).height(25.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.Center
                                 ) {
