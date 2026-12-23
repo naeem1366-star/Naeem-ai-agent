@@ -489,6 +489,37 @@ h1{font-size:clamp(34px,4.9vw,62px)}
 </style>
 <style id="ema-welcome-cleanup">.ema-welcome-subtitle{display:none!important}</style>
 <style id="ema-no-welcome-cta">#ema-welcome-enter{display:none!important}</style>
+<style id="ema-junior-home">
+.junior-section{padding:76px 0 82px;position:relative;overflow:hidden}
+.junior-shell{position:relative;display:grid;grid-template-columns:1.15fr .85fr;align-items:center;gap:26px;padding:38px;border:1px solid #9aabff35;border-radius:30px;background:radial-gradient(ellipse at 82% 25%,#8c72ff22,transparent 42%),linear-gradient(125deg,#101d34,#151b37 58%,#211b3c);box-shadow:0 24px 70px #0005}
+.junior-copy{position:relative;z-index:2}
+.junior-kicker{display:inline-flex;align-items:center;gap:9px;padding:8px 13px;border:1px solid #8cebdc55;border-radius:30px;color:#a8f3e8;background:#74e7d510;font-size:10px;letter-spacing:1px}
+.junior-pulse{width:7px;height:7px;border-radius:50%;background:#83f0d9;box-shadow:0 0 12px #83f0d9}
+.junior-copy h2{font-size:clamp(30px,4vw,48px);line-height:1.45;margin:18px 0 10px}
+.junior-copy h2 span{background:linear-gradient(90deg,#9bf1e2,#b6a4ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.junior-lead{font-size:14px;line-height:2.1;color:#c0cce2;max-width:620px;margin:0}
+.junior-actions{display:flex;gap:11px;flex-wrap:wrap;margin-top:23px}
+.junior-download,.junior-more{min-height:50px;display:inline-flex;align-items:center;justify-content:center;gap:12px;padding:0 19px;border-radius:13px;font-size:12px;font-weight:800}
+.junior-download{color:#081925;background:linear-gradient(110deg,#8debdc,#b3a2ff);box-shadow:0 12px 32px #8e9cff25}
+.junior-download span{direction:ltr;font-size:10px;opacity:.8}
+.junior-more{border:1px solid #ffffff30;background:#ffffff09;color:#eef3ff}
+.junior-note{font-size:10px;line-height:1.9;color:#91a1bd;margin:12px 0 0}
+.junior-orb-wrap{position:relative;min-height:250px;display:grid;place-items:center;isolation:isolate}
+.junior-orb{width:170px;height:170px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 30% 23%,#fff 0%,#d9fff9 7%,#80e8e4 22%,#4c7bc8 55%,#20244f 82%);box-shadow:inset -22px -25px 42px #050b2b99,inset 10px 10px 25px #fff8,0 0 48px #76e8df77,0 0 110px #9a83ff55;animation:juniorFloat 5s ease-in-out infinite;z-index:2}
+.junior-orb span{font-size:29px;font-weight:800;color:#fff;text-shadow:0 2px 15px #101a4d}
+.junior-orbit{position:absolute;width:280px;height:105px;border:1px solid #a6f5e8a6;border-radius:50%;transform:rotate(-25deg);animation:juniorSpin 12s linear infinite}
+.junior-orbit.two{width:330px;height:125px;border-color:#b9a2ff8a;transform:rotate(55deg);animation-duration:17s;animation-direction:reverse}
+.junior-star{position:absolute;color:#c8fff3;text-shadow:0 0 15px #7cebdc;font-size:23px}.junior-star.star-a{top:18%;right:15%}.junior-star.star-b{bottom:18%;left:14%;color:#d5c4ff}
+.junior-features{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:18px}
+.junior-features article{padding:19px;border:1px solid #ffffff1b;border-radius:19px;background:linear-gradient(145deg,#111d31dd,#12172bdd);min-height:155px}
+.junior-features article>span{font-size:23px;display:block;margin-bottom:8px}
+.junior-features h3{font-size:14px;margin:0 0 6px;color:#f0f4ff}
+.junior-features p{font-size:11px;line-height:1.9;color:#aebbd2;margin:0}
+@keyframes juniorFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-11px)}}
+@keyframes juniorSpin{to{rotate:360deg}}
+@media(max-width:760px){.junior-section{padding:48px 0}.junior-shell{grid-template-columns:1fr;padding:24px 19px;gap:4px;text-align:center}.junior-orb-wrap{grid-row:1;min-height:220px}.junior-copy{grid-row:2}.junior-lead{margin:auto}.junior-actions{justify-content:center}.junior-features{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.junior-features article{padding:14px;min-height:165px}}
+@media(max-width:430px){.junior-features{grid-template-columns:1fr}.junior-features article{min-height:0}.junior-copy h2{font-size:31px}.junior-download,.junior-more{width:100%}.junior-orbit{width:245px}.junior-orbit.two{width:285px}}
+</style>
 </head>
 <body>
 <div id="ema-welcome-splash" aria-label="انیمیشن آغازین ایما" data-intro-revision="2"><div id="ema-welcome-orb" class="ema-particle-orb ema-landing-orb" data-ema-particle-orb></div><div class="ema-welcome-controls"><h1 class="ema-welcome-slogan">تو زندگی کن؛ ایما حواسش هست.</h1></div></div>
@@ -499,6 +530,7 @@ h1{font-size:clamp(34px,4.9vw,62px)}
  <div class="brand"><strong>EMA</strong><small>YOUR LIFE · ONE INTELLIGENCE</small></div>
  <nav class="nav">
   <a href="#how-it-works">قابلیت‌ها</a>
+  <a href="#ema-junior">ایما جونیور</a>
   <a href="#telegram-assistant">ربات تلگرام</a>
   <a id="android-download-top" href="https://github.com/naeem1366-star/Naeem-ai-agent/releases/download/ema-android-latest/EMA-Android.apk">اندروید <span id="android-version-top">v107</span> ↓</a>
   <button type="button" onclick="showIosInstallGuide()">نسخه iOS</button>
@@ -644,6 +676,30 @@ h1{font-size:clamp(34px,4.9vw,62px)}
 <div class="demo-feature-note"><b>حریم خصوصی و شفافیت:</b> اطلاعات شخصی با اجازه و کنترل تو نگهداری می‌شوند. می‌توانی موارد ذخیره‌شده را مرور و اصلاح کنی؛ قابلیت‌های هر بخش نیز به اتصال‌ها و سرویس‌های فعال وابسته است.</div>
 </section>
 <section class="section" id="applications" style="padding-top:0"><div class="band"><div><h2>اپلیکیشن ایما</h2><p>برای ورود به فضای اصلی ایما، نسخهٔ وب را باز کن. گفت‌وگو و بخش‌های مختلف ایما از همین‌جا در دسترس‌اند.</p></div><div class="hero-actions" style="display:flex;gap:10px;flex-wrap:wrap;margin:0"><a class="btn btn-main" href="app.html">ورود به وب‌اپ ایما ↗</a><a class="btn btn-ghost" id="android-download" href="https://github.com/naeem1366-star/Naeem-ai-agent/releases/download/ema-android-latest/EMA-Android.apk">دانلود اپلیکیشن اندروید <span id="android-version">v107</span> ↓</a><a class="btn btn-ghost" id="desktop-bridge-download" href="https://github.com/naeem1366-star/Naeem-ai-agent/releases/download/ema-desktop-bridge-alpha1/NaeemAI-DesktopBridge-Setup-alpha1.exe">دانلود نسخه کامپیوتر · اتصال ویندوز ↓</a><button class="btn btn-ghost" type="button" onclick="showIosInstallGuide()">نصب نسخه iOS ↗</button></div></div></section>
+
+<section id="ema-junior" class="junior-section" aria-labelledby="junior-title">
+ <div class="junior-shell">
+  <div class="junior-copy">
+   <div class="junior-kicker"><span class="junior-pulse"></span> EMA JUNIOR · LEARN · CREATE · PLAY</div>
+   <h2 id="junior-title">ایما جونیور؛<br><span>دنیایی برای یاد گرفتن و ساختن</span></h2>
+   <p class="junior-lead">یک همراه هوشمند و خلاق برای نوجوانان ۱۰ تا ۱۵ سال؛ جایی برای گفت‌وگو با هوش مصنوعی، کشف موضوعات تازه، یادگیری مهارت‌ها و تبدیل ایده‌ها به پروژه‌های دیجیتال.</p>
+   <div class="junior-actions">
+    <a class="junior-download" href="https://github.com/naeem1366-star/Naeem-ai-agent/actions/runs/51323101040" target="_blank" rel="noopener">دانلود نسخه آزمایشی اندروید <span>APK ↓</span></a>
+    <a class="junior-more" href="https://github.com/naeem1366-star/Naeem-ai-agent" target="_blank" rel="noopener">آشنایی با پروژه ↗</a>
+   </div>
+   <p class="junior-note">نسخه آزمایشی؛ فایل APK در بخش Artifacts صفحه ساخت GitHub قرار دارد و برای دریافت آن ممکن است ورود به حساب GitHub لازم باشد.</p>
+  </div>
+  <div class="junior-orb-wrap" aria-hidden="true"><div class="junior-orb"><span>نیک</span></div><i class="junior-orbit one"></i><i class="junior-orbit two"></i><b class="junior-star star-a">✦</b><b class="junior-star star-b">✧</b></div>
+ </div>
+ <div class="junior-features">
+  <article><span>🤖</span><h3>گفت‌وگو با نیک</h3><p>با نیک، ربات هوشمند ایما جونیور، حرف بزن؛ سؤال بپرس، جواب بگیر و ایده‌هایت را با او جلو ببر.</p></article>
+  <article><span>🧠</span><h3>یادگیری هوشمند</h3><p>موضوعات علمی و آموزشی را با توضیح‌های ساده، کارت‌های دیداری و تمرین‌های تعاملی کشف کن.</p></article>
+  <article><span>🌍</span><h3>یادگیری زبان و طبیعت</h3><p>واژه‌های انگلیسی را تمرین کن، با دنیای طبیعت آشنا شو و مأموریت‌های اکتشافی انجام بده.</p></article>
+  <article><span>🎮</span><h3>بازی‌سازی و ساخت پروژه</h3><p>ایده بازی یا اپلیکیشن خودت را تعریف کن و با کمک هوش مصنوعی آن را به یک پروژه دیجیتال تبدیل کن.</p></article>
+  <article><span>💬</span><h3>دوستی و گفت‌وگوی امن</h3><p>در فضای اجتماعی مخصوص نوجوانان، محتوا و گفت‌وگوها با ابزارهای ایمنی و نظارت هوشمند مدیریت می‌شوند.</p></article>
+  <article><span>⭐</span><h3>مأموریت و پیشرفت</h3><p>با انجام فعالیت‌های آموزشی و مأموریت‌های واقعی، امتیاز و تجربه جمع کن و مهارت‌های تازه باز کن.</p></article>
+ </div>
+</section>
 
 <section id="telegram-assistant" class="section" aria-labelledby="telegram-title">
  <div class="telegram-showcase">
