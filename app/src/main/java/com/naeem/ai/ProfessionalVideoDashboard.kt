@@ -128,11 +128,13 @@ fun ProfessionalVideoDashboard(
         scope.launch {
             loading = true
             error = ""
-            runCatching { if (freeOnly) api.freeVideoModelCatalog() else api.videoModelCatalog() }
+            runCatching { api.videoModelCatalog() }
                 .onSuccess { allModels ->
                     val requestedModelId = initialModelId.trim().takeUnless { it.equals("auto-free", true) }.orEmpty()
                     models = if (freeOnly) {
-                        allModels.filter { it.id.endsWith(":free") }
+                        // Keep the live free lane first, but expose paid alternatives in this same
+                        // screen when no free model is callable. Paid models are never auto-selected.
+                        allModels
                     } else {
                         // Keep the explicitly selected external model (for example OpenRouter Veo)
                         // alongside the studio's native paid catalog. Previously this filter kept
@@ -152,7 +154,9 @@ fun ProfessionalVideoDashboard(
                                 item.id == "gisoo:$requestedModelId" ||
                                 item.id.removePrefix("gisoo:") == requestedModelId.removePrefix("gisoo:")
                         }
-                        val recommended = models.maxByOrNull { item ->
+                        val recommended = if (freeOnly) {
+                            models.firstOrNull { it.id.endsWith(":free") }
+                        } else models.maxByOrNull { item ->
                             val key = (item.name + " " + item.id).lowercase()
                             when {
                                 key.contains("veo 3.1") || key.contains("veo3.1") || key.contains("veo-3.1") -> 100
@@ -170,7 +174,7 @@ fun ProfessionalVideoDashboard(
                             selected = null
                             error = "مدل انتخاب‌شده «$requestedModelId» در فهرست ویدیوساز موجود نیست. برای جلوگیری از تولید با مدل اشتباه، مدل دیگری خودکار انتخاب نشد."
                         } else {
-                            selected = preferred ?: recommended ?: models.first()
+                            selected = preferred ?: recommended ?: models.firstOrNull()?.takeUnless { freeOnly && !it.id.endsWith(":free") }
                             seconds = selected?.seconds?.firstOrNull() ?: 4
                             size = selected?.sizes?.firstOrNull() ?: "720x1280"
                         }
@@ -178,9 +182,10 @@ fun ProfessionalVideoDashboard(
                         selected = null
                     }
                     status = when {
-                        models.isNotEmpty() && freeOnly -> "فقط مدل‌های رایگان قابل‌فراخوانی Experiential نمایش داده می‌شوند؛ با پایان سهمیه، ساخت متوقف می‌شود."
+                        models.isNotEmpty() && freeOnly && models.any { it.id.endsWith(":free") } -> "مدل رایگان در اولویت است؛ از فهرست بالا می‌توانی مدل‌های جایگزین را هم ببینی. مدل پولی فقط با انتخاب و تأیید تو اجرا می‌شود."
+                        models.isNotEmpty() && freeOnly -> "مدل رایگان فعلاً در دسترس نیست؛ از فهرست بالا یک جایگزین انتخاب کن. قبل از ساخت، هزینه نمایش داده می‌شود و بدون تأیید تو چیزی اجرا نمی‌شود."
                         models.isNotEmpty() -> "مدل‌های حرفه‌ای پولی EMA؛ برآورد هزینه پیش از شروع نمایش داده می‌شود."
-                        freeOnly -> "در حال حاضر هیچ مدل ویدیوساز رایگان و قابل‌فراخوانی در حساب Experiential پیدا نشد. هیچ مدل پولی جایگزین نمی‌شود."
+                        freeOnly -> "فعلاً مدلی در فهرست حساب پیدا نشد. می‌توانی بعداً دوباره بررسی کنی یا از منوی پایین مدل دیگری انتخاب کنی."
                         else -> "مدل حرفه‌ای پولی در دسترس نیست؛ فهرست را دوباره بررسی کن."
                     }
                 }
@@ -325,7 +330,7 @@ fun ProfessionalVideoDashboard(
             Box {
                 IconButton(onClick = {
                     if (running) return@IconButton
-                    if (selected != null) showModelPicker = true else onClose()
+                    if (models.isNotEmpty()) showModelPicker = true else onClose()
                 }, enabled = !running) {
                     Icon(
                         if (selected != null) Icons.Default.Add else Icons.Default.ArrowBack,
@@ -352,7 +357,7 @@ fun ProfessionalVideoDashboard(
                                         Text(
                                             buildList {
                                                 if (item.id.endsWith(":free")) add("رایگان")
-                                                else if (item.id.startsWith("gisoo:")) add("پولی")
+                                                else add("پولی · نیازمند تأیید")
                                                 if (item.imageInput) add("ورودی تصویر")
                                                 if (item.videoInput) add("ورودی ویدیو")
                                                 if (item.audio) add("صدا")
