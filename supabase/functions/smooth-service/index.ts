@@ -431,9 +431,9 @@ Deno.serve(async (request: Request) => {
     const netarzBase = (Deno.env.get("NETARZ_BASE_URL") || Deno.env.get("CHAT_PRIMARY_BASE_URL") || "https://netarz.ir/api/ai/v1").replace(/\/+$/, "");
     const gapKey = Deno.env.get("CHAT_SECONDARY_API_KEY") || Deno.env.get("CHAT_SECONDARY_APLIKEY") || "";
     const gapBase = (Deno.env.get("CHAT_SECONDARY_BASE_URL") || "https://api.gapgpt.app/v1").replace(/\/+$/, "");
-    const cloudflareToken = Deno.env.get("CLOUDFLARE_API_TOKEN") || "";
-    const cloudflareAccountId = Deno.env.get("CLOUDFLARE_ACCOUNT_ID") || "";
-    const cloudflareFreeOnly = Deno.env.get("CLOUDFLARE_WORKERS_AI_FREE_ONLY") === "true";
+    const cloudflareToken = (Deno.env.get("CLOUDFLARE_API_TOKEN") || Deno.env.get("Cloudflare_EMA_Workers_AI") || "");
+    const cloudflareAccountId = (Deno.env.get("CLOUDFLARE_ACCOUNT_ID") || "0eb418e8871fcd2072e620254b6084d1");
+    const cloudflareFreeOnly = Deno.env.get("CLOUDFLARE_WORKERS_AI_FREE_ONLY") !== "false";
     const openRouterKey = Deno.env.get("OPENROUTER_API_KEY") || "";
     const openRouterBase = "https://openrouter.ai/api/v1";
     const openRouterModel = Deno.env.get("OPENROUTER_CHAT_MODEL") || "openai/gpt-4o";
@@ -441,8 +441,8 @@ Deno.serve(async (request: Request) => {
       ...(cloudflareToken && cloudflareAccountId && cloudflareFreeOnly ? [{
         name: "Cloudflare Workers AI", key: cloudflareToken,
         base: "https://api.cloudflare.com/client/v4/accounts/" + cloudflareAccountId + "/ai/v1",
-        model: "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
-        visionModel: "@cf/meta/llama-3.2-11b-vision-instruct",
+        model: "@cf/meta/llama-3.1-8b-instruct-fast",
+        visionModel: "@cf/qwen/qwen3.8-27b",
         imageModel: "@cf/black-forest-labs/flux-1-schnell",
         speechModel: "", cloudflare: true,
       }] : []),
@@ -460,7 +460,7 @@ Deno.serve(async (request: Request) => {
         name: "Groq", key: Deno.env.get("GROQ_API_KEY") || "",
         base: "https://api.groq.com/openai/v1",
         model: Deno.env.get("GROQ_CHAT_MODEL") || "openai/gpt-oss-120b",
-        visionModel: Deno.env.get("GROQ_VISION_MODEL") || "",
+        visionModel: Deno.env.get("GROQ_VISION_MODEL") || "qwen/qwen3.8-27b",
         imageModel: "", speechModel: "",
       },
       // Second Groq credential: retry the same free route with key 2 if key 1 fails.
@@ -468,7 +468,7 @@ Deno.serve(async (request: Request) => {
         name: "Groq", key: Deno.env.get("GROQ_API_KEY2") || "",
         base: "https://api.groq.com/openai/v1",
         model: Deno.env.get("GROQ_CHAT_MODEL") || "openai/gpt-oss-120b",
-        visionModel: Deno.env.get("GROQ_VISION_MODEL") || "",
+        visionModel: Deno.env.get("GROQ_VISION_MODEL") || "qwen/qwen3.8-27b",
         imageModel: "", speechModel: "",
       },
       // Z.ai standard API remains available after the requested Experiential -> Groq order.
@@ -1013,8 +1013,8 @@ Deno.serve(async (request: Request) => {
           role: roleFor(index),
           model: provider.model,
         })),
-        image: { primary: "Cloudflare Workers AI (free-only when explicitly enabled)", fallback: "Experiential Labs (verified free models)", configured: !!(Deno.env.get("CLOUDFLARE_API_TOKEN") && Deno.env.get("CLOUDFLARE_ACCOUNT_ID") && Deno.env.get("CLOUDFLARE_WORKERS_AI_FREE_ONLY") === "true") || !!Deno.env.get("EXPLABS_API_KEY") },
-        vision: { primary: "Cloudflare Workers AI (free-only when explicitly enabled)", fallbacks: ["Groq / verified free vision models"], configured: !!(Deno.env.get("CLOUDFLARE_API_TOKEN") && Deno.env.get("CLOUDFLARE_ACCOUNT_ID") && Deno.env.get("CLOUDFLARE_WORKERS_AI_FREE_ONLY") === "true") || !!Deno.env.get("EXPLABS_API_KEY") },
+        image: { primary: "Cloudflare Workers AI (free-only when explicitly enabled)", fallback: "Experiential Labs (verified free models)", configured: !!((Deno.env.get("CLOUDFLARE_API_TOKEN") || Deno.env.get("Cloudflare_EMA_Workers_AI")) && (Deno.env.get("CLOUDFLARE_ACCOUNT_ID") || "0eb418e8871fcd2072e620254b6084d1") && Deno.env.get("CLOUDFLARE_WORKERS_AI_FREE_ONLY") !== "false") || !!Deno.env.get("EXPLABS_API_KEY") },
+        vision: { primary: "Cloudflare Workers AI (free-only when explicitly enabled)", fallbacks: ["Groq / verified free vision models"], configured: !!((Deno.env.get("CLOUDFLARE_API_TOKEN") || Deno.env.get("Cloudflare_EMA_Workers_AI")) && (Deno.env.get("CLOUDFLARE_ACCOUNT_ID") || "0eb418e8871fcd2072e620254b6084d1") && Deno.env.get("CLOUDFLARE_WORKERS_AI_FREE_ONLY") !== "false") || !!Deno.env.get("EXPLABS_API_KEY") },
         speech: { primary: "Gisoo (NetArz)", fallback: null, configured: !!netarz },
         transcription: { primary: "Groq", model: "whisper-large-v3", configured: !!Deno.env.get("GROQ_API_KEY") },
         webSearch: { configured: !!Deno.env.get("EMA_SEARCH_API_KEY"), provider: Deno.env.get("EMA_SEARCH_PROVIDER") || "brave" },
@@ -1519,17 +1519,8 @@ Deno.serve(async (request: Request) => {
         }
       }
 
-      // Never spend Gisoo balance unless the user explicitly opted in on this request.
-      if (!forcePaid && body?.allow_paid_fallback !== true) {
-        return reply({
-          error: {
-            code: groqFailure,
-            message: groqKey
-              ? "تحلیل تصویر با Groq انجام نشد. هیچ هزینه‌ای از کیف پول EMA کسر نشده؛ برای استفاده از مسیر پولی گیسو باید جایگزینی پولی را صریحاً فعال کنی."
-              : "کلید Groq برای تحلیل تصویر روی سرور تنظیم نشده است. هیچ هزینه‌ای از کیف پول EMA کسر نشده؛ مسیر پولی گیسو فقط با اجازه صریح قابل استفاده است.",
-          },
-        }, 503);
-      }
+      // Automatically fall back to the least-expensive priced Gisoo vision model
+      // after the free attempt. EMA wallet reservation/settlement is handled below.
 
       let gisooAccess: any = null;
       try {
@@ -1656,32 +1647,41 @@ Deno.serve(async (request: Request) => {
         // Cloudflare Workers AI is tried first only when the operator explicitly confirms
         // this account is restricted to its free allowance. Reference-image requests skip
         // FLUX.1 Schnell because this model is text-to-image, not image editing.
-        const cfToken = Deno.env.get("CLOUDFLARE_API_TOKEN") || "";
-        const cfAccountId = Deno.env.get("CLOUDFLARE_ACCOUNT_ID") || "";
-        const cfFreeOnly = Deno.env.get("CLOUDFLARE_WORKERS_AI_FREE_ONLY") === "true";
+        const cfToken = (Deno.env.get("CLOUDFLARE_API_TOKEN") || Deno.env.get("Cloudflare_EMA_Workers_AI") || "");
+        const cfAccountId = (Deno.env.get("CLOUDFLARE_ACCOUNT_ID") || "0eb418e8871fcd2072e620254b6084d1");
+        const cfFreeOnly = Deno.env.get("CLOUDFLARE_WORKERS_AI_FREE_ONLY") !== "false";
         if (cfToken && cfAccountId && cfFreeOnly && inputImages.length === 0) {
-          try {
-            const cfResponse = await fetch(
-              "https://api.cloudflare.com/client/v4/accounts/" + cfAccountId + "/ai/run/@cf/black-forest-labs/flux-1-schnell",
-              {
-                method: "POST",
-                headers: { Authorization: "Bearer " + cfToken, "Content-Type": "application/json", Accept: "application/json" },
-                body: JSON.stringify({ prompt }),
-                signal: AbortSignal.timeout(180000),
-              },
-            );
-            if (!cfResponse.ok) throw new Error("Cloudflare Workers AI image HTTP " + cfResponse.status);
-            const cfJson: any = await cfResponse.json();
-            const imageData = String(cfJson?.result?.image || cfJson?.image || "");
-            if (!imageData) throw new Error("Cloudflare Workers AI returned no image bytes");
-            console.info("EMA free image generated", { user_id: userId, provider: "Cloudflare Workers AI", model: "@cf/black-forest-labs/flux-1-schnell" });
-            return reply({
-              data: [{ b64_json: imageData }],
-              ema_provider: { name: "Cloudflare Workers AI", model: "@cf/black-forest-labs/flux-1-schnell" },
-              ema_billing: { free: true, charged_by_ema_wallet: false, provider_cost_usd: 0 },
-            });
-          } catch (cfError) {
-            console.warn("EMA Cloudflare free image route unavailable; trying verified-free fallback", cfError instanceof Error ? cfError.message : "unknown");
+          const cloudflareImageModels = [
+            "@cf/black-forest-labs/flux-1-schnell",
+            "@cf/lykon/dreamshaper-8-lcm",
+          ];
+          for (const imageModel of cloudflareImageModels) {
+            try {
+              const cfResponse = await fetch(
+                "https://api.cloudflare.com/client/v4/accounts/" + cfAccountId + "/ai/run/" + imageModel,
+                {
+                  method: "POST",
+                  headers: { Authorization: "Bearer " + cfToken, "Content-Type": "application/json", Accept: "application/json" },
+                  body: JSON.stringify({ prompt }),
+                  signal: AbortSignal.timeout(180000),
+                },
+              );
+              if (!cfResponse.ok) throw new Error("Cloudflare Workers AI image HTTP " + cfResponse.status);
+              const cfJson: any = await cfResponse.json();
+              const imageData = String(cfJson?.result?.image || cfJson?.image || "");
+              if (!imageData) throw new Error("Cloudflare Workers AI returned no image bytes");
+              console.info("EMA free image generated", { user_id: userId, provider: "Cloudflare Workers AI", model: imageModel });
+              return reply({
+                data: [{ b64_json: imageData }],
+                ema_provider: { name: "Cloudflare Workers AI", model: imageModel },
+                ema_billing: { free: true, charged_by_ema_wallet: false, provider_cost_usd: 0 },
+              });
+            } catch (cfError) {
+              console.warn("EMA Cloudflare free image model unavailable; switching to next model", {
+                model: imageModel,
+                error: cfError instanceof Error ? cfError.message : "unknown",
+              });
+            }
           }
         }
         try {
@@ -3369,7 +3369,17 @@ Deno.serve(async (request: Request) => {
               method: "POST", body: JSON.stringify({ p_reservation_id: access.reservationId, p_reason: "gisoo_video_http_" + upstream.status }),
             }).catch(() => null);
             access.reservationId = null;
-            return reply({ error: { code: "GISOO_VIDEO_CREATE_FAILED", message: "شروع ساخت ویدیو در گیسو ناموفق بود.", upstream_status: upstream.status } }, upstream.status === 402 ? 402 : 502);
+            if (upstream.status === 402) {
+              console.warn("EMA video service rejected request for billing/credit", { model: gisooModel, user_id: userId, status: 402 });
+              return reply({ error: {
+                code: "VIDEO_SERVICE_TEMPORARILY_UNAVAILABLE",
+                message: "در حال حاضر امکان انجام این درخواست وجود ندارد؛ لطفاً کمی بعد دوباره تلاش کنید. اعتبار رزروشدهٔ حساب ایما آزاد شده است.",
+              } }, 503);
+            }
+            return reply({ error: {
+              code: "VIDEO_CREATE_FAILED",
+              message: "ساخت ویدیو در حال حاضر انجام نشد؛ لطفاً کمی بعد دوباره تلاش کنید.",
+            } }, 502);
           }
           const job = JSON.parse(raw);
           const upstreamId = String(job?.id || job?.data?.id || "");
@@ -3408,8 +3418,8 @@ Deno.serve(async (request: Request) => {
           const status = code === "PAID_ACCESS_REQUIRED" || code === "INSUFFICIENT_AI_CREDIT" ? 402 :
             code === "ACCOUNT_NOT_ACTIVE" ? 403 : 503;
           return reply({ error: { code, message: code === "PAID_ACCESS_REQUIRED" ? "برای ساخت ویدیو ابتدا کیف پول EMA را شارژ کن." :
-            code === "INSUFFICIENT_AI_CREDIT" ? "اعتبار کیف پول برای ساخت ویدیو کافی نیست." :
-            "ساخت ویدیو با گیسو ناموفق بود؛ قیمت و دسترسی مدل را بررسی کن." } }, status);
+            code === "INSUFFICIENT_AI_CREDIT" ? "اعتبار حساب ایما برای ساخت این ویدیو کافی نیست؛ لطفاً حساب خود را شارژ کنید." :
+            "در حال حاضر ساخت ویدیو انجام نشد؛ لطفاً کمی بعد دوباره تلاش کن." } }, status);
         }
       }
 
@@ -4702,7 +4712,9 @@ Deno.serve(async (request: Request) => {
       : requestedProvider === "cloudflare" ? "Cloudflare Workers AI"
       : requestedProvider === "groq" ? "Groq" : "";
     const freeProviderPriority = (provider: any) =>
-      provider.name === "Cloudflare Workers AI" ? 0 : provider.name === "Experiential Labs" ? 1 : provider.name === "Groq" ? 2 : 9;
+      provider.name === "Cloudflare Workers AI" ? 0
+        : provider.name === "Experiential Labs" ? 1
+        : provider.name === "Groq" ? 2 : 9;
     const orderedFreeProviders = [...configuredFreeProviders].sort((a, b) =>
       freeProviderPriority(a) - freeProviderPriority(b)
     );
@@ -4738,25 +4750,8 @@ Deno.serve(async (request: Request) => {
       }
     }
 
-    // Z.ai's second credential is reserved exclusively for image understanding.
-    // It is intentionally appended after verified free vision routes and is never
-    // considered for ordinary text chat or image generation.
-    if (requestedProvider === "auto" && containsImage) {
-      const zaiVisionKey = Deno.env.get("ZAI_API_KEY_2") || "";
-      if (zaiVisionKey) {
-        candidates.push({
-          name: "Z.ai",
-          key: zaiVisionKey,
-          base: "https://api.z.ai/api/paas/v4",
-          model: "glm-4.5v",
-          visionModel: "glm-4.5v",
-          imageModel: "",
-          speechModel: "",
-          zaiVision: true,
-        });
-      }
-    }
-
+    // Do not append Z.ai to the free vision fallback: its configured account
+    // returned insufficient-balance (HTTP 429) during the latest real request.
     if (!candidates.length) return reply({ error: { code: "FREE_CHAT_NOT_CONFIGURED", message: "کلیدهای سرویس گفت‌وگو روی سرور تنظیم نشده‌اند." } }, 503);
 
     // Ordinary chat is free: no EMA wallet reservation and no artificial EMA daily cap.
@@ -4765,13 +4760,13 @@ Deno.serve(async (request: Request) => {
     // other routes. Keep a compact request copy for Groq only; persisted chat
     // history and the full context sent to later providers remain untouched.
     const compactMessagesForGroq = (messages: any[]) => {
-      // Groq free tier has an 8K TPM ceiling for this model. Send only a
-      // concise system instruction and the latest conversational turns.
-      // Keep user text; discard oversized historical/tool payloads.
+      // Keep the latest prompt AND image_url parts. The old string-only
+      // compactor silently dropped multimodal user turns, causing Groq to
+      // reject image requests with "No user query found in messages".
       const systems = messages.filter((message: any) => message.role === "system");
       const turns = messages.filter((message: any) => message.role !== "system");
       const compactSystems: any[] = [];
-      let systemBudget = 900;
+      let systemBudget = 700;
       for (const message of systems) {
         if (systemBudget <= 0) break;
         const raw = typeof message.content === "string" ? message.content : "";
@@ -4780,14 +4775,31 @@ Deno.serve(async (request: Request) => {
         systemBudget -= kept.length;
       }
       const compactTurns: any[] = [];
-      let turnBudget = 2600;
+      let turnBudget = 2200;
       for (let index = turns.length - 1; index >= 0 && compactTurns.length < 4; index--) {
         const message = turns[index];
-        const raw = typeof message.content === "string" ? message.content : "";
-        if (!raw) continue;
-        const kept = raw.length > turnBudget ? raw.slice(-turnBudget) : raw;
-        compactTurns.push({ role: message.role, content: kept });
-        turnBudget -= kept.length;
+        const content = message?.content;
+        if (typeof content === "string") {
+          if (!content.trim()) continue;
+          const kept = content.length > turnBudget ? content.slice(-turnBudget) : content;
+          compactTurns.push({ role: message.role, content: kept });
+          turnBudget -= kept.length;
+        } else if (Array.isArray(content)) {
+          const keptParts: any[] = [];
+          for (const part of content) {
+            if (part?.type === "image_url" && part.image_url) {
+              keptParts.push(part);
+            } else if (part?.type === "text" && typeof part.text === "string" && turnBudget > 0) {
+              const keptText = part.text.length > turnBudget ? part.text.slice(-turnBudget) : part.text;
+              if (keptText.trim()) keptParts.push({ ...part, text: keptText });
+              turnBudget -= keptText.length;
+            }
+          }
+          if (keptParts.some((part: any) => part?.type === "image_url") ||
+              keptParts.some((part: any) => part?.type === "text" && String(part.text || "").trim())) {
+            compactTurns.push({ role: message.role, content: keptParts });
+          }
+        }
         if (turnBudget <= 0) break;
       }
       return [...compactSystems, ...compactTurns.reverse()];
@@ -4800,7 +4812,10 @@ Deno.serve(async (request: Request) => {
               ? provider.model
               : String(body.model).trim())
           : provider.model,
-      messages: provider.name === "Groq" ? compactMessagesForGroq(body.messages) : body.messages,
+      messages: provider.name === "Groq" ? compactMessagesForGroq(body.messages) : [
+        ...body.messages.filter((message: any) => message?.role === "system"),
+        ...body.messages.filter((message: any) => message?.role !== "system"),
+      ],
       // Image requests are buffered internally so EMA can detect a model that
       // claims it cannot inspect the image and retry another vision-capable model.
       // The final answer is still returned as SSE when the Android client streams.
@@ -4991,7 +5006,16 @@ Deno.serve(async (request: Request) => {
           ? await resolveExperientialFreeModels(provider, containsImage)
           : provider.openrouterFree
             ? await resolveOpenRouterFreeModels(provider, containsImage)
-            : [String(providerPayload.model || "")].filter(Boolean);
+            : provider.cloudflare
+              ? (containsImage
+                ? [
+                    "@cf/qwen/qwen3.8-27b",
+                  ]
+                : [
+                    "@cf/meta/llama-3.1-8b-instruct-fast",
+                    "@cf/zai-org/glm-4.7-flash",
+                  ])
+              : [String(providerPayload.model || "")].filter(Boolean);
         if (provider.experiential && requestedProvider === "experiential_luna") modelCandidates = modelCandidates.filter((id) => /gpt-6-luna|luna/i.test(id));
         if (provider.experiential && requestedProvider === "experiential_deepseek") modelCandidates = modelCandidates.filter((id) => /deepseek/i.test(id));
         if (provider.experiential && requestedModelId) {
@@ -5032,7 +5056,7 @@ Deno.serve(async (request: Request) => {
           providerPayload.model = modelCandidate;
           const attemptStartedAt = Date.now();
           console.info("EMA free chat attempt started", { provider: provider.name, model: modelCandidate, attempt: fallbackAttempts });
-          const providerResponseTimeoutMs = provider.name === "Cloudflare Workers AI" ? 20000 : provider.name === "Groq" ? 8000 : 5000;
+          const providerResponseTimeoutMs = provider.name === "Cloudflare Workers AI" ? 16000 : provider.name === "Groq" ? 8000 : 5000;
           const upstream = await callChatProvider(provider, providerPayload, providerResponseTimeoutMs);
           if (!upstream.ok) {
             const providerText = await upstream.text();
@@ -5075,7 +5099,7 @@ Deno.serve(async (request: Request) => {
                 console.warn("EMA provider returned no text for a streaming request; trying the next free model", {
                   provider: provider.name, model: modelCandidate,
                 });
-                if (provider.apinexFree || provider.experiential || provider.name === "Groq" || provider.openrouterFree || provider.zaiVision) continue;
+                if (provider.apinexFree || provider.experiential || provider.name === "Groq" || provider.name === "Cloudflare Workers AI" || provider.openrouterFree || provider.zaiVision) continue;
                 break;
               }
               const frame1 = "data: " + JSON.stringify({ choices: [{ index: 0, delta: { content: completionText }, finish_reason: null }] }) + "\\n\\n";
@@ -5088,7 +5112,7 @@ Deno.serve(async (request: Request) => {
             if (!upstreamReader) {
               lastFailure = "empty_stream_body";
               console.warn("EMA provider returned HTTP 200 without a readable stream", { provider: provider.name, model: modelCandidate });
-              if (provider.apinexFree || provider.experiential || provider.name === "Groq" || provider.openrouterFree || provider.zaiVision) continue;
+              if (provider.apinexFree || provider.experiential || provider.name === "Groq" || provider.name === "Cloudflare Workers AI" || provider.openrouterFree || provider.zaiVision) continue;
               break;
             }
 
@@ -5130,7 +5154,7 @@ Deno.serve(async (request: Request) => {
               let timer: ReturnType<typeof setTimeout> | undefined;
               const readPromise = upstreamReader.read().then((value) => ({ kind: "read" as const, value }));
               const timeoutPromise = new Promise<{ kind: "timeout" }>((resolve) => {
-                const firstTokenWaitMs = provider.apinexFree && /claude-opus-4\.6/i.test(modelCandidate) ? 3500 : 1200;
+                const firstTokenWaitMs = provider.cloudflare ? 7000 : provider.apinexFree && /claude-opus-4\.6/i.test(modelCandidate) ? 3500 : 1200;
                 timer = setTimeout(() => resolve({ kind: "timeout" }), firstTokenWaitMs);
               });
               const outcome = await Promise.race([readPromise, timeoutPromise]);
@@ -5162,7 +5186,7 @@ Deno.serve(async (request: Request) => {
               console.warn("EMA provider stream produced no usable first token; trying the next free model", {
                 provider: provider.name, model: modelCandidate, timed_out: firstTokenTimedOut,
               });
-              if (provider.apinexFree || provider.experiential || provider.name === "Groq" || provider.openrouterFree || provider.zaiVision) continue;
+              if (provider.apinexFree || provider.experiential || provider.name === "Groq" || provider.name === "Cloudflare Workers AI" || provider.openrouterFree || provider.zaiVision) continue;
               break;
             }
 
@@ -5209,7 +5233,7 @@ Deno.serve(async (request: Request) => {
           try { result = JSON.parse(providerText); } catch {
             lastFailure = "invalid_json";
             console.warn("EMA chat provider returned invalid JSON", { provider: provider.name, model: modelCandidate });
-            if (provider.apinexFree || provider.experiential || provider.name === "Groq" || provider.openrouterFree || provider.zaiVision) continue;
+            if (provider.apinexFree || provider.experiential || provider.name === "Groq" || provider.name === "Cloudflare Workers AI" || provider.openrouterFree || provider.zaiVision) continue;
             break;
           }
           const firstChoice = result?.choices?.[0];
@@ -5223,7 +5247,7 @@ Deno.serve(async (request: Request) => {
           if (!Array.isArray(result?.choices) || !result.choices.length || (!hasResponseText && !hasToolCalls)) {
             lastFailure = "empty_choices_or_content";
             console.warn("EMA provider returned an empty completion; trying the next free model", { provider: provider.name, model: modelCandidate });
-            if (provider.apinexFree || provider.experiential || provider.name === "Groq" || provider.openrouterFree || provider.zaiVision) continue;
+            if (provider.apinexFree || provider.experiential || provider.name === "Groq" || provider.name === "Cloudflare Workers AI" || provider.openrouterFree || provider.zaiVision) continue;
             break;
           }
           const responseTextForVision = typeof responseContent === "string"
@@ -5236,7 +5260,7 @@ Deno.serve(async (request: Request) => {
             console.warn("EMA vision model declined image input; trying the next verified-free vision model", {
               provider: provider.name, model: modelCandidate,
             });
-            if (provider.apinexFree || provider.experiential || provider.name === "Groq" || provider.openrouterFree || provider.zaiVision) continue;
+            if (provider.apinexFree || provider.experiential || provider.name === "Groq" || provider.name === "Cloudflare Workers AI" || provider.openrouterFree || provider.zaiVision) continue;
             break;
           }
           usedProvider = provider.name;
@@ -5253,12 +5277,105 @@ Deno.serve(async (request: Request) => {
       }
     }
 
-    if (!result) {
-      if (freeChatQuotaReserved) {
-        await serviceFetch("rpc/ema_refund_free_chat_quota", {
+    if (!result && freeChatQuotaReserved) {
+      await serviceFetch("rpc/ema_refund_free_chat_quota", {
+        method: "POST",
+        body: JSON.stringify({ p_user_id: userId }),
+      }).catch((error) => console.error("EMA free chat quota refund failed", error instanceof Error ? error.message : "unknown"));
+      freeChatQuotaReserved = false;
+    }
+
+    let paidVisionFailure = "";
+    const eligibleForAutomaticPaidVision = requestedProvider === "auto" ||
+      requestedProvider === "groq" || requestedProvider.startsWith("experiential_");
+    if (!result && containsImage && eligibleForAutomaticPaidVision && gisooKey && gisooBaseAllowed) {
+      let paidAccess: any = null;
+      let paidModel = "";
+      try {
+        const catalog = await fetchGisooCatalog("chat");
+        const models = Array.isArray(catalog?.data) ? catalog.data : [];
+        const priceValue = (value: any): number => {
+          if (typeof value === "number") return value;
+          if (typeof value === "string") return Number(value) || 0;
+          if (value && typeof value === "object") return Number(value.per_million || value.usd_per_million || value.price || 0);
+          return 0;
+        };
+        const visionModels = models.map((item: any) => {
+          const capabilities = item?.capabilities || {};
+          const pricing = item?.pricing || {};
+          const inputRate = priceValue(pricing.input_per_million || pricing.text_input_per_million || pricing.input_usd_per_million || pricing.input);
+          const outputRate = priceValue(pricing.output_per_million || pricing.output_usd_per_million || pricing.output);
+          return { id: String(item?.id || "").trim(), inputRate, outputRate,
+            vision: capabilities.vision === true || capabilities.image_input === true ||
+              capabilities.input_image === true || capabilities.image === true };
+        }).filter((entry: any) => entry.id && entry.vision &&
+          entry.inputRate > 0 && entry.outputRate > 0 &&
+          entry.inputRate <= 2 && entry.outputRate <= 10);
+        const promptJson = JSON.stringify(body.messages);
+        const imageCount = Math.max(1, promptJson.split("data:image/").length - 1);
+        const safePromptJson = promptJson.replace(new RegExp("data:image/" + "[^;]+;base64,[A-Za-z0-9+/=]+", "g"), "[IMAGE]");
+        const estimatedInputTokens = Math.max(1800 * imageCount, Math.ceil(safePromptJson.length / 3) + 1800 * imageCount);
+        const maxVisionTokens = Math.min(1200, Math.max(1, Number(body.max_tokens) || 900));
+        const costEstimate = (entry: any) =>
+          (estimatedInputTokens * entry.inputRate + maxVisionTokens * entry.outputRate) / 1_000_000;
+        visionModels.sort((a: any, b: any) => costEstimate(a) - costEstimate(b));
+        // Models are sorted by estimated total cost above; always choose the cheapest
+        // eligible vision model rather than overriding it with a more expensive preset.
+        const selected = visionModels[0];
+        if (!selected) throw new Error("GISOO_ECONOMICAL_VISION_MODEL_UNAVAILABLE");
+        paidModel = selected.id;
+        const estimateUsd = costEstimate(selected);
+        paidAccess = await getGisooMediaAccess("gisoo_chat_vision_fallback", paidModel, estimateUsd);
+        const upstream = await fetch(gisooBase + "/chat/completions", {
           method: "POST",
-          body: JSON.stringify({ p_user_id: userId }),
-        }).catch((error) => console.error("EMA free chat quota refund failed", error instanceof Error ? error.message : "unknown"));
+          headers: { Authorization: "Bearer " + gisooKey, "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify({
+            model: paidModel, messages: body.messages, stream: false,
+            max_tokens: maxVisionTokens,
+            temperature: typeof body.temperature === "number" ? Math.min(1, Math.max(0, body.temperature)) : 0.4,
+          }),
+          signal: AbortSignal.timeout(60000),
+        });
+        const raw = await upstream.text();
+        if (!upstream.ok) throw new Error("GISOO_VISION_HTTP_" + upstream.status + ":" + raw.slice(0, 180));
+        const paidResult = JSON.parse(raw);
+        const paidContent = paidResult?.choices?.[0]?.message?.content;
+        const paidText = typeof paidContent === "string" ? paidContent
+          : Array.isArray(paidContent) ? paidContent.map((part: any) => typeof part?.text === "string" ? part.text : "").join("") : "";
+        if (!paidText.trim()) throw new Error("GISOO_VISION_EMPTY_RESULT");
+        const usage = paidResult?.usage || {};
+        const inputTokens = Math.max(0, Number(usage.prompt_tokens || usage.input_tokens || estimatedInputTokens));
+        const outputTokens = Math.max(0, Number(usage.completion_tokens || usage.output_tokens || maxVisionTokens));
+        const actualUsd = (inputTokens * selected.inputRate + outputTokens * selected.outputRate) / 1_000_000;
+        await settleGisooReservation(paidAccess, "gisoo_chat_vision_fallback", paidModel, actualUsd, inputTokens, outputTokens);
+        result = paidResult;
+        usedProvider = "Gisoo";
+        usedModel = paidModel;
+        console.info("EMA automatic paid vision fallback completed", {
+          provider: "Gisoo", model: paidModel, user_id: userId,
+          input_tokens: inputTokens, output_tokens: outputTokens,
+        });
+      } catch (error) {
+        paidVisionFailure = error instanceof Error ? error.message.slice(0, 220) : "GISOO_VISION_FALLBACK_FAILED";
+        if (paidAccess?.reservationId) {
+          await serviceFetch("rpc/ema_release_credits", {
+            method: "POST",
+            body: JSON.stringify({ p_reservation_id: paidAccess.reservationId, p_reason: "gisoo_chat_vision_fallback_failed" }),
+          }).catch((releaseError) => console.error("EMA paid vision fallback reservation release failed",
+            releaseError instanceof Error ? releaseError.message.slice(0, 160) : "unknown"));
+        }
+        console.warn("EMA automatic paid vision fallback unavailable", {
+          user_id: userId, model: paidModel || undefined, reason: paidVisionFailure,
+        });
+      }
+    }
+
+    if (!result) {
+      if (containsImage && eligibleForAutomaticPaidVision && /INSUFFICIENT_AI_CREDIT|PAID_ACCESS_REQUIRED/.test(paidVisionFailure)) {
+        return reply({ error: {
+          code: "INSUFFICIENT_AI_CREDIT", source: "ema_wallet",
+          message: "مسیرهای رایگان تحلیل تصویر پاسخ ندادند و اعتبار کیف پول ایما برای مدل اقتصادیِ جایگزین کافی نیست؛ لطفاً حساب را شارژ کن.",
+        } }, 402);
       }
       console.error("All EMA chat providers failed", { reason: lastFailure, modality: containsImage ? "vision" : "text" });
       const authFailure = /_http_(401|403)$/.test(lastFailure);
