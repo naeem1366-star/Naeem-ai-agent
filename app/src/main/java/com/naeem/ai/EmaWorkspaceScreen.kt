@@ -1426,7 +1426,7 @@ private fun providerLogoName(agent: WorkspaceAgent): String? {
     if (agent.key == "manager") return "ema"
     val provider = (agent.provider + " " + agent.modelMark + " " + agent.modelLabel + " " + agent.modelId).lowercase()
     return when {
-        "groq" in provider -> "ema"
+        "groq" in provider -> "groq"
         "openai" in provider || "gpt" in provider -> "openai"
         "qwen" in provider || "alibaba" in provider -> "qwen"
         "deepseek" in provider -> "deepseek"
@@ -1474,7 +1474,7 @@ private fun providerLogoAsset(agent: WorkspaceAgent): String {
         "google" in value || "gemini" in value -> "provider-logos/google.svg"
         "deepseek" in value -> "provider-logos/deepseek.svg"
         "qwen" in value || "alibaba" in value -> "provider-logos/qwen.svg"
-        "groq" in value -> "provider-logos/ema.svg"
+        "groq" in value -> "provider-logos/groq.svg"
         "kimi" in value || "moonshot" in value -> "provider-logos/moonshotai.svg"
         "mistral" in value -> "provider-logos/mistralai.svg"
         "perplexity" in value -> "provider-logos/perplexity.svg"
