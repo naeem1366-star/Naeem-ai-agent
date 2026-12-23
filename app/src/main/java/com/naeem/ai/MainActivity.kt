@@ -3496,6 +3496,27 @@ fun NaeemApp(
                                     Icon(Icons.Default.ExpandMore, null, tint = SupraGlass.Ice, modifier = Modifier.size(14.dp))
                                 }
                             }
+                            Surface(
+                                onClick = { showThinkRoom = true },
+                                enabled = !busy,
+                                color = Color(0xFF172B40),
+                                shape = RoundedCornerShape(10.dp),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x6678B9D8))
+                            ) {
+                                Row(
+                                    Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    Icon(Icons.Default.Groups, contentDescription = null, tint = Color(0xFF8FD3E8), modifier = Modifier.size(16.dp))
+                                    Text(
+                                        if (isEnglish) "EMA Council" else "شورای ایما",
+                                        color = Color.White,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
                             Spacer(Modifier.weight(1f))
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                                 IconButton(
