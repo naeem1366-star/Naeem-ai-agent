@@ -1075,6 +1075,16 @@ fun NaeemApp(
     var pendingSttEstimateCredits by remember { mutableStateOf(0L) }
     var pendingSttMinutes by remember { mutableStateOf(0) }
     var error by remember { mutableStateOf("") }
+    var showCreditPaywall by remember { mutableStateOf(false) }
+    LaunchedEffect(error) {
+        val detail = error
+        val exhausted = listOf("HTTP 402", "INSUFFICIENT_AI_CREDIT", "PAID_ACCESS_REQUIRED", "INSUFFICIENT_CREDITS", "اعتبار کیف پول", "اعتبار کافی نیست")
+            .any { detail.contains(it, ignoreCase = true) }
+        if (exhausted) {
+            error = ""
+            showCreditPaywall = true
+        }
+    }
     var providerSwitchNotice by remember { mutableStateOf("") }
     var providerSwitchQueue by remember { mutableStateOf<List<String>>(emptyList()) }
     LaunchedEffect(providerSwitchQueue.firstOrNull()) {
@@ -3541,11 +3551,11 @@ fun NaeemApp(
                             }
                         }
                         if (showEmaChatModelPicker) {
-                            val categoryModels = when (emaPicker.modelPickerCategory) {
+                            val categoryModels = (when (emaPicker.modelPickerCategory) {
                                 "image" -> emaPicker.emaImageModels
                                 "video" -> emaPicker.emaVideoModels
                                 else -> emaChatModels
-                            }
+                            }).filterNot { emaPicker.modelPickerCategory == "video" && it.id.endsWith(":free", true) }
                             val providerNames = categoryModels.map { it.provider.trim() }.filter { it.isNotBlank() }.distinct().sorted()
                             val modelsForProvider = categoryModels.filter { it.provider.trim() == emaPicker.modelPickerProvider }.filter { option ->
                                 val q = emaChatModelSearch.trim()
@@ -5526,6 +5536,19 @@ fun NaeemApp(
                     )
                 }
             }
+        }
+        if (showCreditPaywall) {
+            AlertDialog(
+                onDismissRequest = { showCreditPaywall = false },
+                title = { Text("اعتبار کافی نیست") },
+                text = { Text("اعتبار یا سهمیهٔ پولی حساب شما برای ادامهٔ این عملیات کافی نیست. برای ادامه، کیف پول ایما را شارژ کنید یا اشتراک مناسب بخرید.") },
+                confirmButton = {
+                    TextButton(onClick = { showCreditPaywall = false; showWallet = true }) {
+                        Text("خرید اشتراک / شارژ حساب", color = Gold)
+                    }
+                },
+                dismissButton = { TextButton(onClick = { showCreditPaywall = false }) { Text("بعداً") } }
+            )
         }
         if (showWallet) {
             Dialog(onDismissRequest = { showWallet = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
