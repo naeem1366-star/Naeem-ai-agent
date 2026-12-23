@@ -3547,9 +3547,9 @@ fun NaeemApp(
                                         "image" -> { emaPicker.selectedComposerModelType = "image"; openUnifiedModelPicker() }
                                         "music" -> openChatToolChooser(ChatToolIntentType.MUSIC, prompt, selectedImageBase64)
                                         "research" -> openChatToolChooser(ChatToolIntentType.RESEARCH, prompt, selectedImageBase64)
-                                        "voice_change" -> openChatToolChooser(ChatToolIntentType.VOICE_CHANGE, prompt, selectedImageBase64)
-                                        "speech_to_text" -> openChatToolChooser(ChatToolIntentType.SPEECH_TO_TEXT, prompt, selectedImageBase64)
-                                        "text_to_speech" -> openChatToolChooser(ChatToolIntentType.TEXT_TO_SPEECH, prompt, selectedImageBase64)
+                                        "voice_change" -> { gisooInitialCategory = "audio_sts"; showGisooStudio = true }
+                                        "speech_to_text" -> showAudioTranscription = true
+                                        "text_to_speech" -> showTtsComposer = true
                                         "app" -> openChatToolChooser(ChatToolIntentType.APP, prompt, selectedImageBase64)
                                         else -> { emaPicker.selectedComposerModelType = "chat"; openUnifiedModelPicker() }
                                     }
