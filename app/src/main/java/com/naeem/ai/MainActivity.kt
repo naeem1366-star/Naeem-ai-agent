@@ -2927,6 +2927,7 @@ fun NaeemApp(
             true, imagePreview, images = imagePreviewsToSend,
             mediaPath = messageReferencePaths.firstOrNull(), mediaKind = "image", mediaPaths = messageReferencePaths
         ))
+        conversationStore.save(activeConversationId, messages)
         // Save an explicit first-person preference immediately, before any network request.
         if (!shouldGenerateImage && !shouldEditImage && twinStore.learnExplicitPreference(finalQuestion) != null) {
             messages[messages.lastIndex] = messages.last().copy(dnaSaved = true)
@@ -2950,6 +2951,7 @@ fun NaeemApp(
                     val savedImage = dataStore.saveImage(bitmap, finalQuestion)
                     albumImages = dataStore.images()
                     messages.add(ChatMessage("تصویر با مدل «$pendingImageEditModelName» ویرایش شد و در آلبوم ذخیره شد.", false, bitmap.asImageBitmap(), mediaPath = savedImage.file.absolutePath, mediaKind = "image"))
+                    conversationStore.save(activeConversationId, messages)
                     pendingImageEditModelId = ""
                     pendingImageEditModelName = ""
                     pendingImageIsEdit = false
@@ -2965,6 +2967,7 @@ fun NaeemApp(
                     val savedImage = dataStore.saveImage(bitmap, finalQuestion)
                     albumImages = dataStore.images()
                     messages.add(ChatMessage("تصویر با مدل «$pendingImageEditModelName» ساخته شد و در آلبوم ذخیره شد.", false, bitmap.asImageBitmap(), mediaPath = savedImage.file.absolutePath, mediaKind = "image"))
+                    conversationStore.save(activeConversationId, messages)
                     pendingImageEditModelName = ""
                     pendingImageIsEdit = false
                 } else {
@@ -3092,6 +3095,7 @@ fun NaeemApp(
                     }
                     learnDna(finalQuestion, answer)
                     messages[assistantMessageIndex] = ChatMessage(answer, false, provider = client.lastProviderLabel.takeIf { it.isNotBlank() })
+                    conversationStore.save(activeConversationId, messages)
                     if (speakAnswer) playAnswer(answer)
                 }
             } catch (e: Exception) {
@@ -4825,7 +4829,11 @@ fun NaeemApp(
                                     val savedImage = savedImagePath?.let { path ->
                                         remember(path) { BitmapFactory.decodeFile(path)?.asImageBitmap() }
                                     }
-                                    val messageImages = msg.images.ifEmpty { listOfNotNull(msg.image ?: savedImage) }
+                                    val savedMessageImages = remember(msg.mediaPaths, msg.mediaPath) {
+                                        (msg.mediaPaths.ifEmpty { listOfNotNull(savedImagePath) }).distinct()
+                                            .mapNotNull { path -> BitmapFactory.decodeFile(path)?.asImageBitmap() }
+                                    }
+                                    val messageImages = msg.images.ifEmpty { savedMessageImages.ifEmpty { listOfNotNull(msg.image ?: savedImage) } }
                                     if (messageImages.size > 1) {
                                         Spacer(Modifier.height(8.dp))
                                         Row(
