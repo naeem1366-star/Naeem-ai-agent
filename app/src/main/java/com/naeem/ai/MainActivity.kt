@@ -287,7 +287,7 @@ private fun normalizeImageModelRoute(rawId: String): String {
     val id = rawId.trim()
     return when {
         id.isBlank() -> throw IllegalStateException("مدل تصویر انتخاب نشده است؛ عملیات اجرا نشد.")
-        id.startsWith("gisoo:", true) || id.endsWith(":free", true) || id.contains(":") -> id
+        id.equals("auto-free", true) || id.startsWith("gisoo:", true) || id.endsWith(":free", true) || id.contains(":") -> id
         else -> "gisoo:$id"
     }
 }
