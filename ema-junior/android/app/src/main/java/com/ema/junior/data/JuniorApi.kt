@@ -247,12 +247,21 @@ class JuniorApi(private val auth: AuthRepository) {
                         "provider_auth_failed" -> "اتصال هوش مصنوعی نیاز به بررسی کلید سرور دارد."
                         "server_configuration_error" -> "تنظیمات امن هوش مصنوعی روی سرور کامل نیست."
                         "mentor_temporarily_unavailable" -> "ایما فعلاً در دسترس نیست؛ کمی بعد دوباره تلاش کن."
-                        "daily_limit_reached" -> "سهمیه‌ی روزانه تکمیل شده است: حداکثر ۶ بازی جدید و ۱۸ اصلاح در روز. فردا دوباره امتحان کن."
+                        "daily_limit_reached" -> {
+                            val used = json?.optInt("used", 6) ?: 6
+                            val limit = json?.optInt("limit", 6) ?: 6
+                            if (json?.optString("action") == "generate") {
+                                "سهمیه‌ی ساخت بازی امروز تکمیل شده است ($used از $limit بازی). فردا دوباره می‌توانی بازی تازه بسازی."
+                            } else {
+                                "سهمیه‌ی اصلاح بازی امروز تکمیل شده است ($used از $limit اصلاح). فردا دوباره امتحان کن."
+                            }
+                        }
                         "invalid_game_request" -> "توضیح بازی خیلی کوتاه است؛ کمی بیشتر توضیح بده."
                         "unsafe_game_request" -> "این ایده برای ساخت بازی در ایما جونیور مناسب نیست."
                         "age_not_supported" -> "این قابلیت برای گروه سنی ۱۰ تا ۱۵ سال طراحی شده است."
                         "profile_setup_required" -> "اول پروفایل ایما جونیور را کامل کن."
                         "project_not_found" -> "این بازی در حساب تو پیدا نشد."
+                        "project_delete_failed" -> "حذف بازی انجام نشد؛ کمی بعد دوباره تلاش کن."
                         "project_version_not_repairable" -> "نسخهٔ قبلی ناقص ذخیره شده است؛ این نسخه قابل اجرا نیست. یک بازی تازه بساز تا نسخهٔ کامل ذخیره شود."
                         "invalid_game_output" -> "کد بازی قابل اجرا تولید نشد یا خروجی سه‌بعدی ناقص بود؛ دوباره با توضیح دقیق‌تر امتحان کن."
                         "provider_rate_limited" -> "سرویس ساخت بازی فعلاً شلوغ است؛ کمی بعد دوباره تلاش کن."
