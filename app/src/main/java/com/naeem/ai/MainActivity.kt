@@ -3456,7 +3456,9 @@ fun NaeemApp(
                                     Spacer(Modifier.width(4.dp))
                                     Text(
                                         when {
+                                            composerMode == "video" && selectedProfessionalVideoModel.equals("auto-free", true) -> "رایگان ایما"
                                             composerMode == "video" -> selectedProfessionalVideoModel.removePrefix("gisoo:").ifBlank { "مدل ویدیو" }
+                                            composerMode == "image" && imageModel.equals("auto-free", true) -> "رایگان ایما"
                                             composerMode == "image" -> emaPicker.emaImageModels.firstOrNull { it.id == imageModel.removePrefix("gisoo:") }
                                                 ?.let { "${it.provider} · ${cleanEmaModelName(it.name)}" }
                                                 ?: imageModel.removePrefix("gisoo:").ifBlank { "انتخاب مدل تصویر" }
