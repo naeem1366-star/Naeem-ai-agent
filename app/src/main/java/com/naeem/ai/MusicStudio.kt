@@ -389,8 +389,8 @@ private fun MusicCreationPanel(modifier:Modifier=Modifier,gatewayUrl:String,acce
     val catalog=remember(gatewayUrl,accessToken){GisooCatalogClient(gatewayUrl,accessToken)}
     val scope=rememberCoroutineScope()
     var musicCatalogModels by remember{mutableStateOf<List<GisooCatalogModel>>(emptyList())}
-    var model by remember(initialModelId){mutableStateOf(initialModelId.ifBlank{"gisoo:lyria-3.5"})}
-    var models by remember{mutableStateOf(listOf("gisoo:lyria-3.5","gisoo:lyria-3-pro-preview","gisoo:lyria-3-clip-preview","gisoo:openrouter/google/lyria-3-pro-preview","gisoo:openrouter/google/lyria-3-clip-preview","gisoo:eleven-music-v1","gisoo:eleven-sound-effects-v3","gisoo:eleven-sound-effects-v2"))}
+    var model by remember(initialModelId){mutableStateOf(initialModelId.removePrefix("gisoo:"))}
+    var models by remember{mutableStateOf(emptyList<String>())}
     var modelsLoading by remember{mutableStateOf(false)}
     var musicPrices by remember{mutableStateOf<Map<String,NetArzMusicPrice>>(emptyMap())}
     var modelMenu by remember{mutableStateOf(false)}
@@ -436,7 +436,7 @@ private fun MusicCreationPanel(modifier:Modifier=Modifier,gatewayUrl:String,acce
             modelsLoading=true
             runCatching{catalog.models("music")}.onSuccess{found->
                 musicCatalogModels=found
-                val liveIds=found.map{"gisoo:"+it.id}
+                val liveIds=found.map{it.id}
                 if(liveIds.isNotEmpty()){
                     models=liveIds
                     val recommended = liveIds.firstOrNull { it.contains("lyria-3-pro-preview", true) }
@@ -454,7 +454,7 @@ private fun MusicCreationPanel(modifier:Modifier=Modifier,gatewayUrl:String,acce
         }
     }
 
-    val selectedMusicModel = musicCatalogModels.firstOrNull { "gisoo:"+it.id == model }
+    val selectedMusicModel = musicCatalogModels.firstOrNull { it.id == model }
     val selectedMusicCapabilities = remember(selectedMusicModel?.id, selectedMusicModel?.capabilitiesJson) {
         selectedMusicModel?.let { runCatching { JSONObject(it.capabilitiesJson) }.getOrDefault(JSONObject()) } ?: JSONObject()
     }
@@ -497,13 +497,13 @@ private fun MusicCreationPanel(modifier:Modifier=Modifier,gatewayUrl:String,acce
         Text("۱. مدل تولید",color=Color.White,fontWeight=FontWeight.Bold)
         Box{
             OutlinedButton(onClick={modelMenu=true},modifier=Modifier.fillMaxWidth()){
-                Text(selectedMusicModel?.name ?: model.substringAfter("gisoo:"),modifier=Modifier.weight(1f),color=Color.White)
+                Text(selectedMusicModel?.name ?: model,modifier=Modifier.weight(1f),color=Color.White)
                 Icon(Icons.Default.ArrowDropDown,null)
             }
             DropdownMenu(expanded=modelMenu,onDismissRequest={modelMenu=false}){
                 models.forEach{item->
-                    val modelInfo=musicCatalogModels.firstOrNull{"gisoo:"+it.id==item}
-                    DropdownMenuItem(text={Text(modelInfo?.name ?: item.substringAfter("gisoo:"))},onClick={model=item;modelMenu=false;secondsText=if(item.contains("sound-effects"))"5" else "30";generated=null;status=""})
+                    val modelInfo=musicCatalogModels.firstOrNull{it.id==item}
+                    DropdownMenuItem(text={Text(modelInfo?.name ?: item)},onClick={model=item;modelMenu=false;secondsText=if(item.contains("sound-effects"))"5" else "30";generated=null;status=""})
                 }
             }
         }
