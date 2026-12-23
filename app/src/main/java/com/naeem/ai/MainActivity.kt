@@ -2693,7 +2693,25 @@ fun NaeemApp(
             // An image model selected in the toolbar routes image generation/editing directly.
             // No second model picker or silent provider fallback is allowed.
             val mediaIntent = toolIntents.firstOrNull { it == ChatToolIntentType.IMAGE || it == ChatToolIntentType.VIDEO }
-            if (mediaIntent != null && !shouldGenerateImage && !shouldEditImage) {
+            if (mediaIntent == ChatToolIntentType.VIDEO && !shouldGenerateImage && !shouldEditImage) {
+                // With no toolbar model selected, the video studio is restricted to verified
+                // free models. Selecting a paid model in the toolbar unlocks its paid lane.
+                professionalVideoInitialPrompt = finalQuestion
+                professionalVideoInitialReferenceBase64 = imageToSend
+                messages.add(ChatMessage(finalQuestion, true, imagePreview, images = imagePreviewsToSend))
+                conversationStore.save(activeConversationId, messages)
+                conversationRefresh++
+                prompt = ""
+                selectedImageBase64 = null
+                selectedChatImageBase64s = emptyList()
+                selectedChatImagePreviews = emptyList()
+                selectedImage = null
+                selectedFileText = null
+                selectedFileName = null
+                showProfessionalVideo = true
+                return
+            }
+            if (mediaIntent == ChatToolIntentType.IMAGE && !shouldGenerateImage && !shouldEditImage) {
                 pendingMediaRouteType = mediaIntent
                 pendingMediaRoutePrompt = finalQuestion
                 pendingMediaRouteReference = imageToSend
@@ -2759,7 +2777,12 @@ fun NaeemApp(
             }
             return
         }
-        if (shouldGenerateImage && !imageConfirmed && !useHiggsfieldForThisRequest) {
+        val autoFreeImageModel = imageModel.isBlank() || imageModel.equals("auto", true)
+        if (shouldGenerateImage && autoFreeImageModel) {
+            imageModel = "auto"
+            store.saveImageModel("auto")
+        }
+        if (shouldGenerateImage && !imageConfirmed && !useHiggsfieldForThisRequest && !autoFreeImageModel) {
             busy = true
             error = ""
             scope.launch {
@@ -4836,7 +4859,7 @@ fun NaeemApp(
                             },
                             gatewayUrl = BuildConfig.CHAT_GATEWAY_URL,
                             accessToken = chatAccessToken,
-                            freeOnly = false,
+                            freeOnly = selectedProfessionalVideoModel.isBlank(),
                             initialModelId = selectedProfessionalVideoModel,
                             initialPrompt = professionalVideoInitialPrompt,
                             initialReferenceImageBase64 = professionalVideoInitialReferenceBase64,
