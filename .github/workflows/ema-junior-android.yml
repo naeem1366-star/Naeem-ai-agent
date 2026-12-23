@@ -12,6 +12,10 @@ on:
       - '.github/workflows/ema-junior-android.yml'
   workflow_dispatch:
 
+concurrency:
+  group: ema-junior-android-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
