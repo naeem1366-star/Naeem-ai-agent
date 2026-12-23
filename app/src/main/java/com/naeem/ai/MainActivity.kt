@@ -3617,24 +3617,24 @@ fun NaeemApp(
                                     Spacer(Modifier.width(4.dp))
                                     Text(
                                         when {
-                                            composerMode == "music" -> composerToolModelLabel.ifBlank { "انتخاب مدل موسیقی" }
-                                            composerMode == "research" -> "جست‌وجوی وب"
-                                            composerMode == "voice_change" -> composerToolModelLabel.ifBlank { "انتخاب مدل تغییر صدا" }
-                                            composerMode == "speech_to_text" -> composerToolModelLabel.ifBlank { "انتخاب مدل گفتار به متن" }
-                                            composerMode == "text_to_speech" -> composerToolModelLabel.ifBlank { "انتخاب مدل گفتار" }
-                                            composerMode == "app" -> composerToolModelLabel.ifBlank { "انتخاب مدل اپلیکیشن" }
-                                            composerMode == "video" && selectedProfessionalVideoModel.equals("auto-free", true) -> "رایگان ایما"
+                                            composerMode == "music" -> composerToolModelLabel.ifBlank { appText("انتخاب مدل موسیقی", isEnglish) }
+                                            composerMode == "research" -> appText("جست‌وجوی وب", isEnglish)
+                                            composerMode == "voice_change" -> composerToolModelLabel.ifBlank { appText("انتخاب مدل تغییر صدا", isEnglish) }
+                                            composerMode == "speech_to_text" -> composerToolModelLabel.ifBlank { appText("انتخاب مدل گفتار به متن", isEnglish) }
+                                            composerMode == "text_to_speech" -> composerToolModelLabel.ifBlank { appText("انتخاب مدل گفتار", isEnglish) }
+                                            composerMode == "app" -> composerToolModelLabel.ifBlank { appText("انتخاب مدل اپلیکیشن", isEnglish) }
+                                            composerMode == "video" && selectedProfessionalVideoModel.equals("auto-free", true) -> appText("رایگان ایما", isEnglish)
                                             composerMode == "video" -> selectedProfessionalVideoModel.removePrefix("gisoo:").ifBlank { "مدل ویدیو" }
-                                            composerMode == "image" && imageModel.equals("auto-free", true) -> "رایگان ایما"
+                                            composerMode == "image" && imageModel.equals("auto-free", true) -> appText("رایگان ایما", isEnglish)
                                             composerMode == "image" -> emaPicker.emaImageModels.firstOrNull { it.id == imageModel.removePrefix("gisoo:") }
                                                 ?.let { "${it.provider} · ${cleanEmaModelName(it.name)}" }
-                                                ?: imageModel.removePrefix("gisoo:").ifBlank { "انتخاب مدل تصویر" }
+                                                ?: imageModel.removePrefix("gisoo:").ifBlank { appText("انتخاب مدل تصویر", isEnglish) }
                                             emaPicker.selectedComposerModelType == "image" -> emaPicker.emaImageModels.firstOrNull { it.id == imageModel.removePrefix("gisoo:") }
                                                 ?.let { "${it.provider} · ${cleanEmaModelName(it.name)}" }
-                                                ?: imageModel.removePrefix("gisoo:").ifBlank { "مدل تصویر" }
-                                            selectedChatProvider == "auto" -> "رایگان ایما"
+                                                ?: imageModel.removePrefix("gisoo:").ifBlank { appText("مدل تصویر", isEnglish) }
+                                            selectedChatProvider == "auto" -> appText("رایگان ایما", isEnglish)
                                             selectedChatProvider == "groq" -> "Groq · جایگزین"
-                                            else -> emaChatModels.firstOrNull { it.id == model }?.let { "${it.provider} · ${cleanEmaModelName(it.name)}" } ?: "مدل گفت‌وگو"
+                                            else -> emaChatModels.firstOrNull { it.id == model }?.let { "${it.provider} · ${cleanEmaModelName(it.name)}" } ?: appText("مدل گفت‌وگو", isEnglish)
                                         },
                                         color = Color.White, style = MaterialTheme.typography.labelSmall, maxLines = 1
                                     )
@@ -3808,13 +3808,13 @@ fun NaeemApp(
                                                 }
                                             }
                                             if (emaChatModelsLoading) CircularProgressIndicator(color = Gold, modifier = Modifier.size(22.dp))
-                                            else if (categoryModels.isEmpty()) Text(if (emaPicker.modelPickerCategory == "image") emaPicker.emaImageModelsError.ifBlank { "مدل تصویر فعالی در کاتالوگ نیست." } else if (emaPicker.modelPickerCategory == "video") "مدل ویدئوی فعالی در کاتالوگ نیست." else emaChatModelsError.ifBlank { "مدل گفت‌وگوی فعالی در کاتالوگ نیست." }, color = Color(0xFFFF8A80), fontSize = 12.sp)
+                                            else if (categoryModels.isEmpty()) Text(appText(if (emaPicker.modelPickerCategory == "image") emaPicker.emaImageModelsError.ifBlank { "مدل تصویر فعالی در کاتالوگ نیست." } else if (emaPicker.modelPickerCategory == "video") "مدل ویدئوی فعالی در کاتالوگ نیست." else emaChatModelsError.ifBlank { "مدل گفت‌وگوی فعالی در کاتالوگ نیست." }, isEnglish), color = Color(0xFFFF8A80), fontSize = 12.sp)
                                             else LazyColumn(Modifier.fillMaxWidth().heightIn(max = 330.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                                 items(providerNames, key = { it }) { providerName ->
                                                     Surface(onClick = { emaPicker.modelPickerProvider = providerName; emaPicker.modelPickerStep = 2; emaChatModelSearch = "" }, color = Color(0xFF202936), shape = RoundedCornerShape(9.dp)) {
                                                         Row(Modifier.fillMaxWidth().padding(11.dp), verticalAlignment = Alignment.CenterVertically) {
                                                             Text(providerName, color = Color.White, modifier = Modifier.weight(1f), fontSize = 12.sp)
-                                                            Text(categoryModels.count { it.provider.trim() == providerName }.toString() + " مدل", color = Muted, fontSize = 10.sp)
+                                                            Text(if (isEnglish) categoryModels.count { it.provider.trim() == providerName }.toString() + " models" else categoryModels.count { it.provider.trim() == providerName }.toString() + " مدل", color = Muted, fontSize = 10.sp)
                                                             Icon(Icons.Default.ChevronRight, null, tint = Gold)
                                                         }
                                                     }
