@@ -26,9 +26,18 @@ Deno.serve(async (req: Request) => {
     auth: { persistSession: false, autoRefreshToken: false },
   });
   const { data: { user }, error: authError } = await userClient.auth.getUser();
-  if (authError || !user || !user.email_confirmed_at) return reply({ error: "verified_email_required" }, 401);
+  if (authError || !user) return reply({ error: "verified_email_required" }, 401);
 
-  const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
+  
+  const { data: consentProfile, error: consentProfileError } = await userClient
+    .from("profiles").select("account_status").eq("id", user.id).maybeSingle();
+  const { data: familyConsent, error: familyConsentError } = await userClient
+    .from("junior_family_consents").select("user_id").eq("user_id", user.id).maybeSingle();
+  if (consentProfileError || familyConsentError) return reply({ error: "account_status_unavailable" }, 500);
+  if (!consentProfile || consentProfile.account_status !== "active" || !familyConsent) {
+    return reply({ error: "family_consent_required" }, 403);
+  }
+const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
   if (req.method === "GET") {
     let { data, error } = await admin.from("safety_preferences")
       .select("discoverable_by_city,allow_friend_requests,allow_group_invites,quiet_hours")
