@@ -1012,6 +1012,7 @@ fun NaeemApp(
     var dnaTargetBounds by remember { mutableStateOf(Rect.Zero) }
     var menuTargetBounds by remember { mutableStateOf(Rect.Zero) }
     var showSettings by remember { mutableStateOf(false) }
+    var showBuildDetails by remember { mutableStateOf(false) }
     var showPcControl by remember { mutableStateOf(false) }
     var showProfileDetails by remember { mutableStateOf(false) }
     var showCreatorInfo by remember { mutableStateOf(false) }
@@ -6290,6 +6291,85 @@ fun NaeemApp(
                             color = Muted,
                             style = MaterialTheme.typography.labelSmall
                         )
+                        OutlinedButton(
+                            onClick = { showBuildDetails = !showBuildDetails },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(Icons.Default.Info, contentDescription = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text(if (isEnglish) "Detailed build information" else "اطلاعات دقیق نسخه و ساخت")
+                            Spacer(Modifier.weight(1f))
+                            Icon(if (showBuildDetails) Icons.Default.ExpandLess else Icons.Default.ExpandMore, contentDescription = null)
+                        }
+                        if (showBuildDetails) {
+                            val apkPath = context.applicationInfo.sourceDir
+                            val apkFile = File(apkPath)
+                            val apkBytes = runCatching { apkFile.length() }.getOrDefault(0L)
+                            val apkSha256 = runCatching {
+                                val digest = java.security.MessageDigest.getInstance("SHA-256")
+                                apkFile.inputStream().use { input ->
+                                    val buffer = ByteArray(1024 * 1024)
+                                    while (true) {
+                                        val count = input.read(buffer)
+                                        if (count <= 0) break
+                                        digest.update(buffer, 0, count)
+                                    }
+                                }
+                                digest.digest().joinToString("") { "%02x".format(it) }
+                            }.getOrDefault("unavailable")
+                            val apkEntries = runCatching {
+                                java.util.zip.ZipFile(apkPath).use { zip ->
+                                    val entries = zip.entries()
+                                    val names = mutableListOf<String>()
+                                    var dex = 0
+                                    while (entries.hasMoreElements()) {
+                                        val name = entries.nextElement().name
+                                        if (name.matches(Regex("classes(\\\\d+)?\\\\.dex"))) dex++
+                                        if (name.startsWith("lib/")) {
+                                            val abi = name.split("/").getOrNull(1)
+                                            if (!abi.isNullOrBlank() && abi != "lib") names.add(abi)
+                                        }
+                                    }
+                                    dex.toString() to names.distinct().sorted().joinToString(", ").ifBlank { "none" }
+                                }
+                            }.getOrElse { "unknown" to "unknown" }
+                            val detailsText = listOf(
+                                "Product: EMA",
+                                "Version name: ${BuildConfig.VERSION_NAME}",
+                                "Version code: ${BuildConfig.VERSION_CODE}",
+                                "Package ID: ${BuildConfig.APPLICATION_ID}",
+                                "Build run: ${BuildConfig.BUILD_RUN_NUMBER}",
+                                "GitHub run ID: ${BuildConfig.BUILD_RUN_ID}",
+                                "Git branch: ${BuildConfig.BUILD_BRANCH}",
+                                "Git commit: ${BuildConfig.BUILD_COMMIT}",
+                                "Build time (UTC): ${BuildConfig.BUILD_TIME_UTC}",
+                                "Gradle: ${BuildConfig.GRADLE_VERSION_INFO}",
+                                "Java target: ${BuildConfig.JAVA_TARGET_INFO}",
+                                "Kotlin JVM target: ${BuildConfig.KOTLIN_TARGET_INFO}",
+                                "Compile SDK: ${BuildConfig.COMPILE_SDK_INFO}",
+                                "Target SDK: ${BuildConfig.TARGET_SDK_INFO}",
+                                "Minimum SDK: ${BuildConfig.MIN_SDK_INFO}",
+                                "APK size (installed base APK): $apkBytes bytes",
+                                "DEX files: ${apkEntries.first}",
+                                "Native ABIs in installed APK: ${apkEntries.second}",
+                                "Installed APK SHA-256: $apkSha256"
+                            ).joinToString("\\n")
+                            SelectionContainer {
+                                Text(detailsText, color = SupraGlass.Silver, style = MaterialTheme.typography.bodySmall)
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("EMA build information", detailsText))
+                                    Toast.makeText(context, if (isEnglish) "Build information copied" else "اطلاعات نسخه کپی شد", Toast.LENGTH_SHORT).show()
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Icon(Icons.Default.ContentCopy, contentDescription = null)
+                                Spacer(Modifier.width(8.dp))
+                                Text(if (isEnglish) "Copy all version information" else "کپی همه اطلاعات نسخه")
+                            }
+                        }
                         Text(
                             if (isEnglish) "EMA is a Persian-first personal AI workspace designed to bring everyday information and tools into one connected environment. You can chat with the assistant, use voice input and spoken responses, explore research, create and organize images, and work with dedicated spaces for memory, personal knowledge, finance, health and nutrition, fitness, planning, journaling, travel, entertainment, music, and other creative tools. Depending on the services enabled for your account, EMA can also connect to media generation, product analysis, social discovery, and other specialist workflows. Your settings and some personal records are stored on this device; account-based features and cloud services require an internet connection and a valid EMA session. Features that use the microphone, camera, files, location, notifications, or paid services require the relevant Android permission, provider availability, and—in paid cases—your confirmation. Availability may vary by device, region, account, and connected provider."
                             else "ایما یک فضای هوشمند شخصی با تمرکز بر زبان فارسی است که برای کنار هم قرار دادن دستیار هوش مصنوعی، اطلاعات روزمره و ابزارهای کاربردی طراحی شده است. در ایما می‌توانی گفت‌وگوی متنی داشته باشی، از ورودی صوتی و پاسخ گفتاری استفاده کنی، پژوهش و جست‌وجو انجام بدهی، تصویر بسازی و آثار را در آلبوم نگه‌داری کنی و از فضاهای تخصصی حافظه و شناخت شخصی، امور مالی، سلامت و تغذیه، ورزش، برنامه‌ریزی، دفتر روزانه، سفر، سرگرمی، موسیقی و ابزارهای خلاقانه استفاده کنی. با توجه به سرویس‌های فعال حساب، برخی امکانات تخصصی مانند تولید رسانه، تحلیل محصول و شبکه‌سازی اجتماعی نیز در دسترس قرار می‌گیرند. تنظیمات و بخشی از اطلاعات شخصی روی همین گوشی نگه‌داری می‌شوند؛ امکانات وابسته به حساب و سرویس‌های ابری به اینترنت و نشست معتبر ایما نیاز دارند. قابلیت‌هایی که از میکروفون، دوربین، فایل‌ها، مکان، اعلان‌ها یا سرویس‌های پولی استفاده می‌کنند، به مجوز مربوط در اندروید، فعال بودن ارائه‌دهنده و در موارد پولی به تأیید خودت نیاز دارند. دسترسی به امکانات ممکن است با توجه به گوشی، منطقه، حساب کاربری و سرویس متصل متفاوت باشد.",
