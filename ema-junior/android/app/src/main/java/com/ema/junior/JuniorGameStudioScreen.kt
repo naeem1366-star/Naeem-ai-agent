@@ -1,11 +1,16 @@
 package com.ema.junior
 
+import android.Manifest
+import android.app.Activity
 import android.content.Intent
 import android.net.Uri
+import android.speech.RecognizerIntent
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -43,6 +48,24 @@ private val StudioGold = Color(0xFFFFD98A)
 fun JuniorGameStudioScreen(api: JuniorApi, onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val speechLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+            if (!spoken.isNullOrBlank()) gamePrompt = (gamePrompt + " " + spoken).trim().take(2200)
+        }
+    }
+    val microphonePermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) {
+            val speechIntent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "fa-IR")
+                putExtra(RecognizerIntent.EXTRA_PROMPT, "بازی‌ای که دوست داری بسازی را توضیح بده")
+                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+            }
+            runCatching { speechLauncher.launch(speechIntent) }
+                .onFailure { error = "تشخیص گفتار فارسی روی این دستگاه در دسترس نیست." }
+        } else error = "برای ورودی صوتی باید اجازه‌ی میکروفون را بدهی."
+    }
     var gamePrompt by remember { mutableStateOf("") }
     var revisionPrompt by remember { mutableStateOf("") }
     var genre by remember { mutableStateOf("ماجراجویی") }
@@ -130,6 +153,15 @@ fun JuniorGameStudioScreen(api: JuniorApi, onBack: () -> Unit) {
                     focusedLabelColor = StudioCyan, unfocusedLabelColor = StudioMuted
                 )
             )
+            OutlinedButton(
+                onClick = { microphonePermission.launch(Manifest.permission.RECORD_AUDIO) },
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = StudioCyan)
+            ) {
+                Icon(Icons.Rounded.Mic, null)
+                Spacer(Modifier.width(7.dp))
+                Text("توضیح بازی با صدا (فارسی)")
+            }
             Text("نوع بازی", color = StudioMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 listOf("ماجراجویی", "مسابقه‌ای", "پلتفرمر", "پازل", "هزارتو", "شبیه‌سازی").forEach { item ->
