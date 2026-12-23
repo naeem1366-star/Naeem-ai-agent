@@ -21,7 +21,9 @@ class Nick3DView(context: Context) : GLSurfaceView(context) {
         setRenderer(nickRenderer)
         renderMode = RENDERMODE_CONTINUOUSLY
         setZOrderOnTop(false)
-        holder.setFormat(android.graphics.PixelFormat.OPAQUE)
+        setEGLConfigChooser(8, 8, 8, 8, 16, 0)
+        setZOrderMediaOverlay(true)
+        holder.setFormat(android.graphics.PixelFormat.TRANSLUCENT)
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
     }
     fun setNickState(state: String) { nickRenderer.state = state }
@@ -43,18 +45,18 @@ private class NickRenderer : GLSurfaceView.Renderer {
     private val modelMatrix = FloatArray(16)
     private val mv = FloatArray(16)
     private val mvpMatrix = FloatArray(16)
-    private val white = floatArrayOf(.88f,.94f,1f,1f)
-    private val silver = floatArrayOf(.48f,.61f,.73f,1f)
-    private val dark = floatArrayOf(.025f,.075f,.13f,1f)
-    private val cyan = floatArrayOf(.05f,.78f,.96f,1f)
-    private val blue = floatArrayOf(.035f,.25f,.62f,1f)
-    private val gold = floatArrayOf(.95f,.62f,.19f,1f)
-    private val black = floatArrayOf(.008f,.018f,.035f,1f)
-    private val eyeBlue = floatArrayOf(.02f,.42f,.95f,1f)
+    private val white = floatArrayOf(.34f,.48f,.66f,1f)
+    private val silver = floatArrayOf(.12f,.22f,.36f,1f)
+    private val dark = floatArrayOf(.012f,.035f,.085f,1f)
+    private val cyan = floatArrayOf(.025f,.62f,.98f,1f)
+    private val blue = floatArrayOf(.025f,.16f,.46f,1f)
+    private val gold = floatArrayOf(.025f,.16f,.46f,1f)
+    private val black = floatArrayOf(.004f,.012f,.03f,1f)
+    private val eyeBlue = floatArrayOf(.02f,.48f,1f,1f)
     private val start = System.nanoTime()
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
-        GLES20.glClearColor(.055f,.105f,.18f,1f)
+        GLES20.glClearColor(0f,0f,0f,0f)
         GLES20.glEnable(GLES20.GL_DEPTH_TEST)
         GLES20.glEnable(GLES20.GL_BLEND)
         GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA,GLES20.GL_ONE_MINUS_SRC_ALPHA)
@@ -99,25 +101,28 @@ private class NickRenderer : GLSurfaceView.Renderer {
         val t=(System.nanoTime()-start)/1_000_000_000.0
         val speaking=state=="speaking"
         val thinking=state=="thinking"
-        val bob=sin(t*1.65).toFloat()*.075f
-        val yaw=sin(t*.72).toFloat()*.10f + if(thinking) -.13f else 0f
+        val bob=sin(t*1.35).toFloat()*.11f
+        val yaw=sin(t*.48).toFloat()*.075f + if(thinking) -.055f else 0f
+        val roll=sin(t*.62).toFloat()*.018f
         Matrix.setIdentityM(modelMatrix,0)
         Matrix.translateM(modelMatrix,0,0f,bob,0f)
+        Matrix.rotateM(modelMatrix,0,roll*57.2958f,0f,0f,1f)
         Matrix.rotateM(modelMatrix,0,yaw*57.2958f,0f,1f,0f)
+        Matrix.rotateM(modelMatrix,0,sin(t*.39).toFloat()*.025f*57.2958f,1f,0f,0f)
         // Armored torso with a layered luminous chest reactor
         ball(0f,-.58f,0f,.55f,.68f,.37f,white)
-        ball(0f,-.48f,.315f,.37f,.39f,.095f,gold)
+        ball(0f,-.48f,.315f,.37f,.39f,.095f,blue)
         ball(0f,-.48f,.37f,.34f,.36f,.085f,blue)
         ball(0f,-.48f,.435f,.29f,.31f,.055f,dark)
         ball(0f,-.48f,.475f,.235f,.255f,.035f,cyan)
         ball(0f,-.48f,.505f,.175f,.195f,.025f,blue)
         ball(0f,-.48f,.53f,.105f,.12f,.018f,white)
         for (side in listOf(-1f,1f)) {
-            ball(side*.34f,-.28f,.30f,.075f,.10f,.06f,gold)
+            ball(side*.34f,-.28f,.30f,.075f,.10f,.06f,cyan)
             ball(side*.37f,-.82f,.24f,.12f,.075f,.08f,blue)
         }
         // Neck with articulated collar and sculpted head shell
-        ball(0f,.06f,0f,.24f,.25f,.23f,gold)
+        ball(0f,.06f,0f,.24f,.25f,.23f,blue)
         ball(0f,.10f,0f,.19f,.22f,.19f,silver)
         ball(0f,.78f,0f,.91f,.86f,.69f,white)
         // Curved-looking front visor: layered 3D shells, not a flat image
@@ -128,7 +133,7 @@ private class NickRenderer : GLSurfaceView.Renderer {
         ball(0f,1.43f,.04f,.36f,.07f,.38f,cyan)
         // ear modules and cyan rings
         for (side in listOf(-1f,1f)) {
-            ball(side*.91f,.72f,0f,.25f,.42f,.28f,gold)
+            ball(side*.91f,.72f,0f,.25f,.42f,.28f,blue)
             ball(side*1.00f,.72f,.06f,.19f,.34f,.24f,dark)
             ball(side*1.06f,.72f,.08f,.12f,.26f,.19f,cyan)
             ball(side*1.105f,.72f,.09f,.055f,.18f,.13f,blue)
@@ -145,19 +150,21 @@ private class NickRenderer : GLSurfaceView.Renderer {
             ball(side*.37f,1.27f,.80f,.25f,.055f,.055f,dark)
             ball(side*.57f,.52f,.82f,.075f,.055f,.035f,cyan)
         }
-        // Mouth: smoothly opens and closes while talking
-        val mouth = if(speaking) (.055f + (sin(t*11.0).toFloat().coerceAtLeast(0f)*.16f)) else if(thinking) .045f else .07f
-        ball(0f,.43f,.865f,.19f,mouth,.045f,black)
-        if (!speaking && !thinking) ball(0f,.39f,.895f,.11f,.018f,.012f,cyan)
+        // A readable mouth/jaw animation: the lower jaw moves while arms stay calm.
+        val syllable = if (speaking) sin(t*10.5).toFloat().coerceAtLeast(0f) else 0f
+        val mouth = if(speaking) (.035f + syllable*.17f) else if(thinking) .025f else .035f
+        ball(0f,.435f,.865f,.17f,mouth,.05f,black)
+        ball(0f,.395f - syllable*.045f,.885f,.135f,.035f + syllable*.025f,.045f,blue)
+        if (!speaking && !thinking) ball(0f,.425f,.91f,.105f,.014f,.012f,cyan)
         // antenna with glowing tip
         stick(0f,1.48f,0f,-.10f,.42f,0f,.045f,gold)
         ball(0f,1.94f,0f,.11f,.11f,.11f,cyan)
         ball(0f,1.94f,.065f,.045f,.045f,.045f,white)
-        // Arms, shoulders, forearms, hands; gesture while speaking/thinking
-        val swing=if(speaking) sin(t*5.2).toFloat()*.23f else sin(t*1.3).toFloat()*.07f
+        // Arms stay relaxed during speech; only the mouth and jaw animate.
+        val swing=if(speaking) 0f else sin(t*1.05).toFloat()*.018f
         for(side in listOf(-1f,1f)){
             val shoulderX=side*.55f
-            ball(shoulderX,-.12f,0f,.29f,.29f,.29f,gold)
+            ball(shoulderX,-.12f,0f,.29f,.29f,.29f,blue)
             ball(shoulderX,-.12f,.12f,.235f,.235f,.20f,blue)
             if(thinking && side>0){
                 stick(shoulderX,-.20f,.02f,side*.35f,.48f,.18f,.15f,white)
@@ -166,7 +173,7 @@ private class NickRenderer : GLSurfaceView.Renderer {
             } else {
                 val armY=-.38f + swing*side
                 stick(shoulderX,-.18f,0f,side*.31f,armY,.10f,.18f,white)
-                ball(side*.84f,armY,.10f,.205f,.205f,.19f,gold)
+                ball(side*.84f,armY,.10f,.205f,.205f,.19f,blue)
                 stick(side*.84f,armY,.10f,side*.08f,-.18f,.04f,.15f,white)
                 ball(side*.91f,armY-.20f,.13f,.18f,.17f,.15f,silver)
                 ball(side*.93f,armY-.23f,.22f,.13f,.13f,.055f,blue)
@@ -175,14 +182,13 @@ private class NickRenderer : GLSurfaceView.Renderer {
         }
         // Waist / hips and short articulated legs
         for(side in listOf(-1f,1f)){
-            ball(side*.25f,-1.12f,0f,.24f,.24f,.24f,gold)
+            ball(side*.25f,-1.12f,0f,.24f,.24f,.24f,blue)
             stick(side*.25f,-1.15f,0f,side*.28f,-1.48f,0f,.175f,white)
             ball(side*.28f,-1.48f,.04f,.22f,.16f,.22f,silver)
             ball(side*.28f,-1.56f,.08f,.28f,.17f,.36f,blue)
             ball(side*.28f,-1.53f,.25f,.22f,.075f,.17f,cyan)
         }
-        // Floating halo-like floor glow
-        ball(0f,-1.83f,-.08f,1.05f,.035f,.30f,cyan)
+        // No floor plate or shadow card: Nick floats freely in the page environment.
     }
 
     private fun ball(x:Float,y:Float,z:Float,sx:Float,sy:Float,sz:Float,c:FloatArray){
