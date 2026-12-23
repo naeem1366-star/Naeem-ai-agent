@@ -66,8 +66,17 @@ private class NickRenderer : GLSurfaceView.Renderer {
         """.trimIndent()
         val fs = """
             precision mediump float; uniform vec4 uColor; varying vec3 vNormal;
-            void main(){ vec3 n=normalize(vNormal); float light=.48+.52*max(dot(n,normalize(vec3(-.4,.7,1.0))),0.0);
-            gl_FragColor=vec4(uColor.rgb*light,uColor.a); }
+            void main(){
+              vec3 n=normalize(vNormal);
+              vec3 lightDir=normalize(vec3(-.45,.78,1.0));
+              vec3 viewDir=normalize(vec3(0.0,0.0,2.0));
+              float diffuse=max(dot(n,lightDir),0.0);
+              vec3 halfDir=normalize(lightDir+viewDir);
+              float specular=pow(max(dot(n,halfDir),0.0),30.0);
+              float rim=pow(1.0-max(dot(n,viewDir),0.0),2.0);
+              vec3 lit=uColor.rgb*(.30+.70*diffuse)+vec3(.30,.46,.62)*specular*.62+vec3(.02,.15,.22)*rim*.22;
+              gl_FragColor=vec4(lit,uColor.a);
+            }
         """.trimIndent()
         program = link(vs,fs)
         pos=GLES20.glGetAttribLocation(program,"aPosition")
@@ -95,15 +104,26 @@ private class NickRenderer : GLSurfaceView.Renderer {
         Matrix.setIdentityM(modelMatrix,0)
         Matrix.translateM(modelMatrix,0,0f,bob,0f)
         Matrix.rotateM(modelMatrix,0,yaw*57.2958f,0f,1f,0f)
-        // Body, floating lower torso and chest plate
-        ball(0f,-.58f,0f,.53f,.68f,.34f,white)
-        ball(0f,-.48f,.315f,.34f,.36f,.075f,blue)
-        ball(0f,-.48f,.385f,.29f,.30f,.045f,dark)
-        ball(0f,-.48f,.43f,.245f,.245f,.025f,cyan)
-        ball(0f,-.48f,.458f,.19f,.19f,.018f,blue)
-        // Neck and head
-        ball(0f,.06f,0f,.22f,.24f,.22f,silver)
+        // Armored torso with a layered luminous chest reactor
+        ball(0f,-.58f,0f,.55f,.68f,.37f,white)
+        ball(0f,-.48f,.315f,.37f,.39f,.095f,gold)
+        ball(0f,-.48f,.37f,.34f,.36f,.085f,blue)
+        ball(0f,-.48f,.435f,.29f,.31f,.055f,dark)
+        ball(0f,-.48f,.475f,.235f,.255f,.035f,cyan)
+        ball(0f,-.48f,.505f,.175f,.195f,.025f,blue)
+        ball(0f,-.48f,.53f,.105f,.12f,.018f,white)
+        for (side in listOf(-1f,1f)) {
+            ball(side*.34f,-.28f,.30f,.075f,.10f,.06f,gold)
+            ball(side*.37f,-.82f,.24f,.12f,.075f,.08f,blue)
+        }
+        // Neck with articulated collar and sculpted head shell
+        ball(0f,.06f,0f,.24f,.25f,.23f,gold)
+        ball(0f,.10f,0f,.19f,.22f,.19f,silver)
         ball(0f,.78f,0f,.91f,.86f,.69f,white)
+        // Curved-looking front visor: layered 3D shells, not a flat image
+        ball(0f,.79f,.565f,.74f,.57f,.155f,blue)
+        ball(0f,.79f,.665f,.68f,.51f,.115f,dark)
+        ball(0f,.79f,.735f,.61f,.445f,.065f,black)
         ball(0f,1.40f,.02f,.48f,.12f,.48f,blue)
         ball(0f,1.43f,.04f,.36f,.07f,.38f,cyan)
         // ear modules and cyan rings
@@ -116,18 +136,19 @@ private class NickRenderer : GLSurfaceView.Renderer {
         // Large expressive eyes with iris, pupil and highlights
         val blink = if (sin(t*1.9)> .985) .16f else 1f
         for (side in listOf(-1f,1f)) {
-            ball(side*.37f,.91f,.595f,.255f,.285f*blink,.095f,silver)
-            ball(side*.37f,.91f,.665f,.205f,.235f*blink,.075f,black)
-            ball(side*.37f,.91f,.724f,.145f,.17f*blink,.045f,eyeBlue)
-            ball(side*.37f,.91f,.76f,.075f,.095f*blink,.025f,black)
-            ball(side*.32f,1.00f,.79f,.045f,.05f,.018f,white)
-            // brows
-            ball(side*.37f,1.27f,.61f,.25f,.055f,.055f,dark)
+            ball(side*.37f,.91f,.785f,.255f,.285f*blink,.095f,silver)
+            ball(side*.37f,.91f,.855f,.205f,.235f*blink,.075f,black)
+            ball(side*.37f,.91f,.914f,.145f,.17f*blink,.045f,eyeBlue)
+            ball(side*.37f,.91f,.95f,.075f,.095f*blink,.025f,black)
+            ball(side*.32f,1.00f,.985f,.045f,.05f,.018f,white)
+            // expressive brows and cheek lights
+            ball(side*.37f,1.27f,.80f,.25f,.055f,.055f,dark)
+            ball(side*.57f,.52f,.82f,.075f,.055f,.035f,cyan)
         }
         // Mouth: smoothly opens and closes while talking
         val mouth = if(speaking) (.055f + (sin(t*11.0).toFloat().coerceAtLeast(0f)*.16f)) else if(thinking) .045f else .07f
-        ball(0f,.43f,.68f,.19f,mouth,.045f,black)
-        if (!speaking && !thinking) ball(0f,.39f,.715f,.11f,.018f,.012f,cyan)
+        ball(0f,.43f,.865f,.19f,mouth,.045f,black)
+        if (!speaking && !thinking) ball(0f,.39f,.895f,.11f,.018f,.012f,cyan)
         // antenna with glowing tip
         stick(0f,1.48f,0f,-.10f,.42f,0f,.045f,gold)
         ball(0f,1.94f,0f,.11f,.11f,.11f,cyan)
@@ -135,8 +156,9 @@ private class NickRenderer : GLSurfaceView.Renderer {
         // Arms, shoulders, forearms, hands; gesture while speaking/thinking
         val swing=if(speaking) sin(t*5.2).toFloat()*.23f else sin(t*1.3).toFloat()*.07f
         for(side in listOf(-1f,1f)){
-            val shoulderX=side*.53f
-            ball(shoulderX,-.12f,0f,.25f,.25f,.25f,gold)
+            val shoulderX=side*.55f
+            ball(shoulderX,-.12f,0f,.29f,.29f,.29f,gold)
+            ball(shoulderX,-.12f,.12f,.235f,.235f,.20f,blue)
             if(thinking && side>0){
                 stick(shoulderX,-.20f,.02f,side*.35f,.48f,.18f,.15f,white)
                 ball(side*.86f,.48f,.20f,.17f,.17f,.17f,silver)
@@ -144,18 +166,20 @@ private class NickRenderer : GLSurfaceView.Renderer {
             } else {
                 val armY=-.38f + swing*side
                 stick(shoulderX,-.18f,0f,side*.31f,armY,.10f,.18f,white)
-                ball(side*.84f,armY,.10f,.19f,.19f,.18f,silver)
-                stick(side*.84f,armY,.10f,side*.08f,-.18f,.04f,.13f,white)
-                ball(side*.92f,armY-.20f,.13f,.16f,.16f,.13f,white)
-                for(f in -1..1) ball(side*(.92f+f*.07f),armY-.32f,.16f,.045f,.10f,.045f,white)
+                ball(side*.84f,armY,.10f,.205f,.205f,.19f,gold)
+                stick(side*.84f,armY,.10f,side*.08f,-.18f,.04f,.15f,white)
+                ball(side*.91f,armY-.20f,.13f,.18f,.17f,.15f,silver)
+                ball(side*.93f,armY-.23f,.22f,.13f,.13f,.055f,blue)
+                for(f in -1..1) ball(side*(.92f+f*.075f),armY-.34f,.17f,.048f,.105f,.05f,white)
             }
         }
         // Waist / hips and short articulated legs
         for(side in listOf(-1f,1f)){
-            ball(side*.25f,-1.12f,0f,.22f,.23f,.23f,gold)
-            stick(side*.25f,-1.15f,0f,side*.28f,-1.48f,0f,.16f,white)
-            ball(side*.28f,-1.56f,.08f,.26f,.16f,.34f,blue)
-            ball(side*.28f,-1.53f,.24f,.20f,.07f,.16f,cyan)
+            ball(side*.25f,-1.12f,0f,.24f,.24f,.24f,gold)
+            stick(side*.25f,-1.15f,0f,side*.28f,-1.48f,0f,.175f,white)
+            ball(side*.28f,-1.48f,.04f,.22f,.16f,.22f,silver)
+            ball(side*.28f,-1.56f,.08f,.28f,.17f,.36f,blue)
+            ball(side*.28f,-1.53f,.25f,.22f,.075f,.17f,cyan)
         }
         // Floating halo-like floor glow
         ball(0f,-1.83f,-.08f,1.05f,.035f,.30f,cyan)
@@ -165,9 +189,21 @@ private class NickRenderer : GLSurfaceView.Renderer {
         val m=FloatArray(16); Matrix.setIdentityM(m,0); Matrix.translateM(m,0,x,y,z); Matrix.scaleM(m,0,sx,sy,sz); draw(m,c)
     }
     private fun stick(x:Float,y:Float,z:Float,dx:Float,dy:Float,dz:Float,r:Float,c:FloatArray){
+        val vx=dx-x; val vy=dy-y; val vz=dz-z
+        val len=kotlin.math.sqrt(vx*vx+vy*vy+vz*vz).coerceAtLeast(.001f)
         val cx=(x+dx)/2f; val cy=(y+dy)/2f; val cz=(z+dz)/2f
-        val len=kotlin.math.sqrt((dx-x)*(dx-x)+(dy-y)*(dy-y)+(dz-z)*(dz-z))
-        val m=FloatArray(16); Matrix.setIdentityM(m,0); Matrix.translateM(m,0,cx,cy,cz); Matrix.scaleM(m,0,r,len/2f,r); draw(m,c)
+        val nx=vx/len; val ny=(vy/len).coerceIn(-1f,1f); val nz=vz/len
+        val axisX=nz; val axisZ=-nx
+        val axisLength=kotlin.math.sqrt(axisX*axisX+axisZ*axisZ)
+        val m=FloatArray(16)
+        Matrix.setIdentityM(m,0)
+        Matrix.translateM(m,0,cx,cy,cz)
+        if(axisLength>.0001f){
+            val angle=Math.toDegrees(kotlin.math.acos(ny.toDouble())).toFloat()
+            Matrix.rotateM(m,0,angle,axisX/axisLength,0f,axisZ/axisLength)
+        }
+        Matrix.scaleM(m,0,r,len/2f+r*.55f,r)
+        draw(m,c)
     }
     private fun draw(local:FloatArray,c:FloatArray){
         val vertices=sphere ?: return
