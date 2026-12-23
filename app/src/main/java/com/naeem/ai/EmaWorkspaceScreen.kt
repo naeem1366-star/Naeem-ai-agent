@@ -73,13 +73,13 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 
-private val WorkspaceBg = Color(0xFF080A0D)
-private val WorkspacePanel = Color(0xFF14171B)
-private val WorkspacePanelAlt = Color(0xFF202429)
-private val WorkspaceGold = Color(0xFFD6B77A)
-private val WorkspacePurple = Color(0xFFD6B77A)
-private val WorkspaceMuted = Color(0xFFA7B0C2)
-private val WorkspaceGreen = Color(0xFF8AD5AE)
+private val WorkspaceBg = Color(0xFF0A0A0A)
+private val WorkspacePanel = Color(0xFF171717)
+private val WorkspacePanelAlt = Color(0xFF242424)
+private val WorkspaceGold = Color(0xFFB9B9B9)
+private val WorkspacePurple = Color(0xFFB9B9B9)
+private val WorkspaceMuted = Color(0xFFAFAFAF)
+private val WorkspaceGreen = Color(0xFFC2C2C2)
 
 private data class WorkspaceAgent(
     val key: String,
@@ -394,13 +394,28 @@ fun EmaWorkspaceScreen(
             selectedTab = "office"
             return
         }
+        if (projectGoal.isBlank()) {
+            error = "شرح پروژه را وارد کن تا پنج همکار بدانند چه کاری باید انجام دهند."
+            return
+        }
         busy = true
         error = ""
         notice = ""
         try {
             val token = accessTokenProvider().ifBlank { accessToken }
             if (token.isBlank()) throw IllegalStateException("نشست ورود معتبر نیست؛ دوباره وارد حساب شو.")
-            if (availableModels.none { it.free }) throw IllegalStateException("هیچ مدل رایگان قابل‌فراخوانی برای شروع مأموریت در دسترس نیست.")
+            // Model discovery must never block the wizard's Next step. Load/retry only
+            // when the user actually starts the mission, then require a verified-free model.
+            if (modelsLoading) {
+                repeat(40) {
+                    if (!modelsLoading) return@repeat
+                    delay(150)
+                }
+            }
+            if (availableModels.none { it.free }) refreshWorkspaceModels()
+            if (availableModels.none { it.free }) {
+                throw IllegalStateException(modelsError.ifBlank { "فعلاً مدل رایگان قابل‌فراخوانی در دسترس نیست؛ کمی بعد دوباره تلاش کن." })
+            }
             team = assignedTeam
             val title = projectTitle.ifBlank { projectType }
             val result = client.createTask(token, title, "$projectType. $projectGoal", false, emptyMap(), "", "roundtable")
@@ -662,22 +677,22 @@ fun EmaWorkspaceScreen(
                     Text("این مأموریت فقط از مدل‌ها و مسیرهای رایگان استفاده می‌کند؛ هیچ کردیتی از کیف پول ایما کسر نمی‌شود.", color = WorkspaceGreen, fontSize = 10.sp)
                     if (notice.isNotBlank()) Text(notice, color = WorkspaceGreen, fontSize = 10.sp)
                     if (autoVideoBusy) {
-                        Text("تولید خودکار ویدیو · $autoVideoProgress%", color = Color(0xFFB8D5F2), fontSize = 9.sp)
+                        Text("تولید خودکار ویدیو · $autoVideoProgress%", color = Color(0xFFD1D1D1), fontSize = 9.sp)
                         LinearProgressIndicator(
                             progress = { autoVideoProgress.coerceIn(0, 100) / 100f },
                             modifier = Modifier.fillMaxWidth(),
                             color = WorkspaceGold,
-                            trackColor = Color(0xFF293444)
+                            trackColor = Color(0xFF333333)
                         )
                     }
-                    if (error.isNotBlank()) Text(error, color = Color(0xFFFFA5A0), fontSize = 10.sp)
+                    if (error.isNotBlank()) Text(error, color = Color(0xFFB8B8B8), fontSize = 10.sp)
                     Button(
                         onClick = { scope.launch { startWorkspaceMission() } },
                         enabled = !busy && activeTaskId.isBlank() && team.isNotEmpty(),
                         modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(containerColor = WorkspaceGold, contentColor = Color(0xFF17191D))
+                        colors = ButtonDefaults.buttonColors(containerColor = WorkspaceGold, contentColor = Color(0xFF191919))
                     ) {
-                        if (busy) CircularProgressIndicator(Modifier.size(17.dp), strokeWidth = 2.dp, color = Color(0xFF17191D))
+                        if (busy) CircularProgressIndicator(Modifier.size(17.dp), strokeWidth = 2.dp, color = Color(0xFF191919))
                         else { Icon(Icons.Default.PlayArrow, null); Spacer(Modifier.width(7.dp)); Text(if (activeTaskId.isNotBlank()) "پنج همکار مشغول مأموریت‌اند" else "شروع کار گروه") }
                     }
                 }
@@ -731,7 +746,7 @@ fun EmaWorkspaceScreen(
                     }
                     Text("تعداد دورها: $debateRounds", color = WorkspaceMuted, fontSize = 11.sp)
                     Slider(value = debateRounds.toFloat(), onValueChange = { debateRounds = it.toInt().coerceIn(1, 4) }, valueRange = 1f..2f, steps = 0)
-                    if (debateError.isNotBlank()) Text(debateError, color = Color(0xFFFFA5A0), fontSize = 12.sp)
+                    if (debateError.isNotBlank()) Text(debateError, color = Color(0xFFB8B8B8), fontSize = 12.sp)
                     Button(
                         onClick = {
                             if (accessToken.isBlank()) onRequestLogin()
@@ -749,9 +764,9 @@ fun EmaWorkspaceScreen(
                         },
                         enabled = !debateBusy && debatePrompt.isNotBlank() && modelAId.isNotBlank() && modelBId.isNotBlank() && modelAId != modelBId,
                         modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(containerColor = WorkspaceGold, contentColor = Color(0xFF17191D))
+                        colors = ButtonDefaults.buttonColors(containerColor = WorkspaceGold, contentColor = Color(0xFF191919))
                     ) {
-                        if (debateBusy) CircularProgressIndicator(Modifier.size(17.dp), strokeWidth = 2.dp, color = Color(0xFF17191D))
+                        if (debateBusy) CircularProgressIndicator(Modifier.size(17.dp), strokeWidth = 2.dp, color = Color(0xFF191919))
                         else { Icon(Icons.Default.PlayArrow, null); Spacer(Modifier.width(6.dp)); Text("شروع مناظرهٔ واقعی") }
                     }
                     debateSession?.let { session ->
@@ -771,7 +786,7 @@ fun EmaWorkspaceScreen(
                                 Text(session.summary, modifier = Modifier.padding(12.dp), color = Color.White, fontSize = 12.sp)
                             }
                         }
-                        if (session.errorMessage.isNotBlank()) Text(session.errorMessage, color = Color(0xFFFFA5A0), fontSize = 11.sp)
+                        if (session.errorMessage.isNotBlank()) Text(session.errorMessage, color = Color(0xFFB8B8B8), fontSize = 11.sp)
                     }
                 }
             }
@@ -787,44 +802,44 @@ fun EmaWorkspaceScreen(
                         Modifier.fillMaxWidth()
                             .shadow(18.dp, RoundedCornerShape(28.dp))
                             .clip(RoundedCornerShape(28.dp))
-                            .background(Brush.linearGradient(listOf(Color(0xFF25263A), Color(0xFF111923), Color(0xFF17131F))))
-                            .border(1.dp, Brush.linearGradient(listOf(Color(0x66E5C98F), Color(0x223D9DAB), Color(0x447C68B8))), RoundedCornerShape(28.dp))
+                            .background(Brush.linearGradient(listOf(Color(0xFF272727), Color(0xFF181818), Color(0xFF151515))))
+                            .border(1.dp, Brush.linearGradient(listOf(Color(0x66CBCBCB), Color(0x228A8A8A), Color(0x44727272))), RoundedCornerShape(28.dp))
                             .padding(18.dp)
                     ) {
                         Canvas(Modifier.matchParentSize()) {
-                            drawCircle(Color(0x227E75D6), radius = size.minDimension * 0.43f, center = androidx.compose.ui.geometry.Offset(size.width * 0.92f, size.height * 0.06f))
-                            drawCircle(Color(0x1C4CC6C0), radius = size.minDimension * 0.30f, center = androidx.compose.ui.geometry.Offset(size.width * 0.08f, size.height * 0.96f))
-                            drawCircle(Color(0x66D6B77A), radius = size.minDimension * 0.19f, center = androidx.compose.ui.geometry.Offset(size.width * 0.83f, size.height * 0.18f), style = Stroke(width = 1.2.dp.toPx()))
+                            drawCircle(Color(0x227E7E7E), radius = size.minDimension * 0.43f, center = androidx.compose.ui.geometry.Offset(size.width * 0.92f, size.height * 0.06f))
+                            drawCircle(Color(0x1CACACAC), radius = size.minDimension * 0.30f, center = androidx.compose.ui.geometry.Offset(size.width * 0.08f, size.height * 0.96f))
+                            drawCircle(Color(0x66B9B9B9), radius = size.minDimension * 0.19f, center = androidx.compose.ui.geometry.Offset(size.width * 0.83f, size.height * 0.18f), style = Stroke(width = 1.2.dp.toPx()))
                             drawCircle(Color(0x33FFFFFF), radius = size.minDimension * 0.25f, center = androidx.compose.ui.geometry.Offset(size.width * 0.83f, size.height * 0.18f), style = Stroke(width = 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 7.dp.toPx()))))
                         }
                         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Box(
                                     Modifier.size(54.dp).shadow(12.dp, CircleShape).clip(CircleShape)
-                                        .background(Brush.radialGradient(listOf(Color(0xFFFFE6B0), Color(0xFFB88C4B), Color(0xFF59442E)))),
+                                        .background(Brush.radialGradient(listOf(Color(0xFFE7E7E7), Color(0xFF919191), Color(0xFF474747)))),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Icon(Icons.Default.AutoAwesome, null, tint = Color(0xFF17120C), modifier = Modifier.size(27.dp))
+                                    Icon(Icons.Default.AutoAwesome, null, tint = Color(0xFF131313), modifier = Modifier.size(27.dp))
                                 }
                                 Spacer(Modifier.width(12.dp))
                                 Column(Modifier.weight(1f)) {
-                                    Text("EMA · MISSION CONTROL", color = Color(0xFFE6C98E), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+                                    Text("EMA · MISSION CONTROL", color = Color(0xFFCBCBCB), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
                                     Text("مرکز فرماندهی مأموریت", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
                                 }
                                 Box(
-                                    Modifier.clip(RoundedCornerShape(50)).background(if (isComplete) Color(0x333CBA83) else if (isFailed) Color(0x33E07878) else Color(0x33D6B77A))
-                                        .border(1.dp, if (isComplete) Color(0x778AD5AE) else if (isFailed) Color(0x77E07878) else Color(0x77D6B77A), RoundedCornerShape(50))
+                                    Modifier.clip(RoundedCornerShape(50)).background(if (isComplete) Color(0x339B9B9B) else if (isFailed) Color(0x338E8E8E) else Color(0x33B9B9B9))
+                                        .border(1.dp, if (isComplete) Color(0x77C2C2C2) else if (isFailed) Color(0x778E8E8E) else Color(0x77B9B9B9), RoundedCornerShape(50))
                                         .padding(horizontal = 10.dp, vertical = 6.dp)
                                 ) {
-                                    Text(if (isComplete) "تکمیل‌شده" else if (isFailed) "نیازمند بررسی" else "در انتظار", color = if (isComplete) WorkspaceGreen else if (isFailed) Color(0xFFFFB5A9) else WorkspaceGold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                    Text(if (isComplete) "تکمیل‌شده" else if (isFailed) "نیازمند بررسی" else "در انتظار", color = if (isComplete) WorkspaceGreen else if (isFailed) Color(0xFFC4C4C4) else WorkspaceGold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
                             Text(projectTitle.ifBlank { projectType }.ifBlank { "مأموریت هوشمند ایما" }, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                            Text("خروجی نهایی، گزارش مسیر اجرا و نتیجهٔ تیم ایجنت‌ها در یک فضای یکپارچه.", color = Color(0xFFB8C0D0), fontSize = 11.sp, lineHeight = 18.sp)
+                            Text("خروجی نهایی، گزارش مسیر اجرا و نتیجهٔ تیم ایجنت‌ها در یک فضای یکپارچه.", color = Color(0xFFBFBFBF), fontSize = 11.sp, lineHeight = 18.sp)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                                 listOf("تیم چندایجنتی", "گزارش اجرا", "خروجی مستقل").forEach { label ->
                                     Box(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(Color(0x22FFFFFF)).border(1.dp, Color(0x22FFFFFF), RoundedCornerShape(12.dp)).padding(vertical = 9.dp), contentAlignment = Alignment.Center) {
-                                        Text(label, color = Color(0xFFD8DCE5), fontSize = 9.sp, textAlign = TextAlign.Center)
+                                        Text(label, color = Color(0xFFDCDCDC), fontSize = 9.sp, textAlign = TextAlign.Center)
                                     }
                                 }
                             }
@@ -834,12 +849,12 @@ fun EmaWorkspaceScreen(
                     if (finalText.isBlank()) {
                         Box(
                             Modifier.fillMaxWidth().shadow(12.dp, RoundedCornerShape(22.dp)).clip(RoundedCornerShape(22.dp))
-                                .background(Brush.linearGradient(listOf(Color(0xFF202632), Color(0xFF141920))))
-                                .border(1.dp, Color(0x334D9EA9), RoundedCornerShape(22.dp)).padding(18.dp)
+                                .background(Brush.linearGradient(listOf(Color(0xFF262626), Color(0xFF181818))))
+                                .border(1.dp, Color(0x338E8E8E), RoundedCornerShape(22.dp)).padding(18.dp)
                         ) {
                             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Box(Modifier.size(76.dp).shadow(14.dp, CircleShape).clip(CircleShape).background(Brush.radialGradient(listOf(Color(0xFF4A526B), Color(0xFF202738), Color(0xFF111722)))), contentAlignment = Alignment.Center) {
-                                    Icon(Icons.Default.Memory, null, tint = Color(0xFFE5C98F), modifier = Modifier.size(34.dp))
+                                Box(Modifier.size(76.dp).shadow(14.dp, CircleShape).clip(CircleShape).background(Brush.radialGradient(listOf(Color(0xFF525252), Color(0xFF272727), Color(0xFF171717)))), contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Default.Memory, null, tint = Color(0xFFCBCBCB), modifier = Modifier.size(34.dp))
                                 }
                                 Text("خروجی نهایی هنوز آماده نیست", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                                 Text("به‌محض ثبت نتیجهٔ معتبر از سوی تیم، گزارش نهایی اینجا نمایش داده می‌شود.", color = WorkspaceMuted, fontSize = 11.sp, lineHeight = 18.sp, textAlign = TextAlign.Center)
@@ -847,8 +862,8 @@ fun EmaWorkspaceScreen(
                         }
                     } else {
                         Card(
-                            modifier = Modifier.fillMaxWidth().shadow(14.dp, RoundedCornerShape(22.dp)).border(1.dp, Color(0x447CC7A4), RoundedCornerShape(22.dp)),
-                            colors = CardDefaults.cardColors(containerColor = Color(0xFF151E20)), shape = RoundedCornerShape(22.dp)
+                            modifier = Modifier.fillMaxWidth().shadow(14.dp, RoundedCornerShape(22.dp)).border(1.dp, Color(0x44B5B5B5), RoundedCornerShape(22.dp)),
+                            colors = CardDefaults.cardColors(containerColor = Color(0xFF1C1C1C)), shape = RoundedCornerShape(22.dp)
                         ) {
                             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
                                 Text("خروجی تأییدشدهٔ مأموریت", color = WorkspaceGreen, fontWeight = FontWeight.Bold, fontSize = 13.sp)
@@ -859,7 +874,7 @@ fun EmaWorkspaceScreen(
                             }
                         }
                         taskDetail?.steps?.filter { it.output.isNotBlank() }?.forEach { step ->
-                            Card(colors = CardDefaults.cardColors(containerColor = WorkspacePanel), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().border(1.dp, Color(0x223D9DAB), RoundedCornerShape(16.dp))) {
+                            Card(colors = CardDefaults.cardColors(containerColor = WorkspacePanel), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().border(1.dp, Color(0x228A8A8A), RoundedCornerShape(16.dp))) {
                                 Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                                     Text(step.title, color = WorkspaceGold, fontWeight = FontWeight.Bold, fontSize = 11.sp)
                                     Text(step.output, color = Color.White, fontSize = 11.sp, lineHeight = 18.sp)
@@ -880,17 +895,17 @@ fun EmaWorkspaceScreen(
                     if (resultError.isNotBlank()) {
                         Box(
                             Modifier.fillMaxWidth().shadow(10.dp, RoundedCornerShape(20.dp)).clip(RoundedCornerShape(20.dp))
-                                .background(Brush.linearGradient(listOf(Color(0xFF30252C), Color(0xFF1D202A))))
-                                .border(1.dp, Color(0x66D69A78), RoundedCornerShape(20.dp)).padding(15.dp)
+                                .background(Brush.linearGradient(listOf(Color(0xFF282828), Color(0xFF202020))))
+                                .border(1.dp, Color(0x66A4A4A4), RoundedCornerShape(20.dp)).padding(15.dp)
                         ) {
                             Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Default.Warning, null, tint = Color(0xFFFFC58C), modifier = Modifier.size(20.dp))
+                                    Icon(Icons.Default.Warning, null, tint = Color(0xFFCDCDCD), modifier = Modifier.size(20.dp))
                                     Spacer(Modifier.width(8.dp))
-                                    Text("گزارش وضعیت مسیر اجرا", color = Color(0xFFFFD29D), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    Text("گزارش وضعیت مسیر اجرا", color = Color(0xFFD8D8D8), fontWeight = FontWeight.Bold, fontSize = 13.sp)
                                 }
-                                Text(resultError, color = Color(0xFFE7DDE0), fontSize = 11.sp, lineHeight = 19.sp)
-                                Text("هیچ وضعیت یا هزینه‌ای در این بخش حدس زده نمی‌شود؛ این پیام بر اساس گزارش واقعی سرور نمایش داده شده است.", color = Color(0xFFB9AEB4), fontSize = 9.sp, lineHeight = 15.sp)
+                                Text(resultError, color = Color(0xFFDFDFDF), fontSize = 11.sp, lineHeight = 19.sp)
+                                Text("هیچ وضعیت یا هزینه‌ای در این بخش حدس زده نمی‌شود؛ این پیام بر اساس گزارش واقعی سرور نمایش داده شده است.", color = Color(0xFFB1B1B1), fontSize = 9.sp, lineHeight = 15.sp)
                             }
                         }
                     }
@@ -898,7 +913,7 @@ fun EmaWorkspaceScreen(
                     OutlinedButton(
                         onClick = { selectedTab = "office" }, modifier = Modifier.fillMaxWidth().height(52.dp),
                         shape = RoundedCornerShape(18.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFE8D09B))
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFD1D1D1))
                     ) { Text("بازگشت به دفتر ایجنت‌ها", fontWeight = FontWeight.Bold) }
                 }
             }
@@ -917,7 +932,7 @@ fun EmaWorkspaceScreen(
                         OutlinedButton(
                             onClick = { startFreshWorkspace() },
                             modifier = Modifier.fillMaxWidth(),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFFFB8B0))
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFC7C7C7))
                         ) { Text("پاک‌سازی پروژه و خطاهای قبلی · شروع از صفر") }
                         OutlinedTextField(
                             value = memoryDraft, onValueChange = { memoryDraft = it.take(1200) },
@@ -945,9 +960,9 @@ fun EmaWorkspaceScreen(
                                 }
                             },
                             enabled = memoryDraft.isNotBlank(),
-                            colors = ButtonDefaults.buttonColors(containerColor = WorkspaceGold, contentColor = Color(0xFF17191D))
+                            colors = ButtonDefaults.buttonColors(containerColor = WorkspaceGold, contentColor = Color(0xFF191919))
                         ) { Icon(Icons.Default.Storage, null); Spacer(Modifier.width(6.dp)); Text("ذخیره در حافظه") }
-                        HorizontalDivider(color = Color(0x334A5663))
+                        HorizontalDivider(color = Color(0x33545454))
                         if (memoryItems.isEmpty()) {
                             Text("هنوز یادداشتی ذخیره نشده است.", color = WorkspaceMuted, fontSize = 12.sp)
                         } else {
@@ -975,7 +990,7 @@ fun EmaWorkspaceScreen(
                                                 memorySyncMessage = "حذف ثبت شد و هنگام اتصال بعدی از حافظهٔ ابری هم پاک می‌شود."
                                             }
                                         }
-                                    }) { Text("حذف", color = Color(0xFFFFA5A0), fontSize = 11.sp) }
+                                    }) { Text("حذف", color = Color(0xFFB8B8B8), fontSize = 11.sp) }
                                 }
                             }
                         }
@@ -986,7 +1001,7 @@ fun EmaWorkspaceScreen(
                 WorkspaceSectionTitle("اعضای دفتر", "پنج همکار هوشمند با نقش‌های مکمل؛ هر پنج نفر در گفت‌وگو و اجرای مأموریت شرکت می‌کنند.")
                 if (team.isEmpty()) {
                     EmptyWorkspaceCard("هنوز تیمی تشکیل نشده است", "یک پروژه تعریف کن تا EMA اعضای مناسب را پیشنهاد دهد.")
-                    Button(onClick = { selectedTab = "office"; wizardStep = 0 }, colors = ButtonDefaults.buttonColors(containerColor = WorkspaceGold, contentColor = Color(0xFF17191D))) {
+                    Button(onClick = { selectedTab = "office"; wizardStep = 0 }, colors = ButtonDefaults.buttonColors(containerColor = WorkspaceGold, contentColor = Color(0xFF191919))) {
                         Text("ساخت پروژه و تشکیل تیم")
                     }
                 } else {
@@ -1005,7 +1020,7 @@ fun EmaWorkspaceScreen(
                                 progress = { (wizardStep + 1) / 2f },
                                 modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(8.dp)),
                                 color = WorkspaceGold,
-                                trackColor = Color(0xFF3B414A)
+                                trackColor = Color(0xFF404040)
                             )
                         }
                     }
@@ -1045,7 +1060,7 @@ fun EmaWorkspaceScreen(
                         }
 
                     }
-                    if (error.isNotBlank()) Text(error, color = Color(0xFFFFA5A0), fontSize = 12.sp)
+                    if (error.isNotBlank()) Text(error, color = Color(0xFFB8B8B8), fontSize = 12.sp)
                 } else {
                     WorkspaceSectionTitle(projectTitle.ifBlank { projectType }, "تیم پنج‌نفرهٔ EMA · پنج نقش مکمل برای اجرای پروژه")
                     if (notice.isNotBlank()) {
@@ -1061,7 +1076,7 @@ fun EmaWorkspaceScreen(
                                 val taskStatus = taskDetail?.task?.status.orEmpty()
                                 Text(
                                     when { taskStatus == "running" -> "در حال اجرا"; taskStatus == "succeeded" || taskStatus == "completed" -> "تکمیل‌شده"; taskStatus == "failed" -> "دارای خطا"; busy -> "در حال ثبت"; else -> "آماده‌سازی" },
-                                    color = if (taskStatus == "succeeded" || taskStatus == "completed") WorkspaceGreen else if (taskStatus == "failed") Color(0xFFFFA5A0) else WorkspaceGold,
+                                    color = if (taskStatus == "succeeded" || taskStatus == "completed") WorkspaceGreen else if (taskStatus == "failed") Color(0xFFB8B8B8) else WorkspaceGold,
                                     fontSize = 10.sp
                                 )
                             }
@@ -1079,7 +1094,7 @@ fun EmaWorkspaceScreen(
                             if (!taskDetail?.events.isNullOrEmpty() || !taskDetail?.steps.isNullOrEmpty()) {
                                 Card(
                                     modifier = Modifier.fillMaxWidth().heightIn(max = 154.dp),
-                                    colors = CardDefaults.cardColors(containerColor = Color(0xFF101419)),
+                                    colors = CardDefaults.cardColors(containerColor = Color(0xFF141414)),
                                     shape = RoundedCornerShape(11.dp)
                                 ) {
                                     Column(
@@ -1108,24 +1123,24 @@ fun EmaWorkspaceScreen(
                                 }
                             }
                             taskDetail?.finalOutput?.takeIf { it.isNotBlank() }?.let { output ->
-                                HorizontalDivider(color = Color(0x334A5663))
+                                HorizontalDivider(color = Color(0x33545454))
                                 Text("خروجی نهایی", color = WorkspaceGold, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                 Text(output, color = Color.White, fontSize = 12.sp)
                             }
                             taskDetail?.sources?.takeIf { it.isNotEmpty() }?.let { sources ->
-                                HorizontalDivider(color = Color(0x334A5663))
+                                HorizontalDivider(color = Color(0x33545454))
                                 Text("منابع بررسی‌شده وب", color = WorkspaceGold, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                 sources.forEachIndexed { index, source ->
                                     Column(
                                         Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { runCatching { uriHandler.openUri(source.url) } }.padding(vertical = 5.dp),
                                         verticalArrangement = Arrangement.spacedBy(2.dp)
                                     ) {
-                                        Text("[${index + 1}] ${source.title}", color = Color(0xFFB8D5F2), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                        Text("[${index + 1}] ${source.title}", color = Color(0xFFD1D1D1), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                                         Text(source.url, color = WorkspaceMuted, fontSize = 9.sp, maxLines = 1)
                                     }
                                 }
                             }
-                            taskDetail?.errorMessage?.takeIf { it.isNotBlank() }?.let { Text(it, color = Color(0xFFFFA5A0), fontSize = 10.sp) }
+                            taskDetail?.errorMessage?.takeIf { it.isNotBlank() }?.let { Text(it, color = Color(0xFFB8B8B8), fontSize = 10.sp) }
                         }
                     }
                     if (activeTaskId.isNotBlank() || team.isNotEmpty()) {
@@ -1158,7 +1173,7 @@ fun EmaWorkspaceScreen(
                                 onClick = { showDeleteProjectDialog = true },
                                 enabled = !projectActionBusy,
                                 modifier = Modifier.weight(1f),
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFFFA5A0))
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFB8B8B8))
                             ) {
                                 Icon(Icons.Default.Delete, null); Spacer(Modifier.width(5.dp)); Text("حذف پروژه")
                             }
@@ -1167,7 +1182,7 @@ fun EmaWorkspaceScreen(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = { selectedTab = "team" }, modifier = Modifier.weight(1f)) { Text("مشاهده اعضا") }
                         if (taskDetail?.task?.status == "succeeded" || taskDetail?.task?.status == "completed") {
-                            Button(onClick = { selectedTab = "result" }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = WorkspaceGold, contentColor = Color(0xFF17191D))) {
+                            Button(onClick = { selectedTab = "result" }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = WorkspaceGold, contentColor = Color(0xFF191919))) {
                                 Icon(Icons.Default.CheckCircle, null); Spacer(Modifier.width(5.dp)); Text("نتیجه نهایی")
                             }
                         } else {
@@ -1213,7 +1228,7 @@ fun EmaWorkspaceScreen(
                             projectActionBusy = false
                         }
                     }
-                ) { Text("حذف دائمی", color = Color(0xFFFF8E88)) }
+                ) { Text("حذف دائمی", color = Color(0xFFA6A6A6)) }
             },
             dismissButton = { TextButton(onClick = { showDeleteProjectDialog = false }) { Text("انصراف") } }
         )
@@ -1236,28 +1251,24 @@ fun EmaWorkspaceScreen(
                                 }
                                 Button(
                                     onClick = {
-                                        when {
-                                            wizardStep < 1 && wizardStep == 0 && projectGoal.isBlank() -> {
-                                                error = "شرح پروژه را وارد کن."
-                                            }
-                                            wizardStep < 1 -> {
-                                                error = ""
-                                                wizardStep++
-                                            }
-                                            else -> {
-                                                scope.launch { startWorkspaceMission() }
-                                            }
+                                        if (wizardStep == 0) {
+                                            // The description field lives on step 2; never require it
+                                            // before allowing the user to reach that field.
+                                            error = ""
+                                            wizardStep = 1
+                                        } else {
+                                            scope.launch { startWorkspaceMission() }
                                         }
                                     },
-                                    enabled = !busy && (wizardStep != 1 || (projectGoal.isNotBlank() && !modelsLoading && availableModels.any { it.free })),
+                                    enabled = !busy && (wizardStep == 0 || projectGoal.isNotBlank()),
                                     modifier = Modifier.weight(2f),
-                                    colors = ButtonDefaults.buttonColors(containerColor = WorkspaceGold, contentColor = Color(0xFF17191D))
+                                    colors = ButtonDefaults.buttonColors(containerColor = WorkspaceGold, contentColor = Color(0xFF191919))
                                 ) {
-                                    if (busy) CircularProgressIndicator(Modifier.size(17.dp), strokeWidth = 2.dp, color = Color(0xFF17191D))
+                                    if (busy) CircularProgressIndicator(Modifier.size(17.dp), strokeWidth = 2.dp, color = Color(0xFF191919))
                                     else {
                                         Icon(if (wizardStep == 1) Icons.Default.Groups else Icons.Default.PlayArrow, null)
                                         Spacer(Modifier.width(6.dp))
-                                        Text(if (wizardStep == 1 && modelsLoading) "دریافت مدل‌های رایگان…" else if (wizardStep == 1) "ثبت پروژه و شروع کار پنج همکار" else "مرحله بعد")
+                                        Text(if (wizardStep == 1) "ثبت پروژه و شروع کار پنج همکار" else "مرحله بعد")
                                     }
                                 }
                             }
@@ -1270,10 +1281,10 @@ fun EmaWorkspaceScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) {
-                Icon(Icons.Default.Psychology, null, tint = Color(0xFF8FAFEA), modifier = Modifier.size(25.dp))
-                Text("+", color = WorkspaceGold, fontSize = 10.sp, fontWeight = FontWeight.Black,
+                Icon(Icons.Default.Psychology, null, tint = Color(0xFFE5E5E5), modifier = Modifier.size(25.dp))
+                Text("+", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Black,
                     modifier = Modifier.align(Alignment.TopEnd).offset(x = 2.dp, y = (-2).dp))
-                Text("+", color = WorkspaceGold, fontSize = 9.sp, fontWeight = FontWeight.Black,
+                Text("+", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Black,
                     modifier = Modifier.align(Alignment.BottomEnd).offset(x = 3.dp, y = 2.dp))
             }
         }
@@ -1304,11 +1315,11 @@ fun EmaWorkspaceScreen(
                         selectedAgent = null
                     }, modifier = Modifier.fillMaxWidth()) { Text("ذخیرهٔ توضیحات عضو") }
                     Text("قابلیت‌های فعلی: ${agent.capabilities.size} مورد", color = WorkspaceMuted, fontSize = 9.sp)
-                    HorizontalDivider(color = Color(0x334A5663))
+                    HorizontalDivider(color = Color(0x33545454))
                     Text("مدل فعلی: ${agent.modelLabel}", color = WorkspaceMuted, fontSize = 11.sp)
                     Text("مدل: ${agent.modelLabel}", color = WorkspaceMuted, fontSize = 10.sp)
                     Text("مدل این عضو به‌صورت خودکار و بر اساس نقش و مدل‌های فعال حساب تعیین می‌شود.", color = WorkspaceMuted, fontSize = 10.sp)
-                    Text("مدل فعلی: ${agent.modelLabel}", color = Color(0xFFD8C7F5), fontSize = 10.sp)
+                    Text("مدل فعلی: ${agent.modelLabel}", color = Color(0xFFCECECE), fontSize = 10.sp)
 
                 }
             },
@@ -1324,9 +1335,9 @@ fun EmaWorkspaceScreen(
 private fun WorkspaceTab(label: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Surface(
         modifier = modifier.clickable(onClick = onClick),
-        color = if (selected) Color(0xFF28251F) else WorkspacePanel,
+        color = if (selected) Color(0xFF252525) else WorkspacePanel,
         shape = RoundedCornerShape(13.dp),
-        border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) WorkspacePurple.copy(alpha = 0.7f) else Color(0x334A5663))
+        border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) WorkspacePurple.copy(alpha = 0.7f) else Color(0x33545454))
     ) {
         Text(label, modifier = Modifier.padding(vertical = 10.dp), color = if (selected) Color.White else WorkspaceMuted, textAlign = TextAlign.Center, fontSize = 11.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
     }
@@ -1344,9 +1355,9 @@ private fun WorkspaceSectionTitle(title: String, subtitle: String) {
 private fun WorkspaceChoice(label: String, selected: Boolean, onClick: () -> Unit) {
     Surface(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
-        color = if (selected) Color(0xFF25231F) else WorkspacePanel,
+        color = if (selected) Color(0xFF232323) else WorkspacePanel,
         shape = RoundedCornerShape(13.dp),
-        border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) WorkspacePurple else Color(0x334A5663))
+        border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) WorkspacePurple else Color(0x33545454))
     ) {
         Row(Modifier.padding(horizontal = 12.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(label, color = Color.White, fontSize = 12.sp, modifier = Modifier.weight(1f))
@@ -1375,8 +1386,8 @@ private fun AgentDetailRow(agent: WorkspaceAgent, onClick: () -> Unit) {
         Row(Modifier.padding(11.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Box(
                 Modifier.size(34.dp).clip(CircleShape)
-                    .background(Color(0xFF3B4052))
-                    .border(1.dp, Color(0xFFBFA5E8).copy(alpha = .55f), CircleShape),
+                    .background(Color(0xFF404040))
+                    .border(1.dp, Color(0xFFAFAFAF).copy(alpha = .55f), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 ProviderLogo(agent, Modifier.fillMaxSize().padding(5.dp))
@@ -1385,10 +1396,10 @@ private fun AgentDetailRow(agent: WorkspaceAgent, onClick: () -> Unit) {
                 Text(agent.name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 Text(agent.role, color = WorkspaceMuted, fontSize = 10.sp)
                 Text(agent.capabilities.take(3).joinToString(" · "), color = WorkspaceMuted, fontSize = 9.sp)
-                Text("مدل: " + agent.modelLabel, color = Color(0xFFD8C7F5), fontSize = 9.sp, maxLines = 1)
+                Text("مدل: " + agent.modelLabel, color = Color(0xFFCECECE), fontSize = 9.sp, maxLines = 1)
                 Text("مدل: " + agent.modelLabel, color = WorkspaceMuted, fontSize = 8.sp, maxLines = 1)
             }
-            Surface(color = Color(0xFF292720), shape = RoundedCornerShape(8.dp)) {
+            Surface(color = Color(0xFF272727), shape = RoundedCornerShape(8.dp)) {
                 Text(agent.modelMark, modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp), color = WorkspacePurple, fontSize = 8.sp, fontWeight = FontWeight.Bold)
             }
         }
@@ -1485,7 +1496,7 @@ private fun EmaHtmlOffice(
 ) {
     val latestTeam by rememberUpdatedState(team)
     val latestCallback by rememberUpdatedState(onAgentClick)
-    var officeHeight by remember { mutableStateOf(520) }
+    var officeHeight by remember { mutableStateOf(380) }
     val colors = listOf("#38bdf8", "#a78bfa", "#f472b6", "#2dd4bf", "#fb923c", "#94a3b8", "#fb7185", "#4ade80")
     val workingStepKeys = remember(taskSteps) {
         taskSteps.filter { it.status.lowercase() in setOf("running", "working", "in_progress", "in-progress") }
@@ -1621,7 +1632,7 @@ private fun CompactWorkspaceAgentCard(
                 ProviderLogo(agent, Modifier.fillMaxSize())
             }
             Text(agent.name, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1, textAlign = TextAlign.Center)
-            Text(chosenModel?.name ?: "مدل انتخاب نشده", color = Color(0xFFD8C7F5), fontSize = 7.sp, maxLines = 2, lineHeight = 8.sp, textAlign = TextAlign.Center, minLines = 2)
+            Text(chosenModel?.name ?: "مدل انتخاب نشده", color = Color(0xFFCECECE), fontSize = 7.sp, maxLines = 2, lineHeight = 8.sp, textAlign = TextAlign.Center, minLines = 2)
             Text(
                 when {
                     chosenModel == null -> "هزینه نامشخص"
@@ -1689,8 +1700,8 @@ private fun AgentCircleNetwork(
     val transferProgress by pulse.animateFloat(0f, 1f, infiniteRepeatable(tween(1450), RepeatMode.Restart), label = "ema-office-transfer")
     val slots = listOf(0 to 0, 1 to 0, 2 to 0, 0 to 1, 2 to 1, 0 to 2, 1 to 2, 2 to 2)
     Card(
-        modifier = Modifier.fillMaxWidth().border(1.dp, Color(0xFFB69A68).copy(alpha = .52f), RoundedCornerShape(22.dp)),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF101316)),
+        modifier = Modifier.fillMaxWidth().border(1.dp, Color(0xFF9C9C9C).copy(alpha = .52f), RoundedCornerShape(22.dp)),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF131313)),
         shape = RoundedCornerShape(22.dp)
     ) {
         Column(Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -1701,8 +1712,8 @@ private fun AgentCircleNetwork(
                 }
                 Spacer(Modifier.weight(1f))
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Box(Modifier.size(6.dp).clip(CircleShape).background(Color(0xFF72D7A5)))
-                    Text("اتصال زنده", color = Color(0xFFCAB2F0), fontSize = 8.sp)
+                    Box(Modifier.size(6.dp).clip(CircleShape).background(Color(0xFFBEBEBE)))
+                    Text("اتصال زنده", color = Color(0xFFBCBCBC), fontSize = 8.sp)
                 }
             }
             BoxWithConstraints(Modifier.fillMaxWidth().height(390.dp)) {
@@ -1716,7 +1727,7 @@ private fun AgentCircleNetwork(
                 Canvas(Modifier.fillMaxSize()) {
                     val w = size.width
                     val h = size.height
-                    drawRect(Brush.verticalGradient(listOf(Color(0xFF171D24), Color(0xFF0D1116), Color(0xFF171A1D))))
+                    drawRect(Brush.verticalGradient(listOf(Color(0xFF1C1C1C), Color(0xFF111111), Color(0xFF1A1A1A))))
                     val floor = Path().apply {
                         moveTo(w * .03f, h * .30f)
                         lineTo(w * .97f, h * .30f)
@@ -1724,15 +1735,15 @@ private fun AgentCircleNetwork(
                         lineTo(0f, h)
                         close()
                     }
-                    drawPath(floor, Color(0xFF24272A).copy(alpha = .78f))
+                    drawPath(floor, Color(0xFF272727).copy(alpha = .78f))
                     val horizonY = h * .30f
                     for (i in 0..8) {
                         val bottomX = w * i / 8f
-                        drawLine(Color(0xFF9A865F).copy(alpha = .13f), androidx.compose.ui.geometry.Offset(w * .5f, horizonY), androidx.compose.ui.geometry.Offset(bottomX, h), 1.dp.toPx())
+                        drawLine(Color(0xFF878787).copy(alpha = .13f), androidx.compose.ui.geometry.Offset(w * .5f, horizonY), androidx.compose.ui.geometry.Offset(bottomX, h), 1.dp.toPx())
                     }
                     for (i in 1..5) {
                         val y = horizonY + (h - horizonY) * i / 6f
-                        drawLine(Color(0xFF9A865F).copy(alpha = .12f), androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(w, y), 1.dp.toPx())
+                        drawLine(Color(0xFF878787).copy(alpha = .12f), androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(w, y), 1.dp.toPx())
                     }
                     val hub = androidx.compose.ui.geometry.Offset(centerX.toPx(), centerY.toPx())
                     members.forEachIndexed { index, agent ->
@@ -1742,7 +1753,7 @@ private fun AgentCircleNetwork(
                             (8.dp + rowStep * row + nodeHeight / 2f).toPx()
                         )
                         val active = agent.key == communicationFromKey || agent.key == communicationToKey || agent.key == workingAgentKey
-                        val line = if (active) Color(0xFFFFD88A).copy(alpha = glow) else Color(0xFF9AABBA).copy(alpha = .23f)
+                        val line = if (active) Color(0xFFDBDBDB).copy(alpha = glow) else Color(0xFFA8A8A8).copy(alpha = .23f)
                         drawLine(line, hub, target, strokeWidth = if (active) 2.dp.toPx() else 1.dp.toPx())
                         if (agent.key == communicationFromKey || agent.key == communicationToKey) {
                             val t = if (agent.key == communicationToKey) transferProgress else 1f - transferProgress
@@ -1750,8 +1761,8 @@ private fun AgentCircleNetwork(
                                 hub.x + (target.x - hub.x) * t,
                                 hub.y + (target.y - hub.y) * t
                             )
-                            drawCircle(Color(0xFFFFE3A5), 4.dp.toPx(), packet)
-                            drawCircle(Color(0xFFFFE3A5).copy(alpha = .25f), 9.dp.toPx(), packet)
+                            drawCircle(Color(0xFFE4E4E4), 4.dp.toPx(), packet)
+                            drawCircle(Color(0xFFE4E4E4).copy(alpha = .25f), 9.dp.toPx(), packet)
                         }
                         // Isometric workstation: tabletop, front fascia, legs, monitor and chair.
                         val dx = target.x
@@ -1763,21 +1774,21 @@ private fun AgentCircleNetwork(
                             lineTo(dx, dy + 32.dp.toPx())
                             close()
                         }
-                        drawPath(desk, Color(0xFF756044).copy(alpha = .74f))
-                        drawLine(Color(0xFFC4A477).copy(alpha = .65f), androidx.compose.ui.geometry.Offset(dx - 31.dp.toPx(), dy + 17.dp.toPx()), androidx.compose.ui.geometry.Offset(dx, dy + 32.dp.toPx()), 1.dp.toPx())
-                        drawLine(Color(0xFFC4A477).copy(alpha = .65f), androidx.compose.ui.geometry.Offset(dx, dy + 32.dp.toPx()), androidx.compose.ui.geometry.Offset(dx + 31.dp.toPx(), dy + 17.dp.toPx()), 1.dp.toPx())
-                        drawLine(Color(0xFF8A765A), androidx.compose.ui.geometry.Offset(dx - 18.dp.toPx(), dy + 26.dp.toPx()), androidx.compose.ui.geometry.Offset(dx - 18.dp.toPx(), dy + 40.dp.toPx()), 2.dp.toPx())
-                        drawLine(Color(0xFF8A765A), androidx.compose.ui.geometry.Offset(dx + 18.dp.toPx(), dy + 26.dp.toPx()), androidx.compose.ui.geometry.Offset(dx + 18.dp.toPx(), dy + 40.dp.toPx()), 2.dp.toPx())
-                        val screenColor = if (active) Color(0xFFB6A1D8).copy(alpha = .9f) else Color(0xFF40505C)
+                        drawPath(desk, Color(0xFF626262).copy(alpha = .74f))
+                        drawLine(Color(0xFFA8A8A8).copy(alpha = .65f), androidx.compose.ui.geometry.Offset(dx - 31.dp.toPx(), dy + 17.dp.toPx()), androidx.compose.ui.geometry.Offset(dx, dy + 32.dp.toPx()), 1.dp.toPx())
+                        drawLine(Color(0xFFA8A8A8).copy(alpha = .65f), androidx.compose.ui.geometry.Offset(dx, dy + 32.dp.toPx()), androidx.compose.ui.geometry.Offset(dx + 31.dp.toPx(), dy + 17.dp.toPx()), 1.dp.toPx())
+                        drawLine(Color(0xFF787878), androidx.compose.ui.geometry.Offset(dx - 18.dp.toPx(), dy + 26.dp.toPx()), androidx.compose.ui.geometry.Offset(dx - 18.dp.toPx(), dy + 40.dp.toPx()), 2.dp.toPx())
+                        drawLine(Color(0xFF787878), androidx.compose.ui.geometry.Offset(dx + 18.dp.toPx(), dy + 26.dp.toPx()), androidx.compose.ui.geometry.Offset(dx + 18.dp.toPx(), dy + 40.dp.toPx()), 2.dp.toPx())
+                        val screenColor = if (active) Color(0xFFA9A9A9).copy(alpha = .9f) else Color(0xFF4D4D4D)
                         drawRoundRect(screenColor.copy(alpha = if (active) .25f else .18f), androidx.compose.ui.geometry.Offset(dx - 15.dp.toPx(), dy - 31.dp.toPx()), androidx.compose.ui.geometry.Size(30.dp.toPx(), 23.dp.toPx()), androidx.compose.ui.geometry.CornerRadius(3.dp.toPx()))
-                        drawRoundRect(if (active) Color(0xFFFFD88A).copy(alpha = glow) else Color(0xFF71818D).copy(alpha = .8f), androidx.compose.ui.geometry.Offset(dx - 13.dp.toPx(), dy - 29.dp.toPx()), androidx.compose.ui.geometry.Size(26.dp.toPx(), 19.dp.toPx()), androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()), style = Stroke(1.dp.toPx()))
-                        drawLine(Color(0xFF9D9B91), androidx.compose.ui.geometry.Offset(dx, dy - 8.dp.toPx()), androidx.compose.ui.geometry.Offset(dx, dy - 1.dp.toPx()), 2.dp.toPx())
-                        drawCircle(Color(0xFF88745A), 8.dp.toPx(), androidx.compose.ui.geometry.Offset(dx, dy + 46.dp.toPx()))
-                        if (active) drawCircle(Color(0xFFFFD88A).copy(alpha = .18f * glow), 23.dp.toPx(), target)
+                        drawRoundRect(if (active) Color(0xFFDBDBDB).copy(alpha = glow) else Color(0xFF7E7E7E).copy(alpha = .8f), androidx.compose.ui.geometry.Offset(dx - 13.dp.toPx(), dy - 29.dp.toPx()), androidx.compose.ui.geometry.Size(26.dp.toPx(), 19.dp.toPx()), androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()), style = Stroke(1.dp.toPx()))
+                        drawLine(Color(0xFF9B9B9B), androidx.compose.ui.geometry.Offset(dx, dy - 8.dp.toPx()), androidx.compose.ui.geometry.Offset(dx, dy - 1.dp.toPx()), 2.dp.toPx())
+                        drawCircle(Color(0xFF767676), 8.dp.toPx(), androidx.compose.ui.geometry.Offset(dx, dy + 46.dp.toPx()))
+                        if (active) drawCircle(Color(0xFFDBDBDB).copy(alpha = .18f * glow), 23.dp.toPx(), target)
                     }
                     // Central coordinator station and the illuminated shared work surface.
-                    drawCircle(Color(0xFFFFD88A).copy(alpha = .10f), 45.dp.toPx(), hub)
-                    drawCircle(Color(0xFFD8BC83).copy(alpha = .75f), 39.dp.toPx(), hub, style = Stroke(1.3.dp.toPx()))
+                    drawCircle(Color(0xFFDBDBDB).copy(alpha = .10f), 45.dp.toPx(), hub)
+                    drawCircle(Color(0xFFBEBEBE).copy(alpha = .75f), 39.dp.toPx(), hub, style = Stroke(1.3.dp.toPx()))
                     val hubDesk = Path().apply {
                         moveTo(hub.x - 39.dp.toPx(), hub.y + 7.dp.toPx())
                         lineTo(hub.x, hub.y - 12.dp.toPx())
@@ -1785,7 +1796,7 @@ private fun AgentCircleNetwork(
                         lineTo(hub.x, hub.y + 27.dp.toPx())
                         close()
                     }
-                    drawPath(hubDesk, Color(0xFF8A7048).copy(alpha = .45f))
+                    drawPath(hubDesk, Color(0xFF737373).copy(alpha = .45f))
                 }
                 members.forEachIndexed { index, agent ->
                     val (col, row) = slots[index]
@@ -1802,15 +1813,15 @@ private fun AgentCircleNetwork(
                 Surface(
                     modifier = Modifier.offset(x = centerX - 49.dp, y = centerY - 49.dp).size(98.dp, 98.dp)
                         .clickable(onClick = onManagerClick),
-                    color = Color(0xF01B1B1A),
+                    color = Color(0xF01B1B1B),
                     shape = RoundedCornerShape(18.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.8.dp, Color(0xFFE0C48C).copy(alpha = glow))
+                    border = androidx.compose.foundation.BorderStroke(1.8.dp, Color(0xFFC6C6C6).copy(alpha = glow))
                 ) {
                     Column(Modifier.fillMaxSize().padding(5.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                        Text("EMA", color = Color(0xFFFFE2A8), fontSize = 21.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+                        Text("EMA", color = Color(0xFFE4E4E4), fontSize = 21.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
                         Text("هماهنگ‌کننده", color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold)
-                        Text("مدیر پروژه", color = Color(0xFFD7C5A5), fontSize = 7.sp)
-                        if (managerModelLabel.isNotBlank()) Text(managerModelLabel, color = Color(0xFFC8B6D8), fontSize = 6.sp, maxLines = 1)
+                        Text("مدیر پروژه", color = Color(0xFFC7C7C7), fontSize = 7.sp)
+                        if (managerModelLabel.isNotBlank()) Text(managerModelLabel, color = Color(0xFFBCBCBC), fontSize = 6.sp, maxLines = 1)
                     }
                 }
             }
@@ -1831,11 +1842,11 @@ private fun AgentDeskStation(
 ) {
     Surface(
         modifier = modifier.clickable(onClick = onClick),
-        color = Color(0xD9141A20),
+        color = Color(0xD9191919),
         shape = RoundedCornerShape(13.dp),
         border = androidx.compose.foundation.BorderStroke(
             if (active) 1.4.dp else .7.dp,
-            if (active) Color(0xFFFFD88A).copy(alpha = glow) else Color(0x665D6872)
+            if (active) Color(0xFFDBDBDB).copy(alpha = glow) else Color(0x66666666)
         ),
         shadowElevation = if (active) 8.dp else 2.dp
     ) {
@@ -1850,16 +1861,16 @@ private fun AgentDeskStation(
                     lineTo(w * .50f, h * .86f)
                     close()
                 }
-                drawPath(top, Color(0xFF806849).copy(alpha = .8f))
-                drawLine(Color(0xFFD2B181).copy(alpha = .75f), androidx.compose.ui.geometry.Offset(w * .13f, h * .70f), androidx.compose.ui.geometry.Offset(w * .50f, h * .86f), 1.dp.toPx())
-                drawLine(Color(0xFFD2B181).copy(alpha = .75f), androidx.compose.ui.geometry.Offset(w * .50f, h * .86f), androidx.compose.ui.geometry.Offset(w * .87f, h * .70f), 1.dp.toPx())
-                drawLine(Color(0xFFB39465), androidx.compose.ui.geometry.Offset(w * .29f, h * .77f), androidx.compose.ui.geometry.Offset(w * .29f, h * .92f), 2.dp.toPx())
-                drawLine(Color(0xFFB39465), androidx.compose.ui.geometry.Offset(w * .71f, h * .77f), androidx.compose.ui.geometry.Offset(w * .71f, h * .92f), 2.dp.toPx())
-                val screen = if (active) Color(0xFFFFD88A).copy(alpha = .32f) else Color(0xFF34424D)
+                drawPath(top, Color(0xFF6B6B6B).copy(alpha = .8f))
+                drawLine(Color(0xFFB5B5B5).copy(alpha = .75f), androidx.compose.ui.geometry.Offset(w * .13f, h * .70f), androidx.compose.ui.geometry.Offset(w * .50f, h * .86f), 1.dp.toPx())
+                drawLine(Color(0xFFB5B5B5).copy(alpha = .75f), androidx.compose.ui.geometry.Offset(w * .50f, h * .86f), androidx.compose.ui.geometry.Offset(w * .87f, h * .70f), 1.dp.toPx())
+                drawLine(Color(0xFF979797), androidx.compose.ui.geometry.Offset(w * .29f, h * .77f), androidx.compose.ui.geometry.Offset(w * .29f, h * .92f), 2.dp.toPx())
+                drawLine(Color(0xFF979797), androidx.compose.ui.geometry.Offset(w * .71f, h * .77f), androidx.compose.ui.geometry.Offset(w * .71f, h * .92f), 2.dp.toPx())
+                val screen = if (active) Color(0xFFDBDBDB).copy(alpha = .32f) else Color(0xFF404040)
                 drawRoundRect(screen, androidx.compose.ui.geometry.Offset(w * .34f, h * .05f), androidx.compose.ui.geometry.Size(w * .32f, h * .25f), androidx.compose.ui.geometry.CornerRadius(4.dp.toPx()))
-                drawRoundRect(if (active) Color(0xFFFFD88A).copy(alpha = glow) else Color(0xFF78858E), androidx.compose.ui.geometry.Offset(w * .34f, h * .05f), androidx.compose.ui.geometry.Size(w * .32f, h * .25f), androidx.compose.ui.geometry.CornerRadius(4.dp.toPx()), style = Stroke(1.dp.toPx()))
-                drawLine(Color(0xFF9C9C95), androidx.compose.ui.geometry.Offset(w * .50f, h * .30f), androidx.compose.ui.geometry.Offset(w * .50f, h * .39f), 2.dp.toPx())
-                if (active) drawCircle(Color(0xFFFFD88A).copy(alpha = .15f * glow), w * .28f, androidx.compose.ui.geometry.Offset(w * .5f, h * .18f))
+                drawRoundRect(if (active) Color(0xFFDBDBDB).copy(alpha = glow) else Color(0xFF838383), androidx.compose.ui.geometry.Offset(w * .34f, h * .05f), androidx.compose.ui.geometry.Size(w * .32f, h * .25f), androidx.compose.ui.geometry.CornerRadius(4.dp.toPx()), style = Stroke(1.dp.toPx()))
+                drawLine(Color(0xFF9B9B9B), androidx.compose.ui.geometry.Offset(w * .50f, h * .30f), androidx.compose.ui.geometry.Offset(w * .50f, h * .39f), 2.dp.toPx())
+                if (active) drawCircle(Color(0xFFDBDBDB).copy(alpha = .15f * glow), w * .28f, androidx.compose.ui.geometry.Offset(w * .5f, h * .18f))
             }
             Column(
                 Modifier.fillMaxWidth().padding(top = 5.dp, start = 2.dp, end = 2.dp),
@@ -1870,17 +1881,17 @@ private fun AgentDeskStation(
                     ProviderLogo(agent, Modifier.fillMaxSize())
                 }
                 Text(agent.name, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1, textAlign = TextAlign.Center)
-                Text(agent.modelLabel, color = Color(0xFFE6D8BD), fontSize = 7.sp, maxLines = 2, lineHeight = 8.sp, textAlign = TextAlign.Center, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                Text(agent.modelLabel, color = Color(0xFFD9D9D9), fontSize = 7.sp, maxLines = 2, lineHeight = 8.sp, textAlign = TextAlign.Center, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 if (agent.mediaModelLabel.isNotBlank()) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                         Box(Modifier.size(11.dp).clip(CircleShape).background(Color.White).padding(1.dp), contentAlignment = Alignment.Center) {
                             ProviderLogo(agent.copy(modelMark = agent.mediaProvider, modelLabel = agent.mediaModelLabel, provider = agent.mediaProvider), Modifier.fillMaxSize())
                         }
                         Spacer(Modifier.width(2.dp))
-                        Text("ویدیو · " + agent.mediaModelLabel, color = Color(0xFFB8D5F2), fontSize = 5.5.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        Text("ویدیو · " + agent.mediaModelLabel, color = Color(0xFFD1D1D1), fontSize = 5.5.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     }
                 }
-                Text(if (active) "در حال کار" else "آماده‌به‌کار", color = if (active) Color(0xFFFFD88A) else WorkspaceMuted, fontSize = 6.5.sp)
+                Text(if (active) "در حال کار" else "آماده‌به‌کار", color = if (active) Color(0xFFDBDBDB) else WorkspaceMuted, fontSize = 6.5.sp)
             }
         }
     }
@@ -1905,20 +1916,20 @@ private fun AgentThinkingIndicator(taskStatus: String, eventCount: Int) {
     AnimatedVisibility(visible = visible, enter = fadeIn(tween(180)), exit = fadeOut(tween(650))) {
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            color = Color(0xFF202633),
+            color = Color(0xFF262626),
             shape = RoundedCornerShape(12.dp),
-            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF8F7AB8).copy(alpha = .28f))
+            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF838383).copy(alpha = .28f))
         ) {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 7.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center
             ) {
-                Box(Modifier.size(6.dp).clip(CircleShape).background(Color(0xFFD4B7FF).copy(alpha = dotAlpha)))
+                Box(Modifier.size(6.dp).clip(CircleShape).background(Color(0xFFC2C2C2).copy(alpha = dotAlpha)))
                 Spacer(Modifier.width(7.dp))
                 Text(
                     if (taskStatus == "running" || taskStatus == "queued") "در حال فکر کردن… ایجنت‌ها مشغول همکاری‌اند" else "مرحلهٔ همکاری تمام شد",
-                    color = Color(0xFFD9C9EF), fontSize = 9.sp
+                    color = Color(0xFFCFCFCF), fontSize = 9.sp
                 )
             }
         }
@@ -1930,7 +1941,7 @@ private fun workspaceFieldColors() = OutlinedTextFieldDefaults.colors(
     focusedTextColor = Color.White,
     unfocusedTextColor = Color.White,
     focusedBorderColor = WorkspacePurple,
-    unfocusedBorderColor = Color(0x665D6673),
+    unfocusedBorderColor = Color(0x66656565),
     focusedLabelColor = WorkspacePurple,
     unfocusedLabelColor = WorkspaceMuted,
     cursorColor = WorkspaceGold
