@@ -57,7 +57,7 @@ function hardenHtml(raw: string, dimension: string): string | null {
  let html = stripFence(raw).trim();
  if (html.length < 500 || html.length > 120000) return null;
  if (!/^(?:<!doctype\s+html|<html[\s>])/i.test(html)) return null;
- if (!/<body[\s>]/i.test(html) || !/<script[\s>]/i.test(html)) return null;
+ if (!/<body[\s>]/i.test(html) || !/<script[\s>]/i.test(html) || !/<\/script>/i.test(html) || !/<\/body>\s*<\/html>\s*$/i.test(html)) return null;
  if (/<\s*(iframe|object|embed|form|base)\b/i.test(html)) return null;
  if (/<script\b[^>]*\bsrc\s*=/i.test(html) || /<link\b[^>]*\bhref\s*=/i.test(html)) return null;
  if (/<(?:img|audio|video|source)\b[^>]*\bsrc\s*=\s*["']\s*https?:/i.test(html)) return null;
