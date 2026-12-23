@@ -39,17 +39,6 @@ data class JuniorMission(
     val xpReward: Int
 )
 
-data class JuniorNewsItem(
-    val id: Long,
-    val sourceName: String,
-    val category: String,
-    val title: String,
-    val summary: String,
-    val sourceUrl: String,
-    val publishedAt: String?,
-    val discoveredAt: String
-)
-
 data class JuniorPost(
     val id: String,
     val postType: String,
@@ -113,46 +102,6 @@ class JuniorApi(private val auth: AuthRepository) {
         }
     }
 
-
-    suspend fun news(): JuniorApiResult<List<JuniorNewsItem>> = withContext(Dispatchers.IO) {
-        val token = auth.accessToken
-        if (token.isNullOrBlank()) return@withContext JuniorApiResult(error = "برای دریافت خبرها ابتدا وارد شو.")
-        try {
-            val request = Request.Builder()
-                .url(BuildConfig.SUPABASE_URL.trimEnd('/') + "/rest/v1/rpc/junior_news_feed_v1")
-                .addHeader("apikey", BuildConfig.SUPABASE_ANON_KEY)
-                .addHeader("Authorization", "Bearer $token")
-                .addHeader("Accept", "application/json")
-                .post("{}".toRequestBody(jsonType))
-                .build()
-            client.newCall(request).execute().use { response ->
-                val body = response.body?.string().orEmpty()
-                if (!response.isSuccessful) {
-                    val message = if (response.code == 401 || response.code == 403)
-                        "برای نمایش خبرها، تأیید سرپرست حساب لازم است."
-                    else "دریافت خبرهای تازه موقتاً انجام نشد."
-                    return@withContext JuniorApiResult(error = message)
-                }
-                val rows = JSONArray(body)
-                val items = (0 until rows.length()).mapNotNull { i ->
-                    val row = rows.optJSONObject(i) ?: return@mapNotNull null
-                    JuniorNewsItem(
-                        id = row.optLong("id"),
-                        sourceName = row.optString("source_name"),
-                        category = row.optString("category"),
-                        title = row.optString("title"),
-                        summary = row.optString("summary"),
-                        sourceUrl = row.optString("source_url"),
-                        publishedAt = row.optString("published_at").takeIf { it.isNotBlank() && it != "null" },
-                        discoveredAt = row.optString("discovered_at")
-                    )
-                }
-                JuniorApiResult(data = items)
-            }
-        } catch (_: Exception) {
-            JuniorApiResult(error = "ارتباط با سرویس خبر برقرار نشد.")
-        }
-    }
 
     suspend fun accountStatus(): JuniorApiResult<JSONObject> =
         request("junior-account-status", null) { it }
