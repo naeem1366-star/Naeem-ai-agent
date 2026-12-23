@@ -31,11 +31,23 @@ async function loadPlus() {
       '</div></div><div class="ema-core-actions"><button class="btn" id="emaPlusWallet" type="button">کیف پول و پرداخت‌ها</button><span class="hint">فعال بودن اشتراک فقط پس از تأیید سرور مشخص می‌شود؛ سفارش ثبت‌شده به‌تنهایی به معنی فعال شدن پلن نیست.</span></div>';
     $("emaPlusRefresh")?.addEventListener("click", loadPlus);
     $("emaPlusWallet")?.addEventListener("click", () => window.emaOpenTool?.("wallet"));
-    root.querySelectorAll(".ema-buy-plan").forEach(button => button.addEventListener("click", () => {
+    root.querySelectorAll(".ema-buy-plan").forEach(button => button.addEventListener("click", async () => {
       const planId = button.dataset.plan;
-      if (!planId) return;
-      if (typeof window.emaBuyPlan === "function") window.emaBuyPlan(planId);
-      else window.emaOpenTool?.("wallet");
+      if (!planId || button.disabled) return;
+      button.disabled = true;
+      button.textContent = "در حال ثبت سفارش…";
+      try {
+        const result = await window.emaRequest("/v1/billing/orders", {
+          method: "POST",
+          body: JSON.stringify({purpose:"subscription", planId, idempotencyKey:crypto.randomUUID()})
+        });
+        if (typeof window.toast === "function") window.toast("سفارش اشتراک ثبت شد؛ وضعیت و ادامه پرداخت را در کیف پول ببین.");
+        await loadPlus();
+      } catch (error) {
+        if (typeof window.toast === "function") window.toast("ثبت سفارش ناموفق بود: " + (error?.message || "خطای نامشخص"));
+        button.disabled = false;
+        button.textContent = "سفارش این پلن";
+      }
     }));
   } catch (error) {
     root.innerHTML = '<div class="ema-core-head"><div><span class="tag">EMA PLUS</span><h2>ایما پلاس</h2><p>دسترسی به اطلاعات اشتراک حساب ممکن نشد.</p></div><button class="btn secondary" id="emaPlusRefresh" type="button">تلاش دوباره</button></div><div class="ema-core-error">' + esc(error?.message || "خطای نامشخص") + '</div><button class="btn" type="button" id="emaPlusWallet">رفتن به کیف پول</button>';
