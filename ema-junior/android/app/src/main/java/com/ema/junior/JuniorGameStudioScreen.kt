@@ -48,6 +48,22 @@ private val StudioGold = Color(0xFFFFD98A)
 fun JuniorGameStudioScreen(api: JuniorApi, onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    var gamePrompt by remember { mutableStateOf("") }
+    var revisionPrompt by remember { mutableStateOf("") }
+    var genre by remember { mutableStateOf("ماجراجویی") }
+    var dimension by remember { mutableStateOf("2d") }
+    var busy by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf("") }
+    var title by remember { mutableStateOf("") }
+    var summary by remember { mutableStateOf("") }
+    var projectId by remember { mutableStateOf("") }
+    var versionNo by remember { mutableIntStateOf(0) }
+    var html by remember { mutableStateOf("") }
+    var versions by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
+    var projects by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
+    var showPreview by remember { mutableStateOf(true) }
+
     val speechLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
             val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
@@ -66,21 +82,6 @@ fun JuniorGameStudioScreen(api: JuniorApi, onBack: () -> Unit) {
                 .onFailure { error = "تشخیص گفتار فارسی روی این دستگاه در دسترس نیست." }
         } else error = "برای ورودی صوتی باید اجازه‌ی میکروفون را بدهی."
     }
-    var gamePrompt by remember { mutableStateOf("") }
-    var revisionPrompt by remember { mutableStateOf("") }
-    var genre by remember { mutableStateOf("ماجراجویی") }
-    var dimension by remember { mutableStateOf("2d") }
-    var busy by remember { mutableStateOf(false) }
-    var status by remember { mutableStateOf("") }
-    var error by remember { mutableStateOf("") }
-    var title by remember { mutableStateOf("") }
-    var summary by remember { mutableStateOf("") }
-    var projectId by remember { mutableStateOf("") }
-    var versionNo by remember { mutableIntStateOf(0) }
-    var html by remember { mutableStateOf("") }
-    var versions by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
-    var projects by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
-    var showPreview by remember { mutableStateOf(true) }
 
     fun readVersions(root: JSONObject): List<JSONObject> {
         val rows = root.optJSONArray("versions") ?: JSONArray()
