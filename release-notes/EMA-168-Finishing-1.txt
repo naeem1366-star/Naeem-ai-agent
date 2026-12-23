@@ -8,3 +8,4 @@ Preserves the current version code and version name.
 - Adds FA / EN language switches beside Enter EMA on the intro video screen; selection updates the saved app language immediately.
 - Completes English localization for the toolbar, navigation drawer, and unified model picker.
 - Excludes Higgsfield from the chat model catalog and chat tool definitions; Higgsfield remains a separate media-generation integration only.
+- Version remains unchanged: versionCode 168 and versionName Finishing 1.
