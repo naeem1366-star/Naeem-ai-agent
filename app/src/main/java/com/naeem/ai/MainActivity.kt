@@ -2698,10 +2698,8 @@ fun NaeemApp(
         val asksImageAnalysis = imageAttachmentsForRequest.isNotEmpty() &&
             Regex("(چی|چه چیزی|چه کسی|توضیح|شرح|تحلیل|describe|what(?:'s| is)|who is|analy[sz]e|explain)", RegexOption.IGNORE_CASE)
                 .containsMatchIn(finalQuestion)
-        if (imageModelActive && asksImageAnalysis && !isImageEditRequest(finalQuestion) && !isImageGenerationRequest(finalQuestion)) {
-            error = "مدل انتخاب‌شده برای تصویرسازی است؛ برای تحلیل متنی عکس، مدل گفت‌وگو را از همین انتخاب مدل انتخاب کن."
-            return
-        }
+        // Image questions are routed through the selected chat model with the referenced image attached,
+        // even when the image composer was selected for the previous generation.
         if (isVideoAttachment && imageModelActive) {
             error = "مدل انتخاب‌شده برای تصویرسازی است؛ برای تحلیل ویدئو، مدل گفت‌وگو را از همین نوار انتخاب کن."
             return
