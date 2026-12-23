@@ -2767,7 +2767,7 @@ Deno.serve(async (request: Request) => {
       }));
       const paidChatFallbacksEnabled = Deno.env.get("EMA_CHAT_PAID_FALLBACK_ENABLED") === "true";
       const chatRoute = configuredProviders.filter((item) =>
-        ["Experiential Labs", "Groq"].includes(item.name) ||
+        ["Cloudflare Workers AI", "Experiential Labs", "Groq"].includes(item.name) ||
         (paidChatFallbacksEnabled && ["Z.ai", "Gemini", "NetArz", "GapGPT"].includes(item.name))
       );
       return {
@@ -4468,7 +4468,7 @@ Deno.serve(async (request: Request) => {
     const containsImage = JSON.stringify(body.messages).includes("data:image/");
     // Text chat defaults to verified free providers. A paid Gisoo route is entered only after explicit client confirmation and server-side wallet checks.
     const requestedProvider = String(body?.provider || "auto").trim();
-    const validProviderChoices = new Set(["auto", "experiential_luna", "experiential_deepseek", "groq", "gemini", "zai", "netarz", "gapgpt", "openrouter", "gisoo"]);
+    const validProviderChoices = new Set(["auto", "cloudflare", "experiential_luna", "experiential_deepseek", "groq", "gemini", "zai", "netarz", "gapgpt", "openrouter", "gisoo"]);
     // Only check admin status for explicitly requested paid providers. Free Groq chat must not wait on an extra database round-trip.
     const superAdminChatAccess = ["gemini", "zai", "netarz", "gapgpt", "openrouter", "gisoo"].includes(requestedProvider)
       ? await isSuperAdmin()
@@ -4695,13 +4695,14 @@ Deno.serve(async (request: Request) => {
     const configuredFreeProviders = aiProviderConfigs().filter((provider) =>
       provider.model && (!containsImage || !!provider.visionModel) &&
       (!provider.experiential || String(provider.model).endsWith(":free")) &&
-      ["Cloudflare Workers AI", "Groq"].includes(provider.name)
+      ["Cloudflare Workers AI", "Experiential Labs", "Groq"].includes(provider.name)
     );
     const selectedFreeProvider = requestedProvider.startsWith("experiential_")
       ? "Experiential Labs"
+      : requestedProvider === "cloudflare" ? "Cloudflare Workers AI"
       : requestedProvider === "groq" ? "Groq" : "";
     const freeProviderPriority = (provider: any) =>
-      provider.name === "Cloudflare Workers AI" ? 0 : provider.name === "Groq" ? 1 : 9;
+      provider.name === "Cloudflare Workers AI" ? 0 : provider.name === "Experiential Labs" ? 1 : provider.name === "Groq" ? 2 : 9;
     const orderedFreeProviders = [...configuredFreeProviders].sort((a, b) =>
       freeProviderPriority(a) - freeProviderPriority(b)
     );
