@@ -5146,6 +5146,14 @@ fun NaeemApp(
                             showProfessionalVideo = true
                             providerTestStatus = "مدل ویدیوی EMA انتخاب شد: $selectedVideoModel"
                         },
+                        onUseMusicModel = { selectedMusicModel ->
+                            musicStudioInitialModelId = "gisoo:$selectedMusicModel"
+                            musicStudioInitialPrompt = ""
+                            showGisooStudio = false
+                            musicCreationStart = true
+                            showMusicStudio = true
+                            providerTestStatus = "مدل موسیقی انتخاب شد: $selectedMusicModel"
+                        },
                         onUseAppModel = { selectedAppModel ->
                             model = selectedAppModel
                             selectedChatProvider = "gisoo"
