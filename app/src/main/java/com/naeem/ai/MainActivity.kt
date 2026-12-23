@@ -4570,14 +4570,20 @@ fun NaeemApp(
                             } else if (error.contains("403") || error.contains("مدل گفت‌وگو") || error.contains("تشخیص گفتار")) {
                                 OutlinedButton(
                                     onClick = {
-                                        gisooInitialCategory = "audio_stt"
-                                        showGisooStudio = true
+                                        error = ""
+                                        openUnifiedModelPicker()
                                     },
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    Icon(Icons.Default.Mic, contentDescription = null)
+                                    Icon(Icons.Default.Tune, contentDescription = null)
                                     Spacer(Modifier.width(7.dp))
-                                    Text("انتخاب مدل تشخیص گفتار فارسی")
+                                    Text(
+                                        when (emaPicker.selectedComposerModelType) {
+                                            "image" -> "انتخاب مدل تصویر از نوار پایین"
+                                            "video" -> "انتخاب مدل ویدئو از نوار پایین"
+                                            else -> "انتخاب مدل گفت‌وگو از نوار پایین"
+                                        }
+                                    )
                                 }
                             }
                         }
