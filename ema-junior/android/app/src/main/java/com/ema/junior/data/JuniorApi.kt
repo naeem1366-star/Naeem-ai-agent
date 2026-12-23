@@ -157,6 +157,11 @@ class JuniorApi(private val auth: AuthRepository) {
     suspend fun accountStatus(): JuniorApiResult<JSONObject> =
         request("junior-account-status", null) { it }
 
+    suspend fun acceptFamilyConsent(): JuniorApiResult<JSONObject> = request(
+        "junior-family-consent",
+        JSONObject().put("accepted", true).put("consent_version", "ema-junior-family-consent-v1")
+    ) { it }
+
     suspend fun safetyPreferences(): JuniorApiResult<JSONObject> =
         request("junior-safety-preferences", null) { it }
 
@@ -260,6 +265,8 @@ class JuniorApi(private val auth: AuthRepository) {
                         "unsafe_game_request" -> "این ایده برای ساخت بازی در ایما جونیور مناسب نیست."
                         "age_not_supported" -> "این قابلیت برای گروه سنی ۱۰ تا ۱۵ سال طراحی شده است."
                         "profile_setup_required" -> "اول پروفایل ایما جونیور را کامل کن."
+                        "family_consent_required" -> "برای ادامه، رضایت خانواده را در همین دستگاه ثبت کن."
+                        "family_consent_save_failed" -> "ثبت رضایت خانواده روی سرور انجام نشد؛ دوباره تلاش کن."
                         "project_not_found" -> "این بازی در حساب تو پیدا نشد."
                         "project_delete_failed" -> "حذف بازی انجام نشد؛ کمی بعد دوباره تلاش کن."
                         "project_version_not_repairable" -> "نسخهٔ قبلی ناقص ذخیره شده است؛ این نسخه قابل اجرا نیست. یک بازی تازه بساز تا نسخهٔ کامل ذخیره شود."
