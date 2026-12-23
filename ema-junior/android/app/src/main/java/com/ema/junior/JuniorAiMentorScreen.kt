@@ -26,10 +26,10 @@ import kotlinx.coroutines.delay
 
 data class MentorMessage(val role: String, val text: String)
 
-private val JuniorNavy = Color(0xFF101D32)
-private val JuniorPanel = Color(0xFF1B2C46)
-private val JuniorCyan = Color(0xFF62D9F2)
-private val JuniorGold = Color(0xFF62D9F2)
+private val JuniorNavy = Color(0xFF171D23)
+private val JuniorPanel = Color(0xFF252D35)
+private val JuniorCyan = Color(0xFF55DAD2)
+private val JuniorGold = Color(0xFF55DAD2)
 
 @Composable
 fun JuniorAiMentorScreen(
@@ -95,7 +95,7 @@ fun JuniorAiMentorScreen(
             )
             Box(Modifier.weight(1f)) {
                 Surface(
-                    color = Color(0xFFF2F6FC),
+                    color = Color(0xFF20272E),
                     shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomEnd = 20.dp, bottomStart = 5.dp),
                     border = androidx.compose.foundation.BorderStroke(1.dp, JuniorCyan.copy(alpha = .8f))
                 ) {
@@ -108,7 +108,7 @@ fun JuniorAiMentorScreen(
                             if (latestAnswer.isBlank()) "سلام، من نیک هستم، ربات ایما جونیور."
                             else if (busy) "دارم به سؤالت فکر می‌کنم…"
                             else "نیک در حال صحبت",
-                            color = Color(0xFF248DA8),
+                            color = Color(0xFF55DAD2),
                             fontSize = 9.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -123,7 +123,7 @@ fun JuniorAiMentorScreen(
                                     if (latestAnswer.isBlank()) "سلام، من نیک هستم، ربات ایما جونیور."
                                     else if (busy) "دارم به سؤالت فکر می‌کنم…"
                                     else animatedAnswer,
-                                    color = Color(0xFF172B46),
+                                    color = Color(0xFFE7EEF2),
                                     fontSize = 12.sp,
                                     lineHeight = 19.sp,
                                     fontWeight = FontWeight.Medium
@@ -131,7 +131,7 @@ fun JuniorAiMentorScreen(
                             }
                         }
                         if (busy || answerIsAnimating) {
-                            Text("•••", color = Color(0xFF248DA8), fontSize = 12.sp)
+                            Text("•••", color = Color(0xFF55DAD2), fontSize = 12.sp)
                         }
                     }
                 }
@@ -141,7 +141,7 @@ fun JuniorAiMentorScreen(
         Text("گفت‌وگوی بچه‌ها", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
 
         if (visibleMessages.isEmpty()) {
-            Text("پیام‌ها و جواب‌های نیک اینجا نمایش داده می‌شوند.", color = Color(0xFFB8C6D9), fontSize = 10.sp)
+            Text("پیام‌ها و جواب‌های نیک اینجا نمایش داده می‌شوند.", color = Color(0xFFAAB8C1), fontSize = 10.sp)
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxWidth().heightIn(min = 70.dp, max = 270.dp),
@@ -151,22 +151,22 @@ fun JuniorAiMentorScreen(
                     val isUser = message.role == "user"
                     Column(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp))
-                            .background(if (isUser) Color(0xFF263650) else Color(0xFF203D50))
+                            .background(if (isUser) Color(0xFF2A343D) else Color(0xFF263A3E))
                             .padding(horizontal = 10.dp, vertical = 7.dp),
                         verticalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
-                        Text(if (isUser) "بچه‌ها" else "نیک", color = if (isUser) Color(0xFFC9BDF4) else JuniorCyan,
+                        Text(if (isUser) "بچه‌ها" else "نیک", color = if (isUser) Color(0xFFE8B95D) else JuniorCyan,
                             fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                        Text(message.text, color = Color(0xFFF2F4FA), fontSize = 11.sp, lineHeight = 16.sp)
+                        Text(message.text, color = Color(0xFF20272E), fontSize = 11.sp, lineHeight = 16.sp)
                     }
                 }
             }
         }
 
         if (!error.isNullOrBlank()) {
-            Surface(shape = RoundedCornerShape(12.dp), color = Color(0xFF422A3D)) {
+            Surface(shape = RoundedCornerShape(12.dp), color = Color(0xFF27343A)) {
                 Row(Modifier.padding(9.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(error, color = Color(0xFFFFE4EC), fontSize = 10.sp, modifier = Modifier.weight(1f))
+                    Text(error, color = Color(0xFF26343A), fontSize = 10.sp, modifier = Modifier.weight(1f))
                     TextButton(onClick = onRetry) {
                         Icon(Icons.Rounded.Refresh, null, tint = Color.White, modifier = Modifier.size(14.dp))
                         Text("تلاش دوباره", color = Color.White, fontSize = 9.sp)
@@ -180,23 +180,23 @@ fun JuniorAiMentorScreen(
                 value = draft,
                 onValueChange = { if (it.length <= 1200) draft = it },
                 modifier = Modifier.weight(1f),
-                placeholder = { Text("پیامت رو بنویس…", color = Color(0xFF9996AD), fontSize = 11.sp) },
+                placeholder = { Text("پیامت رو بنویس…", color = Color(0xFFA5B2BC), fontSize = 11.sp) },
                 shape = RoundedCornerShape(16.dp),
                 minLines = 1,
                 maxLines = 3,
                 enabled = !busy,
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedTextColor = Color.White, unfocusedTextColor = Color.White,
-                    focusedBorderColor = JuniorCyan, unfocusedBorderColor = Color(0xFF46566B),
-                    cursorColor = JuniorGold, focusedContainerColor = Color(0xDD151C29),
-                    unfocusedContainerColor = Color(0xDD151C29)
+                    focusedBorderColor = JuniorCyan, unfocusedBorderColor = Color(0xFF8798A2),
+                    cursorColor = JuniorGold, focusedContainerColor = Color(0xDD171D23),
+                    unfocusedContainerColor = Color(0xDD171D23)
                 )
             )
             IconButton(
                 onClick = { val q = draft.trim(); if (q.isNotEmpty() && !busy) { draft = ""; onSend(q) } },
                 enabled = draft.isNotBlank() && !busy,
                 modifier = Modifier.size(48.dp).clip(CircleShape)
-                    .background(Brush.linearGradient(listOf(Color(0xFF477E9B), Color(0xFF387E79))))
+                    .background(Brush.linearGradient(listOf(Color(0xFF55DAD2), Color(0xFF4CAEA7))))
             ) {
                 Icon(Icons.Rounded.Send, contentDescription = "ارسال پیام", tint = Color.White)
             }
