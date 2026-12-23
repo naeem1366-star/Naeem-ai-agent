@@ -16,27 +16,32 @@ import javax.crypto.spec.PBEKeySpec
  * Raw child prompts are never persisted; only locally-derived labels are kept.
  */
 class FamilyVault(context: Context) {
-    private val prefs = EncryptedSharedPreferences.create(
-        context,
-        "ema_junior_family_vault",
-        MasterKey.Builder(context).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build(),
-        EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-        EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-    )
+    private val prefs by lazy {
+        runCatching {
+            EncryptedSharedPreferences.create(
+                context,
+                "ema_junior_family_vault",
+                MasterKey.Builder(context).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build(),
+                EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+            )
+        }.getOrNull()
+    }
 
-    val consentAccepted: Boolean get() = prefs.getBoolean("consent_accepted", false)
-    val hasParentPin: Boolean get() = prefs.getString("pin_hash", null) != null
+    val consentAccepted: Boolean get() = runCatching { prefs?.getBoolean("consent_accepted", false) ?: false }.getOrDefault(false)
+    val hasParentPin: Boolean get() = runCatching { prefs?.getString("pin_hash", null) != null }.getOrDefault(false)
 
     fun acceptFamilyConsent() {
-        prefs.edit().putBoolean("consent_accepted", true)
-            .putLong("consent_at", System.currentTimeMillis()).apply()
+        runCatching { prefs?.edit()?.putBoolean("consent_accepted", true)
+            ?.putLong("consent_at", System.currentTimeMillis())?.apply() }
     }
 
     fun setParentPin(pin: String): Boolean {
         if (!consentAccepted || !pin.matches(Regex("\\d{6}"))) return false
         val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
         val hash = derive(pin, salt) ?: return false
-        prefs.edit()
+        val store = prefs ?: return false
+        store.edit()
             .putString("pin_salt", Base64.encodeToString(salt, Base64.NO_WRAP))
             .putString("pin_hash", Base64.encodeToString(hash, Base64.NO_WRAP))
             .apply()
@@ -45,8 +50,8 @@ class FamilyVault(context: Context) {
 
     fun verifyParentPin(pin: String): Boolean {
         if (!pin.matches(Regex("\\d{6}"))) return false
-        val salt = runCatching { Base64.decode(prefs.getString("pin_salt", null), Base64.NO_WRAP) }.getOrNull() ?: return false
-        val expected = runCatching { Base64.decode(prefs.getString("pin_hash", null), Base64.NO_WRAP) }.getOrNull() ?: return false
+        val salt = runCatching { Base64.decode(prefs?.getString("pin_salt", null), Base64.NO_WRAP) }.getOrNull() ?: return false
+        val expected = runCatching { Base64.decode(prefs?.getString("pin_hash", null), Base64.NO_WRAP) }.getOrNull() ?: return false
         val actual = derive(pin, salt) ?: return false
         return MessageDigest.isEqual(expected, actual)
     }
@@ -72,7 +77,7 @@ class FamilyVault(context: Context) {
         if (matchedInterests.isEmpty() && matchedRisks.isEmpty()) return
 
         synchronized(this) {
-            val events = runCatching { JSONArray(prefs.getString("events", "[]")) }.getOrDefault(JSONArray())
+            val events = runCatching { JSONArray(prefs?.getString("events", "[]") ?: "[]") }.getOrDefault(JSONArray())
             matchedRisks.forEach { (category, title, _) ->
                 events.put(JSONObject()
                     .put("kind", "safety")
@@ -90,11 +95,11 @@ class FamilyVault(context: Context) {
             val trimmed = JSONArray()
             val start = (events.length() - 250).coerceAtLeast(0)
             for (i in start until events.length()) trimmed.put(events.getJSONObject(i))
-            prefs.edit().putString("events", trimmed.toString()).apply()
+            prefs?.edit()?.putString("events", trimmed.toString())?.apply()
         }
     }
 
-    fun events(): JSONArray = runCatching { JSONArray(prefs.getString("events", "[]")) }.getOrDefault(JSONArray())
+    fun events(): JSONArray = runCatching { JSONArray(prefs?.getString("events", "[]") ?: "[]") }.getOrDefault(JSONArray())
 
     private fun derive(pin: String, salt: ByteArray): ByteArray? = runCatching {
         val spec = PBEKeySpec(pin.toCharArray(), salt, 120_000, 256)
