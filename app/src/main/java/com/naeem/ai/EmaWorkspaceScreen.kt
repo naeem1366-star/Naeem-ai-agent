@@ -1252,15 +1252,15 @@ fun EmaWorkspaceScreen(
                                 Button(
                                     onClick = {
                                         if (wizardStep == 0) {
-                                            // The description field lives on step 2; never require it
-                                            // before allowing the user to reach that field.
                                             error = ""
                                             wizardStep = 1
+                                        } else if (projectGoal.isBlank() && projectTitle.isBlank() && projectType.isBlank()) {
+                                            error = "نام پروژه یا شرح کار را وارد کن."
                                         } else {
                                             scope.launch { startWorkspaceMission() }
                                         }
                                     },
-                                    enabled = !busy && (wizardStep == 0 || projectGoal.isNotBlank()),
+                                    enabled = !busy && (wizardStep == 0 || projectGoal.isNotBlank() || projectTitle.isNotBlank()),
                                     modifier = Modifier.weight(2f),
                                     colors = ButtonDefaults.buttonColors(containerColor = WorkspaceGold, contentColor = Color(0xFF191919))
                                 ) {
@@ -1497,7 +1497,7 @@ private fun EmaHtmlOffice(
     val latestTeam by rememberUpdatedState(team)
     val latestCallback by rememberUpdatedState(onAgentClick)
     var officeHeight by remember { mutableStateOf(380) }
-    val colors = listOf("#38bdf8", "#a78bfa", "#f472b6", "#2dd4bf", "#fb923c", "#94a3b8", "#fb7185", "#4ade80")
+    val colors = listOf("#a5a5a5", "#999999", "#939393", "#afafaf", "#a2a2a2", "#a1a1a1", "#909090", "#b8b8b8")
     val workingStepKeys = remember(taskSteps) {
         taskSteps.filter { it.status.lowercase() in setOf("running", "working", "in_progress", "in-progress") }
             .map { it.agentKey }.filter { it.isNotBlank() }.toSet()
@@ -1540,7 +1540,7 @@ private fun EmaHtmlOffice(
                         .put("status", if (isActive) "working" else "idle")
                         .put("active", isActive)
                         .put("progress", if (isActive) 48 else 0)
-                        .put("color", if (isManager) "#fbbf24" else colors[(index - 1).coerceIn(0, colors.lastIndex)])
+                        .put("color", if (isManager) "#c1c1c1" else colors[(index - 1).coerceIn(0, colors.lastIndex)])
                 )
             }
         }.toString()
