@@ -3574,8 +3574,24 @@ fun NaeemApp(
                                                     Text("پیش‌فرض", color = Color(0xFF9AD9BD), fontSize = 9.sp)
                                                 }
                                             }
-                                            if (emaChatModelsLoading) CircularProgressIndicator(color = Gold, modifier = Modifier.size(22.dp))
-                                            else if (categoryModels.isEmpty()) Text(if (emaPicker.modelPickerCategory == "chat") emaChatModelsError.ifBlank { "مدل گفت‌وگوی فعالی در کاتالوگ نیست." } else if (emaPicker.modelPickerCategory == "image") emaPicker.emaImageModelsError.ifBlank { "مدل تصویر فعالی در کاتالوگ نیست." } else "مدل ویدئوی فعالی در کاتالوگ نیست.", color = Color(0xFFFF8A80), fontSize = 12.sp)
+                                            if (emaPicker.modelPickerCategory == "chat") {
+                                                Surface(
+                                                    onClick = {
+                                                        emaPicker.selectedComposerModelType = "chat"
+                                                        selectedChatProvider = "groq"
+                                                        context.getSharedPreferences("ema_provider_preferences", Context.MODE_PRIVATE).edit().putString("chat_provider", "groq").apply()
+                                                        showEmaChatModelPicker = false
+                                                    },
+                                                    color = Color(0xFF202936), shape = RoundedCornerShape(9.dp),
+                                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x554B596B))
+                                                ) {
+                                                    Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                        Text("Groq", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                                                        Text("جایگزین چت", color = Muted, fontSize = 9.sp)
+                                                    }
+                                                }
+                                            } else if (emaChatModelsLoading) CircularProgressIndicator(color = Gold, modifier = Modifier.size(22.dp))
+                                            else if (categoryModels.isEmpty()) Text(if (emaPicker.modelPickerCategory == "image") emaPicker.emaImageModelsError.ifBlank { "مدل تصویر فعالی در کاتالوگ نیست." } else "مدل ویدئوی فعالی در کاتالوگ نیست.", color = Color(0xFFFF8A80), fontSize = 12.sp)
                                             else LazyColumn(Modifier.fillMaxWidth().heightIn(max = 330.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                                 items(providerNames, key = { it }) { providerName ->
                                                     Surface(onClick = { emaPicker.modelPickerProvider = providerName; emaPicker.modelPickerStep = 2; emaChatModelSearch = "" }, color = Color(0xFF202936), shape = RoundedCornerShape(9.dp)) {
