@@ -2736,7 +2736,18 @@ fun NaeemApp(
             shouldGenerateImage || shouldEditImage -> "در حال ساخت تصویر…"
             else -> ""
         }
-        if (shouldEditImage && !imageConfirmed) {
+        val autoFreeImageModel = imageModel.isBlank() || imageModel.equals("auto", true)
+        if ((shouldGenerateImage || shouldEditImage) && autoFreeImageModel) {
+            imageModel = "auto"
+            store.saveImageModel("auto")
+            if (shouldEditImage) {
+                pendingImageIsEdit = true
+                pendingImageEditModelId = "auto"
+                pendingImageEditModelName = "مدل رایگان ایما"
+                pendingImageEstimateCredits = 0L
+            }
+        }
+        if (shouldEditImage && !imageConfirmed && !autoFreeImageModel) {
             busy = true
             error = ""
             scope.launch {
@@ -2776,11 +2787,6 @@ fun NaeemApp(
                 }
             }
             return
-        }
-        val autoFreeImageModel = imageModel.isBlank() || imageModel.equals("auto", true)
-        if (shouldGenerateImage && autoFreeImageModel) {
-            imageModel = "auto"
-            store.saveImageModel("auto")
         }
         if (shouldGenerateImage && !imageConfirmed && !useHiggsfieldForThisRequest && !autoFreeImageModel) {
             busy = true
