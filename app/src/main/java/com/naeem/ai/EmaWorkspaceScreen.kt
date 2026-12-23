@@ -99,29 +99,40 @@ private data class WorkspaceAgent(
 private fun buildWorkspaceTeam(goal: String): List<WorkspaceAgent> {
     val video = listOf("ویدیو", "ویدئو", "فیلم", "تبلیغ", "کلیپ", "video", "reel").any { goal.contains(it, true) }
     val design = listOf("طراحی", "تصویر", "لوگو", "گرافیک", "design", "image").any { goal.contains(it, true) }
-    val team = mutableListOf(
-        WorkspaceAgent("manager", "مدیر پروژه", "هماهنگی و تقسیم وظایف", "🧑🏻‍💼", listOf("برنامه‌ریزی پروژه", "تقسیم کار", "پیگیری پیشرفت", "جمع‌بندی خروجی"))
+    val manager = WorkspaceAgent(
+        "manager", "مدیر پروژه", "هماهنگی، تقسیم وظایف و جمع‌بندی", "🧑🏻‍💼",
+        listOf("برنامه‌ریزی", "تقسیم کار", "هماهنگی گفت‌وگو", "جمع‌بندی")
     )
-    if (video) {
-        team += WorkspaceAgent("script", "سناریونویس", "متن و روایت ویدیو", "🧑🏻‍🎨", listOf("ایده‌پردازی", "سناریو", "تقسیم‌بندی صحنه‌ها"))
-        team += WorkspaceAgent("voice", "متخصص صدا", "گویندگی و طراحی صدا", "🎙️", listOf("آماده‌سازی متن گویندگی", "انتخاب صدای مناسب", "طراحی صدا"), "VOICE", "موتور صوتی متناسب با پروژه")
-        team += WorkspaceAgent("director", "کارگردان ویدیو", "طراحی نماها و دستور تولید", "🎬", listOf("استوری‌بورد", "پرامپت ویدیو", "هماهنگی صحنه‌ها"), "VIDEO", "موتور ویدیویی متناسب با پروژه")
-    } else {
-        team += WorkspaceAgent("researcher", "پژوهشگر", "جست‌وجو و گردآوری اطلاعات", "🧑🏽‍🔬", listOf("جست‌وجوی وب", "یافتن منابع", "استخراج اطلاعات"))
-        if (design) {
-            team += WorkspaceAgent("designer", "طراح تخصصی", "طراحی بصری و ایده‌پردازی", "👩🏽‍🎨", listOf("ترکیب‌بندی", "رنگ و متریال", "جزئیات اجرایی"), "IMAGE", "موتور تصویر متناسب با پروژه")
-        } else {
-            team += WorkspaceAgent("writer", "متخصص اجرا و نگارش", "تولید محتوای اصلی", "🧑🏻‍💻", listOf("نگارش فارسی", "تحلیل", "ساختاردهی خروجی"))
-        }
-        team += WorkspaceAgent("editor", if (design) "ویراستار طراحی" else "ویراستار", "بازبینی و اصلاح خروجی", "🧑🏻‍💻", listOf("انسجام", "دقت", "اصلاح جزئیات"))
-    }
-    team += WorkspaceAgent("critic", "منتقد مستقل", "نقد و یافتن نقص‌ها", "🧑🏼‍🔬", listOf("یافتن تناقض", "نقد خروجی", "اولویت‌بندی ایرادها"))
-    team += WorkspaceAgent("revision", "متخصص اصلاح", "اصلاح خروجی پس از نقد", "🧑🏻‍🔧", listOf("رفع ایرادها", "بازنگری", "ثبت موارد حل‌نشده"))
-    team += WorkspaceAgent("security", "بازبین امنیت و ریسک", "بررسی امنیت، حریم خصوصی و هزینه", "🛡️", listOf("امنیت", "حریم خصوصی", "ارزیابی ریسک"))
-    team += WorkspaceAgent("quality", "کنترل کیفیت", "بازبینی خروجی نهایی", "🧑🏼‍🔍", listOf("بررسی کیفیت", "کنترل کامل بودن", "گزارش ایرادها"))
-    return team.take(8)
+    val researcher = WorkspaceAgent(
+        "researcher", "پژوهشگر", "تحقیق و گردآوری شواهد", "🧑🏽‍🔬",
+        listOf("جست‌وجوی وب", "بررسی منابع", "استخراج شواهد")
+    )
+    val specialist = if (video) WorkspaceAgent(
+        "script", "سناریونویس", "طراحی روایت و ساختار ویدیو", "🧑🏻‍🎨",
+        listOf("ایده‌پردازی", "سناریو", "ساختار صحنه‌ها")
+    ) else if (design) WorkspaceAgent(
+        "designer", "طراح تخصصی", "طراحی بصری و جزئیات اجرایی", "👩🏽‍🎨",
+        listOf("ترکیب‌بندی", "رنگ و متریال", "جزئیات اجرایی")
+    ) else WorkspaceAgent(
+        "writer", "متخصص اجرا و نگارش", "تبدیل تحقیق به خروجی کاربردی", "🧑🏻‍💻",
+        listOf("تحلیل", "نگارش", "ساختاردهی خروجی")
+    )
+    val critic = WorkspaceAgent(
+        "critic", "منتقد مستقل", "نقد و یافتن تناقض‌ها", "🧑🏼‍🔬",
+        listOf("نقد مستقل", "یافتن نقص‌ها", "ارزیابی شواهد")
+    )
+    val quality = WorkspaceAgent(
+        "quality", "کنترل کیفیت و تحویل", "بازبینی نهایی و جمع‌بندی", "🧑🏼‍🔍",
+        listOf("کنترل کیفیت", "بررسی کامل بودن", "تحویل نتیجه")
+    )
+    return if (video) listOf(manager, specialist.copy(
+        key = "script", name = "سناریونویس", role = "طراحی روایت و ساختار ویدیو"
+    ), WorkspaceAgent(
+        "director", "کارگردان ویدیو", "تبدیل سناریو به دستور تولید", "🎬",
+        listOf("استوری‌بورد", "طراحی نماها", "هماهنگی تولید"), "VIDEO", "موتور ویدیویی متناسب با پروژه"
+    ), critic, quality)
+    else listOf(manager, researcher, specialist, critic, quality)
 }
-
 private class WorkspaceMemoryStore(context: Context) {
     private val prefs = context.getSharedPreferences("ema_workspace_memory_v1", Context.MODE_PRIVATE)
 
@@ -330,7 +341,7 @@ fun EmaWorkspaceScreen(
                 role = manualAgentRoles[agent.key] ?: agent.role,
                 capabilities = manualAgentCapabilities[agent.key] ?: agent.capabilities
             ) else {
-                val automaticPool = availableModels.filter { !it.free && it.estimatedCredits > 0L }.distinctBy { it.id }
+                val automaticPool = availableModels.filter { it.free }.distinctBy { it.id }
                 val sortedPool = automaticPool.sortedWith(
                     compareBy<EmaAgentModel> { score(it, agent.key) }
                         .thenByDescending { modelRank(it) }
@@ -399,7 +410,7 @@ fun EmaWorkspaceScreen(
     }
 
     LaunchedEffect(availableModels) {
-        val managerPool = availableModels.filter { !it.free && it.estimatedCredits > 0L }
+        val managerPool = availableModels.filter { it.free }
         val managerRank: (EmaAgentModel) -> Int = { model ->
             val id = (model.modelId + " " + model.name).lowercase()
             var rank = if (model.supportsReasoning) 2 else 0
@@ -609,9 +620,7 @@ fun EmaWorkspaceScreen(
                         "پروژه: ${projectTitle.ifBlank { projectType }}\nهدف: ${projectGoal}",
                         color = WorkspaceMuted, fontSize = 10.sp, lineHeight = 15.sp
                     )
-                    val estimated = (availableModels.firstOrNull { it.id == defaultAgentModelId }?.estimatedCredits ?: 0L) * 4L +
-                        team.filter { it.key != "manager" }.sumOf { (availableModels.firstOrNull { model -> model.id == it.catalogModelId }?.estimatedCredits ?: 0L) * 4L }
-                    Text("برآورد اولیهٔ مصرف: ${estimated} کردیت · مبلغ نهایی به مصرف واقعی مدل‌ها وابسته است.", color = WorkspaceMuted, fontSize = 10.sp)
+                    Text("این مأموریت فقط از مدل‌ها و مسیرهای رایگان استفاده می‌کند؛ هیچ کردیتی از کیف پول ایما کسر نمی‌شود.", color = WorkspaceGreen, fontSize = 10.sp)
                     if (notice.isNotBlank()) Text(notice, color = WorkspaceGreen, fontSize = 10.sp)
                     if (autoVideoBusy) {
                         Text("تولید خودکار ویدیو · $autoVideoProgress%", color = Color(0xFFB8D5F2), fontSize = 9.sp)
@@ -634,7 +643,7 @@ fun EmaWorkspaceScreen(
                                     val token = accessTokenProvider().ifBlank { accessToken }
                                     val title = projectTitle.ifBlank { projectType }
                                     // Server-side automatic assignment is authoritative; UI never sends model overrides.
-                                    val result = client.createTask(token, title, "$projectType. $projectGoal", true, emptyMap(), "", "roundtable")
+                                    val result = client.createTask(token, title, "$projectType. $projectGoal", false, emptyMap(), "", "roundtable")
                                     activeTaskId = result.task.id
                                     memoryStore.saveProject(result.task.id, title, projectType, projectGoal)
                                     taskDetail = null
@@ -958,7 +967,7 @@ fun EmaWorkspaceScreen(
                 }
             }
             "team" -> {
-                WorkspaceSectionTitle("اعضای دفتر", "هشت جایگاه تخصصی؛ اعضای لازم برای هر پروژه فعال می‌شوند.")
+                WorkspaceSectionTitle("اعضای دفتر", "پنج همکار هوشمند با نقش‌های مکمل؛ هر پنج نفر در گفت‌وگو و اجرای مأموریت شرکت می‌کنند.")
                 if (team.isEmpty()) {
                     EmptyWorkspaceCard("هنوز تیمی تشکیل نشده است", "یک پروژه تعریف کن تا EMA اعضای مناسب را پیشنهاد دهد.")
                     Button(onClick = { selectedTab = "office"; wizardStep = 0 }, colors = ButtonDefaults.buttonColors(containerColor = WorkspaceGold, contentColor = Color(0xFF17191D))) {
