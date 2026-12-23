@@ -3508,9 +3508,9 @@ fun NaeemApp(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(5.dp)
                                 ) {
-                                    Icon(Icons.Default.Groups, contentDescription = null, tint = Color(0xFF8FD3E8), modifier = Modifier.size(16.dp))
+                                    Icon(Icons.Default.Psychology, contentDescription = "EMA Intelligence+", tint = Color(0xFF8FD3E8), modifier = Modifier.size(17.dp))
                                     Text(
-                                        if (isEnglish) "EMA Council" else "شورای ایما",
+                                        "Intelligence+",
                                         color = Color.White,
                                         style = MaterialTheme.typography.labelSmall,
                                         maxLines = 1
