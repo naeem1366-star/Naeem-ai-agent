@@ -133,7 +133,24 @@ internal class GisooCatalogClient(private val gatewayUrl: String, private val to
                         }
                     }
                 }.getOrElse { failure ->
-                    if (type == "all") {
+                    if (requestedType == "audio_stt") {
+                        // The authenticated EMA gateway also supports a free Groq transcription
+                        // route; do not block the entire speech tool on a paid catalog outage.
+                        listOf(
+                            GisooCatalogModel(
+                                id = "groq:whisper-large-v3-turbo",
+                                name = "Whisper Large V3 Turbo",
+                                provider = "Groq",
+                                description = "تبدیل گفتار فارسی به متن از مسیر رایگان ایما",
+                                price = "رایگان",
+                                pricingRates = emptyMap(),
+                                pricingUnit = "دقیقه",
+                                capabilities = "speech_to_text · audio_input",
+                                capabilitiesJson = """{"speech_to_text":true,"audio_input":true}""",
+                                isFree = true
+                            )
+                        )
+                    } else if (type == "all") {
                         // Allow partial catalogs, but never silently report an empty
                         // "all models" result when every upstream category failed.
                         emptyList()
