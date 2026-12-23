@@ -1033,7 +1033,7 @@ fun NaeemApp(
     var model by remember { mutableStateOf(store.model()) }
     var apiKey by remember { mutableStateOf(store.apiKeyFor(store.baseUrl()).ifBlank { store.apiKey() }) }
     var pendingApiConfig by remember { mutableStateOf<ParsedApiConfig?>(null) }
-    var imageModel by remember { mutableStateOf(store.imageModel()) }
+    var imageModel by remember { mutableStateOf(store.imageModel().ifBlank { "auto-free" }) }
     var selectedImageBase64 by remember { mutableStateOf<String?>(null) }
     var selectedChatImageBase64s by remember { mutableStateOf<List<String>>(emptyList()) }
     var selectedChatImagePreviews by remember { mutableStateOf<List<androidx.compose.ui.graphics.ImageBitmap>>(emptyList()) }
@@ -1266,7 +1266,7 @@ fun NaeemApp(
     var showBeginnerVideo by remember { mutableStateOf(false) }
     var showProfessionalVideo by remember { mutableStateOf(false) }
     var chatToolbarHeightPx by remember { mutableIntStateOf(0) }
-    var selectedProfessionalVideoModel by remember { mutableStateOf("") }
+    var selectedProfessionalVideoModel by remember { mutableStateOf("auto-free") }
     var professionalVideoInitialPrompt by remember { mutableStateOf("") }
     var professionalVideoInitialReferenceBase64 by remember { mutableStateOf<String?>(null) }
     var musicStudioInitialPrompt by remember { mutableStateOf("") }
@@ -3499,16 +3499,16 @@ fun NaeemApp(
                             }
                             AlertDialog(
                                 onDismissRequest = { showEmaChatModelPicker = false },
-                                modifier = Modifier.fillMaxWidth(0.90f).widthIn(max = 360.dp).heightIn(max = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp * 0.68f).coerceAtMost(440.dp)),
+                                modifier = Modifier.fillMaxWidth(0.90f).widthIn(max = 360.dp).heightIn(max = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp * 0.80f).coerceAtMost(560.dp)),
                                 containerColor = Color(0xFF151B24),
                                 title = {
                                     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                        Text("انتخاب مدل ایما", color = Color.White)
-                                        Text(when (emaPicker.modelPickerStep) { 0 -> "مرحله ۱ از ۳ · نوع فعالیت"; 1 -> "مرحله ۲ از ۳ · شرکت سازنده"; else -> "مرحله ۳ از ۳ · مدل" }, color = Muted, fontSize = 11.sp)
+                                        Text("انتخاب مدل ایما", color = Color.White, fontSize = 16.sp, lineHeight = 18.sp)
+                                        Text(when (emaPicker.modelPickerStep) { 0 -> "۱/۳ · نوع فعالیت"; 1 -> "۲/۳ · شرکت"; else -> "۳/۳ · مدل" }, color = Muted, fontSize = 9.sp, lineHeight = 11.sp)
                                     }
                                 },
                                 text = {
-                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                         if (emaPicker.modelPickerStep == 0) {
                                             listOf("chat" to "گفت‌وگو", "image" to "ساخت تصویر", "video" to "ساخت ویدئو").forEach { pair ->
                                                 Surface(onClick = { emaPicker.modelPickerCategory = pair.first; emaPicker.modelPickerProvider = ""; emaPicker.modelPickerStep = 1; emaChatModelSearch = "" }, color = Color(0xFF202936), shape = RoundedCornerShape(10.dp), border = androidx.compose.foundation.BorderStroke(1.dp, if (emaPicker.modelPickerCategory == pair.first) Gold else Color(0x334B596B))) {
@@ -3519,10 +3519,39 @@ fun NaeemApp(
                                                 }
                                             }
                                         } else if (emaPicker.modelPickerStep == 1) {
-                                            TextButton(onClick = { emaPicker.modelPickerStep = 0 }) { Text("بازگشت به نوع فعالیت", color = Gold) }
+                                            TextButton(onClick = { emaPicker.modelPickerStep = 0 }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) { Text("‹ بازگشت", color = Gold, fontSize = 10.sp) }
+                                            Surface(
+                                                onClick = {
+                                                    when (emaPicker.modelPickerCategory) {
+                                                        "chat" -> {
+                                                            emaPicker.selectedComposerModelType = "chat"
+                                                            selectedChatProvider = "auto"
+                                                            context.getSharedPreferences("ema_provider_preferences", Context.MODE_PRIVATE).edit().putString("chat_provider", "auto").apply()
+                                                        }
+                                                        "image" -> {
+                                                            emaPicker.selectedComposerModelType = "image"
+                                                            imageModel = "auto-free"
+                                                            store.saveImageModel(imageModel)
+                                                            pendingImageEditModelName = "رایگان ایما"
+                                                        }
+                                                        "video" -> {
+                                                            emaPicker.selectedComposerModelType = "video"
+                                                            selectedProfessionalVideoModel = "auto-free"
+                                                        }
+                                                    }
+                                                    showEmaChatModelPicker = false
+                                                },
+                                                color = Color(0xFF263B38), shape = RoundedCornerShape(9.dp),
+                                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x668DE6C3))
+                                            ) {
+                                                Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                    Text("رایگان ایما", color = Color(0xFFB8F0D8), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                                                    Text("پیش‌فرض", color = Color(0xFF9AD9BD), fontSize = 9.sp)
+                                                }
+                                            }
                                             if (emaChatModelsLoading) CircularProgressIndicator(color = Gold, modifier = Modifier.size(22.dp))
                                             else if (categoryModels.isEmpty()) Text(if (emaPicker.modelPickerCategory == "chat") emaChatModelsError.ifBlank { "مدل گفت‌وگوی فعالی در کاتالوگ نیست." } else if (emaPicker.modelPickerCategory == "image") emaPicker.emaImageModelsError.ifBlank { "مدل تصویر فعالی در کاتالوگ نیست." } else "مدل ویدئوی فعالی در کاتالوگ نیست.", color = Color(0xFFFF8A80), fontSize = 12.sp)
-                                            else LazyColumn(Modifier.fillMaxWidth().heightIn(max = 250.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                            else LazyColumn(Modifier.fillMaxWidth().heightIn(max = 330.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                                 items(providerNames, key = { it }) { providerName ->
                                                     Surface(onClick = { emaPicker.modelPickerProvider = providerName; emaPicker.modelPickerStep = 2; emaChatModelSearch = "" }, color = Color(0xFF202936), shape = RoundedCornerShape(9.dp)) {
                                                         Row(Modifier.fillMaxWidth().padding(11.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -3534,9 +3563,9 @@ fun NaeemApp(
                                                 }
                                             }
                                         } else {
-                                            TextButton(onClick = { emaPicker.modelPickerStep = 1; emaPicker.modelPickerProvider = "" }) { Text("بازگشت به شرکت‌ها", color = Gold) }
+                                            TextButton(onClick = { emaPicker.modelPickerStep = 1; emaPicker.modelPickerProvider = "" }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) { Text("‹ شرکت‌ها", color = Gold, fontSize = 10.sp) }
                                             Text(emaPicker.modelPickerProvider, color = Gold, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                                            OutlinedTextField(value = emaChatModelSearch, onValueChange = { emaChatModelSearch = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("جست‌وجوی مدل") })
+                                            OutlinedTextField(value = emaChatModelSearch, onValueChange = { emaChatModelSearch = it }, modifier = Modifier.fillMaxWidth().height(46.dp), singleLine = true, textStyle = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp), placeholder = { Text("جست‌وجوی مدل", fontSize = 11.sp) })
                                             LazyColumn(Modifier.fillMaxWidth().heightIn(max = 250.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                                 items(modelsForProvider, key = { it.id }) { option ->
                                                     val free = option.isFree || option.id.endsWith(":free", true) || isFreeCatalogPrice(option.price)
