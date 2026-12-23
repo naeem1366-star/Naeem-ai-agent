@@ -3589,18 +3589,23 @@ fun NaeemApp(
                                                 "realtime" to "مکالمه صوتی زنده",
                                                 "app" to "ساخت اپلیکیشن",
                                                 "embedding" to "جست‌وجوی معنایی",
-                                                "moderation" to "بررسی و ایمنی محتوا"
+                                                "moderation" to "بررسی و ایمنی محتوا",
+                                                "podcast" to "پادکست",
+                                                "cinema" to "فیلم و سینما"
                                             ).forEach { pair ->
                                                 Surface(onClick = {
                                                     emaPicker.modelPickerCategory = pair.first
                                                     emaPicker.modelPickerProvider = ""
                                                     emaChatModelSearch = ""
-                                                    if (pair.first in listOf("chat", "image", "video")) {
-                                                        emaPicker.modelPickerStep = 1
-                                                    } else {
-                                                        showEmaChatModelPicker = false
-                                                        gisooInitialCategory = pair.first
-                                                        showGisooStudio = true
+                                                    when (pair.first) {
+                                                        "chat", "image", "video" -> emaPicker.modelPickerStep = 1
+                                                        "podcast" -> { showEmaChatModelPicker = false; showPodcast = true }
+                                                        "cinema" -> { showEmaChatModelPicker = false; showDiscover = true }
+                                                        else -> {
+                                                            showEmaChatModelPicker = false
+                                                            gisooInitialCategory = pair.first
+                                                            showGisooStudio = true
+                                                        }
                                                     }
                                                 }, color = Color(0xFF202936), shape = RoundedCornerShape(10.dp), border = androidx.compose.foundation.BorderStroke(1.dp, if (emaPicker.modelPickerCategory == pair.first) Gold else Color(0x334B596B))) {
                                                     Row(Modifier.fillMaxWidth().padding(11.dp), verticalAlignment = Alignment.CenterVertically) {
