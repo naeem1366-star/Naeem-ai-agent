@@ -63,12 +63,69 @@ const connectors = [
   {id:"higgsfield",name:"Higgsfield",kind:"تولید رسانه",description:"دسترسی به ابزارهای تولید تصویر، ویدئو و محتوای تبلیغاتی."},
   {id:"telegram",name:"Telegram Bot",kind:"پیام‌رسان و اعلان",description:"اتصال ربات ایما برای فرمان‌ها، اعلان‌ها و گردش کارهای مجاز."}
 ];
+async function telegramApi(path, method="GET") {
+  const sessionResult = await sb.auth.getSession();
+  const token = sessionResult.data?.session?.access_token;
+  if (!token) throw new Error("برای مدیریت ربات تلگرام ابتدا وارد حساب شو.");
+  const response = await fetch(SUPABASE_URL + "/functions/v1/ema-telegram/" + path, {
+    method,
+    headers: { Authorization: "Bearer " + token, apikey: SUPABASE_KEY, "Content-Type": "application/json" }
+  });
+  const raw = await response.text();
+  let data = {};
+  try { data = JSON.parse(raw); } catch {}
+  if (!response.ok) throw new Error(data.message || data.error || "خطای اتصال تلگرام " + response.status);
+  return data;
+}
+async function refreshTelegramStatus() {
+  const status = $("emaTelegramStatusText"), setup = $("emaTelegramSetup"), open = $("emaTelegramOpen");
+  if (status) status.textContent = "در حال بررسی وضعیت ربات…";
+  try {
+    const data = await telegramApi("status");
+    const webhook = data.webhook === "active" ? "وبهوک فعال" : data.webhook === "different_url" ? "وبهوک روی نشانی دیگری تنظیم شده" : data.webhook === "check_failed" ? "بررسی وبهوک ناموفق" : "وبهوک تنظیم نشده";
+    const parts = [data.connected ? "ربات فعال" : "ربات هنوز راه‌اندازی نشده", data.bot?.username ? "@" + data.bot.username : "", webhook, data.accountLinked ? "حساب تلگرام پیوند شده" : "حساب تلگرام پیوند نشده"];
+    if (status) status.textContent = parts.filter(Boolean).join(" · ");
+    if (setup) setup.style.display = data.connected && data.webhook === "active" ? "none" : "inline-flex";
+    if (open) {
+      open.style.display = data.bot?.username ? "inline-flex" : "none";
+      open.onclick = () => GenUIOpenTelegram(data.bot.username);
+    }
+    window.emaTelegramStatus = data;
+  } catch (error) {
+    if (status) status.textContent = "وضعیت اتصال دریافت نشد: " + (error?.message || "خطای نامشخص");
+    if (setup) setup.style.display = "inline-flex";
+    if (open) open.style.display = "none";
+  }
+}
+function GenUIOpenTelegram(username) {
+  const url = "https://t.me/" + String(username || "").replace(/^@/, "");
+  if (url !== "https://t.me/") window.open(url, "_blank", "noopener");
+}
+async function setupTelegram() {
+  if (!confirm("با راه‌اندازی، وبهوک ربات تلگرام ایما تنظیم و ربات برای پیام‌ها فعال می‌شود. ادامه می‌دهی؟")) return;
+  const button = $("emaTelegramSetup");
+  if (button) { button.disabled = true; button.textContent = "در حال راه‌اندازی…"; }
+  try {
+    const data = await telegramApi("setup", "POST");
+    if (typeof window.toast === "function") window.toast(data.connected ? "ربات تلگرام ایما راه‌اندازی شد." : "راه‌اندازی کامل نشد.");
+    await refreshTelegramStatus();
+  } catch (error) {
+    if (typeof window.toast === "function") window.toast("راه‌اندازی تلگرام ناموفق بود: " + (error?.message || "خطای نامشخص"));
+  } finally {
+    if (button) { button.disabled = false; button.textContent = "راه‌اندازی ربات"; }
+  }
+}
 function renderPlugins() {
   const root = $("emaPluginsContent");
   if (!root) return;
-  root.innerHTML = '<div class="ema-core-head"><div><span class="tag">EMA CONNECTORS</span><h2>پلاگین‌ها و کانکتورها</h2><p>درگاه یکپارچه برای سرویس‌هایی که می‌توانند با ایما کار کنند.</p></div><span class="ema-core-status">اتصال امن · مرحله راه‌اندازی</span></div>' +
-    '<div class="ema-connector-grid">' + connectors.map(item => '<article class="ema-connector-card"><div class="ema-connector-icon">' + esc(item.name === "Telegram Bot" ? "✈" : item.name.slice(0,1)) + '</div><div class="ema-connector-copy"><h3>' + esc(item.name) + '</h3><small>' + esc(item.kind) + '</small><p>' + esc(item.description) + '</p></div><div class="ema-connector-footer"><span class="ema-core-status pending">اتصال وب هنوز پیکربندی نشده</span><button class="btn secondary" type="button" disabled title="برای اتصال واقعی، OAuth یا کلید امن سمت سرور لازم است.">اتصال</button></div></article>').join("") + '</div>' +
-    '<div class="ema-core-note"><b>نکته امنیتی</b><p>این بخش فعلاً فهرست کانکتورهای هدف است، نه اتصال فعال. برای فعال‌سازی واقعی باید مجوز OAuth یا توکن هر سرویس در سمت سرور ثبت و مدیریت شود؛ کلید یا رمز سرویس نباید داخل مرورگر ذخیره شود. تا آن زمان هیچ سرویسی به‌عنوان متصل نمایش داده نمی‌شود.</p></div>';
+  const otherConnectors = connectors.filter(item => item.id !== "telegram");
+  root.innerHTML = '<div class="ema-core-head"><div><span class="tag">EMA CONNECTORS</span><h2>پلاگین‌ها و کانکتورها</h2><p>درگاه یکپارچه برای سرویس‌هایی که می‌توانند با ایما کار کنند.</p></div><span class="ema-core-status">اتصال امن · وضعیت واقعی</span></div>' +
+    '<div class="ema-connector-grid">' + otherConnectors.map(item => '<article class="ema-connector-card"><div class="ema-connector-icon">' + esc(item.name.slice(0,1)) + '</div><div class="ema-connector-copy"><h3>' + esc(item.name) + '</h3><small>' + esc(item.kind) + '</small><p>' + esc(item.description) + '</p></div><div class="ema-connector-footer"><span class="ema-core-status pending">اتصال وب هنوز پیکربندی نشده</span><button class="btn secondary" type="button" disabled title="برای اتصال واقعی، OAuth و عملیات سمت سرور لازم است.">اتصال</button></div></article>').join("") +
+    '<article class="ema-connector-card" id="emaTelegramCard"><div class="ema-connector-icon">✈</div><div class="ema-connector-copy"><h3>Telegram Bot</h3><small>پیام‌رسان و اعلان</small><p>ربات ایما برای گفت‌وگو، ساخت تصویر، اعلان‌ها و ارتباط امن با حساب ایما.</p></div><div class="ema-telegram-status" id="emaTelegramStatusText">در حال بررسی وضعیت ربات…</div><div class="ema-connector-footer"><button class="btn secondary" id="emaTelegramRefresh" type="button">بررسی اتصال</button><button class="btn" id="emaTelegramSetup" type="button">راه‌اندازی ربات</button><button class="btn secondary" id="emaTelegramOpen" type="button" style="display:none">باز کردن ربات</button></div></article></div>' +
+    '<div class="ema-core-note"><b>نکته امنیتی</b><p>اتصال Gmail، GitHub، Canva و Higgsfield هنوز به راه‌اندازی OAuth و عملیات امن سمت سرور نیاز دارد؛ تا آن زمان متصل نشان داده نمی‌شوند. ربات تلگرام از سرویس امن موجود بررسی و در صورت داشتن مجوز مدیر و توکن سرور قابل راه‌اندازی است. هیچ رمز یا کلید API در مرورگر ذخیره نمی‌شود.</p></div>';
+  $("emaTelegramRefresh")?.addEventListener("click", refreshTelegramStatus);
+  $("emaTelegramSetup")?.addEventListener("click", setupTelegram);
+  refreshTelegramStatus();
 }
 
 function boot() {
