@@ -399,6 +399,8 @@ Deno.serve(async (request: Request) => {
     return {
       content: text,
       provider: String(data?.ema_provider?.name || model.provider),
+      maker: String(model.maker || model.provider),
+      modelLabel: String(model.name || model.modelId),
       model: String(data?.ema_provider?.model || model.modelId),
     };
   };
@@ -428,7 +430,7 @@ Deno.serve(async (request: Request) => {
         if (fallbackUsed && taskId) {
           await event(taskId, "model_fallback", "مدل پاسخ‌گو نبود؛ همکار به مدل رایگان جایگزین منتقل شد و کار را ادامه داد.", {
             role_model: primary?.modelId, role_provider: primary?.provider,
-            active_model: result.model, active_provider: result.provider,
+            active_model: result.model, active_provider: result.provider, active_maker: result.maker,
             failed_models: failures.slice(-8), skipped_cooling_models: skipped.length,
             fallback_index: index + 1, free_only: true, wallet_debit: false,
           }).catch(() => null);
@@ -632,12 +634,12 @@ Deno.serve(async (request: Request) => {
       const plan = roles.map((role, index) => ({
         step_order: index + 1, agent_key: role.key, title: role.title,
         model_id: chosen[index].modelId, model_label: chosen[index].name,
-        provider: chosen[index].provider, action_key: "llm_" + role.key,
+        maker: chosen[index].maker, provider: chosen[index].provider, action_key: "llm_" + role.key,
         instruction: role.task,
       }));
       await updateTask(taskId, { plan, status: "running" });
       await event(taskId, "plan_ready", "برنامه تخصصی " + plan.length + " مرحله‌ای با مدل‌های قابل‌فراخوانی آماده شد.", {
-        steps: plan.map((item) => ({ agent_key: item.agent_key, title: item.title, model: item.model_label, provider: item.provider })),
+        steps: plan.map((item) => ({ agent_key: item.agent_key, title: item.title, model: item.model_label, maker: item.maker, provider: item.provider })),
       });
 
       // A real, bounded peer discussion happens before execution hand-off.
@@ -672,7 +674,7 @@ Deno.serve(async (request: Request) => {
               (turnIndex + 1) + ". " + turn.title + " [" + turn.model + " / " + turn.provider + "] → " + turn.receiverTitle + "\n" + turn.content
             ).join("\n\n");
             await event(taskId, "agent_started", speaker.title + " وارد گفت‌وگوی گروهی شد؛ دور " + round + ".", {
-              agent_key: speaker.agent_key, model: model.name, provider: model.provider, discussion_round: round,
+              agent_key: speaker.agent_key, model: model.name, model_label: model.name, maker: model.maker, provider: model.provider, discussion_round: round,
             });
             let response: any;
             try {
@@ -725,13 +727,13 @@ Deno.serve(async (request: Request) => {
           body: JSON.stringify({
             task_id: taskId, user_id: userId, step_order: step.step_order,
             agent_key: step.agent_key, action_key: step.action_key, title: step.title,
-            input: { goal, instruction: step.instruction, model_id: model.modelId, provider: model.provider },
+            input: { goal, instruction: step.instruction, model_id: model.modelId, model_label: model.name, maker: model.maker, provider: model.provider },
             status: "running", started_at: new Date().toISOString(),
           }),
         });
         const stepId = inserted?.[0]?.id;
         await event(taskId, "agent_started", step.title + " کار را شروع کرد.", {
-          agent_key: step.agent_key, model: model.name, provider: model.provider,
+          agent_key: step.agent_key, model: model.name, model_label: model.name, maker: model.maker, provider: model.provider,
         });
         if (Date.now() > deadlineAt - 5000) throw new Error("AGENT_TASK_DEADLINE_EXCEEDED");
         if (index > 0) await event(taskId, "agent_handoff", "خروجی به متخصص بعدی تحویل شد.", {
@@ -752,7 +754,8 @@ Deno.serve(async (request: Request) => {
           },
         ], index === plan.length - 1 ? 2600 : 1800, fallbackPool, deadlineAt, taskId);
         const output = {
-          content: response.content, provider: response.provider, model: response.model,
+          content: response.content, provider: response.provider, maker: response.maker || model.maker,
+          model: response.model, model_label: response.modelLabel || model.name,
           agent_key: step.agent_key, agent_title: step.title,
         };
         if (stepId) await db("agent_steps?id=eq." + encodeURIComponent(stepId) + "&user_id=eq." + encodeURIComponent(userId), {
@@ -762,7 +765,8 @@ Deno.serve(async (request: Request) => {
         completed.push(output);
         previous = response.content;
         await event(taskId, "agent_message", step.title + " پاسخ خود را ثبت کرد.", {
-          agent_key: step.agent_key, provider: response.provider, model: response.model, output_preview: response.content.slice(0, 1200),
+          agent_key: step.agent_key, provider: response.provider, maker: response.maker || model.maker,
+          model: response.model, model_label: response.modelLabel || model.name, output_preview: response.content.slice(0, 1200),
         });
         const nextStep = plan[index + 1];
         if (nextStep) await event(taskId, "agent_message_sent",
