@@ -1239,6 +1239,8 @@ fun NaeemApp(
         }
     }
     var gisooInitialCategory by remember { mutableStateOf("home") }
+    var showTtsComposer by remember { mutableStateOf(false) }
+    var showAudioTranscription by remember { mutableStateOf(false) }
     var showVoiceChanger by remember { mutableStateOf(false) }
     var selectedVoiceChangerModel by remember { mutableStateOf("gisoo:eleven-multilingual-sts-v2") }
     var showWallet by remember { mutableStateOf(false) }
@@ -3677,6 +3679,8 @@ fun NaeemApp(
                                                     emaChatModelSearch = ""
                                                     when (pair.first) {
                                                         "chat", "image", "video" -> emaPicker.modelPickerStep = 1
+                                                        "audio_tts" -> { showEmaChatModelPicker = false; showTtsComposer = true }
+                                                        "audio_stt" -> { showEmaChatModelPicker = false; showAudioTranscription = true }
                                                         "podcast" -> { showEmaChatModelPicker = false; showPodcast = true }
                                                         "cinema" -> { showEmaChatModelPicker = false; showDiscover = true }
                                                         else -> {
@@ -5219,7 +5223,7 @@ fun NaeemApp(
                         onUseTtsModel = { selectedTtsModel ->
                             store.saveModelFor("audio_tts", selectedTtsModel)
                             showGisooStudio = false
-                            providerTestStatus = "مدل گفتار EMA انتخاب شد: $selectedTtsModel"
+                            showTtsComposer = true
                         },
                         onUseImageModel = { selectedImageModel ->
                             imageModel = "gisoo:$selectedImageModel"
@@ -5265,6 +5269,36 @@ fun NaeemApp(
                             prompt = "می‌خواهم با کمک تو و مدل $selectedAppModel یک اپلیکیشن بسازم. ابتدا نیازمندی‌ها را روشن کن، سپس معماری، رابط کاربری، کد کامل و مراحل ساخت نسخه قابل نصب را مرحله‌به‌مرحله آماده کن."
                             imageMode = false
                             showGisooStudio = false
+                        }
+                    )
+                }
+            }
+        }
+
+        if (showTtsComposer) {
+            Dialog(onDismissRequest = { showTtsComposer = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = SupraGlass.Night) {
+                    EmaTextToSpeechComposer(
+                        onClose = { showTtsComposer = false },
+                        onSpeak = { text ->
+                            showTtsComposer = false
+                            playAnswer(text)
+                        }
+                    )
+                }
+            }
+        }
+
+        if (showAudioTranscription) {
+            Dialog(onDismissRequest = { showAudioTranscription = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = SupraGlass.Night) {
+                    EmaAudioTranscriptionComposer(
+                        gatewayUrl = BuildConfig.CHAT_GATEWAY_URL,
+                        accessToken = chatAccessToken,
+                        onClose = { showAudioTranscription = false },
+                        onAnalyze = { transcript ->
+                            showAudioTranscription = false
+                            sendMessage(questionOverride = "این متن از یک فایل صوتی استخراج شده است. آن را تحلیل کن و نکته‌های مهم، خلاصه و اقدام‌های لازم را مشخص کن:" + "\n\n" + transcript)
                         }
                     )
                 }
@@ -5474,7 +5508,9 @@ fun NaeemApp(
                                 "album" -> { showAlbum = true; albumImages = dataStore.images(); albumVideos = dataStore.videos() }
                                 "podcast" -> showPodcast = true
                                 "live" -> showLiveConversation = true
-                                "stt", "tts", "appbuilder", "semantic", "safety" -> showGisooStudio = true
+                                "stt" -> showAudioTranscription = true
+                                "tts" -> showTtsComposer = true
+                                "appbuilder", "semantic", "safety" -> showGisooStudio = true
                                 "voicechanger" -> showVoiceChanger = true
                                 "finance" -> { showFinance = true; ledgerEntries = ledgerStore.entries() }
                                 "health" -> showHealth = true
