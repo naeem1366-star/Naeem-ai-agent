@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -58,6 +59,11 @@ fun JuniorAiMentorScreen(
         }
     }
 
+    val speechScrollState = rememberLazyListState()
+    LaunchedEffect(animatedAnswer, busy) {
+        if (animatedAnswer.isNotBlank()) speechScrollState.animateScrollToItem(0)
+    }
+
     val answerIsAnimating = latestAnswer.isNotBlank() && animatedAnswer.length < latestAnswer.length
     val isNickSpeaking = busy || answerIsAnimating
     val mouthTransition = rememberInfiniteTransition(label = "nick-mouth")
@@ -68,9 +74,8 @@ fun JuniorAiMentorScreen(
         label = "nick-mouth-open"
     )
     val mouthHeight = if (isNickSpeaking) (4f + mouthPhase * 8f).dp else 4.dp
-    val visibleMessages = messages.takeLast(30).filterNot {
-        it.role != "user" && it.text == latestAnswer && (busy || answerIsAnimating)
-    }
+    // Keep the complete assistant reply in chat even while the speech bubble animates.
+    val visibleMessages = messages.takeLast(30)
 
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
@@ -123,18 +128,38 @@ fun JuniorAiMentorScreen(
                     shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomEnd = 20.dp, bottomStart = 5.dp),
                     border = androidx.compose.foundation.BorderStroke(1.dp, JuniorCyan.copy(alpha = .8f))
                 ) {
-                    Column(Modifier.padding(horizontal = 11.dp, vertical = 12.dp)) {
+                    Column(
+                        Modifier.fillMaxWidth().heightIn(min = 86.dp, max = 154.dp)
+                            .padding(horizontal = 11.dp, vertical = 9.dp),
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
                         Text(
                             if (latestAnswer.isBlank()) "سلام، من نیک هستم، ربات ایما جونیور."
                             else if (busy) "دارم به سؤالت فکر می‌کنم…"
-                            else animatedAnswer,
-                            color = Color(0xFF172B46),
-                            fontSize = 12.sp,
-                            lineHeight = 19.sp,
-                            fontWeight = FontWeight.Medium
+                            else "نیک در حال صحبت",
+                            color = Color(0xFF248DA8),
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold
                         )
+                        LazyColumn(
+                            state = speechScrollState,
+                            modifier = Modifier.fillMaxWidth().weight(1f, fill = false)
+                                .heightIn(max = 116.dp),
+                            reverseLayout = true
+                        ) {
+                            item {
+                                Text(
+                                    if (latestAnswer.isBlank()) "سلام، من نیک هستم، ربات ایما جونیور."
+                                    else if (busy) "دارم به سؤالت فکر می‌کنم…"
+                                    else animatedAnswer,
+                                    color = Color(0xFF172B46),
+                                    fontSize = 12.sp,
+                                    lineHeight = 19.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
+                        }
                         if (busy || answerIsAnimating) {
-                            Spacer(Modifier.height(5.dp))
                             Text("•••", color = Color(0xFF248DA8), fontSize = 12.sp)
                         }
                     }
