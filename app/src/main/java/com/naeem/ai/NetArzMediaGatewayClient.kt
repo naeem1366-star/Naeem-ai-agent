@@ -209,31 +209,45 @@ class NetArzMediaGatewayClient(
         uploadReferenceMedia(fileName, mimeType, bytes)
 
     suspend fun musicModels(): List<String> = withContext(Dispatchers.IO) {
-        http.newCall(request("/v1/gisoo/models?type=music").get().build()).execute().use { response ->
-            val body = response.body?.string().orEmpty()
-            if (!response.isSuccessful) throw IllegalStateException(errorMessage(response.code, body))
-            val data = JSONObject(body).optJSONArray("data") ?: return@withContext emptyList()
-            (0 until data.length()).mapNotNull { data.optJSONObject(it)?.optString("id")?.takeIf(String::isNotBlank)?.let { id -> "gisoo:$id" } }.distinct()
-        }
-    }
-
-    suspend fun musicModelPricing(): List<NetArzMusicPrice> = withContext(Dispatchers.IO) {
-        http.newCall(request("/v1/gisoo/models?type=music").get().build()).execute().use { response ->
+        http.newCall(request("/v1/media/models?type=music").get().build()).execute().use { response ->
             val body = response.body?.string().orEmpty()
             if (!response.isSuccessful) throw IllegalStateException(errorMessage(response.code, body))
             val data = JSONObject(body).optJSONArray("data") ?: return@withContext emptyList()
             (0 until data.length()).mapNotNull { index ->
-                val item = data.optJSONObject(index) ?: return@mapNotNull null
-                val id = item.optString("id").takeIf(String::isNotBlank) ?: return@mapNotNull null
-                val pricing = item.optJSONObject("ema_pricing_credits") ?: JSONObject()
-                NetArzMusicPrice(
-                    id = "gisoo:" + id,
-                    perRequestCredits = pricing.optDouble("per_request", 0.0),
-                    perSecondCredits = pricing.optDouble("per_second", 0.0),
-                    perMinuteCredits = pricing.optDouble("per_minute", 0.0),
-                    pricingUnit = item.optString("pricing_unit"),
-                )
-            }
+                data.optJSONObject(index)?.optString("id")?.trim()?.takeIf(String::isNotBlank)
+            }.distinct()
+        }
+    }
+
+    suspend fun musicModelPricing(): List<NetArzMusicPrice> = withContext(Dispatchers.IO) {
+        val priceRequest = request("/v1/billing/model-prices?type=music").get().build()
+        val billingRequest = request("/v1/billing/catalog").get().build()
+        val priceJson = http.newCall(priceRequest).execute().use { response ->
+            val body = response.body?.string().orEmpty()
+            if (!response.isSuccessful) throw IllegalStateException(errorMessage(response.code, body))
+            JSONObject(body)
+        }
+        val billingJson = http.newCall(billingRequest).execute().use { response ->
+            val body = response.body?.string().orEmpty()
+            if (!response.isSuccessful) throw IllegalStateException(errorMessage(response.code, body))
+            JSONObject(body)
+        }
+        val creditsPerToman = billingJson.optDouble("creditsPerToman", 0.0)
+        if (creditsPerToman <= 0.0) throw IllegalStateException("نرخ تبدیل قیمت به کردیت در تنظیمات ایما فعال نیست.")
+        val models = priceJson.optJSONArray("models") ?: return@withContext emptyList()
+        (0 until models.length()).mapNotNull { index ->
+            val item = models.optJSONObject(index) ?: return@mapNotNull null
+            val id = item.optString("id").trim().takeIf(String::isNotBlank) ?: return@mapNotNull null
+            val toman = item.optJSONObject("customer_pricing_toman") ?: JSONObject()
+            fun credits(key: String): Double =
+                kotlin.math.ceil(toman.optDouble(key, 0.0).coerceAtLeast(0.0) * creditsPerToman)
+            NetArzMusicPrice(
+                id = id,
+                perRequestCredits = credits("per_request"),
+                perSecondCredits = credits("per_second"),
+                perMinuteCredits = credits("per_minute"),
+                pricingUnit = item.optString("pricing_unit")
+            )
         }
     }
 
