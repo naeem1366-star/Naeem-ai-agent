@@ -3479,7 +3479,9 @@ fun NaeemApp(
                                             emaPicker.selectedComposerModelType == "image" -> emaPicker.emaImageModels.firstOrNull { it.id == imageModel.removePrefix("gisoo:") }
                                                 ?.let { "${it.provider} · ${cleanEmaModelName(it.name)}" }
                                                 ?: imageModel.removePrefix("gisoo:").ifBlank { "مدل تصویر" }
-                                            else -> emaChatModels.firstOrNull { it.id == model }?.let { "${it.provider} · ${cleanEmaModelName(it.name)}" } ?: if (selectedChatProvider == "auto") "مدل رایگان ایما" else "مدل گفت‌وگو"
+                                            selectedChatProvider == "auto" -> "رایگان ایما"
+                                            selectedChatProvider == "groq" -> "Groq · جایگزین"
+                                            else -> emaChatModels.firstOrNull { it.id == model }?.let { "${it.provider} · ${cleanEmaModelName(it.name)}" } ?: "مدل گفت‌وگو"
                                         },
                                         color = Color.White, style = MaterialTheme.typography.labelSmall, maxLines = 1
                                     )
