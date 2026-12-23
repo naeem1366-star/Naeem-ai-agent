@@ -224,7 +224,7 @@ private fun JuniorApp(auth: AuthRepository) {
     Box(Modifier.fillMaxSize()) {
         JuniorBackdrop()
         if (page == "intro" || page == "login-choice") {
-            AsyncImage(model = ImageRequest.Builder(LocalContext.current).data("https://drive.google.com/thumbnail?id=1ZnAdXgsmkbTGzBdWH3rwsvKfxUm1b2pJ&sz=w1600").crossfade(true).build(), contentDescription = "تصویر پس‌زمینه ایما جونیور", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            AsyncImage(model = ImageRequest.Builder(LocalContext.current).data("https://lh3.googleusercontent.com/d/1ZnAdXgsmkbTGzBdWH3rwsvKfxUm1b2pJ=w1600").crossfade(true).build(), contentDescription = "تصویر پس‌زمینه ایما جونیور", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         }
         Scaffold(
             containerColor = Color.Transparent,
@@ -574,7 +574,7 @@ private fun JuniorIntroScreen(onContinue: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Spacer(Modifier.weight(1f))
-        GradientButton("ادامه", onContinue)
+        GradientButton("بزن بریم!", onContinue)
     }
 }
 
