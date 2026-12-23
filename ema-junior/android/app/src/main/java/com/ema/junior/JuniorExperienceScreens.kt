@@ -135,29 +135,6 @@ fun JuniorHomeScreen(
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("همراه هوشمند", color = ink, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
-                        Spacer(Modifier.width(7.dp))
-                        Surface(shape = RoundedCornerShape(50), color = Color(0xFF303A40)) {
-                            Text("میزبان هوشمند", color = Color(0xFFB8C5CC), fontSize = 9.sp, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
-                        }
-                    }
-                    Text("موضوع‌های باحال، کشف‌های تازه و خبرهای مناسب سن شما؛ برای شروع یک گفت‌وگوی خوب.", color = Color(0xFFA5B2BC), fontSize = 11.sp, lineHeight = 18.sp)
-                    if (featured != null) {
-                        Spacer(Modifier.height(4.dp))
-                        Text("موضوع امروز · ${featured.category}", color = Color(0xFF55DAD2), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                        Text(featured.title, color = ink, fontSize = 13.sp, fontWeight = FontWeight.Bold, lineHeight = 19.sp, modifier = Modifier.clickable(onClick = onNews))
-                        Text("بیا درباره‌اش بیشتر بخونیم  ←", color = Color(0xFFE8B95D), fontSize = 10.sp, modifier = Modifier.clickable(onClick = onNews))
-                    } else if (newsLoading) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            CircularProgressIndicator(Modifier.size(13.dp), color = Color(0xFFB8C5CC), strokeWidth = 2.dp)
-                            Spacer(Modifier.width(7.dp))
-                            Text("در حال بررسی موضوع‌های تازه…", color = muted, fontSize = 10.sp)
-                        }
-                    } else Text("به‌زودی موضوع‌های تأییدشده اینجا می‌آیند.", color = muted, fontSize = 10.sp)
-                }
-            }
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text("دورهمی بچه‌ها  |  Community", color = ink, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
                 Text("ایده‌ها و پروژه‌های تأییدشده  •  Safe feed", color = muted, fontSize = 10.sp)
