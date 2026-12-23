@@ -1063,6 +1063,7 @@ fun NaeemApp(
     var selectedFileText by remember { mutableStateOf<String?>(null) }
     var selectedFileName by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
+    var activeResponseJob by remember { mutableStateOf<Job?>(null) }
     var mediaGenerationLabel by remember { mutableStateOf("") }
     var thinkingProviderLabel by remember { mutableStateOf("") }
     var activeThinkingConnector by remember { mutableStateOf("") }
@@ -2906,7 +2907,7 @@ fun NaeemApp(
         }
         busy = true
         error = ""
-        scope.launch {
+        activeResponseJob = scope.launch {
             try {
                 if (shouldEditImage) {
                     val selectedEditModel = pendingImageEditModelId.takeIf { it.isNotBlank() }
@@ -3072,7 +3073,7 @@ fun NaeemApp(
                     messages.removeAt(messages.lastIndex)
                 }
                 error = e.message ?: "خطای نامشخص"
-            } finally { busy = false; mediaGenerationLabel = "" }
+            } finally { busy = false; mediaGenerationLabel = ""; activeResponseJob = null }
         }
     }
 
@@ -4399,27 +4400,6 @@ fun NaeemApp(
                                     }
                                     .onGloballyPositioned { inputTargetBounds = it.boundsInWindow(); toolbarInputBounds = it.boundsInWindow() },
                                 textStyle = MaterialTheme.typography.bodyLarge.copy(textDirection = if (isEnglish) TextDirection.Ltr else TextDirection.Rtl),
-                                leadingIcon = {
-                                    IconButton(
-                                    onClick = {
-                                    if (!busy) {
-                                    if (listening) stopVoiceCapture?.invoke()
-                                    else {
-                                    conversationMode = true
-                                    startVoiceCapture?.invoke()
-                                    }
-                                    }
-                                    },
-                                    enabled = !busy || conversationMode,
-                                    modifier = Modifier.size(28.dp).onGloballyPositioned { micTargetBounds = it.boundsInWindow(); toolbarMicBounds = it.boundsInWindow() }
-                                    ) {
-                                    Icon(
-                                    if (listening) Icons.Default.Stop else Icons.Default.Mic,
-                                    contentDescription = if (listening) "توقف ضبط و تبدیل گفتار به متن" else "شروع ضبط پیام صوتی",
-                                    tint = if (listening) SupraGlass.Silver else SupraGlass.Muted
-                                    )
-                                    }
-                                },
                                 trailingIcon = {
                                     Box {
                                     IconButton(
@@ -4494,11 +4474,45 @@ fun NaeemApp(
                                 Icon(Icons.Default.GraphicEq, contentDescription = if (isEnglish) "EMA Live" else "ایما لایو؛ گفتگوی زنده با ایما", tint = SupraGlass.Ice)
                             }
                             IconButton(
-                                onClick = { sendMessage(false) },
-                                enabled = !busy && (prompt.isNotBlank() || !selectedImageBase64.isNullOrBlank() || !selectedFileText.isNullOrBlank() || selectedChatImageBase64s.isNotEmpty()),
-                                modifier = Modifier.size(35.dp).background(if (!busy && (prompt.isNotBlank() || !selectedImageBase64.isNullOrBlank() || !selectedFileText.isNullOrBlank() || selectedChatImageBase64s.isNotEmpty())) Gold else Panel, RoundedCornerShape(13.dp)).onGloballyPositioned { sendTargetBounds = it.boundsInWindow(); toolbarSendBounds = it.boundsInWindow() }
+                                onClick = {
+                                    if (listening) {
+                                        stopVoiceCapture?.invoke()
+                                    } else if (!busy) {
+                                        conversationMode = true
+                                        startVoiceCapture?.invoke()
+                                    }
+                                },
+                                enabled = !busy || listening,
+                                modifier = Modifier.size(38.dp)
+                                    .background(if (listening) Color(0xFFB94B4B) else Panel, CircleShape)
+                                    .onGloballyPositioned { micTargetBounds = it.boundsInWindow(); toolbarMicBounds = it.boundsInWindow() }
                             ) {
-                                Icon(Icons.Default.ArrowUpward, contentDescription = if (emaPicker.selectedComposerModelType == "image") "ساخت تصویر" else "ارسال", tint = if (!busy && (prompt.isNotBlank() || !selectedImageBase64.isNullOrBlank() || !selectedFileText.isNullOrBlank() || selectedChatImageBase64s.isNotEmpty())) Ink else Muted)
+                                Icon(
+                                    if (listening) Icons.Default.Stop else Icons.Default.Mic,
+                                    contentDescription = if (listening) "توقف ضبط و تبدیل گفتار به متن" else "ضبط پیام صوتی",
+                                    tint = if (listening) Color.White else SupraGlass.Ice,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            IconButton(
+                                onClick = {
+                                    if (busy) {
+                                        activeResponseJob?.cancel()
+                                        activeResponseJob = null
+                                        busy = false
+                                        mediaGenerationLabel = ""
+                                    } else sendMessage(false)
+                                },
+                                enabled = busy || prompt.isNotBlank() || !selectedImageBase64.isNullOrBlank() || !selectedFileText.isNullOrBlank() || selectedChatImageBase64s.isNotEmpty(),
+                                modifier = Modifier.size(38.dp)
+                                    .background(if (busy) Color(0xFFB94B4B) else if (prompt.isNotBlank() || !selectedImageBase64.isNullOrBlank() || !selectedFileText.isNullOrBlank() || selectedChatImageBase64s.isNotEmpty()) Gold else Panel, RoundedCornerShape(13.dp))
+                                    .onGloballyPositioned { sendTargetBounds = it.boundsInWindow(); toolbarSendBounds = it.boundsInWindow() }
+                            ) {
+                                Icon(
+                                    if (busy) Icons.Default.Stop else Icons.Default.ArrowUpward,
+                                    contentDescription = if (busy) "توقف پاسخ ایما" else if (emaPicker.selectedComposerModelType == "image") "ساخت تصویر" else "ارسال",
+                                    tint = if (busy) Color.White else if (prompt.isNotBlank() || !selectedImageBase64.isNullOrBlank() || !selectedFileText.isNullOrBlank() || selectedChatImageBase64s.isNotEmpty()) Ink else Muted
+                                )
                             }
                         }
                         }
