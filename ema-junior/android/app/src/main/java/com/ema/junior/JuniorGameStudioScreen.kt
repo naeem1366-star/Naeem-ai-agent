@@ -3,7 +3,6 @@ package com.ema.junior
 import android.Manifest
 import android.app.Activity
 import android.content.Intent
-import android.net.Uri
 import android.speech.RecognizerIntent
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
@@ -63,6 +62,7 @@ fun JuniorGameStudioScreen(api: JuniorApi, onBack: () -> Unit) {
     var versions by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
     var projects by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
     var showPreview by remember { mutableStateOf(true) }
+    var previewError by remember { mutableStateOf("") }
     val exportHtml = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/html")) { uri ->
         if (uri != null) {
             runCatching {
@@ -208,6 +208,7 @@ fun JuniorGameStudioScreen(api: JuniorApi, onBack: () -> Unit) {
                             html = root.optString("html")
                             versions = readVersions(root)
                             revisionPrompt = ""
+                            previewError = ""
                             showPreview = true
                             status = "بازی ساخته شد؛ نسخه " + versionNo + " را اجرا کن!"
                             val listResult = api.gameStudio("list", JSONObject())
@@ -244,7 +245,8 @@ fun JuniorGameStudioScreen(api: JuniorApi, onBack: () -> Unit) {
                 if (summary.isNotBlank()) Text(summary, color = StudioMuted, fontSize = 11.sp, lineHeight = 18.sp)
                 if (showPreview) {
                     Text("محیط اجرای بازی", color = StudioCyan, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                    SafeGameWebView(html = html, modifier = Modifier.fillMaxWidth().height(430.dp))
+                    SafeGameWebView(html = html, modifier = Modifier.fillMaxWidth().height(460.dp), onRuntimeError = { previewError = it })
+                    if (previewError.isNotBlank()) Text("خطای اجرای بازی: " + previewError, color = Color(0xFFFFB0A8), fontSize = 10.sp, lineHeight = 16.sp)
                     Text("بازی داخل ایما جونیور اجرا می‌شود؛ هیچ دسترسی به فایل‌ها، حساب‌ها یا اینترنت از داخل بازی داده نشده است.", color = StudioMuted, fontSize = 10.sp, lineHeight = 16.sp)
                     OutlinedButton(
                         onClick = { exportHtml.launch("ema-junior-game-v" + versionNo + ".html") },
@@ -281,6 +283,7 @@ fun JuniorGameStudioScreen(api: JuniorApi, onBack: () -> Unit) {
                                 html = root.optString("html")
                                 versions = readVersions(root)
                                 revisionPrompt = ""
+                                previewError = ""
                                 showPreview = true
                                 status = "نسخه جدید ساخته و ذخیره شد."
                                 val listResult = api.gameStudio("list", JSONObject())
@@ -331,30 +334,21 @@ fun JuniorGameStudioScreen(api: JuniorApi, onBack: () -> Unit) {
             }
         }
 
-        Column(Modifier.fillMaxWidth().background(StudioCard, RoundedCornerShape(18.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("بازی‌ساز جایگزین", color = StudioText, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-            Text("اگر خواستی ابزار دیگری را هم امتحان کنی، Aippy جداگانه در دسترس است.", color = StudioMuted, fontSize = 10.sp, lineHeight = 17.sp)
-            Button(
-                onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=com.nadaai.aippy"))) },
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF303D59))
-            ) {
-                Icon(Icons.Rounded.Download, null)
-                Spacer(Modifier.width(6.dp))
-                Text("دانلود Aippy")
-            }
-        }
         Text("ایما جونیور · استودیوی بازی‌سازی", color = StudioMuted, fontSize = 10.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(12.dp))
     }
 }
 
 @Composable
-private fun SafeGameWebView(html: String, modifier: Modifier = Modifier) {
+private fun SafeGameWebView(html: String, modifier: Modifier = Modifier, onRuntimeError: (String) -> Unit = {}) {
     val context = LocalContext.current
+    val latestOnRuntimeError by rememberUpdatedState(onRuntimeError)
     val webView = remember {
         WebView(context).apply {
             setBackgroundColor(android.graphics.Color.rgb(8, 10, 16))
+            setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null)
+            isFocusable = true
+            isFocusableInTouchMode = true
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
             settings.databaseEnabled = false
@@ -367,8 +361,33 @@ private fun SafeGameWebView(html: String, modifier: Modifier = Modifier) {
             settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
             settings.safeBrowsingEnabled = true
             settings.setSupportZoom(false)
+            settings.useWideViewPort = true
+            settings.loadWithOverviewMode = true
+            settings.mediaPlaybackRequiresUserGesture = true
+            webChromeClient = object : android.webkit.WebChromeClient() {
+                override fun onConsoleMessage(message: android.webkit.ConsoleMessage): Boolean {
+                    if (message.messageLevel() == android.webkit.ConsoleMessage.MessageLevel.ERROR) {
+                        latestOnRuntimeError(message.message().take(180))
+                    }
+                    return true
+                }
+            }
             webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean = true
+                override fun onReceivedError(view: WebView?, request: WebResourceRequest?, error: android.webkit.WebResourceError?) {
+                    if (request?.isForMainFrame == true) {
+                        latestOnRuntimeError(error?.description?.toString()?.take(180) ?: "صفحه بازی بارگذاری نشد")
+                    }
+                }
+            }
+            setOnTouchListener { view, event ->
+                when (event.actionMasked) {
+                    android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_MOVE ->
+                        view.parent?.requestDisallowInterceptTouchEvent(true)
+                    android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL ->
+                        view.parent?.requestDisallowInterceptTouchEvent(false)
+                }
+                false
             }
         }
     }
