@@ -66,8 +66,8 @@ internal class GisooCatalogClient(private val gatewayUrl: String, private val to
         requestedTypes.map { requestedType ->
             async(Dispatchers.IO) {
                 runCatching {
-                    // Keep every capability on the same Gisoo catalogue. The old image-only
-                    // /v1/media/models endpoint returned the NetArz media list, hiding Gisoo image models.
+                    // Chat, image, video and voice tools use their existing authenticated catalog.
+                    // Music is intentionally routed through EMA's current media catalog, not the legacy Gisoo catalog.
                     val catalogPath = if (requestedType == "music") "/v1/media/models?type=music" else "/v1/gisoo/models?type=$requestedType"
                     val request = Request.Builder().url(root + catalogPath)
                         .header("apikey", EmaSupabaseConfig.PUBLISHABLE_KEY)
