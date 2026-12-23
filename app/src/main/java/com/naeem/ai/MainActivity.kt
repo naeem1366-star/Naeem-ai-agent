@@ -3502,7 +3502,7 @@ fun NaeemApp(
                                     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                         if (modelPickerStep == 0) {
                                             listOf("chat" to "گفت‌وگو", "image" to "ساخت تصویر", "video" to "ساخت ویدئو").forEach { pair ->
-                                                Surface(onClick = { modelPickerCategory = pair.first; modelPickerProvider = ""; modelPickerStep = 1; emaChatModelSearch = "" }, color = Color(0xFF202936), shape = RoundedCornerShape(10.dp), border = androidx.compose.foundation.BorderStroke(1.dp, if (modelPickerCategory == pair.first) Gold else Color(0x334B596B))) {
+                                                Surface(onClick = { modelPickerCategory = pair.first; selectedComposerModelType = pair.first; composerMode = pair.first; imageMode = pair.first == "image"; modelPickerProvider = ""; modelPickerStep = 1; emaChatModelSearch = "" }, color = Color(0xFF202936), shape = RoundedCornerShape(10.dp), border = androidx.compose.foundation.BorderStroke(1.dp, if (modelPickerCategory == pair.first) Gold else Color(0x334B596B))) {
                                                     Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                                                         Text(pair.second, color = Color.White, modifier = Modifier.weight(1f), fontSize = 13.sp)
                                                         Icon(Icons.Default.ChevronRight, null, tint = Gold)
