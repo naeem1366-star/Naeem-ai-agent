@@ -433,7 +433,7 @@ Deno.serve(async (request: Request) => {
     const gapBase = (Deno.env.get("CHAT_SECONDARY_BASE_URL") || "https://api.gapgpt.app/v1").replace(/\/+$/, "");
     const cloudflareToken = Deno.env.get("CLOUDFLARE_API_TOKEN") || "";
     const cloudflareAccountId = Deno.env.get("CLOUDFLARE_ACCOUNT_ID") || "";
-    const cloudflareFreeOnly = Deno.env.get("CLOUDFLARE_WORKERS_AI_FREE_ONLY") === "true";
+    const cloudflareFreeOnly = Deno.env.get("CLOUDFLARE_WORKERS_AI_FREE_ONLY") !== "false";
     const openRouterKey = Deno.env.get("OPENROUTER_API_KEY") || "";
     const openRouterBase = "https://openrouter.ai/api/v1";
     const openRouterModel = Deno.env.get("OPENROUTER_CHAT_MODEL") || "openai/gpt-4o";
