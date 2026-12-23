@@ -140,9 +140,29 @@ internal class GisooCatalogClient(private val gatewayUrl: String, private val to
                     } else throw failure
                 }
             }
-        }.awaitAll().flatten().distinctBy { it.id }.sortedBy { it.name.lowercase() }.also { result ->
+        }.awaitAll().flatten().distinctBy { it.id }.sortedBy { it.name.lowercase() }.let { result ->
+            // Speech-to-text has a verified free Groq route on the EMA gateway.
+            // Keep the tool usable when the paid catalogue is temporarily unavailable;
+            // never fabricate a paid model or silently switch voice-conversion/TTS routes.
+            if (type == "audio_stt" && result.isEmpty()) {
+                listOf(
+                    GisooCatalogModel(
+                        id = "groq:whisper-large-v3-turbo",
+                        name = "Whisper Large V3 Turbo",
+                        provider = "Groq",
+                        description = "تبدیل گفتار فارسی به متن از مسیر رایگان ایما",
+                        price = "رایگان",
+                        pricingRates = emptyMap(),
+                        pricingUnit = "دقیقه",
+                        capabilities = "speech_to_text · audio_input",
+                        capabilitiesJson = """{"speech_to_text":true,"audio_input":true}""",
+                        isFree = true
+                    )
+                )
+            } else result
+        }.also { result ->
             if (type == "all" && result.isEmpty()) {
-                throw IllegalStateException("فهرست مدل‌های گیسو از سرور خالی برگشت؛ وضعیت اتصال و دسترسی کاتالوگ باید بررسی شود.")
+                throw IllegalStateException("فهرست مدل‌ها از سرور خالی برگشت؛ اتصال و دسترسی کاتالوگ را بررسی کن.")
             }
         }
     }
