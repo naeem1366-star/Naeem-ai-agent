@@ -4692,8 +4692,9 @@ Deno.serve(async (request: Request) => {
             "X-OpenRouter-Title": "EMA",
           },
         };
-        // Groq key 1 and key 2 are tested first; OpenRouter follows as fallback.
-        candidates.push(openRouterFreeProvider);
+        // OpenRouter is the first verified-free automatic route for text and vision.
+        // Groq key 1, Groq key 2, and Experiential remain free fallbacks.
+        candidates.unshift(openRouterFreeProvider);
       }
     }
 
@@ -4921,7 +4922,9 @@ Deno.serve(async (request: Request) => {
         return 10;
       };
       models.sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
-      const resolvedModels = models.slice(0, 1);
+      // Keep several zero-cost candidates so a temporary model failure can fall through
+      // to another verified-free OpenRouter model without touching paid providers.
+      const resolvedModels = models.slice(0, 3);
       openrouterFreeModelCache.set(cacheKey, {
         expiresAt: Date.now() + PROVIDER_CATALOG_TTL_MS,
         models: resolvedModels,
