@@ -8,11 +8,12 @@ const SYSTEM_PROMPT = [
 "Understand Persian briefs and build the requested game, not a generic demo or star-clicker.",
 "Build a genuinely playable game: title screen, instructions, start/restart, game loop, controls, collision/interaction rules, objectives, score, progressive levels/difficulty, win and lose states, responsive HUD, pause, sound toggle and feedback. Implement mechanics matching the requested genre.",
 "Support touch controls for phones and keyboard where suitable. Make buttons large and accessible. Keep UI labels Persian unless requested otherwise.",
-"For 2D use Canvas 2D. For 3D use native WebGL with self-contained shaders/geometry; never pretend a 2D picture is 3D. No internet libraries, fonts, images, scripts, stylesheets or media. Draw original art procedurally and use Web Audio for optional sound.",
+"For 2D use Canvas 2D. For 3D use native WebGL with self-contained vertex and fragment shaders, a perspective camera, depth buffer, visible 3D meshes, lighting, and an actual draw loop. Compile shaders and link the program with explicit error checks; clear the canvas and draw visible geometry before the game starts. Never substitute a 2D canvas or flat image for 3D. No internet libraries, fonts, images, scripts, stylesheets or media. Draw original art procedurally and use Web Audio for optional sound.",
+"Return JSON with the HTML escaped exactly once. The html field must decode to a document whose first non-whitespace characters are <!doctype html> or <html>; do not return HTML as a quoted JSON string inside another JSON object. Do not double-escape quotes in HTML attributes.",
 "All CSS and JavaScript must be inline in one HTML file. No external URLs, fetch/XHR/WebSocket, iframe, file access, external navigation, eval, dynamic imports or service workers.",
 "Handle resize/orientation, pause when hidden, prevent touch scrolling while playing, clean animation loops, avoid runtime errors, and show a fallback if WebGL is unavailable.",
 "Keep content child-safe and original. No sexual content, graphic violence, self-harm, weapons, drugs, gambling, hate, bullying, personal-data collection, tracking, ads, account forms or monetization.",
-"If the request is vague, make sensible creative choices and still build a complete game. For a very large game, build a polished playable vertical slice with the requested core mechanics and progression.",
+"If the request is vague, make sensible creative choices and still build a complete game. For a very large game, build a polished playable vertical slice with the requested core mechanics and progression. Prioritize a reliable running game over decorative code; keep code concise enough to finish the complete document.",
 "Output valid JSON only. Escape newlines and quotes inside the html string correctly. No Markdown fences."
 ].join("\n");
 function safePrompt(value: unknown): string { return typeof value === "string" ? value.trim().slice(0, 2200) : ""; }
@@ -23,28 +24,47 @@ function stripFence(value: string): string {
  const fence = String.fromCharCode(96).repeat(3);
  return value.trim().replace(new RegExp("^" + fence + "(?:json|html)?\\s*", "i"), "").replace(new RegExp("\\s*" + fence + "$"), "");
 }
+function extractHtmlField(source: string): string {
+ const startMatch = /<!doctype\s+html|<html[\s>]/i.exec(source);
+ const end = source.toLowerCase().lastIndexOf("</html>");
+ if (!startMatch || end <= startMatch.index) return "";
+ let html = source.slice(startMatch.index, end + 7);
+ // The model sometimes mixes raw HTML quotes with JSON-escaped quotes.
+ // Unescape only the transport-level quote escapes; keep the HTML itself intact.
+ html = html.replace(/\\"/g, '"');
+ return html.trim();
+}
 function extractModelGame(content: string, fallbackTitle: string) {
- let parsed: Record<string, unknown> | null = null;
  const cleaned = stripFence(content);
- try { parsed = JSON.parse(cleaned); } catch {
-  const start = cleaned.indexOf("{"); const end = cleaned.lastIndexOf("}");
-  if (start >= 0 && end > start) { try { parsed = JSON.parse(cleaned.slice(start, end + 1)); } catch { parsed = null; } }
+ let parsed: Record<string, unknown> | null = null;
+ const candidates = [cleaned];
+ const start = cleaned.indexOf("{"); const end = cleaned.lastIndexOf("}");
+ if (start >= 0 && end > start) candidates.push(cleaned.slice(start, end + 1));
+ for (const candidate of candidates) {
+  try {
+   const value = JSON.parse(candidate);
+   if (value && typeof value === "object" && !Array.isArray(value)) { parsed = value as Record<string, unknown>; break; }
+  } catch { /* recover the html field below */ }
  }
- const htmlValue = parsed && typeof parsed.html === "string" ? parsed.html : cleaned;
+ let htmlValue = parsed && typeof parsed.html === "string" ? parsed.html : extractHtmlField(cleaned);
+ if (!htmlValue && /^(?:<!doctype\s+html|<html[\s>])/i.test(cleaned)) htmlValue = cleaned;
+ if (htmlValue && /<html[\s>]/i.test(htmlValue) && /<html[^>]*\\+"/i.test(htmlValue)) htmlValue = htmlValue.replace(/\\+"/g, '"');
  const title = parsed && typeof parsed.title === "string" ? parsed.title.trim().slice(0, 80) : fallbackTitle;
  const summary = parsed && typeof parsed.summary === "string" ? parsed.summary.trim().slice(0, 500) : "بازی ساخته‌شده با استودیوی ایما جونیور.";
  return { title: title || fallbackTitle, summary, html: htmlValue.trim() };
 }
-function hardenHtml(raw: string): string | null {
- let html = stripFence(raw);
- if (html.length < 500 || html.length > 90000) return null;
- if (!/<html[\s>]/i.test(html) || !/<body[\s>]/i.test(html) || !/<script[\s>]/i.test(html)) return null;
+function hardenHtml(raw: string, dimension: string): string | null {
+ let html = stripFence(raw).trim();
+ if (html.length < 500 || html.length > 120000) return null;
+ if (!/^(?:<!doctype\s+html|<html[\s>])/i.test(html)) return null;
+ if (!/<body[\s>]/i.test(html) || !/<script[\s>]/i.test(html)) return null;
  if (/<\s*(iframe|object|embed|form|base)\b/i.test(html)) return null;
  if (/<script\b[^>]*\bsrc\s*=/i.test(html) || /<link\b[^>]*\bhref\s*=/i.test(html)) return null;
  if (/<(?:img|audio|video|source)\b[^>]*\bsrc\s*=\s*["']\s*https?:/i.test(html)) return null;
  if (/url\(\s*["']?\s*https?:/i.test(html)) return null;
  if (/\b(fetch|XMLHttpRequest|WebSocket|importScripts)\s*\(/i.test(html)) return null;
  if (/\b(eval|Function)\s*\(/i.test(html) || /\bserviceWorker\b/i.test(html)) return null;
+ if (dimension === "3d" && !/(getContext\s*\(\s*["']webgl2?["']|WebGLRenderingContext|WebGL2RenderingContext)/i.test(html)) return null;
  const csp = "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'\">";
  if (!/Content-Security-Policy/i.test(html)) {
   if (/<head[^>]*>/i.test(html)) html = html.replace(/<head[^>]*>/i, (m) => m + csp);
@@ -95,7 +115,11 @@ Deno.serve(async (req: Request) => {
   ]);
   if (versionError || versionsError) return reply({ error: "project_version_load_failed" }, 500);
   if (!version) return reply({ error: "project_version_not_found" }, 404);
-  return reply({ project_id: project.id, title: project.title, prompt: project.prompt, genre: project.genre, dimension: project.dimension, version_no: version.version_no, html: version.html, summary: version.summary, versions: versions ?? [] });
+  const recovered = extractModelGame(String(version.html ?? ""), String(project.title ?? "بازی من"));
+  const repaired = hardenHtml(recovered.html, String(project.dimension ?? "2d"));
+  if (!repaired) return reply({ error: "project_version_not_repairable" }, 422);
+  if (repaired !== version.html) await admin.from("junior_game_versions").update({ html: repaired, summary: recovered.summary }).eq("project_id", projectId).eq("user_id", user.id).eq("version_no", version.version_no);
+  return reply({ project_id: project.id, title: recovered.title || project.title, prompt: version.prompt ?? project.prompt, genre: project.genre, dimension: project.dimension, version_no: version.version_no, html: repaired, summary: recovered.summary || version.summary, versions: versions ?? [] });
  }
  const prompt = safePrompt(body.prompt ?? body.instruction);
  if (prompt.length < 4) return reply({ error: "invalid_game_request" }, 400);
@@ -119,7 +143,11 @@ Deno.serve(async (req: Request) => {
   project = found; nextVersion = Number(found.current_version ?? 1) + 1;
   const { data: latest, error: latestError } = await admin.from("junior_game_versions").select("html").eq("project_id", projectId).eq("user_id", user.id).order("version_no", { ascending: false }).limit(1).maybeSingle();
   if (latestError || !latest?.html) return reply({ error: "project_version_not_found" }, 404);
-  currentHtml = String(latest.html).slice(0, 90000);
+  const storedHtml = String(latest.html).slice(0, 120000);
+  const recovered = extractModelGame(storedHtml, String(found.title ?? "بازی من"));
+  const hardened = hardenHtml(recovered.html, String(found.dimension ?? "2d"));
+  if (!hardened) return reply({ error: "project_version_not_repairable" }, 422);
+  currentHtml = hardened;
  } else if (action !== "generate") return reply({ error: "invalid_action" }, 400);
  const userInstruction = action === "generate"
   ? "Build a new game from this brief.\nGenre: " + genre + "\nDimension: " + dimension + "\nBrief: " + prompt
@@ -139,7 +167,7 @@ Deno.serve(async (req: Request) => {
   const result = await providerResponse.json(); const content = result?.choices?.[0]?.message?.content;
   if (typeof content !== "string" || !content.trim()) return reply({ error: "empty_game_response" }, 502);
   const fallbackTitle = action === "revise" ? String(project?.title ?? "بازی من") : prompt.slice(0, 50);
-  const generated = extractModelGame(content, fallbackTitle); const html = hardenHtml(generated.html);
+  const generated = extractModelGame(content, fallbackTitle); const html = hardenHtml(generated.html, dimension);
   if (!html) return reply({ error: "invalid_game_output" }, 502);
   let projectId: string;
   if (action === "generate") {
