@@ -53,8 +53,8 @@ import kotlinx.coroutines.delay
 private val Ink = Color(0xFF0B0E12)
 private val Glass = Color(0xE6171D23)
 private val GlassLight = Color(0xC9252D35)
-private val Cyan = Color(0xFF55DAD2)
-private val Violet = Color(0xFF55DAD2)
+private val Cyan = Color(0xFF4A9DFF)
+private val Violet = Color(0xFF4A9DFF)
 private val Gold = Color(0xFFE8B95D)
 private val TextSoft = Color(0xFFE7EEF2)
 private val Muted = Color(0xFFA5B2BC)
@@ -93,7 +93,7 @@ private fun SharedBackdrop() {
     Box(
         Modifier.fillMaxSize().background(
             Brush.radialGradient(
-                colors = listOf(Color(0x2239A9A4), Color(0x1839A9A4), Color.Transparent),
+                colors = listOf(Color(0x222B70C9), Color(0x182B70C9), Color.Transparent),
                 radius = 1150f
             )
         )
@@ -101,7 +101,7 @@ private fun SharedBackdrop() {
     Box(
         Modifier.fillMaxSize().background(
             Brush.horizontalGradient(
-                colors = listOf(Color(0x1439A9A4), Color.Transparent, Color(0x18D4A64B))
+                colors = listOf(Color(0x142B70C9), Color.Transparent, Color(0x18D4A64B))
             )
         )
     )
@@ -148,11 +148,22 @@ private fun JuniorApp(auth: AuthRepository) {
 
     LaunchedEffect(auth.accessToken) {
         if (auth.hasSession) {
-            val status = juniorApi.accountStatus()
-            when (status.data?.optString("status")) {
-                "profile_setup_required" -> { serverFamilyConsent = false; page = "profileSetup" }
-                "family_consent_required" -> { serverFamilyConsent = false; page = "family" }
-                "active" -> { serverFamilyConsent = true; page = if (!familyVault.consentAccepted || !familyVault.hasParentPin) "family" else "mentor" }
+            runCatching { juniorApi.accountStatus() }.getOrNull()?.let { status ->
+                when (status.data?.optString("status")) {
+                    "profile_setup_required" -> { serverFamilyConsent = false; page = "profileSetup" }
+                    "family_consent_required" -> { serverFamilyConsent = false; page = "family" }
+                    "active" -> {
+                        serverFamilyConsent = true
+                        page = if (!familyVault.consentAccepted || !familyVault.hasParentPin) "family" else "mentor"
+                    }
+                    else -> {
+                        notice = status.error ?: "اطلاعات حساب دریافت نشد؛ اتصال اینترنت را بررسی کن."
+                        page = "login"
+                    }
+                }
+            } ?: run {
+                notice = "دریافت اطلاعات حساب انجام نشد؛ دوباره تلاش کن."
+                page = "login"
             }
         }
     }
@@ -250,7 +261,7 @@ private fun JuniorApp(auth: AuthRepository) {
                                 onClick = { page = key },
                                 icon = { Icon(icon, contentDescription = null) },
                                 label = { Text(label, fontSize = 10.sp, fontWeight = FontWeight.SemiBold) },
-                                colors = NavigationBarItemDefaults.colors(selectedIconColor = Gold, selectedTextColor = Gold, indicatorColor = Color(0x5547B9B1), unselectedIconColor = Muted, unselectedTextColor = Muted)
+                                colors = NavigationBarItemDefaults.colors(selectedIconColor = Gold, selectedTextColor = Gold, indicatorColor = Color(0x553B82D0), unselectedIconColor = Muted, unselectedTextColor = Muted)
                             )
                         }
                     }
@@ -294,14 +305,10 @@ private fun JuniorApp(auth: AuthRepository) {
                                     }
                                     busy = false
                                     notice = result.message
+                                    // Session routing is handled once by LaunchedEffect(auth.accessToken).
+                                    // Avoid a second accountStatus request racing the startup route.
                                     if (result.ok && page == "login" && auth.hasSession) {
-                                        val status = juniorApi.accountStatus()
-                                        page = when (status.data?.optString("status")) {
-                                            "profile_setup_required" -> { serverFamilyConsent = false; "profileSetup" }
-                                            "family_consent_required" -> { serverFamilyConsent = false; "family" }
-                                            "active" -> { serverFamilyConsent = true; if (!familyVault.consentAccepted || !familyVault.hasParentPin) "family" else "mentor" }
-                                            else -> "login-choice"
-                                        }
+                                        notice = "ورود موفق بود؛ در حال دریافت اطلاعات حساب…"
                                     }
                                     if (result.ok && page == "signup") page = "login"
                                 }
@@ -515,7 +522,7 @@ private fun JuniorFloatingCompanion() {
             Surface(
                 color = Color(0xF01A2026),
                 shape = RoundedCornerShape(18.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF55DAD2)),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF4A9DFF)),
                 modifier = Modifier.widthIn(max = 220.dp).padding(bottom = 8.dp)
             ) {
                 Text(
@@ -536,7 +543,7 @@ private fun JuniorFloatingCompanion() {
                 .clip(CircleShape)
                 .background(
                     Brush.linearGradient(
-                        listOf(Color(0xFF55DAD2), Color(0xFF7BAEBB), Color(0xFFE8B95D))
+                        listOf(Color(0xFF4A9DFF), Color(0xFF7BAEBB), Color(0xFFE8B95D))
                     )
                 )
                 .clickable { expanded = !expanded },
@@ -688,7 +695,7 @@ private fun juniorFieldColors() = OutlinedTextFieldDefaults.colors(
     focusedBorderColor = Cyan, unfocusedBorderColor = Color(0x667B929D),
     focusedLabelColor = Cyan, unfocusedLabelColor = Muted,
     cursorColor = Cyan, focusedContainerColor = Color(0x3339A9A4),
-    unfocusedContainerColor = Color(0x2239A9A4)
+    unfocusedContainerColor = Color(0x222B70C9)
 )
 
 @Composable
@@ -749,7 +756,7 @@ private fun LessonScreen(selected: Int, done: Boolean, onSelect: (Int) -> Unit, 
         listOf("خسته", "کنجکاو", "عصبانی").forEachIndexed { index, answer ->
             Row(
                 Modifier.fillMaxWidth().padding(vertical = 5.dp).clip(RoundedCornerShape(14.dp))
-                    .background(if (selected == index) Color(0x6655DAD2) else Color(0x2239A9A4))
+                    .background(if (selected == index) Color(0x6655DAD2) else Color(0x222B70C9))
                     .clickable(enabled = !done) { onSelect(index) }.padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -813,7 +820,7 @@ private fun CommunityScreen(onProfile: () -> Unit) {
             val active = selectedTab == tab
             Box(
                 Modifier.weight(1f).clip(CircleShape)
-                    .background(if (active) Color(0xFF55DAD2) else Color(0x5539A9A4))
+                    .background(if (active) Color(0xFF4A9DFF) else Color(0x5539A9A4))
                     .clickable { selectedTab = tab }.padding(vertical = 11.dp),
                 contentAlignment = Alignment.Center
             ) {
@@ -1111,7 +1118,7 @@ private fun GradientButton(label: String, onClick: () -> Unit, enabled: Boolean 
         modifier = Modifier.fillMaxWidth().height(56.dp).shadow(16.dp, RoundedCornerShape(18.dp)),
         shape = RoundedCornerShape(17.dp),
         elevation = ButtonDefaults.buttonElevation(defaultElevation = 9.dp, pressedElevation = 2.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF55DAD2), disabledContainerColor = Color(0xFF34414A))
+        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4A9DFF), disabledContainerColor = Color(0xFF34414A))
     ) {
         Text(label, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
     }
@@ -1119,7 +1126,7 @@ private fun GradientButton(label: String, onClick: () -> Unit, enabled: Boolean 
 
 @Composable
 private fun StatPill(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, tint: Color) {
-    Row(Modifier.clip(CircleShape).background(Color(0x4439A9A4)).padding(horizontal = 11.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.clip(CircleShape).background(Color(0x442B70C9)).padding(horizontal = 11.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(icon, null, tint = tint, modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(5.dp))
         Text(label, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
