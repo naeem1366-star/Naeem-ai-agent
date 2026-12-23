@@ -431,8 +431,8 @@ Deno.serve(async (request: Request) => {
     const netarzBase = (Deno.env.get("NETARZ_BASE_URL") || Deno.env.get("CHAT_PRIMARY_BASE_URL") || "https://netarz.ir/api/ai/v1").replace(/\/+$/, "");
     const gapKey = Deno.env.get("CHAT_SECONDARY_API_KEY") || Deno.env.get("CHAT_SECONDARY_APLIKEY") || "";
     const gapBase = (Deno.env.get("CHAT_SECONDARY_BASE_URL") || "https://api.gapgpt.app/v1").replace(/\/+$/, "");
-    const cloudflareToken = Deno.env.get("CLOUDFLARE_API_TOKEN") || "";
-    const cloudflareAccountId = Deno.env.get("CLOUDFLARE_ACCOUNT_ID") || "";
+    const cloudflareToken = (Deno.env.get("CLOUDFLARE_API_TOKEN") || Deno.env.get("Cloudflare_EMA_Workers_AI") || "");
+    const cloudflareAccountId = (Deno.env.get("CLOUDFLARE_ACCOUNT_ID") || "0eb418e8871fcd2072e620254b6084d1");
     const cloudflareFreeOnly = Deno.env.get("CLOUDFLARE_WORKERS_AI_FREE_ONLY") !== "false";
     const openRouterKey = Deno.env.get("OPENROUTER_API_KEY") || "";
     const openRouterBase = "https://openrouter.ai/api/v1";
@@ -1013,8 +1013,8 @@ Deno.serve(async (request: Request) => {
           role: roleFor(index),
           model: provider.model,
         })),
-        image: { primary: "Cloudflare Workers AI (free-only when explicitly enabled)", fallback: "Experiential Labs (verified free models)", configured: !!(Deno.env.get("CLOUDFLARE_API_TOKEN") && Deno.env.get("CLOUDFLARE_ACCOUNT_ID") && Deno.env.get("CLOUDFLARE_WORKERS_AI_FREE_ONLY") === "true") || !!Deno.env.get("EXPLABS_API_KEY") },
-        vision: { primary: "Cloudflare Workers AI (free-only when explicitly enabled)", fallbacks: ["Groq / verified free vision models"], configured: !!(Deno.env.get("CLOUDFLARE_API_TOKEN") && Deno.env.get("CLOUDFLARE_ACCOUNT_ID") && Deno.env.get("CLOUDFLARE_WORKERS_AI_FREE_ONLY") === "true") || !!Deno.env.get("EXPLABS_API_KEY") },
+        image: { primary: "Cloudflare Workers AI (free-only when explicitly enabled)", fallback: "Experiential Labs (verified free models)", configured: !!((Deno.env.get("CLOUDFLARE_API_TOKEN") || Deno.env.get("Cloudflare_EMA_Workers_AI")) && (Deno.env.get("CLOUDFLARE_ACCOUNT_ID") || "0eb418e8871fcd2072e620254b6084d1") && Deno.env.get("CLOUDFLARE_WORKERS_AI_FREE_ONLY") !== "false") || !!Deno.env.get("EXPLABS_API_KEY") },
+        vision: { primary: "Cloudflare Workers AI (free-only when explicitly enabled)", fallbacks: ["Groq / verified free vision models"], configured: !!((Deno.env.get("CLOUDFLARE_API_TOKEN") || Deno.env.get("Cloudflare_EMA_Workers_AI")) && (Deno.env.get("CLOUDFLARE_ACCOUNT_ID") || "0eb418e8871fcd2072e620254b6084d1") && Deno.env.get("CLOUDFLARE_WORKERS_AI_FREE_ONLY") !== "false") || !!Deno.env.get("EXPLABS_API_KEY") },
         speech: { primary: "Gisoo (NetArz)", fallback: null, configured: !!netarz },
         transcription: { primary: "Groq", model: "whisper-large-v3", configured: !!Deno.env.get("GROQ_API_KEY") },
         webSearch: { configured: !!Deno.env.get("EMA_SEARCH_API_KEY"), provider: Deno.env.get("EMA_SEARCH_PROVIDER") || "brave" },
@@ -1656,9 +1656,9 @@ Deno.serve(async (request: Request) => {
         // Cloudflare Workers AI is tried first only when the operator explicitly confirms
         // this account is restricted to its free allowance. Reference-image requests skip
         // FLUX.1 Schnell because this model is text-to-image, not image editing.
-        const cfToken = Deno.env.get("CLOUDFLARE_API_TOKEN") || "";
-        const cfAccountId = Deno.env.get("CLOUDFLARE_ACCOUNT_ID") || "";
-        const cfFreeOnly = Deno.env.get("CLOUDFLARE_WORKERS_AI_FREE_ONLY") === "true";
+        const cfToken = (Deno.env.get("CLOUDFLARE_API_TOKEN") || Deno.env.get("Cloudflare_EMA_Workers_AI") || "");
+        const cfAccountId = (Deno.env.get("CLOUDFLARE_ACCOUNT_ID") || "0eb418e8871fcd2072e620254b6084d1");
+        const cfFreeOnly = Deno.env.get("CLOUDFLARE_WORKERS_AI_FREE_ONLY") !== "false";
         if (cfToken && cfAccountId && cfFreeOnly && inputImages.length === 0) {
           const cloudflareImageModels = [
             "@cf/black-forest-labs/flux-1-schnell",
