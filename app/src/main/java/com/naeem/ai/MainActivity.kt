@@ -905,7 +905,7 @@ private val englishUiText = mapOf(
     "بستن" to "Close",
     "مدل گفت‌وگو" to "Chat model",
     "مدل تصویر" to "Image model",
-    "مدل ویدیو" to "Video model"
+    "مدل ویدیو" to "Video model",
     "اول با هم آشنا بشیم" to "Let's get to know each other",
     "چند مورد کوتاه بگو تا دستیار با اسم خودت صدات کنه و بهتر بشناسدت." to "Tell me a little about yourself so your assistant can address you by name and get to know you.",
     "دوست داری چی صدات کنم؟" to "What should I call you?",
