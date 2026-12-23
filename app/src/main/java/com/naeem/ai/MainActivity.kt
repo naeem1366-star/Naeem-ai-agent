@@ -3588,6 +3588,21 @@ fun NaeemApp(
                                     Icon(Icons.Default.ExpandMore, null, tint = SupraGlass.Ice, modifier = Modifier.size(14.dp))
                                 }
                             }
+                            Spacer(Modifier.weight(1f))
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                IconButton(
+                                    onClick = { showHub = true },
+                                    enabled = !busy,
+                                    modifier = Modifier.size(32.dp).onGloballyPositioned { toolbarAppsBounds = it.boundsInWindow() }
+                                ) {
+                                    Icon(Icons.Default.Apps, contentDescription = if (isEnglish) "My spaces and tools" else "فضاهای من و مرکز فرماندهی امکانات", tint = SupraGlass.Ice)
+                                }
+                                IconButton(
+                                    onClick = { requestDnaAccess() },
+                                    modifier = Modifier.size(32.dp).onGloballyPositioned { dnaTargetBounds = it.boundsInWindow() }
+                                ) {
+                                    Icon(Icons.Default.Fingerprint, contentDescription = if (isEnglish) "My Digital DNA" else "شناخت دیجیتال من", tint = SupraGlass.Ice)
+                                }
                             IconButton(
                                 onClick = { showWorkspace = true },
                                 enabled = !busy,
@@ -3608,21 +3623,7 @@ fun NaeemApp(
                                     Text("+", color = SupraGlass.Ice, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
-                            Spacer(Modifier.weight(1f))
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                                IconButton(
-                                    onClick = { showHub = true },
-                                    enabled = !busy,
-                                    modifier = Modifier.size(32.dp).onGloballyPositioned { toolbarAppsBounds = it.boundsInWindow() }
-                                ) {
-                                    Icon(Icons.Default.Apps, contentDescription = if (isEnglish) "My spaces and tools" else "فضاهای من و مرکز فرماندهی امکانات", tint = SupraGlass.Ice)
-                                }
-                                IconButton(
-                                    onClick = { requestDnaAccess() },
-                                    modifier = Modifier.size(32.dp).onGloballyPositioned { dnaTargetBounds = it.boundsInWindow() }
-                                ) {
-                                    Icon(Icons.Default.Fingerprint, contentDescription = if (isEnglish) "My Digital DNA" else "شناخت دیجیتال من", tint = SupraGlass.Ice)
-                                }
+
                             }
                         }
                         if (showEmaChatModelPicker) {
