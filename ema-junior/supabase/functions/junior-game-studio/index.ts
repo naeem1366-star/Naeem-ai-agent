@@ -21,7 +21,7 @@ function unsafePrompt(value: string): boolean {
 }
 function stripFence(value: string): string {
  const fence = String.fromCharCode(96).repeat(3);
- return value.trim().replace(new RegExp("^" + fence + "(?:json|html)?\\\\s*", "i"), "").replace(new RegExp("\\\\s*" + fence + "$"), "");
+ return value.trim().replace(new RegExp("^" + fence + "(?:json|html)?\\s*", "i"), "").replace(new RegExp("\\s*" + fence + "$"), "");
 }
 function extractModelGame(content: string, fallbackTitle: string) {
  let parsed: Record<string, unknown> | null = null;
