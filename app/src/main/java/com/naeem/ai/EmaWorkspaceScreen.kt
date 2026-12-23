@@ -655,7 +655,7 @@ fun EmaWorkspaceScreen(
         }
 
         if (selectedTab == "office") {
-            WorkspaceSectionTitle("حلقه همکاری EMA", "هر عضو با مدل مستقل خودش کار می‌کند؛ فلش‌ها مسیر ارسال و دریافت را نشان می‌دهند.")
+            WorkspaceSectionTitle("Intelligence", "پنج همکار هوشمند؛ جریان زندهٔ تبادل داده میان مدل‌ها.")
             EmaHtmlOffice(
                 team = team.ifEmpty { assignedTeam },
                 onAgentClick = { selectedAgent = it; agentRoleDraft = it.role; agentCapabilitiesDraft = it.capabilities.joinToString("\n") },
