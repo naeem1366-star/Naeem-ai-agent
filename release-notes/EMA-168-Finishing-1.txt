@@ -4,3 +4,5 @@ Package: com.naeem.ai
 Release candidate based on build 3187 and the verified feature branch.
 Includes the EMA Intelligence Plus shortcut with a brain icon beside the chat/image/video model selectors.
 Preserves the current version code and version name.
+- Enlarges the EMA Plus toolbar control with a prominent brain mark and a clear clickable surface.
+- Adds FA / EN language switches beside Enter EMA on the intro video screen; selection updates the saved app language immediately.
