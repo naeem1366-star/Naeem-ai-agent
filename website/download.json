@@ -4,5 +4,35 @@
   "file": "EMA-Android.apk",
   "downloadUrl": "https://github.com/naeem1366-star/Naeem-ai-agent/releases/download/ema-android-Finishing-1-signed-e2bb55c/EMA-Android.apk",
   "desktopVersion": "alpha1",
-  "desktopUrl": "https://github.com/naeem1366-star/Naeem-ai-agent/releases/download/ema-desktop-bridge-alpha1/NaeemAI-DesktopBridge-Setup-alpha1.exe"
+  "desktopUrl": "https://github.com/naeem1366-star/Naeem-ai-agent/releases/download/ema-desktop-bridge-alpha1/NaeemAI-DesktopBridge-Setup-alpha1.exe",
+  "candidateBuild": {
+    "product": "EMA",
+    "version": "Finishing 1",
+    "versionCode": 168,
+    "packageId": "com.naeem.ai",
+    "buildRun": 3187,
+    "githubRunId": "51367962921",
+    "branch": "feature/ema168-3155-mic-chat-context-20261223",
+    "commit": "d4e2dfe7d098b924090187ff3a4cc6ee6b911760",
+    "buildTimeUtc": "2026-12-23T15:24:11Z",
+    "apkSizeBytes": 49220412,
+    "sha256": "b4871ba081090f6a0d8a52af2a8de88ce2bb2a4e53eb10f511811e6923738cfb",
+    "gradle": "8.9",
+    "androidGradlePlugin": "8.7.3",
+    "kotlin": "2.0.21",
+    "ksp": "2.0.21-1.0.28",
+    "javaTarget": 17,
+    "kotlinJvmTarget": 17,
+    "compileSdk": 35,
+    "targetSdk": 35,
+    "minimumSdk": 26,
+    "dexFiles": 5,
+    "nativeAbis": [
+      "arm64-v8a",
+      "armeabi-v7a",
+      "x86",
+      "x86_64"
+    ],
+    "status": "verified-build-awaiting-release-asset"
+  }
 }
