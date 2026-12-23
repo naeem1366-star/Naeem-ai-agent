@@ -116,7 +116,7 @@ Existing web views detected in `website/app.html`: Home, Chat, Finance, Health, 
 - Live two-way voice, voice conversion, PC remote control, background notifications after the browser is closed, native GPS background tracking/offline maps, and multi-clip MP4 export still require their native/server integrations. Social discovery/matching is implemented in the web flow but still needs authenticated end-to-end QA with real consenting accounts.
 - News and market modules currently provide AI-assisted analysis of supplied information; they do not claim a live verified news feed or market-price feed.
 - Product image identification works through the secure vision route; automatic multi-store price comparison still requires a product-search provider.
-- The agent currently persists tasks in its queue; queued tasks are not represented as executed or completed.
+- The authenticated `agent-core` backend now runs bounded multi-agent tasks, records specialist steps/events, can gather web research, and stores final outputs. Real account-based end-to-end and cost verification remain; it does not perform external side effects such as sending email or changing repositories.
 
 ### Next implementation sequence
 
@@ -214,3 +214,18 @@ This audit supersedes the older version-83 baseline above for determining what i
 - Real OAuth connection and API execution for the listed connectors still require provider credentials, callback configuration, server-side token storage, scopes, and end-to-end account tests.
 - Autonomous agent execution, tool permissions, approval checkpoints, and task-result delivery remain backend work; the current web entry is a real task queue, not an autonomous agent runtime.
 - EMA Plus membership activation/expiry display remains dependent on a server endpoint that exposes the authenticated user's current subscription state. The page currently shows the live catalog and recorded subscription orders only.
+
+
+### Core web execution update — 2026-12-23 (continued)
+
+- Agent web workspace now reflects the deployed `agent-core` execution engine (version 48): task creation starts the multi-agent workflow, and the web UI can inspect live task status, specialist steps, event timeline, final output, and research sources. Sequential execution and roundtable collaboration are exposed as modes.
+- The agent UI asks for explicit confirmation before starting because the active agent roster uses paid models and actual wallet usage depends on the number of model calls and output size. The UI does not invent an exact price estimate.
+- Telegram is now the first live connector in the web connector center. It reads the authenticated bot/webhook status from the deployed `ema-telegram` function (version 14); an explicit user action can run the admin-protected setup route. The setup path does not expose the bot token to the browser.
+- Gmail, GitHub, Canva and Higgsfield remain visible as connector targets but are honestly marked unconfigured until their OAuth callbacks, server-side token storage, scopes and actions are implemented.
+- EMA Plus plan orders are submitted directly to the existing authenticated billing API from the Plus page; order history and the current credit balance are read from the same API. Active membership expiry still requires a dedicated subscription-status endpoint.
+
+### Remaining verification
+
+- Test one real agent task with an authenticated account, inspect its step/event/result records, and reconcile actual wallet debit against the model usage. The agent workflow is bounded to approximately 140 seconds and may fail if no callable paid model is available.
+- Test Telegram status and setup with an administrator account; verify the bot webhook, account linking, message reply and image-confirm flow end to end.
+- Complete OAuth and server-side actions for Gmail, GitHub, Canva and Higgsfield before enabling their connect buttons.
