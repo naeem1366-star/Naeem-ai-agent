@@ -286,7 +286,7 @@ Deno.serve(async (request: Request) => {
   const gateway = supabaseUrl + "/functions/v1/smooth-service";
   const gatewayFetch = async (path: string, init: RequestInit = {}) => {
     const timeoutMs = path === "/chat/completions" ? 45000
-      : path === "/v1/ai/capabilities" || path.startsWith("/v1/gisoo/models") ? 30000
+      : path === "/v1/ai/capabilities" ? 30000
       : path === "/v1/search/web" ? 18000 : 12000;
     const response = await fetch(gateway + path, {
       ...init,
@@ -331,7 +331,7 @@ Deno.serve(async (request: Request) => {
         if (/mistral/.test(raw)) return "Mistral";
         if (/llama|meta/.test(raw)) return "Meta";
         if (/perplexity/.test(raw)) return "Perplexity";
-        return String(item?.maker || item?.provider || "Gisoo");
+        return String(item?.maker || item?.provider || "Experiential Labs");
       };
       for (const item of (Array.isArray(inventory?.experiential?.models) ? inventory.experiential.models : [])) {
         if (item?.freeOnly === true && typeof item.id === "string" && item.id.trim()) {
