@@ -128,7 +128,7 @@ fun ProfessionalVideoDashboard(
         scope.launch {
             loading = true
             error = ""
-            runCatching { api.videoModelCatalog() }
+            runCatching { if (freeOnly) api.freeVideoModelCatalog() else api.videoModelCatalog() }
                 .onSuccess { allModels ->
                     val requestedModelId = initialModelId.trim().takeUnless { it.equals("auto-free", true) }.orEmpty()
                     models = if (freeOnly) {
