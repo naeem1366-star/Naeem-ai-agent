@@ -3524,21 +3524,17 @@ fun NaeemApp(
                                     Icon(Icons.Default.ExpandMore, null, tint = SupraGlass.Ice, modifier = Modifier.size(14.dp))
                                 }
                             }
-                            Surface(
+                            IconButton(
                                 onClick = { showWorkspace = true },
                                 enabled = !busy,
-                                color = SupraGlass.Navy,
-                                shape = RoundedCornerShape(10.dp),
-                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x557F9FE8)),
-                                modifier = Modifier.padding(start = 2.dp)
+                                modifier = Modifier.size(32.dp).padding(start = 2.dp).onGloballyPositioned { toolbarPlusBounds = it.boundsInWindow() }
                             ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 6.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    Icon(Icons.Default.Psychology, contentDescription = if (isEnglish) "EMA Intelligence Plus" else "ایما اینتلیجنس پلاس", tint = SupraGlass.Ice, modifier = Modifier.size(16.dp))
-                                    Text(if (isEnglish) "Intelligence+" else "اینتلیجنس پلاس", color = Color.White, fontSize = 10.sp, maxLines = 1)
+                                Box(Modifier.size(25.dp), contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Default.Psychology, contentDescription = if (isEnglish) "Intelligence" else "اینتلیجنس", tint = SupraGlass.Ice, modifier = Modifier.size(23.dp))
+                                    Text("+", color = Color(0xFFFFD18A), fontSize = 11.sp, fontWeight = FontWeight.Black,
+                                        modifier = Modifier.align(Alignment.TopEnd).offset(x = 3.dp, y = (-3).dp))
+                                    Text("+", color = Color(0xFFFFD18A), fontSize = 9.sp, fontWeight = FontWeight.Black,
+                                        modifier = Modifier.align(Alignment.BottomEnd).offset(x = 4.dp, y = 2.dp))
                                 }
                             }
                             Spacer(Modifier.weight(1f))
@@ -3555,13 +3551,6 @@ fun NaeemApp(
                                     modifier = Modifier.size(32.dp).onGloballyPositioned { dnaTargetBounds = it.boundsInWindow() }
                                 ) {
                                     Icon(Icons.Default.Fingerprint, contentDescription = if (isEnglish) "My Digital DNA" else "شناخت دیجیتال من", tint = SupraGlass.Ice)
-                                }
-                                IconButton(
-                                    onClick = { emaPlusPickerStep = 0; emaPlusPickerCategory = ""; showEmaPlusPicker = true },
-                                    enabled = !busy,
-                                    modifier = Modifier.size(32.dp).onGloballyPositioned { toolbarPlusBounds = it.boundsInWindow() }
-                                ) {
-                                    Icon(Icons.Default.AutoAwesome, contentDescription = "EMA Plus", tint = SupraGlass.Ice)
                                 }
                             }
                         }
@@ -3589,10 +3578,33 @@ fun NaeemApp(
                                 text = {
                                     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                         if (emaPicker.modelPickerStep == 0) {
-                                            listOf("chat" to "گفت‌وگو", "image" to "ساخت تصویر", "video" to "ساخت ویدئو").forEach { pair ->
-                                                Surface(onClick = { emaPicker.modelPickerCategory = pair.first; emaPicker.modelPickerProvider = ""; emaPicker.modelPickerStep = 1; emaChatModelSearch = "" }, color = Color(0xFF202936), shape = RoundedCornerShape(10.dp), border = androidx.compose.foundation.BorderStroke(1.dp, if (emaPicker.modelPickerCategory == pair.first) Gold else Color(0x334B596B))) {
-                                                    Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                                        Text(pair.second, color = Color.White, modifier = Modifier.weight(1f), fontSize = 13.sp)
+                                            listOf(
+                                                "chat" to "گفت‌وگو و تولید متن",
+                                                "image" to "تولید و ویرایش تصویر",
+                                                "video" to "تولید ویدئو",
+                                                "music" to "تولید موسیقی و صدا",
+                                                "audio_tts" to "تبدیل متن به گفتار",
+                                                "audio_stt" to "تبدیل گفتار به متن",
+                                                "audio_sts" to "تغییر و تبدیل صدا",
+                                                "realtime" to "مکالمه صوتی زنده",
+                                                "app" to "ساخت اپلیکیشن",
+                                                "embedding" to "جست‌وجوی معنایی",
+                                                "moderation" to "بررسی و ایمنی محتوا"
+                                            ).forEach { pair ->
+                                                Surface(onClick = {
+                                                    emaPicker.modelPickerCategory = pair.first
+                                                    emaPicker.modelPickerProvider = ""
+                                                    emaChatModelSearch = ""
+                                                    if (pair.first in listOf("chat", "image", "video")) {
+                                                        emaPicker.modelPickerStep = 1
+                                                    } else {
+                                                        showEmaChatModelPicker = false
+                                                        gisooInitialCategory = pair.first
+                                                        showGisooStudio = true
+                                                    }
+                                                }, color = Color(0xFF202936), shape = RoundedCornerShape(10.dp), border = androidx.compose.foundation.BorderStroke(1.dp, if (emaPicker.modelPickerCategory == pair.first) Gold else Color(0x334B596B))) {
+                                                    Row(Modifier.fillMaxWidth().padding(11.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                        Text(pair.second, color = Color.White, modifier = Modifier.weight(1f), fontSize = 12.sp)
                                                         Icon(Icons.Default.ChevronRight, null, tint = Gold)
                                                     }
                                                 }
@@ -3644,8 +3656,9 @@ fun NaeemApp(
                                                         Text("جایگزین چت", color = Muted, fontSize = 9.sp)
                                                     }
                                                 }
-                                            } else if (emaChatModelsLoading) CircularProgressIndicator(color = Gold, modifier = Modifier.size(22.dp))
-                                            else if (categoryModels.isEmpty()) Text(if (emaPicker.modelPickerCategory == "image") emaPicker.emaImageModelsError.ifBlank { "مدل تصویر فعالی در کاتالوگ نیست." } else "مدل ویدئوی فعالی در کاتالوگ نیست.", color = Color(0xFFFF8A80), fontSize = 12.sp)
+                                            }
+                                            if (emaChatModelsLoading) CircularProgressIndicator(color = Gold, modifier = Modifier.size(22.dp))
+                                            else if (categoryModels.isEmpty()) Text(if (emaPicker.modelPickerCategory == "image") emaPicker.emaImageModelsError.ifBlank { "مدل تصویر فعالی در کاتالوگ نیست." } else if (emaPicker.modelPickerCategory == "video") "مدل ویدئوی فعالی در کاتالوگ نیست." else emaChatModelsError.ifBlank { "مدل گفت‌وگوی فعالی در کاتالوگ نیست." }, color = Color(0xFFFF8A80), fontSize = 12.sp)
                                             else LazyColumn(Modifier.fillMaxWidth().heightIn(max = 330.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                                 items(providerNames, key = { it }) { providerName ->
                                                     Surface(onClick = { emaPicker.modelPickerProvider = providerName; emaPicker.modelPickerStep = 2; emaChatModelSearch = "" }, color = Color(0xFF202936), shape = RoundedCornerShape(9.dp)) {
@@ -5074,107 +5087,6 @@ fun NaeemApp(
                     }
                 }
             }
-        }
-
-        if (showEmaPlusPicker) {
-            val plusCategories = listOf(
-                "creation" to "ساخت و تولید محتوا",
-                "voice" to "صدا و گفتار",
-                "smart" to "ابزارهای هوشمند"
-            )
-            val plusTools = when (emaPlusPickerCategory) {
-                "creation" -> listOf(
-                    "image" to "ساخت تصویر",
-                    "video" to "ساخت ویدئو",
-                    "music" to "ساخت موسیقی",
-                    "cinema" to "سینما و محتوای خلاقانه"
-                )
-                "voice" -> listOf(
-                    "tts" to "تبدیل متن به گفتار",
-                    "stt" to "تبدیل گفتار به متن",
-                    "voicechanger" to "تغییر صدا",
-                    "podcast" to "پادکست"
-                )
-                else -> listOf(
-                    "chat" to "انتخاب مدل گفت‌وگو",
-                    "appbuilder" to "ساخت اپلیکیشن",
-                    "semantic" to "ابزارهای معنایی و هوشمند",
-                    "safety" to "ابزارهای ایمنی"
-                )
-            }
-            AlertDialog(
-                onDismissRequest = { showEmaPlusPicker = false },
-                modifier = Modifier.fillMaxWidth(0.92f).widthIn(max = 380.dp)
-                    .heightIn(max = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp * 0.72f).coerceAtMost(500.dp)),
-                containerColor = Color(0xFF151B24),
-                title = {
-                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("ایما پلاس", color = Color.White, fontWeight = FontWeight.Bold)
-                        Text(
-                            if (emaPlusPickerStep == 0) "مرحله ۱ از ۲ · انتخاب گروه"
-                            else "مرحله ۲ از ۲ · انتخاب ابزار",
-                            color = Muted, fontSize = 11.sp
-                        )
-                    }
-                },
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                        if (emaPlusPickerStep == 0) {
-                            plusCategories.forEach { (id, label) ->
-                                Surface(
-                                    onClick = { emaPlusPickerCategory = id; emaPlusPickerStep = 1 },
-                                    color = Color(0xFF202936),
-                                    shape = RoundedCornerShape(10.dp),
-                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x334B596B))
-                                ) {
-                                    Row(Modifier.fillMaxWidth().padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        Text(label, color = Color.White, modifier = Modifier.weight(1f), fontSize = 13.sp)
-                                        Icon(Icons.Default.ChevronRight, null, tint = Gold)
-                                    }
-                                }
-                            }
-                        } else {
-                            TextButton(onClick = { emaPlusPickerStep = 0; emaPlusPickerCategory = "" }) {
-                                Text("بازگشت به گروه‌ها", color = Gold)
-                            }
-                            LazyColumn(
-                                Modifier.fillMaxWidth().heightIn(max = 330.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                items(plusTools, key = { it.first }) { (id, label) ->
-                                    Surface(
-                                        onClick = {
-                                            showEmaPlusPicker = false
-                                            when (id) {
-                                                "image" -> { emaPicker.selectedComposerModelType = "image"; openUnifiedModelPicker() }
-                                                "video" -> { gisooInitialCategory = "video"; showGisooStudio = true }
-                                                "music" -> { musicCreationStart = true; showMusic = true }
-                                                "cinema" -> showDiscover = true
-                                                "tts" -> { gisooInitialCategory = "tts"; showGisooStudio = true }
-                                                "stt" -> { gisooInitialCategory = "stt"; showGisooStudio = true }
-                                                "voicechanger" -> showVoiceChanger = true
-                                                "podcast" -> showPodcast = true
-                                                "chat" -> openUnifiedModelPicker()
-                                                "appbuilder", "semantic", "safety" -> { gisooInitialCategory = id; showGisooStudio = true }
-                                            }
-                                        },
-                                        color = Color(0xFF202936),
-                                        shape = RoundedCornerShape(9.dp)
-                                    ) {
-                                        Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                            Text(label, color = Color.White, modifier = Modifier.weight(1f), fontSize = 12.sp)
-                                            Icon(Icons.Default.ChevronRight, null, tint = Gold)
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                },
-                confirmButton = {
-                    TextButton(onClick = { showEmaPlusPicker = false }) { Text("بستن", color = Muted) }
-                }
-            )
         }
 
         if (showGisooStudio) {
