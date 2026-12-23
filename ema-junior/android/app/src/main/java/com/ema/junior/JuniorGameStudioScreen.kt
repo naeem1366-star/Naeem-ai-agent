@@ -36,12 +36,12 @@ import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 
-private val StudioBg = Color(0xFF080A10)
-private val StudioCard = Color(0xFF171B27)
-private val StudioText = Color(0xFFF2F4FA)
-private val StudioMuted = Color(0xFFADB6C9)
-private val StudioCyan = Color(0xFF77DED7)
-private val StudioGold = Color(0xFFFFD98A)
+private val StudioBg = Color(0xFF0B0E12)
+private val StudioCard = Color(0xFF1A2026)
+private val StudioText = Color(0xFF20272E)
+private val StudioMuted = Color(0xFFA5B2BC)
+private val StudioCyan = Color(0xFF55DAD2)
+private val StudioGold = Color(0xFFE8B95D)
 
 @Composable
 fun JuniorGameStudioScreen(api: JuniorApi, onBack: () -> Unit) {
@@ -177,7 +177,7 @@ fun JuniorGameStudioScreen(api: JuniorApi, onBack: () -> Unit) {
         }
 
         Column(
-            Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF20344A), Color(0xFF322A49)))).padding(16.dp),
+            Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF26343D), Color(0xFF29343A)))).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(11.dp)
         ) {
             Text("۱. بازی‌ای که می‌خواهی بسازی را توضیح بده", color = StudioText, fontWeight = FontWeight.Bold, fontSize = 15.sp)
@@ -189,7 +189,7 @@ fun JuniorGameStudioScreen(api: JuniorApi, onBack: () -> Unit) {
                 placeholder = { Text("مثلاً: یک بازی مسابقه‌ای سه‌بعدی بساز؛ با ۵ ماشین رقیب، مسیر کوهستانی پرپیچ، انتخاب ماشین، گاراژ، سکه، توربو، ۸ مرحله، موسیقی و جدول رکورد…") },
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedTextColor = StudioText, unfocusedTextColor = StudioText,
-                    focusedBorderColor = StudioCyan, unfocusedBorderColor = Color(0xFF64718A),
+                    focusedBorderColor = StudioCyan, unfocusedBorderColor = Color(0xFFA5B2BC),
                     focusedLabelColor = StudioCyan, unfocusedLabelColor = StudioMuted
                 )
             )
@@ -208,7 +208,7 @@ fun JuniorGameStudioScreen(api: JuniorApi, onBack: () -> Unit) {
                     FilterChip(
                         selected = genre == item, onClick = { genre = item },
                         label = { Text(item, fontSize = 10.sp) },
-                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Color(0xFF34505D), selectedLabelColor = StudioText, labelColor = StudioMuted)
+                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Color(0xFF254D4B), selectedLabelColor = StudioText, labelColor = StudioMuted)
                     )
                 }
             }
@@ -249,7 +249,7 @@ fun JuniorGameStudioScreen(api: JuniorApi, onBack: () -> Unit) {
                 enabled = !busy && gamePrompt.trim().length >= 4,
                 modifier = Modifier.fillMaxWidth().height(52.dp),
                 shape = RoundedCornerShape(15.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = StudioCyan, contentColor = Color(0xFF101820))
+                colors = ButtonDefaults.buttonColors(containerColor = StudioCyan, contentColor = Color(0xFF171D23))
             ) {
                 if (busy) CircularProgressIndicator(modifier = Modifier.size(19.dp), strokeWidth = 2.dp)
                 else Icon(Icons.Rounded.AutoAwesome, null)
@@ -258,7 +258,7 @@ fun JuniorGameStudioScreen(api: JuniorApi, onBack: () -> Unit) {
             }
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth(), color = StudioGold)
             if (status.isNotBlank()) Text(status, color = StudioCyan, fontSize = 11.sp)
-            if (error.isNotBlank()) Text(error, color = Color(0xFFFFA8A8), fontSize = 12.sp, lineHeight = 19.sp)
+            if (error.isNotBlank()) Text(error, color = Color(0xFFE8B95D), fontSize = 12.sp, lineHeight = 19.sp)
         }
 
         if (html.isNotBlank()) {
@@ -277,7 +277,7 @@ fun JuniorGameStudioScreen(api: JuniorApi, onBack: () -> Unit) {
                     Text("محیط اجرای بازی", color = StudioCyan, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     if (dimension == "3d") Text("حالت سه‌بعدی واقعی با WebGL · صحنه و مدل‌ها باید در همین پنجره قابل مشاهده باشند.", color = StudioMuted, fontSize = 10.sp, lineHeight = 16.sp)
                     SafeGameWebView(html = html, modifier = Modifier.fillMaxWidth().height(460.dp), onRuntimeError = { previewError = it })
-                    if (previewError.isNotBlank()) Text("خطای اجرای بازی: " + previewError, color = Color(0xFFFFB0A8), fontSize = 10.sp, lineHeight = 16.sp)
+                    if (previewError.isNotBlank()) Text("خطای اجرای بازی: " + previewError, color = Color(0xFFE8B95D), fontSize = 10.sp, lineHeight = 16.sp)
                     Text("بازی داخل ایما جونیور اجرا می‌شود؛ هیچ دسترسی به فایل‌ها، حساب‌ها یا اینترنت از داخل بازی داده نشده است.", color = StudioMuted, fontSize = 10.sp, lineHeight = 16.sp)
                     OutlinedButton(
                         onClick = { exportHtml.launch("ema-junior-game-v" + versionNo + ".html") },
@@ -293,7 +293,7 @@ fun JuniorGameStudioScreen(api: JuniorApi, onBack: () -> Unit) {
                     value = revisionPrompt, onValueChange = { revisionPrompt = it.take(1200) },
                     modifier = Modifier.fillMaxWidth(), minLines = 2,
                     placeholder = { Text("مثلاً: دو مرحله جدید اضافه کن، کنترل لمسی را بهتر کن و رقیب‌ها را هوشمندتر کن…") },
-                    colors = OutlinedTextFieldDefaults.colors(focusedTextColor = StudioText, unfocusedTextColor = StudioText, focusedBorderColor = StudioCyan, unfocusedBorderColor = Color(0xFF64718A))
+                    colors = OutlinedTextFieldDefaults.colors(focusedTextColor = StudioText, unfocusedTextColor = StudioText, focusedBorderColor = StudioCyan, unfocusedBorderColor = Color(0xFFA5B2BC))
                 )
                 Button(
                     onClick = {
@@ -324,7 +324,7 @@ fun JuniorGameStudioScreen(api: JuniorApi, onBack: () -> Unit) {
                     },
                     enabled = !busy && revisionPrompt.trim().length >= 4 && projectId.isNotBlank(),
                     modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF3B4D70), contentColor = StudioText)
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF34414A), contentColor = StudioText)
                 ) {
                     Icon(Icons.Rounded.Build, null)
                     Spacer(Modifier.width(7.dp))
@@ -348,8 +348,8 @@ fun JuniorGameStudioScreen(api: JuniorApi, onBack: () -> Unit) {
                 projects.forEach { project ->
                     Surface(
                         onClick = { loadProject(project.optString("id")) },
-                        color = Color(0xFF222A3A), shape = RoundedCornerShape(13.dp),
-                        border = BorderStroke(1.dp, Color(0xFF3A455A)), modifier = Modifier.fillMaxWidth()
+                        color = Color(0xFF252D35), shape = RoundedCornerShape(13.dp),
+                        border = BorderStroke(1.dp, Color(0xFF3B4A52)), modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Rounded.SportsEsports, null, tint = StudioGold)
@@ -364,7 +364,7 @@ fun JuniorGameStudioScreen(api: JuniorApi, onBack: () -> Unit) {
                                 enabled = !busy,
                                 modifier = Modifier.size(38.dp)
                             ) {
-                                Icon(Icons.Rounded.Delete, contentDescription = "حذف بازی", tint = Color(0xFFFF8B8B))
+                                Icon(Icons.Rounded.Delete, contentDescription = "حذف بازی", tint = Color(0xFFE8B95D))
                             }
                         }
                     }
@@ -387,7 +387,7 @@ fun JuniorGameStudioScreen(api: JuniorApi, onBack: () -> Unit) {
                     pendingDeleteProject = null
                     if (id.isNotBlank()) deleteProject(id)
                 }) {
-                    Text("حذف دائمی", color = Color(0xFFE56F75))
+                    Text("حذف دائمی", color = Color(0xFFE8B95D))
                 }
             },
             dismissButton = {
