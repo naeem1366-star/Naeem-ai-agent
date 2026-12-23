@@ -4205,7 +4205,7 @@ fun NaeemApp(
                                                                 sendMessage(toolIntentConfirmed = true)
                                                             }
                                                             ChatToolIntentType.SPEECH_TO_TEXT -> {
-                                                                val sttModel = selectedModel?.let { "gisoo:" + it.id } ?: "groq:whisper-large-v3-turbo"
+                                                                val sttModel = selectedModel?.let { item -> if (item.id.startsWith("groq:") || item.id.startsWith("gisoo:")) item.id else "gisoo:" + item.id } ?: "groq:whisper-large-v3-turbo"
                                                                 store.saveModelFor("audio_stt", sttModel)
                                                                 prompt = ""
                                                                 startVoiceCapture?.invoke()
@@ -5230,7 +5230,7 @@ fun NaeemApp(
                             providerTestStatus = "مدل تصویر EMA انتخاب شد: $selectedImageModel"
                         },
                         onUseSttModel = { selectedSttModel ->
-                            store.saveModelFor("audio_stt", "gisoo:$selectedSttModel")
+                            store.saveModelFor("audio_stt", if (selectedSttModel.startsWith("groq:") || selectedSttModel.startsWith("gisoo:")) selectedSttModel else "gisoo:$selectedSttModel")
                             showGisooStudio = false
                             error = ""
                             providerTestStatus = "مدل تشخیص گفتار EMA انتخاب شد: $selectedSttModel · در حال آماده‌سازی میکروفون…"
