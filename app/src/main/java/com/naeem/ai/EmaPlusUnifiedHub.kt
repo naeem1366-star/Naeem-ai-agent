@@ -229,6 +229,29 @@ fun EmaPlusUnifiedHub(isEnglish:Boolean,onClose:()->Unit,onWallet:()->Unit,acces
                 TextButton(onClick=onWallet) { Text(if(isEnglish) "Wallet" else "کیف پول",color=SupraGlass.Ice) }
                 IconButton(onClick=onClose) { Icon(Icons.Default.Close,null,tint=Color.White) }
             }
+            if(selectedDomain==null) {
+                Surface(
+                    modifier=Modifier.fillMaxWidth(),
+                    color=SupraGlass.GlassStrong,
+                    shape=RoundedCornerShape(18.dp),
+                    border=androidx.compose.foundation.BorderStroke(1.dp,SupraGlass.Blue.copy(alpha=.55f))
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().background(Brush.horizontalGradient(listOf(SupraGlass.Blue.copy(alpha=.22f), SupraGlass.GlassStrong, Color(0xFF29233A)))).padding(horizontal=15.dp,vertical=13.dp),
+                        verticalAlignment=Alignment.CenterVertically,
+                        horizontalArrangement=Arrangement.spacedBy(12.dp)
+                    ) {
+                        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                            Text(if(isEnglish) "CREATE · THINK · DO" else "خلق کن · فکر کن · اجرا کن",color=SupraGlass.Ice,fontSize=10.sp,fontWeight=FontWeight.Bold,letterSpacing=1.1.sp)
+                            Text(if(isEnglish) "One space for all your tools" else "همه ابزارهای ایما، یک‌جا و منظم",color=Color.White,fontSize=14.sp,fontWeight=FontWeight.Bold)
+                            Text(if(isEnglish) "Free and paid features are clearly separated." else "ابزارهای رایگان و پولی را جداگانه ببین و انتخاب کن.",color=SupraGlass.Muted,fontSize=10.sp)
+                        }
+                        Surface(shape=RoundedCornerShape(15.dp),color=SupraGlass.Blue.copy(alpha=.18f)) {
+                            Icon(Icons.Default.AutoAwesome,null,tint=SupraGlass.Ice,modifier=Modifier.padding(13.dp).size(28.dp))
+                        }
+                    }
+                }
+            }
             OutlinedTextField(
                 value=query,onValueChange={query=it},modifier=Modifier.fillMaxWidth(),singleLine=true,
                 placeholder={Text(if(isEnglish) "Search tools" else "نام ابزار را جست‌وجو کن")},
