@@ -2681,7 +2681,7 @@ fun NaeemApp(
             error = "مدل انتخاب‌شده برای تصویرسازی است؛ برای تحلیل ویدئو، مدل گفت‌وگو را از همین نوار انتخاب کن."
             return
         }
-        if ((shouldGenerateImage || shouldEditImage) && !imageModelActive) {
+        if ((shouldGenerateImage || shouldEditImage) && !imageModelActive && !(shouldGenerateImage && imageModel.equals("auto-free", true))) {
             // A media request without a selected image model opens the live catalogue
             // and asks the user to choose manually or approve EMA's recommendation.
             openChatToolChooser(ChatToolIntentType.IMAGE, finalQuestion, imageToSend)
@@ -2773,37 +2773,46 @@ fun NaeemApp(
             error = ""
             scope.launch {
                 try {
-                    val token = chatAccessTokenProvider()
-                    val catalog = GisooCatalogClient(BuildConfig.CHAT_GATEWAY_URL, token).models("image")
-                    val preferredId = imageModel.removePrefix("gisoo:")
-                    val chosen = catalog.firstOrNull { it.id == preferredId }
-                        ?: throw IllegalStateException("مدل تصویر انتخاب‌شده در فهرست فعال نیست؛ از نوار پایین مدل دیگری انتخاب کن.")
-                    val hasPrice = chosen.pricingRates.values.any { it > 0.0 }
-                    val freeRoute = chosen.id.endsWith(":free", true)
-                    if (!freeRoute && !hasPrice) throw IllegalStateException("تعرفهٔ معتبر برای مدل تصویر انتخاب‌شده پیدا نشد؛ هیچ هزینه‌ای کسر نمی‌شود.")
-                    val caps = runCatching { org.json.JSONObject(chosen.capabilitiesJson) }.getOrDefault(org.json.JSONObject())
-                    val acceptsReferences = caps.optBoolean("image_input") || caps.optBoolean("input_image") ||
-                        caps.optBoolean("reference_images") || caps.optBoolean("supports_reference_images") ||
-                        chosen.id.contains("nano-banana", true) ||
-                        chosen.id in setOf("gemini-3.1-flash-image", "gemini-3-pro-image", "gemini-3.1-flash-lite-image")
-                    if (imageAttachmentsToSend.isNotEmpty() && !acceptsReferences) {
-                        throw IllegalStateException("مدل انتخاب‌شده از عکس مرجع پشتیبانی نمی‌کند؛ هیچ مدل دیگری جایگزین نشد.")
+                    if (imageModel.equals("auto-free", true)) {
+                        pendingImageIsEdit = false
+                        pendingImageEditModelId = ""
+                        pendingImageEditModelName = "رایگان ایما"
+                        pendingImageEstimateCredits = 0L
+                        pendingImagePrompt = finalQuestion
+                        showImageCostConfirm = true
+                    } else {
+                        val token = chatAccessTokenProvider()
+                        val catalog = GisooCatalogClient(BuildConfig.CHAT_GATEWAY_URL, token).models("image")
+                        val preferredId = imageModel.removePrefix("gisoo:")
+                        val chosen = catalog.firstOrNull { it.id == preferredId }
+                            ?: throw IllegalStateException("مدل تصویر انتخاب‌شده در فهرست فعال نیست؛ از نوار پایین مدل دیگری انتخاب کن.")
+                        val hasPrice = chosen.pricingRates.values.any { it > 0.0 }
+                        val freeRoute = chosen.id.endsWith(":free", true)
+                        if (!freeRoute && !hasPrice) throw IllegalStateException("تعرفهٔ معتبر برای مدل تصویر انتخاب‌شده پیدا نشد؛ هیچ هزینه‌ای کسر نمی‌شود.")
+                        val caps = runCatching { org.json.JSONObject(chosen.capabilitiesJson) }.getOrDefault(org.json.JSONObject())
+                        val acceptsReferences = caps.optBoolean("image_input") || caps.optBoolean("input_image") ||
+                            caps.optBoolean("reference_images") || caps.optBoolean("supports_reference_images") ||
+                            chosen.id.contains("nano-banana", true) ||
+                            chosen.id in setOf("gemini-3.1-flash-image", "gemini-3-pro-image", "gemini-3.1-flash-lite-image")
+                        if (imageAttachmentsToSend.isNotEmpty() && !acceptsReferences) {
+                            throw IllegalStateException("مدل انتخاب‌شده از عکس مرجع پشتیبانی نمی‌کند؛ هیچ مدل دیگری جایگزین نشد.")
+                        }
+                        val rates = chosen.pricingRates
+                        val perImage = rates["per_image"] ?: rates["image_per_image"] ?: rates["price_per_image"] ?: rates["usd_per_image"] ?: rates["output_per_image"] ?: rates["image_output_per_image"] ?: 0.0
+                        val perRequest = rates["per_request"] ?: rates["price_per_request"] ?: rates["usd_per_request"] ?: 0.0
+                        val outputRate = rates["output_per_million"] ?: rates["image_output_per_million"] ?: rates["output_usd_per_million"] ?: rates["usd_output_per_million"] ?: rates["completion_per_million"] ?: rates["output_tokens_per_million"] ?: rates["image_output_tokens_per_million"] ?: 0.0
+                        val inputRate = rates["input_per_million"] ?: rates["image_input_per_million"] ?: rates["input_usd_per_million"] ?: rates["usd_input_per_million"] ?: rates["prompt_per_million"] ?: rates["input_tokens_per_million"] ?: rates["image_input_tokens_per_million"] ?: 0.0
+                        val estimate = when { perImage > 0 -> perImage; perRequest > 0 -> perRequest; outputRate > 0 -> outputRate * 8000.0 / 1_000_000.0 + inputRate * 1200.0 / 1_000_000.0; else -> 0.0 }
+                        if (estimate <= 0.0 && !freeRoute) throw IllegalStateException("هزینه مدل تصویر انتخاب‌شده قابل برآورد نیست؛ هیچ هزینه‌ای کسر نمی‌شود.")
+                        pendingImageIsEdit = false
+                        pendingImageEditModelId = ""
+                        pendingImageEditModelName = cleanEmaModelName(chosen.name)
+                        imageModel = if (freeRoute) chosen.id else "gisoo:" + chosen.id
+                        store.saveImageModel(imageModel)
+                        pendingImageEstimateCredits = if (freeRoute) 0L else kotlin.math.ceil(estimate * 1.15).toLong().coerceAtLeast(1L)
+                        pendingImagePrompt = finalQuestion
+                        showImageCostConfirm = true
                     }
-                    val rates = chosen.pricingRates
-                    val perImage = rates["per_image"] ?: rates["image_per_image"] ?: rates["price_per_image"] ?: rates["usd_per_image"] ?: rates["output_per_image"] ?: rates["image_output_per_image"] ?: 0.0
-                    val perRequest = rates["per_request"] ?: rates["price_per_request"] ?: rates["usd_per_request"] ?: 0.0
-                    val outputRate = rates["output_per_million"] ?: rates["image_output_per_million"] ?: rates["output_usd_per_million"] ?: rates["usd_output_per_million"] ?: rates["completion_per_million"] ?: rates["output_tokens_per_million"] ?: rates["image_output_tokens_per_million"] ?: 0.0
-                    val inputRate = rates["input_per_million"] ?: rates["image_input_per_million"] ?: rates["input_usd_per_million"] ?: rates["usd_input_per_million"] ?: rates["prompt_per_million"] ?: rates["input_tokens_per_million"] ?: rates["image_input_tokens_per_million"] ?: 0.0
-                    val estimate = when { perImage > 0 -> perImage; perRequest > 0 -> perRequest; outputRate > 0 -> outputRate * 8000.0 / 1_000_000.0 + inputRate * 1200.0 / 1_000_000.0; else -> 0.0 }
-                    if (estimate <= 0.0 && !freeRoute) throw IllegalStateException("هزینه مدل تصویر انتخاب‌شده قابل برآورد نیست؛ هیچ هزینه‌ای کسر نمی‌شود.")
-                    pendingImageIsEdit = false
-                    pendingImageEditModelId = ""
-                    pendingImageEditModelName = cleanEmaModelName(chosen.name)
-                    imageModel = if (freeRoute) chosen.id else "gisoo:" + chosen.id
-                    store.saveImageModel(imageModel)
-                    pendingImageEstimateCredits = if (freeRoute) 0L else kotlin.math.ceil(estimate * 1.15).toLong().coerceAtLeast(1L)
-                    pendingImagePrompt = finalQuestion
-                    showImageCostConfirm = true
                 } catch (e: Exception) {
                     error = e.message ?: "دریافت مدل‌های ساخت تصویر ناموفق بود."
                 } finally {
