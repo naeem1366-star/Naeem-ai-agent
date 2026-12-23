@@ -161,7 +161,8 @@ fun GisooStudioDashboard(
     onUseSttModel: (String) -> Unit = {},
     onUseVoiceChangerModel: (String) -> Unit = {},
     onUseAppModel: (String) -> Unit = {},
-    onUseVideoModel: (String) -> Unit = { onVideo() }
+    onUseVideoModel: (String) -> Unit = { onVideo() },
+    onUseMusicModel: (String) -> Unit = { onMusic() }
 ) {
     val scope = rememberCoroutineScope()
     val client = remember(gatewayUrl, accessToken) { GisooCatalogClient(gatewayUrl, accessToken) }
@@ -192,7 +193,10 @@ fun GisooStudioDashboard(
         query.isBlank() || model.name.contains(query, ignoreCase = true) ||
             model.id.contains(query, ignoreCase = true) || model.provider.contains(query, ignoreCase = true) ||
             model.description.contains(query, ignoreCase = true) || model.capabilities.contains(query, ignoreCase = true)
-    }
+    }.sortedWith(compareByDescending<GisooCatalogModel> { it.isFree }.thenBy { it.name.lowercase() })
+    val visibleFreeModels = visibleModels.filter { it.isFree }
+    val visiblePaidModels = visibleModels.filter { !it.isFree && it.price.isNotBlank() }
+    val visibleUnpricedModels = visibleModels.filter { !it.isFree && it.price.isBlank() }
     val categoryGroups = listOf(
         (if (isEnglish) "Create" else "خلق محتوا") to listOf("image", "video", "music"),
         (if (isEnglish) "Conversation & voice" else "مکالمه و صدا") to listOf("chat", "audio_tts", "audio_stt", "audio_sts", "realtime"),
@@ -489,7 +493,27 @@ fun GisooStudioDashboard(
                     if (!loading && error.isBlank() && models.isEmpty()) item {
                         Text(if (isEnglish) "No models returned for this capability." else "برای این قابلیت مدلی در دسترس نیست.", color = Color(0xFFADB8C6), style = MaterialTheme.typography.bodySmall)
                     }
-                    items(visibleModels, key = { it.id }) { model ->
+                    if (visibleFreeModels.isNotEmpty()) {
+                        item {
+                            Surface(
+                                onClick = { selectedModel = visibleFreeModels.first().id; selectedModelsByCategory[selectedType] = selectedModel },
+                                color = Color(0xFF1B3B35), shape = RoundedCornerShape(12.dp),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x668DE6C3))
+                            ) {
+                                Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Default.AutoAwesome, null, tint = Color(0xFF8DE6C3), modifier = Modifier.size(19.dp))
+                                    Spacer(Modifier.width(9.dp))
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(if (isEnglish) "Automatic free model" else "انتخاب خودکار مدل رایگان", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
+                                        Text(if (isEnglish) "Uses a verified free model; no EMA credits." else "از بین مدل‌های رایگان تأییدشده انتخاب می‌کند؛ بدون کسر کردیت ایما.", color = Color(0xFF9AD9BD), style = MaterialTheme.typography.labelSmall)
+                                    }
+                                    if (visibleFreeModels.any { it.id == selectedModel }) Icon(Icons.Default.CheckCircle, null, tint = Color(0xFF8DE6C3))
+                                }
+                            }
+                        }
+                        item { Text(if (isEnglish) "FREE MODELS" else "مدل‌های رایگان", color = Color(0xFF9AD9BD), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium) }
+                    }
+                    items(visibleFreeModels, key = { it.id }) { model ->
                         val isSelected = selectedModel == model.id
                         Surface(
                             color = if (isSelected) Color(0xFF23443F) else Color(0xFF172334),
@@ -508,8 +532,8 @@ fun GisooStudioDashboard(
                                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                         Text(model.name, color = Color.White, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium, style = MaterialTheme.typography.bodyLarge, maxLines = 1)
                                         Text(model.provider, color = Color(0xFF8DE6C3), style = MaterialTheme.typography.labelSmall, maxLines = 1)
-                                        Text(if (model.price.isNotBlank()) (if (isEnglish) "Paid · EMA credits per unit" else "پولی · تعرفه به کردیت ایما") else (if (isEnglish) "Price not listed · unavailable until verified" else "تعرفه نامشخص · تا زمان تعیین هزینه اجرا نمی‌شود"), color = if (model.price.isNotBlank()) Color(0xFFFFD18A) else Color(0xFFFF8A80), style = MaterialTheme.typography.labelSmall)
-                                        if (model.price.isNotBlank()) Text(model.price, color = Color(0xFFADB8C6), style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                                        Text(if (model.isFree) (if (isEnglish) "Free · no EMA credit deduction" else "رایگان · بدون کسر کردیت ایما") else if (model.price.isNotBlank()) (if (isEnglish) "Paid · EMA credits per unit" else "پولی · تعرفه به کردیت ایما") else (if (isEnglish) "Price not listed · unavailable until verified" else "تعرفه نامشخص · تا زمان تعیین هزینه اجرا نمی‌شود"), color = if (model.isFree) Color(0xFF9AD9BD) else if (model.price.isNotBlank()) Color(0xFFFFD18A) else Color(0xFFFF8A80), style = MaterialTheme.typography.labelSmall)
+                                        if (!model.isFree && model.price.isNotBlank()) Text(model.price, color = Color(0xFFADB8C6), style = MaterialTheme.typography.labelSmall, maxLines = 1)
                                     }
                                     if (isSelected) Icon(Icons.Default.ArrowForward, null, tint = Color(0xFF8DE6C3), modifier = Modifier.size(17.dp))
                                 }
@@ -520,6 +544,42 @@ fun GisooStudioDashboard(
                                             Text(functionalDescription, modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp), color = Color(0xFFE7F1F1), style = MaterialTheme.typography.bodySmall)
                                         }
                                     }
+                                }
+                            }
+                        }
+                    }
+                    if (visiblePaidModels.isNotEmpty()) {
+                        item { Text(if (isEnglish) "PAID MODELS" else "مدل‌های پولی", color = Color(0xFFFFD18A), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium) }
+                        items(visiblePaidModels, key = { it.id }) { model ->
+                            val isSelected = selectedModel == model.id
+                            Surface(
+                                color = if (isSelected) Color(0xFF3A3325) else Color(0xFF172334),
+                                shape = RoundedCornerShape(13.dp),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, if (isSelected) Color(0xFFFFD18A) else Color(0xFF29394B))
+                            ) {
+                                Row(Modifier.fillMaxWidth().clickable {
+                                    selectedModel = model.id
+                                    selectedModelsByCategory[selectedType] = model.id
+                                    expandedModelId = model.id
+                                }.padding(horizontal = 15.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        Text(model.name, color = Color.White, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium, style = MaterialTheme.typography.bodyLarge, maxLines = 1)
+                                        Text(model.provider, color = Color(0xFF8DE6C3), style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                                        Text(if (model.price.isNotBlank()) (if (isEnglish) "Paid · EMA credits per unit" else "پولی · تعرفه به کردیت ایما") else (if (isEnglish) "Price not listed · unavailable until verified" else "تعرفه نامشخص · تا زمان تعیین هزینه اجرا نمی‌شود"), color = if (model.price.isNotBlank()) Color(0xFFFFD18A) else Color(0xFFFF8A80), style = MaterialTheme.typography.labelSmall)
+                                        if (model.price.isNotBlank()) Text(model.price, color = Color(0xFFADB8C6), style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                                    }
+                                    if (isSelected) Icon(Icons.Default.ArrowForward, null, tint = Color(0xFFFFD18A), modifier = Modifier.size(17.dp))
+                                }
+                            }
+                        }
+                    }
+                    if (visibleUnpricedModels.isNotEmpty()) {
+                        item { Text(if (isEnglish) "UNPRICED · DISABLED" else "مدل‌های بدون تعرفه معتبر · غیرفعال", color = Color(0xFFFF8A80), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium) }
+                        items(visibleUnpricedModels, key = { it.id }) { model ->
+                            Surface(color = Color(0xFF25232A), shape = RoundedCornerShape(12.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x66FF8A80))) {
+                                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text(model.name, color = Color.White, fontWeight = FontWeight.Medium)
+                                    Text(model.provider + " · تعرفه نامشخص؛ قابل انتخاب نیست", color = Color(0xFFFFA5A0), style = MaterialTheme.typography.labelSmall)
                                 }
                             }
                         }
@@ -537,7 +597,7 @@ fun GisooStudioDashboard(
                         "app" -> onUseAppModel(activeModel.id)
                         "image" -> onUseImageModel(activeModel.id)
                         "video" -> onUseVideoModel(activeModel.id)
-                        "music" -> onMusic()
+                        "music" -> onUseMusicModel(activeModel.id)
                         "audio_tts" -> onUseTtsModel(activeModel.id)
                         "audio_stt" -> onUseSttModel(activeModel.id)
                         "audio_sts" -> onUseVoiceChangerModel(activeModel.id)
