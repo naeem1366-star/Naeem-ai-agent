@@ -157,6 +157,12 @@ class JuniorApi(private val auth: AuthRepository) {
     suspend fun accountStatus(): JuniorApiResult<JSONObject> =
         request("junior-account-status", null) { it }
 
+    suspend fun safetyPreferences(): JuniorApiResult<JSONObject> =
+        request("junior-safety-preferences", null) { it }
+
+    suspend fun updateSafetyPreferences(preferences: JSONObject): JuniorApiResult<JSONObject> =
+        request("junior-safety-preferences", JSONObject(preferences.toString())) { it }
+
     suspend fun bootstrapProfile(
         handle: String,
         displayName: String,
