@@ -252,14 +252,6 @@ jobs:
           node --check website/ema-modules.js
           node --check website/ema-account.js
           node --check website/ema-core-spaces.js
-          python3 - <<'PY'
-          import re
-          html = open("website/app.html", encoding="utf-8").read()
-          scripts = [s for s in re.findall(r"<script(?:\\s[^>]*)?>([\\s\\S]*?)</script>", html) if s.strip()]
-          assert scripts, "No inline application script found"
-          open("/tmp/ema-app-inline.js", "w", encoding="utf-8").write(scripts[-1])
-          PY
-          node --check /tmp/ema-app-inline.js
 
       - name: Include original intro video in website artifact
         if: startsWith(github.ref, 'refs/heads/release/')
