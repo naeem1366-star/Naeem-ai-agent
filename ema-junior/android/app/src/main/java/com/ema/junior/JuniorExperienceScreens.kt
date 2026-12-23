@@ -78,15 +78,14 @@ fun JuniorBackdrop() {
 @Composable
 fun JuniorHomeScreen(
     onNavigate: (String) -> Unit, onProfile: () -> Unit,
-    newsItems: List<JuniorNewsItem>, communityPosts: List<JuniorPost>,
-    newsLoading: Boolean, communityLoading: Boolean,
-    onCommunity: () -> Unit, onNews: () -> Unit
+    communityPosts: List<JuniorPost>,
+    communityLoading: Boolean,
+    onCommunity: () -> Unit
 ) {
     val ink = Color(0xFF20272E)
     val muted = Color(0xFFA5B2BC)
     val panel = Color(0xD91A2026)
     val stroke = Color(0xFF34414A)
-    val featured = newsItems.firstOrNull()
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(17.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -135,14 +134,7 @@ fun JuniorHomeScreen(
                 Icon(Icons.Rounded.ArrowBack, null, tint = Color.White)
             }
         }
-        Surface(shape = RoundedCornerShape(23.dp), color = Color(0xFF1A2026), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF3B4A52)), modifier = Modifier.fillMaxWidth()) {
-            Row(Modifier.padding(15.dp), verticalAlignment = Alignment.Top) {
-                Box(Modifier.size(43.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFF3A454C), Color(0xFF252D35)))), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Rounded.AutoAwesome, null, tint = Color(0xFFB8C5CC), modifier = Modifier.size(23.dp))
-                }
-                Spacer(Modifier.width(11.dp))
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("همراه هوشمند", color = ink, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
                         Spacer(Modifier.width(7.dp))
                         Surface(shape = RoundedCornerShape(50), color = Color(0xFF303A40)) {
