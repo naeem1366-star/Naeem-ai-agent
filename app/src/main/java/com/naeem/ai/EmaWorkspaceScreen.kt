@@ -624,8 +624,8 @@ fun EmaWorkspaceScreen(
                 }
             }
             Column(Modifier.weight(1f)) {
-                Text("EMA WORKSPACE", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, letterSpacing = 1.sp)
-                Text("دفتر کار هوشمند و تیم چندایجنتی", color = WorkspaceMuted, fontSize = 11.sp)
+                Text("INTELLIGENCE", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, letterSpacing = 1.sp)
+                Text("دفتر هوشمند و تیم پنج‌همکار", color = WorkspaceMuted, fontSize = 11.sp)
             }
             Surface(
                 modifier = Modifier.clickable { selectedTab = "memory" },
@@ -1038,9 +1038,9 @@ fun EmaWorkspaceScreen(
 
                         Card(colors = CardDefaults.cardColors(containerColor = WorkspacePanelAlt), shape = RoundedCornerShape(14.dp)) {
                             Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                                Text("EMA Auto Studio · حالت فوق‌پیشرفته", color = WorkspaceGold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                Text("ایما بر اساس هدف پروژه، بهترین مدل‌های پولیِ در دسترس از کاتالوگ Gisu را برای هر نقش انتخاب می‌کند. هزینهٔ واقعی از اعتبار باقی‌ماندهٔ کیف پولت کسر می‌شود؛ اگر اعتبار کافی نباشد، اجرای همان درخواست متوقف می‌شود. هیچ مدل یا قیمتی حدس زده نمی‌شود.", color = WorkspaceMuted, fontSize = 10.sp, lineHeight = 16.sp)
-                                Text("نیازی به انتخاب سطح، مدل یا ترکیب ایجنت‌ها نیست؛ فقط هدف پروژه را توضیح بده.", color = WorkspaceGreen, fontSize = 10.sp)
+                                Text("Intelligence · پنج همکار هوشمند", color = WorkspaceGold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                Text("ایما برای هر نقش از مدل‌های رایگانِ تأییدشده استفاده می‌کند و اگر مدلی پاسخ ندهد، خودکار به مدل رایگان بعدی می‌رود. هیچ کردیتی از کیف پول ایما کسر نمی‌شود و مدل پولی جایگزین نخواهد شد.", color = WorkspaceMuted, fontSize = 10.sp, lineHeight = 16.sp)
+                                Text("فقط هدف پروژه را توضیح بده؛ تیم پنج‌نفره خودش کار را آغاز و هماهنگ می‌کند.", color = WorkspaceGreen, fontSize = 10.sp)
                             }
                         }
 
