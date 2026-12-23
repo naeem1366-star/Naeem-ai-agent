@@ -178,6 +178,7 @@ fun EmaPlusUnifiedHub(isEnglish:Boolean,onClose:()->Unit,onWallet:()->Unit,acces
     var draggingDomainId by remember { mutableStateOf<String?>(null) }
     var dragOffsetY by remember { mutableStateOf(0f) }
     var query by remember { mutableStateOf("") }
+    var priceFilter by remember { mutableStateOf("all") }
     var selectedDomainId by remember { mutableStateOf<String?>(null) }
     var paidAccess by remember { mutableStateOf(false) }
     LaunchedEffect(accessToken,gatewayUrl) {
@@ -191,7 +192,8 @@ fun EmaPlusUnifiedHub(isEnglish:Boolean,onClose:()->Unit,onWallet:()->Unit,acces
     val selectedDomain=domains.firstOrNull { it.id==selectedDomainId }
     val visible=allTools.filter { (d,t) ->
         (selectedDomainId==null || d.id==selectedDomainId) &&
-            (q.isEmpty() || listOf(t.fa,t.en,t.hintFa,t.hintEn,d.fa,d.en,detailsFa[t.id].orEmpty()).any { it.contains(q,true) })
+            (q.isEmpty() || listOf(t.fa,t.en,t.hintFa,t.hintEn,d.fa,d.en,detailsFa[t.id].orEmpty()).any { it.contains(q,true) }) &&
+            (priceFilter == "all" || (priceFilter == "free" && !t.paid) || (priceFilter == "paid" && t.paid))
     }
 
     Box(
@@ -212,9 +214,9 @@ fun EmaPlusUnifiedHub(isEnglish:Boolean,onClose:()->Unit,onWallet:()->Unit,acces
                     }
                 }
                 Column(Modifier.weight(1f).padding(start=8.dp),verticalArrangement=Arrangement.spacedBy(2.dp)) {
-                    Text("EMA",color=SupraGlass.Ice,fontSize=10.sp,fontWeight=FontWeight.Bold,letterSpacing=1.8.sp)
+                    Text("EMA PLUS",color=SupraGlass.Ice,fontSize=10.sp,fontWeight=FontWeight.Bold,letterSpacing=1.8.sp)
                     Text(
-                        if(selectedDomain==null) { if(isEnglish) "What do you need today?" else "امروز چه کاری داری؟" }
+                        if(selectedDomain==null) { if(isEnglish) "Your creative & intelligent space" else "فضای خلاقیت و هوشمندی ایما" }
                         else if(isEnglish) selectedDomain.en else selectedDomain.fa,
                         color=Color.White,fontSize=18.sp,fontWeight=FontWeight.Bold,maxLines=1
                     )
@@ -239,7 +241,23 @@ fun EmaPlusUnifiedHub(isEnglish:Boolean,onClose:()->Unit,onWallet:()->Unit,acces
                     focusedPlaceholderColor=SupraGlass.Muted,unfocusedPlaceholderColor=SupraGlass.Muted
                 )
             )
-            if(selectedDomain==null && q.isBlank()) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.spacedBy(7.dp)) {
+                listOf("all" to (if(isEnglish) "All tools" else "همه ابزارها"), "free" to (if(isEnglish) "Free" else "رایگان"), "paid" to (if(isEnglish) "Paid" else "پولی")).forEach { (key, label) ->
+                    FilterChip(
+                        selected = priceFilter == key,
+                        onClick = { priceFilter = key },
+                        label = { Text(label, fontSize = 11.sp) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = SupraGlass.GlassStrong,
+                            selectedLabelColor = SupraGlass.Ice,
+                            labelColor = SupraGlass.Muted
+                        )
+                    )
+                }
+                Spacer(Modifier.weight(1f))
+                Text(visible.size.toString() + " " + (if(isEnglish) "tools" else "ابزار"), color = SupraGlass.Muted, fontSize = 10.sp, modifier = Modifier.align(Alignment.CenterVertically))
+            }
+            if(selectedDomain==null && q.isBlank() && priceFilter=="all") {
                 LazyColumn(state=domainListState,modifier=Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(12.dp),
                     contentPadding=PaddingValues(bottom=10.dp)) {
                     items(orderedDomains,key={it.id}) { domain ->
