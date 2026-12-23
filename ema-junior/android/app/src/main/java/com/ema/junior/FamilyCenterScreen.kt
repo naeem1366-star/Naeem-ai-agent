@@ -96,7 +96,7 @@ fun FamilyCenterScreen(vault: FamilyVault, onBack: () -> Unit, onFinish: () -> U
                     OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(16.dp)) {
                         Text("موافقت ندارم؛ خروج")
                     }
-                    Text("این تأیید، اظهار رضایت حضوری فردی است که گوشی را در اختیار دارد؛ هویت، سن یا نسبت خانوادگی با آن احراز نمی‌شود.", color = FamilyGold, fontSize = 10.sp, lineHeight = 17.sp)
+                    Text("این تأیید، اظهار رضایت حضوری فردی است که گوشی را در اختیار دارد؛ هویت، سن یا نسبت خانوادگی با آن احراز نمی‌شود. در این نسخه اسکن تشخیص سن یا تشخیص والد با دوربین پیاده‌سازی نشده است؛ تشخیص چهره به‌تنهایی نمی‌تواند والدبودن را ثابت کند.", color = FamilyGold, fontSize = 10.sp, lineHeight = 17.sp)
                 }
             }
             stage == "setup" -> {
