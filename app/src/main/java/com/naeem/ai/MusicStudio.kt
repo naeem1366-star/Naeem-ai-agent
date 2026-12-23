@@ -621,7 +621,7 @@ private fun MusicCreationPanel(modifier:Modifier=Modifier,gatewayUrl:String,acce
         AlertDialog(
             onDismissRequest={showCostConfirm=false},
             title={Text("تأیید هزینه ساخت موسیقی")},
-            text={Text("مدل: " + model.substringAfter("gisoo:") + "\nحداکثر هزینه‌ای که تأیید می‌کنی: حدود " + String.format(java.util.Locale.US,"%.0f",kotlin.math.ceil(estimatedMusicCredits * 1.15)) + " کردیت\nهزینه واقعی نباید از این سقف بیشتر شود؛ در غیر این صورت درخواست متوقف می‌شود.")},
+            text={Text("مدل: " + model + "\nحداکثر هزینه‌ای که تأیید می‌کنی: حدود " + String.format(java.util.Locale.US,"%.0f",kotlin.math.ceil(estimatedMusicCredits * 1.15)) + " کردیت\nهزینه واقعی نباید از این سقف بیشتر شود؛ در غیر این صورت درخواست متوقف می‌شود.")},
             confirmButton={TextButton(onClick={
                 showCostConfirm=false
                 generating=true;status="در حال ارسال درخواست ساخت موسیقی…";generated=null;stopPreview()
