@@ -287,7 +287,7 @@ private fun normalizeImageModelRoute(rawId: String): String {
     val id = rawId.trim()
     return when {
         id.isBlank() -> throw IllegalStateException("مدل تصویر انتخاب نشده است؛ عملیات اجرا نشد.")
-        id.startsWith("gisoo:", true) || id.endsWith(":free", true) || id.contains(":") -> id
+        id.equals("auto-free", true) || id.startsWith("gisoo:", true) || id.endsWith(":free", true) || id.contains(":") -> id
         else -> "gisoo:$id"
     }
 }
@@ -1012,6 +1012,7 @@ fun NaeemApp(
     var dnaTargetBounds by remember { mutableStateOf(Rect.Zero) }
     var menuTargetBounds by remember { mutableStateOf(Rect.Zero) }
     var showSettings by remember { mutableStateOf(false) }
+    var showBuildDetails by remember { mutableStateOf(false) }
     var showPcControl by remember { mutableStateOf(false) }
     var showProfileDetails by remember { mutableStateOf(false) }
     var showCreatorInfo by remember { mutableStateOf(false) }
@@ -1032,7 +1033,7 @@ fun NaeemApp(
     var model by remember { mutableStateOf(store.model()) }
     var apiKey by remember { mutableStateOf(store.apiKeyFor(store.baseUrl()).ifBlank { store.apiKey() }) }
     var pendingApiConfig by remember { mutableStateOf<ParsedApiConfig?>(null) }
-    var imageModel by remember { mutableStateOf(store.imageModel()) }
+    var imageModel by remember { mutableStateOf(store.imageModel().ifBlank { "auto-free" }) }
     var selectedImageBase64 by remember { mutableStateOf<String?>(null) }
     var selectedChatImageBase64s by remember { mutableStateOf<List<String>>(emptyList()) }
     var selectedChatImagePreviews by remember { mutableStateOf<List<androidx.compose.ui.graphics.ImageBitmap>>(emptyList()) }
@@ -1196,6 +1197,9 @@ fun NaeemApp(
     var showEmaSocial by remember { mutableStateOf(false) }
     var showLiveConversation by remember { mutableStateOf(false) }
     var showGisooStudio by remember { mutableStateOf(false) }
+    var showEmaPlusPicker by remember { mutableStateOf(false) }
+    var emaPlusPickerStep by remember { mutableIntStateOf(0) }
+    var emaPlusPickerCategory by remember { mutableStateOf("") }
     var showToolbarTutorial by remember { mutableStateOf(false) }
     var showGiftDialog by remember { mutableStateOf(false) }
     var toolbarTutorialStep by remember { mutableIntStateOf(0) }
@@ -1262,7 +1266,7 @@ fun NaeemApp(
     var showBeginnerVideo by remember { mutableStateOf(false) }
     var showProfessionalVideo by remember { mutableStateOf(false) }
     var chatToolbarHeightPx by remember { mutableIntStateOf(0) }
-    var selectedProfessionalVideoModel by remember { mutableStateOf("") }
+    var selectedProfessionalVideoModel by remember { mutableStateOf("auto-free") }
     var professionalVideoInitialPrompt by remember { mutableStateOf("") }
     var professionalVideoInitialReferenceBase64 by remember { mutableStateOf<String?>(null) }
     var musicStudioInitialPrompt by remember { mutableStateOf("") }
@@ -2666,6 +2670,12 @@ fun NaeemApp(
             imageAttachmentsToSend.isNotEmpty() && isImageEditRequest(finalQuestion)
         val shouldGenerateImage = !useHiggsfieldForThisRequest && !explicitVideoRequest && !isVideoAttachment &&
             !shouldEditImage && (imageModelActive || isImageGenerationRequest(finalQuestion))
+        if (shouldGenerateImage && !imageModelActive) {
+            // In normal chat, image generation always starts on EMA's free route.
+            // A paid model is used only after the user explicitly selects it in the image picker.
+            imageModel = "auto-free"
+            store.saveImageModel(imageModel)
+        }
         val asksImageAnalysis = imageAttachmentsToSend.isNotEmpty() &&
             Regex("(چی|چه چیزی|چه کسی|توضیح|شرح|تحلیل|describe|what(?:'s| is)|who is|analy[sz]e|explain)", RegexOption.IGNORE_CASE)
                 .containsMatchIn(finalQuestion)
@@ -2677,7 +2687,7 @@ fun NaeemApp(
             error = "مدل انتخاب‌شده برای تصویرسازی است؛ برای تحلیل ویدئو، مدل گفت‌وگو را از همین نوار انتخاب کن."
             return
         }
-        if ((shouldGenerateImage || shouldEditImage) && !imageModelActive) {
+        if ((shouldGenerateImage || shouldEditImage) && !imageModelActive && !(shouldGenerateImage && imageModel.equals("auto-free", true))) {
             // A media request without a selected image model opens the live catalogue
             // and asks the user to choose manually or approve EMA's recommendation.
             openChatToolChooser(ChatToolIntentType.IMAGE, finalQuestion, imageToSend)
@@ -2698,6 +2708,20 @@ fun NaeemApp(
             // An image model selected in the toolbar routes image generation/editing directly.
             // No second model picker or silent provider fallback is allowed.
             val mediaIntent = toolIntents.firstOrNull { it == ChatToolIntentType.IMAGE || it == ChatToolIntentType.VIDEO }
+            if (mediaIntent == ChatToolIntentType.VIDEO && selectedProfessionalVideoModel.equals("auto-free", true)) {
+                // Default video intent stays on EMA's verified-free-only video catalogue.
+                // ProfessionalVideoDashboard receives freeOnly=true and never substitutes a paid model.
+                professionalVideoInitialPrompt = finalQuestion
+                professionalVideoInitialReferenceBase64 = imageToSend
+                messages.add(ChatMessage(finalQuestion, true, selectedImage, images = imagePreviewsToSend))
+                conversationStore.save(activeConversationId, messages)
+                conversationRefresh++
+                prompt = ""
+                selectedImageBase64 = null
+                selectedImage = null
+                showProfessionalVideo = true
+                return
+            }
             if (mediaIntent != null && !shouldGenerateImage && !shouldEditImage) {
                 pendingMediaRouteType = mediaIntent
                 pendingMediaRoutePrompt = finalQuestion
@@ -2769,37 +2793,46 @@ fun NaeemApp(
             error = ""
             scope.launch {
                 try {
-                    val token = chatAccessTokenProvider()
-                    val catalog = GisooCatalogClient(BuildConfig.CHAT_GATEWAY_URL, token).models("image")
-                    val preferredId = imageModel.removePrefix("gisoo:")
-                    val chosen = catalog.firstOrNull { it.id == preferredId }
-                        ?: throw IllegalStateException("مدل تصویر انتخاب‌شده در فهرست فعال نیست؛ از نوار پایین مدل دیگری انتخاب کن.")
-                    val hasPrice = chosen.pricingRates.values.any { it > 0.0 }
-                    val freeRoute = chosen.id.endsWith(":free", true)
-                    if (!freeRoute && !hasPrice) throw IllegalStateException("تعرفهٔ معتبر برای مدل تصویر انتخاب‌شده پیدا نشد؛ هیچ هزینه‌ای کسر نمی‌شود.")
-                    val caps = runCatching { org.json.JSONObject(chosen.capabilitiesJson) }.getOrDefault(org.json.JSONObject())
-                    val acceptsReferences = caps.optBoolean("image_input") || caps.optBoolean("input_image") ||
-                        caps.optBoolean("reference_images") || caps.optBoolean("supports_reference_images") ||
-                        chosen.id.contains("nano-banana", true) ||
-                        chosen.id in setOf("gemini-3.1-flash-image", "gemini-3-pro-image", "gemini-3.1-flash-lite-image")
-                    if (imageAttachmentsToSend.isNotEmpty() && !acceptsReferences) {
-                        throw IllegalStateException("مدل انتخاب‌شده از عکس مرجع پشتیبانی نمی‌کند؛ هیچ مدل دیگری جایگزین نشد.")
+                    if (imageModel.equals("auto-free", true)) {
+                        pendingImageIsEdit = false
+                        pendingImageEditModelId = ""
+                        pendingImageEditModelName = "رایگان ایما"
+                        pendingImageEstimateCredits = 0L
+                        pendingImagePrompt = finalQuestion
+                        showImageCostConfirm = true
+                    } else {
+                        val token = chatAccessTokenProvider()
+                        val catalog = GisooCatalogClient(BuildConfig.CHAT_GATEWAY_URL, token).models("image")
+                        val preferredId = imageModel.removePrefix("gisoo:")
+                        val chosen = catalog.firstOrNull { it.id == preferredId }
+                            ?: throw IllegalStateException("مدل تصویر انتخاب‌شده در فهرست فعال نیست؛ از نوار پایین مدل دیگری انتخاب کن.")
+                        val hasPrice = chosen.pricingRates.values.any { it > 0.0 }
+                        val freeRoute = chosen.id.endsWith(":free", true)
+                        if (!freeRoute && !hasPrice) throw IllegalStateException("تعرفهٔ معتبر برای مدل تصویر انتخاب‌شده پیدا نشد؛ هیچ هزینه‌ای کسر نمی‌شود.")
+                        val caps = runCatching { org.json.JSONObject(chosen.capabilitiesJson) }.getOrDefault(org.json.JSONObject())
+                        val acceptsReferences = caps.optBoolean("image_input") || caps.optBoolean("input_image") ||
+                            caps.optBoolean("reference_images") || caps.optBoolean("supports_reference_images") ||
+                            chosen.id.contains("nano-banana", true) ||
+                            chosen.id in setOf("gemini-3.1-flash-image", "gemini-3-pro-image", "gemini-3.1-flash-lite-image")
+                        if (imageAttachmentsToSend.isNotEmpty() && !acceptsReferences) {
+                            throw IllegalStateException("مدل انتخاب‌شده از عکس مرجع پشتیبانی نمی‌کند؛ هیچ مدل دیگری جایگزین نشد.")
+                        }
+                        val rates = chosen.pricingRates
+                        val perImage = rates["per_image"] ?: rates["image_per_image"] ?: rates["price_per_image"] ?: rates["usd_per_image"] ?: rates["output_per_image"] ?: rates["image_output_per_image"] ?: 0.0
+                        val perRequest = rates["per_request"] ?: rates["price_per_request"] ?: rates["usd_per_request"] ?: 0.0
+                        val outputRate = rates["output_per_million"] ?: rates["image_output_per_million"] ?: rates["output_usd_per_million"] ?: rates["usd_output_per_million"] ?: rates["completion_per_million"] ?: rates["output_tokens_per_million"] ?: rates["image_output_tokens_per_million"] ?: 0.0
+                        val inputRate = rates["input_per_million"] ?: rates["image_input_per_million"] ?: rates["input_usd_per_million"] ?: rates["usd_input_per_million"] ?: rates["prompt_per_million"] ?: rates["input_tokens_per_million"] ?: rates["image_input_tokens_per_million"] ?: 0.0
+                        val estimate = when { perImage > 0 -> perImage; perRequest > 0 -> perRequest; outputRate > 0 -> outputRate * 8000.0 / 1_000_000.0 + inputRate * 1200.0 / 1_000_000.0; else -> 0.0 }
+                        if (estimate <= 0.0 && !freeRoute) throw IllegalStateException("هزینه مدل تصویر انتخاب‌شده قابل برآورد نیست؛ هیچ هزینه‌ای کسر نمی‌شود.")
+                        pendingImageIsEdit = false
+                        pendingImageEditModelId = ""
+                        pendingImageEditModelName = cleanEmaModelName(chosen.name)
+                        imageModel = if (freeRoute) chosen.id else "gisoo:" + chosen.id
+                        store.saveImageModel(imageModel)
+                        pendingImageEstimateCredits = if (freeRoute) 0L else kotlin.math.ceil(estimate * 1.15).toLong().coerceAtLeast(1L)
+                        pendingImagePrompt = finalQuestion
+                        showImageCostConfirm = true
                     }
-                    val rates = chosen.pricingRates
-                    val perImage = rates["per_image"] ?: rates["image_per_image"] ?: rates["price_per_image"] ?: rates["usd_per_image"] ?: rates["output_per_image"] ?: rates["image_output_per_image"] ?: 0.0
-                    val perRequest = rates["per_request"] ?: rates["price_per_request"] ?: rates["usd_per_request"] ?: 0.0
-                    val outputRate = rates["output_per_million"] ?: rates["image_output_per_million"] ?: rates["output_usd_per_million"] ?: rates["usd_output_per_million"] ?: rates["completion_per_million"] ?: rates["output_tokens_per_million"] ?: rates["image_output_tokens_per_million"] ?: 0.0
-                    val inputRate = rates["input_per_million"] ?: rates["image_input_per_million"] ?: rates["input_usd_per_million"] ?: rates["usd_input_per_million"] ?: rates["prompt_per_million"] ?: rates["input_tokens_per_million"] ?: rates["image_input_tokens_per_million"] ?: 0.0
-                    val estimate = when { perImage > 0 -> perImage; perRequest > 0 -> perRequest; outputRate > 0 -> outputRate * 8000.0 / 1_000_000.0 + inputRate * 1200.0 / 1_000_000.0; else -> 0.0 }
-                    if (estimate <= 0.0 && !freeRoute) throw IllegalStateException("هزینه مدل تصویر انتخاب‌شده قابل برآورد نیست؛ هیچ هزینه‌ای کسر نمی‌شود.")
-                    pendingImageIsEdit = false
-                    pendingImageEditModelId = ""
-                    pendingImageEditModelName = cleanEmaModelName(chosen.name)
-                    imageModel = if (freeRoute) chosen.id else "gisoo:" + chosen.id
-                    store.saveImageModel(imageModel)
-                    pendingImageEstimateCredits = if (freeRoute) 0L else kotlin.math.ceil(estimate * 1.15).toLong().coerceAtLeast(1L)
-                    pendingImagePrompt = finalQuestion
-                    showImageCostConfirm = true
                 } catch (e: Exception) {
                     error = e.message ?: "دریافت مدل‌های ساخت تصویر ناموفق بود."
                 } finally {
@@ -3427,7 +3460,7 @@ fun NaeemApp(
                             Surface(
                                 onClick = {
                                     when (composerMode) {
-                                        "video" -> { gisooInitialCategory = "video"; showGisooStudio = true }
+                                        "video" -> { emaPicker.selectedComposerModelType = "video"; openUnifiedModelPicker() }
                                         "image" -> { emaPicker.selectedComposerModelType = "image"; openUnifiedModelPicker() }
                                         else -> { emaPicker.selectedComposerModelType = "chat"; openUnifiedModelPicker() }
                                     }
@@ -3443,14 +3476,18 @@ fun NaeemApp(
                                     Spacer(Modifier.width(4.dp))
                                     Text(
                                         when {
+                                            composerMode == "video" && selectedProfessionalVideoModel.equals("auto-free", true) -> "رایگان ایما"
                                             composerMode == "video" -> selectedProfessionalVideoModel.removePrefix("gisoo:").ifBlank { "مدل ویدیو" }
+                                            composerMode == "image" && imageModel.equals("auto-free", true) -> "رایگان ایما"
                                             composerMode == "image" -> emaPicker.emaImageModels.firstOrNull { it.id == imageModel.removePrefix("gisoo:") }
                                                 ?.let { "${it.provider} · ${cleanEmaModelName(it.name)}" }
                                                 ?: imageModel.removePrefix("gisoo:").ifBlank { "انتخاب مدل تصویر" }
                                             emaPicker.selectedComposerModelType == "image" -> emaPicker.emaImageModels.firstOrNull { it.id == imageModel.removePrefix("gisoo:") }
                                                 ?.let { "${it.provider} · ${cleanEmaModelName(it.name)}" }
                                                 ?: imageModel.removePrefix("gisoo:").ifBlank { "مدل تصویر" }
-                                            else -> emaChatModels.firstOrNull { it.id == model }?.let { "${it.provider} · ${cleanEmaModelName(it.name)}" } ?: if (selectedChatProvider == "auto") "مدل رایگان ایما" else "مدل گفت‌وگو"
+                                            selectedChatProvider == "auto" -> "رایگان ایما"
+                                            selectedChatProvider == "groq" -> "Groq · جایگزین"
+                                            else -> emaChatModels.firstOrNull { it.id == model }?.let { "${it.provider} · ${cleanEmaModelName(it.name)}" } ?: "مدل گفت‌وگو"
                                         },
                                         color = Color.White, style = MaterialTheme.typography.labelSmall, maxLines = 1
                                     )
@@ -3474,7 +3511,7 @@ fun NaeemApp(
                                     Icon(Icons.Default.Fingerprint, contentDescription = if (isEnglish) "My Digital DNA" else "شناخت دیجیتال من", tint = SupraGlass.Ice)
                                 }
                                 IconButton(
-                                    onClick = { showGisooStudio = true },
+                                    onClick = { emaPlusPickerStep = 0; emaPlusPickerCategory = ""; showEmaPlusPicker = true },
                                     enabled = !busy,
                                     modifier = Modifier.size(32.dp).onGloballyPositioned { toolbarPlusBounds = it.boundsInWindow() }
                                 ) {
@@ -3495,16 +3532,16 @@ fun NaeemApp(
                             }
                             AlertDialog(
                                 onDismissRequest = { showEmaChatModelPicker = false },
-                                modifier = Modifier.fillMaxWidth(0.90f).widthIn(max = 360.dp).heightIn(max = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp * 0.68f).coerceAtMost(440.dp)),
+                                modifier = Modifier.fillMaxWidth(0.90f).widthIn(max = 360.dp).heightIn(max = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp * 0.80f).coerceAtMost(560.dp)),
                                 containerColor = Color(0xFF151B24),
                                 title = {
                                     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                        Text("انتخاب مدل ایما", color = Color.White)
-                                        Text(when (emaPicker.modelPickerStep) { 0 -> "مرحله ۱ از ۳ · نوع فعالیت"; 1 -> "مرحله ۲ از ۳ · شرکت سازنده"; else -> "مرحله ۳ از ۳ · مدل" }, color = Muted, fontSize = 11.sp)
+                                        Text("انتخاب مدل ایما", color = Color.White, fontSize = 16.sp, lineHeight = 18.sp)
+                                        Text(when (emaPicker.modelPickerStep) { 0 -> "۱/۳ · نوع فعالیت"; 1 -> "۲/۳ · شرکت"; else -> "۳/۳ · مدل" }, color = Muted, fontSize = 9.sp, lineHeight = 11.sp)
                                     }
                                 },
                                 text = {
-                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                         if (emaPicker.modelPickerStep == 0) {
                                             listOf("chat" to "گفت‌وگو", "image" to "ساخت تصویر", "video" to "ساخت ویدئو").forEach { pair ->
                                                 Surface(onClick = { emaPicker.modelPickerCategory = pair.first; emaPicker.modelPickerProvider = ""; emaPicker.modelPickerStep = 1; emaChatModelSearch = "" }, color = Color(0xFF202936), shape = RoundedCornerShape(10.dp), border = androidx.compose.foundation.BorderStroke(1.dp, if (emaPicker.modelPickerCategory == pair.first) Gold else Color(0x334B596B))) {
@@ -3515,10 +3552,55 @@ fun NaeemApp(
                                                 }
                                             }
                                         } else if (emaPicker.modelPickerStep == 1) {
-                                            TextButton(onClick = { emaPicker.modelPickerStep = 0 }) { Text("بازگشت به نوع فعالیت", color = Gold) }
-                                            if (emaChatModelsLoading) CircularProgressIndicator(color = Gold, modifier = Modifier.size(22.dp))
-                                            else if (categoryModels.isEmpty()) Text(if (emaPicker.modelPickerCategory == "chat") emaChatModelsError.ifBlank { "مدل گفت‌وگوی فعالی در کاتالوگ نیست." } else if (emaPicker.modelPickerCategory == "image") emaPicker.emaImageModelsError.ifBlank { "مدل تصویر فعالی در کاتالوگ نیست." } else "مدل ویدئوی فعالی در کاتالوگ نیست.", color = Color(0xFFFF8A80), fontSize = 12.sp)
-                                            else LazyColumn(Modifier.fillMaxWidth().heightIn(max = 250.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                            TextButton(onClick = { emaPicker.modelPickerStep = 0 }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) { Text("‹ بازگشت", color = Gold, fontSize = 10.sp) }
+                                            Surface(
+                                                onClick = {
+                                                    when (emaPicker.modelPickerCategory) {
+                                                        "chat" -> {
+                                                            emaPicker.selectedComposerModelType = "chat"
+                                                            selectedChatProvider = "auto"
+                                                            context.getSharedPreferences("ema_provider_preferences", Context.MODE_PRIVATE).edit().putString("chat_provider", "auto").apply()
+                                                        }
+                                                        "image" -> {
+                                                            emaPicker.selectedComposerModelType = "image"
+                                                            imageModel = "auto-free"
+                                                            store.saveImageModel(imageModel)
+                                                            pendingImageEditModelName = "رایگان ایما"
+                                                        }
+                                                        "video" -> {
+                                                            emaPicker.selectedComposerModelType = "video"
+                                                            selectedProfessionalVideoModel = "auto-free"
+                                                        }
+                                                    }
+                                                    showEmaChatModelPicker = false
+                                                },
+                                                color = Color(0xFF263B38), shape = RoundedCornerShape(9.dp),
+                                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x668DE6C3))
+                                            ) {
+                                                Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                    Text("رایگان ایما", color = Color(0xFFB8F0D8), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                                                    Text("پیش‌فرض", color = Color(0xFF9AD9BD), fontSize = 9.sp)
+                                                }
+                                            }
+                                            if (emaPicker.modelPickerCategory == "chat") {
+                                                Surface(
+                                                    onClick = {
+                                                        emaPicker.selectedComposerModelType = "chat"
+                                                        selectedChatProvider = "groq"
+                                                        context.getSharedPreferences("ema_provider_preferences", Context.MODE_PRIVATE).edit().putString("chat_provider", "groq").apply()
+                                                        showEmaChatModelPicker = false
+                                                    },
+                                                    color = Color(0xFF202936), shape = RoundedCornerShape(9.dp),
+                                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x554B596B))
+                                                ) {
+                                                    Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                        Text("Groq", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                                                        Text("جایگزین چت", color = Muted, fontSize = 9.sp)
+                                                    }
+                                                }
+                                            } else if (emaChatModelsLoading) CircularProgressIndicator(color = Gold, modifier = Modifier.size(22.dp))
+                                            else if (categoryModels.isEmpty()) Text(if (emaPicker.modelPickerCategory == "image") emaPicker.emaImageModelsError.ifBlank { "مدل تصویر فعالی در کاتالوگ نیست." } else "مدل ویدئوی فعالی در کاتالوگ نیست.", color = Color(0xFFFF8A80), fontSize = 12.sp)
+                                            else LazyColumn(Modifier.fillMaxWidth().heightIn(max = 330.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                                 items(providerNames, key = { it }) { providerName ->
                                                     Surface(onClick = { emaPicker.modelPickerProvider = providerName; emaPicker.modelPickerStep = 2; emaChatModelSearch = "" }, color = Color(0xFF202936), shape = RoundedCornerShape(9.dp)) {
                                                         Row(Modifier.fillMaxWidth().padding(11.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -3530,9 +3612,9 @@ fun NaeemApp(
                                                 }
                                             }
                                         } else {
-                                            TextButton(onClick = { emaPicker.modelPickerStep = 1; emaPicker.modelPickerProvider = "" }) { Text("بازگشت به شرکت‌ها", color = Gold) }
+                                            TextButton(onClick = { emaPicker.modelPickerStep = 1; emaPicker.modelPickerProvider = "" }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) { Text("‹ شرکت‌ها", color = Gold, fontSize = 10.sp) }
                                             Text(emaPicker.modelPickerProvider, color = Gold, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                                            OutlinedTextField(value = emaChatModelSearch, onValueChange = { emaChatModelSearch = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("جست‌وجوی مدل") })
+                                            OutlinedTextField(value = emaChatModelSearch, onValueChange = { emaChatModelSearch = it }, modifier = Modifier.fillMaxWidth().height(46.dp), singleLine = true, textStyle = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp), placeholder = { Text("جست‌وجوی مدل", fontSize = 11.sp) })
                                             LazyColumn(Modifier.fillMaxWidth().heightIn(max = 250.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                                 items(modelsForProvider, key = { it.id }) { option ->
                                                     val free = option.isFree || option.id.endsWith(":free", true) || isFreeCatalogPrice(option.price)
@@ -4833,7 +4915,7 @@ fun NaeemApp(
                             },
                             gatewayUrl = BuildConfig.CHAT_GATEWAY_URL,
                             accessToken = chatAccessToken,
-                            freeOnly = false,
+                            freeOnly = selectedProfessionalVideoModel.equals("auto-free", true),
                             initialModelId = selectedProfessionalVideoModel,
                             initialPrompt = professionalVideoInitialPrompt,
                             initialReferenceImageBase64 = professionalVideoInitialReferenceBase64,
@@ -4942,6 +5024,107 @@ fun NaeemApp(
                     }
                 }
             }
+        }
+
+        if (showEmaPlusPicker) {
+            val plusCategories = listOf(
+                "creation" to "ساخت و تولید محتوا",
+                "voice" to "صدا و گفتار",
+                "smart" to "ابزارهای هوشمند"
+            )
+            val plusTools = when (emaPlusPickerCategory) {
+                "creation" -> listOf(
+                    "image" to "ساخت تصویر",
+                    "video" to "ساخت ویدئو",
+                    "music" to "ساخت موسیقی",
+                    "cinema" to "سینما و محتوای خلاقانه"
+                )
+                "voice" -> listOf(
+                    "tts" to "تبدیل متن به گفتار",
+                    "stt" to "تبدیل گفتار به متن",
+                    "voicechanger" to "تغییر صدا",
+                    "podcast" to "پادکست"
+                )
+                else -> listOf(
+                    "chat" to "انتخاب مدل گفت‌وگو",
+                    "appbuilder" to "ساخت اپلیکیشن",
+                    "semantic" to "ابزارهای معنایی و هوشمند",
+                    "safety" to "ابزارهای ایمنی"
+                )
+            }
+            AlertDialog(
+                onDismissRequest = { showEmaPlusPicker = false },
+                modifier = Modifier.fillMaxWidth(0.92f).widthIn(max = 380.dp)
+                    .heightIn(max = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp * 0.72f).coerceAtMost(500.dp)),
+                containerColor = Color(0xFF151B24),
+                title = {
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("ایما پلاس", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text(
+                            if (emaPlusPickerStep == 0) "مرحله ۱ از ۲ · انتخاب گروه"
+                            else "مرحله ۲ از ۲ · انتخاب ابزار",
+                            color = Muted, fontSize = 11.sp
+                        )
+                    }
+                },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        if (emaPlusPickerStep == 0) {
+                            plusCategories.forEach { (id, label) ->
+                                Surface(
+                                    onClick = { emaPlusPickerCategory = id; emaPlusPickerStep = 1 },
+                                    color = Color(0xFF202936),
+                                    shape = RoundedCornerShape(10.dp),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x334B596B))
+                                ) {
+                                    Row(Modifier.fillMaxWidth().padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Text(label, color = Color.White, modifier = Modifier.weight(1f), fontSize = 13.sp)
+                                        Icon(Icons.Default.ChevronRight, null, tint = Gold)
+                                    }
+                                }
+                            }
+                        } else {
+                            TextButton(onClick = { emaPlusPickerStep = 0; emaPlusPickerCategory = "" }) {
+                                Text("بازگشت به گروه‌ها", color = Gold)
+                            }
+                            LazyColumn(
+                                Modifier.fillMaxWidth().heightIn(max = 330.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                items(plusTools, key = { it.first }) { (id, label) ->
+                                    Surface(
+                                        onClick = {
+                                            showEmaPlusPicker = false
+                                            when (id) {
+                                                "image" -> { emaPicker.selectedComposerModelType = "image"; openUnifiedModelPicker() }
+                                                "video" -> { gisooInitialCategory = "video"; showGisooStudio = true }
+                                                "music" -> { musicCreationStart = true; showMusic = true }
+                                                "cinema" -> showDiscover = true
+                                                "tts" -> { gisooInitialCategory = "tts"; showGisooStudio = true }
+                                                "stt" -> { gisooInitialCategory = "stt"; showGisooStudio = true }
+                                                "voicechanger" -> showVoiceChanger = true
+                                                "podcast" -> showPodcast = true
+                                                "chat" -> openUnifiedModelPicker()
+                                                "appbuilder", "semantic", "safety" -> { gisooInitialCategory = id; showGisooStudio = true }
+                                            }
+                                        },
+                                        color = Color(0xFF202936),
+                                        shape = RoundedCornerShape(9.dp)
+                                    ) {
+                                        Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                            Text(label, color = Color.White, modifier = Modifier.weight(1f), fontSize = 12.sp)
+                                            Icon(Icons.Default.ChevronRight, null, tint = Gold)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { showEmaPlusPicker = false }) { Text("بستن", color = Muted) }
+                }
+            )
         }
 
         if (showGisooStudio) {
@@ -6186,6 +6369,88 @@ fun NaeemApp(
                             color = Muted,
                             style = MaterialTheme.typography.labelSmall
                         )
+                        OutlinedButton(
+                            onClick = { showBuildDetails = !showBuildDetails },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(Icons.Default.Info, contentDescription = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text(if (isEnglish) "Detailed build information" else "اطلاعات دقیق نسخه و ساخت")
+                            Spacer(Modifier.weight(1f))
+                            Icon(if (showBuildDetails) Icons.Default.ExpandLess else Icons.Default.ExpandMore, contentDescription = null)
+                        }
+                        if (showBuildDetails) {
+                            val apkPath = context.applicationInfo.sourceDir
+                            val apkFile = File(apkPath)
+                            val apkBytes = runCatching { apkFile.length() }.getOrDefault(0L)
+                            val apkSha256 = runCatching {
+                                val digest = java.security.MessageDigest.getInstance("SHA-256")
+                                apkFile.inputStream().use { input ->
+                                    val buffer = ByteArray(1024 * 1024)
+                                    while (true) {
+                                        val count = input.read(buffer)
+                                        if (count <= 0) break
+                                        digest.update(buffer, 0, count)
+                                    }
+                                }
+                                digest.digest().joinToString("") { "%02x".format(it) }
+                            }.getOrDefault("unavailable")
+                            val apkEntries = runCatching {
+                                java.util.zip.ZipFile(apkPath).use { zip ->
+                                    val entries = zip.entries()
+                                    val names = mutableListOf<String>()
+                                    var dex = 0
+                                    while (entries.hasMoreElements()) {
+                                        val name = entries.nextElement().name
+                                        if (name.matches(Regex("classes(\\d+)?\\.dex"))) dex++
+                                        if (name.startsWith("lib/")) {
+                                            val abi = name.split("/").getOrNull(1)
+                                            if (!abi.isNullOrBlank() && abi != "lib") names.add(abi)
+                                        }
+                                    }
+                                    dex.toString() to names.distinct().sorted().joinToString(", ").ifBlank { "none" }
+                                }
+                            }.getOrElse { "unknown" to "unknown" }
+                            val detailsText = listOf(
+                                "Product: EMA",
+                                "Version name: ${BuildConfig.VERSION_NAME}",
+                                "Version code: ${BuildConfig.VERSION_CODE}",
+                                "Package ID: ${BuildConfig.APPLICATION_ID}",
+                                "Build run: ${BuildConfig.BUILD_RUN_NUMBER}",
+                                "GitHub run ID: ${BuildConfig.BUILD_RUN_ID}",
+                                "Git branch: ${BuildConfig.BUILD_BRANCH}",
+                                "Git commit: ${BuildConfig.BUILD_COMMIT}",
+                                "Build time (UTC): ${BuildConfig.BUILD_TIME_UTC}",
+                                "Gradle: ${BuildConfig.GRADLE_VERSION_INFO}",
+                                "Android Gradle Plugin: ${BuildConfig.ANDROID_GRADLE_PLUGIN_INFO}",
+                                "Kotlin compiler: ${BuildConfig.KOTLIN_COMPILER_INFO}",
+                                "KSP: ${BuildConfig.KSP_VERSION_INFO}",
+                                "Java target: ${BuildConfig.JAVA_TARGET_INFO}",
+                                "Kotlin JVM target: ${BuildConfig.KOTLIN_TARGET_INFO}",
+                                "Compile SDK: ${BuildConfig.COMPILE_SDK_INFO}",
+                                "Target SDK: ${BuildConfig.TARGET_SDK_INFO}",
+                                "Minimum SDK: ${BuildConfig.MIN_SDK_INFO}",
+                                "APK size (installed base APK): $apkBytes bytes",
+                                "DEX files: ${apkEntries.first}",
+                                "Native ABIs in installed APK: ${apkEntries.second}",
+                                "Installed APK SHA-256: $apkSha256"
+                            ).joinToString("\n")
+                            SelectionContainer {
+                                Text(detailsText, color = SupraGlass.Silver, style = MaterialTheme.typography.bodySmall)
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("EMA build information", detailsText))
+                                    Toast.makeText(context, if (isEnglish) "Build information copied" else "اطلاعات نسخه کپی شد", Toast.LENGTH_SHORT).show()
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Icon(Icons.Default.ContentCopy, contentDescription = null)
+                                Spacer(Modifier.width(8.dp))
+                                Text(if (isEnglish) "Copy all version information" else "کپی همه اطلاعات نسخه")
+                            }
+                        }
                         Text(
                             if (isEnglish) "EMA is a Persian-first personal AI workspace designed to bring everyday information and tools into one connected environment. You can chat with the assistant, use voice input and spoken responses, explore research, create and organize images, and work with dedicated spaces for memory, personal knowledge, finance, health and nutrition, fitness, planning, journaling, travel, entertainment, music, and other creative tools. Depending on the services enabled for your account, EMA can also connect to media generation, product analysis, social discovery, and other specialist workflows. Your settings and some personal records are stored on this device; account-based features and cloud services require an internet connection and a valid EMA session. Features that use the microphone, camera, files, location, notifications, or paid services require the relevant Android permission, provider availability, and—in paid cases—your confirmation. Availability may vary by device, region, account, and connected provider."
                             else "ایما یک فضای هوشمند شخصی با تمرکز بر زبان فارسی است که برای کنار هم قرار دادن دستیار هوش مصنوعی، اطلاعات روزمره و ابزارهای کاربردی طراحی شده است. در ایما می‌توانی گفت‌وگوی متنی داشته باشی، از ورودی صوتی و پاسخ گفتاری استفاده کنی، پژوهش و جست‌وجو انجام بدهی، تصویر بسازی و آثار را در آلبوم نگه‌داری کنی و از فضاهای تخصصی حافظه و شناخت شخصی، امور مالی، سلامت و تغذیه، ورزش، برنامه‌ریزی، دفتر روزانه، سفر، سرگرمی، موسیقی و ابزارهای خلاقانه استفاده کنی. با توجه به سرویس‌های فعال حساب، برخی امکانات تخصصی مانند تولید رسانه، تحلیل محصول و شبکه‌سازی اجتماعی نیز در دسترس قرار می‌گیرند. تنظیمات و بخشی از اطلاعات شخصی روی همین گوشی نگه‌داری می‌شوند؛ امکانات وابسته به حساب و سرویس‌های ابری به اینترنت و نشست معتبر ایما نیاز دارند. قابلیت‌هایی که از میکروفون، دوربین، فایل‌ها، مکان، اعلان‌ها یا سرویس‌های پولی استفاده می‌کنند، به مجوز مربوط در اندروید، فعال بودن ارائه‌دهنده و در موارد پولی به تأیید خودت نیاز دارند. دسترسی به امکانات ممکن است با توجه به گوشی، منطقه، حساب کاربری و سرویس متصل متفاوت باشد.",

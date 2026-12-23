@@ -60,6 +60,43 @@ class NetArzMediaGatewayClient(
             ?: json.optString("error").takeIf { it.isNotBlank() && it != "null" }.orEmpty())
     )
 
+    suspend fun freeVideoModelCatalog(): List<NetArzVideoModel> = withContext(Dispatchers.IO) {
+        http.newCall(request("/v1/media/models?type=video").get().build()).execute().use { response ->
+            val body = response.body?.string().orEmpty()
+            if (!response.isSuccessful) throw IllegalStateException(errorMessage(response.code, body))
+            val data = JSONObject(body).optJSONArray("data") ?: return@withContext emptyList()
+            (0 until data.length()).mapNotNull { index ->
+                val item = data.optJSONObject(index) ?: return@mapNotNull null
+                val id = item.optString("id").takeIf { it.endsWith(":free", true) } ?: return@mapNotNull null
+                val caps = item.optJSONObject("capabilities") ?: JSONObject()
+                fun strings(key: String) = caps.optJSONArray(key)?.let { array ->
+                    (0 until array.length()).mapNotNull { array.optString(it).toIntOrNull() }
+                }.orEmpty()
+                NetArzVideoModel(
+                    id = id,
+                    name = publicText(item.optString("name")).ifBlank { id },
+                    description = publicText(item.optString("description")),
+                    seconds = strings("seconds"),
+                    sizes = caps.optJSONArray("sizes")?.let { array ->
+                        (0 until array.length()).mapNotNull { array.optString(it).takeIf(String::isNotBlank) }
+                    }.orEmpty(),
+                    imageInput = caps.optBoolean("image_input"),
+                    videoInput = caps.optBoolean("video_input"),
+                    audio = caps.optBoolean("audio"),
+                    pricePerSecondCredits = 0.0,
+                    pricePerMinuteCredits = 0.0,
+                    pricePerRequestCredits = 0.0,
+                    referenceImages = caps.optBoolean("reference_images"),
+                    referenceVideo = caps.optBoolean("video_input"),
+                    referenceAudio = caps.optBoolean("audio_input"),
+                    maxReferenceImages = caps.optInt("max_reference_images", 0).coerceIn(0, 20),
+                    maxReferenceAudio = caps.optInt("max_reference_audio", 0).coerceIn(0, 20),
+                    supportsNegativePrompt = caps.optBoolean("negative_prompt")
+                )
+            }
+        }
+    }
+
     suspend fun videoModelCatalog(): List<NetArzVideoModel> = withContext(Dispatchers.IO) {
         http.newCall(request("/v1/gisoo/models?type=video").get().build()).execute().use { response ->
             val body = response.body?.string().orEmpty()

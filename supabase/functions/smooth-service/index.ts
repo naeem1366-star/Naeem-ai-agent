@@ -431,10 +431,21 @@ Deno.serve(async (request: Request) => {
     const netarzBase = (Deno.env.get("NETARZ_BASE_URL") || Deno.env.get("CHAT_PRIMARY_BASE_URL") || "https://netarz.ir/api/ai/v1").replace(/\/+$/, "");
     const gapKey = Deno.env.get("CHAT_SECONDARY_API_KEY") || Deno.env.get("CHAT_SECONDARY_APLIKEY") || "";
     const gapBase = (Deno.env.get("CHAT_SECONDARY_BASE_URL") || "https://api.gapgpt.app/v1").replace(/\/+$/, "");
+    const cloudflareToken = Deno.env.get("CLOUDFLARE_API_TOKEN") || "";
+    const cloudflareAccountId = Deno.env.get("CLOUDFLARE_ACCOUNT_ID") || "";
+    const cloudflareFreeOnly = Deno.env.get("CLOUDFLARE_WORKERS_AI_FREE_ONLY") === "true";
     const openRouterKey = Deno.env.get("OPENROUTER_API_KEY") || "";
     const openRouterBase = "https://openrouter.ai/api/v1";
     const openRouterModel = Deno.env.get("OPENROUTER_CHAT_MODEL") || "openai/gpt-4o";
     return [
+      ...(cloudflareToken && cloudflareAccountId && cloudflareFreeOnly ? [{
+        name: "Cloudflare Workers AI", key: cloudflareToken,
+        base: "https://api.cloudflare.com/client/v4/accounts/" + cloudflareAccountId + "/ai/v1",
+        model: "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+        visionModel: "@cf/meta/llama-3.2-11b-vision-instruct",
+        imageModel: "@cf/black-forest-labs/flux-1-schnell",
+        speechModel: "", cloudflare: true,
+      }] : []),
       // Restore the pre-APInex automatic routing configuration.
       // APInex stays out of automatic chat until billing eligibility is confirmed.
       ...(experientialKey ? [{
@@ -444,7 +455,7 @@ Deno.serve(async (request: Request) => {
         visionModel: experientialFreeModel,
         imageModel: "", speechModel: "", experiential: true,
       }] : []),
-      // Groq is the first automatic route. Never bill the EMA wallet for this lane.
+      // Groq remains an independent free fallback after OpenRouter.
       {
         name: "Groq", key: Deno.env.get("GROQ_API_KEY") || "",
         base: "https://api.groq.com/openai/v1",
@@ -984,10 +995,10 @@ Deno.serve(async (request: Request) => {
       const providers = aiProviderConfigs();
       const paidChatFallbacksEnabled = Deno.env.get("EMA_CHAT_PAID_FALLBACK_ENABLED") === "true";
       const chatOrder = providers.filter((provider) =>
-        provider.name === "Groq" || provider.name === "Experiential Labs" ||
+        provider.name === "Cloudflare Workers AI" || provider.name === "Groq" ||
         (paidChatFallbacksEnabled && ["Z.ai", "Gemini", "NetArz", "GapGPT", "OpenRouter"].includes(provider.name))
       ).sort((a, b) => {
-        const rank = (provider: any) => provider.name === "Groq" ? 1
+        const rank = (provider: any) => provider.name === "Cloudflare Workers AI" ? 0 : provider.name === "Groq" ? 1
           : provider.name === "Experiential Labs" ? 2 : 10;
         return rank(a) - rank(b);
       });
@@ -1002,8 +1013,8 @@ Deno.serve(async (request: Request) => {
           role: roleFor(index),
           model: provider.model,
         })),
-        image: { primary: "Experiential Labs (free-only)", fallback: "NetArz (manual paid selection)", configured: !!Deno.env.get("EXPLABS_API_KEY") || !!netarz },
-        vision: { primary: "Experiential Labs (free-only where available)", fallbacks: ["NetArz (paid; explicit selection only)"], configured: !!Deno.env.get("EXPLABS_API_KEY") || !!netarz },
+        image: { primary: "Cloudflare Workers AI (free-only when explicitly enabled)", fallback: "Experiential Labs (verified free models)", configured: !!(Deno.env.get("CLOUDFLARE_API_TOKEN") && Deno.env.get("CLOUDFLARE_ACCOUNT_ID") && Deno.env.get("CLOUDFLARE_WORKERS_AI_FREE_ONLY") === "true") || !!Deno.env.get("EXPLABS_API_KEY") },
+        vision: { primary: "Cloudflare Workers AI (free-only when explicitly enabled)", fallbacks: ["Groq / verified free vision models"], configured: !!(Deno.env.get("CLOUDFLARE_API_TOKEN") && Deno.env.get("CLOUDFLARE_ACCOUNT_ID") && Deno.env.get("CLOUDFLARE_WORKERS_AI_FREE_ONLY") === "true") || !!Deno.env.get("EXPLABS_API_KEY") },
         speech: { primary: "Gisoo (NetArz)", fallback: null, configured: !!netarz },
         transcription: { primary: "Groq", model: "whisper-large-v3", configured: !!Deno.env.get("GROQ_API_KEY") },
         webSearch: { configured: !!Deno.env.get("EMA_SEARCH_API_KEY"), provider: Deno.env.get("EMA_SEARCH_PROVIDER") || "brave" },
@@ -1641,25 +1652,55 @@ Deno.serve(async (request: Request) => {
         value.length > 5_500_000 || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=\s]+$/i.test(value))) {
         return reply({ error: { code: "INVALID_IMAGE_REFERENCES", message: "حداکثر پنج تصویر مرجع با فرمت JPEG، PNG یا WebP و حجم مناسب مجاز است." } }, 400);
       }
-      if (requestedModel === "auto") {
+      if (requestedModel === "auto" || requestedModel === "auto-free") {
+        // Cloudflare Workers AI is tried first only when the operator explicitly confirms
+        // this account is restricted to its free allowance. Reference-image requests skip
+        // FLUX.1 Schnell because this model is text-to-image, not image editing.
+        const cfToken = Deno.env.get("CLOUDFLARE_API_TOKEN") || "";
+        const cfAccountId = Deno.env.get("CLOUDFLARE_ACCOUNT_ID") || "";
+        const cfFreeOnly = Deno.env.get("CLOUDFLARE_WORKERS_AI_FREE_ONLY") === "true";
+        if (cfToken && cfAccountId && cfFreeOnly && inputImages.length === 0) {
+          try {
+            const cfResponse = await fetch(
+              "https://api.cloudflare.com/client/v4/accounts/" + cfAccountId + "/ai/run/@cf/black-forest-labs/flux-1-schnell",
+              {
+                method: "POST",
+                headers: { Authorization: "Bearer " + cfToken, "Content-Type": "application/json", Accept: "application/json" },
+                body: JSON.stringify({ prompt }),
+                signal: AbortSignal.timeout(180000),
+              },
+            );
+            if (!cfResponse.ok) throw new Error("Cloudflare Workers AI image HTTP " + cfResponse.status);
+            const cfJson: any = await cfResponse.json();
+            const imageData = String(cfJson?.result?.image || cfJson?.image || "");
+            if (!imageData) throw new Error("Cloudflare Workers AI returned no image bytes");
+            console.info("EMA free image generated", { user_id: userId, provider: "Cloudflare Workers AI", model: "@cf/black-forest-labs/flux-1-schnell" });
+            return reply({
+              data: [{ b64_json: imageData }],
+              ema_provider: { name: "Cloudflare Workers AI", model: "@cf/black-forest-labs/flux-1-schnell" },
+              ema_billing: { free: true, charged_by_ema_wallet: false, provider_cost_usd: 0 },
+            });
+          } catch (cfError) {
+            console.warn("EMA Cloudflare free image route unavailable; trying verified-free fallback", cfError instanceof Error ? cfError.message : "unknown");
+          }
+        }
         try {
-          const autoCatalog = await fetchGisooCatalog("image");
-          const hasPositivePrice = (value: any): boolean => {
-            if (typeof value === "number") return Number.isFinite(value) && value > 0;
-            if (typeof value === "string") {
-              const parsed = Number(value.trim().replace(/,/g, "").replace(/[^0-9.eE+-]/g, ""));
-              return Number.isFinite(parsed) && parsed > 0;
-            }
-            if (Array.isArray(value)) return value.some(hasPositivePrice);
-            if (value && typeof value === "object") return Object.values(value).some(hasPositivePrice);
-            return false;
-          };
-          const selected = (autoCatalog?.data || []).find((entry: any) => String(entry?.id || "").trim() && hasPositivePrice(entry?.pricing));
-          if (!selected?.id) return reply({ error: { code: "GISOO_IMAGE_MODEL_UNAVAILABLE", message: "در حال حاضر مدل تصویر دارای تعرفه معتبر در دسترس نیست." } }, 503);
-          requestedModel = "gisoo:" + String(selected.id);
+          // Automatic image generation is strictly free. Never resolve "auto" to a paid Gisoo model.
+          const freeModels = await getExperientialFreeMediaModels("image");
+          const selected = freeModels.find((item: any) => typeof item?.id === "string" && item.id.endsWith(":free"));
+          if (!selected?.id) {
+            return reply({ error: {
+              code: "FREE_IMAGE_MODELS_UNAVAILABLE",
+              message: "در حال حاضر سرویس‌های رایگان ساخت تصویر فعال نیستند. می‌توانید از منوی پایین یک مدل پولی انتخاب کنید. هیچ اعتباری کسر نشده است.",
+            } }, 503);
+          }
+          requestedModel = String(selected.id);
         } catch (error) {
-          console.warn("EMA Telegram auto image model selection failed", error instanceof Error ? error.message : "unknown");
-          return reply({ error: { code: "GISOO_IMAGE_MODEL_UNAVAILABLE", message: "فهرست مدل‌های تصویر فعلاً در دسترس نیست." } }, 503);
+          console.warn("EMA automatic free image catalogue unavailable", error instanceof Error ? error.message : "unknown");
+          return reply({ error: {
+            code: "FREE_IMAGE_MODELS_UNAVAILABLE",
+            message: "در حال حاضر سرویس‌های رایگان ساخت تصویر فعال نیستند. می‌توانید از منوی پایین یک مدل پولی انتخاب کنید. هیچ اعتباری کسر نشده است.",
+          } }, 503);
         }
       }
       if (requestedModel.endsWith(":free")) {
@@ -4654,13 +4695,13 @@ Deno.serve(async (request: Request) => {
     const configuredFreeProviders = aiProviderConfigs().filter((provider) =>
       provider.model && (!containsImage || !!provider.visionModel) &&
       (!provider.experiential || String(provider.model).endsWith(":free")) &&
-      ["Groq", "Experiential Labs"].includes(provider.name)
+      ["Cloudflare Workers AI", "Groq"].includes(provider.name)
     );
     const selectedFreeProvider = requestedProvider.startsWith("experiential_")
       ? "Experiential Labs"
       : requestedProvider === "groq" ? "Groq" : "";
     const freeProviderPriority = (provider: any) =>
-      provider.name === "Groq" ? 1 : provider.name === "Experiential Labs" ? 2 : 9;
+      provider.name === "Cloudflare Workers AI" ? 0 : provider.name === "Groq" ? 1 : 9;
     const orderedFreeProviders = [...configuredFreeProviders].sort((a, b) =>
       freeProviderPriority(a) - freeProviderPriority(b)
     );
@@ -4692,8 +4733,7 @@ Deno.serve(async (request: Request) => {
             "X-OpenRouter-Title": "EMA",
           },
         };
-        // Groq key 1 and key 2 are tested first; OpenRouter follows as fallback.
-        candidates.push(openRouterFreeProvider);
+        // OpenRouter is deliberately not inserted into the automatic route: Cloudflare is primary and Groq is the fallback.
       }
     }
 
@@ -4991,13 +5031,13 @@ Deno.serve(async (request: Request) => {
           providerPayload.model = modelCandidate;
           const attemptStartedAt = Date.now();
           console.info("EMA free chat attempt started", { provider: provider.name, model: modelCandidate, attempt: fallbackAttempts });
-          const providerResponseTimeoutMs = provider.openrouterFree ? 5000 : provider.name === "Groq" ? 8000 : 5000;
+          const providerResponseTimeoutMs = provider.name === "Cloudflare Workers AI" ? 20000 : provider.name === "Groq" ? 8000 : 5000;
           const upstream = await callChatProvider(provider, providerPayload, providerResponseTimeoutMs);
           if (!upstream.ok) {
             const providerText = await upstream.text();
             const providerDetail = providerText.slice(0, 240);
             lastFailure = provider.name + "_http_" + upstream.status;
-            const isFreeRoute = provider.apinexFree || provider.experiential || provider.name === "Groq" || provider.openrouterFree || provider.zaiVision || provider.zaiVision;
+            const isFreeRoute = provider.apinexFree || provider.experiential || provider.name === "Groq" || provider.name === "Cloudflare Workers AI" || provider.openrouterFree || provider.zaiVision;
             // A 413 from a free provider can mean its TPM/context ceiling is lower
             // than this conversation. Do not stop the automatic free chain: try
             // the next verified-free provider/model with the same user request.
