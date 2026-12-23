@@ -68,7 +68,8 @@ internal class GisooCatalogClient(private val gatewayUrl: String, private val to
                 runCatching {
                     // Keep every capability on the same Gisoo catalogue. The old image-only
                     // /v1/media/models endpoint returned the NetArz media list, hiding Gisoo image models.
-                    val request = Request.Builder().url("$root/v1/gisoo/models?type=$requestedType")
+                    val catalogPath = if (requestedType == "music") "/v1/media/models?type=music" else "/v1/gisoo/models?type=$requestedType"
+                    val request = Request.Builder().url(root + catalogPath)
                         .header("apikey", EmaSupabaseConfig.PUBLISHABLE_KEY)
                         .header("Authorization", "Bearer $token").get().build()
                     http.newCall(request).execute().use { response ->
@@ -91,9 +92,13 @@ internal class GisooCatalogClient(private val gatewayUrl: String, private val to
                                 is JSONArray -> (0 until value.length()).map { index -> maxPrice(value.opt(index)) }.maxOrNull() ?: 0.0
                                 else -> 0.0
                             }
-                            val priceRates = pricing.keys().asSequence().associateWith { key -> maxPrice(pricing.opt(key)) }
                             val isFree = item.optBoolean("free") || item.optBoolean("is_free")
-                            val priceText = if (isFree) "رایگان" else priceRates.entries.take(3).joinToString(" · ") { (key, value) -> "$key: ${String.format(java.util.Locale.US, "%.0f", value)} کردیت" }
+                            val priceRates = if (requestedType == "music") emptyMap() else pricing.keys().asSequence().associateWith { key -> maxPrice(pricing.opt(key)) }
+                            val priceText = when {
+                                isFree -> "رایگان"
+                                requestedType == "music" -> "تعرفه زنده · محاسبه پیش از اجرا"
+                                else -> priceRates.entries.take(3).joinToString(" · ") { (key, value) -> "$key: ${String.format(java.util.Locale.US, "%.0f", value)} کردیت" }
+                            }
                             val capText = caps.keys().asSequence().filter { key -> caps.opt(key) !is JSONObject }.take(6)
                                 .map { key -> "$key: ${caps.optString(key)}" }.joinToString(" · ")
                             // Keep the Gisoo brand visible in the app. It identifies the catalogue
@@ -107,7 +112,7 @@ internal class GisooCatalogClient(private val gatewayUrl: String, private val to
                             val rawOwner = publicText(item.optString("owned_by").ifBlank { item.optString("provider") })
                             val idPrefix = id.substringBefore('/').takeIf { it != id }.orEmpty()
                             val ownerLooksLikeGateway = rawOwner.isBlank() ||
-                                rawOwner.contains("gisoo", true) || rawOwner.contains("گیسو", true)
+                                rawOwner.contains("gisoo", true) || rawOwner.contains("گیسو", true) || rawOwner.contains("netarz", true)
                             val inferredMaker = when {
                                 idPrefix.equals("google", true) -> "Google"
                                 idPrefix.equals("anthropic", true) -> "Anthropic"
