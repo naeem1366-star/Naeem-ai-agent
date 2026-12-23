@@ -120,7 +120,7 @@ private fun JuniorApp(auth: AuthRepository) {
     val juniorApi = remember { JuniorApi(auth) }
     val appContext = LocalContext.current.applicationContext
     val familyVault = remember(appContext) { FamilyVault(appContext) }
-    var page by remember { mutableStateOf(if (!auth.hasSession) "intro" else if (!familyVault.consentAccepted || !familyVault.hasParentPin) "family" else "mentor") }
+    var page by remember { mutableStateOf(if (!auth.hasSession) "intro" else "family") }
     var courses by remember { mutableStateOf<List<JuniorCourse>>(emptyList()) }
     var missions by remember { mutableStateOf<List<JuniorMission>>(emptyList()) }
     var newsItems by remember { mutableStateOf<List<JuniorNewsItem>>(emptyList()) }
@@ -149,14 +149,15 @@ private fun JuniorApp(auth: AuthRepository) {
     var safetyPreferences by remember { mutableStateOf(org.json.JSONObject()) }
     var safetyLoading by remember { mutableStateOf(false) }
     var safetyMessage by remember { mutableStateOf<String?>(null) }
+    var serverFamilyConsent by remember { mutableStateOf(false) }
 
     LaunchedEffect(auth.accessToken) {
         if (auth.hasSession) {
             val status = juniorApi.accountStatus()
             when (status.data?.optString("status")) {
-                "profile_setup_required" -> page = "profileSetup"
-                "family_consent_required" -> page = "family"
-                "active" -> page = if (!familyVault.consentAccepted || !familyVault.hasParentPin) "family" else "mentor"
+                "profile_setup_required" -> { serverFamilyConsent = false; page = "profileSetup" }
+                "family_consent_required" -> { serverFamilyConsent = false; page = "family" }
+                "active" -> { serverFamilyConsent = true; page = if (!familyVault.consentAccepted || !familyVault.hasParentPin) "family" else "mentor" }
             }
         }
     }
@@ -242,7 +243,7 @@ private fun JuniorApp(auth: AuthRepository) {
         "login", "signup", "recover", "profileSetup" -> "login-choice"
         else -> "intro"
     }
-    BackHandler(enabled = page !in listOf("intro") && !(page == "family" && (!familyVault.consentAccepted || !familyVault.hasParentPin))) {
+    BackHandler(enabled = page !in listOf("intro", "family")) {
         page = backTarget
         notice = ""
     }
@@ -318,9 +319,9 @@ private fun JuniorApp(auth: AuthRepository) {
                                     if (result.ok && page == "login" && auth.hasSession) {
                                         val status = juniorApi.accountStatus()
                                         page = when (status.data?.optString("status")) {
-                                            "profile_setup_required" -> "profileSetup"
-                                            "family_consent_required" -> "family"
-                                            "active" -> if (!familyVault.consentAccepted || !familyVault.hasParentPin) "family" else "mentor"
+                                            "profile_setup_required" -> { serverFamilyConsent = false; "profileSetup" }
+                                            "family_consent_required" -> { serverFamilyConsent = false; "family" }
+                                            "active" -> { serverFamilyConsent = true; if (!familyVault.consentAccepted || !familyVault.hasParentPin) "family" else "mentor" }
                                             else -> "login-choice"
                                         }
                                     }
@@ -454,13 +455,13 @@ private fun JuniorApp(auth: AuthRepository) {
                     "family" -> FamilyCenterScreen(
                         vault = familyVault,
                         onBack = {
-                            if (familyVault.consentAccepted && familyVault.hasParentPin) page = profileReturnPage
-                            else scope.launch { auth.signOut(); page = "intro" }
+                            if (serverFamilyConsent && familyVault.consentAccepted && familyVault.hasParentPin) page = profileReturnPage
+                            else scope.launch { auth.signOut(); serverFamilyConsent = false; page = "intro" }
                         },
                         onFinish = {
                             scope.launch {
                                 val consentResult = juniorApi.acceptFamilyConsent()
-                                if (consentResult.data != null) page = "mentor"
+                                if (consentResult.data != null) { serverFamilyConsent = true; page = "mentor" }
                                 else snackbar.showSnackbar(consentResult.error ?: "ثبت رضایت خانواده انجام نشد؛ دوباره تلاش کن.")
                             }
                         }
