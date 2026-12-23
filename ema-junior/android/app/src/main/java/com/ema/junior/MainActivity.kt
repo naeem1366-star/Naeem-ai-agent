@@ -150,6 +150,17 @@ private fun JuniorApp(auth: AuthRepository) {
     var safetyLoading by remember { mutableStateOf(false) }
     var safetyMessage by remember { mutableStateOf<String?>(null) }
 
+    LaunchedEffect(auth.accessToken) {
+        if (auth.hasSession) {
+            val status = juniorApi.accountStatus()
+            when (status.data?.optString("status")) {
+                "profile_setup_required" -> page = "profileSetup"
+                "family_consent_required" -> page = "family"
+                "active" -> page = if (!familyVault.consentAccepted || !familyVault.hasParentPin) "family" else "mentor"
+            }
+        }
+    }
+
     LaunchedEffect(page, auth.accessToken) {
         when (page) {
             "home", "mentor" -> {
@@ -308,7 +319,7 @@ private fun JuniorApp(auth: AuthRepository) {
                                         val status = juniorApi.accountStatus()
                                         page = when (status.data?.optString("status")) {
                                             "profile_setup_required" -> "profileSetup"
-                                            "guardian_approval_required" -> "family"
+                                            "family_consent_required" -> "family"
                                             "active" -> if (!familyVault.consentAccepted || !familyVault.hasParentPin) "family" else "mentor"
                                             else -> "login-choice"
                                         }
@@ -442,8 +453,17 @@ private fun JuniorApp(auth: AuthRepository) {
                     "skills" -> JuniorSkillsScreen(onBack = { page = "mentor" })
                     "family" -> FamilyCenterScreen(
                         vault = familyVault,
-                        onBack = { if (familyVault.consentAccepted && familyVault.hasParentPin) page = profileReturnPage },
-                        onFinish = { page = "mentor" }
+                        onBack = {
+                            if (familyVault.consentAccepted && familyVault.hasParentPin) page = profileReturnPage
+                            else scope.launch { auth.signOut(); page = "intro" }
+                        },
+                        onFinish = {
+                            scope.launch {
+                                val consentResult = juniorApi.acceptFamilyConsent()
+                                if (consentResult.data != null) page = "mentor"
+                                else snackbar.showSnackbar(consentResult.error ?: "ثبت رضایت خانواده انجام نشد؛ دوباره تلاش کن.")
+                            }
+                        }
                     )
                     "profile" -> ProfileScreen(
                         email = email,
