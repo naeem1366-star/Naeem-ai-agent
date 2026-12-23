@@ -592,9 +592,24 @@ fun EmaWorkspaceScreen(
             team = team.map { agent ->
                 val actual = actualSteps.firstOrNull { it.agentKey == agent.key }
                 if (actual == null) agent else agent.copy(
-                    modelMark = actual.provider.ifBlank { agent.modelMark }.take(12),
+                    modelMark = actual.maker.ifBlank { actual.provider }.ifBlank { agent.modelMark }.take(12),
                     modelLabel = actual.model.ifBlank { agent.modelLabel },
-                    provider = actual.provider.ifBlank { agent.provider }
+                    provider = actual.maker.ifBlank { actual.provider }.ifBlank { agent.provider }
+                )
+            }
+        }
+    }
+
+    // Show server-assigned models as soon as the roundtable starts.
+    LaunchedEffect(taskDetail?.events) {
+        val started = taskDetail?.events.orEmpty().filter { it.type == "agent_started" && it.agentKey.isNotBlank() }.groupBy { it.agentKey }
+        if (started.isNotEmpty() && team.isNotEmpty()) {
+            team = team.map { agent ->
+                val event = started[agent.key]?.lastOrNull()
+                if (event == null) agent else agent.copy(
+                    modelLabel = event.model.ifBlank { agent.modelLabel },
+                    provider = event.maker.ifBlank { event.provider }.ifBlank { agent.provider },
+                    modelMark = event.maker.ifBlank { event.provider }.ifBlank { agent.modelMark }.take(12)
                 )
             }
         }
@@ -1415,7 +1430,6 @@ private fun providerGlyph(agent: WorkspaceAgent): String {
 }
 
 private fun providerLogoName(agent: WorkspaceAgent): String? {
-    if (agent.key == "manager") return "ema"
     val provider = (agent.provider + " " + agent.modelMark + " " + agent.modelLabel + " " + agent.modelId).lowercase()
     return when {
         "groq" in provider -> "groq"
@@ -1458,7 +1472,6 @@ private fun ProviderLogo(agent: WorkspaceAgent, modifier: Modifier = Modifier) {
 }
 
 private fun providerLogoAsset(agent: WorkspaceAgent): String {
-    if (agent.key == "manager") return "provider-logos/ema.svg"
     val value = (agent.provider + " " + agent.modelMark + " " + agent.modelLabel + " " + agent.modelId).lowercase()
     return when {
         "anthropic" in value || "claude" in value -> "provider-logos/anthropic.svg"
