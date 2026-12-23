@@ -109,7 +109,7 @@ private fun SharedBackdrop() {
 
 @Composable
 private fun JuniorApp(auth: AuthRepository) {
-    var page by remember { mutableStateOf("intro") }
+    var page by remember { mutableStateOf(if (auth.hasSession) "mentor" else "intro") }
     var profileReturnPage by remember { mutableStateOf("home") }
     var email by remember { mutableStateOf(auth.userEmail) }
     var password by remember { mutableStateOf("") }
@@ -146,7 +146,7 @@ private fun JuniorApp(auth: AuthRepository) {
 
     LaunchedEffect(page, auth.accessToken) {
         when (page) {
-            "home" -> {
+            "home", "mentor" -> {
                 newsLoading = true; socialLoading = true
                 val newsResult = juniorApi.news()
                 if (newsResult.data != null) { newsItems = newsResult.data; newsLastUpdated = java.time.Instant.now().toString() }
@@ -202,7 +202,7 @@ private fun JuniorApp(auth: AuthRepository) {
                 val result = juniorApi.news()
                 if (result.data != null) { newsItems = result.data; newsLastUpdated = java.time.Instant.now().toString(); newsError = null }
                 else newsError = result.error
-                if (page == "home") {
+                if (page == "home" || page == "mentor") {
                     val social = juniorApi.socialFeed()
                     if (social.data != null) { posts = social.data; socialError = null }
                     else socialError = social.error
@@ -213,7 +213,7 @@ private fun JuniorApp(auth: AuthRepository) {
     val backTarget = when (page) {
         "lesson" -> "academy"
         "profile" -> profileReturnPage
-        "academy", "nature", "missions", "community", "rewards", "news", "maker", "skills", "family", "mentor" -> "home"
+        "academy", "nature", "missions", "community", "rewards", "news", "maker", "skills", "family", "home" -> "mentor"
         "login", "signup", "recover", "profileSetup" -> "login-choice"
         else -> "intro"
     }
@@ -234,11 +234,11 @@ private fun JuniorApp(auth: AuthRepository) {
                 if (page in listOf("home", "mentor", "community", "news", "maker", "academy", "missions", "rewards", "profile")) {
                     NavigationBar(containerColor = Color(0xE6171D23), tonalElevation = 0.dp) {
                         val tabs = listOf(
-                            Triple("mentor", "چت | Chat", Icons.Rounded.Forum),
-                            Triple("community", "جمع | Community", Icons.Rounded.Groups),
-                            Triple("news", "کشف | Discover", Icons.Rounded.Explore),
-                            Triple("maker", "بساز | Studio", Icons.Rounded.AutoAwesome),
-                            Triple("academy", "آموزش | Academy", Icons.Rounded.School)
+                            Triple("mentor", "چت", Icons.Rounded.Forum),
+                            Triple("community", "دوستان", Icons.Rounded.Groups),
+                            Triple("news", "کشف", Icons.Rounded.Explore),
+                            Triple("maker", "بازی‌ساز", Icons.Rounded.SportsEsports),
+                            Triple("academy", "آموزش", Icons.Rounded.School)
                         )
                         tabs.forEach { (key, label, icon) ->
                             NavigationBarItem(
@@ -377,7 +377,7 @@ private fun JuniorApp(auth: AuthRepository) {
                         onNature = { page = "nature" }
                     )
                     "nature" -> JuniorNatureScreen(
-                        onBack = { page = "home" },
+                        onBack = { page = "mentor" },
                         onMission = { page = "missions" }
                     )
                     "lesson" -> {
@@ -422,7 +422,7 @@ private fun JuniorApp(auth: AuthRepository) {
                         onProfile = { profileReturnPage = "community"; page = "profile" }
                     )
                     "rewards" -> JuniorRewardsScreen(wallet = rewardsData, loading = rewardsLoading, error = rewardsError)
-                    "news" -> JuniorNewsScreen(items = newsItems, loading = newsLoading, error = newsError, lastUpdated = newsLastUpdated, onRefresh = { scope.launch { newsLoading = true; val result = juniorApi.news(); if (result.data != null) { newsItems = result.data; newsLastUpdated = java.time.Instant.now().toString(); newsError = null } else newsError = result.error; newsLoading = false } }, onBack = { page = "home" })
+                    "news" -> JuniorNewsScreen(items = newsItems, loading = newsLoading, error = newsError, lastUpdated = newsLastUpdated, onRefresh = { scope.launch { newsLoading = true; val result = juniorApi.news(); if (result.data != null) { newsItems = result.data; newsLastUpdated = java.time.Instant.now().toString(); newsError = null } else newsError = result.error; newsLoading = false } }, onBack = { page = "mentor" })
                     "maker" -> JuniorGameStudioScreen(api = juniorApi, onBack = { page = "home" })
                     "skills" -> JuniorSkillsScreen(onBack = { page = "home" })
                     "family" -> JuniorFamilyScreen(
