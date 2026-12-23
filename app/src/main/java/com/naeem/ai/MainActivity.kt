@@ -3525,6 +3525,23 @@ fun NaeemApp(
                                     Icon(Icons.Default.ExpandMore, null, tint = SupraGlass.Ice, modifier = Modifier.size(14.dp))
                                 }
                             }
+                            Surface(
+                                onClick = { showAgent = true },
+                                enabled = !busy,
+                                color = SupraGlass.Navy,
+                                shape = RoundedCornerShape(10.dp),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x557F9FE8)),
+                                modifier = Modifier.padding(start = 2.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(Icons.Default.Psychology, contentDescription = if (isEnglish) "EMA Intelligence Plus" else "ایما اینتلیجنس پلاس", tint = SupraGlass.Ice, modifier = Modifier.size(16.dp))
+                                    Text(if (isEnglish) "Intelligence+" else "اینتلیجنس پلاس", color = Color.White, fontSize = 10.sp, maxLines = 1)
+                                }
+                            }
                             Spacer(Modifier.weight(1f))
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                                 IconButton(
