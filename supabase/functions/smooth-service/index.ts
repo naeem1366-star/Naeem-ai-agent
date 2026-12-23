@@ -444,7 +444,7 @@ Deno.serve(async (request: Request) => {
         visionModel: experientialFreeModel,
         imageModel: "", speechModel: "", experiential: true,
       }] : []),
-      // Groq is the first automatic route. Never bill the EMA wallet for this lane.
+      // Groq remains an independent free fallback after OpenRouter.
       {
         name: "Groq", key: Deno.env.get("GROQ_API_KEY") || "",
         base: "https://api.groq.com/openai/v1",
@@ -1641,25 +1641,24 @@ Deno.serve(async (request: Request) => {
         value.length > 5_500_000 || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=\s]+$/i.test(value))) {
         return reply({ error: { code: "INVALID_IMAGE_REFERENCES", message: "حداکثر پنج تصویر مرجع با فرمت JPEG، PNG یا WebP و حجم مناسب مجاز است." } }, 400);
       }
-      if (requestedModel === "auto") {
+      if (requestedModel === "auto" || requestedModel === "auto-free") {
         try {
-          const autoCatalog = await fetchGisooCatalog("image");
-          const hasPositivePrice = (value: any): boolean => {
-            if (typeof value === "number") return Number.isFinite(value) && value > 0;
-            if (typeof value === "string") {
-              const parsed = Number(value.trim().replace(/,/g, "").replace(/[^0-9.eE+-]/g, ""));
-              return Number.isFinite(parsed) && parsed > 0;
-            }
-            if (Array.isArray(value)) return value.some(hasPositivePrice);
-            if (value && typeof value === "object") return Object.values(value).some(hasPositivePrice);
-            return false;
-          };
-          const selected = (autoCatalog?.data || []).find((entry: any) => String(entry?.id || "").trim() && hasPositivePrice(entry?.pricing));
-          if (!selected?.id) return reply({ error: { code: "GISOO_IMAGE_MODEL_UNAVAILABLE", message: "در حال حاضر مدل تصویر دارای تعرفه معتبر در دسترس نیست." } }, 503);
-          requestedModel = "gisoo:" + String(selected.id);
+          // Automatic image generation is strictly free. Never resolve "auto" to a paid Gisoo model.
+          const freeModels = await getExperientialFreeMediaModels("image");
+          const selected = freeModels.find((item: any) => typeof item?.id === "string" && item.id.endsWith(":free"));
+          if (!selected?.id) {
+            return reply({ error: {
+              code: "FREE_IMAGE_MODELS_UNAVAILABLE",
+              message: "در حال حاضر سرویس‌های رایگان ساخت تصویر فعال نیستند. می‌توانید از منوی پایین یک مدل پولی انتخاب کنید. هیچ اعتباری کسر نشده است.",
+            } }, 503);
+          }
+          requestedModel = String(selected.id);
         } catch (error) {
-          console.warn("EMA Telegram auto image model selection failed", error instanceof Error ? error.message : "unknown");
-          return reply({ error: { code: "GISOO_IMAGE_MODEL_UNAVAILABLE", message: "فهرست مدل‌های تصویر فعلاً در دسترس نیست." } }, 503);
+          console.warn("EMA automatic free image catalogue unavailable", error instanceof Error ? error.message : "unknown");
+          return reply({ error: {
+            code: "FREE_IMAGE_MODELS_UNAVAILABLE",
+            message: "در حال حاضر سرویس‌های رایگان ساخت تصویر فعال نیستند. می‌توانید از منوی پایین یک مدل پولی انتخاب کنید. هیچ اعتباری کسر نشده است.",
+          } }, 503);
         }
       }
       if (requestedModel.endsWith(":free")) {
@@ -4692,8 +4691,8 @@ Deno.serve(async (request: Request) => {
             "X-OpenRouter-Title": "EMA",
           },
         };
-        // Groq key 1 and key 2 are tested first; OpenRouter follows as fallback.
-        candidates.push(openRouterFreeProvider);
+        // OpenRouter is the first automatic free route; Groq and Experiential stay as fallbacks.
+        candidates.unshift(openRouterFreeProvider);
       }
     }
 
