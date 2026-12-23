@@ -441,7 +441,7 @@ Deno.serve(async (request: Request) => {
       ...(cloudflareToken && cloudflareAccountId && cloudflareFreeOnly ? [{
         name: "Cloudflare Workers AI", key: cloudflareToken,
         base: "https://api.cloudflare.com/client/v4/accounts/" + cloudflareAccountId + "/ai/v1",
-        model: "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+        model: "@cf/zai-org/glm-4.7-flash",
         visionModel: "@cf/meta/llama-3.2-11b-vision-instruct",
         imageModel: "@cf/black-forest-labs/flux-1-schnell",
         speechModel: "", cloudflare: true,
@@ -4990,7 +4990,18 @@ Deno.serve(async (request: Request) => {
           ? await resolveExperientialFreeModels(provider, containsImage)
           : provider.openrouterFree
             ? await resolveOpenRouterFreeModels(provider, containsImage)
-            : [String(providerPayload.model || "")].filter(Boolean);
+            : provider.cloudflare
+              ? (containsImage
+                ? [
+                    "@cf/meta/llama-3.2-11b-vision-instruct",
+                    "@cf/mistral/mistral-small-3.1-24b-instruct",
+                  ]
+                : [
+                    "@cf/zai-org/glm-4.7-flash",
+                    "@cf/meta/llama-3.1-8b-instruct-fp8",
+                    "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+                  ])
+              : [String(providerPayload.model || "")].filter(Boolean);
         if (provider.experiential && requestedProvider === "experiential_luna") modelCandidates = modelCandidates.filter((id) => /gpt-6-luna|luna/i.test(id));
         if (provider.experiential && requestedProvider === "experiential_deepseek") modelCandidates = modelCandidates.filter((id) => /deepseek/i.test(id));
         if (provider.experiential && requestedModelId) {
@@ -5074,7 +5085,7 @@ Deno.serve(async (request: Request) => {
                 console.warn("EMA provider returned no text for a streaming request; trying the next free model", {
                   provider: provider.name, model: modelCandidate,
                 });
-                if (provider.apinexFree || provider.experiential || provider.name === "Groq" || provider.openrouterFree || provider.zaiVision) continue;
+                if (provider.apinexFree || provider.experiential || provider.name === "Groq" || provider.name === "Cloudflare Workers AI" || provider.openrouterFree || provider.zaiVision) continue;
                 break;
               }
               const frame1 = "data: " + JSON.stringify({ choices: [{ index: 0, delta: { content: completionText }, finish_reason: null }] }) + "\\n\\n";
@@ -5087,7 +5098,7 @@ Deno.serve(async (request: Request) => {
             if (!upstreamReader) {
               lastFailure = "empty_stream_body";
               console.warn("EMA provider returned HTTP 200 without a readable stream", { provider: provider.name, model: modelCandidate });
-              if (provider.apinexFree || provider.experiential || provider.name === "Groq" || provider.openrouterFree || provider.zaiVision) continue;
+              if (provider.apinexFree || provider.experiential || provider.name === "Groq" || provider.name === "Cloudflare Workers AI" || provider.openrouterFree || provider.zaiVision) continue;
               break;
             }
 
@@ -5161,7 +5172,7 @@ Deno.serve(async (request: Request) => {
               console.warn("EMA provider stream produced no usable first token; trying the next free model", {
                 provider: provider.name, model: modelCandidate, timed_out: firstTokenTimedOut,
               });
-              if (provider.apinexFree || provider.experiential || provider.name === "Groq" || provider.openrouterFree || provider.zaiVision) continue;
+              if (provider.apinexFree || provider.experiential || provider.name === "Groq" || provider.name === "Cloudflare Workers AI" || provider.openrouterFree || provider.zaiVision) continue;
               break;
             }
 
@@ -5208,7 +5219,7 @@ Deno.serve(async (request: Request) => {
           try { result = JSON.parse(providerText); } catch {
             lastFailure = "invalid_json";
             console.warn("EMA chat provider returned invalid JSON", { provider: provider.name, model: modelCandidate });
-            if (provider.apinexFree || provider.experiential || provider.name === "Groq" || provider.openrouterFree || provider.zaiVision) continue;
+            if (provider.apinexFree || provider.experiential || provider.name === "Groq" || provider.name === "Cloudflare Workers AI" || provider.openrouterFree || provider.zaiVision) continue;
             break;
           }
           const firstChoice = result?.choices?.[0];
@@ -5222,7 +5233,7 @@ Deno.serve(async (request: Request) => {
           if (!Array.isArray(result?.choices) || !result.choices.length || (!hasResponseText && !hasToolCalls)) {
             lastFailure = "empty_choices_or_content";
             console.warn("EMA provider returned an empty completion; trying the next free model", { provider: provider.name, model: modelCandidate });
-            if (provider.apinexFree || provider.experiential || provider.name === "Groq" || provider.openrouterFree || provider.zaiVision) continue;
+            if (provider.apinexFree || provider.experiential || provider.name === "Groq" || provider.name === "Cloudflare Workers AI" || provider.openrouterFree || provider.zaiVision) continue;
             break;
           }
           const responseTextForVision = typeof responseContent === "string"
@@ -5235,7 +5246,7 @@ Deno.serve(async (request: Request) => {
             console.warn("EMA vision model declined image input; trying the next verified-free vision model", {
               provider: provider.name, model: modelCandidate,
             });
-            if (provider.apinexFree || provider.experiential || provider.name === "Groq" || provider.openrouterFree || provider.zaiVision) continue;
+            if (provider.apinexFree || provider.experiential || provider.name === "Groq" || provider.name === "Cloudflare Workers AI" || provider.openrouterFree || provider.zaiVision) continue;
             break;
           }
           usedProvider = provider.name;
