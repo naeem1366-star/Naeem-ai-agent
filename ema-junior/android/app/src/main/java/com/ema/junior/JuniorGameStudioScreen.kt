@@ -61,6 +61,7 @@ fun JuniorGameStudioScreen(api: JuniorApi, onBack: () -> Unit) {
     var html by remember { mutableStateOf("") }
     var versions by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
     var projects by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
+    var pendingDeleteProject by remember { mutableStateOf<JSONObject?>(null) }
     var showPreview by remember { mutableStateOf(true) }
     var previewError by remember { mutableStateOf("") }
     val exportHtml = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/html")) { uri ->
@@ -126,6 +127,33 @@ fun JuniorGameStudioScreen(api: JuniorApi, onBack: () -> Unit) {
                 revisionPrompt = ""
                 showPreview = true
                 status = "نسخه " + versionNo + " آماده‌ی اجراست."
+            }
+        }
+    }
+
+    fun deleteProject(id: String) {
+        scope.launch {
+            busy = true
+            error = ""
+            status = "در حال حذف بازی ذخیره‌شده…"
+            val result = api.gameStudio("delete", JSONObject().put("project_id", id))
+            busy = false
+            if (result.data?.optBoolean("deleted") == true) {
+                projects = projects.filterNot { it.optString("id") == id }
+                if (projectId == id) {
+                    projectId = ""
+                    title = ""
+                    summary = ""
+                    html = ""
+                    versions = emptyList()
+                    versionNo = 0
+                    showPreview = false
+                    revisionPrompt = ""
+                }
+                status = "بازی و نسخه‌های ذخیره‌شده‌اش حذف شدند."
+            } else {
+                error = result.error ?: "حذف بازی انجام نشد."
+                status = ""
             }
         }
     }
@@ -331,6 +359,13 @@ fun JuniorGameStudioScreen(api: JuniorApi, onBack: () -> Unit) {
                                 Text("نسخه " + project.optInt("current_version") + " · " + project.optString("dimension").uppercase(), color = StudioMuted, fontSize = 10.sp)
                             }
                             Icon(Icons.Rounded.ChevronLeft, null, tint = StudioCyan)
+                            IconButton(
+                                onClick = { pendingDeleteProject = project },
+                                enabled = !busy,
+                                modifier = Modifier.size(38.dp)
+                            ) {
+                                Icon(Icons.Rounded.Delete, contentDescription = "حذف بازی", tint = Color(0xFFFF8B8B))
+                            }
                         }
                     }
                 }
@@ -339,6 +374,29 @@ fun JuniorGameStudioScreen(api: JuniorApi, onBack: () -> Unit) {
 
         Text("ایما جونیور · استودیوی بازی‌سازی", color = StudioMuted, fontSize = 10.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(12.dp))
+    }
+
+    pendingDeleteProject?.let { project ->
+        AlertDialog(
+            onDismissRequest = { pendingDeleteProject = null },
+            title = { Text("حذف بازی؟", fontWeight = FontWeight.Bold) },
+            text = { Text("«${project.optString("title", "بازی من")}» و تمام نسخه‌های ذخیره‌شده‌اش حذف می‌شوند. این کار قابل بازگشت نیست.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    val id = project.optString("id")
+                    pendingDeleteProject = null
+                    if (id.isNotBlank()) deleteProject(id)
+                }) {
+                    Text("حذف دائمی", color = Color(0xFFE56F75))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDeleteProject = null }) { Text("انصراف") }
+            },
+            containerColor = StudioCard,
+            titleContentColor = StudioText,
+            textContentColor = StudioMuted
+        )
     }
 }
 
