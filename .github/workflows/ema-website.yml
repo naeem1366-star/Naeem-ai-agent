@@ -29,14 +29,18 @@ jobs:
           node --check website/ema-core-spaces.js
           node --check website/ema-particle-welcome.js
           node --check website/ema-particle-orb.js
+          node --check website/ema-entry-flow.js
           node --check app/src/main/assets/ema-particle-orb.js
           node <<'NODE'
           const fs = require('node:fs');
           const vm = require('node:vm');
           const html = fs.readFileSync('website/app.html', 'utf8');
-          for (const asset of ['ema-modules.js', 'ema-account.js', 'ema-social.js', 'ema-core-spaces.js', 'ema-modules.css', 'ema-account.css', 'ema-social.css', 'ema-core-spaces.css']) {
+          for (const asset of ['ema-modules.js', 'ema-account.js', 'ema-social.js', 'ema-core-spaces.js', 'ema-modules.css', 'ema-account.css', 'ema-social.css', 'ema-core-spaces.css', 'ema-entry-flow.js']) {
             if (!fs.existsSync('website/' + asset) || !html.includes(asset)) throw new Error('Missing web asset: ' + asset);
           }
+          if (!html.includes('id="ema-app-intro"') || !html.includes('id="chatTaskMode"') || !html.includes('id="chatTaskModel"') || !html.includes('signInGoogle')) throw new Error('Missing app entry, Google login, or chat media selectors');
+          const landing = fs.readFileSync('website/index.html', 'utf8');
+          if (!landing.includes('id="ema-welcome-video"') || !landing.includes('ema-entry-flow.js')) throw new Error('Missing landing intro video flow');
           if (!html.includes('id="view-tool-workspace"')) throw new Error('Missing module workspace view');
           for (const id of ['view-plus', 'view-plugins', 'agentsNav']) if (!html.includes('id="' + id + '"')) throw new Error('Missing core web space: ' + id);
           if (!html.includes('data-view="plus"') || !html.includes('data-view="plugins"')) throw new Error('Missing EMA Plus or connector navigation');
