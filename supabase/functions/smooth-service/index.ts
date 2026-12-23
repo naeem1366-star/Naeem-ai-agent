@@ -3328,7 +3328,17 @@ Deno.serve(async (request: Request) => {
               method: "POST", body: JSON.stringify({ p_reservation_id: access.reservationId, p_reason: "gisoo_video_http_" + upstream.status }),
             }).catch(() => null);
             access.reservationId = null;
-            return reply({ error: { code: "GISOO_VIDEO_CREATE_FAILED", message: "شروع ساخت ویدیو در گیسو ناموفق بود.", upstream_status: upstream.status } }, upstream.status === 402 ? 402 : 502);
+            if (upstream.status === 402) {
+              console.warn("EMA video service rejected request for billing/credit", { model: gisooModel, user_id: userId, status: 402 });
+              return reply({ error: {
+                code: "VIDEO_SERVICE_TEMPORARILY_UNAVAILABLE",
+                message: "در حال حاضر امکان انجام این درخواست وجود ندارد؛ لطفاً کمی بعد دوباره تلاش کنید. اعتبار رزروشدهٔ حساب ایما آزاد شده است.",
+              } }, 503);
+            }
+            return reply({ error: {
+              code: "VIDEO_CREATE_FAILED",
+              message: "ساخت ویدیو در حال حاضر انجام نشد؛ لطفاً کمی بعد دوباره تلاش کنید.",
+            } }, 502);
           }
           const job = JSON.parse(raw);
           const upstreamId = String(job?.id || job?.data?.id || "");
@@ -3367,8 +3377,8 @@ Deno.serve(async (request: Request) => {
           const status = code === "PAID_ACCESS_REQUIRED" || code === "INSUFFICIENT_AI_CREDIT" ? 402 :
             code === "ACCOUNT_NOT_ACTIVE" ? 403 : 503;
           return reply({ error: { code, message: code === "PAID_ACCESS_REQUIRED" ? "برای ساخت ویدیو ابتدا کیف پول EMA را شارژ کن." :
-            code === "INSUFFICIENT_AI_CREDIT" ? "اعتبار کیف پول برای ساخت ویدیو کافی نیست." :
-            "ساخت ویدیو با گیسو ناموفق بود؛ قیمت و دسترسی مدل را بررسی کن." } }, status);
+            code === "INSUFFICIENT_AI_CREDIT" ? "اعتبار حساب ایما برای ساخت این ویدیو کافی نیست؛ لطفاً حساب خود را شارژ کنید." :
+            "در حال حاضر ساخت ویدیو انجام نشد؛ لطفاً کمی بعد دوباره تلاش کن." } }, status);
         }
       }
 
