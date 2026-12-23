@@ -4695,13 +4695,13 @@ Deno.serve(async (request: Request) => {
     const configuredFreeProviders = aiProviderConfigs().filter((provider) =>
       provider.model && (!containsImage || !!provider.visionModel) &&
       (!provider.experiential || String(provider.model).endsWith(":free")) &&
-      ["Cloudflare Workers AI", "Groq", "Experiential Labs"].includes(provider.name)
+      ["Cloudflare Workers AI", "Groq"].includes(provider.name)
     );
     const selectedFreeProvider = requestedProvider.startsWith("experiential_")
       ? "Experiential Labs"
       : requestedProvider === "groq" ? "Groq" : "";
     const freeProviderPriority = (provider: any) =>
-      provider.name === "Cloudflare Workers AI" ? 0 : provider.name === "Groq" ? 1 : provider.name === "Experiential Labs" ? 2 : 9;
+      provider.name === "Cloudflare Workers AI" ? 0 : provider.name === "Groq" ? 1 : 9;
     const orderedFreeProviders = [...configuredFreeProviders].sort((a, b) =>
       freeProviderPriority(a) - freeProviderPriority(b)
     );
@@ -5031,7 +5031,7 @@ Deno.serve(async (request: Request) => {
           providerPayload.model = modelCandidate;
           const attemptStartedAt = Date.now();
           console.info("EMA free chat attempt started", { provider: provider.name, model: modelCandidate, attempt: fallbackAttempts });
-          const providerResponseTimeoutMs = provider.openrouterFree ? 5000 : provider.name === "Groq" ? 8000 : 5000;
+          const providerResponseTimeoutMs = provider.name === "Cloudflare Workers AI" ? 20000 : provider.name === "Groq" ? 8000 : 5000;
           const upstream = await callChatProvider(provider, providerPayload, providerResponseTimeoutMs);
           if (!upstream.ok) {
             const providerText = await upstream.text();
