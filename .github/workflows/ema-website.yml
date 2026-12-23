@@ -5,11 +5,6 @@ on:
     paths:
       - 'website/**'
       - '.github/workflows/ema-website.yml'
-  pull_request:
-    branches: [main]
-    paths:
-      - 'website/**'
-      - '.github/workflows/ema-website.yml'
   workflow_dispatch:
 permissions:
   contents: read
