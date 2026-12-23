@@ -995,7 +995,7 @@ Deno.serve(async (request: Request) => {
       const providers = aiProviderConfigs();
       const paidChatFallbacksEnabled = Deno.env.get("EMA_CHAT_PAID_FALLBACK_ENABLED") === "true";
       const chatOrder = providers.filter((provider) =>
-        provider.name === "Cloudflare Workers AI" || provider.name === "Groq" || provider.name === "Experiential Labs" ||
+        provider.name === "Cloudflare Workers AI" || provider.name === "Groq" ||
         (paidChatFallbacksEnabled && ["Z.ai", "Gemini", "NetArz", "GapGPT", "OpenRouter"].includes(provider.name))
       ).sort((a, b) => {
         const rank = (provider: any) => provider.name === "Cloudflare Workers AI" ? 0 : provider.name === "Groq" ? 1
