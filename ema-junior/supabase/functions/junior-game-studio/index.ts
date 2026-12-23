@@ -153,21 +153,47 @@ Deno.serve(async (req: Request) => {
   ? "Build a new game from this brief.\nGenre: " + genre + "\nDimension: " + dimension + "\nBrief: " + prompt
   : "Revise the existing complete game according to the instruction. Preserve working features unless asked to change them. Return the entire updated HTML document, not a patch.\nRevision instruction: " + prompt + "\nCurrent complete HTML:\n" + currentHtml;
  try {
+  const fallbackTitle = action === "revise" ? String(project?.title ?? "بازی من") : prompt.slice(0, 50);
+  const messages = [{ role: "system", content: SYSTEM_PROMPT }, { role: "user", content: userInstruction }];
   const providerResponse = await fetch("https://api.groq.com/openai/v1/chat/completions", {
    method: "POST",
    headers: { "Authorization": "Bearer " + groqKey, "Content-Type": "application/json" },
-   body: JSON.stringify({ model: "openai/gpt-oss-120b", messages: [{ role: "system", content: SYSTEM_PROMPT }, { role: "user", content: userInstruction }], temperature: action === "generate" ? 0.35 : 0.25, max_completion_tokens: 7000 }),
-   signal: AbortSignal.timeout(105000)
+   body: JSON.stringify({ model: "openai/gpt-oss-120b", messages, temperature: action === "generate" ? 0.3 : 0.2, max_completion_tokens: 14000 }),
+   signal: AbortSignal.timeout(70000)
   });
   if (!providerResponse.ok) {
    if (providerResponse.status === 429) return reply({ error: "provider_rate_limited" }, 429);
    if (providerResponse.status === 401 || providerResponse.status === 403) return reply({ error: "provider_auth_failed" }, 502);
    return reply({ error: "game_generation_failed", provider_status: providerResponse.status }, 502);
   }
-  const result = await providerResponse.json(); const content = result?.choices?.[0]?.message?.content;
+  const result = await providerResponse.json();
+  let content = result?.choices?.[0]?.message?.content;
   if (typeof content !== "string" || !content.trim()) return reply({ error: "empty_game_response" }, 502);
-  const fallbackTitle = action === "revise" ? String(project?.title ?? "بازی من") : prompt.slice(0, 50);
-  const generated = extractModelGame(content, fallbackTitle); const html = hardenHtml(generated.html, dimension);
+  let generated = extractModelGame(content, fallbackTitle);
+  let html = hardenHtml(generated.html, dimension);
+  // One bounded repair pass catches truncated or malformed model output before it is saved.
+  if (!html) {
+   const repairMessages = [
+    ...messages,
+    { role: "assistant", content },
+    { role: "user", content: "Your previous response was incomplete or malformed. Rebuild and return the ENTIRE finished standalone HTML5 game as one valid JSON object with title, summary, and html. Do not abbreviate, omit code, use placeholders, or stop mid-function. Ensure the document ends with </script></body></html>. For 3D, ensure a visible WebGL scene actually renders before gameplay and all shaders/programs compile. Keep the requested game mechanics and mobile controls." }
+   ];
+   const repairResponse = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+    method: "POST",
+    headers: { "Authorization": "Bearer " + groqKey, "Content-Type": "application/json" },
+    body: JSON.stringify({ model: "openai/gpt-oss-120b", messages: repairMessages, temperature: 0.15, max_completion_tokens: 14000 }),
+    signal: AbortSignal.timeout(45000)
+   });
+   if (repairResponse.ok) {
+    const repairedResult = await repairResponse.json();
+    const repairedContent = repairedResult?.choices?.[0]?.message?.content;
+    if (typeof repairedContent === "string" && repairedContent.trim()) {
+     const repairedGame = extractModelGame(repairedContent, fallbackTitle);
+     const repairedHtml = hardenHtml(repairedGame.html, dimension);
+     if (repairedHtml) { generated = repairedGame; html = repairedHtml; }
+    }
+   }
+  }
   if (!html) return reply({ error: "invalid_game_output" }, 502);
   let projectId: string;
   if (action === "generate") {
