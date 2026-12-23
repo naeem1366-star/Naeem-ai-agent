@@ -1001,6 +1001,7 @@ fun NaeemApp(
 ) {
     val context = LocalContext.current
     val emaPicker = remember { EmaModelPickerState() }
+    var modelPriceFilter by remember { mutableStateOf("all") }
     val profilePrefs = remember { context.getSharedPreferences("naeem_user_profile", Context.MODE_PRIVATE) }
     val toolbarTutorialPrefs = remember { context.getSharedPreferences("naeem_app_state", Context.MODE_PRIVATE) }
     var appLanguage by remember { mutableStateOf(context.getSharedPreferences("naeem_app_state", Context.MODE_PRIVATE).getString("app_language", "en") ?: "en") }
@@ -3635,6 +3636,10 @@ fun NaeemApp(
                                 val q = emaChatModelSearch.trim()
                                 q.isBlank() || option.name.contains(q, true) || option.id.contains(q, true) || option.description.contains(q, true)
                             }
+                            val priceFilteredModels = modelsForProvider.filter { option ->
+                                val free = option.isFree || option.id.endsWith(":free", true) || isFreeCatalogPrice(option.price)
+                                modelPriceFilter == "all" || (modelPriceFilter == "free" && free) || (modelPriceFilter == "paid" && !free && (option.pricingRates.values.any { it > 0.0 } || option.price.isNotBlank()))
+                            }
                             AlertDialog(
                                 onDismissRequest = { showEmaChatModelPicker = false },
                                 modifier = Modifier.fillMaxWidth(0.90f).widthIn(max = 360.dp).heightIn(max = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp * 0.80f).coerceAtMost(560.dp)),
@@ -3748,9 +3753,14 @@ fun NaeemApp(
                                         } else {
                                             TextButton(onClick = { emaPicker.modelPickerStep = 1; emaPicker.modelPickerProvider = "" }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) { Text("‹ شرکت‌ها", color = Gold, fontSize = 10.sp) }
                                             Text(emaPicker.modelPickerProvider, color = Gold, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                listOf("all" to "همه مدل‌ها", "free" to "رایگان", "paid" to "پولی").forEach { (key, label) ->
+                                                    FilterChip(selected = modelPriceFilter == key, onClick = { modelPriceFilter = key }, label = { Text(label, fontSize = 10.sp) })
+                                                }
+                                            }
                                             OutlinedTextField(value = emaChatModelSearch, onValueChange = { emaChatModelSearch = it }, modifier = Modifier.fillMaxWidth().height(46.dp), singleLine = true, textStyle = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp), placeholder = { Text("جست‌وجوی مدل", fontSize = 11.sp) })
                                             LazyColumn(Modifier.fillMaxWidth().heightIn(max = 250.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                                items(modelsForProvider, key = { it.id }) { option ->
+                                                items(priceFilteredModels, key = { it.id }) { option ->
                                                     val free = option.isFree || option.id.endsWith(":free", true) || isFreeCatalogPrice(option.price)
                                                     val hasPrice = option.pricingRates.values.any { it > 0.0 } || option.price.isNotBlank()
                                                     val selected = (emaPicker.modelPickerCategory == "chat" && emaPicker.selectedComposerModelType == "chat" && selectedChatProvider == "gisoo" && model == option.id) || (emaPicker.modelPickerCategory == "image" && imageModel.removePrefix("gisoo:") == option.id) || (emaPicker.modelPickerCategory == "video" && selectedProfessionalVideoModel.removePrefix("gisoo:") == option.id)
@@ -3776,7 +3786,7 @@ fun NaeemApp(
                                                         }
                                                     }
                                                 }
-                                                if (modelsForProvider.isEmpty()) item { Text("مدلی برای این شرکت و فعالیت پیدا نشد.", color = Muted, fontSize = 11.sp) }
+                                                if (priceFilteredModels.isEmpty()) item { Text("در این فیلتر مدلی برای این شرکت و فعالیت پیدا نشد.", color = Muted, fontSize = 11.sp) }
                                             }
                                         }
                                     }
