@@ -3963,6 +3963,9 @@ fun NaeemApp(
                         }
                         if (showChatToolChooser) {
                             val tool = pendingChatToolType
+                            val visibleToolModels = pendingChatToolModels.filter { option ->
+                                modelPriceFilter == "all" || (modelPriceFilter == "free" && option.isFree) || (modelPriceFilter == "paid" && !option.isFree && option.price.isNotBlank())
+                            }
                             BoxWithConstraints(
                                 modifier = Modifier.fillMaxSize()
                                     .background(Color.Black.copy(alpha = 0.68f))
@@ -4016,6 +4019,13 @@ fun NaeemApp(
                                             }
                                         } else {
                                         Text(tool?.hintFa.orEmpty(), color = Color.White, style = MaterialTheme.typography.bodySmall)
+                                        if (pendingChatToolModels.isNotEmpty() && !pendingChatToolLoading) {
+                                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                listOf("all" to "همه مدل‌ها", "free" to "رایگان", "paid" to "پولی").forEach { (key, label) ->
+                                                    FilterChip(selected = modelPriceFilter == key, onClick = { modelPriceFilter = key }, label = { Text(label, fontSize = 10.sp) })
+                                                }
+                                            }
+                                        }
                                         if (tool == ChatToolIntentType.VIDEO) {
                                             Text(
                                                 if (pendingChatToolReference.isNullOrBlank()) "عکس یا ویدئوی مرجع را می‌توانی در صفحه بعد اضافه کنی."
@@ -4057,7 +4067,7 @@ fun NaeemApp(
                                             if (pendingChatToolModels.isNotEmpty()) {
                                                 Text("یا یکی از مدل‌های پولی را انتخاب کن", color = Muted, style = MaterialTheme.typography.labelSmall)
                                                 LazyColumn(Modifier.fillMaxWidth().heightIn(max = 190.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                                    items(pendingChatToolModels, key = { it.id }) { option ->
+                                                    items(visibleToolModels, key = { it.id }) { option ->
                                                         val isSelected = pendingChatToolSelectedModel?.id == option.id
                                                         Surface(
                                                             onClick = { pendingChatToolSelectedModel = option },
@@ -4118,10 +4128,10 @@ fun NaeemApp(
                                                         Text("انتخاب خودکار فعال شد. اگر مدل پولی باشد، هزینه پیش از اجرا جداگانه تأیید می‌شود.", color = Color(0xFF9ED8B0), style = MaterialTheme.typography.labelSmall)
                                                     }
                                                 }
-                                                if (emaPicker.pendingChatToolSelectionMode == "manual" && pendingChatToolModels.isNotEmpty()) {
+                                                if (emaPicker.pendingChatToolSelectionMode == "manual" && visibleToolModels.isNotEmpty()) {
                                                     Text("یا خودت یکی از مدل‌های موجود را انتخاب کن:", color = Color.White, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelSmall)
                                                     LazyColumn(Modifier.fillMaxWidth().heightIn(max = 230.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                                        items(pendingChatToolModels.filter { it.id != recommended?.id }.take(4), key = { it.id }) { option ->
+                                                        items(visibleToolModels.filter { it.id != recommended?.id }.take(4), key = { it.id }) { option ->
                                                             val selected = pendingChatToolSelectedModel?.id == option.id
                                                             Surface(
                                                                 onClick = { emaPicker.pendingChatToolSelectionMode = "manual"; pendingChatToolSelectedModel = option },
