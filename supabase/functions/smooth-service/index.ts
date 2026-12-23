@@ -441,7 +441,7 @@ Deno.serve(async (request: Request) => {
       ...(cloudflareToken && cloudflareAccountId && cloudflareFreeOnly ? [{
         name: "Cloudflare Workers AI", key: cloudflareToken,
         base: "https://api.cloudflare.com/client/v4/accounts/" + cloudflareAccountId + "/ai/v1",
-        model: "@cf/zai-org/glm-4.7-flash",
+        model: "@cf/meta/llama-3.1-8b-instruct-fast",
         visionModel: "@cf/meta/llama-3.2-11b-vision-instruct",
         imageModel: "@cf/black-forest-labs/flux-1-schnell",
         speechModel: "", cloudflare: true,
@@ -5006,8 +5006,8 @@ Deno.serve(async (request: Request) => {
                     "@cf/mistral/mistral-small-3.1-24b-instruct",
                   ]
                 : [
+                    "@cf/meta/llama-3.1-8b-instruct-fast",
                     "@cf/zai-org/glm-4.7-flash",
-                    "@cf/meta/llama-3.1-8b-instruct-fp8",
                   ])
               : [String(providerPayload.model || "")].filter(Boolean);
         if (provider.experiential && requestedProvider === "experiential_luna") modelCandidates = modelCandidates.filter((id) => /gpt-6-luna|luna/i.test(id));
@@ -5050,7 +5050,7 @@ Deno.serve(async (request: Request) => {
           providerPayload.model = modelCandidate;
           const attemptStartedAt = Date.now();
           console.info("EMA free chat attempt started", { provider: provider.name, model: modelCandidate, attempt: fallbackAttempts });
-          const providerResponseTimeoutMs = provider.name === "Cloudflare Workers AI" ? 20000 : provider.name === "Groq" ? 8000 : 5000;
+          const providerResponseTimeoutMs = provider.name === "Cloudflare Workers AI" ? 16000 : provider.name === "Groq" ? 8000 : 5000;
           const upstream = await callChatProvider(provider, providerPayload, providerResponseTimeoutMs);
           if (!upstream.ok) {
             const providerText = await upstream.text();
@@ -5148,7 +5148,7 @@ Deno.serve(async (request: Request) => {
               let timer: ReturnType<typeof setTimeout> | undefined;
               const readPromise = upstreamReader.read().then((value) => ({ kind: "read" as const, value }));
               const timeoutPromise = new Promise<{ kind: "timeout" }>((resolve) => {
-                const firstTokenWaitMs = provider.apinexFree && /claude-opus-4\.6/i.test(modelCandidate) ? 3500 : 1200;
+                const firstTokenWaitMs = provider.cloudflare ? 7000 : provider.apinexFree && /claude-opus-4\.6/i.test(modelCandidate) ? 3500 : 1200;
                 timer = setTimeout(() => resolve({ kind: "timeout" }), firstTokenWaitMs);
               });
               const outcome = await Promise.race([readPromise, timeoutPromise]);
