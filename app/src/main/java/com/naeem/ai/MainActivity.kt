@@ -3624,26 +3624,7 @@ fun NaeemApp(
                                     Icon(Icons.Default.Fingerprint, contentDescription = if (isEnglish) "My Digital DNA" else "شناخت دیجیتال من", tint = SupraGlass.Ice)
                                 }
 
-                            IconButton(
-                                onClick = { showWorkspace = true },
-                                enabled = !busy,
-                                modifier = Modifier.size(32.dp).padding(start = 2.dp).onGloballyPositioned { toolbarPlusBounds = it.boundsInWindow() }
-                            ) {
-                                Row(
-                                    Modifier.width(30.dp).height(25.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.Center
-                                ) {
-                                    Text("+", color = SupraGlass.Ice, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                                    Icon(
-                                        painterResource(R.drawable.ic_brain_small),
-                                        contentDescription = if (isEnglish) "Intelligence" else "اینتلیجنس",
-                                        tint = SupraGlass.Ice,
-                                        modifier = Modifier.size(17.dp).padding(horizontal = 1.dp)
-                                    )
-                                    Text("+", color = SupraGlass.Ice, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                                }
-                            }
+
 
                             }
                         }
