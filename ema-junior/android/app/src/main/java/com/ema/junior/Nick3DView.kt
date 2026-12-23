@@ -45,14 +45,14 @@ private class NickRenderer : GLSurfaceView.Renderer {
     private val modelMatrix = FloatArray(16)
     private val mv = FloatArray(16)
     private val mvpMatrix = FloatArray(16)
-    private val white = floatArrayOf(.34f,.48f,.66f,1f)
-    private val silver = floatArrayOf(.12f,.22f,.36f,1f)
-    private val dark = floatArrayOf(.012f,.035f,.085f,1f)
-    private val cyan = floatArrayOf(.025f,.62f,.98f,1f)
-    private val blue = floatArrayOf(.025f,.16f,.46f,1f)
-    private val gold = floatArrayOf(.025f,.16f,.46f,1f)
-    private val black = floatArrayOf(.004f,.012f,.03f,1f)
-    private val eyeBlue = floatArrayOf(.02f,.48f,1f,1f)
+    private val white = floatArrayOf(.018f,.055f,.13f,1f)
+    private val silver = floatArrayOf(.075f,.18f,.34f,1f)
+    private val dark = floatArrayOf(.008f,.022f,.06f,1f)
+    private val cyan = floatArrayOf(.025f,.68f,1f,1f)
+    private val blue = floatArrayOf(.025f,.19f,.52f,1f)
+    private val gold = floatArrayOf(.025f,.19f,.52f,1f)
+    private val black = floatArrayOf(.003f,.009f,.025f,1f)
+    private val eyeBlue = floatArrayOf(.025f,.52f,1f,1f)
     private val start = System.nanoTime()
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
@@ -116,7 +116,7 @@ private class NickRenderer : GLSurfaceView.Renderer {
         ball(0f,-.48f,.435f,.29f,.31f,.055f,dark)
         ball(0f,-.48f,.475f,.235f,.255f,.035f,cyan)
         ball(0f,-.48f,.505f,.175f,.195f,.025f,blue)
-        ball(0f,-.48f,.53f,.105f,.12f,.018f,white)
+        ball(0f,-.48f,.53f,.105f,.12f,.018f,cyan)
         for (side in listOf(-1f,1f)) {
             ball(side*.34f,-.28f,.30f,.075f,.10f,.06f,cyan)
             ball(side*.37f,-.82f,.24f,.12f,.075f,.08f,blue)
@@ -145,7 +145,7 @@ private class NickRenderer : GLSurfaceView.Renderer {
             ball(side*.37f,.91f,.855f,.205f,.235f*blink,.075f,black)
             ball(side*.37f,.91f,.914f,.145f,.17f*blink,.045f,eyeBlue)
             ball(side*.37f,.91f,.95f,.075f,.095f*blink,.025f,black)
-            ball(side*.32f,1.00f,.985f,.045f,.05f,.018f,white)
+            ball(side*.32f,1.00f,.985f,.045f,.05f,.018f,cyan)
             // expressive brows and cheek lights
             ball(side*.37f,1.27f,.80f,.25f,.055f,.055f,dark)
             ball(side*.57f,.52f,.82f,.075f,.055f,.035f,cyan)
@@ -159,7 +159,7 @@ private class NickRenderer : GLSurfaceView.Renderer {
         // antenna with glowing tip
         stick(0f,1.48f,0f,-.10f,.42f,0f,.045f,gold)
         ball(0f,1.94f,0f,.11f,.11f,.11f,cyan)
-        ball(0f,1.94f,.065f,.045f,.045f,.045f,white)
+        ball(0f,1.94f,.065f,.045f,.045f,.045f,cyan)
         // Arms stay relaxed during speech; only the mouth and jaw animate.
         val swing=if(speaking) 0f else sin(t*1.05).toFloat()*.018f
         for(side in listOf(-1f,1f)){
