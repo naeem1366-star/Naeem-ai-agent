@@ -86,6 +86,7 @@ body.authenticated .auth-gate{display:none!important}
 .auth-gate .gate-note{font-size:10px;color:#8292ae}
 .auth-gate-actions{display:flex;justify-content:center;flex-wrap:wrap;gap:9px;margin-top:8px}
 .auth-gate-actions .btn{min-width:145px}
+.auth-gate-actions #authGateGoogleBtn{background:linear-gradient(110deg,#8ce9dc,#93b6ff);color:#071524;border:0;font-weight:800;min-width:210px}.gate-auth-status{min-height:18px;color:#ffb6b6!important;font-size:11px!important;max-width:440px}.gate-auth-status:empty{display:none}
 .module{min-height:108px;padding:14px}
 .module .symbol{font-size:19px;line-height:1.1;margin-bottom:6px}
 .module b{font-size:12px}
@@ -216,15 +217,16 @@ body.tools-collapsed .side{width:0;padding-left:0;padding-right:0;border:0;overf
 @media(max-width:700px){.chat-media-toolbar{gap:7px}.chat-media-toolbar .chat-control{flex:1 1 42%;min-width:0}.chat-task-hint{flex-basis:100%;padding:0}}
 </style><style id="ema-chat-entry-fix">body.authenticated #authBtn{display:none!important}#view-chat.active{display:block!important;visibility:visible!important;opacity:1!important}#view-chat.active .chatbox,#view-chat.active .messages,#view-chat.active .compose{visibility:visible!important;opacity:1!important}#view-chat.active .compose{display:flex!important}</style><link rel="stylesheet" href="ema-modules.css"><link rel="stylesheet" href="ema-account.css"><link rel="stylesheet" href="ema-social.css"><link rel="stylesheet" href="ema-core-spaces.css"></head>
 <body class="chat-active">
-<section class="ema-entry-splash" id="ema-app-intro" aria-label="ویدیوی معرفی ایما"><video id="ema-app-intro-video" autoplay muted playsinline preload="auto"><source src="preview60fps.mp4" type="video/mp4"></video><div class="ema-entry-overlay"><span>EMA · YOUR LIFE · ONE INTELLIGENCE</span><button class="btn" id="ema-app-intro-action" type="button" hidden>شروع برنامه</button></div></section>
+<section class="ema-entry-splash" id="ema-app-intro" aria-label="ویدیوی معرفی ایما"><video id="ema-app-intro-video" autoplay muted playsinline preload="auto"><source src="preview60fps.mp4" type="video/mp4"></video><div class="ema-entry-overlay"><span>EMA · YOUR LIFE · ONE INTELLIGENCE</span></div></section>
 <section class="auth-gate" id="authGate" aria-label="ورود به ایما">
  <div class="auth-gate-inner">
   <div class="auth-gate-brand"><div><strong>EMA</strong><small>YOUR LIFE · ONE INTELLIGENCE</small></div></div>
   
   <h1>اول وارد دنیای ایما شو</h1>
   <p>برای شروع، با ایمیلت حساب ایما را بساز یا وارد حساب قبلی‌ات شو. بعد از ورود، گفت‌وگو، حافظه، سلامت، امور مالی، جست‌وجوی عمیق و بقیهٔ ابزارها در دسترس تو قرار می‌گیرند.</p>
-  <div class="auth-gate-actions"><button class="btn" type="button" onclick="signInGoogle()">ورود با گوگل</button><button class="btn secondary" type="button" onclick="openAuth()">ورود با ایمیل</button></div>
-  <div class="gate-note">نسخه آزمایشی وب</div>
+  <div class="auth-gate-actions"><button class="btn" id="authGateGoogleBtn" type="button" onclick="signInGoogle()">ورود با حساب Google</button><button class="btn secondary" type="button" onclick="openAuth()">ورود با ایمیل</button></div>
+  <p id="authGateError" class="gate-auth-status" role="status" aria-live="polite"></p>
+  <div class="gate-note">ورود امن با حساب Google یا ایمیل</div>
  </div>
 </section>
 <div class="shell">
@@ -771,7 +773,7 @@ async function ensureAuthReady(){
     const loaded=await loadSupabaseClient();
     if(!loaded)throw new Error(authBootstrapError||"کتابخانهٔ Supabase از CDNهای جایگزین بارگذاری نشد. ممکن است مرورگر یا شبکه دسترسی به CDN را مسدود کرده باشد.");
    }
-   sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+   sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:"pkce"}});
    initAuth().catch(e=>console.warn("EMA auth initialization:",e));
    authBootstrapError="";
    return true;
@@ -791,7 +793,38 @@ async function sendPasswordReset(){const email=$("authEmail").value.trim();if(!e
 function showPasswordRecovery(){ $("authModal").classList.add("show");$("authTitle").textContent="تنظیم رمز عبور جدید";$("authIntro").textContent="رمز جدید و امنی برای حساب EMA انتخاب کن."; $("authEmail").style.display="none";$("authPassword").value="";$("authPassword").placeholder="رمز جدید (حداقل ۸ کاراکتر)";$("authPassword").autocomplete="new-password";$("authNormalActions").style.display="none";$("authResetActions").style.display="flex";$("togglePasswordBtn").style.display="block";$("authError").textContent="" }
 async function saveNewPassword(){const password=$("authPassword").value;if(password.length<8){$("authError").textContent="رمز جدید باید حداقل ۸ کاراکتر باشد.";return}const b=$("saveNewPasswordBtn");b.disabled=true;b.textContent="در حال ذخیره…";try{const {error}=await withAuthTimeout(sb.auth.updateUser({password}),20000,"ذخیره رمز جدید بیش از حد طول کشید.");if(error)throw error;$("authError").textContent="رمز عبور با موفقیت تغییر کرد. حالا می‌توانی وارد ایما شوی.";setTimeout(()=>{closeAuth();location.hash="";location.reload()},1200)}catch(e){$("authError").textContent=e.message||"تغییر رمز انجام نشد؛ لینک بازیابی را دوباره باز کن."}finally{b.disabled=false;b.textContent="ثبت رمز جدید"}}
 $("authBtn").onclick=openAuth;
-async function signInGoogle(){const ready=await ensureAuthReady();if(!ready){$("authError").textContent=authBootstrapError||"سرویس ورود در دسترس نیست.";return}const btn=$("googleSignInBtn");if(btn){btn.disabled=true;btn.textContent="در حال انتقال به Google…"}try{const {data,error}=await withAuthTimeout(sb.auth.signInWithOAuth({provider:"google",options:{redirectTo:window.location.origin+window.location.pathname,queryParams:{access_type:"offline",prompt:"select_account"}}}),20000,"شروع ورود گوگل بیش از حد طول کشید.");if(error)throw error;if(data?.url){$("authError").textContent="در حال انتقال امن به صفحه ورود گوگل…";}}catch(e){const message=e.message||"ورود با گوگل انجام نشد.";if($("authError"))$("authError").textContent=message;if(btn){btn.disabled=false;btn.textContent="ورود با حساب Google"}toast("ورود گوگل: "+message)}}
+async function signInGoogle(){
+ const buttons=[$("authGateGoogleBtn"),$("googleSignInBtn")].filter(Boolean);
+ const labels=new Map(buttons.map(b=>[b,b.textContent]));
+ const showMessage=message=>{
+  if($("authGateError"))$("authGateError").textContent=message||"";
+  if($("authError"))$("authError").textContent=message||"";
+ };
+ buttons.forEach(b=>{b.disabled=true;b.textContent="در حال اتصال به Google…"});
+ showMessage("در حال آماده‌سازی ورود امن با گوگل…");
+ try{
+  const ready=await ensureAuthReady();
+  if(!ready)throw new Error(authBootstrapError||"سرویس ورود در دسترس نیست. اتصال اینترنت را بررسی و دوباره تلاش کن.");
+  const redirectTo="https://emaplatform.ir/app";
+  const {data,error}=await withAuthTimeout(sb.auth.signInWithOAuth({
+   provider:"google",
+   options:{
+    redirectTo,
+    skipBrowserRedirect:true,
+    queryParams:{access_type:"offline",prompt:"select_account"}
+   }
+  }),25000,"اتصال به سرویس ورود گوگل بیش از حد طول کشید.");
+  if(error)throw error;
+  if(!data?.url)throw new Error("نشانی ورود گوگل از سرویس دریافت نشد. کمی بعد دوباره تلاش کن.");
+  showMessage("در حال انتقال امن به حساب Google…");
+  window.location.assign(data.url);
+ }catch(e){
+  const message=e?.message||"ورود با گوگل انجام نشد. دوباره تلاش کن.";
+  showMessage(message);
+  buttons.forEach(b=>{b.disabled=false;b.textContent=labels.get(b)||"ورود با حساب Google"});
+  toast("ورود گوگل: "+message);
+ }
+}
 async function signIn(){const email=$("authEmail").value.trim(),password=$("authPassword").value;if(!email||!password){$("authError").textContent="ایمیل و رمز عبور را وارد کن.";return}const ready=await ensureAuthReady();if(!ready){$("authError").textContent="سرویس ورود بارگذاری نشد. اتصال اینترنت را بررسی و دوباره تلاش کن.";return}const btn=$("signInBtn"),old=btn.textContent;btn.disabled=true;btn.textContent="در حال ورود…";$("authError").textContent="";try{const {data,error}=await withAuthTimeout(sb.auth.signInWithPassword({email,password}),20000,"پاسخ سرویس ورود بیش از حد طول کشید. دوباره تلاش کن.");if(error)throw error;if(!data.session)throw new Error("ورود انجام نشد؛ نشست کاربری دریافت نشد.");authChanged(data.session);showChatAfterLogin();loadLatestConversation().catch(()=>{});toast("با موفقیت وارد شدی.")}catch(e){$("authError").textContent=e.message||"ورود ناموفق بود. دوباره تلاش کن."}finally{btn.disabled=false;btn.textContent=old}}
 async function signUp(){const email=$("authEmail").value.trim(),password=$("authPassword").value;if(!email||password.length<8){$("authError").textContent="ایمیل معتبر و رمز حداقل ۸ کاراکتری وارد کن.";return}const ready=await ensureAuthReady();if(!ready){$("authError").textContent="سرویس ثبت‌نام بارگذاری نشد. اتصال اینترنت را بررسی و دوباره تلاش کن.";return}const btn=$("signUpBtn"),old=btn.textContent;btn.disabled=true;btn.textContent="در حال ثبت‌نام…";$("authError").textContent="";try{const {data,error}=await withAuthTimeout(sb.auth.signUp({email,password}),20000,"پاسخ سرویس ثبت‌نام بیش از حد طول کشید. دوباره تلاش کن.");if(error)throw error;if(data.session){authChanged(data.session);showChatAfterLogin();loadLatestConversation().catch(()=>{});toast("حساب ساخته شد.")}else $("authError").textContent="درخواست ثبت‌نام ارسال شد؛ اگر تأیید ایمیل فعال باشد، صندوق ورودی را بررسی کن."}catch(e){$("authError").textContent=e.message||"ثبت‌نام ناموفق بود. دوباره تلاش کن."}finally{btn.disabled=false;btn.textContent=old}}
 let emaGiftCheckedUserId="";async function claimEmaLoginGift(session){if(!session?.user?.id||!sb||emaGiftCheckedUserId===session.user.id)return;emaGiftCheckedUserId=session.user.id;try{const {data,error}=await sb.rpc("ema_claim_login_gift");if(error)throw error;if(data?.granted){toast("🎁 ۵۰۰ کردیت هدیه گرفتید! به کیف پول EMA اضافه شد.");}await refreshCreditBadge();}catch(e){console.warn("EMA login gift claim failed",e?.message||e);refreshCreditBadge().catch(()=>{});}}
