@@ -179,8 +179,9 @@ private class NickRenderer : GLSurfaceView.Renderer {
         GLES20.glUniform4fv(color,1,c,0)
         vertices.position(0); GLES20.glEnableVertexAttribArray(pos); GLES20.glVertexAttribPointer(pos,3,GLES20.GL_FLOAT,false,24,vertices)
         vertices.position(3); GLES20.glEnableVertexAttribArray(normal); GLES20.glVertexAttribPointer(normal,3,GLES20.GL_FLOAT,false,24,vertices)
-        indices?.position(0)
-        GLES20.glDrawElements(GLES20.GL_TRIANGLES,indexCount,GLES20.GL_UNSIGNED_SHORT,indices)
+        val idx = indices ?: return
+        idx.position(0)
+        GLES20.glDrawElements(GLES20.GL_TRIANGLES,indexCount,GLES20.GL_UNSIGNED_SHORT,idx)
     }
     private fun makeSphere(){
         val lat=24; val lon=32; val v=ArrayList<Float>(); val ix=ArrayList<Short>()
