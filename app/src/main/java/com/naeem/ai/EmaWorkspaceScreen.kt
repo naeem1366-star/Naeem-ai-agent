@@ -385,6 +385,45 @@ fun EmaWorkspaceScreen(
         }
     }
 
+    suspend fun startWorkspaceMission() {
+        if (accessToken.isBlank()) {
+            onRequestLogin()
+            return
+        }
+        if (activeTaskId.isNotBlank()) {
+            selectedTab = "office"
+            return
+        }
+        busy = true
+        error = ""
+        notice = ""
+        try {
+            val token = accessTokenProvider().ifBlank { accessToken }
+            if (token.isBlank()) throw IllegalStateException("نشست ورود معتبر نیست؛ دوباره وارد حساب شو.")
+            if (availableModels.none { it.free }) throw IllegalStateException("هیچ مدل رایگان قابل‌فراخوانی برای شروع مأموریت در دسترس نیست.")
+            team = assignedTeam
+            val title = projectTitle.ifBlank { projectType }
+            val result = client.createTask(token, title, "$projectType. $projectGoal", false, emptyMap(), "", "roundtable")
+            activeTaskId = result.task.id
+            memoryStore.saveProject(result.task.id, title, projectType, projectGoal)
+            taskDetail = null
+            activeAgentKey = null
+            taskSaved = false
+            selectedAgent = null
+            wizardStep = 0
+            selectedTab = "office"
+            hasRestoredProject = true
+            notice = "پنج همکار هوشمند مأموریت را به‌صورت خودکار شروع کردند. شناسه: ${result.task.id.take(8)}"
+            val projectMemory = "پروژه: $title — هدف: $projectGoal — task_id: ${result.task.id}"
+            memoryItems = memoryStore.add(projectMemory)
+            runCatching { memoryClient.saveMemory(BuildConfig.CHAT_GATEWAY_URL, token, projectMemory, type = "project") }
+        } catch (failure: Exception) {
+            error = failure.message ?: "شروع مأموریت ناموفق بود."
+        } finally {
+            busy = false
+        }
+    }
+
     LaunchedEffect(accessToken) {
         refreshWorkspaceModels()
         val token = runCatching { accessTokenProvider().ifBlank { accessToken } }.getOrDefault(accessToken)
@@ -633,36 +672,13 @@ fun EmaWorkspaceScreen(
                     }
                     if (error.isNotBlank()) Text(error, color = Color(0xFFFFA5A0), fontSize = 10.sp)
                     Button(
-                        onClick = {
-                            if (accessToken.isBlank()) onRequestLogin()
-                            else scope.launch {
-                                busy = true
-                                error = ""
-                                notice = ""
-                                try {
-                                    val token = accessTokenProvider().ifBlank { accessToken }
-                                    val title = projectTitle.ifBlank { projectType }
-                                    // Server-side automatic assignment is authoritative; UI never sends model overrides.
-                                    val result = client.createTask(token, title, "$projectType. $projectGoal", false, emptyMap(), "", "roundtable")
-                                    activeTaskId = result.task.id
-                                    memoryStore.saveProject(result.task.id, title, projectType, projectGoal)
-                                    taskDetail = null
-                                    taskSaved = false
-                                    notice = "گروه شروع به کار کرد. شناسهٔ مأموریت: ${result.task.id.take(8)}"
-                                    val projectMemory = "پروژه: $title — هدف: $projectGoal — task_id: ${result.task.id}"
-                                    memoryItems = memoryStore.add(projectMemory)
-                                    runCatching { memoryClient.saveMemory(BuildConfig.CHAT_GATEWAY_URL, token, projectMemory, type = "project") }
-                                } catch (failure: Exception) {
-                                    error = failure.message ?: "شروع مأموریت ناموفق بود."
-                                } finally { busy = false }
-                            }
-                        },
+                        onClick = { scope.launch { startWorkspaceMission() } },
                         enabled = !busy && activeTaskId.isBlank() && team.isNotEmpty(),
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(containerColor = WorkspaceGold, contentColor = Color(0xFF17191D))
                     ) {
                         if (busy) CircularProgressIndicator(Modifier.size(17.dp), strokeWidth = 2.dp, color = Color(0xFF17191D))
-                        else { Icon(Icons.Default.PlayArrow, null); Spacer(Modifier.width(7.dp)); Text("شروع کار گروه") }
+                        else { Icon(Icons.Default.PlayArrow, null); Spacer(Modifier.width(7.dp)); Text(if (activeTaskId.isNotBlank()) "پنج همکار مشغول مأموریت‌اند" else "شروع کار گروه") }
                     }
                 }
             }
@@ -1229,20 +1245,11 @@ fun EmaWorkspaceScreen(
                                                 wizardStep++
                                             }
                                             else -> {
-                                                team = assignedTeam
-                                                memoryStore.saveProject("", projectTitle.ifBlank { projectType }, projectType, projectGoal)
-                                                selectedAgent = null
-                                                taskDetail = null
-                                                activeTaskId = ""
-                                                taskSaved = false
-                                                notice = "تیم آماده است. برای شروع واقعی مأموریت، دکمهٔ «شروع کار گروه» را در دفتر کار بزن."
-                                                error = ""
-                                                wizardStep = 0
-                                                selectedTab = "office"
+                                                scope.launch { startWorkspaceMission() }
                                             }
                                         }
                                     },
-                                    enabled = !busy && (wizardStep != 1 || projectGoal.isNotBlank()),
+                                    enabled = !busy && (wizardStep != 1 || (projectGoal.isNotBlank() && !modelsLoading && availableModels.any { it.free })),
                                     modifier = Modifier.weight(2f),
                                     colors = ButtonDefaults.buttonColors(containerColor = WorkspaceGold, contentColor = Color(0xFF17191D))
                                 ) {
@@ -1250,7 +1257,7 @@ fun EmaWorkspaceScreen(
                                     else {
                                         Icon(if (wizardStep == 1) Icons.Default.Groups else Icons.Default.PlayArrow, null)
                                         Spacer(Modifier.width(6.dp))
-                                        Text(if (wizardStep == 1) "ساخت تیم هوشمند و ورود به دفتر" else "مرحله بعد")
+                                        Text(if (wizardStep == 1 && modelsLoading) "دریافت مدل‌های رایگان…" else if (wizardStep == 1) "ثبت پروژه و شروع کار پنج همکار" else "مرحله بعد")
                                     }
                                 }
                             }
