@@ -1196,6 +1196,9 @@ fun NaeemApp(
     var showEmaSocial by remember { mutableStateOf(false) }
     var showLiveConversation by remember { mutableStateOf(false) }
     var showGisooStudio by remember { mutableStateOf(false) }
+    var showEmaPlusPicker by remember { mutableStateOf(false) }
+    var emaPlusPickerStep by remember { mutableIntStateOf(0) }
+    var emaPlusPickerCategory by remember { mutableStateOf("") }
     var showToolbarTutorial by remember { mutableStateOf(false) }
     var showGiftDialog by remember { mutableStateOf(false) }
     var toolbarTutorialStep by remember { mutableIntStateOf(0) }
@@ -3474,7 +3477,7 @@ fun NaeemApp(
                                     Icon(Icons.Default.Fingerprint, contentDescription = if (isEnglish) "My Digital DNA" else "شناخت دیجیتال من", tint = SupraGlass.Ice)
                                 }
                                 IconButton(
-                                    onClick = { showGisooStudio = true },
+                                    onClick = { emaPlusPickerStep = 0; emaPlusPickerCategory = ""; showEmaPlusPicker = true },
                                     enabled = !busy,
                                     modifier = Modifier.size(32.dp).onGloballyPositioned { toolbarPlusBounds = it.boundsInWindow() }
                                 ) {
@@ -4942,6 +4945,107 @@ fun NaeemApp(
                     }
                 }
             }
+        }
+
+        if (showEmaPlusPicker) {
+            val plusCategories = listOf(
+                "creation" to "ساخت و تولید محتوا",
+                "voice" to "صدا و گفتار",
+                "smart" to "ابزارهای هوشمند"
+            )
+            val plusTools = when (emaPlusPickerCategory) {
+                "creation" -> listOf(
+                    "image" to "ساخت تصویر",
+                    "video" to "ساخت ویدئو",
+                    "music" to "ساخت موسیقی",
+                    "cinema" to "سینما و محتوای خلاقانه"
+                )
+                "voice" -> listOf(
+                    "tts" to "تبدیل متن به گفتار",
+                    "stt" to "تبدیل گفتار به متن",
+                    "voicechanger" to "تغییر صدا",
+                    "podcast" to "پادکست"
+                )
+                else -> listOf(
+                    "chat" to "انتخاب مدل گفت‌وگو",
+                    "appbuilder" to "ساخت اپلیکیشن",
+                    "semantic" to "ابزارهای معنایی و هوشمند",
+                    "safety" to "ابزارهای ایمنی"
+                )
+            }
+            AlertDialog(
+                onDismissRequest = { showEmaPlusPicker = false },
+                modifier = Modifier.fillMaxWidth(0.92f).widthIn(max = 380.dp)
+                    .heightIn(max = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp * 0.72f).coerceAtMost(500.dp)),
+                containerColor = Color(0xFF151B24),
+                title = {
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("ایما پلاس", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text(
+                            if (emaPlusPickerStep == 0) "مرحله ۱ از ۲ · انتخاب گروه"
+                            else "مرحله ۲ از ۲ · انتخاب ابزار",
+                            color = Muted, fontSize = 11.sp
+                        )
+                    }
+                },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        if (emaPlusPickerStep == 0) {
+                            plusCategories.forEach { (id, label) ->
+                                Surface(
+                                    onClick = { emaPlusPickerCategory = id; emaPlusPickerStep = 1 },
+                                    color = Color(0xFF202936),
+                                    shape = RoundedCornerShape(10.dp),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x334B596B))
+                                ) {
+                                    Row(Modifier.fillMaxWidth().padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Text(label, color = Color.White, modifier = Modifier.weight(1f), fontSize = 13.sp)
+                                        Icon(Icons.Default.ChevronRight, null, tint = Gold)
+                                    }
+                                }
+                            }
+                        } else {
+                            TextButton(onClick = { emaPlusPickerStep = 0; emaPlusPickerCategory = "" }) {
+                                Text("بازگشت به گروه‌ها", color = Gold)
+                            }
+                            LazyColumn(
+                                Modifier.fillMaxWidth().heightIn(max = 330.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                items(plusTools, key = { it.first }) { (id, label) ->
+                                    Surface(
+                                        onClick = {
+                                            showEmaPlusPicker = false
+                                            when (id) {
+                                                "image" -> { emaPicker.selectedComposerModelType = "image"; openUnifiedModelPicker() }
+                                                "video" -> { gisooInitialCategory = "video"; showGisooStudio = true }
+                                                "music" -> { musicCreationStart = true; showMusic = true }
+                                                "cinema" -> showDiscover = true
+                                                "tts" -> { gisooInitialCategory = "tts"; showGisooStudio = true }
+                                                "stt" -> { gisooInitialCategory = "stt"; showGisooStudio = true }
+                                                "voicechanger" -> showVoiceChanger = true
+                                                "podcast" -> showPodcast = true
+                                                "chat" -> openUnifiedModelPicker()
+                                                "appbuilder", "semantic", "safety" -> { gisooInitialCategory = id; showGisooStudio = true }
+                                            }
+                                        },
+                                        color = Color(0xFF202936),
+                                        shape = RoundedCornerShape(9.dp)
+                                    ) {
+                                        Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                            Text(label, color = Color.White, modifier = Modifier.weight(1f), fontSize = 12.sp)
+                                            Icon(Icons.Default.ChevronRight, null, tint = Gold)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { showEmaPlusPicker = false }) { Text("بستن", color = Muted) }
+                }
+            )
         }
 
         if (showGisooStudio) {
