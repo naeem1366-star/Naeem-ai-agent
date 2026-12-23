@@ -495,7 +495,7 @@ Deno.serve(async (request: Request) => {
           .map((item: any) => [item.id, item])
       ).values()];
       const providerGroups = new Map<string, any[]>();
-      // Keep one strongest currently callable premium model per real provider family.
+      // Keep one strongest currently callable free model per real provider family.
       // This gives the team a diverse default roster instead of filling every role
       // with the first provider returned by the catalog.
       const modelRank = (model: any) => {
@@ -985,10 +985,10 @@ Deno.serve(async (request: Request) => {
     const idempotencyKey = cleanText(request.headers.get("Idempotency-Key") || body?.idempotency_key, 120);
     if (idempotencyKey) {
       const existing = await db("agent_tasks?select=id,title,goal,status,autonomy_mode,scope,created_at,updated_at&user_id=eq." + encodeURIComponent(userId) + "&idempotency_key=eq." + encodeURIComponent(idempotencyKey) + "&limit=1");
-      if (existing?.[0]) return reply({ task: existing[0], engine: { version: "0.3.0", stage: existing[0].status } }, 200);
+      if (existing?.[0]) return reply({ task: existing[0], engine: { version: "0.4.0", stage: existing[0].status } }, 200);
     }
     // Agent model IDs are intentionally not accepted from the client.
-    // The server selects a provider-diverse premium roster from the live callable catalog.
+    // The server selects a provider-diverse verified-free roster from the live callable catalog.
     const communicationMode = body?.communication_mode === "roundtable" ? "roundtable" : "sequential";
     const payload = {
       user_id: userId, title, goal, status: "queued",
@@ -1003,7 +1003,7 @@ Deno.serve(async (request: Request) => {
     if (!task?.id) return reply({ error: { code: "TASK_CREATE_FAILED" } }, 502);
     await event(task.id, "task_queued", "مأموریت در صف اجرای واقعی تیم قرار گرفت.");
     EdgeRuntime.waitUntil(runTask(task.id, title, goal, communicationMode));
-    return reply({ task, engine: { version: "0.3.0", stage: "execution_started", search_pipeline: "auto" } }, 202);
+    return reply({ task, engine: { version: "0.4.0", stage: "execution_started", search_pipeline: "auto" } }, 202);
   } catch (error) {
     const status = Number((error as any)?.status) || 500;
     return reply({
