@@ -1646,7 +1646,9 @@ Deno.serve(async (request: Request) => {
           // Automatic image generation is free-only. Never resolve "auto" to a paid
           // NetArz/Gisoo model; the user must select a paid model explicitly.
           const freeModels = await getExperientialFreeMediaModels("image");
-          const selected = freeModels[0];
+          const selected = freeModels.find((item: any) =>
+            inputImages.length === 0 || item.capabilities?.image_input === true
+          );
           if (!selected?.id) return reply({ error: {
             code: "FREE_IMAGE_UNAVAILABLE",
             message: "در حال حاضر مدل رایگان ساخت تصویر فعال نیست. از منوی پایین یک مدل پولی را خودت انتخاب کن؛ هیچ هزینه‌ای خودکار کسر نشده است."
