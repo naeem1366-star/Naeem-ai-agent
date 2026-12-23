@@ -851,6 +851,53 @@ private fun HomeShortcut(title: String, subtitle: String, icon: androidx.compose
 
 
 private val englishUiText = mapOf(
+    "شارژ اعتبار" to "Add credits",
+    "گفتگوی صوتی زنده" to "Live voice chat",
+    "شبکه اجتماعی ایما" to "EMA social",
+    "دفتر کار هوشمند" to "Smart workspace",
+    "مرکز ارتباطات هوشمند" to "Communications hub",
+    "اتصال به کامپیوتر" to "Connect to computer",
+    "مشخصات حساب من" to "My account details",
+    "درباره سازنده" to "About the creator",
+    "کانکتور پلاگین" to "Plugin connectors",
+    "تنظیمات" to "Settings",
+    "فضاهای من و مرکز فرماندهی امکانات" to "My spaces and tools",
+    "شناخت دیجیتال من" to "My digital DNA",
+    "انتخاب مدل ایما" to "Choose EMA model",
+    "۱/۳ · نوع فعالیت" to "1/3 · Activity",
+    "۲/۳ · شرکت" to "2/3 · Provider",
+    "۳/۳ · مدل" to "3/3 · Model",
+    "گفت‌وگو و تولید متن" to "Chat & text",
+    "تولید و ویرایش تصویر" to "Image creation & editing",
+    "تولید ویدئو" to "Video creation",
+    "تولید موسیقی و صدا" to "Music & audio",
+    "تبدیل متن به گفتار" to "Text to speech",
+    "تبدیل گفتار به متن" to "Speech to text",
+    "تغییر و تبدیل صدا" to "Voice changer",
+    "مکالمه صوتی زنده" to "Live voice",
+    "ساخت اپلیکیشن" to "App creation",
+    "جست‌وجوی معنایی" to "Semantic search",
+    "بررسی و ایمنی محتوا" to "Content safety",
+    "پادکست" to "Podcast",
+    "فیلم و سینما" to "Film & cinema",
+    "‹ بازگشت" to "‹ Back",
+    "رایگان ایما" to "EMA Free",
+    "پیش‌فرض" to "Default",
+    "جایگزین چت" to "Chat fallback",
+    "مدل تصویر فعالی در کاتالوگ نیست." to "No active image models are available in the catalog.",
+    "مدل ویدئوی فعالی در کاتالوگ نیست." to "No active video models are available in the catalog.",
+    "مدل گفت‌وگوی فعالی در کاتالوگ نیست." to "No active chat models are available in the catalog.",
+    "‹ شرکت‌ها" to "‹ Providers",
+    "همه مدل‌ها" to "All models",
+    "رایگان" to "Free",
+    "پولی" to "Paid",
+    "جست‌وجوی مدل" to "Search models",
+    "تعرفه نامشخص" to "Price unavailable",
+    "در این فیلتر مدلی برای این شرکت و فعالیت پیدا نشد." to "No models match this provider and activity filter.",
+    "بستن" to "Close",
+    "مدل گفت‌وگو" to "Chat model",
+    "مدل تصویر" to "Image model",
+    "مدل ویدیو" to "Video model"
     "اول با هم آشنا بشیم" to "Let's get to know each other",
     "چند مورد کوتاه بگو تا دستیار با اسم خودت صدات کنه و بهتر بشناسدت." to "Tell me a little about yourself so your assistant can address you by name and get to know you.",
     "دوست داری چی صدات کنم؟" to "What should I call you?",
@@ -1104,7 +1151,7 @@ fun NaeemApp(
     var selectedChatProvider by remember {
         val prefs = context.getSharedPreferences("ema_provider_preferences", Context.MODE_PRIVATE)
         // Restore the user's last explicit choice; manual selection is their persistent default.
-        mutableStateOf(prefs.getString("chat_provider", "auto") ?: "auto")
+        mutableStateOf((prefs.getString("chat_provider", "auto") ?: "auto").takeUnless { it.contains("higgsfield", true) } ?: "auto")
     }
     var showEmaChatModelPicker by remember { mutableStateOf(false) }
     var emaChatModels by remember { mutableStateOf<List<GisooCatalogModel>>(emptyList()) }
@@ -1599,11 +1646,8 @@ fun NaeemApp(
                 providerId = selectedChatProvider,
                 allowPaid = paidModelConfirmed,
                 approvedMaxCredits = approvedPaidCredits,
+                // Higgsfield is a media-generation integration, never a conversational chat tool.
                 mcpTools = JSONArray().apply {
-                    if (EmaMcpConnector.isHiggsfieldConnected(context)) {
-                        val higgsfield = EmaMcpConnector.openAiToolDefinitionsForChat(context)
-                        for (i in 0 until higgsfield.length()) put(higgsfield.getJSONObject(i))
-                    }
                     val remote = EmaRemoteMcpConnector.openAiToolDefinitionsForChat(context)
                     for (i in 0 until remote.length()) put(remote.getJSONObject(i))
                 }.takeIf { it.length() > 0 },
@@ -1611,7 +1655,8 @@ fun NaeemApp(
                     withContext(Dispatchers.Main) {
                         activeThinkingConnector = when {
                             call.name.startsWith("github__") -> "github"
-                            else -> "higgsfield"
+                            call.name.startsWith("higgsfield__") -> "higgsfield"
+                            else -> ""
                         }
                     }
                     try {
@@ -2643,7 +2688,7 @@ fun NaeemApp(
             val chatResult = runCatching { catalog.models("chat") }
             val imageResult = runCatching { catalog.models("image") }
             val videoResult = runCatching { catalog.models("video") }
-            chatResult.onSuccess { emaChatModels = it; emaChatModelsLoaded = true }
+            chatResult.onSuccess { result -> emaChatModels = result.filterNot { option -> option.provider.contains("higgsfield", true) || option.id.contains("higgsfield", true) || option.name.contains("higgsfield", true) }; emaChatModelsLoaded = true }
                 .onFailure { emaChatModelsError = it.message ?: "دریافت مدل‌های گفتگو ناموفق بود." }
             imageResult.onSuccess { emaPicker.emaImageModels = it; emaPicker.emaImageModelsLoaded = true }
                 .onFailure { emaPicker.emaImageModelsError = it.message ?: "دریافت مدل‌های تصویر ناموفق بود." }
@@ -3350,7 +3395,7 @@ fun NaeemApp(
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             IconButton(onClick = { scope.launch { drawerState.open() } },
                                 modifier = Modifier.onGloballyPositioned { menuTargetBounds = it.boundsInWindow() }) {
-                                Icon(Icons.Default.Menu, contentDescription = "باز کردن نوار ابزار", tint = Gold)
+                                Icon(Icons.Default.Menu, contentDescription = if (isEnglish) "Open navigation drawer" else "باز کردن نوار ابزار", tint = Gold)
                             }
                             Surface(
                                 onClick = { showWallet = true },
@@ -3385,7 +3430,7 @@ fun NaeemApp(
                             Icon(Icons.Default.Settings, contentDescription = if (isEnglish) "Settings" else "تنظیمات", tint = Gold)
                         }
                         IconButton(onClick = { createNewChat() }) {
-                            Icon(Icons.Default.AddComment, contentDescription = "گفت‌وگوی تازه", tint = Gold)
+                            Icon(Icons.Default.AddComment, contentDescription = if (isEnglish) "New chat" else "گفت‌وگوی تازه", tint = Gold)
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
@@ -3669,8 +3714,8 @@ fun NaeemApp(
                                 containerColor = Color(0xFF151B24),
                                 title = {
                                     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                        Text("انتخاب مدل ایما", color = Color.White, fontSize = 16.sp, lineHeight = 18.sp)
-                                        Text(when (emaPicker.modelPickerStep) { 0 -> "۱/۳ · نوع فعالیت"; 1 -> "۲/۳ · شرکت"; else -> "۳/۳ · مدل" }, color = Muted, fontSize = 9.sp, lineHeight = 11.sp)
+                                        Text(appText("انتخاب مدل ایما", isEnglish), color = Color.White, fontSize = 16.sp, lineHeight = 18.sp)
+                                        Text(appText(when (emaPicker.modelPickerStep) { 0 -> "۱/۳ · نوع فعالیت"; 1 -> "۲/۳ · شرکت"; else -> "۳/۳ · مدل" }, isEnglish), color = Muted, fontSize = 9.sp, lineHeight = 11.sp)
                                     }
                                 },
                                 text = {
@@ -3709,13 +3754,13 @@ fun NaeemApp(
                                                     }
                                                 }, color = Color(0xFF202936), shape = RoundedCornerShape(10.dp), border = androidx.compose.foundation.BorderStroke(1.dp, if (emaPicker.modelPickerCategory == pair.first) Gold else Color(0x334B596B))) {
                                                     Row(Modifier.fillMaxWidth().padding(11.dp), verticalAlignment = Alignment.CenterVertically) {
-                                                        Text(pair.second, color = Color.White, modifier = Modifier.weight(1f), fontSize = 12.sp)
+                                                        Text(appText(pair.second, isEnglish), color = Color.White, modifier = Modifier.weight(1f), fontSize = 12.sp)
                                                         Icon(Icons.Default.ChevronRight, null, tint = Gold)
                                                     }
                                                 }
                                             }
                                         } else if (emaPicker.modelPickerStep == 1) {
-                                            TextButton(onClick = { emaPicker.modelPickerStep = 0 }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) { Text("‹ بازگشت", color = Gold, fontSize = 10.sp) }
+                                            TextButton(onClick = { emaPicker.modelPickerStep = 0 }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) { Text(appText("‹ بازگشت", isEnglish), color = Gold, fontSize = 10.sp) }
                                             Surface(
                                                 onClick = {
                                                     when (emaPicker.modelPickerCategory) {
@@ -3741,8 +3786,8 @@ fun NaeemApp(
                                                 border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x668DE6C3))
                                             ) {
                                                 Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                                    Text("رایگان ایما", color = Color(0xFFB8F0D8), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                                                    Text("پیش‌فرض", color = Color(0xFF9AD9BD), fontSize = 9.sp)
+                                                    Text(appText("رایگان ایما", isEnglish), color = Color(0xFFB8F0D8), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                                                    Text(appText("پیش‌فرض", isEnglish), color = Color(0xFF9AD9BD), fontSize = 9.sp)
                                                 }
                                             }
                                             if (emaPicker.modelPickerCategory == "chat") {
@@ -3758,7 +3803,7 @@ fun NaeemApp(
                                                 ) {
                                                     Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                                                         Text("Groq", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                                                        Text("جایگزین چت", color = Muted, fontSize = 9.sp)
+                                                        Text(appText("جایگزین چت", isEnglish), color = Muted, fontSize = 9.sp)
                                                     }
                                                 }
                                             }
@@ -3776,14 +3821,14 @@ fun NaeemApp(
                                                 }
                                             }
                                         } else {
-                                            TextButton(onClick = { emaPicker.modelPickerStep = 1; emaPicker.modelPickerProvider = "" }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) { Text("‹ شرکت‌ها", color = Gold, fontSize = 10.sp) }
+                                            TextButton(onClick = { emaPicker.modelPickerStep = 1; emaPicker.modelPickerProvider = "" }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) { Text(appText("‹ شرکت‌ها", isEnglish), color = Gold, fontSize = 10.sp) }
                                             Text(emaPicker.modelPickerProvider, color = Gold, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                                 listOf("all" to "همه مدل‌ها", "free" to "رایگان", "paid" to "پولی").forEach { (key, label) ->
-                                                    FilterChip(selected = modelPriceFilter == key, onClick = { modelPriceFilter = key }, label = { Text(label, fontSize = 10.sp) })
+                                                    FilterChip(selected = modelPriceFilter == key, onClick = { modelPriceFilter = key }, label = { Text(appText(label, isEnglish), fontSize = 10.sp) })
                                                 }
                                             }
-                                            OutlinedTextField(value = emaChatModelSearch, onValueChange = { emaChatModelSearch = it }, modifier = Modifier.fillMaxWidth().height(46.dp), singleLine = true, textStyle = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp), placeholder = { Text("جست‌وجوی مدل", fontSize = 11.sp) })
+                                            OutlinedTextField(value = emaChatModelSearch, onValueChange = { emaChatModelSearch = it }, modifier = Modifier.fillMaxWidth().height(46.dp), singleLine = true, textStyle = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp), placeholder = { Text(appText("جست‌وجوی مدل", isEnglish), fontSize = 11.sp) })
                                             LazyColumn(Modifier.fillMaxWidth().heightIn(max = 250.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                                 items(priceFilteredModels, key = { it.id }) { option ->
                                                     val free = option.isFree || option.id.endsWith(":free", true) || isFreeCatalogPrice(option.price)
@@ -3804,19 +3849,19 @@ fun NaeemApp(
                                                         Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                                             Row(verticalAlignment = Alignment.CenterVertically) {
                                                                 Text(cleanEmaModelName(option.name), color = Color.White, fontSize = 12.sp, modifier = Modifier.weight(1f), maxLines = 1)
-                                                                Text(if (free) "رایگان" else if (hasPrice) "پولی" else "تعرفه نامشخص", color = if (free) Color(0xFF9AD9BD) else Gold, fontSize = 10.sp)
+                                                                Text(appText(if (free) "رایگان" else if (hasPrice) "پولی" else "تعرفه نامشخص", isEnglish), color = if (free) Color(0xFF9AD9BD) else Gold, fontSize = 10.sp)
                                                                 if (selected) Icon(Icons.Default.CheckCircle, null, tint = Gold, modifier = Modifier.size(15.dp))
                                                             }
                                                             if (option.description.isNotBlank()) Text(option.description.take(110), color = Muted, fontSize = 10.sp, maxLines = 2)
                                                         }
                                                     }
                                                 }
-                                                if (priceFilteredModels.isEmpty()) item { Text("در این فیلتر مدلی برای این شرکت و فعالیت پیدا نشد.", color = Muted, fontSize = 11.sp) }
+                                                if (priceFilteredModels.isEmpty()) item { Text(appText("در این فیلتر مدلی برای این شرکت و فعالیت پیدا نشد.", isEnglish), color = Muted, fontSize = 11.sp) }
                                             }
                                         }
                                     }
                                 },
-                                confirmButton = { TextButton(onClick = { showEmaChatModelPicker = false }) { Text("بستن", color = Gold) } }
+                                confirmButton = { TextButton(onClick = { showEmaChatModelPicker = false }) { Text(appText("بستن", isEnglish), color = Gold) } }
                             )
                         }
                         if (showImageCostConfirm) {
@@ -4047,7 +4092,7 @@ fun NaeemApp(
                                         if (pendingChatToolModels.isNotEmpty() && !pendingChatToolLoading) {
                                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                                 listOf("all" to "همه مدل‌ها", "free" to "رایگان", "paid" to "پولی").forEach { (key, label) ->
-                                                    FilterChip(selected = modelPriceFilter == key, onClick = { modelPriceFilter = key }, label = { Text(label, fontSize = 10.sp) })
+                                                    FilterChip(selected = modelPriceFilter == key, onClick = { modelPriceFilter = key }, label = { Text(appText(label, isEnglish), fontSize = 10.sp) })
                                                 }
                                             }
                                         }
@@ -4461,7 +4506,7 @@ fun NaeemApp(
                                 },
                                 confirmButton = {
                                     TextButton(onClick = { showExperientialModelsDialog = false }) {
-                                        Text("بستن", color = Gold)
+                                        Text(appText("بستن", isEnglish), color = Gold)
                                     }
                                 }
                             )
