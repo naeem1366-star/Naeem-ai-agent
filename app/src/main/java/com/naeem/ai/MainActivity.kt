@@ -3050,7 +3050,7 @@ fun NaeemApp(
                         report + "\n\nمنابع بررسی‌شده:\n" + findings.mapIndexed { index, item -> "[${index + 1}] ${item.title} — ${item.url}" }.joinToString("\n")
                     } else {
                         val memoryAwarePrompt = "زمینه کاربر:\n$userContext${twinStore.conversationContext(finalQuestion)}\n\nدرخواست کاربر:\n$finalQuestion"
-                        sendChat(memoryAwarePrompt, imageToSend, imageAttachments = imageAttachmentsToSend, paidFeature = featureForThisMessage, paidModelConfirmed = chatModelConfirmed, approvedPaidCredits = approvedPaidCredits, onTextDelta = onTextDelta, onProviderSwitch = onProviderSwitch)
+                        sendChat(memoryAwarePrompt, imageToSend, imageAttachments = imageAttachmentsForRequest, paidFeature = featureForThisMessage, paidModelConfirmed = chatModelConfirmed, approvedPaidCredits = approvedPaidCredits, onTextDelta = onTextDelta, onProviderSwitch = onProviderSwitch)
                     }
                     learnDna(finalQuestion, answer)
                     messages[assistantMessageIndex] = ChatMessage(answer, false, provider = client.lastProviderLabel.takeIf { it.isNotBlank() })
