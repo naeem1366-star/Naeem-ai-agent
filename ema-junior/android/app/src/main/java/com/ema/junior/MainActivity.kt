@@ -26,7 +26,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import coil.compose.AsyncImage
@@ -109,7 +108,7 @@ private fun SharedBackdrop() {
 
 @Composable
 private fun JuniorApp(auth: AuthRepository) {
-    var page by remember { mutableStateOf(if (auth.hasSession) "mentor" else "welcome") }
+    var page by remember { mutableStateOf("intro") }
     var profileReturnPage by remember { mutableStateOf("home") }
     var email by remember { mutableStateOf(auth.userEmail) }
     var password by remember { mutableStateOf("") }
@@ -214,8 +213,8 @@ private fun JuniorApp(auth: AuthRepository) {
         "lesson" -> "academy"
         "profile" -> profileReturnPage
         "academy", "nature", "missions", "community", "rewards", "news", "maker", "skills", "family", "mentor" -> "home"
-        "login", "signup", "recover", "profileSetup" -> "welcome"
-        else -> "welcome"
+        "login", "signup", "recover", "profileSetup" -> "login-choice"
+        else -> "intro"
     }
     BackHandler(enabled = page !in listOf("intro")) {
         page = backTarget
@@ -225,8 +224,7 @@ private fun JuniorApp(auth: AuthRepository) {
     Box(Modifier.fillMaxSize()) {
         JuniorBackdrop()
         if (page == "intro" || page == "login-choice") {
-            AsyncImage(model = ImageRequest.Builder(LocalContext.current).data("https://drive.google.com/thumbnail?id=1ZnAdXgsmkbTGzBdWH3rwsvKfxUm1b2pJ&sz=w1600").crossfade(true).build(), contentDescription = "تصویر پس‌زمینه ایما جونیور", modifier = Modifier.fillMaxSize().alpha(0.34f), contentScale = ContentScale.Crop)
-            Box(Modifier.fillMaxSize().background(Color(0x99060810)))
+            AsyncImage(model = ImageRequest.Builder(LocalContext.current).data("https://drive.google.com/uc?export=view&id=1ZnAdXgsmkbTGzBdWH3rwsvKfxUm1b2pJ").crossfade(true).build(), contentDescription = "تصویر پس‌زمینه ایما جونیور", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         }
         Scaffold(
             containerColor = Color.Transparent,
@@ -255,7 +253,7 @@ private fun JuniorApp(auth: AuthRepository) {
             }
         ) { padding ->
             Column(
-                Modifier.fillMaxSize().padding(padding).then(if (page == "maker") Modifier else Modifier.verticalScroll(rememberScrollState())).then(if (page == "home" || page == "mentor" || page == "maker") Modifier else Modifier.padding(horizontal = 20.dp)).padding(vertical = if (page == "home" || page == "mentor" || page == "maker") 4.dp else 18.dp),
+                Modifier.fillMaxSize().padding(padding).then(if (page in listOf("maker", "intro", "login-choice")) Modifier else Modifier.verticalScroll(rememberScrollState())).then(if (page in listOf("home", "mentor", "maker", "intro", "login-choice")) Modifier else Modifier.padding(horizontal = 20.dp)).padding(vertical = if (page in listOf("home", "mentor", "maker", "intro", "login-choice")) 4.dp else 18.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 if (page in listOf("academy", "missions", "community", "rewards", "profile", "news", "skills", "family")) {
@@ -297,7 +295,7 @@ private fun JuniorApp(auth: AuthRepository) {
                                             "profile_setup_required" -> "profileSetup"
                                             "guardian_approval_required" -> "family"
                                             "active" -> "mentor"
-                                            else -> "welcome"
+                                            else -> "login-choice"
                                         }
                                     }
                                     if (result.ok && page == "signup") page = "login"
@@ -571,23 +569,33 @@ fun BrandHeader(compact: Boolean = false) {
 }
 @Composable
 private fun JuniorIntroScreen(onContinue: () -> Unit) {
-    Spacer(Modifier.height(30.dp))
-    BrandHeader()
-    Spacer(Modifier.height(34.dp))
-    Text("دنیای تازهٔ کشف و خلاقیت!", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
-    Spacer(Modifier.height(12.dp))
-    Text("ایما جونیور جاییه برای یادگرفتن، ساختن و پیدا کردن دوست‌های تازه.", color = TextSoft, fontSize = 14.sp, lineHeight = 23.sp, textAlign = TextAlign.Center)
-    Spacer(Modifier.height(26.dp))
-    GlassPanel {
-        FeatureRow(Icons.Rounded.SportsEsports, "ساخت بازی", "ایده‌هات رو به بازی‌های خودت تبدیل کن")
-        FeatureRow(Icons.Rounded.School, "آموزش‌های مختلف", "از زبان و علوم تا برنامه‌نویسی و هنر")
-        FeatureRow(Icons.Rounded.SmartToy, "ربات پاسخ‌گوی مناسب سن بچه‌ها", "هر سؤالی داری، با خیال راحت بپرس")
-        FeatureRow(Icons.Rounded.Forum, "چت با دوستان", "با رعایت احترام و قوانین جمع گفت‌وگو کن")
-        FeatureRow(Icons.Rounded.Groups, "پیدا کردن دوست‌های جدید", "با هم‌علاقه‌هات آشنا شو")
+    Column(
+        Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 18.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Spacer(Modifier.weight(1f))
+        GradientButton("ادامه", onContinue)
     }
-    Spacer(Modifier.height(28.dp))
-    GradientButton("بزن بریم!", onContinue)
-    Spacer(Modifier.height(24.dp))
+}
+
+@Composable
+private fun JuniorLoginChoiceScreen(onLogin: () -> Unit, onSignup: () -> Unit) {
+    Column(
+        Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 18.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Spacer(Modifier.weight(1f))
+        GradientButton("ورود", onLogin)
+        Spacer(Modifier.height(12.dp))
+        OutlinedButton(
+            onClick = onSignup,
+            modifier = Modifier.fillMaxWidth().height(54.dp),
+            shape = RoundedCornerShape(17.dp),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
+        ) {
+            Text("ساخت حساب", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+        }
+    }
 }
 
 @Composable
