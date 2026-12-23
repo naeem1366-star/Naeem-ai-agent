@@ -276,7 +276,7 @@ private fun isImageEditRequest(text: String): Boolean {
     val normalized = text.lowercase().replace('ي', 'ی').replace('ك', 'ک')
     // Only explicit edit language may route a reference image to image editing.
     // Generic creation/conversion verbs (e.g. «ویدیو بساز») must not trigger this path.
-    val editTerms = "(?:ادیت|ویرایش|تغییر بده|تغییرش بده|عوض کن|عوضش کن|اصلاح|بازسازی تصویر|رتوش|رنگ\\s*و\\s*رو|حذف کن|جایگزین کن|پس\\s*زمینه|بک\\s*گراند|سافت\\s*لایت|ادغام|ترکیب|با\\s*هم\\s*ترکیب|روی.{0,35}(?:قرار بده|بذار|بگذار)|به.{0,35}(?:اضافه کن|منتقل کن)|soft\\s*light|edit|retouch|modify|restyle|recreate|replace|remove|relight|background|merge|combine|composite)"
+    val editTerms = "(?:ادیت|ویرایش|تغییر بده|تغییرش بده|عوض کن|عوضش کن|اصلاح|بازسازی تصویر|رتوش|رنگ\\s*و\\s*رو|حذف کن|جایگزین کن|پس\\s*زمینه|بک\\s*گراند|شبیه\\s*(?:اون|قبلی)|مثل\\s*(?:اون|قبلی)|همون\\s*عکس|همین\\s*عکس|روی\\s*همین\\s*عکس|سافت\\s*لایت|ادغام|ترکیب|با\\s*هم\\s*ترکیب|روی.{0,35}(?:قرار بده|بذار|بگذار)|به.{0,35}(?:اضافه کن|منتقل کن)|soft\\s*light|edit|retouch|modify|restyle|recreate|replace|remove|relight|background|merge|combine|composite)"
     return Regex(editTerms).containsMatchIn(normalized)
 }
 
@@ -4744,7 +4744,11 @@ fun NaeemApp(
                                     val savedImage = savedImagePath?.let { path ->
                                         remember(path) { BitmapFactory.decodeFile(path)?.asImageBitmap() }
                                     }
-                                    val messageImages = msg.images.ifEmpty { listOfNotNull(msg.image ?: savedImage) }
+                                    val savedMessageImages = remember(msg.mediaPaths, msg.mediaPath) {
+                                        (msg.mediaPaths.ifEmpty { listOfNotNull(savedImagePath) }).distinct()
+                                            .mapNotNull { path -> BitmapFactory.decodeFile(path)?.asImageBitmap() }
+                                    }
+                                    val messageImages = msg.images.ifEmpty { savedMessageImages.ifEmpty { listOfNotNull(msg.image ?: savedImage) } }
                                     if (messageImages.size > 1) {
                                         Spacer(Modifier.height(8.dp))
                                         Row(
