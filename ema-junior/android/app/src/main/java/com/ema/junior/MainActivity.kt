@@ -224,7 +224,7 @@ private fun JuniorApp(auth: AuthRepository) {
     Box(Modifier.fillMaxSize()) {
         JuniorBackdrop()
         if (page == "intro" || page == "login-choice") {
-            AsyncImage(model = ImageRequest.Builder(LocalContext.current).data("https://drive.google.com/uc?export=view&id=1ZnAdXgsmkbTGzBdWH3rwsvKfxUm1b2pJ").crossfade(true).build(), contentDescription = "تصویر پس‌زمینه ایما جونیور", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            AsyncImage(model = ImageRequest.Builder(LocalContext.current).data("https://drive.google.com/thumbnail?id=1ZnAdXgsmkbTGzBdWH3rwsvKfxUm1b2pJ&sz=w1600").crossfade(true).build(), contentDescription = "تصویر پس‌زمینه ایما جونیور", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         }
         Scaffold(
             containerColor = Color.Transparent,
