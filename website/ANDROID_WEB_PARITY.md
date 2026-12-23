@@ -199,3 +199,18 @@ This audit supersedes the older version-83 baseline above for determining what i
 - Fixed gateway routing that previously rejected NetArz music/video and free Experiential video before their provider handlers could run. Corrected per-second/per-minute/request cost estimation and normalized successful video job states before download settlement.
 - Paid requests continue through the existing wallet reservation and settlement paths; free video is only shown when the provider returns a callable free model. These integrations still require live account/provider end-to-end testing with available model catalogues and wallet conditions.
 - Supabase `smooth-service` deployed successfully as version 132. GitHub Pages deployment succeeded on workflow run 48948059788.
+
+
+### Core web spaces — 2026-12-23
+
+- Added first-class web-app navigation entries for EMA Plus, Plugins & Connectors, and Agents alongside the existing direct-to-chat workspace.
+- EMA Plus reads the live billing catalog and subscription-order history from the existing authenticated billing API. Plan orders reuse the existing wallet order flow; the page does not claim that a pending order is an active subscription.
+- Agents now have a direct entry in the web-app navigation and open the existing authenticated agent task queue. The current backend records and lists queued tasks; it does not yet execute them autonomously.
+- Added a connector directory for Gmail, GitHub, Canva, Higgsfield, and Telegram Bot. Each connector is explicitly shown as not connected until secure OAuth/token storage and server-side actions are configured; no fake connected status or browser-side secrets are used.
+- Added the new core-spaces assets to the service-worker precache and bumped the web cache to v61.
+
+### Not marked complete
+
+- Real OAuth connection and API execution for the listed connectors still require provider credentials, callback configuration, server-side token storage, scopes, and end-to-end account tests.
+- Autonomous agent execution, tool permissions, approval checkpoints, and task-result delivery remain backend work; the current web entry is a real task queue, not an autonomous agent runtime.
+- EMA Plus membership activation/expiry display remains dependent on a server endpoint that exposes the authenticated user's current subscription state. The page currently shows the live catalog and recorded subscription orders only.
