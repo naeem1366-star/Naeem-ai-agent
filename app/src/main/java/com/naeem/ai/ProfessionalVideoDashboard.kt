@@ -333,8 +333,8 @@ fun ProfessionalVideoDashboard(
                     if (models.isNotEmpty()) showModelPicker = true else onClose()
                 }, enabled = !running) {
                     Icon(
-                        if (selected != null) Icons.Default.Add else Icons.Default.ArrowBack,
-                        if (selected != null) "انتخاب مدل دیگر" else "بازگشت",
+                        if (models.isNotEmpty()) Icons.Default.Add else Icons.Default.ArrowBack,
+                        if (models.isNotEmpty()) "انتخاب مدل دیگر" else "بازگشت",
                         tint = silver
                     )
                 }
