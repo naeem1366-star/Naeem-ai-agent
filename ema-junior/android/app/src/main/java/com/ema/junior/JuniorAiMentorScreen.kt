@@ -74,7 +74,7 @@ fun JuniorAiMentorScreen(
             Text("نیک، ربات ایما جونیور", color = JuniorCyan, fontSize = 10.sp)
         }
 
-        // Nick: layered metallic 3D-style character; only the mouth moves while he is speaking.
+        // Nick: native OpenGL 3D mascot with a sculpted visor, articulated limbs and speaking/thinking animation.
         Row(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
                 .background(Brush.linearGradient(listOf(Color(0xFF182B49), Color(0xFF243B5C))))
@@ -93,7 +93,7 @@ fun JuniorAiMentorScreen(
                         }
                     )
                 },
-                modifier = Modifier.size(width = 150.dp, height = 190.dp)
+                modifier = Modifier.size(width = 158.dp, height = 204.dp)
             )
             Box(Modifier.weight(1f)) {
                 Surface(
