@@ -110,7 +110,6 @@ private fun SharedBackdrop() {
 
 @Composable
 private fun JuniorApp(auth: AuthRepository) {
-    var page by remember { mutableStateOf(if (auth.hasSession) "mentor" else "intro") }
     var profileReturnPage by remember { mutableStateOf("home") }
     var email by remember { mutableStateOf(auth.userEmail) }
     var password by remember { mutableStateOf("") }
@@ -121,6 +120,7 @@ private fun JuniorApp(auth: AuthRepository) {
     val juniorApi = remember { JuniorApi(auth) }
     val appContext = LocalContext.current.applicationContext
     val familyVault = remember(appContext) { FamilyVault(appContext) }
+    var page by remember { mutableStateOf(if (!auth.hasSession) "intro" else if (!familyVault.consentAccepted || !familyVault.hasParentPin) "family" else "mentor") }
     var courses by remember { mutableStateOf<List<JuniorCourse>>(emptyList()) }
     var missions by remember { mutableStateOf<List<JuniorMission>>(emptyList()) }
     var newsItems by remember { mutableStateOf<List<JuniorNewsItem>>(emptyList()) }
@@ -231,7 +231,7 @@ private fun JuniorApp(auth: AuthRepository) {
         "login", "signup", "recover", "profileSetup" -> "login-choice"
         else -> "intro"
     }
-    BackHandler(enabled = page !in listOf("intro")) {
+    BackHandler(enabled = page !in listOf("intro") && !(page == "family" && (!familyVault.consentAccepted || !familyVault.hasParentPin))) {
         page = backTarget
         notice = ""
     }
@@ -309,7 +309,7 @@ private fun JuniorApp(auth: AuthRepository) {
                                         page = when (status.data?.optString("status")) {
                                             "profile_setup_required" -> "profileSetup"
                                             "guardian_approval_required" -> "family"
-                                            "active" -> "mentor"
+                                            "active" -> if (!familyVault.consentAccepted || !familyVault.hasParentPin) "family" else "mentor"
                                             else -> "login-choice"
                                         }
                                     }
@@ -442,7 +442,7 @@ private fun JuniorApp(auth: AuthRepository) {
                     "skills" -> JuniorSkillsScreen(onBack = { page = "mentor" })
                     "family" -> FamilyCenterScreen(
                         vault = familyVault,
-                        onBack = { page = if (familyVault.hasParentPin) profileReturnPage else "login-choice" },
+                        onBack = { if (familyVault.consentAccepted && familyVault.hasParentPin) page = profileReturnPage },
                         onFinish = { page = "mentor" }
                     )
                     "profile" -> ProfileScreen(
