@@ -254,7 +254,7 @@ private fun JuniorApp(auth: AuthRepository) {
             }
         ) { padding ->
             Column(
-                Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).then(if (page == "home" || page == "mentor") Modifier else Modifier.padding(horizontal = 20.dp)).padding(vertical = if (page == "home" || page == "mentor") 4.dp else 18.dp),
+                Modifier.fillMaxSize().padding(padding).then(if (page == "maker") Modifier else Modifier.verticalScroll(rememberScrollState())).then(if (page == "home" || page == "mentor" || page == "maker") Modifier else Modifier.padding(horizontal = 20.dp)).padding(vertical = if (page == "home" || page == "mentor" || page == "maker") 4.dp else 18.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 if (page in listOf("academy", "missions", "community", "rewards", "profile", "news", "skills", "family")) {
