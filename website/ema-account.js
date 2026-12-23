@@ -4,7 +4,7 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const extras=new Set(["wallet","support","agent","profile","adminbilling","conversations","digitaltwin","dailypulse","gisoostudio"]);
 let active="",cachedWorkspace=null;
-const title={wallet:"کیف پول و اشتراک",support:"پشتیبانی EMA",agent:"ایجنت هوشمند EMA",profile:"پروفایل حساب",adminbilling:"مدیریت پرداخت‌ها",conversations:"مدیریت گفت‌وگوها",digitaltwin:"دوقلوی دیجیتال",dailypulse:"نبض روزانه",gisoostudio:"استودیوی خلاقیت"};
+const title={wallet:"کیف پول و اشتراک",support:"پشتیبانی EMA",agent:"تیم چندایجنتی ایما",profile:"پروفایل حساب",adminbilling:"مدیریت پرداخت‌ها",conversations:"مدیریت گفت‌وگوها",digitaltwin:"دوقلوی دیجیتال",dailypulse:"نبض روزانه",gisoostudio:"استودیوی خلاقیت"};
 async function api(route,opts){return emaRequest(route,opts||{})}
 function shell(id,form,desc){const root=$("emaToolContent");root.innerHTML='<div class="ema-tool-head"><div><div class="tag">EMA · ACCOUNT SERVICES</div><h2>'+esc(title[id])+'</h2><p>'+esc(desc)+'</p></div><span class="ema-sync" id="emaAccountStatus">اتصال امن حساب EMA</span></div><div class="ema-tool-layout"><section class="card ema-tool-form"><div class="ema-section-title">اطلاعات و عملیات</div>'+form+'</section><section class="card ema-tool-result"><div class="ema-section-title">وضعیت و نتیجه</div><div id="emaAccountResult" class="ema-result-body">در انتظار اقدام</div></section></div>'}
 function field(label,id,ph,type){return '<label class="ema-field"><span>'+esc(label)+'</span><input id="'+id+'" type="'+(type||"text")+'" placeholder="'+esc(ph||"")+'"></label>'}
@@ -16,7 +16,7 @@ async function open(id){
 active=id;
 if(id==="wallet"){shell(id,field("مبلغ شارژ به تومان","emaTopupAmount","مبلغ را به تومان وارد کن","number")+button("ایجاد سفارش شارژ","emaAccountRun()"),"موجودی، پلن‌ها و سفارش‌های پرداخت از سرور امن EMA دریافت می‌شوند.");await wallet();return}
 if(id==="support"){shell(id,field("عنوان درخواست","emaSupportTitle","موضوع درخواست")+select("دسته‌بندی","emaSupportCategory",[["general","عمومی"],["account","حساب"],["billing","پرداخت"],["technical","فنی"],["bug","گزارش خطا"],["suggestion","پیشنهاد"]])+area("شرح درخواست","emaSupportBody","مشکل یا سؤال را توضیح بده…")+button("ثبت درخواست پشتیبانی","emaAccountRun()"),"تیکت‌ها و پاسخ‌ها فقط برای حساب واردشده قابل مشاهده‌اند.");await support();return}
-if(id==="agent"){shell(id,field("عنوان وظیفه","emaAgentTitle","عنوان")+area("هدف و جزئیات","emaAgentGoal","چه کاری باید انجام شود و چه خروجی می‌خواهی؟")+button("ثبت وظیفه در صف ایجنت","emaAccountRun()"),"ایجنت فعلاً وظایف را ثبت و در صف نگهداری می‌کند؛ ثبت وظیفه به‌معنی اجرای خودکار آن نیست.");await agent();return}
+if(id==="agent"){shell(id,field("عنوان مأموریت","emaAgentTitle","مثلاً بررسی بازار یا طراحی یک محصول")+area("هدف و جزئیات","emaAgentGoal","چه کاری باید انجام شود و چه خروجی قابل تحویلی می‌خواهی؟")+select("شیوه همکاری تیم","emaAgentMode",[["sequential","اجرای مرحله‌ای؛ کنترل‌شده‌تر"],["roundtable","میزگرد چندایجنتی؛ بحث و بازبینی بیشتر"]])+button("شروع مأموریت چندایجنتی","emaAccountRun()"),"پس از تأیید تو، تیم ایما مأموریت را واقعاً اجرا می‌کند: مدیر پروژه، پژوهشگر، متخصصان و بازبین کیفیت. برای تحقیق، جست‌وجوی وب هم انجام می‌شود. اجرای مأموریت از مدل‌های پولی استفاده می‌کند و هزینه بر اساس مصرف از کیف پول کم می‌شود؛ مبلغ دقیق به حجم کار وابسته است. اقدامات بیرونی مثل ارسال ایمیل یا تغییر مخزن در این صفحه انجام نمی‌شود.");await agent();return}
 if(id==="profile"){shell(id,field("نام نمایشی","emaDisplayName","نام")+field("شماره تماس","emaPhone","شماره با کد کشور")+button("ذخیره پروفایل","emaAccountRun()"),"اطلاعات پروفایل از حساب EMA بارگیری و در همان حساب ذخیره می‌شود.");await profile();return}
 if(id==="adminbilling"){shell(id,"<p class='hint'>ورود مدیریت فقط با نقش مدیر تأییدشده در سرور ممکن است. این پنل وضعیت کاربران، کیف پول، پرداخت‌ها و سرویس‌های متصل را نمایش می‌دهد.</p>"+button("به‌روزرسانی داشبورد مدیریت","emaAccountRun()"),"مرکز کنترل جریان‌های حساب، پرداخت و سرویس‌های هوش مصنوعی EMA.");await adminDashboard();return}
 if(id==="conversations"){shell(id,button("بارگیری گفت‌وگوهای حساب","emaAccountRun()"),"فهرست گفت‌وگوهای همگام‌شده از سرویس امن ema-sync.");await conversations();return}
@@ -61,13 +61,52 @@ const box=$("emaAccountResult");box.textContent="در حال دریافت گفت
 try{const d=await api("/v1/support/tickets/"+id);box.innerHTML='<h4>'+esc(d.ticket.subject)+'</h4>'+(d.messages||[]).map(m=>'<div class="ema-record"><div><b>'+(m.sender_role==="support"?"پشتیبانی":"شما")+'</b><small>'+esc(m.body)+'</small></div></div>').join("")+'<textarea id="emaTicketReply" rows="3" placeholder="پیام جدید…"></textarea><button class="btn" onclick="emaReplyTicket(\''+id+'\')">ارسال پاسخ</button>'}catch(e){box.textContent=e.message}
 }
 async function replyTicket(id){const body=val("emaTicketReply");if(!body)return;try{await api("/v1/support/tickets/"+id+"/messages",{method:"POST",body:JSON.stringify({body})});openTicket(id)}catch(e){toast(e.message)}}
-async function agentRequest(method,body){
-const s=await sb.auth.getSession(),token=s.data?.session?.access_token;if(!token)throw new Error("برای استفاده از ایجنت وارد حساب شو.");
-const res=await fetch(SUPABASE_URL+"/functions/v1/agent-core",{method,headers:{Authorization:"Bearer "+token,apikey:SUPABASE_KEY,"Content-Type":"application/json"},body:method==="POST"?JSON.stringify(body||{}):undefined});
-const raw=await res.text();let d={};try{d=JSON.parse(raw)}catch{}if(!res.ok)throw new Error(d.error?.message||"خطای ایجنت "+res.status);return d;
+async function agentRequest(method,body,query=""){
+ const s=await sb.auth.getSession(),token=s.data?.session?.access_token;if(!token)throw new Error("برای استفاده از ایجنت وارد حساب شو.");
+ const headers={Authorization:"Bearer "+token,apikey:SUPABASE_KEY,"Content-Type":"application/json"};
+ if(method==="POST"&&body?.idempotency_key)headers["Idempotency-Key"]=body.idempotency_key;
+ const res=await fetch(SUPABASE_URL+"/functions/v1/agent-core"+(query||""),{method,headers,body:method==="POST"?JSON.stringify(body||{}):undefined});
+ const raw=await res.text();let d={};try{d=JSON.parse(raw)}catch{}if(!res.ok)throw new Error(d.error?.message||d.error||"خطای ایجنت "+res.status);return d;
 }
-async function agent(){const box=$("emaAccountResult");box.textContent="در حال بارگیری وظایف…";try{const d=await agentRequest("GET");box.innerHTML='<p class="hint">وظیفه‌ها در صف ثبت می‌شوند؛ این نسخه هنوز اجرای خودکار را انجام نمی‌دهد.</p>'+(d.tasks||[]).map(t=>'<div class="ema-record"><div><b>'+esc(t.title)+'</b><small>'+esc(t.status)+' · '+esc(t.autonomy_mode)+'</small><small>'+esc(t.goal)+'</small></div></div>').join("")||'<p class="hint">وظیفه‌ای وجود ندارد.</p>'}catch(e){box.textContent=e.message}}
-async function createAgent(){const title=val("emaAgentTitle"),goal=val("emaAgentGoal");if(!title||!goal)return toast("عنوان و هدف را کامل کن.");try{const d=await agentRequest("POST",{title,goal,autonomy_mode:"supervised",scope:"all"});$("emaAccountResult").textContent="وظیفه با وضعیت "+d.task.status+" در صف ثبت شد؛ این به معنی انجام خودکار کار نیست.";await agent()}catch(e){$("emaAccountResult").textContent=e.message}}
+function agentStatus(value){return ({queued:"در صف اجرا",running:"در حال اجرا",succeeded:"با موفقیت تکمیل شد",failed:"ناموفق",cancelled:"لغو شده"})[String(value||"").toLowerCase()]||String(value||"نامشخص")}
+async function agent(){
+ const box=$("emaAccountResult");box.textContent="در حال دریافت مأموریت‌ها…";
+ try{
+  const d=await agentRequest("GET"),tasks=d.tasks||[];
+  box.innerHTML='<div class="ema-agent-toolbar"><b>مأموریت‌های ایما</b><button class="btn secondary small" type="button" onclick="emaAgentRefresh()">به‌روزرسانی</button></div>'+
+   (tasks.map(t=>'<article class="ema-record ema-agent-task"><div><b>'+esc(t.title)+'</b><small>'+esc(agentStatus(t.status))+' · '+esc(t.autonomy_mode==="supervised"?"ثبت با تأیید کاربر":"اجرای خودکار تحلیل")+'</small><small>'+esc(t.goal)+'</small><small>آخرین تغییر: '+esc(t.updated_at?new Date(t.updated_at).toLocaleString("fa-IR"):"—")+'</small></div><button class="btn secondary small" type="button" onclick="emaAgentDetails(\''+esc(t.id)+'\')">جزئیات اجرا</button></article>').join("")||'<p class="hint">هنوز مأموریتی ثبت نشده است. اولین مأموریت را از فرم بالا شروع کن.</p>');
+ }catch(e){box.textContent=e.message}
+}
+async function agentDetails(id){
+ const box=$("emaAccountResult");box.textContent="در حال دریافت جزئیات اجرای مأموریت…";
+ try{
+  const d=await agentRequest("GET",null,"?task_id="+encodeURIComponent(id)),t=d.task||{},steps=d.steps||[],events=d.events||[],result=t.result||{};
+  const sources=Array.isArray(result.sources)?result.sources:[];
+  box.innerHTML='<div class="ema-agent-toolbar"><b>'+esc(t.title||"جزئیات مأموریت")+'</b><div class="ema-inline-actions"><button class="btn secondary small" type="button" onclick="emaAgentRefresh()">فهرست</button><button class="btn secondary small" type="button" onclick="emaAgentDetails(\''+esc(id)+'\')">به‌روزرسانی</button></div></div>'+
+   '<div class="ema-agent-status-line"><span>'+esc(agentStatus(t.status))+'</span><small>'+esc(t.autonomy_mode==="supervised"?"ثبت با تأیید کاربر":"اجرای خودکار تحلیل")+'</small></div>'+
+   '<p>'+esc(t.goal||"")+'</p>'+
+   (t.error_message?'<div class="ema-agent-error">'+esc(t.error_message)+'</div>':"")+
+   (result.summary?'<section class="ema-agent-output"><h4>خروجی نهایی</h4><div>'+esc(result.summary)+'</div></section>':"")+
+   (steps.length?'<h4>مراحل و متخصصان</h4>'+steps.map(s=>'<details class="ema-agent-step" '+(s.status==="running"?"open":"")+'><summary><b>'+esc(s.title||s.agent_key)+'</b><span>'+esc(agentStatus(s.status))+'</span></summary><div>'+esc(s.output?.content||s.output?.summary||s.error_code||"خروجی این مرحله هنوز ثبت نشده است.")+'</div></details>').join(""):"")+
+   (sources.length?'<h4>منابع تحقیق</h4><div class="ema-agent-sources">'+sources.map(s=>'<a href="'+esc(s.url)+'" target="_blank" rel="noopener noreferrer">'+esc(s.citation||"منبع")+' · '+esc(s.title)+'</a>').join("")+'</div>':"")+
+   (events.length?'<h4>گزارش اجرای تیم</h4><div class="ema-agent-events">'+events.map(e=>'<div class="ema-agent-event"><small>'+esc(e.created_at?new Date(e.created_at).toLocaleString("fa-IR"):"")+' · '+esc(e.event_type)+'</small><div>'+esc(e.message)+'</div></div>').join("")+'</div>':"");
+ }catch(e){box.textContent=e.message}
+}
+async function createAgent(){
+ const title=val("emaAgentTitle"),goal=val("emaAgentGoal"),communicationMode=val("emaAgentMode")||"sequential";
+ if(!title||!goal)return toast("عنوان و هدف مأموریت را کامل کن.");
+ const modeLabel=communicationMode==="roundtable"?"میزگرد چندایجنتی":"اجرای مرحله‌ای";
+ if(!confirm("مأموریت با تیم چندایجنتی و مدل‌های پولی اجرا می‌شود؛ ممکن است بر اساس مصرف از کیف پول ایما اعتبار کم شود. شیوه همکاری: "+modeLabel+". ادامه می‌دهی؟"))return;
+ const idempotency_key=crypto.randomUUID();
+ const buttonEl=document.querySelector("#emaToolContent .ema-tool-form .btn");
+ if(buttonEl){buttonEl.disabled=true;buttonEl.textContent="در حال آغاز مأموریت…"}
+ try{
+  const d=await agentRequest("POST",{title,goal,autonomy_mode:"supervised",scope:"all",communication_mode:communicationMode,idempotency_key});
+  if(d.task?.id){toast("مأموریت ثبت شد؛ اجرای تیم آغاز شده است.");await agentDetails(d.task.id)}
+  else await agent();
+ }catch(e){$("emaAccountResult").textContent=e.message}
+ finally{if(buttonEl){buttonEl.disabled=false;buttonEl.textContent="شروع مأموریت چندایجنتی"}}
+}
 async function profile(){try{const d=await api("/v1/memory/profile"),p=d.profile||{};$("emaDisplayName").value=p.display_name||"";$("emaPhone").value=p.phone||"";$("emaAccountResult").textContent="اطلاعات حساب بارگیری شد."}catch(e){$("emaAccountResult").textContent=e.message}}
 async function saveProfile(){try{const d=await api("/v1/memory/profile",{method:"PATCH",body:JSON.stringify({display_name:val("emaDisplayName"),phone:val("emaPhone")})});$("emaAccountResult").textContent=d.profile?"پروفایل ذخیره شد.":"پاسخ پروفایل خالی بود."}catch(e){$("emaAccountResult").textContent=e.message}}
 async function adminDashboard(){
@@ -125,4 +164,6 @@ window.emaOpenTicket=openTicket;
 window.emaReplyTicket=replyTicket;
 window.emaReviewOrder=reviewOrder;
 window.emaSaveAdminBillingSettings=saveAdminBillingSettings;
+window.emaAgentDetails=agentDetails;
+window.emaAgentRefresh=agent;
 })();
