@@ -29,7 +29,7 @@ data class MentorMessage(val role: String, val text: String)
 private val JuniorNavy = Color(0xFF101D32)
 private val JuniorPanel = Color(0xFF1B2C46)
 private val JuniorCyan = Color(0xFF62D9F2)
-private val JuniorGold = Color(0xFFFFD978)
+private val JuniorGold = Color(0xFF62D9F2)
 
 @Composable
 fun JuniorAiMentorScreen(
@@ -74,13 +74,11 @@ fun JuniorAiMentorScreen(
             Text("نیک، ربات ایما جونیور", color = JuniorCyan, fontSize = 10.sp)
         }
 
-        // Nick: native OpenGL 3D mascot with a sculpted visor, articulated limbs and speaking/thinking animation.
+        // Nick is rendered over the screen itself, without a separate dark card.
         Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
-                .background(Brush.linearGradient(listOf(Color(0xFF182B49), Color(0xFF243B5C))))
-                .padding(10.dp),
+            Modifier.fillMaxWidth().padding(vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
             AndroidView(
                 factory = { ctx -> Nick3DView(ctx) },
@@ -93,7 +91,7 @@ fun JuniorAiMentorScreen(
                         }
                     )
                 },
-                modifier = Modifier.size(width = 158.dp, height = 204.dp)
+                modifier = Modifier.size(width = 124.dp, height = 164.dp)
             )
             Box(Modifier.weight(1f)) {
                 Surface(
