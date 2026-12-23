@@ -373,7 +373,7 @@ fun ProfessionalVideoDashboard(
             }
             if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (models.isEmpty() && !loading) {
-                Text(if (freeOnly) "فعلاً مدل ویدیوساز رایگان قابل‌استفاده‌ای برای حساب پیدا نشد. مدل‌های حرفه‌ای پولی در بخش جداگانه باقی می‌مانند." else "فهرست مدل‌های ویدیویی دریافت نشد؛ اتصال را بررسی و دوباره تلاش کن.", color = muted)
+                Text("فهرست مدل‌های پولی ویدیویی دریافت نشد؛ اتصال را بررسی و دوباره تلاش کن.", color = muted)
             } else if (models.isNotEmpty()) {
                 OutlinedButton(
                     onClick = { showModelPicker = true },
