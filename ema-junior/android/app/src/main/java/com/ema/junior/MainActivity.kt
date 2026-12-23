@@ -425,7 +425,7 @@ private fun JuniorApp(auth: AuthRepository) {
                     )
                     "rewards" -> JuniorRewardsScreen(wallet = rewardsData, loading = rewardsLoading, error = rewardsError)
                     "news" -> JuniorNewsScreen(items = newsItems, loading = newsLoading, error = newsError, lastUpdated = newsLastUpdated, onRefresh = { scope.launch { newsLoading = true; val result = juniorApi.news(); if (result.data != null) { newsItems = result.data; newsLastUpdated = java.time.Instant.now().toString(); newsError = null } else newsError = result.error; newsLoading = false } }, onBack = { page = "home" })
-                    "maker" -> JuniorMakerScreen(onBack = { page = "home" })
+                    "maker" -> JuniorGameStudioScreen(api = juniorApi, onBack = { page = "home" })
                     "skills" -> JuniorSkillsScreen(onBack = { page = "home" })
                     "family" -> JuniorFamilyScreen(
                         onBack = { page = "home" },
