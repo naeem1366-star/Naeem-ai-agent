@@ -65,7 +65,7 @@ data class JuniorApiResult<T>(val data: T? = null, val error: String? = null) {
 }
 
 class JuniorApi(private val auth: AuthRepository) {
-    private val client = OkHttpClient.Builder().callTimeout(40, TimeUnit.SECONDS).build()
+    private val client = OkHttpClient.Builder().callTimeout(120, TimeUnit.SECONDS).readTimeout(110, TimeUnit.SECONDS).build()
     private val jsonType = "application/json; charset=utf-8".toMediaType()
 
     suspend fun academy(): JuniorApiResult<List<JuniorCourse>> = request("junior-academy", null) { root ->
@@ -200,6 +200,9 @@ class JuniorApi(private val auth: AuthRepository) {
     suspend fun completeLesson(lessonId: String, answerIndex: Int): JuniorApiResult<JSONObject> =
         request("junior-lesson-complete", JSONObject().put("lesson_id", lessonId).put("answer_index", answerIndex)) { it }
 
+    suspend fun gameStudio(action: String, payload: JSONObject = JSONObject()): JuniorApiResult<JSONObject> =
+        request("junior-game-studio", JSONObject(payload.toString()).put("action", action)) { it }
+
     suspend fun askMentor(question: String, history: JSONArray): JuniorApiResult<String> =
         request(
             "junior-ai-mentor",
@@ -244,6 +247,16 @@ class JuniorApi(private val auth: AuthRepository) {
                         "provider_auth_failed" -> "اتصال هوش مصنوعی نیاز به بررسی کلید سرور دارد."
                         "server_configuration_error" -> "تنظیمات امن هوش مصنوعی روی سرور کامل نیست."
                         "mentor_temporarily_unavailable" -> "ایما فعلاً در دسترس نیست؛ کمی بعد دوباره تلاش کن."
+                        "daily_limit_reached" -> "سهمیه‌ی روزانه‌ی ساخت یا اصلاح بازی تکمیل شده است."
+                        "invalid_game_request" -> "توضیح بازی خیلی کوتاه است؛ کمی بیشتر توضیح بده."
+                        "unsafe_game_request" -> "این ایده برای ساخت بازی در ایما جونیور مناسب نیست."
+                        "age_not_supported" -> "این قابلیت برای گروه سنی ۱۰ تا ۱۵ سال طراحی شده است."
+                        "profile_setup_required" -> "اول پروفایل ایما جونیور را کامل کن."
+                        "project_not_found" -> "این بازی در حساب تو پیدا نشد."
+                        "invalid_game_output" -> "کد بازی کامل و قابل اجرا تولید نشد؛ دوباره امتحان کن."
+                        "provider_rate_limited" -> "سرویس ساخت بازی فعلاً شلوغ است؛ کمی بعد دوباره تلاش کن."
+                        "game_generation_failed" -> "ساخت بازی موقتاً با خطا روبه‌رو شد؛ دوباره تلاش کن."
+                        "project_save_failed", "project_version_save_failed" -> "بازی تولید شد اما ذخیره‌ی نسخه انجام نشد؛ دوباره تلاش کن."
                         else -> "درخواست به سرور انجام نشد ($code)."
                     }
                     return@withContext JuniorApiResult(error = message)
