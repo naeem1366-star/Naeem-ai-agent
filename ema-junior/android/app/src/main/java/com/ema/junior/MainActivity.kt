@@ -58,6 +58,7 @@ private val Violet = Color(0xFF55DAD2)
 private val Gold = Color(0xFFE8B95D)
 private val TextSoft = Color(0xFFE7EEF2)
 private val Muted = Color(0xFFA5B2BC)
+// Shared Junior visual language: graphite glass, silver text, cyan light and restrained gold.
 
 
 class MainActivity : ComponentActivity() {
