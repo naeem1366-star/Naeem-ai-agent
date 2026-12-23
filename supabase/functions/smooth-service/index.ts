@@ -1643,23 +1643,23 @@ Deno.serve(async (request: Request) => {
       }
       if (requestedModel === "auto") {
         try {
-          const autoCatalog = await fetchGisooCatalog("image");
-          const hasPositivePrice = (value: any): boolean => {
-            if (typeof value === "number") return Number.isFinite(value) && value > 0;
-            if (typeof value === "string") {
-              const parsed = Number(value.trim().replace(/,/g, "").replace(/[^0-9.eE+-]/g, ""));
-              return Number.isFinite(parsed) && parsed > 0;
-            }
-            if (Array.isArray(value)) return value.some(hasPositivePrice);
-            if (value && typeof value === "object") return Object.values(value).some(hasPositivePrice);
-            return false;
-          };
-          const selected = (autoCatalog?.data || []).find((entry: any) => String(entry?.id || "").trim() && hasPositivePrice(entry?.pricing));
-          if (!selected?.id) return reply({ error: { code: "GISOO_IMAGE_MODEL_UNAVAILABLE", message: "در حال حاضر مدل تصویر دارای تعرفه معتبر در دسترس نیست." } }, 503);
-          requestedModel = "gisoo:" + String(selected.id);
+          // Automatic image generation is free-only. Never resolve "auto" to a paid
+          // NetArz/Gisoo model; the user must select a paid model explicitly.
+          const freeModels = await getExperientialFreeMediaModels("image");
+          const selected = freeModels.find((item: any) =>
+            inputImages.length === 0 || item.capabilities?.image_input === true
+          );
+          if (!selected?.id) return reply({ error: {
+            code: "FREE_IMAGE_UNAVAILABLE",
+            message: "در حال حاضر مدل رایگان ساخت تصویر فعال نیست. از منوی پایین یک مدل پولی را خودت انتخاب کن؛ هیچ هزینه‌ای خودکار کسر نشده است."
+          } }, 503);
+          requestedModel = String(selected.id);
         } catch (error) {
-          console.warn("EMA Telegram auto image model selection failed", error instanceof Error ? error.message : "unknown");
-          return reply({ error: { code: "GISOO_IMAGE_MODEL_UNAVAILABLE", message: "فهرست مدل‌های تصویر فعلاً در دسترس نیست." } }, 503);
+          console.warn("EMA automatic free image catalog unavailable", error instanceof Error ? error.message : "unknown");
+          return reply({ error: {
+            code: "FREE_IMAGE_UNAVAILABLE",
+            message: "فهرست مدل‌های رایگان تصویر فعلاً در دسترس نیست. از منوی پایین می‌توانی مدل پولی را دستی انتخاب کنی؛ هیچ هزینه‌ای کسر نشده است."
+          } }, 503);
         }
       }
       if (requestedModel.endsWith(":free")) {
@@ -3164,13 +3164,32 @@ Deno.serve(async (request: Request) => {
 
     if (request.method === "POST" && route === "/v1/media/videos") {
       const body = await jsonBody(request);
-      const model = String(body?.model || "").trim();
+      let model = String(body?.model || "").trim();
       const prompt = String(body?.prompt || "").trim();
       const seconds = Math.max(1, Math.min(60, Number(body?.seconds || 4)));
       const size = String(body?.size || "auto").trim();
       if (!model || model.length > 180 || !prompt || prompt.length > 4000 ||
           (!/^(\d{3,4})x(\d{3,4})$/.test(size) && size !== "auto")) {
         return reply({ error: { code: "INVALID_VIDEO_REQUEST", message: "مدل، توضیح یا ابعاد ویدیو معتبر نیست." } }, 400);
+      }
+      // Automatic video is free-only. If no verified free Experiential model is callable,
+      // stop here and ask the user to select a paid model manually from the toolbar.
+      if (model === "auto") {
+        try {
+          const freeModels = await getExperientialFreeMediaModels("video");
+          const selected = freeModels[0];
+          if (!selected?.id) return reply({ error: {
+            code: "FREE_VIDEO_UNAVAILABLE",
+            message: "در حال حاضر مدل رایگان ساخت ویدیو فعال نیست. از منوی پایین یک مدل پولی را خودت انتخاب کن؛ هیچ هزینه‌ای خودکار کسر نشده است."
+          } }, 503);
+          model = String(selected.id);
+        } catch (error) {
+          console.warn("EMA automatic free video catalog unavailable", error instanceof Error ? error.message : "unknown");
+          return reply({ error: {
+            code: "FREE_VIDEO_UNAVAILABLE",
+            message: "فهرست مدل‌های رایگان ویدیو فعلاً در دسترس نیست. از منوی پایین می‌توانی مدل پولی را دستی انتخاب کنی؛ هیچ هزینه‌ای کسر نشده است."
+          } }, 503);
+        }
       }
       // The model catalogue returns Experiential :free IDs and NetArz-prefixed IDs; do not reject them before provider routing.
       if (model.endsWith(":free")) {
@@ -4635,7 +4654,9 @@ Deno.serve(async (request: Request) => {
     }
 
     const requestedModelId = requestedProvider.startsWith("experiential_model:")
-      ? requestedProvider.slice("experiential_model:".length) : "";
+      ? requestedProvider.slice("experiential_model:".length)
+      : requestedProvider.startsWith("openrouter_free:")
+        ? requestedProvider.slice("openrouter_free:".length) : "";
     if (!validProviderChoices.has(requestedProvider) &&
         !(requestedModelId && /^[a-zA-Z0-9._:/-]{1,180}$/.test(requestedModelId))) {
       return reply({ error: { code: "INVALID_PROVIDER_SELECTION", message: "موتور انتخاب‌شده معتبر نیست." } }, 400);
@@ -4672,10 +4693,11 @@ Deno.serve(async (request: Request) => {
             ...configuredFreeProviders.filter((provider) => provider.name !== selectedFreeProvider),
           ]
         : requestedProvider === "auto" ? orderedFreeProviders : [];
+    if (requestedProvider.startsWith("openrouter_free:")) candidates.push(...configuredFreeProviders);
     // OpenRouter is the first automatic free lane so verified NVIDIA Nemotron
     // models can be preferred. The catalog resolver enforces modality and zero-cost
     // eligibility; Groq and Experiential remain independent automatic fallbacks.
-    if (requestedProvider === "auto") {
+    if (requestedProvider === "auto" || requestedProvider.startsWith("openrouter_free:")) {
       const openRouterKey = Deno.env.get("OPENROUTER_API_KEY") || "";
       if (openRouterKey) {
         const openRouterFreeProvider = {
@@ -4692,8 +4714,9 @@ Deno.serve(async (request: Request) => {
             "X-OpenRouter-Title": "EMA",
           },
         };
-        // Groq key 1 and key 2 are tested first; OpenRouter follows as fallback.
-        candidates.push(openRouterFreeProvider);
+        // OpenRouter is the first verified-free automatic route for text and vision.
+        // Groq key 1, Groq key 2, and Experiential remain free fallbacks.
+        candidates.unshift(openRouterFreeProvider);
       }
     }
 
@@ -4921,7 +4944,9 @@ Deno.serve(async (request: Request) => {
         return 10;
       };
       models.sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
-      const resolvedModels = models.slice(0, 1);
+      // Keep several zero-cost candidates so a temporary model failure can fall through
+      // to another verified-free OpenRouter model without touching paid providers.
+      const resolvedModels = models.slice(0, 3);
       openrouterFreeModelCache.set(cacheKey, {
         expiresAt: Date.now() + PROVIDER_CATALOG_TTL_MS,
         models: resolvedModels,
@@ -4953,6 +4978,10 @@ Deno.serve(async (request: Request) => {
             : [String(providerPayload.model || "")].filter(Boolean);
         if (provider.experiential && requestedProvider === "experiential_luna") modelCandidates = modelCandidates.filter((id) => /gpt-6-luna|luna/i.test(id));
         if (provider.experiential && requestedProvider === "experiential_deepseek") modelCandidates = modelCandidates.filter((id) => /deepseek/i.test(id));
+        if (provider.openrouterFree && requestedProvider.startsWith("openrouter_free:") && requestedModelId) {
+          const selectedFirst = modelCandidates.filter((id) => id === requestedModelId);
+          if (selectedFirst.length) modelCandidates = [...selectedFirst, ...modelCandidates.filter((id) => id !== requestedModelId)];
+        }
         if (provider.experiential && requestedModelId) {
           const selectedFirst = modelCandidates.filter((id) => id === requestedModelId);
           if (selectedFirst.length) {

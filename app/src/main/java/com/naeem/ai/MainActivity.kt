@@ -2693,7 +2693,25 @@ fun NaeemApp(
             // An image model selected in the toolbar routes image generation/editing directly.
             // No second model picker or silent provider fallback is allowed.
             val mediaIntent = toolIntents.firstOrNull { it == ChatToolIntentType.IMAGE || it == ChatToolIntentType.VIDEO }
-            if (mediaIntent != null && !shouldGenerateImage && !shouldEditImage) {
+            if (mediaIntent == ChatToolIntentType.VIDEO && !shouldGenerateImage && !shouldEditImage) {
+                // With no toolbar model selected, the video studio is restricted to verified
+                // free models. Selecting a paid model in the toolbar unlocks its paid lane.
+                professionalVideoInitialPrompt = finalQuestion
+                professionalVideoInitialReferenceBase64 = imageToSend
+                messages.add(ChatMessage(finalQuestion, true, imagePreview, images = imagePreviewsToSend))
+                conversationStore.save(activeConversationId, messages)
+                conversationRefresh++
+                prompt = ""
+                selectedImageBase64 = null
+                selectedChatImageBase64s = emptyList()
+                selectedChatImagePreviews = emptyList()
+                selectedImage = null
+                selectedFileText = null
+                selectedFileName = null
+                showProfessionalVideo = true
+                return
+            }
+            if (mediaIntent == ChatToolIntentType.IMAGE && !shouldGenerateImage && !shouldEditImage) {
                 pendingMediaRouteType = mediaIntent
                 pendingMediaRoutePrompt = finalQuestion
                 pendingMediaRouteReference = imageToSend
@@ -2718,7 +2736,18 @@ fun NaeemApp(
             shouldGenerateImage || shouldEditImage -> "در حال ساخت تصویر…"
             else -> ""
         }
-        if (shouldEditImage && !imageConfirmed) {
+        val autoFreeImageModel = imageModel.isBlank() || imageModel.equals("auto", true)
+        if ((shouldGenerateImage || shouldEditImage) && autoFreeImageModel) {
+            imageModel = "auto"
+            store.saveImageModel("auto")
+            if (shouldEditImage) {
+                pendingImageIsEdit = true
+                pendingImageEditModelId = "auto"
+                pendingImageEditModelName = "مدل رایگان ایما"
+                pendingImageEstimateCredits = 0L
+            }
+        }
+        if (shouldEditImage && !imageConfirmed && !autoFreeImageModel) {
             busy = true
             error = ""
             scope.launch {
@@ -2759,7 +2788,7 @@ fun NaeemApp(
             }
             return
         }
-        if (shouldGenerateImage && !imageConfirmed && !useHiggsfieldForThisRequest) {
+        if (shouldGenerateImage && !imageConfirmed && !useHiggsfieldForThisRequest && !autoFreeImageModel) {
             busy = true
             error = ""
             scope.launch {
@@ -3415,14 +3444,14 @@ fun NaeemApp(
                                     DropdownMenuItem(
                                         text = { Text("ساخت ویدیو", color = Color(0xFFE7ECF3)) },
                                         leadingIcon = { Icon(Icons.Default.MovieCreation, null, tint = Color(0xFFB8C8DC)) },
-                                        onClick = { composerMode = "video"; imageMode = false; showComposerModeMenu = false }
+                                        onClick = { composerMode = "video"; selectedComposerModelType = "video"; imageMode = false; showComposerModeMenu = false; openUnifiedModelPicker() }
                                     )
                                 }
                             }
                             Surface(
                                 onClick = {
                                     when (composerMode) {
-                                        "video" -> { gisooInitialCategory = "video"; showGisooStudio = true }
+                                        "video" -> { selectedComposerModelType = "video"; openUnifiedModelPicker() }
                                         "image" -> { selectedComposerModelType = "image"; openUnifiedModelPicker() }
                                         else -> { selectedComposerModelType = "chat"; openUnifiedModelPicker() }
                                     }
@@ -3493,16 +3522,16 @@ fun NaeemApp(
                                 modifier = Modifier.fillMaxWidth(0.90f).widthIn(max = 360.dp).heightIn(max = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp * 0.68f).coerceAtMost(440.dp)),
                                 containerColor = Color(0xFF151B24),
                                 title = {
-                                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                        Text("انتخاب مدل ایما", color = Color.White)
-                                        Text(when (modelPickerStep) { 0 -> "مرحله ۱ از ۳ · نوع فعالیت"; 1 -> "مرحله ۲ از ۳ · شرکت سازنده"; else -> "مرحله ۳ از ۳ · مدل" }, color = Muted, fontSize = 11.sp)
+                                    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                        Text("انتخاب مدل ایما", color = Color.White, fontSize = 19.sp)
+                                        Text(when (modelPickerStep) { 0 -> "مرحله ۱ از ۳ · نوع فعالیت"; 1 -> "مرحله ۲ از ۳ · شرکت سازنده"; else -> "مرحله ۳ از ۳ · مدل" }, color = Muted, fontSize = 10.sp)
                                     }
                                 },
                                 text = {
-                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                         if (modelPickerStep == 0) {
                                             listOf("chat" to "گفت‌وگو", "image" to "ساخت تصویر", "video" to "ساخت ویدئو").forEach { pair ->
-                                                Surface(onClick = { modelPickerCategory = pair.first; modelPickerProvider = ""; modelPickerStep = 1; emaChatModelSearch = "" }, color = Color(0xFF202936), shape = RoundedCornerShape(10.dp), border = androidx.compose.foundation.BorderStroke(1.dp, if (modelPickerCategory == pair.first) Gold else Color(0x334B596B))) {
+                                                Surface(onClick = { modelPickerCategory = pair.first; selectedComposerModelType = pair.first; composerMode = pair.first; imageMode = pair.first == "image"; modelPickerProvider = ""; modelPickerStep = 1; emaChatModelSearch = "" }, color = Color(0xFF202936), shape = RoundedCornerShape(10.dp), border = androidx.compose.foundation.BorderStroke(1.dp, if (modelPickerCategory == pair.first) Gold else Color(0x334B596B))) {
                                                     Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                                                         Text(pair.second, color = Color.White, modifier = Modifier.weight(1f), fontSize = 13.sp)
                                                         Icon(Icons.Default.ChevronRight, null, tint = Gold)
@@ -3513,7 +3542,7 @@ fun NaeemApp(
                                             TextButton(onClick = { modelPickerStep = 0 }) { Text("بازگشت به نوع فعالیت", color = Gold) }
                                             if (emaChatModelsLoading) CircularProgressIndicator(color = Gold, modifier = Modifier.size(22.dp))
                                             else if (categoryModels.isEmpty()) Text(if (modelPickerCategory == "chat") emaChatModelsError.ifBlank { "مدل گفت‌وگوی فعالی در کاتالوگ نیست." } else if (modelPickerCategory == "image") emaImageModelsError.ifBlank { "مدل تصویر فعالی در کاتالوگ نیست." } else "مدل ویدئوی فعالی در کاتالوگ نیست.", color = Color(0xFFFF8A80), fontSize = 12.sp)
-                                            else LazyColumn(Modifier.fillMaxWidth().heightIn(max = 250.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                            else LazyColumn(Modifier.fillMaxWidth().heightIn(max = 310.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                                 items(providerNames, key = { it }) { providerName ->
                                                     Surface(onClick = { modelPickerProvider = providerName; modelPickerStep = 2; emaChatModelSearch = "" }, color = Color(0xFF202936), shape = RoundedCornerShape(9.dp)) {
                                                         Row(Modifier.fillMaxWidth().padding(11.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -3527,17 +3556,25 @@ fun NaeemApp(
                                         } else {
                                             TextButton(onClick = { modelPickerStep = 1; modelPickerProvider = "" }) { Text("بازگشت به شرکت‌ها", color = Gold) }
                                             Text(modelPickerProvider, color = Gold, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                                            OutlinedTextField(value = emaChatModelSearch, onValueChange = { emaChatModelSearch = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("جست‌وجوی مدل") })
-                                            LazyColumn(Modifier.fillMaxWidth().heightIn(max = 250.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                            OutlinedTextField(value = emaChatModelSearch, onValueChange = { emaChatModelSearch = it }, modifier = Modifier.fillMaxWidth().heightIn(max = 54.dp), singleLine = true, textStyle = MaterialTheme.typography.bodySmall, label = { Text("جست‌وجوی مدل", fontSize = 11.sp) })
+                                            LazyColumn(Modifier.fillMaxWidth().heightIn(max = 310.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                                 items(modelsForProvider, key = { it.id }) { option ->
                                                     val free = option.isFree || option.id.endsWith(":free", true) || isFreeCatalogPrice(option.price)
                                                     val hasPrice = option.pricingRates.values.any { it > 0.0 } || option.price.isNotBlank()
-                                                    val selected = (modelPickerCategory == "chat" && selectedComposerModelType == "chat" && selectedChatProvider == "gisoo" && model == option.id) || (modelPickerCategory == "image" && imageModel.removePrefix("gisoo:") == option.id) || (modelPickerCategory == "video" && selectedProfessionalVideoModel.removePrefix("gisoo:") == option.id)
+                                                    val selected = (modelPickerCategory == "chat" && selectedComposerModelType == "chat" && model == option.id && (selectedChatProvider == "gisoo" || selectedChatProvider == "openrouter_free:${option.id}")) || (modelPickerCategory == "image" && imageModel.removePrefix("gisoo:") == option.id) || (modelPickerCategory == "video" && selectedProfessionalVideoModel.removePrefix("gisoo:") == option.id)
                                                     Surface(onClick = {
                                                         if (!free && !hasPrice) { error = "تعرفه معتبر این مدل در کاتالوگ مشخص نیست؛ انتخاب انجام نشد." }
                                                         else {
                                                             when (modelPickerCategory) {
-                                                                "chat" -> { selectedComposerModelType = "chat"; model = option.id; store.saveModelFor("chat", option.id); selectedChatProvider = "gisoo"; context.getSharedPreferences("ema_provider_preferences", Context.MODE_PRIVATE).edit().putString("chat_provider", "gisoo").apply() }
+                                                                "chat" -> {
+                                                                    selectedComposerModelType = "chat"
+                                                                    model = option.id
+                                                                    store.saveModelFor("chat", option.id)
+                                                                    val useOpenRouterFree = free && option.provider.contains("openrouter", true)
+                                                                    selectedChatProvider = if (useOpenRouterFree) "openrouter_free:${option.id}" else "gisoo"
+                                                                    context.getSharedPreferences("ema_provider_preferences", Context.MODE_PRIVATE).edit()
+                                                                        .putString("chat_provider", selectedChatProvider).apply()
+                                                                }
                                                                 "image" -> { selectedComposerModelType = "image"; imageModel = if (free) option.id else "gisoo:" + option.id; store.saveImageModel(imageModel); pendingImageEditModelName = cleanEmaModelName(option.name) }
                                                                 "video" -> { selectedComposerModelType = "video"; selectedProfessionalVideoModel = if (free) option.id else "gisoo:" + option.id }
                                                             }
@@ -4828,7 +4865,7 @@ fun NaeemApp(
                             },
                             gatewayUrl = BuildConfig.CHAT_GATEWAY_URL,
                             accessToken = chatAccessToken,
-                            freeOnly = false,
+                            freeOnly = selectedProfessionalVideoModel.isBlank(),
                             initialModelId = selectedProfessionalVideoModel,
                             initialPrompt = professionalVideoInitialPrompt,
                             initialReferenceImageBase64 = professionalVideoInitialReferenceBase64,
