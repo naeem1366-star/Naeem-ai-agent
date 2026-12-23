@@ -598,21 +598,6 @@ private fun JuniorLoginChoiceScreen(onLogin: () -> Unit, onSignup: () -> Unit) {
     }
 }
 
-@Composable
-private fun JuniorLoginChoiceScreen(onLogin: () -> Unit, onSignup: () -> Unit) {
-    Box(Modifier.fillMaxWidth().heightIn(min = 570.dp), contentAlignment = Alignment.BottomCenter) {
-        Column(Modifier.fillMaxWidth().padding(bottom = 18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Spacer(Modifier.weight(1f))
-            BrandHeader()
-            Spacer(Modifier.height(24.dp))
-            GradientButton("ورود", onLogin)
-            Spacer(Modifier.height(12.dp))
-            OutlinedButton(onClick = onSignup, modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(17.dp), colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)) {
-                Text("ساخت حساب", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
-            }
-        }
-    }
-}
 
 @Composable
 private fun AuthScreen(
