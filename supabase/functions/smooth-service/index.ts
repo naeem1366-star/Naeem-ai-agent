@@ -4674,6 +4674,7 @@ Deno.serve(async (request: Request) => {
             ...configuredFreeProviders.filter((provider) => provider.name !== selectedFreeProvider),
           ]
         : requestedProvider === "auto" ? orderedFreeProviders : [];
+    if (requestedProvider.startsWith("openrouter_free:")) candidates.push(...configuredFreeProviders);
     // OpenRouter is the first automatic free lane so verified NVIDIA Nemotron
     // models can be preferred. The catalog resolver enforces modality and zero-cost
     // eligibility; Groq and Experiential remain independent automatic fallbacks.
@@ -4697,9 +4698,6 @@ Deno.serve(async (request: Request) => {
         // OpenRouter is the first verified-free automatic route for text and vision.
         // Groq key 1, Groq key 2, and Experiential remain free fallbacks.
         candidates.unshift(openRouterFreeProvider);
-        if (requestedProvider.startsWith("openrouter_free:")) {
-          candidates.push(...configuredFreeProviders);
-        }
       }
     }
 
