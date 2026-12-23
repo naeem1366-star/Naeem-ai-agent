@@ -26,6 +26,17 @@ android {
         versionCode 168
         versionName 'Finishing 1'
         buildConfigField 'String', 'CHAT_GATEWAY_URL', '"' + chatGatewayUrl.replace('\\', '\\\\').replace('"', '\\"') + '"'
+        buildConfigField 'String', 'BUILD_COMMIT', '"' + (System.getenv('GITHUB_SHA') ?: 'local') + '"'
+        buildConfigField 'String', 'BUILD_BRANCH', '"' + (System.getenv('GITHUB_HEAD_REF') ?: System.getenv('GITHUB_REF_NAME') ?: 'local') + '"'
+        buildConfigField 'String', 'BUILD_RUN_NUMBER', '"' + (System.getenv('GITHUB_RUN_NUMBER') ?: 'local') + '"'
+        buildConfigField 'String', 'BUILD_RUN_ID', '"' + (System.getenv('GITHUB_RUN_ID') ?: 'local') + '"'
+        buildConfigField 'String', 'BUILD_TIME_UTC', '"' + new Date().format("yyyy-MM-dd'T'HH:mm:ss'Z'", TimeZone.getTimeZone('UTC')) + '"'
+        buildConfigField 'String', 'GRADLE_VERSION_INFO', '8.9'
+        buildConfigField 'String', 'JAVA_TARGET_INFO', '17'
+        buildConfigField 'String', 'KOTLIN_TARGET_INFO', '17'
+        buildConfigField 'String', 'COMPILE_SDK_INFO', '35'
+        buildConfigField 'String', 'TARGET_SDK_INFO', '35'
+        buildConfigField 'String', 'MIN_SDK_INFO', '26'
     }
 
     if (emaReleaseSigningConfigured) {
