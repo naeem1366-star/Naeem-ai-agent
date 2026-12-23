@@ -38,3 +38,6 @@
 .ema-core-note b{font-size:13px}
 .ema-core-note p{font-size:11px;color:var(--muted);line-height:2;margin:7px 0 0}
 @media(max-width:600px){.ema-plus-summary{grid-template-columns:1fr 1fr}.ema-plus-summary strong{font-size:17px}.ema-core-head h2{font-size:21px}.ema-connector-footer{align-items:flex-start}.ema-core-order{align-items:flex-start;flex-direction:column}}
+
+.ema-telegram-status{font-size:11px;line-height:1.9;color:var(--muted);border:1px solid var(--line);border-radius:11px;padding:9px 10px;background:#ffffff04;overflow-wrap:anywhere}
+#emaTelegramSetup{display:inline-flex}
