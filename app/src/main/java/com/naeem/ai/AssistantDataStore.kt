@@ -15,6 +15,18 @@ class AssistantDataStore(context: Context) {
     private val prefs = context.getSharedPreferences("naeem_ai_assistant_data", Context.MODE_PRIVATE)
     private val albumDir = File(context.filesDir, "image_album").apply { mkdirs() }
     private val videoAlbumDir = File(context.filesDir, "media_gallery/videos").apply { mkdirs() }
+    private val chatImageRefsDir = File(context.filesDir, "chat_image_refs").apply { mkdirs() }
+
+    @Synchronized
+    fun saveChatReferenceImage(base64: String): File {
+        val raw = base64.substringAfter(",", base64).trim()
+        require(raw.isNotBlank()) { "فایل تصویر مرجع خالی است." }
+        val bytes = Base64.decode(raw, Base64.DEFAULT)
+        require(bytes.isNotEmpty()) { "فایل تصویر مرجع قابل خواندن نیست." }
+        val file = File(chatImageRefsDir, "chat_ref_${System.currentTimeMillis()}_${java.util.UUID.randomUUID()}.img")
+        file.outputStream().buffered().use { it.write(bytes) }
+        return file
+    }
 
     fun memories(): List<String> = prefs.getStringSet("memories", emptySet())?.toList()?.sorted() ?: emptyList()
 
