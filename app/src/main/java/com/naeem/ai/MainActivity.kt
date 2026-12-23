@@ -5489,6 +5489,7 @@ fun NaeemApp(
                             onClose = { showBeginnerVideo = false },
                             gatewayUrl = BuildConfig.CHAT_GATEWAY_URL,
                             accessToken = chatAccessToken,
+                            onOpenWallet = { showBeginnerVideo = false; showWallet = true },
                             initialPrompt = prompt,
                         )
                     }
