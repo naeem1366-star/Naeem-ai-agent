@@ -20,7 +20,7 @@ html,body{margin:0;padding:0;width:100%;background:#050505;color:#eee;font-famil
 .node{position:absolute;transform:translate(-50%,-50%);width:76px;height:76px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 35% 25%,#292929,#101010 68%);border:1px solid #555;box-shadow:0 0 0 5px #ffffff08,0 8px 25px #000;cursor:pointer;outline:none;transition:border-color .2s,box-shadow .2s}
 .node.active{border-color:#eee;box-shadow:0 0 0 5px #ffffff12,0 0 22px #ffffff35,0 8px 25px #000}
 .node:focus-visible{outline:2px solid #eee;outline-offset:4px}
-.node img{display:block;width:38px;height:38px;object-fit:contain;filter:none}
+.node img{display:block;width:38px;height:38px;object-fit:contain;filter:brightness(0) invert(1)}
 .node .fallback{font-size:21px;font-weight:800;color:#ddd}
 .node-label{position:absolute;top:calc(100% + 5px);left:50%;transform:translateX(-50%);width:124px;text-align:center;color:#aaa;font-size:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .node.active .node-label{color:#eee}
