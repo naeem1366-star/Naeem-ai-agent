@@ -1653,6 +1653,37 @@ Deno.serve(async (request: Request) => {
         return reply({ error: { code: "INVALID_IMAGE_REFERENCES", message: "حداکثر پنج تصویر مرجع با فرمت JPEG، PNG یا WebP و حجم مناسب مجاز است." } }, 400);
       }
       if (requestedModel === "auto" || requestedModel === "auto-free") {
+        // Cloudflare Workers AI is tried first only when the operator explicitly confirms
+        // this account is restricted to its free allowance. Reference-image requests skip
+        // FLUX.1 Schnell because this model is text-to-image, not image editing.
+        const cfToken = Deno.env.get("CLOUDFLARE_API_TOKEN") || "";
+        const cfAccountId = Deno.env.get("CLOUDFLARE_ACCOUNT_ID") || "";
+        const cfFreeOnly = Deno.env.get("CLOUDFLARE_WORKERS_AI_FREE_ONLY") === "true";
+        if (cfToken && cfAccountId && cfFreeOnly && inputImages.length === 0) {
+          try {
+            const cfResponse = await fetch(
+              "https://api.cloudflare.com/client/v4/accounts/" + cfAccountId + "/ai/run/@cf/black-forest-labs/flux-1-schnell",
+              {
+                method: "POST",
+                headers: { Authorization: "Bearer " + cfToken, "Content-Type": "application/json", Accept: "application/json" },
+                body: JSON.stringify({ prompt }),
+                signal: AbortSignal.timeout(180000),
+              },
+            );
+            if (!cfResponse.ok) throw new Error("Cloudflare Workers AI image HTTP " + cfResponse.status);
+            const cfJson: any = await cfResponse.json();
+            const imageData = String(cfJson?.result?.image || cfJson?.image || "");
+            if (!imageData) throw new Error("Cloudflare Workers AI returned no image bytes");
+            console.info("EMA free image generated", { user_id: userId, provider: "Cloudflare Workers AI", model: "@cf/black-forest-labs/flux-1-schnell" });
+            return reply({
+              data: [{ b64_json: imageData }],
+              ema_provider: { name: "Cloudflare Workers AI", model: "@cf/black-forest-labs/flux-1-schnell" },
+              ema_billing: { free: true, charged_by_ema_wallet: false, provider_cost_usd: 0 },
+            });
+          } catch (cfError) {
+            console.warn("EMA Cloudflare free image route unavailable; trying verified-free fallback", cfError instanceof Error ? cfError.message : "unknown");
+          }
+        }
         try {
           // Automatic image generation is strictly free. Never resolve "auto" to a paid Gisoo model.
           const freeModels = await getExperientialFreeMediaModels("image");
