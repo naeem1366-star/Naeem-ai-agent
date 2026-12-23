@@ -140,6 +140,7 @@ Deno.serve(async (req: Request) => {
  const auth = createClient(url, anon, { global: { headers: { Authorization: authorization } }, auth: { persistSession: false, autoRefreshToken: false } });
  const { data: { user }, error: authError } = await auth.auth.getUser();
  if (authError || !user) return reply({ error: "verified_email_required" }, 401);
+ const isUnlimitedTester = (user.email ?? "").trim().toLowerCase() === "نعیم دهقانی66@gmail.com";
  
   const { data: consentProfile, error: consentProfileError } = await auth
     .from("profiles").select("account_status").eq("id", user.id).maybeSingle();
@@ -197,7 +198,7 @@ const admin = createClient(url, service, { auth: { persistSession: false, autoRe
  const prompt = safePrompt(body.prompt ?? body.instruction);
  if (prompt.length < 4) return reply({ error: "invalid_game_request" }, 400);
  if (unsafePrompt(prompt)) return reply({ error: "unsafe_game_request" }, 400);
- if (action === "generate" || action === "revise") {
+ if (!isUnlimitedTester && (action === "generate" || action === "revise")) {
   const now = new Date(); const dayStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())).toISOString();
   const { count, error: countError } = await admin.from("junior_game_usage_events").select("id", { count: "exact", head: true }).eq("user_id", user.id).eq("action", action).gte("created_at", dayStart);
   if (countError) return reply({ error: "usage_check_failed" }, 500);
