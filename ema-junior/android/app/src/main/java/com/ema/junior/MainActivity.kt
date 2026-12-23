@@ -143,6 +143,9 @@ private fun JuniorApp(auth: AuthRepository) {
     var mentorError by remember { mutableStateOf<String?>(null) }
     var profileBusy by remember { mutableStateOf(false) }
     var profileError by remember { mutableStateOf<String?>(null) }
+    var safetyPreferences by remember { mutableStateOf(org.json.JSONObject()) }
+    var safetyLoading by remember { mutableStateOf(false) }
+    var safetyMessage by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(page, auth.accessToken) {
         when (page) {
@@ -184,6 +187,14 @@ private fun JuniorApp(auth: AuthRepository) {
                 posts = result.data ?: emptyList()
                 socialError = result.error
                 socialLoading = false
+            }
+            "profile" -> {
+                safetyLoading = true
+                safetyMessage = null
+                val result = juniorApi.safetyPreferences()
+                safetyPreferences = result.data ?: org.json.JSONObject()
+                safetyMessage = result.error
+                safetyLoading = false
             }
             "rewards" -> {
                 rewardsLoading = true; rewardsError = null
@@ -439,6 +450,24 @@ private fun JuniorApp(auth: AuthRepository) {
                     )
                     "profile" -> ProfileScreen(
                         email = email,
+                        preferences = safetyPreferences,
+                        loading = safetyLoading,
+                        message = safetyMessage,
+                        onPreferenceChange = { key, enabled ->
+                            val previous = org.json.JSONObject(safetyPreferences.toString())
+                            safetyPreferences = org.json.JSONObject(previous.toString()).put(key, enabled)
+                            safetyMessage = null
+                            scope.launch {
+                                val result = juniorApi.updateSafetyPreferences(safetyPreferences)
+                                if (result.data != null) {
+                                    safetyPreferences = result.data
+                                    safetyMessage = "تنظیمات ذخیره شد."
+                                } else {
+                                    safetyPreferences = previous
+                                    safetyMessage = result.error ?: "ذخیره تنظیمات انجام نشد."
+                                }
+                            }
+                        },
                         onBack = { page = profileReturnPage },
                         onLogout = {
                             scope.launch {
@@ -954,8 +983,16 @@ private fun RewardsScreen() {
     }
 }
 @Composable
-private fun ProfileScreen(email: String, onBack: () -> Unit, onLogout: () -> Unit) {
-    PageTitle("پروفایل من", "حساب و امنیت", Icons.Rounded.AccountCircle)
+private fun ProfileScreen(
+    email: String,
+    preferences: org.json.JSONObject,
+    loading: Boolean,
+    message: String?,
+    onPreferenceChange: (String, Boolean) -> Unit,
+    onBack: () -> Unit,
+    onLogout: () -> Unit
+) {
+    PageTitle("پروفایل من", "حساب، امنیت و حریم خصوصی", Icons.Rounded.AccountCircle)
     GlassPanel {
         Box(Modifier.size(76.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Violet, Cyan))), contentAlignment = Alignment.Center) {
             Icon(Icons.Rounded.Person, null, tint = Color.White, modifier = Modifier.size(42.dp))
@@ -966,13 +1003,68 @@ private fun ProfileScreen(email: String, onBack: () -> Unit, onLogout: () -> Uni
     }
     Spacer(Modifier.height(12.dp))
     GlassPanel {
-        FeatureRow(Icons.Rounded.Shield, "ایمنی و حریم خصوصی", "گزارش، مسدودسازی و تنظیمات خانواده")
-        FeatureRow(Icons.Rounded.Notifications, "اعلان‌ها", "مدیریت پیام‌ها و یادآوری‌ها")
-        FeatureRow(Icons.Rounded.Schedule, "زمان استفاده", "تنظیم زمان استراحت با خانواده")
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.Shield, null, tint = Cyan, modifier = Modifier.size(25.dp))
+            Spacer(Modifier.width(9.dp))
+            Column(Modifier.weight(1f)) {
+                Text("حریم خصوصی و ایمنی", color = Color.White, fontWeight = FontWeight.Bold)
+                Text("این گزینه‌ها فقط برای حساب خودت ذخیره می‌شوند.", color = TextSoft, fontSize = 11.sp)
+            }
+            if (loading) CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = Cyan)
+        }
+        HorizontalDivider(color = Color(0x557C929D), modifier = Modifier.padding(vertical = 9.dp))
+        PrivacySwitchRow(
+            "پیدا شدن با شهر",
+            "به‌صورت پیش‌فرض خاموش؛ فقط با انتخاب خودت روشن می‌شود.",
+            preferences.optBoolean("discoverable_by_city", false),
+            onChange = { onPreferenceChange("discoverable_by_city", it) },
+            enabled = !loading
+        )
+        PrivacySwitchRow(
+            "دریافت درخواست دوستی",
+            "وقتی خاموش باشد، دیگران نمی‌توانند درخواست دوستی بفرستند.",
+            preferences.optBoolean("allow_friend_requests", false),
+            onChange = { onPreferenceChange("allow_friend_requests", it) },
+            enabled = !loading
+        )
+        PrivacySwitchRow(
+            "دعوت به گروه‌ها",
+            "وقتی خاموش باشد، دعوت گروهی برای حسابت غیرفعال است.",
+            preferences.optBoolean("allow_group_invites", false),
+            onChange = { onPreferenceChange("allow_group_invites", it) },
+            enabled = !loading
+        )
+        if (!message.isNullOrBlank()) {
+            Spacer(Modifier.height(8.dp))
+            Text(message, color = if (message.contains("ذخیره شد")) Cyan else Gold, fontSize = 11.sp)
+        }
+    }
+    Spacer(Modifier.height(12.dp))
+    GlassPanel {
+        FeatureRow(Icons.Rounded.GppGood, "قوانین ایمنی", "اطلاعات خصوصی، شماره تماس و نشانی را منتشر نکن.")
+        FeatureRow(Icons.Rounded.Block, "گزارش و مسدودسازی", "اگر رفتاری ناراحتت کرد، از ابزار گزارش استفاده کن.")
+        Text("ایما جونیور برای گفت‌وگو و یادگیری ساخته شده؛ هیچ‌وقت عکس خصوصی، رمز، آدرس یا نام مدرسه را به اشتراک نگذار.", color = TextSoft, fontSize = 11.sp, lineHeight = 18.sp)
     }
     Spacer(Modifier.height(16.dp))
     OutlinedButton(onClick = onLogout, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(16.dp), colors = ButtonDefaults.outlinedButtonColors(contentColor = Gold)) {
         Icon(Icons.Rounded.Logout, null); Spacer(Modifier.width(8.dp)); Text("خروج از حساب")
+    }
+}
+
+@Composable
+private fun PrivacySwitchRow(
+    title: String,
+    description: String,
+    checked: Boolean,
+    onChange: (Boolean) -> Unit,
+    enabled: Boolean
+) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            Text(description, color = TextSoft, fontSize = 10.sp, lineHeight = 16.sp)
+        }
+        Switch(checked = checked, onCheckedChange = onChange, enabled = enabled, colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = Cyan, uncheckedThumbColor = Muted, uncheckedTrackColor = Color(0xFF39434B)))
     }
 }
 
