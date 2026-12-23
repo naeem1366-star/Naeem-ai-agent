@@ -351,41 +351,29 @@ Deno.serve(async (request: Request) => {
           description: "مسیر رایگان گفت‌وگوی ایما", free: true, supportsReasoning: false,
           contextWindow: 0, inputRate: 0, outputRate: 0, estimatedCredits: 0 });
       }
-      let gisooChat: any = null;
-      try {
-        gisooChat = await gatewayFetch("/v1/gisoo/models?type=chat", { method: "GET" });
-      } catch (error) {
-        console.warn("EMA live Gisoo chat catalog unavailable", error instanceof Error ? error.message.slice(0, 120) : "CATALOG_ERROR");
+      const cloudflare = (Array.isArray(inventory?.chatPriority) ? inventory.chatPriority : [])
+        .find((item: any) => String(item?.name || "").toLowerCase() === "cloudflare workers ai");
+      if (cloudflare?.defaultModel || cloudflare?.model) {
+        const id = String(cloudflare.defaultModel || cloudflare.model);
+        models.push({ id: "cloudflare:" + id, modelId: id, name: "Llama 3.3 70B · Cloudflare Workers AI",
+          maker: "Cloudflare", provider: "Cloudflare Workers AI",
+          description: "مسیر رایگان Workers AI", free: true, supportsReasoning: false,
+          contextWindow: 0, inputRate: 0, outputRate: 0, estimatedCredits: 0 });
       }
-      for (const item of (Array.isArray(gisooChat?.data) ? gisooChat.data : [])) {
-        if (typeof item?.id !== "string" || !item.id.trim()) continue;
-        const pricing = item?.pricing || {};
-        const rate = (...values: any[]) => {
-          for (const value of values) {
-            const n = typeof value === "number" ? value : typeof value === "string" ? Number(value) : 0;
-            if (Number.isFinite(n) && n > 0) return n;
-          }
-          return 0;
-        };
-        const inputRate = rate(pricing.input_per_million, pricing.input_usd_per_million, pricing.prompt_per_million, pricing.input);
-        const outputRate = rate(pricing.output_per_million, pricing.output_usd_per_million, pricing.completion_per_million, pricing.output);
-        const rateFields = Object.entries(pricing).filter(([key, value]) =>
-          /input|output|prompt|completion|request|token|price|cost/i.test(String(key)) &&
-          (typeof value === "number" || (typeof value === "string" && value.trim() !== ""))
-        ).map(([, value]) => Number(value));
-        const zeroRated = rateFields.length > 0 && rateFields.every((value) => Number.isFinite(value) && value <= 0);
-        const isFree = item.free === true || item.is_free === true || item.isFree === true ||
-          pricing.free === true || pricing.is_free === true || zeroRated;
-        models.push({
-          id: "gisoo:" + item.id, modelId: item.id, name: String(item.name || item.display_name || item.id),
-          maker: inferMaker(item), provider: "Gisoo", description: String(item.description || ""),
-          free: isFree, supportsReasoning: item.capabilities?.reasoning === true || /reason|thinking|opus|o[134]|r1|r2/i.test(String(item.id)),
-          contextWindow: Number(item.context_length || item.context_window || 0),
-          inputRate, outputRate, pricingUnit: "USD_PER_MILLION_TOKENS",
-        });
+      const groq = (Array.isArray(inventory?.chatPriority) ? inventory.chatPriority : [])
+        .find((item: any) => String(item?.name || "").toLowerCase() === "groq");
+      if (groq?.defaultModel || groq?.model) {
+        const id = String(groq.defaultModel || groq.model);
+        models.push({ id: "groq:" + id, modelId: id, name: id, maker: "Groq", provider: "Groq",
+          description: "مسیر رایگان گفت‌وگوی ایما", free: true, supportsReasoning: false,
+          contextWindow: 0, inputRate: 0, outputRate: 0, estimatedCredits: 0 });
       }
       const seen = new Set<string>();
-      const uniqueModels = models.filter((item) => item.id.startsWith("gisoo:") && item.free !== true && (Number(item.inputRate || 0) > 0 || Number(item.outputRate || 0) > 0) && !seen.has(item.id) && seen.add(item.id));
+      const uniqueModels = models.filter((item) =>
+        item.free === true &&
+        (item.id.startsWith("exp:") || item.id.startsWith("groq:") || item.id.startsWith("cloudflare:")) &&
+        !seen.has(item.id) && seen.add(item.id)
+      );
       if (uniqueModels.length) modelCatalogCache.set(userId, { models: uniqueModels, fetchedAt: Date.now() });
       return uniqueModels;
     } catch (error) {
@@ -395,14 +383,13 @@ Deno.serve(async (request: Request) => {
   };
 
   const invokeModel = async (model: any, messages: any[], maxTokens = 1800) => {
-    // Free models go through the gateway's central auto-router. It checks every
-    // currently configured free lane (Groq, verified Gisoo-free, Experiential)
-    // and returns the first valid answer, instead of pinning each agent to one stale model.
+    // Each coworker is pinned to a verified free lane/model where possible.
+    // Fallbacks may switch only to other verified-free lanes; paid routes are never entered.
     const isFree = model.free === true;
-    const provider = isFree ? "auto" :
-      String(model.id).startsWith("gisoo:") ? "gisoo" :
+    const provider = String(model.id).startsWith("cloudflare:") ? "cloudflare" :
       String(model.id).startsWith("groq:") ? "groq" :
-      "experiential_model:" + model.modelId;
+      String(model.id).startsWith("exp:") ? "experiential_model:" + model.modelId :
+      "auto";
     const data = await gatewayFetch("/chat/completions", {
       method: "POST",
       body: JSON.stringify({
@@ -427,7 +414,7 @@ Deno.serve(async (request: Request) => {
     // A free primary is a request for automatic routing, not a request to pin
     // the task to one provider/model. The gateway itself walks all verified free lanes.
     const freeAlternates = alternates.filter((item) => item?.free === true && item?.id && item.id !== primary?.id);
-    const candidates = primary?.free === true ? [primary] : [primary, ...freeAlternates].slice(0, 3);
+    const candidates = [primary, ...freeAlternates].filter((item) => item?.free === true).slice(0, 3);
     let lastError: unknown = null;
     for (let index = 0; index < candidates.length; index++) {
       if (Date.now() > deadlineAt - 5000) throw new Error("AGENT_TASK_DEADLINE_EXCEEDED");
@@ -480,7 +467,7 @@ Deno.serve(async (request: Request) => {
         collaboration_policy: communicationMode === "roundtable" ? "bounded_peer_handoff_and_review" : "ordered_handoff",
       });
       const models = await getModels();
-      if (!models.length) throw new Error("NO_PAID_GISOO_MODELS");
+      if (!models.some((item: any) => item.free === true)) throw new Error("NO_VERIFIED_FREE_AGENT_MODELS");
       const uniqueCallableModels = [...new Map(models.map((item: any) => [item.id, item])).values()];
       const providerGroups = new Map<string, any[]>();
       // Keep one strongest currently callable premium model per real provider family.
@@ -563,33 +550,24 @@ Deno.serve(async (request: Request) => {
         });
       }
       const roles: any[] = [
-        { key: "manager", title: "مدیر پروژه", task: "هدف را به معیار موفقیت، برنامه و تقسیم کار روشن تبدیل کن. خروجی مراحل قبلی را بخوان." },
+        { key: "manager", title: "مدیر پروژه", task: "هدف را به معیار موفقیت، برنامه و تقسیم کار روشن تبدیل کن؛ پیام همکاران را بخوان و اختلاف‌ها را هماهنگ کن." },
       ];
-      if (!video) {
-        roles.push({ key: "researcher", title: "پژوهشگر", task: "شواهد، منابع و داده‌های لازم را بررسی کن. URL و تاریخ منابع را حفظ کن؛ منبع یا واقعیت بررسی‌نشده نساز." });
-      }
       if (video) {
         roles.push(
-          { key: "script", title: "سناریونویس", task: "پیام ویدیو را به سناریو، صحنه‌ها و روایت اجرایی تبدیل کن." },
-          { key: "voice", title: "متخصص صدا", task: "گویندگی، لحن، موسیقی و طراحی صدا را با سناریو هماهنگ کن." },
-          { key: "director", title: "کارگردان ویدیو", task: "سناریو را به دستور تولید دقیق برای موتور ویدیوساز تبدیل کن. یک پرامپت نهایی مستقل و آماده اجرا به انگلیسی روان بنویس؛ دیالوگ و گویندگی فارسی را دقیقاً به فارسی نگه دار. پرامپت را فقط بین نشانگرهای VIDEO_PROMPT_START و VIDEO_PROMPT_END قرار بده؛ حداکثر ۳۵۰۰ نویسه. داخل پرامپت سوژه، حرکت، نما و حرکت دوربین، نور، سبک، نسبت تصویر، تداوم صحنه و صدای موردنیاز را مشخص کن. خارج از نشانگرها توضیح کوتاه فارسی بده." },
-        );
-      } else if (design) {
-        roles.push(
-          { key: "designer", title: "طراح تخصصی", task: "راه‌حل بصری، ترکیب‌بندی، رنگ، مواد، ابعاد و جزئیات اجرایی را طراحی کن." },
-          { key: "editor", title: "ویراستار طراحی", task: "مشخصات و خروجی طراحی را از نظر انسجام، امکان اجرا و جزئیات اصلاح کن." },
+          { key: "script", title: "سناریونویس", task: "پیام ویدیو را به سناریو و روایت اجرایی تبدیل کن؛ محدودیت‌ها و نیازهای تولید را مشخص کن." },
+          { key: "director", title: "کارگردان ویدیو", task: "سناریو را به دستور تولید دقیق و پرامپت نهایی مستقل تبدیل کن. دیالوگ و گویندگی فارسی را فارسی نگه دار." },
         );
       } else {
         roles.push(
-          { key: "writer", title: "متخصص اجرا و نگارش", task: "بر اساس تحلیل و منابع، بخش اصلی درخواست را با جزئیات و خروجی قابل استفاده انجام بده." },
-          { key: "editor", title: "ویراستار", task: "خروجی را از نظر انسجام، دقت، لحن و کامل بودن یکپارچه و اصلاح کن." },
+          { key: "researcher", title: "پژوهشگر", task: "شواهد، منابع و داده‌های لازم را گردآوری و ارزیابی کن. URL و تاریخ منابع را حفظ کن؛ منبع یا واقعیت بررسی‌نشده نساز." },
+          ...(design
+            ? [{ key: "designer", title: "طراح تخصصی", task: "راه‌حل بصری، ترکیب‌بندی، رنگ، مواد، ابعاد و جزئیات اجرایی را طراحی کن." }]
+            : [{ key: "writer", title: "متخصص اجرا و نگارش", task: "بر اساس تحلیل و منابع، بخش اصلی درخواست را با جزئیات و خروجی قابل استفاده انجام بده." }]),
         );
       }
       roles.push(
-        { key: "critic", title: "منتقد مستقل", task: "خروجی را از دید مخالف نقد کن؛ نقص‌ها، تناقض‌ها و راه‌های شکست را دقیق و اولویت‌بندی‌شده بنویس." },
-        { key: "revision", title: "متخصص اصلاح و بازنگری", task: "نقد را بخوان و نسخه اصلاح‌شده بساز. برای هر ایراد مهم تغییر انجام‌شده و موارد حل‌نشده را مشخص کن." },
-        { key: "security", title: "بازبین امنیت و ریسک", task: "حریم خصوصی، امنیت، ایمنی، هزینه و ریسک‌های حقوقی را بررسی کن و اصلاح‌های لازم را پیشنهاد بده." },
-        { key: "quality", title: "کنترل کیفیت و تحویل", task: "همه خروجی‌ها، نقد، اصلاح و ریسک‌ها را جمع‌بندی کن و نسخه نهایی قابل تحویل را همراه منابع، محدودیت‌ها و کارهای انجام‌نشده ارائه بده." },
+        { key: "critic", title: "منتقد مستقل", task: "خروجی و پیام همکاران را از دید مخالف نقد کن؛ نقص‌ها، تناقض‌ها و راه‌های شکست را با اولویت مشخص کن." },
+        { key: "quality", title: "کنترل کیفیت و تحویل", task: "نقدها و اصلاح‌ها را جمع‌بندی کن؛ خروجی نهایی قابل تحویل را همراه منابع، محدودیت‌ها و کارهای انجام‌نشده ارائه بده." },
       );
       const roleScore = (model: any, roleKey: string) => {
         const identity = (String(model.modelId || "") + " " + String(model.name || "") + " " + String(model.maker || "")).toLowerCase();
@@ -618,7 +596,7 @@ Deno.serve(async (request: Request) => {
           return modelRank(b) - modelRank(a);
         });
         const selected = sorted[0] || preferred[index] || preferred[0];
-        if (!selected) throw new Error("NO_CALLABLE_PREMIUM_MODEL_FOR_AGENT");
+        if (!selected) throw new Error("NO_VERIFIED_FREE_MODEL_FOR_AGENT");
         const maker = String(selected.maker || selected.provider).toLowerCase();
         makerUse.set(maker, (makerUse.get(maker) || 0) + 1);
         return selected;
@@ -640,8 +618,7 @@ Deno.serve(async (request: Request) => {
       const primarySpecialistKey = video ? "director" : design ? "designer" : "researcher";
       // Keep the live peer discussion bounded so it cannot consume the time needed
       // for the actual deliverable. All planned agents still execute in the hand-off phase.
-      const discussionKeys = new Set(["manager", primarySpecialistKey, "critic", "quality"]);
-      const discussionParticipants = plan.filter((item) => discussionKeys.has(item.agent_key));
+      const discussionParticipants = plan;
       const discussionTranscript: any[] = [];
       if (communicationMode === "roundtable" && discussionParticipants.length >= 3) {
         // The manager, domain specialist, independent critic and quality reviewer
@@ -865,8 +842,8 @@ Deno.serve(async (request: Request) => {
         return { ...model, estimatedCredits: model.free ? 0 : estimate,
           pricingAvailable: model.free || (Number(model.inputRate || 0) > 0 || Number(model.outputRate || 0) > 0) };
       });
-      return reply({ models: enriched, refreshed_at: new Date().toISOString(), source: "live_provider_catalog", free_only: false, automatic_premium_only: true, billing: "ema_wallet_balance",
-        engine: { version: "0.3.0", agent_roles: 8, bounded_model_fallback: true, review_revision: true, execution_budget_ms: 140000 },
+      return reply({ models: enriched, refreshed_at: new Date().toISOString(), source: "live_verified_free_catalog", free_only: true, automatic_premium_only: false, billing: "none_free_routes_only",
+        engine: { version: "0.4.0", agent_roles: 5, bounded_model_fallback: true, review_revision: true, execution_budget_ms: 140000 },
         web_search: { configured: !!Deno.env.get("EMA_SEARCH_API_KEY"), provider: Deno.env.get("EMA_SEARCH_PROVIDER") || "brave" } });
     }
 
