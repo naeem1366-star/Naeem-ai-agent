@@ -337,7 +337,7 @@ Deno.serve(async (request: Request) => {
         if (item?.freeOnly === true && typeof item.id === "string" && item.id.trim()) {
           models.push({
             id: "exp:" + item.id, modelId: item.id, name: String(item.name || item.id),
-            maker: String(item.maker || "Experiential Labs"), provider: "Experiential Labs",
+            maker: inferMaker(item), provider: "Experiential Labs",
             description: String(item.description || ""), free: true, supportsReasoning: item.supportsReasoning === true,
             contextWindow: Number(item.contextWindow || 0), inputRate: 0, outputRate: 0, estimatedCredits: 0,
           });
