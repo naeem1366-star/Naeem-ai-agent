@@ -2670,6 +2670,12 @@ fun NaeemApp(
             imageAttachmentsToSend.isNotEmpty() && isImageEditRequest(finalQuestion)
         val shouldGenerateImage = !useHiggsfieldForThisRequest && !explicitVideoRequest && !isVideoAttachment &&
             !shouldEditImage && (imageModelActive || isImageGenerationRequest(finalQuestion))
+        if (shouldGenerateImage && !imageModelActive) {
+            // In normal chat, image generation always starts on EMA's free route.
+            // A paid model is used only after the user explicitly selects it in the image picker.
+            imageModel = "auto-free"
+            store.saveImageModel(imageModel)
+        }
         val asksImageAnalysis = imageAttachmentsToSend.isNotEmpty() &&
             Regex("(چی|چه چیزی|چه کسی|توضیح|شرح|تحلیل|describe|what(?:'s| is)|who is|analy[sz]e|explain)", RegexOption.IGNORE_CASE)
                 .containsMatchIn(finalQuestion)
