@@ -1643,23 +1643,21 @@ Deno.serve(async (request: Request) => {
       }
       if (requestedModel === "auto") {
         try {
-          const autoCatalog = await fetchGisooCatalog("image");
-          const hasPositivePrice = (value: any): boolean => {
-            if (typeof value === "number") return Number.isFinite(value) && value > 0;
-            if (typeof value === "string") {
-              const parsed = Number(value.trim().replace(/,/g, "").replace(/[^0-9.eE+-]/g, ""));
-              return Number.isFinite(parsed) && parsed > 0;
-            }
-            if (Array.isArray(value)) return value.some(hasPositivePrice);
-            if (value && typeof value === "object") return Object.values(value).some(hasPositivePrice);
-            return false;
-          };
-          const selected = (autoCatalog?.data || []).find((entry: any) => String(entry?.id || "").trim() && hasPositivePrice(entry?.pricing));
-          if (!selected?.id) return reply({ error: { code: "GISOO_IMAGE_MODEL_UNAVAILABLE", message: "در حال حاضر مدل تصویر دارای تعرفه معتبر در دسترس نیست." } }, 503);
-          requestedModel = "gisoo:" + String(selected.id);
+          // Automatic image generation is free-only. Never resolve "auto" to a paid
+          // NetArz/Gisoo model; the user must select a paid model explicitly.
+          const freeModels = await getExperientialFreeMediaModels("image");
+          const selected = freeModels[0];
+          if (!selected?.id) return reply({ error: {
+            code: "FREE_IMAGE_UNAVAILABLE",
+            message: "در حال حاضر مدل رایگان ساخت تصویر فعال نیست. از منوی پایین یک مدل پولی را خودت انتخاب کن؛ هیچ هزینه‌ای خودکار کسر نشده است."
+          } }, 503);
+          requestedModel = String(selected.id);
         } catch (error) {
-          console.warn("EMA Telegram auto image model selection failed", error instanceof Error ? error.message : "unknown");
-          return reply({ error: { code: "GISOO_IMAGE_MODEL_UNAVAILABLE", message: "فهرست مدل‌های تصویر فعلاً در دسترس نیست." } }, 503);
+          console.warn("EMA automatic free image catalog unavailable", error instanceof Error ? error.message : "unknown");
+          return reply({ error: {
+            code: "FREE_IMAGE_UNAVAILABLE",
+            message: "فهرست مدل‌های رایگان تصویر فعلاً در دسترس نیست. از منوی پایین می‌توانی مدل پولی را دستی انتخاب کنی؛ هیچ هزینه‌ای کسر نشده است."
+          } }, 503);
         }
       }
       if (requestedModel.endsWith(":free")) {
@@ -3164,13 +3162,32 @@ Deno.serve(async (request: Request) => {
 
     if (request.method === "POST" && route === "/v1/media/videos") {
       const body = await jsonBody(request);
-      const model = String(body?.model || "").trim();
+      let model = String(body?.model || "").trim();
       const prompt = String(body?.prompt || "").trim();
       const seconds = Math.max(1, Math.min(60, Number(body?.seconds || 4)));
       const size = String(body?.size || "auto").trim();
       if (!model || model.length > 180 || !prompt || prompt.length > 4000 ||
           (!/^(\d{3,4})x(\d{3,4})$/.test(size) && size !== "auto")) {
         return reply({ error: { code: "INVALID_VIDEO_REQUEST", message: "مدل، توضیح یا ابعاد ویدیو معتبر نیست." } }, 400);
+      }
+      // Automatic video is free-only. If no verified free Experiential model is callable,
+      // stop here and ask the user to select a paid model manually from the toolbar.
+      if (model === "auto") {
+        try {
+          const freeModels = await getExperientialFreeMediaModels("video");
+          const selected = freeModels[0];
+          if (!selected?.id) return reply({ error: {
+            code: "FREE_VIDEO_UNAVAILABLE",
+            message: "در حال حاضر مدل رایگان ساخت ویدیو فعال نیست. از منوی پایین یک مدل پولی را خودت انتخاب کن؛ هیچ هزینه‌ای خودکار کسر نشده است."
+          } }, 503);
+          model = String(selected.id);
+        } catch (error) {
+          console.warn("EMA automatic free video catalog unavailable", error instanceof Error ? error.message : "unknown");
+          return reply({ error: {
+            code: "FREE_VIDEO_UNAVAILABLE",
+            message: "فهرست مدل‌های رایگان ویدیو فعلاً در دسترس نیست. از منوی پایین می‌توانی مدل پولی را دستی انتخاب کنی؛ هیچ هزینه‌ای کسر نشده است."
+          } }, 503);
+        }
       }
       // The model catalogue returns Experiential :free IDs and NetArz-prefixed IDs; do not reject them before provider routing.
       if (model.endsWith(":free")) {
