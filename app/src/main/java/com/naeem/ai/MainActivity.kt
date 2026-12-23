@@ -283,7 +283,7 @@ private fun isImageEditRequest(text: String): Boolean {
 
 private fun referencesPriorImage(text: String): Boolean {
     val normalized = text.lowercase().replace('ي', 'ی').replace('ك', 'ک')
-    val references = "(?:عکس|تصویر).{0,24}(?:بالا|قبلی|قبل|پیش|قبلیه|ساخته\\s*شده)|(?:بالا|قبلی|قبلیه).{0,18}(?:عکس|تصویر)|همون\\s*(?:عکس|تصویر)|همین\\s*(?:عکس|تصویر)|این\\s*(?:عکس|تصویر)|اون\\s*(?:عکس|تصویر)|شبیه\\s*(?:اون|قبلی|بالایی)|مثل\\s*(?:اون|قبلی|بالایی)|عکس\\s*بالایی|تصویر\\s*بالایی|عکس\\s*بالا|تصویر\\s*بالا|image\\s*above|picture\\s*above|previous\\s*(?:image|picture)|same\\s*(?:image|picture)|that\\s*(?:image|picture)|this\\s*(?:image|picture)"
+    val references = "(?:عکس|تصویر).{0,24}(?:بالا|قبلی|قبل|پیش|قبلیه|بعدی|ساخته\\s*شده)|(?:بالا|قبلی|قبلیه).{0,18}(?:عکس|تصویر)|همون\\s*(?:عکس|تصویر)|همین\\s*(?:عکس|تصویر)|این\\s*(?:عکس|تصویر)|اون\\s*(?:عکس|تصویر)|شبیه\\s*(?:اون|قبلی|بالایی)|مثل\\s*(?:اون|قبلی|بالایی)|عکس\\s*بالایی|تصویر\\s*بالایی|عکس\\s*بالا|تصویر\\s*بالا|image\\s*above|picture\\s*above|previous\\s*(?:image|picture)|same\\s*(?:image|picture)|that\\s*(?:image|picture)|this\\s*(?:image|picture)"
     return Regex(references).containsMatchIn(normalized)
 }
 
@@ -2685,7 +2685,7 @@ fun NaeemApp(
             listOf(".mp4", ".mov", ".m4v", ".webm", ".mkv", ".avi").any { name.contains(it) }
         } == true
         val imageModelActive = emaPicker.selectedComposerModelType == "image"
-        val requestsNewImageVariation = Regex("(?:عکس|تصویر).{0,35}(?:دیگه|جدید|تازه).{0,30}(?:بساز|تولید|ایجاد|طراحی)|(?:بساز|تولید|ایجاد|طراحی).{0,35}(?:عکس|تصویر).{0,25}(?:دیگه|جدید|تازه)|(?:another|new)\\s+(?:image|picture|photo)", RegexOption.IGNORE_CASE).containsMatchIn(finalQuestion)
+        val requestsNewImageVariation = Regex("(?:عکس|تصویر).{0,35}(?:دیگه|جدید|تازه|بعدی).{0,30}(?:بساز|تولید|ایجاد|طراحی)|(?:بساز|تولید|ایجاد|طراحی).{0,35}(?:عکس|تصویر).{0,25}(?:دیگه|جدید|تازه|بعدی)|(?:another|new|next)\\s+(?:image|picture|photo)", RegexOption.IGNORE_CASE).containsMatchIn(finalQuestion) || (isImageGenerationRequest(finalQuestion) && Regex("(?:شبیه|مثل|همون سبک|same style|like that)", RegexOption.IGNORE_CASE).containsMatchIn(finalQuestion))
         val shouldEditImage = !useHiggsfieldForThisRequest && !explicitVideoRequest && !isVideoAttachment &&
             imageAttachmentsForRequest.isNotEmpty() && isImageEditRequest(finalQuestion) && !requestsNewImageVariation
         val shouldGenerateImage = !useHiggsfieldForThisRequest && !explicitVideoRequest && !isVideoAttachment &&
