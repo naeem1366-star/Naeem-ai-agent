@@ -62,7 +62,7 @@ fun FamilyCenterScreen(vault: FamilyVault, onBack: () -> Unit, onFinish: () -> U
                 Text("مرکز خانواده", color = FamilyText, fontSize = 23.sp, fontWeight = FontWeight.Black)
                 Text("همراهی، امنیت و شناخت بهتر فرزند", color = FamilyMuted, fontSize = 11.sp)
             }
-            Icon(Icons.Rounded.ShieldLock, null, tint = FamilyCyan, modifier = Modifier.size(30.dp))
+            Icon(Icons.Rounded.Lock, null, tint = FamilyCyan, modifier = Modifier.size(30.dp))
         }
 
         when {
@@ -144,7 +144,7 @@ fun FamilyCenterScreen(vault: FamilyVault, onBack: () -> Unit, onFinish: () -> U
                 val interests = (0 until events.length()).mapNotNull { events.optJSONObject(it) }.filter { it.optString("kind") == "interest" }
                     .groupingBy { it.optString("category") }.eachCount().entries.sortedByDescending { it.value }
                 Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                    FamilyStat("گزارش ایمنی", safety.size.toString(), Icons.Rounded.ShieldAlert, Modifier.weight(1f))
+                    FamilyStat("گزارش ایمنی", safety.size.toString(), Icons.Rounded.WarningAmber, Modifier.weight(1f))
                     FamilyStat("علایق شناسایی‌شده", interests.size.toString(), Icons.Rounded.Psychology, Modifier.weight(1f))
                 }
                 FamilyCard {
