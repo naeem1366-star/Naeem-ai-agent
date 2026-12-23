@@ -63,6 +63,15 @@ fun JuniorGameStudioScreen(api: JuniorApi, onBack: () -> Unit) {
     var versions by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
     var projects by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
     var showPreview by remember { mutableStateOf(true) }
+    val exportHtml = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/html")) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.openOutputStream(uri)?.use { it.write(html.toByteArray(Charsets.UTF_8)) }
+                    ?: throw IllegalStateException("output_stream_unavailable")
+            }.onSuccess { status = "فایل بازی با موفقیت ذخیره شد." }
+                .onFailure { error = "ذخیره‌ی فایل بازی انجام نشد." }
+        }
+    }
 
     val speechLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
@@ -237,6 +246,15 @@ fun JuniorGameStudioScreen(api: JuniorApi, onBack: () -> Unit) {
                     Text("محیط اجرای بازی", color = StudioCyan, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     SafeGameWebView(html = html, modifier = Modifier.fillMaxWidth().height(430.dp))
                     Text("بازی داخل ایما جونیور اجرا می‌شود؛ هیچ دسترسی به فایل‌ها، حساب‌ها یا اینترنت از داخل بازی داده نشده است.", color = StudioMuted, fontSize = 10.sp, lineHeight = 16.sp)
+                    OutlinedButton(
+                        onClick = { exportHtml.launch("ema-junior-game-v" + versionNo + ".html") },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = StudioCyan)
+                    ) {
+                        Icon(Icons.Rounded.Download, null)
+                        Spacer(Modifier.width(7.dp))
+                        Text("خروجی فایل HTML بازی")
+                    }
                 }
                 OutlinedTextField(
                     value = revisionPrompt, onValueChange = { revisionPrompt = it.take(1200) },
