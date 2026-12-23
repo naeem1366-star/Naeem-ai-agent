@@ -17,19 +17,23 @@ import java.util.concurrent.TimeUnit
 class AuthRepository(context: Context) {
     private val client = OkHttpClient.Builder().callTimeout(25, TimeUnit.SECONDS).build()
     private val jsonType = "application/json; charset=utf-8".toMediaType()
-    private val prefs = EncryptedSharedPreferences.create(
-        context,
-        "ema_junior_secure_session",
-        MasterKey.Builder(context).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build(),
-        EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-        EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-    )
+    private val prefs by lazy {
+        runCatching {
+            EncryptedSharedPreferences.create(
+                context,
+                "ema_junior_secure_session",
+                MasterKey.Builder(context).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build(),
+                EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+            )
+        }.getOrNull()
+    }
 
     data class Result(val ok: Boolean, val message: String)
     val configured: Boolean get() = BuildConfig.SUPABASE_URL.startsWith("https://") && BuildConfig.SUPABASE_ANON_KEY.isNotBlank()
-    val hasSession: Boolean get() = !prefs.getString("access_token", null).isNullOrBlank()
-    val accessToken: String? get() = prefs.getString("access_token", null)
-    val userEmail: String get() = prefs.getString("user_email", "").orEmpty()
+    val hasSession: Boolean get() = runCatching { !prefs?.getString("access_token", null).isNullOrBlank() }.getOrDefault(false)
+    val accessToken: String? get() = runCatching { prefs?.getString("access_token", null) }.getOrNull()
+    val userEmail: String get() = runCatching { prefs?.getString("user_email", "").orEmpty() }.getOrDefault("")
 
     suspend fun signIn(email: String, password: String): Result = requestAuth(
         "/auth/v1/token?grant_type=password", JSONObject().put("email", email).put("password", password), true
@@ -44,7 +48,7 @@ class AuthRepository(context: Context) {
     )
 
     suspend fun signOut(): Result = withContext(Dispatchers.IO) {
-        val token = prefs.getString("access_token", null)
+        val token = runCatching { prefs?.getString("access_token", null) }.getOrNull()
         if (token != null && configured) {
             runCatching {
                 val request = Request.Builder().url(BuildConfig.SUPABASE_URL.trimEnd('/') + "/auth/v1/logout")
@@ -53,7 +57,7 @@ class AuthRepository(context: Context) {
                 client.newCall(request).execute().close()
             }
         }
-        prefs.edit().clear().apply()
+        runCatching { prefs?.edit()?.clear()?.apply() }
         Result(true, "از حساب خارج شدی.")
     }
 
@@ -77,7 +81,8 @@ class AuthRepository(context: Context) {
                 if (expectSession) {
                     val access = data?.optString("access_token").orEmpty()
                     if (access.isNotBlank()) {
-                        prefs.edit().putString("access_token", access)
+                        val store = prefs ?: return@withContext Result(false, "حافظه امن برنامه در دسترس نیست؛ داده‌های برنامه را پاک کن و دوباره وارد شو.")
+                        store.edit().putString("access_token", access)
                             .putString("refresh_token", data?.optString("refresh_token"))
                             .putString("user_email", payload.optString("email")).apply()
                         Result(true, "ورود با موفقیت انجام شد.")
