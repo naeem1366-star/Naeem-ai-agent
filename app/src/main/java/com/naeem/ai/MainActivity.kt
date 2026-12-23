@@ -3420,7 +3420,13 @@ fun NaeemApp(
                                     DropdownMenuItem(
                                         text = { Text("ساخت ویدیو", color = Color(0xFFE7ECF3)) },
                                         leadingIcon = { Icon(Icons.Default.MovieCreation, null, tint = Color(0xFFB8C8DC)) },
-                                        onClick = { composerMode = "video"; imageMode = false; showComposerModeMenu = false }
+                                        onClick = {
+                                            composerMode = "video"
+                                            imageMode = false
+                                            showComposerModeMenu = false
+                                            selectedProfessionalVideoModel = ""
+                                            showProfessionalVideo = true
+                                        }
                                     )
                                 }
                             }
@@ -4317,28 +4323,8 @@ fun NaeemApp(
                                     }
                                     .onGloballyPositioned { inputTargetBounds = it.boundsInWindow(); toolbarInputBounds = it.boundsInWindow() },
                                 textStyle = MaterialTheme.typography.bodyLarge.copy(textDirection = if (isEnglish) TextDirection.Ltr else TextDirection.Rtl),
-                                leadingIcon = {
-                                    IconButton(
-                                    onClick = {
-                                    if (!busy) {
-                                    if (listening) stopVoiceCapture?.invoke()
-                                    else {
-                                    conversationMode = true
-                                    startVoiceCapture?.invoke()
-                                    }
-                                    }
-                                    },
-                                    enabled = !busy || conversationMode,
-                                    modifier = Modifier.size(28.dp).onGloballyPositioned { micTargetBounds = it.boundsInWindow(); toolbarMicBounds = it.boundsInWindow() }
-                                    ) {
-                                    Icon(
-                                    if (listening) Icons.Default.Stop else Icons.Default.Mic,
-                                    contentDescription = if (listening) "توقف ضبط و تبدیل گفتار به متن" else "شروع ضبط پیام صوتی",
-                                    tint = if (listening) SupraGlass.Silver else SupraGlass.Muted
-                                    )
-                                    }
-                                },
                                 trailingIcon = {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                                     Box {
                                     IconButton(
                                     onClick = { showComposerMenu = true },
@@ -4395,6 +4381,26 @@ fun NaeemApp(
                                     leadingIcon = { Icon(Icons.Default.VideoLibrary, contentDescription = null) },
                                     onClick = { showComposerMenu = false; showVideoCreator = true }
                                     )
+                                    }
+                                    }
+                                    IconButton(
+                                        onClick = {
+                                            if (!busy) {
+                                                if (listening) stopVoiceCapture?.invoke()
+                                                else {
+                                                    conversationMode = true
+                                                    startVoiceCapture?.invoke()
+                                                }
+                                            }
+                                        },
+                                        enabled = !busy || conversationMode,
+                                        modifier = Modifier.size(32.dp).onGloballyPositioned { micTargetBounds = it.boundsInWindow(); toolbarMicBounds = it.boundsInWindow() }
+                                    ) {
+                                        Icon(
+                                            if (listening) Icons.Default.Stop else Icons.Default.Mic,
+                                            contentDescription = if (listening) "توقف ضبط و تبدیل گفتار به متن" else "شروع ضبط پیام صوتی",
+                                            tint = if (listening) SupraGlass.Silver else SupraGlass.Muted
+                                        )
                                     }
                                     }
                                 },
