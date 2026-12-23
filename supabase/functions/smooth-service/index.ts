@@ -1660,28 +1660,37 @@ Deno.serve(async (request: Request) => {
         const cfAccountId = Deno.env.get("CLOUDFLARE_ACCOUNT_ID") || "";
         const cfFreeOnly = Deno.env.get("CLOUDFLARE_WORKERS_AI_FREE_ONLY") === "true";
         if (cfToken && cfAccountId && cfFreeOnly && inputImages.length === 0) {
-          try {
-            const cfResponse = await fetch(
-              "https://api.cloudflare.com/client/v4/accounts/" + cfAccountId + "/ai/run/@cf/black-forest-labs/flux-1-schnell",
-              {
-                method: "POST",
-                headers: { Authorization: "Bearer " + cfToken, "Content-Type": "application/json", Accept: "application/json" },
-                body: JSON.stringify({ prompt }),
-                signal: AbortSignal.timeout(180000),
-              },
-            );
-            if (!cfResponse.ok) throw new Error("Cloudflare Workers AI image HTTP " + cfResponse.status);
-            const cfJson: any = await cfResponse.json();
-            const imageData = String(cfJson?.result?.image || cfJson?.image || "");
-            if (!imageData) throw new Error("Cloudflare Workers AI returned no image bytes");
-            console.info("EMA free image generated", { user_id: userId, provider: "Cloudflare Workers AI", model: "@cf/black-forest-labs/flux-1-schnell" });
-            return reply({
-              data: [{ b64_json: imageData }],
-              ema_provider: { name: "Cloudflare Workers AI", model: "@cf/black-forest-labs/flux-1-schnell" },
-              ema_billing: { free: true, charged_by_ema_wallet: false, provider_cost_usd: 0 },
-            });
-          } catch (cfError) {
-            console.warn("EMA Cloudflare free image route unavailable; trying verified-free fallback", cfError instanceof Error ? cfError.message : "unknown");
+          const cloudflareImageModels = [
+            "@cf/black-forest-labs/flux-1-schnell",
+            "@cf/lykon/dreamshaper-8-lcm",
+          ];
+          for (const imageModel of cloudflareImageModels) {
+            try {
+              const cfResponse = await fetch(
+                "https://api.cloudflare.com/client/v4/accounts/" + cfAccountId + "/ai/run/" + imageModel,
+                {
+                  method: "POST",
+                  headers: { Authorization: "Bearer " + cfToken, "Content-Type": "application/json", Accept: "application/json" },
+                  body: JSON.stringify({ prompt }),
+                  signal: AbortSignal.timeout(180000),
+                },
+              );
+              if (!cfResponse.ok) throw new Error("Cloudflare Workers AI image HTTP " + cfResponse.status);
+              const cfJson: any = await cfResponse.json();
+              const imageData = String(cfJson?.result?.image || cfJson?.image || "");
+              if (!imageData) throw new Error("Cloudflare Workers AI returned no image bytes");
+              console.info("EMA free image generated", { user_id: userId, provider: "Cloudflare Workers AI", model: imageModel });
+              return reply({
+                data: [{ b64_json: imageData }],
+                ema_provider: { name: "Cloudflare Workers AI", model: imageModel },
+                ema_billing: { free: true, charged_by_ema_wallet: false, provider_cost_usd: 0 },
+              });
+            } catch (cfError) {
+              console.warn("EMA Cloudflare free image model unavailable; switching to next model", {
+                model: imageModel,
+                error: cfError instanceof Error ? cfError.message : "unknown",
+              });
+            }
           }
         }
         try {
@@ -4999,7 +5008,6 @@ Deno.serve(async (request: Request) => {
                 : [
                     "@cf/zai-org/glm-4.7-flash",
                     "@cf/meta/llama-3.1-8b-instruct-fp8",
-                    "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
                   ])
               : [String(providerPayload.model || "")].filter(Boolean);
         if (provider.experiential && requestedProvider === "experiential_luna") modelCandidates = modelCandidates.filter((id) => /gpt-6-luna|luna/i.test(id));
