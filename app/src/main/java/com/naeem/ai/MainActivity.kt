@@ -484,13 +484,20 @@ class MainActivity : FragmentActivity() {
                         }
                     } else if (introVideoPending.value) {
                         // Play the branded intro video on every app launch; never replay the multi-page tutorial.
-                        PostLoginOrbWelcome {
-                            introVideoPending.value = false
-                            appPrefs.edit()
-                                .putBoolean("ema_intro_video_completed_v2", true)
-                                .putBoolean("top_toolbar_tutorial_v5_done", true)
-                                .apply()
-                        }
+                        PostLoginOrbWelcome(
+                            selectedLanguage = appLanguage.value,
+                            onLanguageSelected = { language ->
+                                appLanguage.value = language
+                                appPrefs.edit().putString("app_language", language).putBoolean("language_selected", true).apply()
+                            },
+                            onFinished = {
+                                introVideoPending.value = false
+                                appPrefs.edit()
+                                    .putBoolean("ema_intro_video_completed_v2", true)
+                                    .putBoolean("top_toolbar_tutorial_v5_done", true)
+                                    .apply()
+                            }
+                        )
                     } else if (!authReady.value) {
                         Box(Modifier.fillMaxSize().background(Color.Transparent), contentAlignment = Alignment.Center) {
                             CircularProgressIndicator(color = SupraGlass.Ice)
@@ -3599,25 +3606,35 @@ fun NaeemApp(
                                 ) {
                                     Icon(Icons.Default.Apps, contentDescription = if (isEnglish) "My spaces and tools" else "فضاهای من و مرکز فرماندهی امکانات", tint = SupraGlass.Ice)
                                 }
-                            IconButton(
+                            Surface(
                                 onClick = { showWorkspace = true },
                                 enabled = !busy,
-                                modifier = Modifier.size(32.dp).padding(start = 2.dp).onGloballyPositioned { toolbarPlusBounds = it.boundsInWindow() }
+                                modifier = Modifier.height(36.dp).widthIn(min = 76.dp).padding(start = 2.dp)
+                                    .onGloballyPositioned { toolbarPlusBounds = it.boundsInWindow() },
+                                shape = RoundedCornerShape(10.dp),
+                                color = SupraGlass.GlassStrong,
+                                contentColor = SupraGlass.Ice,
+                                border = androidx.compose.foundation.BorderStroke(1.dp, SupraGlass.Ice.copy(alpha = 0.30f))
                             ) {
                                 Row(
-                                    Modifier.width(30.dp).height(25.dp),
+                                    Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.Center
                                 ) {
-                                    Text("+", color = SupraGlass.Ice, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                                     Icon(
                                         painterResource(R.drawable.ic_brain_mark),
-                                        contentDescription = if (isEnglish) "Intelligence" else "اینتلیجنس",
+                                        contentDescription = if (isEnglish) "EMA Plus intelligence workspace" else "فضای هوشمندی ایما پلاس",
                                         tint = SupraGlass.Ice,
-                                        modifier = Modifier.size(19.dp)
+                                        modifier = Modifier.size(25.dp)
                                     )
-                                    Spacer(Modifier.width(1.dp))
-                                    Text("Intelligence", color = SupraGlass.Ice, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(
+                                        if (isEnglish) "EMA Plus" else "ایما پلاس",
+                                        color = SupraGlass.Ice,
+                                        fontSize = 9.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1
+                                    )
                                 }
                             }
                                 IconButton(
@@ -6638,7 +6655,11 @@ private fun ThinkingOrb(
 }
 
 @Composable
-private fun PostLoginOrbWelcome(onFinished: () -> Unit) {
+private fun PostLoginOrbWelcome(
+    selectedLanguage: String,
+    onLanguageSelected: (String) -> Unit,
+    onFinished: () -> Unit
+) {
     val context = LocalContext.current
     // Keep the branded intro truly edge-to-edge: Android's white gesture/navigation
     // strip must not cover the bottom of the video.
@@ -6782,26 +6803,48 @@ private fun PostLoginOrbWelcome(onFinished: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Surface(
-                onClick = {
-                    if (finishOnce.compareAndSet(false, true)) {
-                        player.pause()
-                        finishCallback()
-                    }
-                },
-                color = Color.White.copy(alpha = 0.10f),
-                contentColor = Color.White,
-                shape = RoundedCornerShape(50.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.34f)),
-                modifier = Modifier.padding(bottom = 1.dp)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 15.dp, vertical = 7.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                Surface(
+                    onClick = {
+                        if (finishOnce.compareAndSet(false, true)) {
+                            player.pause()
+                            finishCallback()
+                        }
+                    },
+                    color = Color.White.copy(alpha = 0.10f),
+                    contentColor = Color.White,
+                    shape = RoundedCornerShape(50.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.34f))
                 ) {
-                    Icon(Icons.Default.Login, contentDescription = null, modifier = Modifier.size(14.dp))
-                    Text("ورود به ایما", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    Row(
+                        modifier = Modifier.padding(horizontal = 15.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(Icons.Default.Login, contentDescription = null, modifier = Modifier.size(14.dp))
+                        Text(if (selectedLanguage == "en") "Enter EMA" else "ورود به ایما", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+                listOf("fa" to "FA", "en" to "EN").forEach { (language, label) ->
+                    val selected = selectedLanguage == language
+                    Surface(
+                        onClick = { onLanguageSelected(language) },
+                        modifier = Modifier.size(34.dp),
+                        shape = RoundedCornerShape(9.dp),
+                        color = if (selected) SupraGlass.Ice.copy(alpha = 0.92f) else Color.White.copy(alpha = 0.10f),
+                        contentColor = if (selected) Color(0xFF071426) else Color.White,
+                        border = androidx.compose.foundation.BorderStroke(
+                            1.dp,
+                            if (selected) SupraGlass.Ice else Color.White.copy(alpha = 0.42f)
+                        )
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(label, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+                        }
+                    }
                 }
             }
             LinearProgressIndicator(
