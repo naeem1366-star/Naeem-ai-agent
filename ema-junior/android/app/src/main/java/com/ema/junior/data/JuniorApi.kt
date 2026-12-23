@@ -194,9 +194,6 @@ class JuniorApi(private val auth: AuthRepository) {
         }
     }
 
-    suspend fun requestGuardian(guardianEmail: String): JuniorApiResult<JSONObject> =
-        request("junior-request-guardian", JSONObject().put("guardian_email", guardianEmail.trim().lowercase())) { it }
-
     suspend fun submitPost(postType: String, body: String, topic: String): JuniorApiResult<JSONObject> =
         request("junior-social-submit", JSONObject().put("post_type", postType).put("body", body).put("topic", topic)) { it }
 
@@ -239,15 +236,12 @@ class JuniorApi(private val auth: AuthRepository) {
                 if (!response.isSuccessful) {
                     val code = json?.optString("error")?.takeIf { it.isNotBlank() } ?: "request_failed"
                     val message = when (code) {
-                        "guardian_approval_required" -> "برای دیدن محتوای حساب، تأیید سرپرست لازم است."
                         "verified_email_required" -> "ابتدا ایمیل حسابت را تأیید کن و دوباره وارد شو."
                         "invalid_reflection" -> "توضیح مأموریت باید بین ۱ تا ۱۰۰۰ نویسه باشد."
                         "personal_contact_details_not_allowed" -> "ایمیل، شماره تلفن یا اطلاعات تماس را از نوشته حذف کن."
                         "daily_post_limit" -> "سقف ارسال نوشته برای امروز تکمیل شده است."
                         "invalid_post_payload" -> "متن یا دسته‌بندی نوشته معتبر نیست."
                         "mission_submission_failed" -> "ثبت مأموریت انجام نشد؛ دوباره تلاش کن."
-                        "guardian_request_failed" -> "درخواست اتصال سرپرست ثبت نشد؛ ایمیل را بررسی کن."
-                        "invalid_guardian_email" -> "ایمیل سرپرست معتبر نیست."
                         "feed_unavailable" -> "دریافت نوشته‌های تأییدشده موقتاً ممکن نیست."
                         "rate_limited" -> "فعلاً تعداد درخواست‌ها زیاد شده؛ کمی بعد دوباره امتحان کن."
                         "provider_auth_failed" -> "اتصال هوش مصنوعی نیاز به بررسی کلید سرور دارد."
