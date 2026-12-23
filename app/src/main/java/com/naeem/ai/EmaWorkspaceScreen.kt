@@ -1047,7 +1047,7 @@ fun EmaWorkspaceScreen(
                     }
                     if (error.isNotBlank()) Text(error, color = Color(0xFFFFA5A0), fontSize = 12.sp)
                 } else {
-                    WorkspaceSectionTitle(projectTitle.ifBlank { projectType }, "تیم پیشنهادی EMA · ${team.size} متخصص از ۸ جایگاه")
+                    WorkspaceSectionTitle(projectTitle.ifBlank { projectType }, "تیم پنج‌نفرهٔ EMA · پنج نقش مکمل برای اجرای پروژه")
                     if (notice.isNotBlank()) {
                         Text(notice, color = WorkspaceGreen, fontSize = 11.sp)
                     }
