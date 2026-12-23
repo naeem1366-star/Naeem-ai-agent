@@ -139,8 +139,17 @@ Deno.serve(async (req: Request) => {
  if (!url || !anon || !service || (!groqKey && !(cloudflareToken && cloudflareAccountId))) return reply({ error: "server_configuration_error" }, 500);
  const auth = createClient(url, anon, { global: { headers: { Authorization: authorization } }, auth: { persistSession: false, autoRefreshToken: false } });
  const { data: { user }, error: authError } = await auth.auth.getUser();
- if (authError || !user || !user.email_confirmed_at) return reply({ error: "verified_email_required" }, 401);
- const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
+ if (authError || !user) return reply({ error: "verified_email_required" }, 401);
+ 
+  const { data: consentProfile, error: consentProfileError } = await auth
+    .from("profiles").select("account_status").eq("id", user.id).maybeSingle();
+  const { data: familyConsent, error: familyConsentError } = await auth
+    .from("junior_family_consents").select("user_id").eq("user_id", user.id).maybeSingle();
+  if (consentProfileError || familyConsentError) return reply({ error: "account_status_unavailable" }, 500);
+  if (!consentProfile || consentProfile.account_status !== "active" || !familyConsent) {
+    return reply({ error: "family_consent_required" }, 403);
+  }
+const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
  const { data: profile, error: profileError } = await admin.from("profiles").select("birth_year").eq("id", user.id).maybeSingle();
  if (profileError) return reply({ error: "account_check_failed" }, 500);
  if (!profile) return reply({ error: "profile_setup_required" }, 403);
