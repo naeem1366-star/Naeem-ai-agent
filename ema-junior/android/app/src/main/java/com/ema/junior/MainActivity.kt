@@ -47,6 +47,7 @@ import com.ema.junior.data.JuniorLesson
 import com.ema.junior.data.JuniorMission
 import com.ema.junior.data.JuniorNewsItem
 import com.ema.junior.data.JuniorPost
+import com.ema.junior.data.FamilyVault
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 
@@ -118,6 +119,7 @@ private fun JuniorApp(auth: AuthRepository) {
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     val juniorApi = remember { JuniorApi(auth) }
+    val familyVault = remember { FamilyVault(LocalContext.current.applicationContext) }
     var courses by remember { mutableStateOf<List<JuniorCourse>>(emptyList()) }
     var missions by remember { mutableStateOf<List<JuniorMission>>(emptyList()) }
     var newsItems by remember { mutableStateOf<List<JuniorNewsItem>>(emptyList()) }
@@ -349,6 +351,7 @@ private fun JuniorApp(auth: AuthRepository) {
                         busy = mentorBusy,
                         error = mentorError,
                         onSend = { question ->
+                            familyVault.recordQuestionLocally(question)
                             val history = org.json.JSONArray()
                             mentorMessages.takeLast(8).forEach { item ->
                                 history.put(org.json.JSONObject().put("role", item.role).put("content", item.text))
@@ -436,17 +439,10 @@ private fun JuniorApp(auth: AuthRepository) {
                     "news" -> JuniorNewsScreen(items = newsItems, loading = newsLoading, error = newsError, lastUpdated = newsLastUpdated, onRefresh = { scope.launch { newsLoading = true; val result = juniorApi.news(); if (result.data != null) { newsItems = result.data; newsLastUpdated = java.time.Instant.now().toString(); newsError = null } else newsError = result.error; newsLoading = false } }, onBack = { page = "mentor" })
                     "maker" -> JuniorGameStudioScreen(api = juniorApi, onBack = { page = "mentor" })
                     "skills" -> JuniorSkillsScreen(onBack = { page = "mentor" })
-                    "family" -> JuniorFamilyScreen(
-                        onBack = { page = "mentor" },
-                        requesting = guardianRequesting,
-                        onRequestGuardian = { guardianEmail ->
-                            scope.launch {
-                                guardianRequesting = true
-                                val result = juniorApi.requestGuardian(guardianEmail)
-                                guardianRequesting = false
-                                snackbar.showSnackbar(result.error ?: "درخواست اتصال برای سرپرست ارسال شد. تأیید باید از حساب سرپرست انجام شود.")
-                            }
-                        }
+                    "family" -> FamilyCenterScreen(
+                        vault = familyVault,
+                        onBack = { page = if (familyVault.hasParentPin) profileReturnPage else "login-choice" },
+                        onFinish = { page = "mentor" }
                     )
                     "profile" -> ProfileScreen(
                         email = email,
@@ -469,6 +465,7 @@ private fun JuniorApp(auth: AuthRepository) {
                             }
                         },
                         onBack = { page = profileReturnPage },
+                        onFamilyCenter = { profileReturnPage = page; page = "family" },
                         onLogout = {
                             scope.launch {
                                 auth.signOut()
@@ -990,6 +987,7 @@ private fun ProfileScreen(
     message: String?,
     onPreferenceChange: (String, Boolean) -> Unit,
     onBack: () -> Unit,
+    onFamilyCenter: () -> Unit,
     onLogout: () -> Unit
 ) {
     PageTitle("پروفایل من", "حساب، امنیت و حریم خصوصی", Icons.Rounded.AccountCircle)
@@ -1046,6 +1044,10 @@ private fun ProfileScreen(
         Text("ایما جونیور برای گفت‌وگو و یادگیری ساخته شده؛ هیچ‌وقت عکس خصوصی، رمز، آدرس یا نام مدرسه را به اشتراک نگذار.", color = TextSoft, fontSize = 11.sp, lineHeight = 18.sp)
     }
     Spacer(Modifier.height(16.dp))
+    Button(onClick = onFamilyCenter, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(16.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF237D78), contentColor = Color.White)) {
+        Icon(Icons.Rounded.FamilyRestroom, null); Spacer(Modifier.width(8.dp)); Text("ورود به مرکز خانواده", fontWeight = FontWeight.Bold)
+    }
+    Spacer(Modifier.height(10.dp))
     OutlinedButton(onClick = onLogout, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(16.dp), colors = ButtonDefaults.outlinedButtonColors(contentColor = Gold)) {
         Icon(Icons.Rounded.Logout, null); Spacer(Modifier.width(8.dp)); Text("خروج از حساب")
     }
