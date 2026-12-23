@@ -851,6 +851,14 @@ private fun HomeShortcut(title: String, subtitle: String, icon: androidx.compose
 
 
 private val englishUiText = mapOf(
+    "انتخاب مدل موسیقی" to "Choose music model",
+    "انتخاب مدل تغییر صدا" to "Choose voice model",
+    "انتخاب مدل گفتار به متن" to "Choose speech-to-text model",
+    "انتخاب مدل گفتار" to "Choose speech model",
+    "انتخاب مدل اپلیکیشن" to "Choose app model",
+    "انتخاب مدل تصویر" to "Choose image model",
+    "انتخاب مدل ویدیو" to "Choose video model",
+    "جست‌وجوی وب" to "Web search",
     "شارژ اعتبار" to "Add credits",
     "گفتگوی صوتی زنده" to "Live voice chat",
     "شبکه اجتماعی ایما" to "EMA social",
