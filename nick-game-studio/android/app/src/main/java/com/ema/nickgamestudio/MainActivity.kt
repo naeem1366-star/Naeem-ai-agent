@@ -81,8 +81,11 @@ fun StudioApp() {
                 Text(projectName, Modifier.weight(1f), color=Color.White, fontSize=20.sp, fontWeight=FontWeight.Bold)
                 Text("⭐ $score", color=Gold, fontWeight=FontWeight.Bold)
                 TextButton(onClick={
-                    val saved = GameProject(projectName.ifBlank { "بازی من" }, idea, selectedGenre)\n                    projects = (projects.filterNot { it.name == saved.name } + saved)\n                    persistProjects(context, projects)\n                    status = "بازی ذخیره شد."
-                }) { Text("ذخیره") }\n                TextButton(onClick={screen="home"}) { Text("بازگشت") }
+                    val saved = GameProject(projectName.ifBlank { "بازی من" }, idea, selectedGenre)
+                    projects = (projects.filterNot { it.name == saved.name } + saved)\n                    persistProjects(context, projects)
+                    status = "بازی ذخیره شد."
+                }) { Text("ذخیره") }
+                TextButton(onClick={screen="home"}) { Text("بازگشت") }
             }
             Text("ستاره‌ها را بگیر و امتیاز جمع کن!", color=Color.LightGray)
             Spacer(Modifier.height(12.dp))
