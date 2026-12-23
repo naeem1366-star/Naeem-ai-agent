@@ -23,7 +23,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.ema.junior.data.JuniorNewsItem
 
 private val DiscoveryCanvas = Color(0xFF0B0E12)
 private val DiscoveryPanel = Color(0xFF1A2026)
@@ -32,99 +31,6 @@ private val DiscoveryMuted = Color(0xFFA5B2BC)
 private val DiscoveryCyan = Color(0xFFB8C5CC)
 private val DiscoveryGold = Color(0xFFE8B95D)
 private val DiscoveryViolet = Color(0xFF55DAD2)
-
-private data class JuniorStory(val category:String,val title:String,val summary:String,val detail:String,val readTime:String)
-private val juniorStories = listOf(
- JuniorStory("فناوری","هوش مصنوعی چطور تصویر می‌سازد؟","مدل‌های تصویری از الگوهای فراوان یاد می‌گیرند و از توضیح تو تصویر تازه‌ای می‌سازند.","هوش مصنوعی مولد با دیدن نمونه‌های بسیار، رابطه‌ی میان واژه‌ها و ویژگی‌های تصویری را یاد می‌گیرد. وقتی تو می‌نویسی «یک شهر شناور روی ابرها»، مدل تلاش می‌کند تصویری بسازد که با این توصیف هماهنگ باشد. این تصویر الزاماً عکس واقعی نیست؛ ممکن است کاملاً خیالی باشد. همیشه درباره‌ی تصویرهای ساختگی سؤال بپرس و آن‌ها را با واقعیت اشتباه نگیر.","۳ دقیقه"),
- JuniorStory("فضا","چرا ماه شکل‌های متفاوتی دارد؟","ماهِ هلالی، نیمه و کامل در واقع با نور خورشید و جایگاه ماه ارتباط دارند.","ماه خودش نور تولید نمی‌کند؛ نور خورشید را بازتاب می‌دهد. از زمین، بخش روشن‌شده‌ی ماه را در زاویه‌های مختلف می‌بینیم. به این تغییرها فازهای ماه می‌گویند. یک ماه قمری تقریباً ۲۹٫۵ روز طول می‌کشد. می‌توانی طی یک ماه، هر شب شکل ماه را نقاشی کنی و تغییرش را دنبال کنی.","۲ دقیقه"),
- JuniorStory("طبیعت","درخت‌ها چگونه آب را بالا می‌برند؟","ریشه‌ها آب را جذب می‌کنند و مسیرهای باریک در تنه، آن را به برگ‌ها می‌رسانند.","آب از خاک وارد ریشه می‌شود و در لوله‌های بسیار باریکی به نام آوند چوبی حرکت می‌کند. تبخیر آب از سطح برگ‌ها به کشیده‌شدن آب به سمت بالا کمک می‌کند. این فرایند بخشی از چرخه‌ی آب در گیاه است. برای دیدن رگبرگ‌ها، یک برگ افتاده را با دقت نگاه کن؛ لازم نیست به گیاه زنده آسیب بزنی.","۳ دقیقه"),
- JuniorStory("بازی و طراحی","بازی خوب فقط گرافیک قشنگ نیست","قانون‌های روشن، بازخورد خوب و چالش منصفانه بازی را جذاب می‌کنند.","یک بازی خوب معمولاً هدف روشن، قانون قابل فهم، بازخورد سریع و درجه‌ی سختی مناسب دارد. اگر مرحله خیلی آسان باشد، خسته‌کننده می‌شود؛ اگر بیش از حد سخت باشد، بازیکن ناامید می‌شود. طراح بازی با آزمایش و گرفتن نظر بازیکنان، تعادل را پیدا می‌کند. یک بازی کاغذی کوچک طراحی کن و از دوست یا خانواده بخواه امتحانش کنند.","۴ دقیقه"),
- JuniorStory("علوم","چرا آسمان روز آبی دیده می‌شود؟","مولکول‌های هوا نور آبی خورشید را بیشتر از رنگ‌های دیگر پراکنده می‌کنند.","نور خورشید ترکیبی از رنگ‌های گوناگون است. وقتی نور وارد جو زمین می‌شود، مولکول‌های کوچک هوا طول موج‌های کوتاه‌تر، مثل آبی، را بیشتر در جهت‌های مختلف پخش می‌کنند. به این پدیده پراکندگی رایلی می‌گویند. نزدیک غروب، نور مسیر طولانی‌تری در جو می‌پیماید و رنگ‌های گرم بیشتر به چشم می‌آیند.","۳ دقیقه"),
- JuniorStory("زندگی و مهارت","چطور یک خبر را بررسی کنیم؟","قبل از بازنشر، منبع، تاریخ و شواهد خبر را بررسی کن.","برای بررسی یک خبر، اول ببین چه کسی آن را منتشر کرده و آیا منبع اصلی مشخص است. تاریخ انتشار را نگاه کن؛ گاهی خبر قدیمی دوباره پخش می‌شود. سپس همان موضوع را در چند منبع معتبر و مستقل بررسی کن. تیتر هیجان‌انگیز به‌تنهایی مدرک نیست. اگر مطمئن نیستی، آن را بازنشر نکن و از یک بزرگ‌تر قابل اعتماد کمک بگیر.","۳ دقیقه")
-)
-
-
-@Composable
-fun JuniorNewsScreen(
- items: List<JuniorNewsItem>,
- loading: Boolean,
- error: String?,
- lastUpdated: String?,
- onRefresh: () -> Unit,
- onBack: () -> Unit
-) {
- var category by remember { mutableStateOf("همه") }
- var selected by remember { mutableStateOf<JuniorNewsItem?>(null) }
- val categories=listOf("همه","science","technology","sports","space","gaming","طبیعت","فناوری")
- val visible=items.filter { category=="همه" || it.category.equals(category,true) }
- Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(25.dp)).background(DiscoveryCanvas).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-  DiscoveryHeader("مجله‌ی کاوش","خبرهای تازه‌ی علم، فناوری، بازی، فضا و ورزش",onBack)
-  Row(verticalAlignment=Alignment.CenterVertically) {
-   Column(Modifier.weight(1f)) {
-    Text(if(lastUpdated==null) "در انتظار دریافت نخستین به‌روزرسانی" else "آخرین دریافت: "+lastUpdated.take(16).replace("T"," "),color=DiscoveryMuted,fontSize=10.sp)
-    Text("جمع‌آوری خودکار هر دو دقیقه؛ نمایش فقط پس از تأیید تحریریه",color=DiscoveryCyan,fontSize=10.sp)
-   }
-   IconButton(onClick=onRefresh,enabled=!loading){Icon(Icons.Rounded.Refresh,null,tint=DiscoveryGold)}
-  }
-  if(loading) LinearProgressIndicator(Modifier.fillMaxWidth(),color=DiscoveryCyan)
-  if(!error.isNullOrBlank()) DiscoveryPanelCard("دریافت خبرها",error,Icons.Rounded.Info)
-  if(items.isEmpty() && !loading) DiscoveryPanelCard(
-    "خبرهای تازه در صف بررسی‌اند",
-    "خبرها از منابع خبری دریافت می‌شوند، اما تا بررسی صحت، تناسب سنی و آماده‌سازی فارسی در فهرست عمومی نمایش داده نمی‌شوند. این کار از نمایش تیترهای تأییدنشده به کودکان جلوگیری می‌کند.",
-    Icons.Rounded.VerifiedUser
-  )
-  androidx.compose.foundation.lazy.LazyRow(horizontalArrangement=Arrangement.spacedBy(7.dp)) {
-   items(categories){ c -> FilterChip(selected=category==c,onClick={category=c;selected=null},label={Text(when(c){"science"->"علوم";"technology"->"فناوری";"sports"->"ورزش";"space"->"فضا";"gaming"->"بازی";else->c})},colors=FilterChipDefaults.filterChipColors(selectedContainerColor=Color(0xFF29343B),labelColor=DiscoveryText,selectedLabelColor=DiscoveryText)) }
-  }
-  if(selected==null) {
-   visible.forEach { item ->
-    val cleanSummary = item.summary.replace(Regex("<[^>]*>"), "").replace(Regex("\\s+"), " ").trim()
-    val teaser = cleanSummary.take(155).let { if(cleanSummary.length>155) "$it…" else it }
-    val greeting = when(item.category.lowercase()) {
-     "gaming" -> "بچه‌ها، یه خبر تازه از دنیای بازی‌ها پیدا کردم! 🎮"
-     "technology" -> "بچه‌ها، ببینید توی دنیای فناوری چه خبره! 🤖"
-     "science" -> "یه کشف علمی جالب دارم براتون! 🔬"
-     "space" -> "بچه‌ها، بریم یه سر به دنیای فضا بزنیم! 🚀"
-     "sports" -> "یه خبر ورزشی تازه براتون دارم! ⚽"
-     else -> "سلام بچه‌ها! یه خبر جالب براتون پیدا کردم! ✨"
-    }
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Brush.linearGradient(listOf(Color(0xFF29343B),Color(0xFF29343B)))).padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-     Row(verticalAlignment=Alignment.CenterVertically) {
-      Box(Modifier.size(34.dp).clip(CircleShape).background(Color(0xFF29343B)),contentAlignment=Alignment.Center) { Icon(Icons.Rounded.AutoAwesome,null,tint=DiscoveryGold,modifier=Modifier.size(20.dp)) }
-      Spacer(Modifier.width(9.dp))
-      Column(Modifier.weight(1f)) {
-       Text("ایما جونیور",color=DiscoveryCyan,fontSize=12.sp,fontWeight=FontWeight.Black)
-       Text("همراه کنجکاو تو",color=DiscoveryMuted,fontSize=9.sp)
-      }
-      Text(item.category,color=DiscoveryGold,fontSize=10.sp)
-     }
-     Text(greeting,color=DiscoveryText,fontSize=15.sp,fontWeight=FontWeight.Bold,lineHeight=23.sp)
-     Text(item.title,color=DiscoveryText,fontSize=17.sp,fontWeight=FontWeight.ExtraBold,lineHeight=25.sp)
-     if(teaser.isNotBlank()) Text(teaser,color=DiscoveryMuted,fontSize=12.sp,lineHeight=20.sp)
-     Row(verticalAlignment=Alignment.CenterVertically) {
-      Text("منبع: "+item.sourceName,color=DiscoveryMuted,fontSize=9.sp,modifier=Modifier.weight(1f))
-      TextButton(onClick={selected=item}) { Text("بیا با هم ببینیم ←",color=DiscoveryGold,fontSize=11.sp,fontWeight=FontWeight.Bold) }
-     }
-    }
-   }
-  } else {
-   TextButton(onClick={selected=null}){Text("← بازگشت به فهرست",color=DiscoveryCyan)}
-   Text(selected!!.sourceName+" · "+selected!!.category,color=DiscoveryCyan,fontWeight=FontWeight.Bold)
-   Text(selected!!.title,color=DiscoveryText,fontSize=23.sp,fontWeight=FontWeight.Black)
-   Text(selected!!.summary.replace(Regex("<[^>]*>"),""),color=DiscoveryText,fontSize=14.sp,lineHeight=25.sp)
-   Text("این خبر از منبع اصلی دریافت شده است. برای متن کامل و جزئیات بیشتر، منبع اصلی را از مسیر امن مرورگر باز کن.",color=DiscoveryMuted,fontSize=11.sp)
-   Text(selected!!.sourceUrl,color=DiscoveryGold,fontSize=10.sp)
-  }
-  Text("مطالب آموزشی منتخب",color=DiscoveryText,fontSize=16.sp,fontWeight=FontWeight.Bold)
-  juniorStories.take(3).forEach { story ->
-   Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp)).background(DiscoveryPanel).padding(14.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
-    Text(story.category,color=DiscoveryCyan,fontSize=10.sp)
-    Text(story.title,color=DiscoveryText,fontSize=14.sp,fontWeight=FontWeight.Bold)
-    Text(story.summary,color=DiscoveryMuted,fontSize=11.sp,lineHeight=18.sp)
-   }
-  }
- }
-}
 
 @Composable
 fun JuniorMakerScreen(onBack:()->Unit) {
