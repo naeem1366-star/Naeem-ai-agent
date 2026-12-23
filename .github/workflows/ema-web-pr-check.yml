@@ -28,6 +28,8 @@ jobs:
           const deploy = fs.readFileSync('.github/workflows/ema-website.yml', 'utf8');
           if (!fs.existsSync('preview60fps.mp4') || !deploy.includes('cp preview60fps.mp4 website/preview60fps.mp4')) throw new Error('Original intro video is not included in the Pages deployment artifact');
           const app = fs.readFileSync('website/app.html', 'utf8');
+          if (app.includes('ورود با ایمیل') || app.includes('id="authEmail"') || app.includes('id="authPassword"')) throw new Error('Web app login must be Google-only');
+          if (index.includes('id="ema-welcome-enter"')) throw new Error('Homepage intro must not show a manual entry button');
           if (!index.includes('ema-welcome-splash') || !index.includes('ema-welcome-orb')) throw new Error('EMA welcome splash missing');
           if (!index.includes('ema-landing-orb') || !app.includes('ema-chat-orb')) throw new Error('Particle orb placement missing');
           if (!app.includes('ema-chat-particle-orb.js') || !index.includes('ema-particle-orb.js')) throw new Error('Page-specific particle engines are not loaded');

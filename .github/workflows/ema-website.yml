@@ -41,9 +41,10 @@ jobs:
           if (!html.includes('id="ema-app-intro"') || !html.includes('id="authGateGoogleBtn"') || !html.includes('id="authGateError"') || !html.includes('id="chatTaskMode"') || !html.includes('id="chatTaskModel"') || !html.includes('signInGoogle')) throw new Error('Missing app entry, visible Google login status, or chat media selectors');
           if (html.includes('id="ema-app-intro-action"')) throw new Error('The app intro must not require a start button');
           const landing = fs.readFileSync('website/index.html', 'utf8');
-          if (!landing.includes('data-ema-particle-orb') || !landing.includes('ema-particle-orb.js') || !landing.includes('ema-entry-flow.js')) throw new Error('Missing animated EMA landing intro');
+          if (landing.includes('id="ema-welcome-enter"') || !landing.includes('data-ema-particle-orb') || !landing.includes('ema-particle-orb.js') || !landing.includes('ema-entry-flow.js')) throw new Error('Missing animated EMA landing intro');
           const entryFlow = fs.readFileSync('website/ema-entry-flow.js', 'utf8');
           if (!entryFlow.includes('ema_home_intro_seen_v3') || !entryFlow.includes("addEventListener('ended'") || entryFlow.includes("location.href='app.html?intro=done'")) throw new Error('Intro must auto-advance to the website and sign-in after the video ends');
+          if (html.includes('ورود با ایمیل') || html.includes('id="authEmail"') || html.includes('id="authPassword"')) throw new Error('Web app login must be Google-only');
           if (!html.includes('id="view-tool-workspace"')) throw new Error('Missing module workspace view');
           for (const id of ['view-plus', 'view-plugins', 'agentsNav']) if (!html.includes('id="' + id + '"')) throw new Error('Missing core web space: ' + id);
           if (!html.includes('data-view="plus"') || !html.includes('data-view="plugins"')) throw new Error('Missing EMA Plus or connector navigation');
