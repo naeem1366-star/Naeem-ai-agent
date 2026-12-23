@@ -41,6 +41,7 @@ fun GisooVoiceChangerScreen(
     var removeNoise by remember { mutableStateOf(false) }
     var voicePriceRates by remember { mutableStateOf<Map<String, Double>>(emptyMap()) }
     var voiceModelName by remember { mutableStateOf("") }
+    var effectiveVoiceModel by remember(selectedModel) { mutableStateOf(selectedModel) }
     var estimatedVoiceCredits by remember { mutableLongStateOf(0L) }
     var showVoiceCostConfirm by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(false) }
@@ -55,7 +56,14 @@ fun GisooVoiceChangerScreen(
                 .onSuccess { catalog ->
                     val modelId = selectedModel.removePrefix("gisoo:")
                     val selected = catalog.firstOrNull { it.id == modelId || it.id == selectedModel }
-                    voiceModelName = selected?.name ?: modelId
+                        ?: catalog.firstOrNull { it.pricingRates.isNotEmpty() }
+                    if (selected != null) {
+                        effectiveVoiceModel = if (selected.id.startsWith("gisoo:")) selected.id else "gisoo:" + selected.id
+                        voiceModelName = selected.name
+                    } else {
+                        voiceModelName = modelId
+                        error = if (isEnglish) "No active voice-conversion model with a valid price is available." else "مدل فعال تغییر صدا با تعرفهٔ معتبر در فهرست سرویس پیدا نشد."
+                    }
                     voicePriceRates = selected?.pricingRates.orEmpty()
                     val minutes = maxOf(1, kotlin.math.ceil((audioBytes?.size ?: 360000).toDouble() * 4.0 / 3.0 / 480000.0).toInt())
                     val rates = voicePriceRates
@@ -66,6 +74,9 @@ fun GisooVoiceChangerScreen(
                         else -> 0.0
                     }
                     estimatedVoiceCredits = kotlin.math.ceil(estimate * 1.15).toLong().coerceAtLeast(0L)
+                }
+                .onFailure {
+                    error = if (isEnglish) "Could not load the live voice-conversion catalogue. Please retry later." else "فهرست زندهٔ مدل‌های تغییر صدا دریافت نشد؛ اتصال را بررسی کن و دوباره تلاش کن."
                 }
         }
     }
@@ -140,7 +151,7 @@ fun GisooVoiceChangerScreen(
         }
         Button(
             onClick = { showVoiceCostConfirm = true },
-            enabled = audioBytes != null && !loading && selectedModel.isNotBlank() && estimatedVoiceCredits > 0,
+            enabled = audioBytes != null && !loading && effectiveVoiceModel.isNotBlank() && estimatedVoiceCredits > 0,
             modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8DE6C3), contentColor = Color(0xFF09221D))
         ) {
@@ -185,7 +196,7 @@ fun GisooVoiceChangerScreen(
                     error = ""
                     status = if (isEnglish) "Sending audio to EMA…" else "در حال پردازش فایل صوتی…"
                     runCatching {
-                        val output = client.convert(gatewayUrl, accessToken, selectedModel, voice, fileName, mimeType, bytes, removeNoise, approvedMaxCredits = estimatedVoiceCredits)
+                        val output = client.convert(gatewayUrl, accessToken, effectiveVoiceModel, voice, fileName, mimeType, bytes, removeNoise, approvedMaxCredits = estimatedVoiceCredits)
                         val file = File(context.cacheDir, "ema_voice_changed_" + System.currentTimeMillis() + ".mp3")
                         withContext(Dispatchers.IO) { file.writeBytes(output) }
                         resultFile = file
