@@ -2702,6 +2702,20 @@ fun NaeemApp(
             // An image model selected in the toolbar routes image generation/editing directly.
             // No second model picker or silent provider fallback is allowed.
             val mediaIntent = toolIntents.firstOrNull { it == ChatToolIntentType.IMAGE || it == ChatToolIntentType.VIDEO }
+            if (mediaIntent == ChatToolIntentType.VIDEO && selectedProfessionalVideoModel.equals("auto-free", true)) {
+                // Default video intent stays on EMA's verified-free-only video catalogue.
+                // ProfessionalVideoDashboard receives freeOnly=true and never substitutes a paid model.
+                professionalVideoInitialPrompt = finalQuestion
+                professionalVideoInitialReferenceBase64 = imageToSend
+                messages.add(ChatMessage(finalQuestion, true, selectedImage, images = imagePreviewsToSend))
+                conversationStore.save(activeConversationId, messages)
+                conversationRefresh++
+                prompt = ""
+                selectedImageBase64 = null
+                selectedImage = null
+                showProfessionalVideo = true
+                return
+            }
             if (mediaIntent != null && !shouldGenerateImage && !shouldEditImage) {
                 pendingMediaRouteType = mediaIntent
                 pendingMediaRoutePrompt = finalQuestion
@@ -4877,7 +4891,7 @@ fun NaeemApp(
                             },
                             gatewayUrl = BuildConfig.CHAT_GATEWAY_URL,
                             accessToken = chatAccessToken,
-                            freeOnly = false,
+                            freeOnly = selectedProfessionalVideoModel.equals("auto-free", true),
                             initialModelId = selectedProfessionalVideoModel,
                             initialPrompt = professionalVideoInitialPrompt,
                             initialReferenceImageBase64 = professionalVideoInitialReferenceBase64,
