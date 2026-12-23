@@ -2872,7 +2872,7 @@ fun NaeemApp(
                         model.removePrefix("gisoo:"),
                         finalQuestion,
                         history = messages.takeLast(16).map { it.fromUser to it.text },
-                        hasImage = imageAttachmentsToSend.isNotEmpty()
+                        hasImage = imageAttachmentsForRequest.isNotEmpty()
                     )
                     val estimatedCredits = estimate.optLong("estimatedCredits", 0L)
                     if (estimatedCredits <= 0L) throw IllegalStateException("هزینه این مدل قابل برآورد نیست؛ اجرا متوقف شد.")
@@ -3087,7 +3087,7 @@ fun NaeemApp(
                         withContext(Dispatchers.Main) { activeThinkingConnector = "" }
                         val sourceText = findings.mapIndexed { index, item -> "[$index] ${item.title}\n${item.snippet}\nURL: ${item.url}" }.joinToString("\n\n")
                         val researchPrompt = "برای پرسش زیر یک گزارش پژوهشی دقیق و فارسی بنویس. از منابع زیر استفاده کن، ادعاها را به شماره منبع ارجاع بده، اختلاف اطلاعات را مشخص کن و در پایان فهرست منابع را با URL کامل بیاور. اگر منابع کافی نیستند صادقانه بگو.\n\nپرسش: $finalQuestion\n\nمنابع وب:\n$sourceText$userContext"
-                        val report = sendChat(researchPrompt, image = imageToSend, imageAttachments = imageAttachmentsToSend, paidFeature = featureForThisMessage, paidModelConfirmed = chatModelConfirmed, approvedPaidCredits = approvedPaidCredits, onTextDelta = onTextDelta, onProviderSwitch = onProviderSwitch)
+                        val report = sendChat(researchPrompt, image = imageToSend, imageAttachments = imageAttachmentsForRequest, paidFeature = featureForThisMessage, paidModelConfirmed = chatModelConfirmed, approvedPaidCredits = approvedPaidCredits, onTextDelta = onTextDelta, onProviderSwitch = onProviderSwitch)
                         report + "\n\nمنابع بررسی‌شده:\n" + findings.mapIndexed { index, item -> "[${index + 1}] ${item.title} — ${item.url}" }.joinToString("\n")
                     } else {
                         val memoryAwarePrompt = "زمینه کاربر:\n$userContext${twinStore.conversationContext(finalQuestion)}\n\nدرخواست کاربر:\n$finalQuestion"
