@@ -394,33 +394,25 @@ fun EmaWorkspaceScreen(
             selectedTab = "office"
             return
         }
-        if (projectGoal.isBlank()) {
-            error = "شرح پروژه را وارد کن تا پنج همکار بدانند چه کاری باید انجام دهند."
+        val effectiveGoal = projectGoal.ifBlank { projectTitle.ifBlank { projectType } }
+        if (effectiveGoal.isBlank()) {
+            error = "نام پروژه یا شرح کار را وارد کن."
             return
         }
+        projectGoal = effectiveGoal
         busy = true
         error = ""
         notice = ""
         try {
             val token = accessTokenProvider().ifBlank { accessToken }
             if (token.isBlank()) throw IllegalStateException("نشست ورود معتبر نیست؛ دوباره وارد حساب شو.")
-            // Model discovery must never block the wizard's Next step. Load/retry only
-            // when the user actually starts the mission, then require a verified-free model.
-            if (modelsLoading) {
-                repeat(40) {
-                    if (!modelsLoading) return@repeat
-                    delay(150)
-                }
-            }
-            if (availableModels.none { it.free }) refreshWorkspaceModels()
-            if (availableModels.none { it.free }) {
-                throw IllegalStateException(modelsError.ifBlank { "فعلاً مدل رایگان قابل‌فراخوانی در دسترس نیست؛ کمی بعد دوباره تلاش کن." })
-            }
+            // The server performs verified-free model selection and automatic failover.
+            // A temporary client catalog outage must not block a valid project submission.
             team = assignedTeam
             val title = projectTitle.ifBlank { projectType }
-            val result = client.createTask(token, title, "$projectType. $projectGoal", false, emptyMap(), "", "roundtable")
+            val result = client.createTask(token, title, "$projectType. $effectiveGoal", false, emptyMap(), "", "roundtable")
             activeTaskId = result.task.id
-            memoryStore.saveProject(result.task.id, title, projectType, projectGoal)
+            memoryStore.saveProject(result.task.id, title, projectType, effectiveGoal)
             taskDetail = null
             activeAgentKey = null
             taskSaved = false
@@ -429,7 +421,7 @@ fun EmaWorkspaceScreen(
             selectedTab = "office"
             hasRestoredProject = true
             notice = "پنج همکار هوشمند مأموریت را به‌صورت خودکار شروع کردند. شناسه: ${result.task.id.take(8)}"
-            val projectMemory = "پروژه: $title — هدف: $projectGoal — task_id: ${result.task.id}"
+            val projectMemory = "پروژه: $title — هدف: $effectiveGoal — task_id: ${result.task.id}"
             memoryItems = memoryStore.add(projectMemory)
             runCatching { memoryClient.saveMemory(BuildConfig.CHAT_GATEWAY_URL, token, projectMemory, type = "project") }
         } catch (failure: Exception) {
@@ -1048,7 +1040,7 @@ fun EmaWorkspaceScreen(
                         OutlinedTextField(
                             value = projectGoal, onValueChange = { projectGoal = it.take(5000) },
                             modifier = Modifier.fillMaxWidth(), minLines = 4, maxLines = 7,
-                            label = { Text("شرح کاری که باید انجام شود") }, colors = workspaceFieldColors()
+                            label = { Text("شرح کاری که باید انجام شود (اختیاری اگر نام پروژه را نوشته‌ای)") }, colors = workspaceFieldColors()
                         )
 
                         Card(colors = CardDefaults.cardColors(containerColor = WorkspacePanelAlt), shape = RoundedCornerShape(14.dp)) {
