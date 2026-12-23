@@ -29,7 +29,7 @@ data class MentorMessage(val role: String, val text: String)
 private val JuniorNavy = Color(0xFF171D23)
 private val JuniorPanel = Color(0xFF252D35)
 private val JuniorCyan = Color(0xFF55DAD2)
-private val JuniorGold = Color(0xFF55DAD2)
+private val JuniorGold = Color(0xFFE8B95D)
 
 @Composable
 fun JuniorAiMentorScreen(
@@ -138,7 +138,7 @@ fun JuniorAiMentorScreen(
             }
         }
 
-        Text("گفت‌وگوی بچه‌ها", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        Text("گفت‌وگو با نیک", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
 
         if (visibleMessages.isEmpty()) {
             Text("پیام‌ها و جواب‌های نیک اینجا نمایش داده می‌شوند.", color = Color(0xFFAAB8C1), fontSize = 10.sp)
@@ -157,7 +157,7 @@ fun JuniorAiMentorScreen(
                     ) {
                         Text(if (isUser) "بچه‌ها" else "نیک", color = if (isUser) Color(0xFFE8B95D) else JuniorCyan,
                             fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                        Text(message.text, color = Color(0xFF20272E), fontSize = 11.sp, lineHeight = 16.sp)
+                        Text(message.text, color = Color(0xFFE7EEF2), fontSize = 11.sp, lineHeight = 16.sp)
                     }
                 }
             }
@@ -166,7 +166,7 @@ fun JuniorAiMentorScreen(
         if (!error.isNullOrBlank()) {
             Surface(shape = RoundedCornerShape(12.dp), color = Color(0xFF27343A)) {
                 Row(Modifier.padding(9.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(error, color = Color(0xFF26343A), fontSize = 10.sp, modifier = Modifier.weight(1f))
+                    Text(error, color = Color(0xFFE7EEF2), fontSize = 10.sp, modifier = Modifier.weight(1f))
                     TextButton(onClick = onRetry) {
                         Icon(Icons.Rounded.Refresh, null, tint = Color.White, modifier = Modifier.size(14.dp))
                         Text("تلاش دوباره", color = Color.White, fontSize = 9.sp)
