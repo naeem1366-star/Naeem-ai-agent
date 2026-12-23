@@ -139,14 +139,6 @@ private fun JuniorApp(auth: AuthRepository) {
     var profileBusy by remember { mutableStateOf(false) }
     var profileError by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(auth.accessToken) {
-        if (!auth.accessToken.isNullOrBlank()) {
-            // Development UX: open the mentor immediately after sign-in.
-            // Server-side authorization remains enforced by the mentor endpoint.
-            page = "mentor"
-        }
-    }
-
     LaunchedEffect(page, auth.accessToken) {
         when (page) {
             "home" -> {
