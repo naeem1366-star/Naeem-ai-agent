@@ -1267,7 +1267,7 @@ fun NaeemApp(
     var showBeginnerVideo by remember { mutableStateOf(false) }
     var showProfessionalVideo by remember { mutableStateOf(false) }
     var chatToolbarHeightPx by remember { mutableIntStateOf(0) }
-    var selectedProfessionalVideoModel by remember { mutableStateOf("auto-free") }
+    var selectedProfessionalVideoModel by remember { mutableStateOf("") }
     var professionalVideoInitialPrompt by remember { mutableStateOf("") }
     var professionalVideoInitialReferenceBase64 by remember { mutableStateOf<String?>(null) }
     var musicStudioInitialPrompt by remember { mutableStateOf("") }
@@ -2709,9 +2709,8 @@ fun NaeemApp(
             // An image model selected in the toolbar routes image generation/editing directly.
             // No second model picker or silent provider fallback is allowed.
             val mediaIntent = toolIntents.firstOrNull { it == ChatToolIntentType.IMAGE || it == ChatToolIntentType.VIDEO }
-            if (mediaIntent == ChatToolIntentType.VIDEO && selectedProfessionalVideoModel.equals("auto-free", true)) {
-                // Default video intent stays on EMA's verified-free-only video catalogue.
-                // ProfessionalVideoDashboard receives freeOnly=true and never substitutes a paid model.
+            if (mediaIntent == ChatToolIntentType.VIDEO) {
+                // Video generation is paid-only. Open the studio and require an explicit model choice.
                 professionalVideoInitialPrompt = finalQuestion
                 professionalVideoInitialReferenceBase64 = imageToSend
                 messages.add(ChatMessage(finalQuestion, true, selectedImage, images = imagePreviewsToSend))
@@ -3477,7 +3476,7 @@ fun NaeemApp(
                                     Spacer(Modifier.width(4.dp))
                                     Text(
                                         when {
-                                            composerMode == "video" && selectedProfessionalVideoModel.equals("auto-free", true) -> "رایگان ایما"
+                                            composerMode == "video" && selectedProfessionalVideoModel.isBlank() -> "انتخاب مدل ویدیو"
                                             composerMode == "video" -> selectedProfessionalVideoModel.removePrefix("gisoo:").ifBlank { "مدل ویدیو" }
                                             composerMode == "image" && imageModel.equals("auto-free", true) -> "رایگان ایما"
                                             composerMode == "image" -> emaPicker.emaImageModels.firstOrNull { it.id == imageModel.removePrefix("gisoo:") }
@@ -3575,7 +3574,7 @@ fun NaeemApp(
                                             }
                                         } else if (emaPicker.modelPickerStep == 1) {
                                             TextButton(onClick = { emaPicker.modelPickerStep = 0 }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) { Text("‹ بازگشت", color = Gold, fontSize = 10.sp) }
-                                            Surface(
+                                            if (emaPicker.modelPickerCategory != "video") Surface(
                                                 onClick = {
                                                     when (emaPicker.modelPickerCategory) {
                                                         "chat" -> {
@@ -3591,7 +3590,7 @@ fun NaeemApp(
                                                         }
                                                         "video" -> {
                                                             emaPicker.selectedComposerModelType = "video"
-                                                            selectedProfessionalVideoModel = "auto-free"
+                                                            selectedProfessionalVideoModel = ""
                                                         }
                                                     }
                                                     showEmaChatModelPicker = false
@@ -4956,8 +4955,8 @@ fun NaeemApp(
                             },
                             gatewayUrl = BuildConfig.CHAT_GATEWAY_URL,
                             accessToken = chatAccessToken,
-                            freeOnly = selectedProfessionalVideoModel.equals("auto-free", true),
-                            initialModelId = selectedProfessionalVideoModel,
+                                                        initialModelId = selectedProfessionalVideoModel,
+                            onOpenWallet = { showProfessionalVideo = false; showWallet = true },
                             initialPrompt = professionalVideoInitialPrompt,
                             initialReferenceImageBase64 = professionalVideoInitialReferenceBase64,
                             onVideoCreated = { bytes, videoPrompt, modelName ->
@@ -5432,7 +5431,7 @@ fun NaeemApp(
                                 "chat" -> showHub = false
                                 "image" -> { emaPicker.selectedComposerModelType = "image"; openUnifiedModelPicker() }
                                 "professionalvideo" -> { selectedProfessionalVideoModel = ""; showProfessionalVideo = true }
-                                "freevideo" -> showBeginnerVideo = true
+                                 "freevideo" -> { selectedProfessionalVideoModel = ""; showBeginnerVideo = false; showProfessionalVideo = true }
                                 "video" -> showVideoCreator = true
                                 "musiccreation" -> { musicCreationStart = true; showMusic = true }
                                 "music" -> { musicCreationStart = false; showMusic = true }
@@ -5481,7 +5480,6 @@ fun NaeemApp(
                             gatewayUrl = BuildConfig.CHAT_GATEWAY_URL,
                             accessToken = chatAccessToken,
                             initialPrompt = prompt,
-                            freeOnly = true
                         )
                     }
                 }
