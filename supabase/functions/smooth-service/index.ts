@@ -431,10 +431,21 @@ Deno.serve(async (request: Request) => {
     const netarzBase = (Deno.env.get("NETARZ_BASE_URL") || Deno.env.get("CHAT_PRIMARY_BASE_URL") || "https://netarz.ir/api/ai/v1").replace(/\/+$/, "");
     const gapKey = Deno.env.get("CHAT_SECONDARY_API_KEY") || Deno.env.get("CHAT_SECONDARY_APLIKEY") || "";
     const gapBase = (Deno.env.get("CHAT_SECONDARY_BASE_URL") || "https://api.gapgpt.app/v1").replace(/\/+$/, "");
+    const cloudflareToken = Deno.env.get("CLOUDFLARE_API_TOKEN") || "";
+    const cloudflareAccountId = Deno.env.get("CLOUDFLARE_ACCOUNT_ID") || "";
+    const cloudflareFreeOnly = Deno.env.get("CLOUDFLARE_WORKERS_AI_FREE_ONLY") === "true";
     const openRouterKey = Deno.env.get("OPENROUTER_API_KEY") || "";
     const openRouterBase = "https://openrouter.ai/api/v1";
     const openRouterModel = Deno.env.get("OPENROUTER_CHAT_MODEL") || "openai/gpt-4o";
     return [
+      ...(cloudflareToken && cloudflareAccountId && cloudflareFreeOnly ? [{
+        name: "Cloudflare Workers AI", key: cloudflareToken,
+        base: "https://api.cloudflare.com/client/v4/accounts/" + cloudflareAccountId + "/ai/v1",
+        model: "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+        visionModel: "@cf/meta/llama-3.2-11b-vision-instruct",
+        imageModel: "@cf/black-forest-labs/flux-1-schnell",
+        speechModel: "", cloudflare: true,
+      }] : []),
       // Restore the pre-APInex automatic routing configuration.
       // APInex stays out of automatic chat until billing eligibility is confirmed.
       ...(experientialKey ? [{
@@ -984,10 +995,10 @@ Deno.serve(async (request: Request) => {
       const providers = aiProviderConfigs();
       const paidChatFallbacksEnabled = Deno.env.get("EMA_CHAT_PAID_FALLBACK_ENABLED") === "true";
       const chatOrder = providers.filter((provider) =>
-        provider.name === "Groq" || provider.name === "Experiential Labs" ||
+        provider.name === "Cloudflare Workers AI" || provider.name === "Groq" || provider.name === "Experiential Labs" ||
         (paidChatFallbacksEnabled && ["Z.ai", "Gemini", "NetArz", "GapGPT", "OpenRouter"].includes(provider.name))
       ).sort((a, b) => {
-        const rank = (provider: any) => provider.name === "Groq" ? 1
+        const rank = (provider: any) => provider.name === "Cloudflare Workers AI" ? 0 : provider.name === "Groq" ? 1
           : provider.name === "Experiential Labs" ? 2 : 10;
         return rank(a) - rank(b);
       });
@@ -1002,8 +1013,8 @@ Deno.serve(async (request: Request) => {
           role: roleFor(index),
           model: provider.model,
         })),
-        image: { primary: "Experiential Labs (free-only)", fallback: "NetArz (manual paid selection)", configured: !!Deno.env.get("EXPLABS_API_KEY") || !!netarz },
-        vision: { primary: "Experiential Labs (free-only where available)", fallbacks: ["NetArz (paid; explicit selection only)"], configured: !!Deno.env.get("EXPLABS_API_KEY") || !!netarz },
+        image: { primary: "Cloudflare Workers AI (free-only when explicitly enabled)", fallback: "Experiential Labs (verified free models)", configured: !!(Deno.env.get("CLOUDFLARE_API_TOKEN") && Deno.env.get("CLOUDFLARE_ACCOUNT_ID") && Deno.env.get("CLOUDFLARE_WORKERS_AI_FREE_ONLY") === "true") || !!Deno.env.get("EXPLABS_API_KEY") },
+        vision: { primary: "Cloudflare Workers AI (free-only when explicitly enabled)", fallbacks: ["Groq / verified free vision models"], configured: !!(Deno.env.get("CLOUDFLARE_API_TOKEN") && Deno.env.get("CLOUDFLARE_ACCOUNT_ID") && Deno.env.get("CLOUDFLARE_WORKERS_AI_FREE_ONLY") === "true") || !!Deno.env.get("EXPLABS_API_KEY") },
         speech: { primary: "Gisoo (NetArz)", fallback: null, configured: !!netarz },
         transcription: { primary: "Groq", model: "whisper-large-v3", configured: !!Deno.env.get("GROQ_API_KEY") },
         webSearch: { configured: !!Deno.env.get("EMA_SEARCH_API_KEY"), provider: Deno.env.get("EMA_SEARCH_PROVIDER") || "brave" },
@@ -4653,13 +4664,13 @@ Deno.serve(async (request: Request) => {
     const configuredFreeProviders = aiProviderConfigs().filter((provider) =>
       provider.model && (!containsImage || !!provider.visionModel) &&
       (!provider.experiential || String(provider.model).endsWith(":free")) &&
-      ["Groq", "Experiential Labs"].includes(provider.name)
+      ["Cloudflare Workers AI", "Groq", "Experiential Labs"].includes(provider.name)
     );
     const selectedFreeProvider = requestedProvider.startsWith("experiential_")
       ? "Experiential Labs"
       : requestedProvider === "groq" ? "Groq" : "";
     const freeProviderPriority = (provider: any) =>
-      provider.name === "Groq" ? 1 : provider.name === "Experiential Labs" ? 2 : 9;
+      provider.name === "Cloudflare Workers AI" ? 0 : provider.name === "Groq" ? 1 : provider.name === "Experiential Labs" ? 2 : 9;
     const orderedFreeProviders = [...configuredFreeProviders].sort((a, b) =>
       freeProviderPriority(a) - freeProviderPriority(b)
     );
@@ -4691,8 +4702,7 @@ Deno.serve(async (request: Request) => {
             "X-OpenRouter-Title": "EMA",
           },
         };
-        // OpenRouter is the first automatic free route; Groq and Experiential stay as fallbacks.
-        candidates.unshift(openRouterFreeProvider);
+        // OpenRouter is deliberately not inserted into the automatic route: Cloudflare is primary and Groq is the fallback.
       }
     }
 
@@ -4996,7 +5006,7 @@ Deno.serve(async (request: Request) => {
             const providerText = await upstream.text();
             const providerDetail = providerText.slice(0, 240);
             lastFailure = provider.name + "_http_" + upstream.status;
-            const isFreeRoute = provider.apinexFree || provider.experiential || provider.name === "Groq" || provider.openrouterFree || provider.zaiVision || provider.zaiVision;
+            const isFreeRoute = provider.apinexFree || provider.experiential || provider.name === "Groq" || provider.name === "Cloudflare Workers AI" || provider.openrouterFree || provider.zaiVision;
             // A 413 from a free provider can mean its TPM/context ceiling is lower
             // than this conversation. Do not stop the automatic free chain: try
             // the next verified-free provider/model with the same user request.
