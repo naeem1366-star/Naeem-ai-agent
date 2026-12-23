@@ -3,101 +3,88 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
-<title>EMA Intelligence · Live Network</title>
+<title>EMA Intelligence Network</title>
 <style>
-:root{color-scheme:dark;--bg:#050505;--panel:#0b0b0b;--line:#505050;--bright:#e8e8e8;--muted:#888}
+:root{color-scheme:dark;--bg:#050505;--panel:#101010;--line:#777;--soft:#aaa;--bright:#eee}
 *{box-sizing:border-box}
-html,body{margin:0;padding:0;background:#050505;color:#fff;font-family:Tahoma,Arial,sans-serif}
-#naeem-office{position:relative;width:100%;height:350px;overflow:hidden;border:1px solid #242424;border-radius:18px;background:radial-gradient(ellipse at center,#111 0%,#080808 48%,#050505 100%);isolation:isolate}
-.network-title{position:absolute;top:15px;left:0;right:0;text-align:center;color:#e6e6e6;font-size:12px;font-weight:700;letter-spacing:.2px;z-index:4}
-.network-subtitle{display:block;margin-top:5px;color:#777;font-size:9px;font-weight:400}
-#office-connections{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;overflow:visible}
-.edge{fill:none;stroke:#5d5d5d;stroke-width:.48;stroke-dasharray:1.2 2.2;opacity:.8;animation:dash 1.7s linear infinite}
-.edge.active{stroke:#d5d5d5;opacity:1;stroke-width:.7;filter:drop-shadow(0 0 1.4px #fff)}
-.packet{fill:#fff;opacity:.95;filter:drop-shadow(0 0 2px #fff)}
-.packet.dim{fill:#999;opacity:.8}
-@keyframes dash{to{stroke-dashoffset:-13.6}}
-.node{position:absolute;z-index:3;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:5px;width:76px;padding:0;border:0;background:transparent;color:#ddd;cursor:pointer;font:inherit}
-.node:focus-visible{outline:1px solid #fff;outline-offset:5px;border-radius:14px}
-.logo-ring{width:52px;height:52px;display:flex;align-items:center;justify-content:center;border-radius:50%;background:linear-gradient(145deg,#161616,#090909);border:1px solid #555;box-shadow:0 0 0 4px #ffffff05,0 5px 16px #000}
-.node.active .logo-ring{border-color:#eee;box-shadow:0 0 0 3px #ffffff12,0 0 17px #ffffff22,0 0 28px #ffffff12}
-.logo-ring img{width:29px;height:29px;object-fit:contain;filter:grayscale(1) brightness(1.7);opacity:.95}
-.logo-ring .fallback{font-size:16px;font-weight:800;color:#eee}
-.network-state{position:absolute;z-index:4;bottom:12px;left:0;right:0;text-align:center;font-size:9px;color:#777}
-.network-state i{display:inline-block;width:5px;height:5px;margin-left:6px;border-radius:50%;background:#bbb;box-shadow:0 0 8px #bbb;vertical-align:middle}
-@media(min-width:560px){#naeem-office{height:420px}.logo-ring{width:60px;height:60px}.logo-ring img{width:34px;height:34px}.node{width:92px}}
-@media(prefers-reduced-motion:reduce){.edge{animation:none!important}}
+html,body{margin:0;padding:0;width:100%;background:#050505;color:#eee;font-family:Tahoma,Arial,sans-serif}
+#naeem-office{position:relative;width:100%;height:410px;overflow:hidden;background:#050505;border:1px solid #242424;border-radius:18px;isolation:isolate}
+.network-head{position:absolute;top:18px;left:0;right:0;text-align:center;z-index:3;color:#aaa;font-size:10px;letter-spacing:1.5px}
+.network-head strong{display:block;color:#eee;font-size:15px;letter-spacing:.4px;margin-bottom:5px}
+.connection-layer{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;overflow:visible}
+.connection{fill:none;stroke:#858585;stroke-width:.7;stroke-linecap:round;stroke-dasharray:2.5 5;opacity:.7;animation:flow 1.25s linear infinite}
+.connection.back{stroke:#c5c5c5;opacity:.42;animation-direction:reverse;stroke-dasharray:1.5 6}
+.packet{fill:#f2f2f2;filter:drop-shadow(0 0 2px #fff)}
+@keyframes flow{to{stroke-dashoffset:-30}}
+.nodes{position:absolute;inset:0;z-index:2}
+.node{position:absolute;transform:translate(-50%,-50%);width:76px;height:76px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 35% 25%,#292929,#101010 68%);border:1px solid #555;box-shadow:0 0 0 5px #ffffff08,0 8px 25px #000;cursor:pointer;outline:none;transition:border-color .2s,box-shadow .2s}
+.node.active{border-color:#eee;box-shadow:0 0 0 5px #ffffff12,0 0 22px #ffffff35,0 8px 25px #000}
+.node:focus-visible{outline:2px solid #eee;outline-offset:4px}
+.node img{display:block;width:38px;height:38px;object-fit:contain;filter:grayscale(1) brightness(1.35)}
+.node .fallback{font-size:21px;font-weight:800;color:#ddd}
+.node-label{position:absolute;top:calc(100% + 8px);left:50%;transform:translateX(-50%);width:120px;text-align:center;color:#aaa;font-size:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.node.active .node-label{color:#eee}
+.status-dot{position:absolute;right:1px;top:3px;width:9px;height:9px;border-radius:50%;background:#555;border:2px solid #111}
+.node.active .status-dot{background:#eee;box-shadow:0 0 9px #fff;animation:pulse 1s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.35}}
+.network-foot{position:absolute;bottom:15px;left:0;right:0;text-align:center;color:#777;font-size:9px;z-index:3}
+@media(max-width:390px){.node{width:66px;height:66px}.node img{width:33px;height:33px}.node-label{font-size:8px}}
+@media(prefers-reduced-motion:reduce){.connection,.packet,.node.active .status-dot{animation:none!important}}
 </style>
 </head>
 <body>
 <div id="naeem-office">
- <div class="network-title">شبکه همکاری هوشمند ایما<span class="network-subtitle" id="office-live">پنج همکار · ارتباط و تبادل داده</span></div>
- <svg id="office-connections" viewBox="0 0 100 100" preserveAspectRatio="none"></svg>
- <div id="office-agents"></div>
-
+ <div class="network-head"><strong>EMA INTELLIGENCE</strong>شبکهٔ همکاری پنج همکار هوشمند</div>
+ <svg class="connection-layer" id="office-connections" viewBox="0 0 100 100" preserveAspectRatio="none"></svg>
+ <div class="nodes" id="office-agents"></div>
+ <div class="network-foot" id="office-live">آمادهٔ دریافت و تبادل اطلاعات</div>
 </div>
 <script>
 (function(global){
 'use strict';
-var POS=[{x:50,y:51},{x:19,y:29},{x:81,y:29},{x:19,y:75},{x:81,y:75}];
-var el=document.getElementById('naeem-office');
-var state={agents:[],links:[],onSelect:null};
+var POS=[{x:50,y:39},{x:21,y:55},{x:79,y:55},{x:34,y:78},{x:66,y:78}],el=document.getElementById('naeem-office');
+var state={agents:[],links:[],onSelect:null},observer=null;
 function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
-function point(i){return POS[i%POS.length];}
 function render(){
- var agents=(state.agents||[]).slice(0,5), host=document.getElementById('office-agents');
+ var agents=state.agents||[],host=document.getElementById('office-agents'),svg=document.getElementById('office-connections');
  var active=agents.filter(function(a){return a.status==='working'||a.active===true;});
- var html='';
- agents.forEach(function(a,i){
-  var p=point(i),logo=a.providerLogo?(a.providerLogo.indexOf('file://')===0?a.providerLogo:'file:///android_asset/'+a.providerLogo):'';
-  var isActive=a.status==='working'||a.active===true;
-  html+='<button type="button" class="node '+(isActive?'active':'')+'" data-agent="'+esc(a.id)+'" style="left:'+p.x+'%;top:'+p.y+'%" aria-label="'+esc(a.name)+' · '+esc(a.modelLabel||a.modelId||'مدل خودکار')+'" title="'+esc(a.name)+' · '+esc(a.modelLabel||a.modelId||'مدل خودکار')+'">'+
-   '<span class="logo-ring">'+(logo?'<img src="'+esc(logo)+'" alt="" onerror="this.style.display=\'none\'">':'<span class="fallback">'+esc((a.provider||a.name||'AI').slice(0,2).toUpperCase())+'</span>')+'</span>'+
-   '</button>';
+ document.getElementById('office-live').textContent=active.length?active.length+' همکار در حال تبادل اطلاعات':'آمادهٔ دریافت و تبادل اطلاعات';
+ var markup='';
+ agents.slice(0,5).forEach(function(a,i){
+  var p=POS[i],logo=a.providerLogo?(a.providerLogo.indexOf('file://')===0?a.providerLogo:'file:///android_asset/'+a.providerLogo):'';
+  var on=a.status==='working'||a.active===true;
+  markup+='<button type="button" class="node '+(on?'active':'')+'" data-agent="'+esc(a.id)+'" aria-label="'+esc(a.name)+'" title="'+esc(a.name)+'" style="left:'+p.x+'%;top:'+p.y+'%">';
+  if(logo)markup+='<img src="'+esc(logo)+'" alt="" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'block\'">';
+  markup+='<span class="fallback" style="'+(logo?'display:none':'')+'">'+esc((a.name||'AI').trim().slice(0,1))+'</span><i class="status-dot"></i><span class="node-label">'+esc(a.name||a.role||'AI')+'</span></button>';
  });
- host.innerHTML=html;
- var byId={};agents.forEach(function(a,i){byId[a.id]={agent:a,p:point(i)};});
- // Permanent team topology: manager ↔ each coworker, plus a light peer ring.
- var edges=[];
- if(agents.length>1){
-  for(var i=1;i<agents.length;i++)edges.push({from:agents[0].id,to:agents[i].id,active:true});
-  for(var j=1;j<agents.length;j++)edges.push({from:agents[j].id,to:agents[j===agents.length-1?1:j+1].id,active:false});
- }
- (state.links||[]).forEach(function(l){if(l.from&&l.to&&l.from!==l.to)edges.push(l);});
- var seen={};var svg='';
+ host.innerHTML=markup;
+ var byId={},edges=[];
+ agents.slice(0,5).forEach(function(a,i){byId[a.id]=i;});
+ // Keep the whole team visibly connected even before the first hand-off event arrives.
+ if(agents.length>1){for(var j=1;j<Math.min(agents.length,5);j++)edges.push({from:agents[0].id,to:agents[j].id});}
+ (state.links||[]).forEach(function(l){if(l.active!==false&&byId[l.from]!==undefined&&byId[l.to]!==undefined&&l.from!==l.to)edges.push(l);});
+ var unique={},paths='';
  edges.forEach(function(l){
-  var key=[l.from,l.to].sort().join('|');if(seen[key])return;seen[key]=true;
-  var f=byId[l.from],t=byId[l.to];if(!f||!t)return;
-  var x1=f.p.x,y1=f.p.y,x2=t.p.x,y2=t.p.y;
-  var mx=(x1+x2)/2,my=(y1+y2)/2;
-  var path='M '+x1+' '+y1+' Q '+mx+' '+my+' '+x2+' '+y2;
-  var reverse='M '+x2+' '+y2+' Q '+mx+' '+my+' '+x1+' '+y1;
-  var isActive=l.active===true||f.agent.status==='working'||t.agent.status==='working'||f.agent.active===true||t.agent.active===true;
-  svg+='<path class="edge '+(isActive?'active':'')+'" d="'+path+'"/>';
-  svg+='<circle class="packet" r=".72"><animateMotion dur="1.65s" repeatCount="indefinite" path="'+path+'"/></circle>';
-  svg+='<circle class="packet dim" r=".55"><animateMotion dur="2.05s" begin=".25s" repeatCount="indefinite" path="'+reverse+'"/></circle>';
+  var key=l.from+'>'+l.to;if(unique[key])return;unique[key]=true;
+  var a=POS[byId[l.from]],b=POS[byId[l.to]];
+  var x1=a.x,y1=a.y,x2=b.x,y2=b.y,mx=(x1+x2)/2,my=(y1+y2)/2-1.5;
+  var d='M '+x1+' '+y1+' Q '+mx+' '+my+' '+x2+' '+y2;
+  paths+='<path class="connection" d="'+d+'"/><path class="connection back" d="'+d+'"/>';
+  paths+='<circle class="packet" r=".65"><animateMotion dur="1.5s" repeatCount="indefinite" path="'+d+'"/></circle>';
+  paths+='<circle class="packet" r=".55" opacity=".7"><animateMotion dur="1.9s" begin="-.7s" repeatCount="indefinite" keyPoints="1;0" keyTimes="0;1" calcMode="linear" path="'+d+'"/></circle>';
  });
- document.getElementById('office-connections').innerHTML=svg;
- var h=Math.max(330,Math.min(420,el.offsetWidth*.98));
- el.style.height=Math.ceil(h)+'px';
- if(global.EmaBridge&&global.EmaBridge.setOfficeHeight)global.EmaBridge.setOfficeHeight(Math.ceil(h));
+ svg.innerHTML=paths;
+ var h=Math.max(360,Math.min(470,Math.round(el.clientWidth*1.13)));
+ el.style.height=h+'px';
+ if(global.EmaBridge&&global.EmaBridge.setOfficeHeight)global.EmaBridge.setOfficeHeight(h);
 }
-function onClick(e){
- var b=e.target.closest('[data-agent]');if(!b)return;
- var id=b.getAttribute('data-agent'),a=state.agents.find(function(x){return x.id===id;});
- if(a&&typeof state.onSelect==='function')state.onSelect(a);
-}
+function onClick(e){var b=e.target.closest('[data-agent]');if(!b)return;var id=b.getAttribute('data-agent'),a=state.agents.find(function(x){return x.id===id});if(a&&typeof state.onSelect==='function')state.onSelect(a);}
 function mount(target,opts){
  state.agents=(opts.agents||[]).slice(0,5);state.links=opts.links||[];state.onSelect=opts.onSelect;
  target.addEventListener('click',onClick);
- if(global.ResizeObserver){state.observer=new ResizeObserver(render);state.observer.observe(target);}
+ if(global.ResizeObserver){observer=new ResizeObserver(render);observer.observe(target);}
  render();
- return {
-  update:function(next){next=next||{};if(next.agents)state.agents=next.agents.slice(0,5);if(next.links)state.links=next.links;render();},
-  setStatus:function(id,status){state.agents.forEach(function(a){if(a.id===id){a.status=status;a.active=status==='working';}});render();},
-  setLinks:function(links){state.links=links||[];render();},
-  destroy:function(){target.removeEventListener('click',onClick);if(state.observer)state.observer.disconnect();target.innerHTML='';}
- };
+ return {update:function(next){next=next||{};if(next.agents)state.agents=next.agents.slice(0,5);if(next.links)state.links=next.links;render();},setStatus:function(id,status){state.agents.forEach(function(a){if(a.id===id){a.status=status;a.active=status==='working';}});render();},setLinks:function(links){state.links=links||[];render();},destroy:function(){target.removeEventListener('click',onClick);if(observer)observer.disconnect();target.innerHTML='';}};
 }
 global.NaeemOffice={mount:mount};
 })(window);
