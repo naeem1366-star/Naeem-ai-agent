@@ -45,7 +45,6 @@ import com.ema.junior.data.JuniorApi
 import com.ema.junior.data.JuniorCourse
 import com.ema.junior.data.JuniorLesson
 import com.ema.junior.data.JuniorMission
-import com.ema.junior.data.JuniorNewsItem
 import com.ema.junior.data.JuniorPost
 import com.ema.junior.data.FamilyVault
 import kotlinx.coroutines.launch
@@ -123,10 +122,6 @@ private fun JuniorApp(auth: AuthRepository) {
     var page by remember { mutableStateOf(if (!auth.hasSession) "intro" else "family") }
     var courses by remember { mutableStateOf<List<JuniorCourse>>(emptyList()) }
     var missions by remember { mutableStateOf<List<JuniorMission>>(emptyList()) }
-    var newsItems by remember { mutableStateOf<List<JuniorNewsItem>>(emptyList()) }
-    var newsLoading by remember { mutableStateOf(false) }
-    var newsError by remember { mutableStateOf<String?>(null) }
-    var newsLastUpdated by remember { mutableStateOf<String?>(null) }
     var dataLoading by remember { mutableStateOf(false) }
     var dataError by remember { mutableStateOf<String?>(null) }
     var selectedLesson by remember { mutableStateOf<JuniorLesson?>(null) }
@@ -165,22 +160,11 @@ private fun JuniorApp(auth: AuthRepository) {
     LaunchedEffect(page, auth.accessToken) {
         when (page) {
             "home", "mentor" -> {
-                newsLoading = true; socialLoading = true
-                val newsResult = juniorApi.news()
-                if (newsResult.data != null) { newsItems = newsResult.data; newsLastUpdated = java.time.Instant.now().toString() }
-                newsError = newsResult.error
-                newsLoading = false
+                socialLoading = true
                 val socialResult = juniorApi.socialFeed()
                 posts = socialResult.data ?: emptyList()
                 socialError = socialResult.error
                 socialLoading = false
-            }
-            "news" -> {
-                newsLoading = true; newsError = null
-                val result = juniorApi.news()
-                if (result.data != null) { newsItems = result.data; newsLastUpdated = java.time.Instant.now().toString() }
-                newsError = result.error
-                newsLoading = false
             }
             "academy" -> {
                 dataLoading = true; dataError = null
@@ -222,24 +206,19 @@ private fun JuniorApp(auth: AuthRepository) {
     }
 
     LaunchedEffect(page, auth.accessToken) {
-        if (page == "news" || page == "home") {
+        if (page == "home" || page == "mentor") {
             while (true) {
                 delay(120_000L)
-                val result = juniorApi.news()
-                if (result.data != null) { newsItems = result.data; newsLastUpdated = java.time.Instant.now().toString(); newsError = null }
-                else newsError = result.error
-                if (page == "home" || page == "mentor") {
-                    val social = juniorApi.socialFeed()
-                    if (social.data != null) { posts = social.data; socialError = null }
-                    else socialError = social.error
-                }
+                val social = juniorApi.socialFeed()
+                if (social.data != null) { posts = social.data; socialError = null }
+                else socialError = social.error
             }
         }
     }
     val backTarget = when (page) {
         "lesson" -> "academy"
         "profile" -> profileReturnPage
-        "academy", "nature", "missions", "community", "rewards", "news", "maker", "skills", "family", "home" -> "mentor"
+        "academy", "nature", "missions", "community", "rewards", "maker", "skills", "family", "home" -> "mentor"
         "login", "signup", "recover", "profileSetup" -> "login-choice"
         else -> "intro"
     }
@@ -257,12 +236,11 @@ private fun JuniorApp(auth: AuthRepository) {
             containerColor = Color.Transparent,
             snackbarHost = { SnackbarHost(snackbar) },
             bottomBar = {
-                if (page in listOf("home", "mentor", "community", "news", "maker", "academy", "missions", "rewards", "profile")) {
+                if (page in listOf("home", "mentor", "community", "maker", "academy", "missions", "rewards", "profile")) {
                     NavigationBar(containerColor = Color(0xE6171D23), tonalElevation = 0.dp) {
                         val tabs = listOf(
                             Triple("mentor", "چت", Icons.Rounded.Forum),
                             Triple("community", "دوستان", Icons.Rounded.Groups),
-                            Triple("news", "کشف", Icons.Rounded.Explore),
                             Triple("maker", "بازی‌ساز", Icons.Rounded.SportsEsports),
                             Triple("academy", "آموزش", Icons.Rounded.School)
                         )
@@ -283,7 +261,7 @@ private fun JuniorApp(auth: AuthRepository) {
                 Modifier.fillMaxSize().padding(padding).then(if (page in listOf("maker", "intro", "login-choice")) Modifier else Modifier.verticalScroll(rememberScrollState())).then(if (page in listOf("home", "mentor", "maker", "intro", "login-choice")) Modifier else Modifier.padding(horizontal = 20.dp)).padding(vertical = if (page in listOf("home", "mentor", "maker", "intro", "login-choice")) 4.dp else 18.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                if (page in listOf("academy", "missions", "community", "rewards", "profile", "news", "skills", "family")) {
+                if (page in listOf("academy", "missions", "community", "rewards", "profile", "skills", "family")) {
                     Row(
                         Modifier.fillMaxWidth().padding(bottom = 10.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -352,12 +330,9 @@ private fun JuniorApp(auth: AuthRepository) {
                     "home" -> JuniorHomeScreen(
                         onNavigate = { page = it },
                         onProfile = { profileReturnPage = "home"; page = "profile" },
-                        newsItems = newsItems,
                         communityPosts = posts,
-                        newsLoading = newsLoading,
                         communityLoading = socialLoading,
-                        onCommunity = { page = "community" },
-                        onNews = { page = "news" }
+                        onCommunity = { page = "community" }
                     )
                     "mentor" -> JuniorAiMentorScreen(
                         messages = mentorMessages,
@@ -449,7 +424,6 @@ private fun JuniorApp(auth: AuthRepository) {
                         onProfile = { profileReturnPage = "community"; page = "profile" }
                     )
                     "rewards" -> JuniorRewardsScreen(wallet = rewardsData, loading = rewardsLoading, error = rewardsError)
-                    "news" -> JuniorNewsScreen(items = newsItems, loading = newsLoading, error = newsError, lastUpdated = newsLastUpdated, onRefresh = { scope.launch { newsLoading = true; val result = juniorApi.news(); if (result.data != null) { newsItems = result.data; newsLastUpdated = java.time.Instant.now().toString(); newsError = null } else newsError = result.error; newsLoading = false } }, onBack = { page = "mentor" })
                     "maker" -> JuniorGameStudioScreen(api = juniorApi, onBack = { page = "mentor" })
                     "skills" -> JuniorSkillsScreen(onBack = { page = "mentor" })
                     "family" -> FamilyCenterScreen(
