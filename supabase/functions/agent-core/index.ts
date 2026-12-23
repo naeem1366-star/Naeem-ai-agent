@@ -360,14 +360,6 @@ Deno.serve(async (request: Request) => {
           description: "مسیر رایگان Workers AI", free: true, supportsReasoning: false,
           contextWindow: 0, inputRate: 0, outputRate: 0, estimatedCredits: 0 });
       }
-      const groq = (Array.isArray(inventory?.chatPriority) ? inventory.chatPriority : [])
-        .find((item: any) => String(item?.name || "").toLowerCase() === "groq");
-      if (groq?.defaultModel || groq?.model) {
-        const id = String(groq.defaultModel || groq.model);
-        models.push({ id: "groq:" + id, modelId: id, name: id, maker: "Groq", provider: "Groq",
-          description: "مسیر رایگان گفت‌وگوی ایما", free: true, supportsReasoning: false,
-          contextWindow: 0, inputRate: 0, outputRate: 0, estimatedCredits: 0 });
-      }
       const seen = new Set<string>();
       const uniqueModels = models.filter((item) =>
         item.free === true &&
@@ -383,9 +375,10 @@ Deno.serve(async (request: Request) => {
   };
 
   const invokeModel = async (model: any, messages: any[], maxTokens = 1800) => {
-    // Each coworker is pinned to a verified free lane/model where possible.
-    // Fallbacks may switch only to other verified-free lanes; paid routes are never entered.
-    const isFree = model.free === true;
+    // Refuse any paid model before a provider request can be made.
+    // Workspace tasks never debit the EMA wallet and never enter premium provider lanes.
+    if (model?.free !== true) throw new Error("PAID_AGENT_MODEL_BLOCKED");
+    const isFree = true;
     const provider = String(model.id).startsWith("cloudflare:") ? "cloudflare" :
       String(model.id).startsWith("groq:") ? "groq" :
       String(model.id).startsWith("exp:") ? "experiential_model:" + model.modelId :
@@ -395,7 +388,7 @@ Deno.serve(async (request: Request) => {
       body: JSON.stringify({
         provider, ...(isFree ? {} : { model: model.modelId }), messages, stream: false,
         max_tokens: Math.max(256, Math.min(3000, maxTokens)), temperature: 0.35,
-        allow_paid: !isFree, app_version: "127",
+        allow_paid: false, app_version: "127",
       }),
     });
     const content = data?.choices?.[0]?.message?.content;
@@ -495,7 +488,12 @@ Deno.serve(async (request: Request) => {
       });
       const models = await getModels();
       if (!models.some((item: any) => item.free === true)) throw new Error("NO_VERIFIED_FREE_AGENT_MODELS");
-      const uniqueCallableModels = [...new Map(models.map((item: any) => [item.id, item])).values()];
+      // Hard boundary: agent workspaces may use verified-free models only.
+      // Even if a future catalogue change returns paid entries, they never enter the roster or failover pool.
+      const uniqueCallableModels = [...new Map(
+        models.filter((item: any) => item?.free === true && typeof item?.id === "string" && item.id.trim())
+          .map((item: any) => [item.id, item])
+      ).values()];
       const providerGroups = new Map<string, any[]>();
       // Keep one strongest currently callable premium model per real provider family.
       // This gives the team a diverse default roster instead of filling every role
