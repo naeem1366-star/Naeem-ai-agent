@@ -4710,7 +4710,7 @@ Deno.serve(async (request: Request) => {
     // Z.ai's second credential is reserved exclusively for image understanding.
     // It is intentionally appended after verified free vision routes and is never
     // considered for ordinary text chat or image generation.
-    if (requestedProvider === "auto" && containsImage) {
+    if (containsImage && (requestedProvider === "auto" || requestedProvider === "groq" || requestedProvider.startsWith("experiential_"))) {
       const zaiVisionKey = Deno.env.get("ZAI_API_KEY_2") || "";
       if (zaiVisionKey) {
         candidates.push({
