@@ -276,7 +276,7 @@ private fun isImageEditRequest(text: String): Boolean {
     val normalized = text.lowercase().replace('ي', 'ی').replace('ك', 'ک')
     // Only explicit edit language may route a reference image to image editing.
     // Generic creation/conversion verbs (e.g. «ویدیو بساز») must not trigger this path.
-    val editTerms = "(?:ادیت|ویرایش|تغییر بده|تغییرش بده|اصلاح|بازسازی تصویر|رتوش|رنگ\\s*و\\s*رو|حذف کن|جایگزین کن|پس\\s*زمینه|سافت\\s*لایت|ادغام|ترکیب|با\\s*هم\\s*ترکیب|روی.{0,35}(?:قرار بده|بذار|بگذار)|به.{0,35}(?:اضافه کن|منتقل کن)|soft\\s*light|edit|retouch|modify|restyle|recreate|replace|remove|relight|background|merge|combine|composite)"
+    val editTerms = "(?:ادیت|ویرایش|تغییر بده|تغییرش بده|عوض کن|عوضش کن|اصلاح|بازسازی تصویر|رتوش|رنگ\\s*و\\s*رو|حذف کن|جایگزین کن|پس\\s*زمینه|بک\\s*گراند|سافت\\s*لایت|ادغام|ترکیب|با\\s*هم\\s*ترکیب|روی.{0,35}(?:قرار بده|بذار|بگذار)|به.{0,35}(?:اضافه کن|منتقل کن)|soft\\s*light|edit|retouch|modify|restyle|recreate|replace|remove|relight|background|merge|combine|composite)"
     return Regex(editTerms).containsMatchIn(normalized)
 }
 
@@ -300,7 +300,8 @@ data class ChatMessage(
     val provider: String? = null,
     val mediaPath: String? = null,
     val mediaKind: String? = null,
-    val images: List<androidx.compose.ui.graphics.ImageBitmap> = emptyList()
+    val images: List<androidx.compose.ui.graphics.ImageBitmap> = emptyList(),
+    val mediaPaths: List<String> = emptyList()
 )
 
 @Composable
@@ -1139,7 +1140,7 @@ fun NaeemApp(
     val messages = remember(conversationStore, activeConversationId, conversationReload) {
         mutableStateListOf<ChatMessage>().apply {
             addAll(conversationStore.load(activeConversationId).map {
-                ChatMessage(it.text, it.fromUser, mediaPath = it.mediaPath, mediaKind = it.mediaKind)
+                ChatMessage(it.text, it.fromUser, mediaPath = it.mediaPath, mediaKind = it.mediaKind, mediaPaths = it.mediaPaths)
             })
         }
     }
@@ -2653,6 +2654,19 @@ fun NaeemApp(
         val fileContext = fileTextToSend?.let { "\n\nمحتوای فایل پیوست «${fileNameToSend ?: "فایل متنی"}»:\n$it" }.orEmpty()
         val typedQuestion = question.ifBlank { if (imageAttachmentsToSend.isNotEmpty()) "همه تصاویر پیوست‌شده را با هم بررسی و تحلیل کن." else "این فایل‌ها را بررسی کن." }
         val finalQuestion = ((if (composerMode == "video") "ویدیو بساز: " else "") + typedQuestion + fileContext).trim()
+        // Reuse only the latest image attached to this same conversation when the user asks to edit it.
+        val inheritedImagePaths = if (imageAttachmentsToSend.isEmpty() && isImageEditRequest(finalQuestion)) {
+            messages.asReversed().firstOrNull { message ->
+                (message.mediaPaths + listOfNotNull(message.mediaPath.takeIf { message.mediaKind == "image" })).any { File(it).isFile }
+            }?.let { message ->
+                (message.mediaPaths + listOfNotNull(message.mediaPath.takeIf { message.mediaKind == "image" }))
+                    .filter { File(it).isFile }.distinct().takeLast(4)
+            }.orEmpty()
+        } else emptyList()
+        val inheritedImageAttachments = inheritedImagePaths.mapNotNull { path ->
+            runCatching { Base64.encodeToString(File(path).readBytes(), Base64.NO_WRAP) }.getOrNull()
+        }
+        val imageAttachmentsForRequest = imageAttachmentsToSend.ifEmpty { inheritedImageAttachments }
         val explicitVideoRequest = Regex(
             "(?:video|clip|ویدیو|ویدئو|کلیپ|فیلم).{0,55}(?:بساز|تولید|ایجاد|ساخت|generate|create|make)|(?:بساز|تولید|ایجاد|ساخت|generate|create|make).{0,55}(?:video|clip|ویدیو|ویدئو|کلیپ|فیلم)"
         ).containsMatchIn(finalQuestion.lowercase())
@@ -2663,10 +2677,10 @@ fun NaeemApp(
         } == true
         val imageModelActive = emaPicker.selectedComposerModelType == "image"
         val shouldEditImage = !useHiggsfieldForThisRequest && !explicitVideoRequest && !isVideoAttachment &&
-            imageAttachmentsToSend.isNotEmpty() && isImageEditRequest(finalQuestion)
+            imageAttachmentsForRequest.isNotEmpty() && isImageEditRequest(finalQuestion)
         val shouldGenerateImage = !useHiggsfieldForThisRequest && !explicitVideoRequest && !isVideoAttachment &&
             !shouldEditImage && (imageModelActive || isImageGenerationRequest(finalQuestion))
-        val asksImageAnalysis = imageAttachmentsToSend.isNotEmpty() &&
+        val asksImageAnalysis = imageAttachmentsForRequest.isNotEmpty() &&
             Regex("(چی|چه چیزی|چه کسی|توضیح|شرح|تحلیل|describe|what(?:'s| is)|who is|analy[sz]e|explain)", RegexOption.IGNORE_CASE)
                 .containsMatchIn(finalQuestion)
         if (imageModelActive && asksImageAnalysis && !isImageEditRequest(finalQuestion) && !isImageGenerationRequest(finalQuestion)) {
@@ -2680,10 +2694,10 @@ fun NaeemApp(
         if ((shouldGenerateImage || shouldEditImage) && !imageModelActive) {
             // A media request without a selected image model opens the live catalogue
             // and asks the user to choose manually or approve EMA's recommendation.
-            openChatToolChooser(ChatToolIntentType.IMAGE, finalQuestion, imageToSend)
+            openChatToolChooser(ChatToolIntentType.IMAGE, finalQuestion, imageAttachmentsForRequest.firstOrNull() ?: imageToSend)
             return
         }
-        if ((shouldGenerateImage || shouldEditImage) && imageAttachmentsToSend.size > 4) {
+        if ((shouldGenerateImage || shouldEditImage) && imageAttachmentsForRequest.size > 4) {
             error = "برای ساخت یا ویرایش تصویر حداکثر ۴ عکس مرجع قابل ارسال است؛ یک عکس را حذف کن و دوباره بفرست."
             return
         }
@@ -2701,7 +2715,7 @@ fun NaeemApp(
             if (mediaIntent != null && !shouldGenerateImage && !shouldEditImage) {
                 pendingMediaRouteType = mediaIntent
                 pendingMediaRoutePrompt = finalQuestion
-                pendingMediaRouteReference = imageToSend
+                pendingMediaRouteReference = imageAttachmentsForRequest.firstOrNull() ?: imageToSend
                 showMediaRouteChooser = true
                 return
             }
@@ -2866,7 +2880,15 @@ fun NaeemApp(
         selectedImage = null
         selectedFileText = null
         selectedFileName = null
-        messages.add(ChatMessage(if (shouldEditImage) "ویرایش تصویر: $question" else if (shouldGenerateImage) "ساخت تصویر: $question" else question + fileNameToSend?.let { "\n📎 $it" }.orEmpty(), true, imagePreview, images = imagePreviewsToSend))
+        val savedCurrentImagePaths = if (imageAttachmentsToSend.isNotEmpty()) imageAttachmentsToSend.mapNotNull { encoded ->
+            runCatching { dataStore.saveChatReferenceImage(encoded).absolutePath }.getOrNull()
+        } else emptyList()
+        val messageReferencePaths = savedCurrentImagePaths.ifEmpty { inheritedImagePaths }
+        messages.add(ChatMessage(
+            if (shouldEditImage) "ویرایش تصویر: $question" else if (shouldGenerateImage) "ساخت تصویر: $question" else question + fileNameToSend?.let { "\n📎 $it" }.orEmpty(),
+            true, imagePreview, images = imagePreviewsToSend,
+            mediaPath = messageReferencePaths.firstOrNull(), mediaKind = "image", mediaPaths = messageReferencePaths
+        ))
         // Save an explicit first-person preference immediately, before any network request.
         if (!shouldGenerateImage && !shouldEditImage && twinStore.learnExplicitPreference(finalQuestion) != null) {
             messages[messages.lastIndex] = messages.last().copy(dnaSaved = true)
@@ -2884,7 +2906,7 @@ fun NaeemApp(
                         model = normalizeImageModelRoute(selectedEditModel),
                         prompt = finalQuestion,
                         outputFormat = "png",
-                        referenceImages = imageAttachmentsToSend.ifEmpty { listOf(imageToSend ?: throw IllegalStateException("تصویر مرجع پیدا نشد.")) },
+                        referenceImages = imageAttachmentsForRequest.ifEmpty { listOf(imageToSend ?: throw IllegalStateException("تصویر مرجع پیدا نشد.")) },
                         approvedMaxCredits = pendingImageEstimateCredits
                     )
                     val savedImage = dataStore.saveImage(bitmap, finalQuestion)
@@ -2899,7 +2921,7 @@ fun NaeemApp(
                         chatAccessTokenProvider(),
                         normalizeImageModelRoute(imageModel),
                         finalQuestion,
-                        referenceImages = imageAttachmentsToSend,
+                        referenceImages = imageAttachmentsForRequest,
                         approvedMaxCredits = pendingImageEstimateCredits
                     )
                     val savedImage = dataStore.saveImage(bitmap, finalQuestion)
@@ -3024,7 +3046,7 @@ fun NaeemApp(
                         withContext(Dispatchers.Main) { activeThinkingConnector = "" }
                         val sourceText = findings.mapIndexed { index, item -> "[$index] ${item.title}\n${item.snippet}\nURL: ${item.url}" }.joinToString("\n\n")
                         val researchPrompt = "برای پرسش زیر یک گزارش پژوهشی دقیق و فارسی بنویس. از منابع زیر استفاده کن، ادعاها را به شماره منبع ارجاع بده، اختلاف اطلاعات را مشخص کن و در پایان فهرست منابع را با URL کامل بیاور. اگر منابع کافی نیستند صادقانه بگو.\n\nپرسش: $finalQuestion\n\nمنابع وب:\n$sourceText$userContext"
-                        val report = sendChat(researchPrompt, image = imageToSend, imageAttachments = imageAttachmentsToSend, paidFeature = featureForThisMessage, paidModelConfirmed = chatModelConfirmed, approvedPaidCredits = approvedPaidCredits, onTextDelta = onTextDelta, onProviderSwitch = onProviderSwitch)
+                        val report = sendChat(researchPrompt, image = imageToSend, imageAttachments = imageAttachmentsForRequest, paidFeature = featureForThisMessage, paidModelConfirmed = chatModelConfirmed, approvedPaidCredits = approvedPaidCredits, onTextDelta = onTextDelta, onProviderSwitch = onProviderSwitch)
                         report + "\n\nمنابع بررسی‌شده:\n" + findings.mapIndexed { index, item -> "[${index + 1}] ${item.title} — ${item.url}" }.joinToString("\n")
                     } else {
                         val memoryAwarePrompt = "زمینه کاربر:\n$userContext${twinStore.conversationContext(finalQuestion)}\n\nدرخواست کاربر:\n$finalQuestion"
