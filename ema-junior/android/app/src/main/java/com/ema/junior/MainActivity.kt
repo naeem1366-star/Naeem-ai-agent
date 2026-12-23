@@ -26,6 +26,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -212,13 +217,17 @@ private fun JuniorApp(auth: AuthRepository) {
         "login", "signup", "recover", "profileSetup" -> "welcome"
         else -> "welcome"
     }
-    BackHandler(enabled = page !in listOf("welcome")) {
+    BackHandler(enabled = page !in listOf("intro")) {
         page = backTarget
         notice = ""
     }
 
     Box(Modifier.fillMaxSize()) {
         JuniorBackdrop()
+        if (page == "intro" || page == "login-choice") {
+            AsyncImage(model = ImageRequest.Builder(LocalContext.current).data("https://drive.google.com/thumbnail?id=1ZnAdXgsmkbTGzBdWH3rwsvKfxUm1b2pJ&sz=w1600").crossfade(true).build(), contentDescription = "تصویر پس‌زمینه ایما جونیور", modifier = Modifier.fillMaxSize().alpha(0.34f), contentScale = ContentScale.Crop)
+            Box(Modifier.fillMaxSize().background(Color(0x99060810)))
+        }
         Scaffold(
             containerColor = Color.Transparent,
             snackbarHost = { SnackbarHost(snackbar) },
@@ -261,14 +270,12 @@ private fun JuniorApp(auth: AuthRepository) {
                     }
                 }
                 when (page) {
-                    "welcome" -> WelcomeScreen(
-                        onLogin = { page = "login" },
-                        onSignup = { page = "signup" }
-                    )
+                    "intro" -> JuniorIntroScreen(onContinue = { page = "login-choice" })
+                    "login-choice" -> JuniorLoginChoiceScreen(onLogin = { page = "login" }, onSignup = { page = "signup" })
                     "login", "signup", "recover" -> AuthScreen(
                         page = page, email = email, password = password, busy = busy, notice = notice,
                         onEmail = { email = it }, onPassword = { password = it },
-                        onBack = { page = "welcome"; notice = "" },
+                        onBack = { page = "login-choice"; notice = "" },
                         onSwitch = { page = it; notice = "" },
                         onSubmit = {
                             if (email.isBlank() || (page != "recover" && password.length < 8)) {
@@ -437,7 +444,7 @@ private fun JuniorApp(auth: AuthRepository) {
                         onLogout = {
                             scope.launch {
                                 auth.signOut()
-                                page = "welcome"
+                                page = "intro"
                                 notice = ""
                             }
                         }
@@ -563,42 +570,40 @@ fun BrandHeader(compact: Boolean = false) {
     }
 }
 @Composable
-private fun WelcomeScreen(onLogin: () -> Unit, onSignup: () -> Unit) {
-    Spacer(Modifier.height(18.dp))
+private fun JuniorIntroScreen(onContinue: () -> Unit) {
+    Spacer(Modifier.height(30.dp))
     BrandHeader()
-    Spacer(Modifier.height(20.dp))
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-        listOf(Icons.Rounded.SportsEsports, Icons.Rounded.AutoAwesome, Icons.Rounded.Forum).forEachIndexed { index, icon ->
-            Box(Modifier.padding(horizontal = 7.dp).size(48.dp).clip(CircleShape).background(
-                listOf(Color(0x332D394C), Color(0x334A3B55), Color(0x333C4857))[index]
-            ), contentAlignment = Alignment.Center) {
-                Icon(icon, null, tint = listOf(Color(0xFFC5D4EA), Color(0xFFD4C2E8), Color(0xFFE5D0A7))[index], modifier = Modifier.size(23.dp))
+    Spacer(Modifier.height(34.dp))
+    Text("دنیای تازهٔ کشف و خلاقیت!", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
+    Spacer(Modifier.height(12.dp))
+    Text("ایما جونیور جاییه برای یادگرفتن، ساختن و پیدا کردن دوست‌های تازه.", color = TextSoft, fontSize = 14.sp, lineHeight = 23.sp, textAlign = TextAlign.Center)
+    Spacer(Modifier.height(26.dp))
+    GlassPanel {
+        FeatureRow(Icons.Rounded.SportsEsports, "ساخت بازی", "ایده‌هات رو به بازی‌های خودت تبدیل کن")
+        FeatureRow(Icons.Rounded.School, "آموزش‌های مختلف", "از زبان و علوم تا برنامه‌نویسی و هنر")
+        FeatureRow(Icons.Rounded.SmartToy, "ربات پاسخ‌گوی مناسب سن بچه‌ها", "هر سؤالی داری، با خیال راحت بپرس")
+        FeatureRow(Icons.Rounded.Forum, "چت با دوستان", "با رعایت احترام و قوانین جمع گفت‌وگو کن")
+        FeatureRow(Icons.Rounded.Groups, "پیدا کردن دوست‌های جدید", "با هم‌علاقه‌هات آشنا شو")
+    }
+    Spacer(Modifier.height(28.dp))
+    GradientButton("بزن بریم!", onContinue)
+    Spacer(Modifier.height(24.dp))
+}
+
+@Composable
+private fun JuniorLoginChoiceScreen(onLogin: () -> Unit, onSignup: () -> Unit) {
+    Box(Modifier.fillMaxWidth().heightIn(min = 570.dp), contentAlignment = Alignment.BottomCenter) {
+        Column(Modifier.fillMaxWidth().padding(bottom = 18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Spacer(Modifier.weight(1f))
+            BrandHeader()
+            Spacer(Modifier.height(24.dp))
+            GradientButton("ورود", onLogin)
+            Spacer(Modifier.height(12.dp))
+            OutlinedButton(onClick = onSignup, modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(17.dp), colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)) {
+                Text("ساخت حساب", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
             }
         }
     }
-    Spacer(Modifier.height(17.dp))
-    Text("دنیای بازی و یادگیری", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.3.sp, textAlign = TextAlign.Center)
-    Spacer(Modifier.height(7.dp))
-    Text("بازی کن • کشف کن • چیزهای تازه بساز", color = Color(0xFFD8D3EA), fontSize = 12.sp, lineHeight = 21.sp, textAlign = TextAlign.Center)
-    Spacer(Modifier.height(20.dp))
-    GlassPanel {
-        FeatureRow(Icons.Rounded.Forum, "گپ با بچه‌ها", "درباره چیزهایی که دوست داریم حرف بزنیم")
-        FeatureRow(Icons.Rounded.AutoAwesome, "همراه هوشمند ایما", "موضوع تازه میاره و به سؤال‌ها جواب می‌ده")
-        FeatureRow(Icons.Rounded.Shield, "جمع امن و محترمانه", "با قوانین روشن و نظارت انسانی")
-    }
-    Spacer(Modifier.height(20.dp))
-    GradientButton("ورود به جمع  |  Sign in", onLogin)
-    Spacer(Modifier.height(10.dp))
-    OutlinedButton(onClick = onSignup, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(18.dp), colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)) {
-        Text("ساخت حساب جدید  |  Create account", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-    }
-    Spacer(Modifier.height(14.dp))
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(Icons.Rounded.FamilyRestroom, null, tint = Cyan, modifier = Modifier.size(17.dp))
-        Spacer(Modifier.width(7.dp))
-        Text("با همراهی و کنترل‌های خانواده", color = TextSoft, fontSize = 11.sp)
-    }
-    Spacer(Modifier.height(18.dp))
 }
 
 @Composable
