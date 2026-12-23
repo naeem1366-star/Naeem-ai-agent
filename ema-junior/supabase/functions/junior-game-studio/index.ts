@@ -140,7 +140,7 @@ Deno.serve(async (req: Request) => {
  const auth = createClient(url, anon, { global: { headers: { Authorization: authorization } }, auth: { persistSession: false, autoRefreshToken: false } });
  const { data: { user }, error: authError } = await auth.auth.getUser();
  if (authError || !user) return reply({ error: "verified_email_required" }, 401);
- const isUnlimitedTester = (user.email ?? "").trim().toLowerCase() === "نعیم دهقانی66@gmail.com";
+ const isUnlimitedTester = (user.email ?? "").trim().toLowerCase() === "naeem1366@gmail.com";
  
   const { data: consentProfile, error: consentProfileError } = await auth
     .from("profiles").select("account_status").eq("id", user.id).maybeSingle();
