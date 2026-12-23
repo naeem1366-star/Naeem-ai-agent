@@ -50,14 +50,14 @@ import com.ema.junior.data.JuniorPost
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 
-private val Ink = Color(0xFF07080B)
-private val Glass = Color(0xD914151B)
-private val GlassLight = Color(0xB824252D)
-private val Cyan = Color(0xFF69DAD2)
-private val Violet = Color(0xFFB69AFF)
-private val Gold = Color(0xFFFFD36E)
-private val TextSoft = Color(0xFFE0E7FF)
-private val Muted = Color(0xFFA8A4C4)
+private val Ink = Color(0xFF0B0E12)
+private val Glass = Color(0xE6171D23)
+private val GlassLight = Color(0xC9252D35)
+private val Cyan = Color(0xFF55DAD2)
+private val Violet = Color(0xFF55DAD2)
+private val Gold = Color(0xFFE8B95D)
+private val TextSoft = Color(0xFFE7EEF2)
+private val Muted = Color(0xFFA5B2BC)
 
 
 class MainActivity : ComponentActivity() {
@@ -84,7 +84,7 @@ private fun SharedBackdrop() {
     Box(
         Modifier.fillMaxSize().background(
             Brush.verticalGradient(
-                listOf(Color(0xFF050608), Color(0xFF111116), Color(0xFF08090D)),
+                listOf(Color(0xFF090C10), Color(0xFF171C22), Color(0xFF0B0E12)),
                 startY = 0f, endY = 1900f
             )
         )
@@ -92,7 +92,7 @@ private fun SharedBackdrop() {
     Box(
         Modifier.fillMaxSize().background(
             Brush.radialGradient(
-                colors = listOf(Color(0x443F3B55), Color(0x183B465A), Color.Transparent),
+                colors = listOf(Color(0x2239A9A4), Color(0x1839A9A4), Color.Transparent),
                 radius = 1150f
             )
         )
@@ -100,7 +100,7 @@ private fun SharedBackdrop() {
     Box(
         Modifier.fillMaxSize().background(
             Brush.horizontalGradient(
-                colors = listOf(Color(0x142C3B50), Color.Transparent, Color(0x1A5B486A))
+                colors = listOf(Color(0x1439A9A4), Color.Transparent, Color(0x18D4A64B))
             )
         )
     )
@@ -231,7 +231,7 @@ private fun JuniorApp(auth: AuthRepository) {
             snackbarHost = { SnackbarHost(snackbar) },
             bottomBar = {
                 if (page in listOf("home", "mentor", "community", "news", "maker", "academy", "missions", "rewards", "profile")) {
-                    NavigationBar(containerColor = Color(0xE9151D36), tonalElevation = 0.dp) {
+                    NavigationBar(containerColor = Color(0xE6171D23), tonalElevation = 0.dp) {
                         val tabs = listOf(
                             Triple("mentor", "چت | Chat", Icons.Rounded.Forum),
                             Triple("community", "جمع | Community", Icons.Rounded.Groups),
@@ -245,7 +245,7 @@ private fun JuniorApp(auth: AuthRepository) {
                                 onClick = { page = key },
                                 icon = { Icon(icon, contentDescription = null) },
                                 label = { Text(label, fontSize = 10.sp, fontWeight = FontWeight.SemiBold) },
-                                colors = NavigationBarItemDefaults.colors(selectedIconColor = Gold, selectedTextColor = Gold, indicatorColor = Color(0x553F5481), unselectedIconColor = Muted, unselectedTextColor = Muted)
+                                colors = NavigationBarItemDefaults.colors(selectedIconColor = Gold, selectedTextColor = Gold, indicatorColor = Color(0x5547B9B1), unselectedIconColor = Muted, unselectedTextColor = Muted)
                             )
                         }
                     }
@@ -459,7 +459,7 @@ private fun JuniorApp(auth: AuthRepository) {
                     )
                 }
                 Spacer(Modifier.height(20.dp))
-                Text("یاد بگیر • کشف کن • رشد کن", color = Color(0xFFB7C3E2), fontSize = 11.sp, textAlign = TextAlign.Center)
+                Text("یاد بگیر • کشف کن • رشد کن", color = Color(0xFFBFCBD2), fontSize = 11.sp, textAlign = TextAlign.Center)
             }
         }
     }
@@ -493,9 +493,9 @@ private fun JuniorFloatingCompanion() {
     ) {
         if (expanded) {
             Surface(
-                color = Color(0xF01B1D2B),
+                color = Color(0xF01A2026),
                 shape = RoundedCornerShape(18.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF72DAD8)),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF55DAD2)),
                 modifier = Modifier.widthIn(max = 220.dp).padding(bottom = 8.dp)
             ) {
                 Text(
@@ -516,7 +516,7 @@ private fun JuniorFloatingCompanion() {
                 .clip(CircleShape)
                 .background(
                     Brush.linearGradient(
-                        listOf(Color(0xFF79E8DF), Color(0xFF7775F8), Color(0xFFFF91C8))
+                        listOf(Color(0xFF55DAD2), Color(0xFF7BAEBB), Color(0xFFE8B95D))
                     )
                 )
                 .clickable { expanded = !expanded },
@@ -524,7 +524,7 @@ private fun JuniorFloatingCompanion() {
         ) {
             Box(
                 Modifier.fillMaxSize().padding(5.dp).clip(CircleShape)
-                    .background(Color(0xFF171827)),
+                    .background(Color(0xFF20272E)),
                 contentAlignment = Alignment.Center
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -536,7 +536,7 @@ private fun JuniorFloatingCompanion() {
                     Box(
                         Modifier.width(15.dp).height(6.dp)
                             .clip(RoundedCornerShape(bottomStart = 8.dp, bottomEnd = 8.dp))
-                            .background(Color(0xFFFF91C8))
+                            .background(Color(0xFFE8B95D))
                     )
                 }
             }
@@ -552,7 +552,7 @@ fun BrandHeader(compact: Boolean = false) {
     ) {
         Text(
             "ایما",
-            color = Color(0xFFF7F5FF),
+            color = Color(0xFF20272E),
             fontSize = if (compact) 27.sp else 54.sp,
             fontWeight = FontWeight.Black,
             letterSpacing = if (compact) 1.2.sp else 2.4.sp,
@@ -560,7 +560,7 @@ fun BrandHeader(compact: Boolean = false) {
         )
         Text(
             "جونیور",
-            color = Color(0xFFB8C7E8),
+            color = Color(0xFFAAB8C1),
             fontSize = if (compact) 10.sp else 15.sp,
             fontWeight = FontWeight.SemiBold,
             letterSpacing = if (compact) 2.sp else 4.sp
@@ -665,10 +665,10 @@ private fun AuthScreen(
 @Composable
 private fun juniorFieldColors() = OutlinedTextFieldDefaults.colors(
     focusedTextColor = Color.White, unfocusedTextColor = Color.White,
-    focusedBorderColor = Cyan, unfocusedBorderColor = Color(0x667F91BD),
+    focusedBorderColor = Cyan, unfocusedBorderColor = Color(0x667B929D),
     focusedLabelColor = Cyan, unfocusedLabelColor = Muted,
-    cursorColor = Cyan, focusedContainerColor = Color(0x332D3A5D),
-    unfocusedContainerColor = Color(0x222D3A5D)
+    cursorColor = Cyan, focusedContainerColor = Color(0x3339A9A4),
+    unfocusedContainerColor = Color(0x2239A9A4)
 )
 
 @Composable
@@ -693,7 +693,7 @@ private fun HomeScreen(xp: Int, stars: Int, onNavigate: (String) -> Unit, onProf
     HomeTile(Icons.Rounded.MenuBook, "آکادمی یادگیری", "درس‌های کوتاه و سرگرم‌کننده", Cyan) { onNavigate("academy") }
     HomeTile(Icons.Rounded.Explore, "مأموریت‌های امروز", "از صفحه بیرون برو و کشف کن", Violet) { onNavigate("missions") }
     HomeTile(Icons.Rounded.Groups, "دوستان و جامعه", "ایده‌ها و پروژه‌ها را به اشتراک بگذار", Gold) { onNavigate("community") }
-    HomeTile(Icons.Rounded.EmojiEvents, "گنجینه جایزه‌ها", "ستاره‌ها و نشان‌های تو", Color(0xFFFFA86B)) { onNavigate("rewards") }
+    HomeTile(Icons.Rounded.EmojiEvents, "گنجینه جایزه‌ها", "ستاره‌ها و نشان‌های تو", Color(0xFFE8B95D)) { onNavigate("rewards") }
     Spacer(Modifier.height(12.dp))
     GlassPanel {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -713,7 +713,7 @@ private fun AcademyScreen(onLesson: () -> Unit, onBack: () -> Unit) {
     CourseCard("انگلیسی ماجراجو", "واژه‌ها و مکالمه‌های روزمره", "درس ۱ از ۶", 0.25f, Cyan, onLesson)
     CourseCard("آزمایشگاه علوم", "از طبیعت تا رازهای فضا", "شروع دوره", 0.0f, Violet, onLesson)
     CourseCard("کدنویسی خلاق", "با منطق، بازی و داستان بساز", "شروع دوره", 0.0f, Gold, onLesson)
-    CourseCard("هنر و طراحی", "ایده‌هایت را به تصویر تبدیل کن", "شروع دوره", 0.0f, Color(0xFFFFA86B), onLesson)
+    CourseCard("هنر و طراحی", "ایده‌هایت را به تصویر تبدیل کن", "شروع دوره", 0.0f, Color(0xFFE8B95D), onLesson)
     Spacer(Modifier.height(10.dp))
     Text("درس‌ها در نسخه آزمایشی به‌صورت نمونه نمایش داده می‌شوند؛ پیشرفت نهایی باید از سرور ثبت شود.", color = Muted, fontSize = 11.sp, textAlign = TextAlign.Center)
 }
@@ -729,7 +729,7 @@ private fun LessonScreen(selected: Int, done: Boolean, onSelect: (Int) -> Unit, 
         listOf("خسته", "کنجکاو", "عصبانی").forEachIndexed { index, answer ->
             Row(
                 Modifier.fillMaxWidth().padding(vertical = 5.dp).clip(RoundedCornerShape(14.dp))
-                    .background(if (selected == index) Color(0x665D70A5) else Color(0x223D4B70))
+                    .background(if (selected == index) Color(0x6655DAD2) else Color(0x2239A9A4))
                     .clickable(enabled = !done) { onSelect(index) }.padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -772,7 +772,7 @@ private fun CommunityScreen(onProfile: () -> Unit) {
     // This is an explicitly labelled visual preview. It is not connected to live social data.
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
-            .background(Brush.linearGradient(listOf(Color(0xFF344A82), Color(0xFF493D78), Color(0xFF244D68))))
+            .background(Brush.linearGradient(listOf(Color(0xFF27343D), Color(0xFF29343B), Color(0xFF203B42))))
             .padding(17.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -782,7 +782,7 @@ private fun CommunityScreen(onProfile: () -> Unit) {
         Spacer(Modifier.width(13.dp))
         Column(Modifier.weight(1f)) {
             Text("ایما جونیور اینجاست!", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
-            Text("گاهی وارد بحث می‌شه؛ وقتی حرف مفیدی داشته باشه.", color = Color(0xFFE7ECFF), fontSize = 11.sp)
+            Text("گاهی وارد بحث می‌شه؛ وقتی حرف مفیدی داشته باشه.", color = Color(0xFFE7EEF2), fontSize = 11.sp)
         }
         Icon(Icons.Rounded.VerifiedUser, null, tint = Cyan, modifier = Modifier.size(23.dp))
     }
@@ -793,7 +793,7 @@ private fun CommunityScreen(onProfile: () -> Unit) {
             val active = selectedTab == tab
             Box(
                 Modifier.weight(1f).clip(CircleShape)
-                    .background(if (active) Color(0xFF5368C9) else Color(0x55313F65))
+                    .background(if (active) Color(0xFF55DAD2) else Color(0x5539A9A4))
                     .clickable { selectedTab = tab }.padding(vertical = 11.dp),
                 contentAlignment = Alignment.Center
             ) {
@@ -857,7 +857,7 @@ private fun CommunityScreen(onProfile: () -> Unit) {
             }
         }
         if (showRules) {
-            HorizontalDivider(color = Color(0x557E91BA), modifier = Modifier.padding(vertical = 8.dp))
+            HorizontalDivider(color = Color(0x557C929D), modifier = Modifier.padding(vertical = 8.dp))
             SafetyRuleRow("۱", "با احترام حرف می‌زنیم؛ توهین و تمسخر جایی نداره.")
             SafetyRuleRow("۲", "شماره، آدرس، مدرسه و اطلاعات خصوصی رو منتشر نمی‌کنیم.")
             SafetyRuleRow("۳", "تهدید، زورگویی، محتوای جنسی و تشویق به کار خطرناک ممنوعه.")
@@ -919,7 +919,7 @@ private fun PreviewAiReply(text: String) {
         }
         Spacer(Modifier.width(8.dp))
         Column(Modifier.weight(1f).clip(RoundedCornerShape(19.dp))
-            .background(Color(0xAA263B60)).padding(13.dp)) {
+            .background(Color(0xAA202A31)).padding(13.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("ایما جونیور", color = Cyan, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
                 Spacer(Modifier.width(7.dp))
@@ -978,7 +978,7 @@ private fun ProfileScreen(email: String, onBack: () -> Unit, onLogout: () -> Uni
 @Composable
 private fun PageTitle(title: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(52.dp).clip(RoundedCornerShape(17.dp)).background(Color(0x553C4C78)), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(52.dp).clip(RoundedCornerShape(17.dp)).background(Color(0x5538444D)), contentAlignment = Alignment.Center) {
             Icon(icon, null, tint = Cyan, modifier = Modifier.size(27.dp))
         }
         Spacer(Modifier.width(12.dp))
@@ -994,7 +994,7 @@ private fun PageTitle(title: String, subtitle: String, icon: androidx.compose.ui
 private fun GlassPanel(content: @Composable ColumnScope.() -> Unit) {
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
-            .background(Brush.verticalGradient(listOf(Color(0xE62B3550), Color(0xD9151D32))))
+            .background(Brush.verticalGradient(listOf(Color(0xE61B2229), Color(0xD9171D23))))
             .then(Modifier)
             .padding(18.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -1005,7 +1005,7 @@ private fun GlassPanel(content: @Composable ColumnScope.() -> Unit) {
 @Composable
 private fun FeatureRow(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, subtitle: String) {
     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(43.dp).clip(RoundedCornerShape(14.dp)).background(Color(0x553F527D)), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(43.dp).clip(RoundedCornerShape(14.dp)).background(Color(0x55404D56)), contentAlignment = Alignment.Center) {
             Icon(icon, null, tint = Cyan, modifier = Modifier.size(23.dp))
         }
         Spacer(Modifier.width(12.dp))
@@ -1023,7 +1023,7 @@ private fun GradientButton(label: String, onClick: () -> Unit, enabled: Boolean 
         modifier = Modifier.fillMaxWidth().height(56.dp).shadow(16.dp, RoundedCornerShape(18.dp)),
         shape = RoundedCornerShape(17.dp),
         elevation = ButtonDefaults.buttonElevation(defaultElevation = 9.dp, pressedElevation = 2.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF5468D9), disabledContainerColor = Color(0xFF424B70))
+        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF55DAD2), disabledContainerColor = Color(0xFF34414A))
     ) {
         Text(label, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
     }
@@ -1031,7 +1031,7 @@ private fun GradientButton(label: String, onClick: () -> Unit, enabled: Boolean 
 
 @Composable
 private fun StatPill(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, tint: Color) {
-    Row(Modifier.clip(CircleShape).background(Color(0x443F4F75)).padding(horizontal = 11.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.clip(CircleShape).background(Color(0x4439A9A4)).padding(horizontal = 11.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(icon, null, tint = tint, modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(5.dp))
         Text(label, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
@@ -1052,7 +1052,7 @@ private fun SectionHeading(title: String, action: String) {
 private fun HomeTile(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, subtitle: String, tint: Color, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().padding(vertical = 5.dp).clip(RoundedCornerShape(19.dp))
-            .background(Color(0xD91B2745)).clickable(onClick = onClick).padding(15.dp),
+            .background(Color(0xD91A2026)).clickable(onClick = onClick).padding(15.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(Modifier.size(47.dp).clip(RoundedCornerShape(15.dp)).background(tint.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
@@ -1078,7 +1078,7 @@ private fun CourseCard(title: String, subtitle: String, status: String, progress
             Text(status, color = tint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.height(12.dp))
-        LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().height(7.dp).clip(CircleShape), color = tint, trackColor = Color(0x553B4C70))
+        LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().height(7.dp).clip(CircleShape), color = tint, trackColor = Color(0x5538444D))
         Spacer(Modifier.height(12.dp))
         OutlinedButton(onClick = onClick, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)) {
             Text("باز کردن درس")
