@@ -473,12 +473,9 @@ private fun JuniorApp(auth: AuthRepository) {
                     else -> JuniorHomeScreen(
                         onNavigate = { page = it },
                         onProfile = { profileReturnPage = "home"; page = "profile" },
-                        newsItems = newsItems,
                         communityPosts = posts,
-                        newsLoading = newsLoading,
                         communityLoading = socialLoading,
-                        onCommunity = { page = "community" },
-                        onNews = { page = "news" }
+                        onCommunity = { page = "community" }
                     )
                 }
                 Spacer(Modifier.height(20.dp))
