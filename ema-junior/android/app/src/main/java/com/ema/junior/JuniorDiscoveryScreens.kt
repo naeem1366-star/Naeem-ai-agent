@@ -25,13 +25,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ema.junior.data.JuniorNewsItem
 
-private val DiscoveryCanvas = Color(0xFF08090C)
-private val DiscoveryPanel = Color(0xFF17181E)
-private val DiscoveryText = Color(0xFFF0EFF3)
-private val DiscoveryMuted = Color(0xFFB4B2BC)
-private val DiscoveryCyan = Color(0xFFB7C7DC)
-private val DiscoveryGold = Color(0xFFE5C995)
-private val DiscoveryViolet = Color(0xFFB5A2C9)
+private val DiscoveryCanvas = Color(0xFF0B0E12)
+private val DiscoveryPanel = Color(0xFF1A2026)
+private val DiscoveryText = Color(0xFF20272E)
+private val DiscoveryMuted = Color(0xFFA5B2BC)
+private val DiscoveryCyan = Color(0xFFB8C5CC)
+private val DiscoveryGold = Color(0xFFE8B95D)
+private val DiscoveryViolet = Color(0xFF55DAD2)
 
 private data class JuniorStory(val category:String,val title:String,val summary:String,val detail:String,val readTime:String)
 private val juniorStories = listOf(
@@ -74,7 +74,7 @@ fun JuniorNewsScreen(
     Icons.Rounded.VerifiedUser
   )
   androidx.compose.foundation.lazy.LazyRow(horizontalArrangement=Arrangement.spacedBy(7.dp)) {
-   items(categories){ c -> FilterChip(selected=category==c,onClick={category=c;selected=null},label={Text(when(c){"science"->"علوم";"technology"->"فناوری";"sports"->"ورزش";"space"->"فضا";"gaming"->"بازی";else->c})},colors=FilterChipDefaults.filterChipColors(selectedContainerColor=Color(0xFFDCE7F7),labelColor=DiscoveryText,selectedLabelColor=DiscoveryText)) }
+   items(categories){ c -> FilterChip(selected=category==c,onClick={category=c;selected=null},label={Text(when(c){"science"->"علوم";"technology"->"فناوری";"sports"->"ورزش";"space"->"فضا";"gaming"->"بازی";else->c})},colors=FilterChipDefaults.filterChipColors(selectedContainerColor=Color(0xFF29343B),labelColor=DiscoveryText,selectedLabelColor=DiscoveryText)) }
   }
   if(selected==null) {
    visible.forEach { item ->
@@ -88,9 +88,9 @@ fun JuniorNewsScreen(
      "sports" -> "یه خبر ورزشی تازه براتون دارم! ⚽"
      else -> "سلام بچه‌ها! یه خبر جالب براتون پیدا کردم! ✨"
     }
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Brush.linearGradient(listOf(Color(0xFFE7EEFA),Color(0xFFF5EAF1)))).padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Brush.linearGradient(listOf(Color(0xFF29343B),Color(0xFF29343B)))).padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
      Row(verticalAlignment=Alignment.CenterVertically) {
-      Box(Modifier.size(34.dp).clip(CircleShape).background(Color(0xFFD7E5F5)),contentAlignment=Alignment.Center) { Icon(Icons.Rounded.AutoAwesome,null,tint=DiscoveryGold,modifier=Modifier.size(20.dp)) }
+      Box(Modifier.size(34.dp).clip(CircleShape).background(Color(0xFF29343B)),contentAlignment=Alignment.Center) { Icon(Icons.Rounded.AutoAwesome,null,tint=DiscoveryGold,modifier=Modifier.size(20.dp)) }
       Spacer(Modifier.width(9.dp))
       Column(Modifier.weight(1f)) {
        Text("ایما جونیور",color=DiscoveryCyan,fontSize=12.sp,fontWeight=FontWeight.Black)
@@ -156,7 +156,7 @@ fun JuniorMakerScreen(onBack:()->Unit) {
  val project=filtered.getOrNull(selected.coerceIn(0,(filtered.size-1).coerceAtLeast(0)))
  Column(Modifier.fillMaxWidth().padding(bottom=18.dp),verticalArrangement=Arrangement.spacedBy(13.dp)) {
   DiscoveryHeader("استودیو ساخت و خلاقیت","ایده انتخاب کن؛ بساز، امتحان کن و بهترش کن.",onBack)
-  Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(23.dp)).background(Brush.linearGradient(listOf(Color(0xFF293C5D),Color(0xFF3C3152)))).padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+  Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(23.dp)).background(Brush.linearGradient(listOf(Color(0xFF26343D),Color(0xFF28343A)))).padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
    Row(verticalAlignment=Alignment.CenterVertically) {
     Icon(Icons.Rounded.AutoAwesome,null,tint=DiscoveryGold,modifier=Modifier.size(28.dp))
     Spacer(Modifier.width(9.dp))
@@ -166,15 +166,15 @@ fun JuniorMakerScreen(onBack:()->Unit) {
     }
    }
    OutlinedTextField(value=gamePrompt,onValueChange={gamePrompt=it.take(500);gameCreated=false;gameScore=0},modifier=Modifier.fillMaxWidth(),label={Text("چه بازی‌ای دوست داری بسازی؟")},placeholder={Text("مثلاً یک بازی فضایی که سفینه ستاره‌ها را جمع می‌کند…")},minLines=3,colors=OutlinedTextFieldDefaults.colors(focusedTextColor=DiscoveryText,unfocusedTextColor=DiscoveryText,focusedBorderColor=DiscoveryCyan,unfocusedBorderColor=DiscoveryMuted,focusedLabelColor=DiscoveryCyan,unfocusedLabelColor=DiscoveryMuted))
-   Button(onClick={gameCreated=true;gameScore=0},enabled=gamePrompt.isNotBlank(),modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(14.dp),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFB7C7DC),contentColor=Color(0xFF151923))) {
+   Button(onClick={gameCreated=true;gameScore=0},enabled=gamePrompt.isNotBlank(),modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(14.dp),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFB8C5CC),contentColor=Color(0xFF171D23))) {
     Icon(Icons.Rounded.SportsEsports,null);Spacer(Modifier.width(7.dp));Text("ساخت نمونه‌ی بازی",fontWeight=FontWeight.Bold)
    }
    if(gameCreated) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp)).background(Color(0xFF101A2C)).padding(14.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp)).background(Color(0xFF171D23)).padding(14.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
      Text("پیش‌نمایش تعاملی بازی",color=DiscoveryCyan,fontWeight=FontWeight.Bold,fontSize=13.sp)
      Text(gamePrompt,color=DiscoveryText,fontSize=12.sp,lineHeight=19.sp)
      Text("امتیاز: $gameScore",color=DiscoveryGold,fontWeight=FontWeight.Black,fontSize=16.sp)
-     Button(onClick={gameScore++},modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFF5368D9))) {
+     Button(onClick={gameScore++},modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFF55DAD2))) {
       Icon(Icons.Rounded.Star,null);Spacer(Modifier.width(6.dp));Text("ستاره را بگیر!")
      }
      Text("این یک نمونه‌ی آزمایشی داخل برنامه است؛ تولید خودکار بازی با هوش مصنوعی و ذخیره‌سازی پروژه هنوز به موتور و سرویس ساخت بازی متصل نشده است.",color=DiscoveryMuted,fontSize=10.sp,lineHeight=16.sp)
@@ -192,7 +192,7 @@ fun JuniorMakerScreen(onBack:()->Unit) {
      Text("اگر خواستی از یک بازی‌ساز آماده‌ی دیگر هم استفاده کنی، Aippy را نصب کن.",color=DiscoveryMuted,fontSize=11.sp,lineHeight=18.sp)
     }
    }
-   Button(onClick={context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://play.google.com/store/apps/details?id=com.nadaai.aippy")))},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(14.dp),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFF303D59),contentColor=DiscoveryText)) {
+   Button(onClick={context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://play.google.com/store/apps/details?id=com.nadaai.aippy")))},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(14.dp),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFF2A343D),contentColor=DiscoveryText)) {
     Icon(Icons.Rounded.Shop,null);Spacer(Modifier.width(7.dp));Text("دانلود Aippy از گوگل‌پلی",fontWeight=FontWeight.Bold)
    }
    OutlinedButton(onClick={
@@ -206,11 +206,11 @@ fun JuniorMakerScreen(onBack:()->Unit) {
   }
   Text("برای همه‌ی سلیقه‌ها؛ از ربات و اپ تا طراحی، هنر و داستان.",color=DiscoveryMuted,fontSize=11.sp)
   androidx.compose.foundation.lazy.LazyRow(horizontalArrangement=Arrangement.spacedBy(7.dp)) {
-   items(categories){ c -> FilterChip(selected=category==c,onClick={category=c;selected=0;notes=""},label={Text(c,fontSize=10.sp)},colors=FilterChipDefaults.filterChipColors(selectedContainerColor=Color(0xFF39313F),selectedLabelColor=DiscoveryText,labelColor=DiscoveryMuted,containerColor=DiscoveryPanel)) }
+   items(categories){ c -> FilterChip(selected=category==c,onClick={category=c;selected=0;notes=""},label={Text(c,fontSize=10.sp)},colors=FilterChipDefaults.filterChipColors(selectedContainerColor=Color(0xFF273238),selectedLabelColor=DiscoveryText,labelColor=DiscoveryMuted,containerColor=DiscoveryPanel)) }
   }
   Text("${filtered.size} پروژه برای انتخاب",color=DiscoveryGold,fontSize=11.sp,fontWeight=FontWeight.Bold)
   filtered.forEachIndexed { i,t ->
-   Surface(onClick={selected=i;notes=""},shape=RoundedCornerShape(18.dp),color=if(selected==i)Color(0xFF28232D) else DiscoveryPanel,border=androidx.compose.foundation.BorderStroke(1.dp,if(selected==i)DiscoveryViolet else Color(0xFF303039)),modifier=Modifier.fillMaxWidth()) {
+   Surface(onClick={selected=i;notes=""},shape=RoundedCornerShape(18.dp),color=if(selected==i)Color(0xFF1A2026) else DiscoveryPanel,border=androidx.compose.foundation.BorderStroke(1.dp,if(selected==i)DiscoveryViolet else Color(0xFF252D35)),modifier=Modifier.fillMaxWidth()) {
     Row(Modifier.padding(13.dp),verticalAlignment=Alignment.CenterVertically) {
      Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
       Text(t.title,color=DiscoveryText,fontSize=13.sp,fontWeight=FontWeight.Bold)
@@ -229,7 +229,7 @@ fun JuniorMakerScreen(onBack:()->Unit) {
     Text(project.materials,color=DiscoveryMuted,fontSize=11.sp,lineHeight=19.sp)
     Text("مراحل ساخت",color=DiscoveryText,fontSize=13.sp,fontWeight=FontWeight.Bold)
     project.steps.forEachIndexed { i,step ->
-     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(Color(0xFF202027)).padding(11.dp),verticalAlignment=Alignment.Top) {
+     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(Color(0xFF20272E)).padding(11.dp),verticalAlignment=Alignment.Top) {
       Text("${i+1}",color=DiscoveryGold,fontSize=12.sp,fontWeight=FontWeight.Black)
       Spacer(Modifier.width(9.dp))
       Text(step,color=DiscoveryText,fontSize=11.sp,lineHeight=18.sp)
@@ -306,7 +306,7 @@ fun JuniorProfileSetupScreen(
             keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
             colors = OutlinedTextFieldDefaults.colors(focusedTextColor = DiscoveryText, unfocusedTextColor = DiscoveryText, focusedBorderColor = DiscoveryCyan, unfocusedBorderColor = DiscoveryMuted)
         )
-        if (!error.isNullOrBlank()) Text(error, color = Color(0xFFFF9A9A), fontSize = 12.sp)
+        if (!error.isNullOrBlank()) Text(error, color = Color(0xFFE8B95D), fontSize = 12.sp)
         Button(
             onClick = { if (year != null) onSubmit(handle, displayName.trim(), year) },
             enabled = !busy && displayName.isNotBlank() && handle.length in 3..20 && year != null && year in 2011..2016,
@@ -381,7 +381,7 @@ fun JuniorRewardsScreen(wallet:org.json.JSONObject?,loading:Boolean,error:String
    val levelTarget=100
    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(DiscoveryPanel).padding(15.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
     Text("مسیر سطح بعدی",color=DiscoveryText,fontWeight=FontWeight.Bold)
-    LinearProgressIndicator(progress={((xp%levelTarget)/levelTarget.toFloat()).coerceIn(0f,1f)},modifier=Modifier.fillMaxWidth().height(7.dp).clip(CircleShape),color=DiscoveryCyan,trackColor=Color(0xFFDCE3EF))
+    LinearProgressIndicator(progress={((xp%levelTarget)/levelTarget.toFloat()).coerceIn(0f,1f)},modifier=Modifier.fillMaxWidth().height(7.dp).clip(CircleShape),color=DiscoveryCyan,trackColor=Color(0xFFE7EEF2))
     Text("${xp%levelTarget} از ۱۰۰ XP تا گام بعدی",color=DiscoveryMuted,fontSize=10.sp)
    }
    val badges=wallet.optJSONArray("badges") ?: org.json.JSONArray()
