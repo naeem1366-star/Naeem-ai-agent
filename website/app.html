@@ -222,11 +222,11 @@ body.tools-collapsed .side{width:0;padding-left:0;padding-right:0;border:0;overf
  <div class="auth-gate-inner">
   <div class="auth-gate-brand"><div><strong>EMA</strong><small>YOUR LIFE · ONE INTELLIGENCE</small></div></div>
   
-  <h1>اول وارد دنیای ایما شو</h1>
-  <p>برای شروع، با ایمیلت حساب ایما را بساز یا وارد حساب قبلی‌ات شو. بعد از ورود، گفت‌وگو، حافظه، سلامت، امور مالی، جست‌وجوی عمیق و بقیهٔ ابزارها در دسترس تو قرار می‌گیرند.</p>
-  <div class="auth-gate-actions"><button class="btn" id="authGateGoogleBtn" type="button" onclick="signInGoogle()">ورود با حساب Google</button><button class="btn secondary" type="button" onclick="openAuth()">ورود با ایمیل</button></div>
+  <h1>ورود به ایما</h1>
+  <p>برای ورود به وب‌اپ و دسترسی به امکانات ایما، با حساب Google خودت وارد شو.</p>
+  <div class="auth-gate-actions"><button class="btn" id="authGateGoogleBtn" type="button" onclick="signInGoogle()">ورود با حساب Google</button></div>
   <p id="authGateError" class="gate-auth-status" role="status" aria-live="polite"></p>
-  <div class="gate-note">ورود امن با حساب Google یا ایمیل</div>
+  <div class="gate-note">ورود امن با حساب Google</div>
  </div>
 </section>
 <div class="shell">
@@ -296,7 +296,7 @@ body.tools-collapsed .side{width:0;padding-left:0;padding-right:0;border:0;overf
 <section class="view" id="view-settings"><div class="card"><h3>هستهٔ هوشمند ایما</h3><p class="hint">اتصال هوش مصنوعی از سرور امن EMA انجام می‌شود. هیچ API Key یا آدرس سرویسی لازم نیست وارد کنی؛ کلیدهای ارائه‌دهندگان در سرور نگهداری می‌شوند.</p><div class="rowitem"><div><b>وضعیت اتصال امن</b><div class="hint" id="engineStatus">در حال بررسی اتصال…</div></div><span class="tag" id="engineBadge">آماده‌سازی</span></div><label class="ema-field" for="chatBillingMode">روش استفاده از گفت‌وگو<select class="field" id="chatBillingMode"><option value="free">گفت‌وگوی رایگان (Groq و گیسو)</option></select></label><p class="hint" id="chatBillingHint">گفت‌وگوی عادی رایگان است و از کیف پول کردیت کم نمی‌کند.</p><label class="ema-field" for="paidChatModel" style="display:none">مدل گفت‌وگو<select class="field" id="paidChatModel"><option value="">مدل پیشرفته غیرفعال</option></select></label><label class="ema-field" for="settingsChatVoiceGender">صدای پاسخ ایما<select class="field" id="settingsChatVoiceGender"><option value="male">صدای مردانه</option><option value="female">صدای زنانه</option></select></label><p class="hint" id="responseModelHint">مدل‌ها و تنظیمات از سرور امن دریافت می‌شوند. نام سرویس‌دهنده در محیط کاربری نمایش داده نمی‌شود.</p><button class="btn secondary" style="margin-top:12px" onclick="checkEngine()">بررسی دوبارهٔ اتصال</button></div><div class="card" style="margin-top:14px"><h3>حساب و همگام‌سازی</h3><p class="hint">با یک حساب وارد شو تا گفت‌وگوها و حافظهٔ تأییدشده‌ات بین دستگاه‌ها همگام شوند.</p><button class="btn" onclick="openAuth()">ورود / ثبت‌نام</button> <button class="btn secondary" onclick="logout()">خروج از حساب</button><div id="syncStatus" class="hint" style="margin-top:10px"></div></div><div class="card" style="margin-top:14px"><h3>حریم خصوصی</h3><p class="hint">اطلاعات مالی، سلامت و حافظه با ورود به حساب در فضای شخصی تو همگام می‌شوند. فایل‌های آلبوم فعلاً روی همین دستگاه باقی می‌مانند.</p></div></section></section>
 </main></div>
 <div class="mobilebar"></div><div class="toast" id="toast"></div>
-<div class="modal" id="authModal"><div class="modalbox"><h2 id="authTitle">ورود به ایما</h2><p id="authIntro">با حساب گوگل یا ایمیل وارد شو.</p><button class="btn secondary" id="googleSignInBtn" type="button" onclick="signInGoogle()" style="width:100%;margin:8px 0 12px">ورود با حساب Google</button><input class="field" id="authEmail" type="email" autocomplete="email" placeholder="ایمیل"><div style="position:relative;margin-top:6px"><input class="field" id="authPassword" type="password" autocomplete="current-password" placeholder="رمز عبور" style="padding-left:76px;margin:0"><button class="btn secondary small" id="togglePasswordBtn" type="button" onclick="toggleAuthPassword()" style="position:absolute;left:5px;top:5px;padding:6px 9px">نمایش</button></div><div id="authNormalActions" style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn" id="signInBtn" type="button" onclick="signIn()">ورود</button><button class="btn secondary" id="signUpBtn" type="button" onclick="signUp()">ثبت‌نام</button><button class="btn secondary" type="button" onclick="sendPasswordReset()">بازیابی رمز</button><button class="btn secondary" type="button" onclick="closeAuth()">بستن</button></div><div id="authResetActions" style="display:none;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn" id="saveNewPasswordBtn" type="button" onclick="saveNewPassword()">ثبت رمز جدید</button><button class="btn secondary" type="button" onclick="closeAuth()">بستن</button></div><p id="authError" role="status" aria-live="polite"></p></div></div>
+<div class="modal" id="authModal"><div class="modalbox"><h2 id="authTitle">ورود به ایما</h2><p id="authIntro">برای ورود به وب‌اپ، با حساب Google وارد شو.</p><button class="btn" id="googleSignInBtn" type="button" onclick="signInGoogle()" style="width:100%;margin:8px 0 12px">ورود با حساب Google</button><button class="btn secondary" type="button" onclick="closeAuth()">بستن</button><p id="authError" role="status" aria-live="polite"></p></div></div>
 <script src="ema-entry-flow.js"></script>
 <script src="ema-chat-particle-orb.js"></script>
 <script src="ema-modules.js"></script>
@@ -786,7 +786,7 @@ async function ensureAuthReady(){
  }
  return await authBootstrap;
 }
-async function openAuth(){$("authModal").classList.add("show");$("authEmail").disabled=false;$("authPassword").disabled=false;$("authError").textContent="در حال اتصال به سرویس ورود…";const ready=await ensureAuthReady();if(!ready){$("authError").textContent=authBootstrapError||"اتصال سرویس ورود برقرار نشد. چند لحظه بعد دوباره تلاش کن؛ فرم قفل نشده و می‌توانی اطلاعاتت را وارد کنی.";return}$("authError").textContent="";$("authEmail").focus()}
+function openAuth(){$("authModal").classList.add("show");$("authError").textContent=""}
 function closeAuth(){$("authModal").classList.remove("show")}
 function toggleAuthPassword(){const p=$("authPassword"),b=$("togglePasswordBtn");const show=p.type==="password";p.type=show?"text":"password";b.textContent=show?"مخفی‌کردن":"نمایش"}
 async function sendPasswordReset(){const email=$("authEmail").value.trim();if(!email){$("authError").textContent="ابتدا ایمیل حساب خودت را وارد کن."; $("authEmail").focus();return}const ready=await ensureAuthReady();if(!ready){$("authError").textContent="سرویس ورود در دسترس نیست؛ دوباره تلاش کن.";return}const b=$("authNormalActions").querySelector("button[onclick=\"sendPasswordReset()\"]");const old=b.textContent;b.disabled=true;b.textContent="در حال ارسال…";$("authError").textContent="";try{const {error}=await withAuthTimeout(sb.auth.resetPasswordForEmail(email,{redirectTo:window.location.origin+window.location.pathname}),20000,"ارسال ایمیل بازیابی بیش از حد طول کشید.");if(error)throw error;$("authError").textContent="لینک بازیابی به ایمیلت ارسال شد. صندوق ورودی و پوشهٔ هرزنامه را بررسی کن."; }catch(e){$("authError").textContent=e.message||"ارسال لینک بازیابی ناموفق بود."}finally{b.disabled=false;b.textContent=old}}
@@ -870,6 +870,15 @@ async function loadSupabaseClient(){
   failures.push(src+" ("+result.reason+")");
   console.warn("EMA Supabase CDN failed:",src,result.reason);
  }
+ try{
+  const module=await import("https://esm.sh/@supabase/supabase-js@2.121.0?bundle");
+  if(typeof module.createClient==="function"){
+   window.supabase=window.supabase||{};
+   window.supabase.createClient=module.createClient;
+   return true;
+  }
+  failures.push("esm.sh (createClient export missing)");
+ }catch(error){failures.push("esm.sh ("+String(error?.message||error)+")")}
  authBootstrapError="کتابخانهٔ ورود بارگذاری نشد. مسیرهای جایگزین هم ناموفق بودند: "+failures.join("؛ ");
  return !!window.supabase?.createClient;
 }
