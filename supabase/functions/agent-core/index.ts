@@ -285,7 +285,7 @@ Deno.serve(async (request: Request) => {
 
   const gateway = supabaseUrl + "/functions/v1/smooth-service";
   const gatewayFetch = async (path: string, init: RequestInit = {}) => {
-    const timeoutMs = path === "/chat/completions" ? 45000
+    const timeoutMs = path === "/chat/completions" ? 22000
       : path === "/v1/ai/capabilities" ? 30000
       : path === "/v1/search/web" ? 18000 : 12000;
     const response = await fetch(gateway + path, {
@@ -450,6 +450,17 @@ Deno.serve(async (request: Request) => {
         const cooldownMs = transient ? (status === 429 ? 90_000 : 45_000) : 5 * 60_000;
         modelCooldownUntil.set(candidate.id, Date.now() + cooldownMs);
         failures.push({ model: candidate.modelId, provider: candidate.provider, status, reason: reason.slice(0, 120) });
+        const nextCandidate = ready[index + 1];
+        if (taskId) {
+          await event(taskId, "model_switching",
+            nextCandidate
+              ? "مدل فعلی پاسخ نداد؛ ایما در حال انتقال این همکار به مدل رایگان بعدی است."
+              : "این مدل هم پاسخ نداد؛ ایما آخرین مسیرهای رایگان باقی‌مانده را بررسی می‌کند.",
+            { failed_model: candidate.modelId, failed_provider: candidate.provider,
+              next_model: nextCandidate?.modelId || null, next_provider: nextCandidate?.provider || null,
+              failure_status: status, free_only: true, wallet_debit: false }
+          ).catch(() => null);
+        }
         console.warn("EMA free model failed; rotating to next verified-free model", candidate?.provider, candidate?.modelId, status, reason.slice(0, 160));
       }
     }
