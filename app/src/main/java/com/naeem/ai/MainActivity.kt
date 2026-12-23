@@ -3592,12 +3592,19 @@ fun NaeemApp(
                                 enabled = !busy,
                                 modifier = Modifier.size(32.dp).padding(start = 2.dp).onGloballyPositioned { toolbarPlusBounds = it.boundsInWindow() }
                             ) {
-                                Box(Modifier.size(25.dp), contentAlignment = Alignment.Center) {
-                                    Icon(Icons.Default.Psychology, contentDescription = if (isEnglish) "Intelligence" else "اینتلیجنس", tint = SupraGlass.Ice, modifier = Modifier.size(23.dp))
-                                    Text("+", color = Color(0xFFFFD18A), fontSize = 11.sp, fontWeight = FontWeight.Black,
-                                        modifier = Modifier.align(Alignment.TopEnd).offset(x = 3.dp, y = (-3).dp))
-                                    Text("+", color = Color(0xFFFFD18A), fontSize = 9.sp, fontWeight = FontWeight.Black,
-                                        modifier = Modifier.align(Alignment.BottomEnd).offset(x = 4.dp, y = 2.dp))
+                                Row(
+                                    Modifier.size(25.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center
+                                ) {
+                                    Text("+", color = SupraGlass.Ice, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                    Icon(
+                                        painterResource(R.drawable.ic_brain_small),
+                                        contentDescription = if (isEnglish) "Intelligence" else "اینتلیجنس",
+                                        tint = SupraGlass.Ice,
+                                        modifier = Modifier.size(17.dp).padding(horizontal = 1.dp)
+                                    )
+                                    Text("+", color = SupraGlass.Ice, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
                             Spacer(Modifier.weight(1f))
