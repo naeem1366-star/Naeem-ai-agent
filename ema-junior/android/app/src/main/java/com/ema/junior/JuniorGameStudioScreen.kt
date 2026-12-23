@@ -117,6 +117,8 @@ fun JuniorGameStudioScreen(api: JuniorApi, onBack: () -> Unit) {
                 projectId = root.optString("project_id")
                 title = root.optString("title", "بازی من")
                 summary = root.optString("summary")
+                genre = root.optString("genre", genre)
+                dimension = root.optString("dimension", "2d")
                 versionNo = root.optInt("version_no", 1)
                 html = root.optString("html")
                 versions = readVersions(root)
@@ -245,6 +247,7 @@ fun JuniorGameStudioScreen(api: JuniorApi, onBack: () -> Unit) {
                 if (summary.isNotBlank()) Text(summary, color = StudioMuted, fontSize = 11.sp, lineHeight = 18.sp)
                 if (showPreview) {
                     Text("محیط اجرای بازی", color = StudioCyan, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    if (dimension == "3d") Text("حالت سه‌بعدی واقعی با WebGL · صحنه و مدل‌ها باید در همین پنجره قابل مشاهده باشند.", color = StudioMuted, fontSize = 10.sp, lineHeight = 16.sp)
                     SafeGameWebView(html = html, modifier = Modifier.fillMaxWidth().height(460.dp), onRuntimeError = { previewError = it })
                     if (previewError.isNotBlank()) Text("خطای اجرای بازی: " + previewError, color = Color(0xFFFFB0A8), fontSize = 10.sp, lineHeight = 16.sp)
                     Text("بازی داخل ایما جونیور اجرا می‌شود؛ هیچ دسترسی به فایل‌ها، حساب‌ها یا اینترنت از داخل بازی داده نشده است.", color = StudioMuted, fontSize = 10.sp, lineHeight = 16.sp)
@@ -270,7 +273,7 @@ fun JuniorGameStudioScreen(api: JuniorApi, onBack: () -> Unit) {
                             busy = true
                             error = ""
                             status = "در حال اصلاح بازی؛ قابلیت‌های قبلی حفظ می‌شوند…"
-                            val result = api.gameStudio("revise", JSONObject().put("project_id", projectId).put("instruction", revisionPrompt))
+                            val result = api.gameStudio("revise", JSONObject().put("project_id", projectId).put("instruction", revisionPrompt).put("dimension", dimension).put("genre", genre))
                             busy = false
                             if (result.data == null) {
                                 error = result.error ?: "اصلاح بازی انجام نشد."
