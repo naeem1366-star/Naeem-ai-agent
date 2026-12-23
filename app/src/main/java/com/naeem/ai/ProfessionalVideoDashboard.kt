@@ -130,7 +130,7 @@ fun ProfessionalVideoDashboard(
             error = ""
             runCatching { api.videoModelCatalog() }
                 .onSuccess { allModels ->
-                    val requestedModelId = initialModelId.trim()
+                    val requestedModelId = initialModelId.trim().takeUnless { it.equals("auto-free", true) }.orEmpty()
                     models = if (freeOnly) {
                         allModels.filter { it.id.endsWith(":free") }
                     } else {
