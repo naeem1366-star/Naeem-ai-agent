@@ -171,7 +171,7 @@ fun FamilyCenterScreen(vault: FamilyVault, onBack: () -> Unit, onFinish: () -> U
                     Text("پرونده رمزگذاری‌شده و فقط روی همین گوشی است. گزارش‌ها در این پنل قابل حذف یا ویرایش نیستند؛ با این حال پاک‌کردن داده‌های برنامه یا حذف آن از گوشی می‌تواند اطلاعات محلی را از بین ببرد.", color = FamilyMuted, fontSize = 11.sp, lineHeight = 19.sp)
                     Text("برای خروج از پنل، دکمه قفل را بزنید. رمز والد را محرمانه نگه دارید.", color = FamilyGold, fontSize = 11.sp)
                     Button(onClick = onFinish, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(15.dp)) {
-                        Icon(Icons.Rounded.RocketLaunch, null); Spacer(Modifier.width(8.dp)); Text("پایان تأیید خانواده و ورود به ایما جونیور")
+                        Icon(Icons.Rounded.RocketLaunch, null); Spacer(Modifier.width(8.dp)); Text("ثبت رضایت خانواده و ورود به ایما جونیور")
                     }
                     OutlinedButton(onClick = { unlocked = false; pin = ""; stage = "unlock" }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Rounded.Lock, null); Spacer(Modifier.width(7.dp)); Text("قفل‌کردن پنل خانواده") }
                 }
