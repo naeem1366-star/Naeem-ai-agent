@@ -20,10 +20,12 @@ html,body{margin:0;padding:0;width:100%;background:#050505;color:#eee;font-famil
 .node{position:absolute;transform:translate(-50%,-50%);width:76px;height:76px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 35% 25%,#292929,#101010 68%);border:1px solid #555;box-shadow:0 0 0 5px #ffffff08,0 8px 25px #000;cursor:pointer;outline:none;transition:border-color .2s,box-shadow .2s}
 .node.active{border-color:#eee;box-shadow:0 0 0 5px #ffffff12,0 0 22px #ffffff35,0 8px 25px #000}
 .node:focus-visible{outline:2px solid #eee;outline-offset:4px}
-.node img{display:block;width:38px;height:38px;object-fit:contain;filter:grayscale(1) brightness(1.35)}
+.node img{display:block;width:38px;height:38px;object-fit:contain;filter:none}
 .node .fallback{font-size:21px;font-weight:800;color:#ddd}
-.node-label{position:absolute;top:calc(100% + 8px);left:50%;transform:translateX(-50%);width:120px;text-align:center;color:#aaa;font-size:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.node-label{position:absolute;top:calc(100% + 5px);left:50%;transform:translateX(-50%);width:124px;text-align:center;color:#aaa;font-size:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .node.active .node-label{color:#eee}
+.node-model{position:absolute;top:calc(100% + 17px);left:50%;transform:translateX(-50%);width:138px;text-align:center;color:#777;font-size:7px;line-height:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;direction:ltr}
+.node.active .node-model{color:#d5d5d5}
 .status-dot{position:absolute;right:1px;top:3px;width:9px;height:9px;border-radius:50%;background:#555;border:2px solid #111}
 .node.active .status-dot{background:#eee;box-shadow:0 0 9px #fff;animation:pulse 1s ease-in-out infinite}
 @keyframes pulse{50%{opacity:.35}}
@@ -55,7 +57,7 @@ function render(){
   var on=a.status==='working'||a.active===true;
   markup+='<button type="button" class="node '+(on?'active':'')+'" data-agent="'+esc(a.id)+'" aria-label="'+esc(a.name)+'" title="'+esc(a.name)+'" style="left:'+p.x+'%;top:'+p.y+'%">';
   if(logo)markup+='<img src="'+esc(logo)+'" alt="" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'block\'">';
-  markup+='<span class="fallback" style="'+(logo?'display:none':'')+'">'+esc((a.name||'AI').trim().slice(0,1))+'</span><i class="status-dot"></i><span class="node-label">'+esc(a.name||a.role||'AI')+'</span></button>';
+  markup+='<span class="fallback" style="'+(logo?'display:none':'')+'">'+esc((a.name||'AI').trim().slice(0,1))+'</span><i class="status-dot"></i><span class="node-label">'+esc(a.name||a.role||'AI')+'</span><span class="node-model" title="'+esc(a.modelLabel||'مدل در انتظار تخصیص')+'">'+esc(a.modelLabel||'مدل در انتظار تخصیص')+'</span></button>';
  });
  host.innerHTML=markup;
  var byId={},edges=[];
