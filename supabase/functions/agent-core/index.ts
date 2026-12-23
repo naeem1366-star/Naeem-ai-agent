@@ -410,38 +410,54 @@ Deno.serve(async (request: Request) => {
     };
   };
 
-  const invokeWithFallback = async (primary: any, messages: any[], maxTokens = 1800, alternates: any[] = [], deadlineAt = Number.MAX_SAFE_INTEGER) => {
-    // A free primary is a request for automatic routing, not a request to pin
-    // the task to one provider/model. The gateway itself walks all verified free lanes.
-    const freeAlternates = alternates.filter((item) => item?.free === true && item?.id && item.id !== primary?.id);
-    const candidates = [primary, ...freeAlternates].filter((item) => item?.free === true).slice(0, 3);
+  // Per-mission circuit breaker: a model that fails is temporarily avoided by
+  // every coworker, so the team does not keep sending work to a dead endpoint.
+  const modelCooldownUntil = new Map<string, number>();
+  const invokeWithFallback = async (primary: any, messages: any[], maxTokens = 1800, alternates: any[] = [], deadlineAt = Number.MAX_SAFE_INTEGER, taskId = "") => {
+    // Try the assigned model first, then rotate through the entire verified-free
+    // catalog. No fixed three-model cap and no paid route can enter this list.
+    const seen = new Set<string>();
+    const candidates = [primary, ...alternates]
+      .filter((item) => item?.free === true && typeof item?.id === "string" && !seen.has(item.id) && seen.add(item.id));
+    const now = Date.now();
+    const ready = candidates.filter((item) => (modelCooldownUntil.get(item.id) || 0) <= now);
+    const skipped = candidates.filter((item) => (modelCooldownUntil.get(item.id) || 0) > now);
     let lastError: unknown = null;
-    for (let index = 0; index < candidates.length; index++) {
+    const failures: any[] = [];
+    for (let index = 0; index < ready.length; index++) {
       if (Date.now() > deadlineAt - 5000) throw new Error("AGENT_TASK_DEADLINE_EXCEEDED");
-      const candidate = candidates[index];
-      const maxAttempts = 2;
-      for (let attempt = 0; attempt < maxAttempts; attempt++) {
-        if (Date.now() > deadlineAt - 5000) throw new Error("AGENT_TASK_DEADLINE_EXCEEDED");
-        try {
-          const result = await invokeModel(candidate, messages, maxTokens);
-          return { ...result, fallback_used: index > 0 || (candidate.free === true && result.provider !== candidate.provider), retry_used: attempt > 0 };
-        } catch (error) {
-          lastError = error;
-          const reason = error instanceof Error ? error.message : "MODEL_ERROR";
-          const status = Number((error as any)?.status || 0);
-          console.warn("EMA automatic provider pass failed", candidate?.provider, candidate?.modelId, status, reason.slice(0, 160));
-          // The gateway already tried each configured free provider once. Repeat the
-          // complete automatic pass only for transient failures (rate limits, timeouts,
-          // provider outages or empty responses), never for auth/configuration errors.
-          const retryable = reason === "EMPTY_MODEL_RESPONSE" || status === 408 || status === 425 ||
-            status === 429 || status >= 500;
-          if (!retryable || attempt === maxAttempts - 1) break;
-          const delay = status === 429 ? 1800 : 900;
-          await new Promise((resolve) => setTimeout(resolve, delay));
+      const candidate = ready[index];
+      try {
+        const result = await invokeModel(candidate, messages, maxTokens);
+        modelCooldownUntil.delete(candidate.id);
+        const fallbackUsed = candidate.id !== primary?.id || result.provider !== primary?.provider ||
+          result.model !== primary?.modelId;
+        if (fallbackUsed && taskId) {
+          await event(taskId, "model_fallback", "مدل پاسخ‌گو نبود؛ همکار به مدل رایگان جایگزین منتقل شد و کار را ادامه داد.", {
+            role_model: primary?.modelId, role_provider: primary?.provider,
+            active_model: result.model, active_provider: result.provider,
+            failed_models: failures.slice(-8), skipped_cooling_models: skipped.length,
+            fallback_index: index + 1, free_only: true, wallet_debit: false,
+          }).catch(() => null);
         }
+        return { ...result, fallback_used: fallbackUsed, retry_used: false, failed_models: failures };
+      } catch (error) {
+        lastError = error;
+        const reason = error instanceof Error ? error.message : "MODEL_ERROR";
+        const status = Number((error as any)?.status || 0);
+        const transient = reason === "EMPTY_MODEL_RESPONSE" || status === 408 || status === 425 ||
+          status === 429 || status >= 500 || /timeout|timed out|network|fetch failed|abort/i.test(reason);
+        const cooldownMs = transient ? (status === 429 ? 90_000 : 45_000) : 5 * 60_000;
+        modelCooldownUntil.set(candidate.id, Date.now() + cooldownMs);
+        failures.push({ model: candidate.modelId, provider: candidate.provider, status, reason: reason.slice(0, 120) });
+        console.warn("EMA free model failed; rotating to next verified-free model", candidate?.provider, candidate?.modelId, status, reason.slice(0, 160));
       }
     }
-    throw lastError instanceof Error ? lastError : new Error("ALL_AGENT_MODELS_FAILED");
+    const cooling = candidates.length - ready.length;
+    if (!ready.length && cooling) {
+      console.warn("EMA all remaining free agent models are in circuit-breaker cooldown", { cooling });
+    }
+    throw lastError instanceof Error ? lastError : new Error(ready.length ? "ALL_AGENT_MODELS_FAILED" : "ALL_FREE_AGENT_MODELS_COOLING_DOWN");
   };
 
   const event = async (taskId: string, type: string, message: string, metadata: Record<string, unknown> = {}) => {
@@ -489,6 +505,9 @@ Deno.serve(async (request: Request) => {
       const preferred: any[] = [...providerGroups.values()]
         .map((group) => [...group].sort((a: any, b: any) => modelRank(b) - modelRank(a))[0])
         .filter(Boolean);
+      // Keep a diverse five-person roster, but let failover inspect every free
+      // model (including second/third choices from the same provider family).
+      const fallbackPool: any[] = [...uniqueCallableModels].sort((a: any, b: any) => modelRank(b) - modelRank(a));
       const video = /ویدیو|ویدئو|فیلم|کلیپ|video|reel/i.test(goal);
       const design = /طراحی|تصویر|لوگو|گرافیک|design|image/i.test(goal);
       const researchIntent = /تحقیق|پژوهش|مقاله|منبع|اطلاعات|بررسی|جست.?وجو|پیدا کن|به.?روز|آخرین|قیمت|مقایسه|رقبا|بازار|آمار|اخبار|خبر|راهنما|مستندات|research|article|source|search|latest|current|price|compare|competitor|market|statistics|news|guide|documentation|review/i.test(title + " " + goal);
@@ -656,7 +675,7 @@ Deno.serve(async (request: Request) => {
                   "\n\nپیام تو برای همکار بعدی: " + receiver.title +
                   "\nبه حرف همکاران پاسخ بده، اگر با چیزی مخالفی دلیل بیاور و در پایان یک پیشنهاد مشترک یا موضوع حل‌نشده مشخص کن."
                 },
-              ], 720, preferred, deadlineAt);
+              ], 720, fallbackPool, deadlineAt, taskId);
             } catch (error) {
               const reason = error instanceof Error ? error.message.slice(0, 180) : "MODEL_REQUEST_FAILED";
               console.warn("EMA peer discussion turn skipped", speaker.agent_key, model.modelId, reason);
@@ -722,10 +741,7 @@ Deno.serve(async (request: Request) => {
               completed.slice(-4).map((item, itemIndex) => (itemIndex + 1) + ". " + item.agent_title + "\n" + item.content.slice(0, 650)).join("\n\n").slice(0, 3000) : "") +
             "\nخروجی را فارسی، ساختارمند و قابل تحویل بنویس."
           },
-        ], index === plan.length - 1 ? 2600 : 1800, preferred, deadlineAt);
-        if (response.fallback_used) await event(taskId, "model_fallback", "مدل اصلی پاسخ نداد؛ ایما به مدل جایگزین قابل‌دسترسی منتقل شد.", {
-          agent_key: step.agent_key, provider: response.provider, model: response.model,
-        });
+        ], index === plan.length - 1 ? 2600 : 1800, fallbackPool, deadlineAt, taskId);
         const output = {
           content: response.content, provider: response.provider, model: response.model,
           agent_key: step.agent_key, agent_title: step.title,
