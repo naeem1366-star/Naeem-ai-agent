@@ -3532,12 +3532,20 @@ fun NaeemApp(
                                                 items(modelsForProvider, key = { it.id }) { option ->
                                                     val free = option.isFree || option.id.endsWith(":free", true) || isFreeCatalogPrice(option.price)
                                                     val hasPrice = option.pricingRates.values.any { it > 0.0 } || option.price.isNotBlank()
-                                                    val selected = (modelPickerCategory == "chat" && selectedComposerModelType == "chat" && selectedChatProvider == "gisoo" && model == option.id) || (modelPickerCategory == "image" && imageModel.removePrefix("gisoo:") == option.id) || (modelPickerCategory == "video" && selectedProfessionalVideoModel.removePrefix("gisoo:") == option.id)
+                                                    val selected = (modelPickerCategory == "chat" && selectedComposerModelType == "chat" && model == option.id && (selectedChatProvider == "gisoo" || selectedChatProvider == "openrouter_free:${option.id}")) || (modelPickerCategory == "image" && imageModel.removePrefix("gisoo:") == option.id) || (modelPickerCategory == "video" && selectedProfessionalVideoModel.removePrefix("gisoo:") == option.id)
                                                     Surface(onClick = {
                                                         if (!free && !hasPrice) { error = "تعرفه معتبر این مدل در کاتالوگ مشخص نیست؛ انتخاب انجام نشد." }
                                                         else {
                                                             when (modelPickerCategory) {
-                                                                "chat" -> { selectedComposerModelType = "chat"; model = option.id; store.saveModelFor("chat", option.id); selectedChatProvider = "gisoo"; context.getSharedPreferences("ema_provider_preferences", Context.MODE_PRIVATE).edit().putString("chat_provider", "gisoo").apply() }
+                                                                "chat" -> {
+                                                                    selectedComposerModelType = "chat"
+                                                                    model = option.id
+                                                                    store.saveModelFor("chat", option.id)
+                                                                    val useOpenRouterFree = free && option.provider.contains("openrouter", true)
+                                                                    selectedChatProvider = if (useOpenRouterFree) "openrouter_free:${option.id}" else "gisoo"
+                                                                    context.getSharedPreferences("ema_provider_preferences", Context.MODE_PRIVATE).edit()
+                                                                        .putString("chat_provider", selectedChatProvider).apply()
+                                                                }
                                                                 "image" -> { selectedComposerModelType = "image"; imageModel = if (free) option.id else "gisoo:" + option.id; store.saveImageModel(imageModel); pendingImageEditModelName = cleanEmaModelName(option.name) }
                                                                 "video" -> { selectedComposerModelType = "video"; selectedProfessionalVideoModel = if (free) option.id else "gisoo:" + option.id }
                                                             }
