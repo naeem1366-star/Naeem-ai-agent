@@ -229,6 +229,9 @@ body.tools-collapsed .side{width:0;padding-left:0;padding-right:0;border:0;overf
 <div class="brand"><div><strong>EMA</strong><small>YOUR LIFE · ONE INTELLIGENCE</small></div><img src="ema-mark.svg" alt="EMA"></div>
 <nav class="nav" id="nav">
 <button class="active" data-view="chat"><span class="ico">✧</span><span class="txt">گفت‌وگو</span></button>
+<button data-view="plus"><span class="ico">✦</span><span class="txt">ایما پلاس</span></button>
+<button data-view="plugins"><span class="ico">⌘</span><span class="txt">پلاگین‌ها</span></button>
+<button data-view="tool-workspace" id="agentsNav"><span class="ico">◉</span><span class="txt">ایجنت‌ها</span></button>
 <button data-view="hub"><span class="ico">▦</span><span class="txt">همه ابزارها</span></button>
 
 <button data-view="finance"><span class="ico">◈</span><span class="txt">دفتر مالی</span></button>
@@ -261,6 +264,8 @@ body.tools-collapsed .side{width:0;padding-left:0;padding-right:0;border:0;overf
 <div class="card parity-intro"><b>پوشش کامل قابلیت‌ها</b><p class="hint">این فهرست از کد نسخه اندروید استخراج شده است. ابزارهایی که صفحه وب معادل دارند از همین‌جا باز می‌شوند؛ سایر موارد تا زمان انتقال کامل، با وضعیت شفاف مشخص شده‌اند و به‌عنوان قابلیت آماده معرفی نمی‌شوند.</p></div>
 <div class="parity-filters" id="parityFilters"></div><div class="grid modules" id="parityGrid"></div>
 <div class="card parity-detail" id="parityDetail" hidden></div></section>
+<section class="view" id="view-plus"><div id="emaPlusContent" class="ema-core-space"></div></section>
+<section class="view" id="view-plugins"><div id="emaPluginsContent" class="ema-core-space"></div></section>
 <section class="view" id="view-tool-workspace"><div id="emaToolContent"></div></section>
 <section class="view" id="view-finance"><div class="grid stats"><div class="card stat"><label>درآمد این ماه</label><strong id="incomeTotal">۰</strong><small>تومان</small></div><div class="card stat"><label>هزینه این ماه</label><strong id="expenseTotal">۰</strong><small>تومان</small></div><div class="card stat"><label>مانده خالص</label><strong id="netTotal">۰</strong><small>تومان</small></div><div class="card stat"><label>تعداد تراکنش</label><strong id="financeCount">۰</strong><small>در این مرورگر</small></div></div><div class="card"><h3>ثبت تراکنش جدید</h3><div class="formgrid"><select class="field" id="finType"><option value="expense">هزینه</option><option value="income">درآمد</option></select><input class="field" id="finAmount" type="number" min="1" placeholder="مبلغ به تومان"><input class="field" id="finCategory" placeholder="دسته‌بندی؛ مثلاً خوراک، خانه"><input class="field" id="finNote" placeholder="شرح تراکنش"></div><button class="btn" style="margin-top:12px" onclick="addFinance()">ثبت در دفتر مالی</button></div><div class="card" style="margin-top:14px"><h3>بیشترین هزینه‌ها در این ماه</h3><div id="financeCategories" class="list"></div></div><div class="sectiontitle"><h3>تراکنش‌های اخیر</h3><span>اطلاعات با حساب ایما همگام می‌شود</span></div><div class="list" id="financeList"></div></section>
 <section class="view" id="view-health">
@@ -301,7 +306,7 @@ let selectedChatModel=(()=>{try{return localStorage.getItem("ema_chat_model")||"
 let chatBillingMode="free";
 let selectedSttModel="";
 window.emaSelectedChatModel=selectedChatModel;
-const titles={hub:["همه ابزارهای ایما","فهرست کامل قابلیت‌های نسخه اندروید و وضعیت انتقال به وب"],"tool-workspace":["فضای ابزار ایما","اجرای ابزارهای تخصصی نسخه اندروید در وب"],chat:["گفت‌وگوی هوشمند","با ایما گفت‌وگو کن؛ ایده‌ها را به حرکت تبدیل کن"],finance:["دفتر مالی","درآمد، هزینه و گزارش شخصی"],health:["سلامت و تغذیه","ثبت غذا، وزن و فعالیت روزانه"],memory:["حافظه هوشمند","اطلاعاتی که خودت انتخاب می‌کنی نگه داری"],studio:["استودیوی تصویر","از توصیف تا خلق تصویر"],research:["جست‌وجوی عمیق","تحقیق و تحلیل ساختاریافته"],album:["آلبوم تصاویر","آرشیو شخصی آثار تو"],games:["بازی‌ها","تمرین‌های کوتاه ذهنی"],discover:["کشف و سرگرمی","فیلم، موسیقی و موضوعات تازه"],settings:["تنظیمات","اتصال سرویس‌ها و مدیریت حساب"]};
+const titles={hub:["همه ابزارهای ایما","فهرست کامل قابلیت‌های ایما و وضعیت انتقال به وب"],"tool-workspace":["ایجنت‌های ایما","ساخت و پیگیری مأموریت‌های ایجنتی"],plus:["ایما پلاس","پلن‌ها، اشتراک و اعتبار حساب ایما"],plugins:["پلاگین‌ها و کانکتورها","اتصال امن سرویس‌های موردنیاز به ایما"],chat:["گفت‌وگوی هوشمند","با ایما گفت‌وگو کن؛ ایده‌ها را به حرکت تبدیل کن"],finance:["دفتر مالی","درآمد، هزینه و گزارش شخصی"],health:["سلامت و تغذیه","ثبت غذا، وزن و فعالیت روزانه"],memory:["حافظه هوشمند","اطلاعاتی که خودت انتخاب می‌کنی نگه داری"],studio:["استودیوی تصویر","از توصیف تا خلق تصویر"],research:["جست‌وجوی عمیق","تحقیق و تحلیل ساختاریافته"],album:["آلبوم تصاویر","آرشیو شخصی آثار تو"],games:["بازی‌ها","تمرین‌های کوتاه ذهنی"],discover:["کشف و سرگرمی","فیلم، موسیقی و موضوعات تازه"],settings:["تنظیمات","اتصال سرویس‌ها و مدیریت حساب"]};
 function toast(t){t=String(t??"").replace(/گیسو|Gisoo|GISOO/gi,"سرویس هوش مصنوعی");$("toast").textContent=t;$("toast").style.display="block";setTimeout(()=>$("toast").style.display="none",3200)}
 function toggleMobileDrawer(force){if(window.matchMedia("(max-width:700px)").matches){document.body.classList.toggle("drawer-open",typeof force==="boolean"?force:!document.body.classList.contains("drawer-open"));}else{document.body.classList.toggle("tools-collapsed",typeof force==="boolean"?!force:!document.body.classList.contains("tools-collapsed"));}}
 function closeMobileDrawer(){document.body.classList.remove("drawer-open");}
@@ -807,5 +812,6 @@ async function init(){if(/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigat
 
 init();
 </script>
+<script src="ema-core-spaces.js"></script>
 
 </body></html>
