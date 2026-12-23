@@ -276,11 +276,16 @@ private fun isImageEditRequest(text: String): Boolean {
     val normalized = text.lowercase().replace('ي', 'ی').replace('ك', 'ک')
     // Only explicit edit language may route a reference image to image editing.
     // Generic creation/conversion verbs (e.g. «ویدیو بساز») must not trigger this path.
-    val editTerms = "(?:ادیت|ویرایش|تغییر بده|تغییرش بده|اصلاح|بازسازی تصویر|رتوش|رنگ\\s*و\\s*رو|حذف کن|جایگزین کن|پس\\s*زمینه|سافت\\s*لایت|ادغام|ترکیب|با\\s*هم\\s*ترکیب|روی.{0,35}(?:قرار بده|بذار|بگذار)|به.{0,35}(?:اضافه کن|منتقل کن)|soft\\s*light|edit|retouch|modify|restyle|recreate|replace|remove|relight|background|merge|combine|composite)"
+    val editTerms = "(?:ادیت|ویرایش|تغییر بده|تغییرش بده|عوض کن|عوضش کن|اصلاح|بازسازی تصویر|رتوش|رنگ\\s*و\\s*رو|حذف کن|جایگزین کن|پس\\s*زمینه|بک\\s*گراند|شبیه\\s*(?:اون|قبلی)|مثل\\s*(?:اون|قبلی)|همون\\s*عکس|همین\\s*عکس|روی\\s*همین\\s*عکس|سافت\\s*لایت|ادغام|ترکیب|با\\s*هم\\s*ترکیب|روی.{0,35}(?:قرار بده|بذار|بگذار)|به.{0,35}(?:اضافه کن|منتقل کن)|soft\\s*light|edit|retouch|modify|restyle|recreate|replace|remove|relight|background|merge|combine|composite)"
     return Regex(editTerms).containsMatchIn(normalized)
 }
 
 
+private fun referencesPriorImage(text: String): Boolean {
+    val normalized = text.lowercase().replace('ي', 'ی').replace('ك', 'ک')
+    val references = "(?:عکس|تصویر).{0,24}(?:بالا|قبلی|قبل|پیش|قبلیه|ساخته\\s*شده)|(?:بالا|قبلی|قبلیه).{0,18}(?:عکس|تصویر)|همون\\s*(?:عکس|تصویر)|همین\\s*(?:عکس|تصویر)|این\\s*(?:عکس|تصویر)|اون\\s*(?:عکس|تصویر)|شبیه\\s*(?:اون|قبلی|بالایی)|مثل\\s*(?:اون|قبلی|بالایی)|عکس\\s*بالایی|تصویر\\s*بالایی|عکس\\s*بالا|تصویر\\s*بالا|image\\s*above|picture\\s*above|previous\\s*(?:image|picture)|same\\s*(?:image|picture)|that\\s*(?:image|picture)|this\\s*(?:image|picture)"
+    return Regex(references).containsMatchIn(normalized)
+}
 
 // Keep an explicitly selected provider route intact. Bare legacy catalog IDs use the EMA gateway route.
 private fun normalizeImageModelRoute(rawId: String): String {
@@ -300,7 +305,8 @@ data class ChatMessage(
     val provider: String? = null,
     val mediaPath: String? = null,
     val mediaKind: String? = null,
-    val images: List<androidx.compose.ui.graphics.ImageBitmap> = emptyList()
+    val images: List<androidx.compose.ui.graphics.ImageBitmap> = emptyList(),
+    val mediaPaths: List<String> = emptyList()
 )
 
 @Composable
@@ -1140,7 +1146,7 @@ fun NaeemApp(
     val messages = remember(conversationStore, activeConversationId, conversationReload) {
         mutableStateListOf<ChatMessage>().apply {
             addAll(conversationStore.load(activeConversationId).map {
-                ChatMessage(it.text, it.fromUser, mediaPath = it.mediaPath, mediaKind = it.mediaKind)
+                ChatMessage(it.text, it.fromUser, mediaPath = it.mediaPath, mediaKind = it.mediaKind, mediaPaths = it.mediaPaths)
             })
         }
     }
@@ -1579,7 +1585,7 @@ fun NaeemApp(
             client.sendViaGateway(
                 gateway, token, model, text, image,
                 imageBase64List = imageAttachments,
-                history = messages.dropLast(2).takeLast(16).map { it.fromUser to it.text },
+                history = messages.dropLast(2).takeLast(24).map { it.fromUser to it.text },
                 providerId = selectedChatProvider,
                 allowPaid = paidModelConfirmed,
                 approvedMaxCredits = approvedPaidCredits,
@@ -2657,6 +2663,19 @@ fun NaeemApp(
         val fileContext = fileTextToSend?.let { "\n\nمحتوای فایل پیوست «${fileNameToSend ?: "فایل متنی"}»:\n$it" }.orEmpty()
         val typedQuestion = question.ifBlank { if (imageAttachmentsToSend.isNotEmpty()) "همه تصاویر پیوست‌شده را با هم بررسی و تحلیل کن." else "این فایل‌ها را بررسی کن." }
         val finalQuestion = ((if (composerMode == "video") "ویدیو بساز: " else "") + typedQuestion + fileContext).trim()
+        // Resolve references to images earlier in this same conversation.
+        val inheritedImagePaths = if (imageAttachmentsToSend.isEmpty() && referencesPriorImage(finalQuestion)) {
+            messages.asReversed().firstOrNull { message ->
+                (message.mediaPaths + listOfNotNull(message.mediaPath.takeIf { message.mediaKind == "image" })).any { java.io.File(it).isFile }
+            }?.let { message ->
+                (message.mediaPaths + listOfNotNull(message.mediaPath.takeIf { message.mediaKind == "image" }))
+                    .filter { java.io.File(it).isFile }.distinct().takeLast(4)
+            }.orEmpty()
+        } else emptyList()
+        val inheritedImageAttachments = inheritedImagePaths.mapNotNull { imagePath ->
+            runCatching { Base64.encodeToString(java.io.File(imagePath).readBytes(), Base64.NO_WRAP) }.getOrNull()
+        }
+        val imageAttachmentsForRequest = imageAttachmentsToSend.ifEmpty { inheritedImageAttachments }
         val explicitVideoRequest = Regex(
             "(?:video|clip|ویدیو|ویدئو|کلیپ|فیلم).{0,55}(?:بساز|تولید|ایجاد|ساخت|generate|create|make)|(?:بساز|تولید|ایجاد|ساخت|generate|create|make).{0,55}(?:video|clip|ویدیو|ویدئو|کلیپ|فیلم)"
         ).containsMatchIn(finalQuestion.lowercase())
@@ -2667,7 +2686,7 @@ fun NaeemApp(
         } == true
         val imageModelActive = emaPicker.selectedComposerModelType == "image"
         val shouldEditImage = !useHiggsfieldForThisRequest && !explicitVideoRequest && !isVideoAttachment &&
-            imageAttachmentsToSend.isNotEmpty() && isImageEditRequest(finalQuestion)
+            imageAttachmentsForRequest.isNotEmpty() && isImageEditRequest(finalQuestion)
         val shouldGenerateImage = !useHiggsfieldForThisRequest && !explicitVideoRequest && !isVideoAttachment &&
             !shouldEditImage && (imageModelActive || isImageGenerationRequest(finalQuestion))
         if (shouldGenerateImage && !imageModelActive) {
@@ -2676,7 +2695,7 @@ fun NaeemApp(
             imageModel = "auto-free"
             store.saveImageModel(imageModel)
         }
-        val asksImageAnalysis = imageAttachmentsToSend.isNotEmpty() &&
+        val asksImageAnalysis = imageAttachmentsForRequest.isNotEmpty() &&
             Regex("(چی|چه چیزی|چه کسی|توضیح|شرح|تحلیل|describe|what(?:'s| is)|who is|analy[sz]e|explain)", RegexOption.IGNORE_CASE)
                 .containsMatchIn(finalQuestion)
         if (imageModelActive && asksImageAnalysis && !isImageEditRequest(finalQuestion) && !isImageGenerationRequest(finalQuestion)) {
@@ -2690,10 +2709,10 @@ fun NaeemApp(
         if ((shouldGenerateImage || shouldEditImage) && !imageModelActive && !(shouldGenerateImage && imageModel.equals("auto-free", true))) {
             // A media request without a selected image model opens the live catalogue
             // and asks the user to choose manually or approve EMA's recommendation.
-            openChatToolChooser(ChatToolIntentType.IMAGE, finalQuestion, imageToSend)
+            openChatToolChooser(ChatToolIntentType.IMAGE, finalQuestion, imageAttachmentsForRequest.firstOrNull() ?: imageToSend)
             return
         }
-        if ((shouldGenerateImage || shouldEditImage) && imageAttachmentsToSend.size > 4) {
+        if ((shouldGenerateImage || shouldEditImage) && imageAttachmentsForRequest.size > 4) {
             error = "برای ساخت یا ویرایش تصویر حداکثر ۴ عکس مرجع قابل ارسال است؛ یک عکس را حذف کن و دوباره بفرست."
             return
         }
@@ -2725,7 +2744,7 @@ fun NaeemApp(
             if (mediaIntent != null && !shouldGenerateImage && !shouldEditImage) {
                 pendingMediaRouteType = mediaIntent
                 pendingMediaRoutePrompt = finalQuestion
-                pendingMediaRouteReference = imageToSend
+                pendingMediaRouteReference = imageAttachmentsForRequest.firstOrNull() ?: imageToSend
                 showMediaRouteChooser = true
                 return
             }
@@ -2814,7 +2833,7 @@ fun NaeemApp(
                             caps.optBoolean("reference_images") || caps.optBoolean("supports_reference_images") ||
                             chosen.id.contains("nano-banana", true) ||
                             chosen.id in setOf("gemini-3.1-flash-image", "gemini-3-pro-image", "gemini-3.1-flash-lite-image")
-                        if (imageAttachmentsToSend.isNotEmpty() && !acceptsReferences) {
+                        if (imageAttachmentsForRequest.isNotEmpty() && !acceptsReferences) {
                             throw IllegalStateException("مدل انتخاب‌شده از عکس مرجع پشتیبانی نمی‌کند؛ هیچ مدل دیگری جایگزین نشد.")
                         }
                         val rates = chosen.pricingRates
@@ -2899,7 +2918,15 @@ fun NaeemApp(
         selectedImage = null
         selectedFileText = null
         selectedFileName = null
-        messages.add(ChatMessage(if (shouldEditImage) "ویرایش تصویر: $question" else if (shouldGenerateImage) "ساخت تصویر: $question" else question + fileNameToSend?.let { "\n📎 $it" }.orEmpty(), true, imagePreview, images = imagePreviewsToSend))
+        val savedCurrentImagePaths = if (imageAttachmentsToSend.isNotEmpty()) imageAttachmentsToSend.mapNotNull { encoded ->
+            runCatching { dataStore.saveChatReferenceImage(encoded).absolutePath }.getOrNull()
+        } else emptyList()
+        val messageReferencePaths = savedCurrentImagePaths.ifEmpty { inheritedImagePaths }
+        messages.add(ChatMessage(
+            if (shouldEditImage) "ویرایش تصویر: $question" else if (shouldGenerateImage) "ساخت تصویر: $question" else question + fileNameToSend?.let { "\n📎 $it" }.orEmpty(),
+            true, imagePreview, images = imagePreviewsToSend,
+            mediaPath = messageReferencePaths.firstOrNull(), mediaKind = "image", mediaPaths = messageReferencePaths
+        ))
         // Save an explicit first-person preference immediately, before any network request.
         if (!shouldGenerateImage && !shouldEditImage && twinStore.learnExplicitPreference(finalQuestion) != null) {
             messages[messages.lastIndex] = messages.last().copy(dnaSaved = true)
@@ -2917,7 +2944,7 @@ fun NaeemApp(
                         model = normalizeImageModelRoute(selectedEditModel),
                         prompt = finalQuestion,
                         outputFormat = "png",
-                        referenceImages = imageAttachmentsToSend.ifEmpty { listOf(imageToSend ?: throw IllegalStateException("تصویر مرجع پیدا نشد.")) },
+                        referenceImages = imageAttachmentsForRequest.ifEmpty { listOf(imageToSend ?: throw IllegalStateException("تصویر مرجع پیدا نشد.")) },
                         approvedMaxCredits = pendingImageEstimateCredits
                     )
                     val savedImage = dataStore.saveImage(bitmap, finalQuestion)
@@ -2932,7 +2959,7 @@ fun NaeemApp(
                         chatAccessTokenProvider(),
                         normalizeImageModelRoute(imageModel),
                         finalQuestion,
-                        referenceImages = imageAttachmentsToSend,
+                        referenceImages = imageAttachmentsForRequest,
                         approvedMaxCredits = pendingImageEstimateCredits
                     )
                     val savedImage = dataStore.saveImage(bitmap, finalQuestion)
@@ -4399,28 +4426,8 @@ fun NaeemApp(
                                     }
                                     .onGloballyPositioned { inputTargetBounds = it.boundsInWindow(); toolbarInputBounds = it.boundsInWindow() },
                                 textStyle = MaterialTheme.typography.bodyLarge.copy(textDirection = if (isEnglish) TextDirection.Ltr else TextDirection.Rtl),
-                                leadingIcon = {
-                                    IconButton(
-                                    onClick = {
-                                    if (!busy) {
-                                    if (listening) stopVoiceCapture?.invoke()
-                                    else {
-                                    conversationMode = true
-                                    startVoiceCapture?.invoke()
-                                    }
-                                    }
-                                    },
-                                    enabled = !busy || conversationMode,
-                                    modifier = Modifier.size(28.dp).onGloballyPositioned { micTargetBounds = it.boundsInWindow(); toolbarMicBounds = it.boundsInWindow() }
-                                    ) {
-                                    Icon(
-                                    if (listening) Icons.Default.Stop else Icons.Default.Mic,
-                                    contentDescription = if (listening) "توقف ضبط و تبدیل گفتار به متن" else "شروع ضبط پیام صوتی",
-                                    tint = if (listening) SupraGlass.Silver else SupraGlass.Muted
-                                    )
-                                    }
-                                },
                                 trailingIcon = {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                                     Box {
                                     IconButton(
                                     onClick = { showComposerMenu = true },
@@ -4477,6 +4484,26 @@ fun NaeemApp(
                                     leadingIcon = { Icon(Icons.Default.VideoLibrary, contentDescription = null) },
                                     onClick = { showComposerMenu = false; showVideoCreator = true }
                                     )
+                                    }
+                                    }
+                                    IconButton(
+                                        onClick = {
+                                            if (!busy) {
+                                                if (listening) stopVoiceCapture?.invoke()
+                                                else {
+                                                    conversationMode = true
+                                                    startVoiceCapture?.invoke()
+                                                }
+                                            }
+                                        },
+                                        enabled = !busy || conversationMode,
+                                        modifier = Modifier.size(32.dp).onGloballyPositioned { micTargetBounds = it.boundsInWindow(); toolbarMicBounds = it.boundsInWindow() }
+                                    ) {
+                                        Icon(
+                                            if (listening) Icons.Default.Stop else Icons.Default.Mic,
+                                            contentDescription = if (listening) "توقف ضبط و تبدیل گفتار به متن" else "شروع ضبط پیام صوتی",
+                                            tint = if (listening) SupraGlass.Silver else SupraGlass.Muted
+                                        )
                                     }
                                     }
                                 },
