@@ -583,7 +583,7 @@ fun ProfessionalVideoDashboard(
                             progress = 100
                             status = "ویدیو آماده شد و در گالری EMA و همین گفتگو ذخیره شد."
                         } catch (e: Exception) {
-                            val detail = generateSequence(e) { it.cause }.joinToString(" ") { it.message.orEmpty() }
+                            val detail = generateSequence<Throwable>(e) { it.cause }.joinToString(" ") { it.message.orEmpty() }
                             val creditExhausted = listOf("HTTP 402", "INSUFFICIENT_AI_CREDIT", "PAID_ACCESS_REQUIRED", "INSUFFICIENT_CREDITS", "اعتبار کیف پول", "اعتبار کافی نیست")
                                 .any { detail.contains(it, ignoreCase = true) }
                             if (creditExhausted) {
