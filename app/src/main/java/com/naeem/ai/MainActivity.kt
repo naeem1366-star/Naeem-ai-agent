@@ -1256,7 +1256,6 @@ fun NaeemApp(
                 }
         }
     }
-    var showAgent by remember { mutableStateOf(false) }
     var showEvolution by remember { mutableStateOf(false) }
     var showWorkspace by remember { mutableStateOf(false) }
     var showProductLens by remember { mutableStateOf(false) }
@@ -3526,7 +3525,7 @@ fun NaeemApp(
                                 }
                             }
                             Surface(
-                                onClick = { showAgent = true },
+                                onClick = { showWorkspace = true },
                                 enabled = !busy,
                                 color = SupraGlass.Navy,
                                 shape = RoundedCornerShape(10.dp),
@@ -5632,26 +5631,6 @@ fun NaeemApp(
             }
         }
 
-        if (showAgent) {
-            Dialog(onDismissRequest = { showAgent = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-                Surface(
-                    modifier = Modifier.fillMaxSize().safeDrawingPadding(),
-                    shape = RoundedCornerShape(0.dp),
-                    color = SupraGlass.Night
-                ) {
-                    ModuleScreenBackdrop("hub") {
-                        AgentScreen(
-                            accessToken = chatAccessToken,
-                            accessTokenProvider = chatAccessTokenProvider,
-                            isEnglish = isEnglish,
-                            onClose = { showAgent = false },
-                            onRequestLogin = { showAgent = false; onRequestLogin() }
-                        )
-                    }
-                }
-            }
-        }
-
         if (showJournal) {
             Dialog(onDismissRequest = { showJournal = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
                 Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), shape = RoundedCornerShape(0.dp), color = SupraGlass.Night) {
@@ -6364,7 +6343,7 @@ fun NaeemApp(
                         OutlinedButton(
                             onClick = {
                                 showSettings = false
-                                if (chatAccessToken.isBlank()) onRequestLogin() else showAgent = true
+                                if (chatAccessToken.isBlank()) onRequestLogin() else showWorkspace = true
                             },
                             modifier = Modifier.fillMaxWidth(),
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF63E6A5)),
