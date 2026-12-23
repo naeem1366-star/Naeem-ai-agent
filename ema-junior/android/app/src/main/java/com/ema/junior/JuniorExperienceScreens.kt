@@ -42,7 +42,6 @@ import com.ema.junior.data.JuniorCourse
 import com.ema.junior.data.JuniorLesson
 import com.ema.junior.data.JuniorMission
 import com.ema.junior.data.JuniorPost
-import com.ema.junior.data.JuniorNewsItem
 
 private val Night = Color(0xFF0B0E12)
 private val Panel = Color(0xE6171D23)
