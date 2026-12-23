@@ -23,12 +23,9 @@ html,body{margin:0;padding:0;background:#050505;color:#fff;font-family:Tahoma,Ar
 .node.active .logo-ring{border-color:#eee;box-shadow:0 0 0 3px #ffffff12,0 0 17px #ffffff22,0 0 28px #ffffff12}
 .logo-ring img{width:29px;height:29px;object-fit:contain;filter:grayscale(1) brightness(1.7);opacity:.95}
 .logo-ring .fallback{font-size:16px;font-weight:800;color:#eee}
-.node-label{max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;font-size:9px;color:#bcbcbc}
-.node-model{max-width:104px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;font-size:7px;color:#666}
-.node.active .node-label{color:#fff}
 .network-state{position:absolute;z-index:4;bottom:12px;left:0;right:0;text-align:center;font-size:9px;color:#777}
 .network-state i{display:inline-block;width:5px;height:5px;margin-left:6px;border-radius:50%;background:#bbb;box-shadow:0 0 8px #bbb;vertical-align:middle}
-@media(min-width:560px){#naeem-office{height:420px}.logo-ring{width:60px;height:60px}.logo-ring img{width:34px;height:34px}.node{width:92px}.node-label{font-size:10px}}
+@media(min-width:560px){#naeem-office{height:420px}.logo-ring{width:60px;height:60px}.logo-ring img{width:34px;height:34px}.node{width:92px}}
 @media(prefers-reduced-motion:reduce){.edge{animation:none!important}}
 </style>
 </head>
@@ -37,7 +34,7 @@ html,body{margin:0;padding:0;background:#050505;color:#fff;font-family:Tahoma,Ar
  <div class="network-title">شبکه همکاری هوشمند ایما<span class="network-subtitle" id="office-live">پنج همکار · ارتباط و تبادل داده</span></div>
  <svg id="office-connections" viewBox="0 0 100 100" preserveAspectRatio="none"></svg>
  <div id="office-agents"></div>
- <div class="network-state"><i></i><span id="office-state">در انتظار شروع مأموریت</span></div>
+
 </div>
 <script>
 (function(global){
@@ -50,16 +47,13 @@ function point(i){return POS[i%POS.length];}
 function render(){
  var agents=(state.agents||[]).slice(0,5), host=document.getElementById('office-agents');
  var active=agents.filter(function(a){return a.status==='working'||a.active===true;});
- document.getElementById('office-state').textContent=active.length?'در حال تبادل داده · '+active.length+' همکار فعال':'آماده برای شروع همکاری';
- document.getElementById('office-live').textContent=agents.length+' همکار · اتصال زنده میان مدل‌ها';
  var html='';
  agents.forEach(function(a,i){
   var p=point(i),logo=a.providerLogo?(a.providerLogo.indexOf('file://')===0?a.providerLogo:'file:///android_asset/'+a.providerLogo):'';
   var isActive=a.status==='working'||a.active===true;
   html+='<button type="button" class="node '+(isActive?'active':'')+'" data-agent="'+esc(a.id)+'" style="left:'+p.x+'%;top:'+p.y+'%" aria-label="'+esc(a.name)+' · '+esc(a.modelLabel||a.modelId||'مدل خودکار')+'" title="'+esc(a.name)+' · '+esc(a.modelLabel||a.modelId||'مدل خودکار')+'">'+
    '<span class="logo-ring">'+(logo?'<img src="'+esc(logo)+'" alt="" onerror="this.style.display=\'none\'">':'<span class="fallback">'+esc((a.provider||a.name||'AI').slice(0,2).toUpperCase())+'</span>')+'</span>'+
-   '<span class="node-label">'+esc(a.name||a.role||'همکار')+'</span>'+
-   '<span class="node-model">'+esc(a.modelLabel||a.modelId||'انتخاب خودکار')+'</span></button>';
+   '</button>';
  });
  host.innerHTML=html;
  var byId={};agents.forEach(function(a,i){byId[a.id]={agent:a,p:point(i)};});
