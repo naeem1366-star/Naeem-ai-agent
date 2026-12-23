@@ -3430,7 +3430,7 @@ fun NaeemApp(
                             Surface(
                                 onClick = {
                                     when (composerMode) {
-                                        "video" -> { gisooInitialCategory = "video"; showGisooStudio = true }
+                                        "video" -> { emaPicker.selectedComposerModelType = "video"; openUnifiedModelPicker() }
                                         "image" -> { emaPicker.selectedComposerModelType = "image"; openUnifiedModelPicker() }
                                         else -> { emaPicker.selectedComposerModelType = "chat"; openUnifiedModelPicker() }
                                     }
