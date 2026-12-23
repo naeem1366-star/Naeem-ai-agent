@@ -2685,8 +2685,9 @@ fun NaeemApp(
             listOf(".mp4", ".mov", ".m4v", ".webm", ".mkv", ".avi").any { name.contains(it) }
         } == true
         val imageModelActive = emaPicker.selectedComposerModelType == "image"
+        val requestsNewImageVariation = Regex("(?:عکس|تصویر).{0,35}(?:دیگه|جدید|تازه).{0,30}(?:بساز|تولید|ایجاد|طراحی)|(?:بساز|تولید|ایجاد|طراحی).{0,35}(?:عکس|تصویر).{0,25}(?:دیگه|جدید|تازه)|(?:another|new)\\s+(?:image|picture|photo)", RegexOption.IGNORE_CASE).containsMatchIn(finalQuestion)
         val shouldEditImage = !useHiggsfieldForThisRequest && !explicitVideoRequest && !isVideoAttachment &&
-            imageAttachmentsForRequest.isNotEmpty() && isImageEditRequest(finalQuestion)
+            imageAttachmentsForRequest.isNotEmpty() && isImageEditRequest(finalQuestion) && !requestsNewImageVariation
         val shouldGenerateImage = !useHiggsfieldForThisRequest && !explicitVideoRequest && !isVideoAttachment &&
             !shouldEditImage && (imageModelActive || isImageGenerationRequest(finalQuestion))
         if (shouldGenerateImage && !imageModelActive) {
