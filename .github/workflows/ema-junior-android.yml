@@ -13,7 +13,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: ema-junior-android-${{ github.head_ref || github.ref }}
+  group: ema-junior-android-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 permissions:
