@@ -140,7 +140,8 @@ Deno.serve(async (req: Request) => {
   const { data: found, error: foundError } = await admin.from("junior_game_projects").select("id,title,prompt,genre,dimension,current_version").eq("id", projectId).eq("user_id", user.id).maybeSingle();
   if (foundError) return reply({ error: "project_load_failed" }, 500);
   if (!found) return reply({ error: "project_not_found" }, 404);
-  project = found;\n  if (body.dimension !== "2d" && body.dimension !== "3d") dimension = found.dimension === "3d" ? "3d" : "2d";\n  nextVersion = Number(found.current_version ?? 1) + 1;
+  project = found;
+  if (body.dimension !== "2d" && body.dimension !== "3d") dimension = found.dimension === "3d" ? "3d" : "2d";\n  nextVersion = Number(found.current_version ?? 1) + 1;
   const { data: latest, error: latestError } = await admin.from("junior_game_versions").select("html").eq("project_id", projectId).eq("user_id", user.id).order("version_no", { ascending: false }).limit(1).maybeSingle();
   if (latestError || !latest?.html) return reply({ error: "project_version_not_found" }, 404);
   const storedHtml = String(latest.html).slice(0, 120000);
