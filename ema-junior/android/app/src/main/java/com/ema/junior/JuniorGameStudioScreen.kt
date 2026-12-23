@@ -1,0 +1,337 @@
+package com.ema.junior
+
+import android.content.Intent
+import android.net.Uri
+import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import com.ema.junior.data.JuniorApi
+import kotlinx.coroutines.launch
+import org.json.JSONArray
+import org.json.JSONObject
+
+private val StudioBg = Color(0xFF080A10)
+private val StudioCard = Color(0xFF171B27)
+private val StudioText = Color(0xFFF2F4FA)
+private val StudioMuted = Color(0xFFADB6C9)
+private val StudioCyan = Color(0xFF77DED7)
+private val StudioGold = Color(0xFFFFD98A)
+
+@Composable
+fun JuniorGameStudioScreen(api: JuniorApi, onBack: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var gamePrompt by remember { mutableStateOf("") }
+    var revisionPrompt by remember { mutableStateOf("") }
+    var genre by remember { mutableStateOf("ماجراجویی") }
+    var dimension by remember { mutableStateOf("2d") }
+    var busy by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf("") }
+    var title by remember { mutableStateOf("") }
+    var summary by remember { mutableStateOf("") }
+    var projectId by remember { mutableStateOf("") }
+    var versionNo by remember { mutableIntStateOf(0) }
+    var html by remember { mutableStateOf("") }
+    var versions by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
+    var projects by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
+    var showPreview by remember { mutableStateOf(true) }
+
+    fun readVersions(root: JSONObject): List<JSONObject> {
+        val rows = root.optJSONArray("versions") ?: JSONArray()
+        return (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
+    }
+    fun readProjects(root: JSONObject): List<JSONObject> {
+        val rows = root.optJSONArray("projects") ?: JSONArray()
+        return (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
+    }
+    fun loadProject(id: String, version: Int? = null) {
+        scope.launch {
+            busy = true
+            error = ""
+            status = "در حال باز کردن بازی ذخیره‌شده…"
+            val payload = JSONObject().put("project_id", id)
+            if (version != null) payload.put("version_no", version)
+            val result = api.gameStudio("load", payload)
+            busy = false
+            if (result.data == null) {
+                error = result.error ?: "بازی باز نشد."
+                status = ""
+            } else {
+                val root = result.data
+                projectId = root.optString("project_id")
+                title = root.optString("title", "بازی من")
+                summary = root.optString("summary")
+                versionNo = root.optInt("version_no", 1)
+                html = root.optString("html")
+                versions = readVersions(root)
+                gamePrompt = root.optString("prompt")
+                revisionPrompt = ""
+                showPreview = true
+                status = "نسخه " + versionNo + " آماده‌ی اجراست."
+            }
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        val result = api.gameStudio("list", JSONObject())
+        if (result.data != null) projects = readProjects(result.data)
+    }
+
+    Column(
+        Modifier.fillMaxSize().background(StudioBg).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(13.dp)
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(Icons.Rounded.ArrowBack, null, tint = StudioText) }
+            Column(Modifier.weight(1f)) {
+                Text("بازی‌ساز ایما", color = StudioText, fontSize = 21.sp, fontWeight = FontWeight.Black)
+                Text("ایده‌ات را به یک بازی واقعی تبدیل کن", color = StudioMuted, fontSize = 11.sp)
+            }
+            Icon(Icons.Rounded.SportsEsports, null, tint = StudioGold, modifier = Modifier.size(28.dp))
+        }
+
+        Column(
+            Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF20344A), Color(0xFF322A49)))).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(11.dp)
+        ) {
+            Text("۱. بازی‌ای که می‌خواهی بسازی را توضیح بده", color = StudioText, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+            OutlinedTextField(
+                value = gamePrompt,
+                onValueChange = { gamePrompt = it.take(2200) },
+                modifier = Modifier.fillMaxWidth(),
+                minLines = 4,
+                placeholder = { Text("مثلاً: یک بازی مسابقه‌ای سه‌بعدی بساز؛ با ۵ ماشین رقیب، مسیر کوهستانی پرپیچ، انتخاب ماشین، گاراژ، سکه، توربو، ۸ مرحله، موسیقی و جدول رکورد…") },
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = StudioText, unfocusedTextColor = StudioText,
+                    focusedBorderColor = StudioCyan, unfocusedBorderColor = Color(0xFF64718A),
+                    focusedLabelColor = StudioCyan, unfocusedLabelColor = StudioMuted
+                )
+            )
+            Text("نوع بازی", color = StudioMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                listOf("ماجراجویی", "مسابقه‌ای", "پلتفرمر", "پازل", "هزارتو", "شبیه‌سازی").forEach { item ->
+                    FilterChip(
+                        selected = genre == item, onClick = { genre = item },
+                        label = { Text(item, fontSize = 10.sp) },
+                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Color(0xFF34505D), selectedLabelColor = StudioText, labelColor = StudioMuted)
+                    )
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("سبک گرافیک:", color = StudioMuted, fontSize = 11.sp)
+                FilterChip(selected = dimension == "2d", onClick = { dimension = "2d" }, label = { Text("دو‌بعدی") })
+                FilterChip(selected = dimension == "3d", onClick = { dimension = "3d" }, label = { Text("سه‌بعدی / WebGL") })
+            }
+            Button(
+                onClick = {
+                    scope.launch {
+                        busy = true
+                        error = ""
+                        status = "ایما دارد نقشه، قوانین، مراحل و کد کامل بازی را می‌سازد…"
+                        val payload = JSONObject().put("prompt", gamePrompt).put("genre", genre).put("dimension", dimension)
+                        val result = api.gameStudio("generate", payload)
+                        busy = false
+                        if (result.data == null) {
+                            error = result.error ?: "ساخت بازی انجام نشد."
+                            status = ""
+                        } else {
+                            val root = result.data
+                            projectId = root.optString("project_id")
+                            title = root.optString("title", "بازی من")
+                            summary = root.optString("summary")
+                            versionNo = root.optInt("version_no", 1)
+                            html = root.optString("html")
+                            versions = readVersions(root)
+                            revisionPrompt = ""
+                            showPreview = true
+                            status = "بازی ساخته شد؛ نسخه " + versionNo + " را اجرا کن!"
+                            val listResult = api.gameStudio("list", JSONObject())
+                            if (listResult.data != null) projects = readProjects(listResult.data)
+                        }
+                    }
+                },
+                enabled = !busy && gamePrompt.trim().length >= 4,
+                modifier = Modifier.fillMaxWidth().height(52.dp),
+                shape = RoundedCornerShape(15.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = StudioCyan, contentColor = Color(0xFF101820))
+            ) {
+                if (busy) CircularProgressIndicator(modifier = Modifier.size(19.dp), strokeWidth = 2.dp)
+                else Icon(Icons.Rounded.AutoAwesome, null)
+                Spacer(Modifier.width(8.dp))
+                Text(if (busy) "در حال ساخت بازی…" else "بساز و بازی را اجرا کن", fontWeight = FontWeight.Black)
+            }
+            if (busy) LinearProgressIndicator(Modifier.fillMaxWidth(), color = StudioGold)
+            if (status.isNotBlank()) Text(status, color = StudioCyan, fontSize = 11.sp)
+            if (error.isNotBlank()) Text(error, color = Color(0xFFFFA8A8), fontSize = 12.sp, lineHeight = 19.sp)
+        }
+
+        if (html.isNotBlank()) {
+            Column(Modifier.fillMaxWidth().background(StudioCard, RoundedCornerShape(20.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(title, color = StudioText, fontWeight = FontWeight.Black, fontSize = 17.sp)
+                        Text("نسخه " + versionNo + " · ذخیره‌شده در حساب ایما جونیور", color = StudioMuted, fontSize = 10.sp)
+                    }
+                    IconButton(onClick = { showPreview = !showPreview }) {
+                        Icon(if (showPreview) Icons.Rounded.ExpandLess else Icons.Rounded.PlayArrow, null, tint = StudioGold)
+                    }
+                }
+                if (summary.isNotBlank()) Text(summary, color = StudioMuted, fontSize = 11.sp, lineHeight = 18.sp)
+                if (showPreview) {
+                    Text("محیط اجرای بازی", color = StudioCyan, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    SafeGameWebView(html = html, modifier = Modifier.fillMaxWidth().height(430.dp))
+                    Text("بازی داخل ایما جونیور اجرا می‌شود؛ هیچ دسترسی به فایل‌ها، حساب‌ها یا اینترنت از داخل بازی داده نشده است.", color = StudioMuted, fontSize = 10.sp, lineHeight = 16.sp)
+                }
+                OutlinedTextField(
+                    value = revisionPrompt, onValueChange = { revisionPrompt = it.take(1200) },
+                    modifier = Modifier.fillMaxWidth(), minLines = 2,
+                    placeholder = { Text("مثلاً: دو مرحله جدید اضافه کن، کنترل لمسی را بهتر کن و رقیب‌ها را هوشمندتر کن…") },
+                    colors = OutlinedTextFieldDefaults.colors(focusedTextColor = StudioText, unfocusedTextColor = StudioText, focusedBorderColor = StudioCyan, unfocusedBorderColor = Color(0xFF64718A))
+                )
+                Button(
+                    onClick = {
+                        scope.launch {
+                            busy = true
+                            error = ""
+                            status = "در حال اصلاح بازی؛ قابلیت‌های قبلی حفظ می‌شوند…"
+                            val result = api.gameStudio("revise", JSONObject().put("project_id", projectId).put("instruction", revisionPrompt))
+                            busy = false
+                            if (result.data == null) {
+                                error = result.error ?: "اصلاح بازی انجام نشد."
+                                status = ""
+                            } else {
+                                val root = result.data
+                                title = root.optString("title", title)
+                                summary = root.optString("summary", summary)
+                                versionNo = root.optInt("version_no", versionNo + 1)
+                                html = root.optString("html")
+                                versions = readVersions(root)
+                                revisionPrompt = ""
+                                showPreview = true
+                                status = "نسخه جدید ساخته و ذخیره شد."
+                                val listResult = api.gameStudio("list", JSONObject())
+                                if (listResult.data != null) projects = readProjects(listResult.data)
+                            }
+                        }
+                    },
+                    enabled = !busy && revisionPrompt.trim().length >= 4 && projectId.isNotBlank(),
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF3B4D70), contentColor = StudioText)
+                ) {
+                    Icon(Icons.Rounded.Build, null)
+                    Spacer(Modifier.width(7.dp))
+                    Text("اصلاح بازی و ساخت نسخه جدید")
+                }
+                if (versions.isNotEmpty()) {
+                    Text("نسخه‌های قبلی", color = StudioGold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        versions.forEach { version ->
+                            val number = version.optInt("version_no")
+                            AssistChip(onClick = { if (number > 0 && number != versionNo) loadProject(projectId, number) }, label = { Text("نسخه " + number) }, leadingIcon = { Icon(Icons.Rounded.History, null) })
+                        }
+                    }
+                }
+            }
+        }
+
+        if (projects.isNotEmpty()) {
+            Column(Modifier.fillMaxWidth().background(StudioCard, RoundedCornerShape(20.dp)).padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("بازی‌های ذخیره‌شده‌ی من", color = StudioText, fontWeight = FontWeight.Black, fontSize = 15.sp)
+                projects.forEach { project ->
+                    Surface(
+                        onClick = { loadProject(project.optString("id")) },
+                        color = Color(0xFF222A3A), shape = RoundedCornerShape(13.dp),
+                        border = BorderStroke(1.dp, Color(0xFF3A455A)), modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Rounded.SportsEsports, null, tint = StudioGold)
+                            Spacer(Modifier.width(9.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(project.optString("title"), color = StudioText, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                Text("نسخه " + project.optInt("current_version") + " · " + project.optString("dimension").uppercase(), color = StudioMuted, fontSize = 10.sp)
+                            }
+                            Icon(Icons.Rounded.ChevronLeft, null, tint = StudioCyan)
+                        }
+                    }
+                }
+            }
+        }
+
+        Column(Modifier.fillMaxWidth().background(StudioCard, RoundedCornerShape(18.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("بازی‌ساز جایگزین", color = StudioText, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            Text("اگر خواستی ابزار دیگری را هم امتحان کنی، Aippy جداگانه در دسترس است.", color = StudioMuted, fontSize = 10.sp, lineHeight = 17.sp)
+            Button(
+                onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=com.nadaai.aippy"))) },
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF303D59))
+            ) {
+                Icon(Icons.Rounded.Download, null)
+                Spacer(Modifier.width(6.dp))
+                Text("دانلود Aippy")
+            }
+        }
+        Text("ایما جونیور · استودیوی بازی‌سازی", color = StudioMuted, fontSize = 10.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        Spacer(Modifier.height(12.dp))
+    }
+}
+
+@Composable
+private fun SafeGameWebView(html: String, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val webView = remember {
+        WebView(context).apply {
+            setBackgroundColor(android.graphics.Color.rgb(8, 10, 16))
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.databaseEnabled = false
+            settings.allowFileAccess = false
+            settings.allowContentAccess = false
+            settings.allowFileAccessFromFileURLs = false
+            settings.allowUniversalAccessFromFileURLs = false
+            settings.javaScriptCanOpenWindowsAutomatically = false
+            settings.setSupportMultipleWindows(false)
+            settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            settings.safeBrowsingEnabled = true
+            settings.setSupportZoom(false)
+            webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean = true
+            }
+        }
+    }
+    DisposableEffect(webView) {
+        onDispose {
+            webView.stopLoading()
+            webView.loadUrl("about:blank")
+            webView.destroy()
+        }
+    }
+    AndroidView(factory = { webView }, modifier = modifier, update = { view ->
+        if (view.tag != html) {
+            view.tag = html
+            view.loadDataWithBaseURL("https://ema-junior.local/", html, "text/html", "UTF-8", null)
+        }
+    })
+}
