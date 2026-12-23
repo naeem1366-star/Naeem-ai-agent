@@ -13,7 +13,7 @@ import javax.microedition.khronos.opengles.GL10
 import kotlin.math.cos
 import kotlin.math.sin
 
-/** Lightweight native GLES2 3D mascot. No network assets or image frames required. */
+/** Lightweight native GLES2 3D head for Nick. Only the mouth animates while speaking. */
 class Nick3DView(context: Context) : GLSurfaceView(context) {
     private val nickRenderer = NickRenderer()
     init {
@@ -53,7 +53,7 @@ private class NickRenderer : GLSurfaceView.Renderer {
     private val dark = floatArrayOf(.008f,.022f,.06f,1f)
     private val cyan = floatArrayOf(.025f,.68f,1f,1f)
     private val blue = floatArrayOf(.025f,.19f,.52f,1f)
-    private val gold = floatArrayOf(.025f,.19f,.52f,1f)
+    private val gold = floatArrayOf(.96f,.66f,.12f,1f)
     private val black = floatArrayOf(.003f,.009f,.025f,1f)
     private val eyeBlue = floatArrayOf(.025f,.52f,1f,1f)
     private val start = System.nanoTime()
@@ -103,95 +103,47 @@ private class NickRenderer : GLSurfaceView.Renderer {
         GLES20.glUseProgram(program)
         val t=(System.nanoTime()-start)/1_000_000_000.0
         val speaking=state=="speaking"
-        val thinking=state=="thinking"
-        val bob=sin(t*1.35).toFloat()*.11f
-        val yaw=sin(t*.48).toFloat()*.075f + if(thinking) -.055f else 0f
-        val roll=sin(t*.62).toFloat()*.018f
         Matrix.setIdentityM(modelMatrix,0)
-        Matrix.translateM(modelMatrix,0,0f,bob,0f)
-        Matrix.rotateM(modelMatrix,0,roll*57.2958f,0f,0f,1f)
-        Matrix.rotateM(modelMatrix,0,yaw*57.2958f,0f,1f,0f)
-        Matrix.rotateM(modelMatrix,0,sin(t*.39).toFloat()*.025f*57.2958f,1f,0f,0f)
-        // Armored torso with a layered luminous chest reactor
-        ball(0f,-.58f,0f,.55f,.68f,.37f,white)
-        ball(0f,-.48f,.315f,.37f,.39f,.095f,blue)
-        ball(0f,-.48f,.37f,.34f,.36f,.085f,blue)
-        ball(0f,-.48f,.435f,.29f,.31f,.055f,dark)
-        ball(0f,-.48f,.475f,.235f,.255f,.035f,cyan)
-        ball(0f,-.48f,.505f,.175f,.195f,.025f,blue)
-        ball(0f,-.48f,.53f,.105f,.12f,.018f,cyan)
-        for (side in listOf(-1f,1f)) {
-            ball(side*.34f,-.28f,.30f,.075f,.10f,.06f,cyan)
-            ball(side*.37f,-.82f,.24f,.12f,.075f,.08f,blue)
-        }
-        // Neck with articulated collar and sculpted head shell
-        ball(0f,.06f,0f,.24f,.25f,.23f,blue)
-        ball(0f,.10f,0f,.19f,.22f,.19f,silver)
+        // Keep Nick's head still; the mouth is the only animated feature.
+        Matrix.translateM(modelMatrix,0,0f,-.56f,0f)
+
+        // Sculpted white-and-blue head shell with no body or backing plate.
         ball(0f,.78f,0f,.91f,.86f,.69f,white)
-        // Curved-looking front visor: layered 3D shells, not a flat image
         ball(0f,.79f,.565f,.74f,.57f,.155f,blue)
         ball(0f,.79f,.665f,.68f,.51f,.115f,dark)
         ball(0f,.79f,.735f,.61f,.445f,.065f,black)
+        // Crown detail and ear modules.
         ball(0f,1.40f,.02f,.48f,.12f,.48f,blue)
         ball(0f,1.43f,.04f,.36f,.07f,.38f,cyan)
-        // ear modules and cyan rings
         for (side in listOf(-1f,1f)) {
             ball(side*.91f,.72f,0f,.25f,.42f,.28f,blue)
             ball(side*1.00f,.72f,.06f,.19f,.34f,.24f,dark)
             ball(side*1.06f,.72f,.08f,.12f,.26f,.19f,cyan)
             ball(side*1.105f,.72f,.09f,.055f,.18f,.13f,blue)
         }
-        // Large expressive eyes with iris, pupil and highlights
-        val blink = if (sin(t*1.9)> .985) .16f else 1f
+        // Large friendly cyan eyes; they remain still while Nick speaks.
         for (side in listOf(-1f,1f)) {
-            ball(side*.37f,.91f,.785f,.255f,.285f*blink,.095f,silver)
-            ball(side*.37f,.91f,.855f,.205f,.235f*blink,.075f,black)
-            ball(side*.37f,.91f,.914f,.145f,.17f*blink,.045f,eyeBlue)
-            ball(side*.37f,.91f,.95f,.075f,.095f*blink,.025f,black)
+            ball(side*.37f,.91f,.785f,.255f,.285f,.095f,silver)
+            ball(side*.37f,.91f,.855f,.205f,.235f,.075f,black)
+            ball(side*.37f,.91f,.914f,.145f,.17f,.045f,eyeBlue)
+            ball(side*.37f,.91f,.95f,.075f,.095f,.025f,black)
             ball(side*.32f,1.00f,.985f,.045f,.05f,.018f,cyan)
-            // expressive brows and cheek lights
             ball(side*.37f,1.27f,.80f,.25f,.055f,.055f,dark)
             ball(side*.57f,.52f,.82f,.075f,.055f,.035f,cyan)
         }
-        // A readable mouth/jaw animation: the lower jaw moves while arms stay calm.
+        // Mouth opens and closes naturally with the speech cadence.
         val syllable = if (speaking) sin(t*10.5).toFloat().coerceAtLeast(0f) else 0f
-        val mouth = if(speaking) (.035f + syllable*.17f) else if(thinking) .025f else .035f
-        ball(0f,.435f,.865f,.17f,mouth,.05f,black)
-        ball(0f,.395f - syllable*.045f,.885f,.135f,.035f + syllable*.025f,.045f,blue)
-        if (!speaking && !thinking) ball(0f,.425f,.91f,.105f,.014f,.012f,cyan)
-        // antenna with glowing tip
+        val mouthHeight = if (speaking) .035f + syllable*.17f else .018f
+        ball(0f,.435f,.865f,.17f,mouthHeight,.05f,black)
+        if (speaking) {
+            ball(0f,.395f-syllable*.045f,.885f,.135f,.035f+syllable*.025f,.045f,blue)
+        } else {
+            ball(0f,.425f,.91f,.105f,.014f,.012f,cyan)
+        }
+        // Small floating antenna, fixed in place.
         stick(0f,1.48f,0f,-.10f,.42f,0f,.045f,gold)
         ball(0f,1.94f,0f,.11f,.11f,.11f,cyan)
         ball(0f,1.94f,.065f,.045f,.045f,.045f,cyan)
-        // Arms stay relaxed during speech; only the mouth and jaw animate.
-        val swing=if(speaking) 0f else sin(t*1.05).toFloat()*.018f
-        for(side in listOf(-1f,1f)){
-            val shoulderX=side*.55f
-            ball(shoulderX,-.12f,0f,.29f,.29f,.29f,blue)
-            ball(shoulderX,-.12f,.12f,.235f,.235f,.20f,blue)
-            if(thinking && side>0){
-                stick(shoulderX,-.20f,.02f,side*.35f,.48f,.18f,.15f,white)
-                ball(side*.86f,.48f,.20f,.17f,.17f,.17f,silver)
-                ball(side*.75f,.91f,.54f,.13f,.19f,.12f,white)
-            } else {
-                val armY=-.38f + swing*side
-                stick(shoulderX,-.18f,0f,side*.31f,armY,.10f,.18f,white)
-                ball(side*.84f,armY,.10f,.205f,.205f,.19f,blue)
-                stick(side*.84f,armY,.10f,side*.08f,-.18f,.04f,.15f,white)
-                ball(side*.91f,armY-.20f,.13f,.18f,.17f,.15f,silver)
-                ball(side*.93f,armY-.23f,.22f,.13f,.13f,.055f,blue)
-                for(f in -1..1) ball(side*(.92f+f*.075f),armY-.34f,.17f,.048f,.105f,.05f,white)
-            }
-        }
-        // Waist / hips and short articulated legs
-        for(side in listOf(-1f,1f)){
-            ball(side*.25f,-1.12f,0f,.24f,.24f,.24f,blue)
-            stick(side*.25f,-1.15f,0f,side*.28f,-1.48f,0f,.175f,white)
-            ball(side*.28f,-1.48f,.04f,.22f,.16f,.22f,silver)
-            ball(side*.28f,-1.56f,.08f,.28f,.17f,.36f,blue)
-            ball(side*.28f,-1.53f,.25f,.22f,.075f,.17f,cyan)
-        }
-        // No floor plate or shadow card: Nick floats freely in the page environment.
     }
 
     private fun ball(x:Float,y:Float,z:Float,sx:Float,sy:Float,sz:Float,c:FloatArray){
