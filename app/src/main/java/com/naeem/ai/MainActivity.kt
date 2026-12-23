@@ -6324,7 +6324,7 @@ fun NaeemApp(
                                     var dex = 0
                                     while (entries.hasMoreElements()) {
                                         val name = entries.nextElement().name
-                                        if (name.matches(Regex("classes(\\\\d+)?\\\\.dex"))) dex++
+                                        if (name.matches(Regex("classes(\\d+)?\\.dex"))) dex++
                                         if (name.startsWith("lib/")) {
                                             val abi = name.split("/").getOrNull(1)
                                             if (!abi.isNullOrBlank() && abi != "lib") names.add(abi)
@@ -6353,7 +6353,7 @@ fun NaeemApp(
                                 "DEX files: ${apkEntries.first}",
                                 "Native ABIs in installed APK: ${apkEntries.second}",
                                 "Installed APK SHA-256: $apkSha256"
-                            ).joinToString("\\n")
+                            ).joinToString("\n")
                             SelectionContainer {
                                 Text(detailsText, color = SupraGlass.Silver, style = MaterialTheme.typography.bodySmall)
                             }
