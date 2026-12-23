@@ -6,3 +6,19 @@
 .ema-credit-plus{color:var(--mint)}.ema-credit-minus{color:var(--red)}
 .ema-inline-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .ema-record input[type=file]{max-width:210px;font-size:11px}
+
+.ema-agent-toolbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.ema-agent-task{align-items:flex-start}
+.ema-agent-task>div{min-width:0;flex:1}
+.ema-agent-status-line{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:#ffffff06}
+.ema-agent-status-line span{font-weight:800;color:#9ce7d7}
+.ema-agent-status-line small{color:var(--muted)}
+.ema-agent-output,.ema-agent-error{padding:14px;border:1px solid var(--line);border-radius:14px;margin:12px 0;line-height:2;white-space:pre-wrap;overflow-wrap:anywhere}
+.ema-agent-error{color:#ffb4b4;border-color:#ff777744}
+.ema-agent-step{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0;background:#ffffff04}
+.ema-agent-step summary{display:flex;justify-content:space-between;align-items:center;gap:10px;cursor:pointer;font-size:12px}
+.ema-agent-step summary span{color:var(--muted);font-size:10px}
+.ema-agent-step>div{margin-top:10px;line-height:1.9;white-space:pre-wrap;overflow-wrap:anywhere;font-size:11px}
+.ema-agent-sources,.ema-agent-events{display:grid;gap:8px;margin:10px 0}
+.ema-agent-sources a,.ema-agent-event{display:block;border:1px solid var(--line);border-radius:11px;padding:10px;color:#bceee4;text-decoration:none;font-size:11px;line-height:1.8;overflow-wrap:anywhere}
+.ema-agent-event small{display:block;color:var(--muted);margin-bottom:5px;font-size:9px}
