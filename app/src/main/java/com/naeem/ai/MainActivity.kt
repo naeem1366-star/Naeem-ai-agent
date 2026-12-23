@@ -3415,14 +3415,14 @@ fun NaeemApp(
                                     DropdownMenuItem(
                                         text = { Text("ساخت ویدیو", color = Color(0xFFE7ECF3)) },
                                         leadingIcon = { Icon(Icons.Default.MovieCreation, null, tint = Color(0xFFB8C8DC)) },
-                                        onClick = { composerMode = "video"; imageMode = false; showComposerModeMenu = false }
+                                        onClick = { composerMode = "video"; selectedComposerModelType = "video"; imageMode = false; showComposerModeMenu = false; openUnifiedModelPicker() }
                                     )
                                 }
                             }
                             Surface(
                                 onClick = {
                                     when (composerMode) {
-                                        "video" -> { gisooInitialCategory = "video"; showGisooStudio = true }
+                                        "video" -> { selectedComposerModelType = "video"; openUnifiedModelPicker() }
                                         "image" -> { selectedComposerModelType = "image"; openUnifiedModelPicker() }
                                         else -> { selectedComposerModelType = "chat"; openUnifiedModelPicker() }
                                     }
@@ -3493,13 +3493,13 @@ fun NaeemApp(
                                 modifier = Modifier.fillMaxWidth(0.90f).widthIn(max = 360.dp).heightIn(max = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp * 0.68f).coerceAtMost(440.dp)),
                                 containerColor = Color(0xFF151B24),
                                 title = {
-                                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                        Text("انتخاب مدل ایما", color = Color.White)
-                                        Text(when (modelPickerStep) { 0 -> "مرحله ۱ از ۳ · نوع فعالیت"; 1 -> "مرحله ۲ از ۳ · شرکت سازنده"; else -> "مرحله ۳ از ۳ · مدل" }, color = Muted, fontSize = 11.sp)
+                                    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                        Text("انتخاب مدل ایما", color = Color.White, fontSize = 19.sp)
+                                        Text(when (modelPickerStep) { 0 -> "مرحله ۱ از ۳ · نوع فعالیت"; 1 -> "مرحله ۲ از ۳ · شرکت سازنده"; else -> "مرحله ۳ از ۳ · مدل" }, color = Muted, fontSize = 10.sp)
                                     }
                                 },
                                 text = {
-                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                         if (modelPickerStep == 0) {
                                             listOf("chat" to "گفت‌وگو", "image" to "ساخت تصویر", "video" to "ساخت ویدئو").forEach { pair ->
                                                 Surface(onClick = { modelPickerCategory = pair.first; modelPickerProvider = ""; modelPickerStep = 1; emaChatModelSearch = "" }, color = Color(0xFF202936), shape = RoundedCornerShape(10.dp), border = androidx.compose.foundation.BorderStroke(1.dp, if (modelPickerCategory == pair.first) Gold else Color(0x334B596B))) {
@@ -3513,7 +3513,7 @@ fun NaeemApp(
                                             TextButton(onClick = { modelPickerStep = 0 }) { Text("بازگشت به نوع فعالیت", color = Gold) }
                                             if (emaChatModelsLoading) CircularProgressIndicator(color = Gold, modifier = Modifier.size(22.dp))
                                             else if (categoryModels.isEmpty()) Text(if (modelPickerCategory == "chat") emaChatModelsError.ifBlank { "مدل گفت‌وگوی فعالی در کاتالوگ نیست." } else if (modelPickerCategory == "image") emaImageModelsError.ifBlank { "مدل تصویر فعالی در کاتالوگ نیست." } else "مدل ویدئوی فعالی در کاتالوگ نیست.", color = Color(0xFFFF8A80), fontSize = 12.sp)
-                                            else LazyColumn(Modifier.fillMaxWidth().heightIn(max = 250.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                            else LazyColumn(Modifier.fillMaxWidth().heightIn(max = 310.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                                 items(providerNames, key = { it }) { providerName ->
                                                     Surface(onClick = { modelPickerProvider = providerName; modelPickerStep = 2; emaChatModelSearch = "" }, color = Color(0xFF202936), shape = RoundedCornerShape(9.dp)) {
                                                         Row(Modifier.fillMaxWidth().padding(11.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -3527,8 +3527,8 @@ fun NaeemApp(
                                         } else {
                                             TextButton(onClick = { modelPickerStep = 1; modelPickerProvider = "" }) { Text("بازگشت به شرکت‌ها", color = Gold) }
                                             Text(modelPickerProvider, color = Gold, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                                            OutlinedTextField(value = emaChatModelSearch, onValueChange = { emaChatModelSearch = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("جست‌وجوی مدل") })
-                                            LazyColumn(Modifier.fillMaxWidth().heightIn(max = 250.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                            OutlinedTextField(value = emaChatModelSearch, onValueChange = { emaChatModelSearch = it }, modifier = Modifier.fillMaxWidth().heightIn(max = 54.dp), singleLine = true, textStyle = MaterialTheme.typography.bodySmall, label = { Text("جست‌وجوی مدل", fontSize = 11.sp) })
+                                            LazyColumn(Modifier.fillMaxWidth().heightIn(max = 310.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                                 items(modelsForProvider, key = { it.id }) { option ->
                                                     val free = option.isFree || option.id.endsWith(":free", true) || isFreeCatalogPrice(option.price)
                                                     val hasPrice = option.pricingRates.values.any { it > 0.0 } || option.price.isNotBlank()
