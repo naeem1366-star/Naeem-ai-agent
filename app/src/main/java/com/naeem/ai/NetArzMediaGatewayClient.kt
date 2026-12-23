@@ -41,12 +41,17 @@ class NetArzMediaGatewayClient(
     }
 
     private fun errorMessage(code: Int, body: String): String {
+        var errorCode = ""
         val detail = runCatching {
             val json = JSONObject(body)
             val error = json.optJSONObject("error")
+            errorCode = error?.optString("code").orEmpty()
             error?.optString("message")?.takeIf { it.isNotBlank() }
                 ?: json.optString("message").ifBlank { body.take(400) }
         }.getOrDefault(body.take(400))
+        if (errorCode == "INSUFFICIENT_AI_CREDIT" || errorCode == "VIDEO_SERVICE_TEMPORARILY_UNAVAILABLE") {
+            return publicText(detail)
+        }
         return "درخواست رسانه‌ای ناموفق بود (HTTP $code): ${publicText(detail)}"
     }
 
