@@ -472,7 +472,7 @@ fun GisooStudioDashboard(
                                 scope.launch {
                                     loading = true; error = ""
                                     runCatching { client.models(selectedType) }
-                                        .onSuccess { models = it; selectedModel = selectedModelsByCategory[selectedType]?.takeIf { id -> it.any { model -> model.id == id } } ?: it.firstOrNull()?.id.orEmpty() }
+                                        .onSuccess { models = it; selectedModel = selectedModelsByCategory[selectedType]?.takeIf { id -> it.any { model -> model.id == id } } ?: it.firstOrNull { model -> model.isFree }?.id ?: it.firstOrNull()?.id.orEmpty() }
                                         .onFailure { error = it.message ?: "خطا در دریافت مدل‌ها" }
                                     loading = false
                                 }
