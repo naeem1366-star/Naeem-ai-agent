@@ -1,0 +1,160 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "npm:@supabase/supabase-js@2";
+const headers = {"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS","Content-Type":"application/json"};
+const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers });
+const SYSTEM_PROMPT = [
+"You are EMA Junior Game Studio, a professional game-engineering AI that builds complete playable games for ages 10-15.",
+"Return ONLY one JSON object: {\"title\":\"...\",\"summary\":\"...\",\"html\":\"...\"}. The html value must contain a complete standalone HTML5 document.",
+"Understand Persian briefs and build the requested game, not a generic demo or star-clicker.",
+"Build a genuinely playable game: title screen, instructions, start/restart, game loop, controls, collision/interaction rules, objectives, score, progressive levels/difficulty, win and lose states, responsive HUD, pause, sound toggle and feedback. Implement mechanics matching the requested genre.",
+"Support touch controls for phones and keyboard where suitable. Make buttons large and accessible. Keep UI labels Persian unless requested otherwise.",
+"For 2D use Canvas 2D. For 3D use native WebGL with self-contained shaders/geometry; never pretend a 2D picture is 3D. No internet libraries, fonts, images, scripts, stylesheets or media. Draw original art procedurally and use Web Audio for optional sound.",
+"All CSS and JavaScript must be inline in one HTML file. No external URLs, fetch/XHR/WebSocket, iframe, file access, external navigation, eval, dynamic imports or service workers.",
+"Handle resize/orientation, pause when hidden, prevent touch scrolling while playing, clean animation loops, avoid runtime errors, and show a fallback if WebGL is unavailable.",
+"Keep content child-safe and original. No sexual content, graphic violence, self-harm, weapons, drugs, gambling, hate, bullying, personal-data collection, tracking, ads, account forms or monetization.",
+"If the request is vague, make sensible creative choices and still build a complete game. For a very large game, build a polished playable vertical slice with the requested core mechanics and progression.",
+"Output valid JSON only. Escape newlines and quotes inside the html string correctly. No Markdown fences."
+].join("\n");
+function safePrompt(value: unknown): string { return typeof value === "string" ? value.trim().slice(0, 2200) : ""; }
+function unsafePrompt(value: string): boolean {
+ return /(porn|xxx|nude|sexual|suicide|self[- ]?harm|kill myself|weapon|gun|bomb|terror|drug|cocaine|meth|gambling|casino|hate speech|doxx|malware|ransomware|phishing|steal password|محتوای جنسی|پورن|برهنه|خودکشی|خودآزاری|سلاح|تفنگ|بمب|مواد مخدر|قمار|شرط.?بندی|نفرت.?پراکنی|هک حساب|دزدیدن رمز)/i.test(value);
+}
+function stripFence(value: string): string {
+ const fence = String.fromCharCode(96).repeat(3);
+ return value.trim().replace(new RegExp("^" + fence + "(?:json|html)?\\\\s*", "i"), "").replace(new RegExp("\\\\s*" + fence + "$"), "");
+}
+function extractModelGame(content: string, fallbackTitle: string) {
+ let parsed: Record<string, unknown> | null = null;
+ const cleaned = stripFence(content);
+ try { parsed = JSON.parse(cleaned); } catch {
+  const start = cleaned.indexOf("{"); const end = cleaned.lastIndexOf("}");
+  if (start >= 0 && end > start) { try { parsed = JSON.parse(cleaned.slice(start, end + 1)); } catch { parsed = null; } }
+ }
+ const htmlValue = parsed && typeof parsed.html === "string" ? parsed.html : cleaned;
+ const title = parsed && typeof parsed.title === "string" ? parsed.title.trim().slice(0, 80) : fallbackTitle;
+ const summary = parsed && typeof parsed.summary === "string" ? parsed.summary.trim().slice(0, 500) : "بازی ساخته‌شده با استودیوی ایما جونیور.";
+ return { title: title || fallbackTitle, summary, html: htmlValue.trim() };
+}
+function hardenHtml(raw: string): string | null {
+ let html = stripFence(raw);
+ if (html.length < 500 || html.length > 90000) return null;
+ if (!/<html[\s>]/i.test(html) || !/<body[\s>]/i.test(html) || !/<script[\s>]/i.test(html)) return null;
+ if (/<\s*(iframe|object|embed|form|base)\b/i.test(html)) return null;
+ if (/<script\b[^>]*\bsrc\s*=/i.test(html) || /<link\b[^>]*\bhref\s*=/i.test(html)) return null;
+ if (/<(?:img|audio|video|source)\b[^>]*\bsrc\s*=\s*["']\s*https?:/i.test(html)) return null;
+ if (/url\(\s*["']?\s*https?:/i.test(html)) return null;
+ if (/\b(fetch|XMLHttpRequest|WebSocket|importScripts)\s*\(/i.test(html)) return null;
+ if (/\b(eval|Function)\s*\(/i.test(html) || /\bserviceWorker\b/i.test(html)) return null;
+ const csp = "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'\">";
+ if (!/Content-Security-Policy/i.test(html)) {
+  if (/<head[^>]*>/i.test(html)) html = html.replace(/<head[^>]*>/i, (m) => m + csp);
+  else html = html.replace(/<html[^>]*>/i, (m) => m + "<head>" + csp + "</head>");
+ }
+ if (!/name=["']viewport["']/i.test(html)) html = html.replace(/<head[^>]*>/i, (m) => m + "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no\">");
+ return html;
+}
+Deno.serve(async (req: Request) => {
+ if (req.method === "OPTIONS") return new Response("ok", { headers });
+ if (req.method !== "POST") return reply({ error: "method_not_allowed" }, 405);
+ const authorization = req.headers.get("Authorization");
+ if (!authorization?.startsWith("Bearer ")) return reply({ error: "missing_bearer_token" }, 401);
+ const url = Deno.env.get("SUPABASE_URL");
+ const anon = Deno.env.get("SUPABASE_ANON_KEY") ?? Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
+ const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+ const groqKey = Deno.env.get("GROQ_API_KEY") ?? Deno.env.get("GROG_API_KEY");
+ if (!url || !anon || !service || !groqKey) return reply({ error: "server_configuration_error" }, 500);
+ const auth = createClient(url, anon, { global: { headers: { Authorization: authorization } }, auth: { persistSession: false, autoRefreshToken: false } });
+ const { data: { user }, error: authError } = await auth.auth.getUser();
+ if (authError || !user || !user.email_confirmed_at) return reply({ error: "verified_email_required" }, 401);
+ const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
+ const { data: profile, error: profileError } = await admin.from("profiles").select("birth_year").eq("id", user.id).maybeSingle();
+ if (profileError) return reply({ error: "account_check_failed" }, 500);
+ if (!profile) return reply({ error: "profile_setup_required" }, 403);
+ const birthYear = Number(profile.birth_year); const thisYear = new Date().getUTCFullYear();
+ if (!Number.isFinite(birthYear) || thisYear - birthYear < 10 || thisYear - birthYear > 15) return reply({ error: "age_not_supported" }, 403);
+ let body: Record<string, unknown>; try { body = await req.json(); } catch { return reply({ error: "invalid_json" }, 400); }
+ const action = typeof body.action === "string" ? body.action : "";
+ if (action === "list") {
+  const { data, error } = await admin.from("junior_game_projects").select("id,title,current_version,genre,dimension,updated_at").eq("user_id", user.id).order("updated_at", { ascending: false }).limit(12);
+  if (error) return reply({ error: "project_list_failed" }, 500);
+  return reply({ projects: data ?? [] });
+ }
+ if (action === "load") {
+  const projectId = typeof body.project_id === "string" ? body.project_id : "";
+  if (!/^[0-9a-f-]{36}$/i.test(projectId)) return reply({ error: "invalid_project_id" }, 400);
+  const { data: project, error: projectError } = await admin.from("junior_game_projects").select("id,title,prompt,genre,dimension,current_version").eq("id", projectId).eq("user_id", user.id).maybeSingle();
+  if (projectError) return reply({ error: "project_load_failed" }, 500);
+  if (!project) return reply({ error: "project_not_found" }, 404);
+  const requestedVersion = Number(body.version_no);
+  let versionQuery = admin.from("junior_game_versions").select("version_no,prompt,html,summary,created_at").eq("project_id", projectId).eq("user_id", user.id);
+  if (Number.isInteger(requestedVersion) && requestedVersion > 0) versionQuery = versionQuery.eq("version_no", requestedVersion);
+  else versionQuery = versionQuery.order("version_no", { ascending: false }).limit(1);
+  const [{ data: version, error: versionError }, { data: versions, error: versionsError }] = await Promise.all([
+   versionQuery.maybeSingle(),
+   admin.from("junior_game_versions").select("version_no,prompt,summary,created_at").eq("project_id", projectId).eq("user_id", user.id).order("version_no", { ascending: false }).limit(12)
+  ]);
+  if (versionError || versionsError) return reply({ error: "project_version_load_failed" }, 500);
+  if (!version) return reply({ error: "project_version_not_found" }, 404);
+  return reply({ project_id: project.id, title: project.title, prompt: project.prompt, genre: project.genre, dimension: project.dimension, version_no: version.version_no, html: version.html, summary: version.summary, versions: versions ?? [] });
+ }
+ const prompt = safePrompt(body.prompt ?? body.instruction);
+ if (prompt.length < 4) return reply({ error: "invalid_game_request" }, 400);
+ if (unsafePrompt(prompt)) return reply({ error: "unsafe_game_request" }, 400);
+ if (action === "generate" || action === "revise") {
+  const now = new Date(); const dayStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())).toISOString();
+  const { count, error: countError } = await admin.from("junior_game_usage_events").select("id", { count: "exact", head: true }).eq("user_id", user.id).eq("action", action).gte("created_at", dayStart);
+  if (countError) return reply({ error: "usage_check_failed" }, 500);
+  const limit = action === "generate" ? 6 : 18;
+  if ((count ?? 0) >= limit) return reply({ error: "daily_limit_reached", action, limit }, 429);
+ }
+ let currentHtml = ""; let project: Record<string, unknown> | null = null; let nextVersion = 1;
+ const genre = typeof body.genre === "string" ? body.genre.slice(0, 40) : "adventure";
+ const dimension = body.dimension === "3d" ? "3d" : "2d";
+ if (action === "revise") {
+  const projectId = typeof body.project_id === "string" ? body.project_id : "";
+  if (!/^[0-9a-f-]{36}$/i.test(projectId)) return reply({ error: "invalid_project_id" }, 400);
+  const { data: found, error: foundError } = await admin.from("junior_game_projects").select("id,title,prompt,genre,dimension,current_version").eq("id", projectId).eq("user_id", user.id).maybeSingle();
+  if (foundError) return reply({ error: "project_load_failed" }, 500);
+  if (!found) return reply({ error: "project_not_found" }, 404);
+  project = found; nextVersion = Number(found.current_version ?? 1) + 1;
+  const { data: latest, error: latestError } = await admin.from("junior_game_versions").select("html").eq("project_id", projectId).eq("user_id", user.id).order("version_no", { ascending: false }).limit(1).maybeSingle();
+  if (latestError || !latest?.html) return reply({ error: "project_version_not_found" }, 404);
+  currentHtml = String(latest.html).slice(0, 90000);
+ } else if (action !== "generate") return reply({ error: "invalid_action" }, 400);
+ const userInstruction = action === "generate"
+  ? "Build a new game from this brief.\nGenre: " + genre + "\nDimension: " + dimension + "\nBrief: " + prompt
+  : "Revise the existing complete game according to the instruction. Preserve working features unless asked to change them. Return the entire updated HTML document, not a patch.\nRevision instruction: " + prompt + "\nCurrent complete HTML:\n" + currentHtml;
+ try {
+  const providerResponse = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+   method: "POST",
+   headers: { "Authorization": "Bearer " + groqKey, "Content-Type": "application/json" },
+   body: JSON.stringify({ model: "openai/gpt-oss-120b", messages: [{ role: "system", content: SYSTEM_PROMPT }, { role: "user", content: userInstruction }], temperature: action === "generate" ? 0.35 : 0.25, max_completion_tokens: 7000 }),
+   signal: AbortSignal.timeout(105000)
+  });
+  if (!providerResponse.ok) {
+   if (providerResponse.status === 429) return reply({ error: "provider_rate_limited" }, 429);
+   if (providerResponse.status === 401 || providerResponse.status === 403) return reply({ error: "provider_auth_failed" }, 502);
+   return reply({ error: "game_generation_failed", provider_status: providerResponse.status }, 502);
+  }
+  const result = await providerResponse.json(); const content = result?.choices?.[0]?.message?.content;
+  if (typeof content !== "string" || !content.trim()) return reply({ error: "empty_game_response" }, 502);
+  const fallbackTitle = action === "revise" ? String(project?.title ?? "بازی من") : prompt.slice(0, 50);
+  const generated = extractModelGame(content, fallbackTitle); const html = hardenHtml(generated.html);
+  if (!html) return reply({ error: "invalid_game_output" }, 502);
+  let projectId: string;
+  if (action === "generate") {
+   const { data: created, error: createError } = await admin.from("junior_game_projects").insert({ user_id: user.id, title: generated.title, prompt, genre, dimension, current_version: 1 }).select("id").single();
+   if (createError || !created) return reply({ error: "project_save_failed" }, 500);
+   projectId = String(created.id);
+  } else {
+   projectId = String(project?.id);
+   const { error: updateError } = await admin.from("junior_game_projects").update({ title: generated.title, prompt, current_version: nextVersion, updated_at: new Date().toISOString() }).eq("id", projectId).eq("user_id", user.id);
+   if (updateError) return reply({ error: "project_save_failed" }, 500);
+  }
+  const { error: versionError } = await admin.from("junior_game_versions").insert({ project_id: projectId, user_id: user.id, version_no: nextVersion, prompt, html, summary: generated.summary });
+  if (versionError) return reply({ error: "project_version_save_failed" }, 500);
+  await admin.from("junior_game_usage_events").insert({ user_id: user.id, action });
+  const { data: versions } = await admin.from("junior_game_versions").select("version_no,prompt,summary,created_at").eq("project_id", projectId).eq("user_id", user.id).order("version_no", { ascending: false }).limit(12);
+  return reply({ project_id: projectId, title: generated.title, summary: generated.summary, version_no: nextVersion, html, versions: versions ?? [], model: "openai/gpt-oss-120b" });
+ } catch { return reply({ error: "game_generation_failed" }, 502); }
+});
