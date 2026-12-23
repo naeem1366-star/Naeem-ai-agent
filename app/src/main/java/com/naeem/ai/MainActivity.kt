@@ -6603,6 +6603,34 @@ private fun ThinkingOrb(
 @Composable
 private fun PostLoginOrbWelcome(onFinished: () -> Unit) {
     val context = LocalContext.current
+    // Keep the branded intro truly edge-to-edge: Android's white gesture/navigation
+    // strip must not cover the bottom of the video.
+    DisposableEffect(context) {
+        val activity = context as? android.app.Activity
+        val window = activity?.window
+        val decor = window?.decorView
+        val previousFlags = decor?.systemUiVisibility ?: 0
+        val previousNavigationColor = window?.navigationBarColor
+        val previousStatusColor = window?.statusBarColor
+        if (window != null && decor != null) {
+            window.navigationBarColor = android.graphics.Color.BLACK
+            window.statusBarColor = android.graphics.Color.BLACK
+            decor.systemUiVisibility = previousFlags or
+                android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+                android.view.View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or
+                android.view.View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+                android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+                android.view.View.SYSTEM_UI_FLAG_FULLSCREEN or
+                android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+        }
+        onDispose {
+            if (window != null && decor != null) {
+                decor.systemUiVisibility = previousFlags
+                if (previousNavigationColor != null) window.navigationBarColor = previousNavigationColor
+                if (previousStatusColor != null) window.statusBarColor = previousStatusColor
+            }
+        }
+    }
     val finishCallback by rememberUpdatedState(onFinished)
     val player = remember(context) {
         val exo = androidx.media3.exoplayer.ExoPlayer.Builder(context).build()
@@ -6717,6 +6745,28 @@ private fun PostLoginOrbWelcome(onFinished: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            Surface(
+                onClick = {
+                    if (finishOnce.compareAndSet(false, true)) {
+                        player.pause()
+                        finishCallback()
+                    }
+                },
+                color = Color.White.copy(alpha = 0.10f),
+                contentColor = Color.White,
+                shape = RoundedCornerShape(50.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.34f)),
+                modifier = Modifier.padding(bottom = 1.dp)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 15.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(Icons.Default.Login, contentDescription = null, modifier = Modifier.size(14.dp))
+                    Text("ورود به ایما", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
             LinearProgressIndicator(
                 progress = { videoProgress },
                 modifier = Modifier.fillMaxWidth(0.78f).height(3.dp),
