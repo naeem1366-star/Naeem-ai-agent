@@ -1,0 +1,6 @@
+EMA — Finishing 1
+Version code: 168
+Package: com.naeem.ai
+Release candidate based on build 3187 and the verified feature branch.
+Includes the EMA Intelligence Plus shortcut with a brain icon beside the chat/image/video model selectors.
+Preserves the current version code and version name.
