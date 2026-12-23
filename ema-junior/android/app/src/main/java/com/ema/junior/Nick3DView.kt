@@ -17,13 +17,16 @@ import kotlin.math.sin
 class Nick3DView(context: Context) : GLSurfaceView(context) {
     private val nickRenderer = NickRenderer()
     init {
+        // GLSurfaceView requires EGL configuration before setRenderer().
+        // Calling setEGLConfigChooser after setRenderer can throw and crash
+        // the app when the mentor screen is opened after authentication.
         setEGLContextClientVersion(2)
+        setEGLConfigChooser(8, 8, 8, 8, 16, 0)
+        holder.setFormat(android.graphics.PixelFormat.TRANSLUCENT)
+        setZOrderOnTop(false)
+        setZOrderMediaOverlay(true)
         setRenderer(nickRenderer)
         renderMode = RENDERMODE_CONTINUOUSLY
-        setZOrderOnTop(false)
-        setEGLConfigChooser(8, 8, 8, 8, 16, 0)
-        setZOrderMediaOverlay(true)
-        holder.setFormat(android.graphics.PixelFormat.TRANSLUCENT)
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
     }
     fun setNickState(state: String) { nickRenderer.state = state }
