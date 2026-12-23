@@ -1264,6 +1264,19 @@ fun EmaWorkspaceScreen(
                             }
         
         }
+        Row(
+            Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) {
+                Icon(Icons.Default.Psychology, null, tint = Color(0xFF8FAFEA), modifier = Modifier.size(25.dp))
+                Text("+", color = WorkspaceGold, fontSize = 10.sp, fontWeight = FontWeight.Black,
+                    modifier = Modifier.align(Alignment.TopEnd).offset(x = 2.dp, y = (-2).dp))
+                Text("+", color = WorkspaceGold, fontSize = 9.sp, fontWeight = FontWeight.Black,
+                    modifier = Modifier.align(Alignment.BottomEnd).offset(x = 3.dp, y = 2.dp))
+            }
+        }
 
     }
 
