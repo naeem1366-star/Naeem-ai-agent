@@ -3236,7 +3236,7 @@ fun NaeemApp(
             onSurfaceVariant = SupraGlass.Silver, secondary = SupraGlass.Silver
         )
     ) {
-        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        CompositionLocalProvider(LocalLayoutDirection provides if (isEnglish) LayoutDirection.Ltr else LayoutDirection.Rtl) {
         ModalNavigationDrawer(
             drawerState = drawerState,
             gesturesEnabled = true,
