@@ -82,13 +82,13 @@ async function requestCompletion(messages: Array<{role:string;content:string}>, 
    const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
     method: "POST",
     headers: { "Authorization": "Bearer " + groqKey, "Content-Type": "application/json" },
-    body: JSON.stringify({ model: "openai/gpt-oss-120b", messages, temperature, max_completion_tokens: maxTokens }),
-    signal: AbortSignal.timeout(45000)
+    body: JSON.stringify({ model: "openai/gpt-oss-20b", messages, temperature, max_completion_tokens: maxTokens }),
+    signal: AbortSignal.timeout(55000)
    });
    if (response.ok) {
     const result = await response.json();
     const content = result?.choices?.[0]?.message?.content;
-    if (typeof content === "string" && content.trim()) return { content, model: "openai/gpt-oss-120b", provider: "groq" };
+    if (typeof content === "string" && content.trim()) return { content, model: "openai/gpt-oss-20b", provider: "groq" };
     groqFailure = "empty_response";
    } else {
     const details = await response.text().catch(() => "");
@@ -142,20 +142,11 @@ Deno.serve(async (req: Request) => {
  if (authError || !user) return reply({ error: "verified_email_required" }, 401);
  const isUnlimitedTester = (user.email ?? "").trim().toLowerCase() === "naeem1366@gmail.com";
  
-  const { data: consentProfile, error: consentProfileError } = await auth
-    .from("profiles").select("account_status").eq("id", user.id).maybeSingle();
-  const { data: familyConsent, error: familyConsentError } = await auth
-    .from("junior_family_consents").select("user_id").eq("user_id", user.id).maybeSingle();
-  if (consentProfileError || familyConsentError) return reply({ error: "account_status_unavailable" }, 500);
-  if (!consentProfile || consentProfile.account_status !== "active" || !familyConsent) {
-    return reply({ error: "family_consent_required" }, 403);
-  }
+  // Junior game studio intentionally has no face scan, qualification, or family-consent gate.
 const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
- const { data: profile, error: profileError } = await admin.from("profiles").select("birth_year").eq("id", user.id).maybeSingle();
+ const { data: profile, error: profileError } = await admin.from("profiles").select("id").eq("id", user.id).maybeSingle();
  if (profileError) return reply({ error: "account_check_failed" }, 500);
  if (!profile) return reply({ error: "profile_setup_required" }, 403);
- const birthYear = Number(profile.birth_year); const thisYear = new Date().getUTCFullYear();
- if (!Number.isFinite(birthYear) || thisYear - birthYear < 10 || thisYear - birthYear > 15) return reply({ error: "age_not_supported" }, 403);
  let body: Record<string, unknown>; try { body = await req.json(); } catch { return reply({ error: "invalid_json" }, 400); }
  const action = typeof body.action === "string" ? body.action : "";
  if (action === "list") {
@@ -232,7 +223,7 @@ const admin = createClient(url, service, { auth: { persistSession: false, autoRe
   const fallbackTitle = action === "revise" ? String(project?.title ?? "بازی من") : prompt.slice(0, 50);
   const messages = [{ role: "system", content: SYSTEM_PROMPT }, { role: "user", content: userInstruction }];
   let providerResult: {content:string;model:string;provider:string;groq_fallback_reason?:string};
-  try { providerResult = await requestCompletion(messages, action === "generate" ? 0.3 : 0.2, 2800); }
+  try { providerResult = await requestCompletion(messages, action === "generate" ? 0.3 : 0.2, 4600); }
   catch (error) {
    const message = error instanceof Error ? error.message : "unknown";
    if (message.includes("http_429")) return reply({ error: "provider_rate_limited" }, 429);
