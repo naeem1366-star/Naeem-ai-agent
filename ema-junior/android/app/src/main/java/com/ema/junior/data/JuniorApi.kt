@@ -103,8 +103,44 @@ class JuniorApi(private val auth: AuthRepository) {
     }
 
 
-    suspend fun accountStatus(managerMode: Boolean = false): JuniorApiResult<JSONObject> =
-        request(if (managerMode) "junior-account-status?manager_mode=true" else "junior-account-status", null) { it }
+    // Account gating must fail fast: the general API client has long timeouts for AI/game jobs.
+    // A cold or unreachable account-status function must not leave login hanging for 40+ seconds.
+    suspend fun accountStatus(managerMode: Boolean = false): JuniorApiResult<JSONObject> = withContext(Dispatchers.IO) {
+        val token = auth.accessToken
+        if (token.isNullOrBlank()) return@withContext JuniorApiResult(error = "برای دریافت وضعیت حساب، ابتدا وارد شو.")
+        if (!BuildConfig.SUPABASE_URL.startsWith("https://") || BuildConfig.SUPABASE_ANON_KEY.isBlank()) {
+            return@withContext JuniorApiResult(error = "تنظیمات اتصال سرور موجود نیست.")
+        }
+        try {
+            val fastClient = OkHttpClient.Builder()
+                .connectTimeout(5, TimeUnit.SECONDS)
+                .readTimeout(8, TimeUnit.SECONDS)
+                .writeTimeout(5, TimeUnit.SECONDS)
+                .callTimeout(12, TimeUnit.SECONDS)
+                .build()
+            val suffix = if (managerMode) "?manager_mode=true" else ""
+            val req = Request.Builder()
+                .url(BuildConfig.SUPABASE_URL.trimEnd('/') + "/functions/v1/junior-account-status" + suffix)
+                .addHeader("apikey", BuildConfig.SUPABASE_ANON_KEY)
+                .addHeader("Authorization", "Bearer $token")
+                .addHeader("Accept", "application/json")
+                .get().build()
+            fastClient.newCall(req).execute().use { response ->
+                val body = response.body?.string().orEmpty()
+                val json = runCatching { JSONObject(body) }.getOrNull()
+                if (!response.isSuccessful) {
+                    val code = json?.optString("error")?.takeIf { it.isNotBlank() } ?: "account_status_unavailable"
+                    return@withContext JuniorApiResult(error = "بررسی وضعیت حساب انجام نشد ($code).")
+                }
+                if (json == null) JuniorApiResult(error = "پاسخ وضعیت حساب قابل خواندن نبود.")
+                else JuniorApiResult(data = json)
+            }
+        } catch (_: IOException) {
+            JuniorApiResult(error = "بررسی حساب بیش از ۱۲ ثانیه طول کشید؛ اتصال را بررسی و دوباره تلاش کن.")
+        } catch (_: Exception) {
+            JuniorApiResult(error = "در بررسی وضعیت حساب مشکلی پیش آمد؛ دوباره تلاش کن.")
+        }
+    }
 
     suspend fun acceptFamilyConsent(): JuniorApiResult<JSONObject> = request(
         "junior-family-consent",
