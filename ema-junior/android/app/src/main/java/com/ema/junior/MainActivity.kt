@@ -23,6 +23,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -243,8 +245,11 @@ private fun JuniorApp(auth: AuthRepository) {
             containerColor = Color.Transparent,
             snackbarHost = { SnackbarHost(snackbar) },
         ) { padding ->
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            Box(Modifier.fillMaxSize().padding(padding)) {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
             Column(
-                Modifier.fillMaxSize().padding(padding).then(if (page in listOf("maker", "login-choice", "mentor", "chat")) Modifier else Modifier.verticalScroll(rememberScrollState())).then(if (page in listOf("home", "mentor", "chat", "maker", "login-choice")) Modifier.padding(start = if (page in listOf("home", "mentor", "chat", "maker", "academy", "missions", "rewards", "community", "profile")) 78.dp else 0.dp, end = 8.dp) else Modifier.padding(horizontal = 20.dp)).padding(vertical = if (page in listOf("home", "mentor", "chat", "maker", "login-choice")) 4.dp else 18.dp),
+                Modifier.fillMaxSize().then(if (page in listOf("maker", "login-choice", "mentor", "chat")) Modifier else Modifier.verticalScroll(rememberScrollState())).then(if (page in listOf("home", "mentor", "chat", "maker", "login-choice")) Modifier.padding(start = 8.dp, end = if (page in listOf("home", "mentor", "chat", "maker", "academy", "missions", "rewards", "community", "profile")) 78.dp else 8.dp) else Modifier.padding(horizontal = 20.dp)).padding(vertical = if (page in listOf("home", "mentor", "chat", "maker", "login-choice")) 4.dp else 18.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 if (page in listOf("academy", "missions", "community", "rewards", "profile", "skills", "family")) {
@@ -391,7 +396,44 @@ private fun JuniorApp(auth: AuthRepository) {
                         communityLoading = socialLoading,
                         onCommunity = { page = "community" }
                     )
-                    "mentor" -> JuniorAiMentorScreen()
+                    "mentor" -> JuniorAiMentorScreen(
+                        messages = chatMessages,
+                        busy = chatBusy,
+                        error = chatError,
+                        onSend = { question ->
+                            familyVault.recordQuestionLocally(question)
+                            val history = org.json.JSONArray()
+                            chatMessages.takeLast(8).forEach { item ->
+                                history.put(org.json.JSONObject().put("role", item.role).put("content", item.text))
+                            }
+                            chatMessages = chatMessages + MentorMessage("user", question)
+                            chatBusy = true
+                            chatError = null
+                            scope.launch {
+                                val result = juniorApi.askMentor(question, history)
+                                chatBusy = false
+                                if (result.data != null) chatMessages = chatMessages + MentorMessage("assistant", result.data)
+                                else chatError = result.error ?: "پاسخی دریافت نشد؛ دوباره تلاش کن."
+                            }
+                        },
+                        onRetry = {
+                            val question = chatMessages.lastOrNull { it.role == "user" }?.text
+                            if (!question.isNullOrBlank() && !chatBusy) {
+                                val history = org.json.JSONArray()
+                                chatMessages.dropLast(1).takeLast(8).forEach { item ->
+                                    history.put(org.json.JSONObject().put("role", item.role).put("content", item.text))
+                                }
+                                chatBusy = true
+                                chatError = null
+                                scope.launch {
+                                    val result = juniorApi.askMentor(question, history)
+                                    chatBusy = false
+                                    if (result.data != null) chatMessages = chatMessages + MentorMessage("assistant", result.data)
+                                    else chatError = result.error ?: "پاسخی دریافت نشد؛ دوباره تلاش کن."
+                                }
+                            }
+                        }
+                    )
                     "chat" -> JuniorChatScreen(
                         messages = chatMessages,
                         busy = chatBusy,
@@ -524,9 +566,11 @@ private fun JuniorApp(auth: AuthRepository) {
                 Spacer(Modifier.height(20.dp))
                 Text("یاد بگیر • کشف کن • رشد کن", color = Color(0xFFBFCBD2), fontSize = 11.sp, textAlign = TextAlign.Center)
 
+            }
+            }
         if (page in listOf("home", "mentor", "chat", "maker", "academy", "missions", "rewards", "profile", "community")) {
             NavigationRail(
-                modifier = Modifier.fillMaxHeight().padding(vertical = 12.dp).width(72.dp),
+                modifier = Modifier.align(Alignment.CenterStart).fillMaxHeight().padding(vertical = 12.dp).width(72.dp),
                 containerColor = Color(0xE6171D23),
                 contentColor = TextSoft,
                 header = { Text("ایما", color = Cyan, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, modifier = Modifier.padding(vertical = 10.dp)) }
@@ -556,6 +600,7 @@ private fun JuniorApp(auth: AuthRepository) {
                 }
             }
         }
+            }
             }
         }
     }
