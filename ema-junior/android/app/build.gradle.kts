@@ -24,6 +24,7 @@ val juniorSupabaseKey = configValue(
     "sb_publishable_iIcseg4lJ876pwpixiRVsQ_RazqY8Cp"
 )
 
+// Rebuild after restoring Junior chat message model.
 android {
     namespace = "com.ema.junior"
     compileSdk = 35
