@@ -35,6 +35,8 @@ fun AdminBillingScreen(client: BillingClient, accessToken: String, isEnglish: Bo
     var juniorOrders by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
     var juniorError by remember { mutableStateOf("") }
     var juniorWorking by remember { mutableStateOf("") }
+    var juniorPaymentInstructions by remember { mutableStateOf("") }
+    var juniorSettingsSaving by remember { mutableStateOf(false) }
     var juniorRejectId by remember { mutableStateOf("") }
     var juniorRejectReason by remember { mutableStateOf("") }
     var socialControl by remember { mutableStateOf<EmaSocialControl?>(null) }
@@ -75,7 +77,11 @@ fun AdminBillingScreen(client: BillingClient, accessToken: String, isEnglish: Bo
                     paymentInstructions = settings.instructions
                     creditsPerTomanText = settings.creditsPerToman.toString()
                 }
-                runCatching { juniorOrders = juniorBillingClient.list(accessToken); juniorError = "" }
+                runCatching {
+                    juniorOrders = juniorBillingClient.list(accessToken)
+                    juniorPaymentInstructions = juniorBillingClient.paymentInstructions(accessToken)
+                    juniorError = ""
+                }
                     .onFailure { juniorError = it.message ?: "دریافت پرداخت‌های ایما جونیور ناموفق بود." }
                 socialControl = runCatching { socialClient.adminControl(accessToken) }.getOrNull()
                 socialControl?.maintenanceMessage?.takeIf { it.isNotBlank() }?.let { socialMessage = it }
@@ -169,6 +175,29 @@ fun AdminBillingScreen(client: BillingClient, accessToken: String, isEnglish: Bo
                 }
                 "junior_payments" -> {
                     Text(if (isEnglish) "EMA Junior payment requests" else "درخواست‌های پرداخت ایما جونیور", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text("اطلاعات واریز که در کیف پول ایما جونیور به کاربران نمایش داده می‌شود", color = muted, style = MaterialTheme.typography.bodySmall)
+                    OutlinedTextField(
+                        value = juniorPaymentInstructions,
+                        onValueChange = { juniorPaymentInstructions = it.take(1500) },
+                        modifier = Modifier.fillMaxWidth(),
+                        minLines = 3,
+                        label = { Text("شماره کارت / شبا / نام صاحب حساب و راهنمای پرداخت") },
+                        colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedBorderColor = accent, unfocusedBorderColor = muted)
+                    )
+                    Button(
+                        enabled = !juniorSettingsSaving && juniorPaymentInstructions.trim().length >= 10,
+                        onClick = {
+                            scope.launch {
+                                juniorSettingsSaving = true
+                                try {
+                                    juniorBillingClient.savePaymentInstructions(accessToken, juniorPaymentInstructions)
+                                    notice = "اطلاعات واریز ایما جونیور ذخیره شد."
+                                } catch (e: Exception) { error = e.message ?: "ذخیره اطلاعات واریز جونیور ناموفق بود." }
+                                finally { juniorSettingsSaving = false }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text(if (juniorSettingsSaving) "…" else "ذخیره اطلاعات واریز جونیور") }
                     Text(
                         if (isEnglish) "Fixed packages: 500,000 toman = 500 credits · 1,000,000 toman = 1,000 credits. Credits are added only after approval."
                         else "بسته‌های ثابت: ۵۰۰ هزار تومان = ۵۰۰ کردیت · یک میلیون تومان = ۱۰۰۰ کردیت. اعتبار فقط پس از تأیید رسید اضافه می‌شود.",
