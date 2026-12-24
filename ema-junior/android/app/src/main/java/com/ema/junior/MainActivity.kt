@@ -527,7 +527,7 @@ private fun JuniorApp(auth: AuthRepository) {
 
         if (page in listOf("home", "mentor", "maker", "academy", "missions", "rewards", "profile", "community")) {
             NavigationRail(
-                modifier = Modifier.align(Alignment.CenterStart).fillMaxHeight().padding(vertical = 12.dp).width(72.dp),
+                modifier = Modifier.fillMaxHeight().padding(vertical = 12.dp).width(72.dp),
                 containerColor = Color(0xE6171D23),
                 contentColor = TextSoft,
                 header = { Text("ایما", color = Cyan, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, modifier = Modifier.padding(vertical = 10.dp)) }
