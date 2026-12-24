@@ -31,7 +31,7 @@ android {
         applicationId = "com.ema.junior"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
+        versionCode = 3
         versionName = "0.2.0-alpha"
         buildConfigField("String", "SUPABASE_URL", "\"$juniorSupabaseUrl\"")
         buildConfigField("String", "SUPABASE_ANON_KEY", "\"$juniorSupabaseKey\"")
