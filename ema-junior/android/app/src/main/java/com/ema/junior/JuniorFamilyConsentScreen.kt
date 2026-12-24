@@ -71,10 +71,10 @@ fun JuniorFamilyConsentScreen(
             Spacer(Modifier.width(8.dp))
             Text("ایما جونیور | راه‌اندازی امن", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
             Spacer(Modifier.weight(1f))
-            Text("${stage + 1} از 7", color = JuniorBlue, fontSize = 12.sp)
+            Text("${stage + 1} از 3", color = JuniorBlue, fontSize = 12.sp)
         }
         LinearProgressIndicator(
-            progress = (stage + 1) / 7f,
+            progress = (stage + 1) / 3f,
             modifier = Modifier.fillMaxWidth().height(5.dp).clip(CircleShape),
             color = JuniorBlue,
             trackColor = Color(0xFF27313B)
@@ -98,37 +98,21 @@ fun JuniorFamilyConsentScreen(
             }
             1 -> {
                 Icon(Icons.Rounded.FamilyRestroom, null, tint = JuniorBlue, modifier = Modifier.size(42.dp))
-                Text("حالا گوشی را به خانواده‌ات بده", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp, textAlign = TextAlign.Center)
-                Text("آفرین! مرحله تو انجام شد. حالا گوشی را به مادر، پدر یا سرپرست قانونی‌ات بده تا توضیحات ایما جونیور را بخوانند و اجازه استفاده را ثبت کنند.", color = JuniorWhite, fontSize = 14.sp, lineHeight = 24.sp, textAlign = TextAlign.Center)
-                InfoPanel(Icons.Rounded.Security, "حریم خصوصی", "عکس یا ویدئوی این بررسی در برنامه ذخیره یا به سرور ارسال نمی‌شود. پردازش تشخیص چهره روی همین دستگاه انجام می‌شود.")
+                Text("اطلاعات ایما جونیور برای خانواده", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp, textAlign = TextAlign.Center)
+                Text(
+                    "ایما جونیور محیط یادگیری و خلاقیت برای گروه سنی ۱۰ تا ۱۵ سال است؛ شامل گفت‌وگوی آموزشی با نیک، آموزش زبان و علوم، بازی‌سازی و تعامل اجتماعی کنترل‌شده.",
+                    color = JuniorWhite, fontSize = 13.sp, lineHeight = 22.sp, textAlign = TextAlign.Center
+                )
+                InfoPanel(Icons.Rounded.Security, "حریم خصوصی", "بررسی چهره فقط روی همین گوشی انجام می‌شود. عکس یا ویدئو ذخیره یا برای مدیر و سرور ارسال نمی‌شود.")
+                InfoPanel(Icons.Rounded.SmartToy, "دستیار هوشمند", "پرسش‌ها برای تولید پاسخ به سرویس هوش مصنوعی ارسال می‌شوند. فیلترهای ایمنی فعال‌اند اما هیچ سامانه‌ای بی‌خطا نیست.")
+                InfoPanel(Icons.Rounded.SportsEsports, "بازی‌سازی و اعتبار", "ساخت هر بازی ۷۰ کردیت و هر اصلاح ۳۰ کردیت است؛ هزینه فقط پس از ساخت و ذخیره موفق کسر می‌شود.")
+                InfoPanel(Icons.Rounded.FamilyRestroom, "نقش خانواده", "در مرحله بعد، سرپرست حاضر می‌شود، بررسی زنده دوربین را انجام می‌دهد و رضایت خود را شخصاً ثبت می‌کند.")
                 Spacer(Modifier.weight(1f))
-                Button(onClick = { stage = 2 }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2B70C9))) { Text("من گوشی را به خانواده دادم") }
+                Button(onClick = { stage = 2 }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2B70C9))) {
+                    Text("مطالعه کردم؛ ادامه به تأیید سرپرست")
+                }
             }
-            2 -> InfoPage(
-                Icons.Rounded.FamilyRestroom, "خانواده عزیز، به ایما جونیور خوش آمدید",
-                "ایما جونیور یک محیط یادگیری و خلاقیت برای کودکان و نوجوانان ۱۰ تا ۱۵ سال است. هدف ما این است که فرزندتان بتواند با کمک هوش مصنوعی یاد بگیرد، سؤال بپرسد، ایده‌هایش را به پروژه تبدیل کند و مهارت‌های تازه بسازد.",
-                "این برنامه جایگزین گفت‌وگو و همراهی خانواده نیست؛ ابزاری برای یادگیری و تجربه امن‌تر دنیای فناوری است.",
-                "ادامه و آشنایی با امکانات", { stage = 3 }
-            )
-            3 -> InfoPage(
-                Icons.Rounded.SmartToy, "گفت‌وگو با دستیار هوشمند",
-                "فرزند شما می‌تواند درباره درس‌ها، علوم، زبان، هنر، برنامه‌نویسی، رباتیک و موضوعات آموزشی سؤال کند. دستیار تلاش می‌کند پاسخ‌ها را ساده، مرحله‌به‌مرحله و متناسب با گروه سنی ارائه کند.",
-                "درخواست‌های مربوط به محتوای جنسی یا بزرگسالانه، خودآسیبی، خشونت، ساخت سلاح، مواد خطرناک، سوءاستفاده و افشای اطلاعات خصوصی باید مسدود شوند. با این حال هیچ فیلتر هوش مصنوعی صددرصد بی‌خطا نیست.",
-                "بعدی: بازی‌سازی و یادگیری", { stage = 4 }
-            )
-            4 -> InfoPage(
-                Icons.Rounded.SportsEsports, "بازی بسازید، یاد بگیرید و خلق کنید",
-                "در بخش بازی‌ساز، فرزندتان می‌تواند ایده بازی را با زبان ساده توضیح دهد و نسخه قابل اجرا بسازد؛ سپس آن را اصلاح کند و درباره منطق طراحی و برنامه‌نویسی یاد بگیرد. آکادمی نیز آموزش‌های کوتاه و پروژه‌های علمی و خلاقانه ارائه می‌کند.",
-                "هزینه یا اعتبار احتمالی قابلیت‌های ویژه، پیش از انجام عملیات باید شفاف نمایش داده شود. استفاده از سرویس‌های هوش مصنوعی ممکن است بخشی از متن درخواست را برای پردازش به ارائه‌دهنده سرویس ارسال کند.",
-                "بعدی: حریم خصوصی و ایمنی", { stage = 5 }
-            )
-            5 -> InfoPage(
-                Icons.Rounded.Shield, "حریم خصوصی، ایمنی و همراهی خانواده",
-                "ما باید داده‌های ضروری را محدود نگه داریم، دسترسی‌ها را کنترل کنیم و اطلاعات حساب را با تدابیر امنیتی محافظت کنیم. پیام‌ها برای تولید پاسخ به سرویس هوش مصنوعی متصل می‌شوند؛ بنابراین نمی‌توانیم وعده بدهیم هیچ داده‌ای هرگز از دستگاه خارج نمی‌شود یا هیچ خطری برای نشت اطلاعات وجود ندارد.",
-                "محتوای خطرناک باید با فیلترهای خودکار محدود شود. اگر نشانه‌ای از خطر جدی شناسایی شود، ممکن است برنامه راهنمایی ایمن نمایش دهد یا رویداد ایمنی را ثبت کند. در این نسخه، گزارش علایق و نشانه‌های ایمنی که در بخش خانواده نمایش داده می‌شود محلی است؛ اعلان فوری به والدین هنوز تضمین‌شده نیست. لطفاً کودک را به وارد نکردن نام کامل، نشانی، شماره تماس، رمز یا اطلاعات خصوصی دیگران راهنمایی کنید.",
-                "تأیید نهایی خانواده", { stage = 6 }
-            )
-            6 -> {
+            2 -> {
                 Icon(Icons.Rounded.VerifiedUser, null, tint = JuniorGreen, modifier = Modifier.size(40.dp))
                 Text("تأیید و فعال‌سازی خانواده", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp)
                 Text("برای فعال شدن حساب، لطفاً مراحل زیر را خود والد یا سرپرست قانونی انجام دهد.", color = JuniorWhite, fontSize = 12.sp, textAlign = TextAlign.Center)
@@ -169,7 +153,7 @@ fun JuniorFamilyConsentScreen(
                 TextButton(onClick = onDecline, enabled = !busy) { Text("موافقت ندارم؛ خروج از فرایند", color = Color(0xFFE8B95D)) }
             }
         }
-        if (stage in 2..5) {
+        if (stage == 1) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 TextButton(onClick = { stage-- }) { Text("صفحه قبل", color = JuniorWhite) }
                 TextButton(onClick = onDecline) { Text("انصراف", color = Color(0xFFE8B95D)) }
