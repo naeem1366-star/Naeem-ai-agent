@@ -15,7 +15,8 @@ data class EmaAgentTask(val id:String,val title:String,val goal:String,val statu
 data class EmaAgentModel(val id:String,val modelId:String,val name:String,val maker:String,val provider:String,val description:String,val free:Boolean,val supportsReasoning:Boolean,val estimatedCredits:Long = 0L,val pricingAvailable:Boolean = true)
 data class EmaAgentEvent(val id:String,val type:String,val message:String,val agentKey:String,val provider:String,val model:String,val createdAt:String,val fromAgentKey:String = "",val toAgentKey:String = "",val maker:String = "")
 data class EmaAgentStep(val id:String,val order:Int,val agentKey:String,val title:String,val status:String,val model:String,val provider:String,val output:String,val maker:String = "")
-data class EmaAgentTaskDetail(val task:EmaAgentTask,val steps:List<EmaAgentStep>,val events:List<EmaAgentEvent>,val finalOutput:String,val errorMessage:String,val sources:List<WebFinding> = emptyList())
+data class EmaAgentPaidQuote(val id:String,val estimatedCredits:Long,val expiresAt:String,val status:String)
+data class EmaAgentTaskDetail(val task:EmaAgentTask,val steps:List<EmaAgentStep>,val events:List<EmaAgentEvent>,val finalOutput:String,val errorMessage:String,val sources:List<WebFinding> = emptyList(),val paidQuote:EmaAgentPaidQuote? = null)
 data class EmaAgentSubmitResult(val task:EmaAgentTask,val stage:String)
 data class EmaDebateSession(val id:String,val prompt:String,val modelA:String,val modelB:String,val rounds:Int,val status:String,val summary:String,val errorMessage:String)
 data class EmaDebateTurn(val id:String,val round:Int,val speaker:String,val model:String,val provider:String,val type:String,val content:String)
@@ -64,7 +65,13 @@ class AgentClient {
             if(title.isBlank() || !url.startsWith("https://")) null
             else WebFinding(title,url,item.optString("snippet"))
         }
-        return EmaAgentTaskDetail(parseTask(task),steps,events,result.optString("summary"),task.optString("error_message"),sources)
+        val quoteJson = r.optJSONObject("paid_quote")
+        val paidQuote = quoteJson?.let { EmaAgentPaidQuote(it.optString("id"), it.optLong("estimated_credits"), it.optString("expires_at"), it.optString("status")) }
+        return EmaAgentTaskDetail(parseTask(task),steps,events,result.optString("summary"),task.optString("error_message"),sources,paidQuote)
+    }
+    suspend fun approvePaidQuote(token:String,taskId:String,quoteId:String) {
+        call(token,"/?action=approve_paid_quote&task_id="+URLEncoder.encode(taskId,"UTF-8"),"POST",
+            JSONObject().put("task_id",taskId).put("quote_id",quoteId))
     }
     suspend fun finishTask(token: String, taskId: String) {
         call(token, "/?action=finish&task_id=" + URLEncoder.encode(taskId, "UTF-8"), "POST")
