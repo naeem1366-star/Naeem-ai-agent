@@ -109,7 +109,7 @@ private fun SharedBackdrop() {
 
 @Composable
 private fun JuniorApp(auth: AuthRepository) {
-    var profileReturnPage by remember { mutableStateOf("home") }
+    var profileReturnPage by remember { mutableStateOf("mentor") }
     var email by remember { mutableStateOf(auth.userEmail) }
     var password by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
@@ -119,7 +119,7 @@ private fun JuniorApp(auth: AuthRepository) {
     val juniorApi = remember { JuniorApi(auth) }
     val appContext = LocalContext.current.applicationContext
     val familyVault = remember(appContext) { FamilyVault(appContext) }
-    var page by remember { mutableStateOf(if (!auth.hasSession) "intro" else "home") }
+    var page by remember { mutableStateOf(if (!auth.hasSession) "intro" else "mentor") }
     var courses by remember { mutableStateOf<List<JuniorCourse>>(emptyList()) }
     var missions by remember { mutableStateOf<List<JuniorMission>>(emptyList()) }
     var dataLoading by remember { mutableStateOf(false) }
@@ -151,16 +151,16 @@ private fun JuniorApp(auth: AuthRepository) {
                 when (status.data?.optString("status")) {
                     "profile_setup_required" -> page = "profileSetup"
                     // Parent approval and PIN are intentionally not part of Junior onboarding.
-                    "family_consent_required", "active" -> page = "home"
+                    "family_consent_required", "active" -> page = "mentor"
                     else -> {
                         notice = status.error ?: "اطلاعات حساب دریافت نشد؛ صفحه اصلی باز شد."
-                        page = "home"
+                        page = "mentor"
                     }
                 }
             } ?: run {
                 // A temporary account-status/network failure must not trap a saved session.
                 notice = "اتصال به سرور کامل نشد؛ می‌توانی از صفحه اصلی دوباره تلاش کنی."
-                page = "home"
+                page = "mentor"
             }
         }
     }
@@ -226,11 +226,11 @@ private fun JuniorApp(auth: AuthRepository) {
     val backTarget = when (page) {
         "lesson" -> "academy"
         "profile" -> profileReturnPage
-        "academy", "nature", "missions", "community", "rewards", "maker", "skills", "home" -> "home"
+        "academy", "nature", "missions", "community", "rewards", "maker", "skills", "home" -> "mentor"
         "login", "signup", "recover", "profileSetup" -> "login-choice"
         else -> "intro"
     }
-    BackHandler(enabled = page != "intro") {
+    BackHandler(enabled = page != "intro" && page != "mentor") {
         page = backTarget
         notice = ""
     }
@@ -325,7 +325,7 @@ private fun JuniorApp(auth: AuthRepository) {
                             scope.launch {
                                 val result = juniorApi.bootstrapProfile(handle, displayName, birthYear)
                                 profileBusy = false
-                                if (result.data != null) page = "home"
+                                if (result.data != null) page = "mentor"
                                 else profileError = when (result.error) {
                                     "age_range_not_supported" -> "سال تولد باید بین ۲۰۱۱ تا ۲۰۱۶ باشد."
                                     "handle_unavailable" -> "این شناسه قبلاً انتخاب شده؛ یکی دیگر امتحان کن."
