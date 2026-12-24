@@ -62,6 +62,8 @@ private val TextSoft = Color(0xFFE7EEF2)
 private val Muted = Color(0xFFA5B2BC)
 // Shared Junior visual language: graphite glass, silver text, cyan light and restrained gold.
 
+data class MentorMessage(val role: String, val text: String)
+
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
