@@ -1,0 +1,93 @@
+name: EMA Chat Floating UI Preview APK
+
+on:
+  push:
+    branches:
+      - "feature/chat-floating-toolbar-message-bubbles"
+    paths:
+      - "app/**"
+      - "gradle/**"
+      - "build.gradle*"
+      - "settings.gradle*"
+      - "gradle.properties"
+      - ".github/workflows/chat-floating-preview-apk.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ema-chat-floating-preview-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout feature branch
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Fetch shared intro video from main
+        run: |
+          git fetch origin main --depth=1
+          git checkout origin/main -- preview60fps.mp4
+          test -s preview60fps.mp4
+
+      - name: Decode permanent EMA signing key
+        env:
+          EMA_RELEASE_KEYSTORE_BASE64: ${{ secrets.EMA_RELEASE_KEYSTORE_BASE64 }}
+          EMA_RELEASE_STORE_PASSWORD: ${{ secrets.EMA_RELEASE_STORE_PASSWORD }}
+          EMA_RELEASE_KEY_ALIAS: ${{ secrets.EMA_RELEASE_KEY_ALIAS }}
+          EMA_RELEASE_KEY_PASSWORD: ${{ secrets.EMA_RELEASE_KEY_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$EMA_RELEASE_KEYSTORE_BASE64"
+          test -n "$EMA_RELEASE_STORE_PASSWORD"
+          test -n "$EMA_RELEASE_KEY_ALIAS"
+          test -n "$EMA_RELEASE_KEY_PASSWORD"
+          KEYSTORE_PATH="$RUNNER_TEMP/ema-release.jks"
+          printf '%s' "$EMA_RELEASE_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > "$KEYSTORE_PATH"
+          test -s "$KEYSTORE_PATH"
+          chmod 600 "$KEYSTORE_PATH"
+          echo "EMA_RELEASE_STORE_FILE=$KEYSTORE_PATH" >> "$GITHUB_ENV"
+          echo "EMA_RELEASE_STORE_PASSWORD=$EMA_RELEASE_STORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "EMA_RELEASE_KEY_ALIAS=$EMA_RELEASE_KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "EMA_RELEASE_KEY_PASSWORD=$EMA_RELEASE_KEY_PASSWORD" >> "$GITHUB_ENV"
+          keytool -list -keystore "$KEYSTORE_PATH" -storepass "$EMA_RELEASE_STORE_PASSWORD" -alias "$EMA_RELEASE_KEY_ALIAS" >/dev/null
+
+      - name: Build signed preview APK (no release publishing)
+        run: gradle --no-daemon --stacktrace --console=plain :app:assembleRelease
+
+      - name: Prepare and verify preview package
+        shell: bash
+        run: |
+          set -euo pipefail
+          SOURCE_APK="app/build/outputs/apk/release/app-release.apk"
+          test -s "$SOURCE_APK"
+          cp "$SOURCE_APK" EMA-Chat-Floating-Preview.apk
+          APK_BYTES=$(stat -c%s EMA-Chat-Floating-Preview.apk)
+          echo "Preview APK size: ${APK_BYTES} bytes"
+          test "$APK_BYTES" -gt 10000000
+          apksigner verify --verbose EMA-Chat-Floating-Preview.apk
+          sha256sum EMA-Chat-Floating-Preview.apk
+
+      - name: Upload signed test APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: EMA-Chat-Floating-Preview-${{ github.run_number }}
+          path: EMA-Chat-Floating-Preview.apk
+          if-no-files-found: error
+          retention-days: 7
