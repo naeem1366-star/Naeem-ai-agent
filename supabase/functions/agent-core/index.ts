@@ -789,8 +789,15 @@ Deno.serve(async (request: Request) => {
       });
     } catch (error) {
       const detail = error instanceof Error ? error.message : "AGENT_EXECUTION_FAILED";
-      await updateTask(taskId, { status: "failed", error_code: detail.slice(0, 100), error_message: detail.slice(0, 500), completed_at: new Date().toISOString() }).catch(() => null);
-      await event(taskId, "task_failed", "اجرای مأموریت متوقف شد؛ جزئیات خطا ثبت شد.", { code: detail.slice(0, 120) }).catch(() => null);
+      const freePoolExhausted = /ALL_AGENT_MODELS_FAILED|ALL_FREE_AGENT_MODELS_COOLING_DOWN|NO_VERIFIED_FREE_AGENT_MODELS|NO_VERIFIED_FREE_MODEL_FOR_AGENT/.test(detail);
+      if (freePoolExhausted) {
+        const message = "همه مسیرهای رایگان قابل‌استفاده بررسی شدند، اما برای ادامه پاسخ‌گو نبودند. هیچ کردیتی مصرف نشده است. برای استفاده از مدل پولی باید ابتدا قیمت معتبر و مبلغ دقیق نمایش داده شود و تأیید جداگانه بگیریم؛ این مأموریت فعلاً متوقف مانده است.";
+        await updateTask(taskId, { status: "awaiting_paid_quote", error_code: "FREE_MODELS_EXHAUSTED", error_message: message, completed_at: null }).catch(() => null);
+        await event(taskId, "paid_quote_required", message, { free_first: true, free_fallbacks_exhausted: true, paid_execution_started: false, wallet_debit: false }).catch(() => null);
+      } else {
+        await updateTask(taskId, { status: "failed", error_code: detail.slice(0, 100), error_message: detail.slice(0, 500), completed_at: new Date().toISOString() }).catch(() => null);
+        await event(taskId, "task_failed", "اجرای مأموریت متوقف شد؛ جزئیات خطا ثبت شد.", { code: detail.slice(0, 120) }).catch(() => null);
+      }
       console.error("EMA task execution failed", taskId, detail.slice(0, 200));
     }
   };
@@ -871,7 +878,7 @@ Deno.serve(async (request: Request) => {
         return { ...model, estimatedCredits: model.free ? 0 : estimate,
           pricingAvailable: model.free || (Number(model.inputRate || 0) > 0 || Number(model.outputRate || 0) > 0) };
       });
-      return reply({ models: enriched, refreshed_at: new Date().toISOString(), source: "live_verified_free_catalog", free_only: true, automatic_premium_only: false, billing: "none_free_routes_only",
+      return reply({ models: enriched, refreshed_at: new Date().toISOString(), source: "live_verified_free_catalog", free_only: true, automatic_premium_only: false, billing: "none_free_routes_only", policy: { selection: "free_first", paid_fallback: "requires_exact_quote_and_explicit_user_approval", auto_paid_execution: false, unknown_price_execution: false },
         engine: { version: "0.4.0", agent_roles: 5, bounded_model_fallback: true, review_revision: true, execution_budget_ms: 140000 },
         web_search: { configured: !!Deno.env.get("EMA_SEARCH_API_KEY"), provider: Deno.env.get("EMA_SEARCH_PROVIDER") || "brave" } });
     }
