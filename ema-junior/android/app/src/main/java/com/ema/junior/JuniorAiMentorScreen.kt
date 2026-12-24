@@ -23,6 +23,7 @@ import android.graphics.Color as AndroidColor
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.webkit.WebViewAssetLoader
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -90,18 +91,22 @@ fun JuniorAiMentorScreen(
                         setBackgroundColor(AndroidColor.TRANSPARENT)
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
-                        settings.allowFileAccess = true
-                        settings.allowContentAccess = true
-                        settings.allowFileAccessFromFileURLs = true
-                        settings.allowUniversalAccessFromFileURLs = true
-                        settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+                        settings.allowFileAccess = false
+                        settings.allowContentAccess = false
+                        settings.javaScriptCanOpenWindowsAutomatically = false
                         webChromeClient = object : WebChromeClient() {
                             override fun onConsoleMessage(message: android.webkit.ConsoleMessage): Boolean {
                                 android.util.Log.e("ImaJuniorRobot", "JS: ${message.message()} at ${message.sourceId()}:${message.lineNumber()}")
                                 return true
                             }
                         }
+                        val assetLoader = WebViewAssetLoader.Builder()
+                            .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(ctx))
+                            .build()
                         webViewClient = object : WebViewClient() {
+                            override fun shouldInterceptRequest(view: WebView, request: android.webkit.WebResourceRequest): android.webkit.WebResourceResponse? {
+                                return assetLoader.shouldInterceptRequest(request.url)
+                            }
                             override fun onPageFinished(view: WebView, url: String) {
                                 view.evaluateJavascript(
                                     "setTimeout(function(){if(window.naeemRobot){window.naeemRobot.transparent();window.naeemRobot.greet(4);}else{document.getElementById('err').style.display='block';}},1200);",
@@ -112,7 +117,7 @@ fun JuniorAiMentorScreen(
                                 android.util.Log.e("ImaJuniorRobot", "WebView load error: ${error.description}")
                             }
                         }
-                        loadUrl("file:///android_asset/naeem-robot-v2.html")
+                        loadUrl("https://appassets.androidplatform.net/assets/naeem-robot-v2.html")
                     }
                 },
                 update = { view ->
