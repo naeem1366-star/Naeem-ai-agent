@@ -830,7 +830,7 @@ Deno.serve(async (request: Request) => {
         try {
           if (!lastFailedStep || !lastPlan.length) throw new Error("FAILED_STEP_CONTEXT_MISSING");
           const allocations: any[] = [];
-          for (const role of lastPlan.slice(lastFailedIndex)) {
+          for (const role of lastPlan) {
             const estimateMessages = [
               { role: "system", content: "تو متخصص اجرایی دفتر EMA هستی. خروجی واقعی و ساختارمند ارائه کن." },
               { role: "user", content: "عنوان پروژه: " + title + "\nهدف: " + goal + "\nنقش: " + role.title + "\nوظیفه: " + role.instruction + "\nخروجی قابل تحویل تولید کن.\nزمینه احتمالی منابع، گفت‌وگو و خروجی همکاران برای برآورد محافظه‌کارانه: " + "x".repeat(10000) },
