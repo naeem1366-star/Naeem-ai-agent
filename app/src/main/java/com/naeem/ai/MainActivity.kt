@@ -3506,6 +3506,12 @@ fun NaeemApp(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
+                            Surface(
+                                color = Color(0xE0202429),
+                                shape = RoundedCornerShape(22.dp),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x334F5B68))
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                             Box {
                                 Surface(
                                     onClick = { showComposerModeMenu = true },
@@ -3649,7 +3655,14 @@ fun NaeemApp(
                                     Icon(Icons.Default.ExpandMore, null, tint = SupraGlass.Ice, modifier = Modifier.size(14.dp))
                                 }
                             }
+                                }
+                            }
                             Spacer(Modifier.weight(1f))
+                            Surface(
+                                color = Color(0xE0202429),
+                                shape = RoundedCornerShape(22.dp),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x334F5B68))
+                            ) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                                 IconButton(
                                     onClick = { showHub = true },
@@ -3698,6 +3711,7 @@ fun NaeemApp(
 
 
 
+                            }
                             }
                         }
                         if (showEmaChatModelPicker) {
@@ -4616,6 +4630,12 @@ fun NaeemApp(
                         }
                         CompositionLocalProvider(LocalMinimumInteractiveComponentEnforcement provides false) {
                         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                        Surface(
+                            color = Color(0xE0202429),
+                            shape = RoundedCornerShape(28.dp),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x334F5B68)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
@@ -4736,6 +4756,7 @@ fun NaeemApp(
                             ) {
                                 Icon(Icons.Default.ArrowUpward, contentDescription = if (emaPicker.selectedComposerModelType == "image") "ساخت تصویر" else "ارسال", tint = if (!busy && (prompt.isNotBlank() || !selectedImageBase64.isNullOrBlank() || !selectedFileText.isNullOrBlank() || selectedChatImageBase64s.isNotEmpty())) Ink else Muted)
                             }
+                        }
                         }
                         }
                         }
