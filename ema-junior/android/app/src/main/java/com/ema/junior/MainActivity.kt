@@ -511,7 +511,7 @@ private fun JuniorApp(auth: AuthRepository) {
                         onLogout = {
                             scope.launch {
                                 auth.signOut()
-                                page = "intro"
+                                page = "login-choice"
                                 notice = ""
                             }
                         }
