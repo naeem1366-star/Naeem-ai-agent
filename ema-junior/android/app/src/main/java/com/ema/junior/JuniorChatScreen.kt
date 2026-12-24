@@ -28,12 +28,12 @@ fun JuniorChatScreen(
 ) {
     var draft by remember { mutableStateOf("") }
     Column(
-        Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 10.dp),
+        Modifier.fillMaxWidth().heightIn(min = 390.dp, max = 620.dp).imePadding().padding(horizontal = 12.dp, vertical = 6.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Column(Modifier.fillMaxWidth()) {
-            Text("چت ایما", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
-            Text("گفت‌وگوی مستقل با هوش مصنوعی ایما؛ جدا از صفحه و شخصیت ربات نیک.",
+            Text("چت ایما", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
+            Text("گفت‌وگوی مستقل با هوش مصنوعی ایما.",
                 color = Color(0xFFB8C5CF), fontSize = 12.sp)
         }
         Surface(
