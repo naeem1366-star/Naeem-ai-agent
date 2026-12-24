@@ -491,9 +491,20 @@ Deno.serve(async (request: Request) => {
         communication_mode: communicationMode,
         collaboration_policy: communicationMode === "roundtable" ? "bounded_peer_handoff_and_review" : "ordered_handoff",
       });
-      const models = await getModels();
-      if (!models.some((item: any) => item.free === true)) throw new Error("NO_VERIFIED_FREE_AGENT_MODELS");
-      // Hard boundary: agent workspaces may use verified-free models only.
+      let models = await getModels();
+      if (!models.some((item: any) => item.free === true)) {
+        const approvedRows = await db("agent_paid_quotes?select=id,quote_payload&task_id=eq." + encodeURIComponent(taskId) +
+          "&user_id=eq." + encodeURIComponent(userId) + "&status=eq.approved&expires_at=gt." + encodeURIComponent(new Date().toISOString()) +
+          "&order=created_at.desc&limit=1").catch(() => []);
+        const approvedAllocations = Array.isArray(approvedRows?.[0]?.quote_payload?.allocations) ? approvedRows[0].quote_payload.allocations : [];
+        const approvedModel = String(approvedAllocations[0]?.model || "");
+        if (approvedRows?.[0]?.id && approvedModel) {
+          models = [{ id: "approved-paid:" + approvedModel, modelId: approvedModel, name: approvedModel,
+            maker: "Paid AI", provider: "NetArz", description: "مدل پولی مجاز با پیش‌فاکتور تأییدشده",
+            free: false, supportsReasoning: false, contextWindow: 0, inputRate: 0, outputRate: 0 }];
+        }
+      }
+      // Hard boundary: agent workspaces may use verified-free models only unless a task-bound quote was approved.
       // Even if a future catalogue change returns paid entries, they never enter the roster or failover pool.
       const uniqueCallableModels = [...new Map(
         models.filter((item: any) => item?.free === true && typeof item?.id === "string" && item.id.trim())
@@ -519,6 +530,7 @@ Deno.serve(async (request: Request) => {
       const preferred: any[] = [...providerGroups.values()]
         .map((group) => [...group].sort((a: any, b: any) => modelRank(b) - modelRank(a))[0])
         .filter(Boolean);
+      if (!preferred.length && models.length && models[0]?.free !== true) preferred.push(models[0]);
       // Keep a diverse five-person roster, but let failover inspect every free
       // model (including second/third choices from the same provider family).
       const fallbackPool: any[] = [...uniqueCallableModels].sort((a: any, b: any) => modelRank(b) - modelRank(a));
@@ -602,6 +614,9 @@ Deno.serve(async (request: Request) => {
         { key: "critic", title: "منتقد مستقل", task: "خروجی و پیام همکاران را از دید مخالف نقد کن؛ نقص‌ها، تناقض‌ها و راه‌های شکست را با اولویت مشخص کن." },
         { key: "quality", title: "کنترل کیفیت و تحویل", task: "نقدها و اصلاح‌ها را جمع‌بندی کن؛ خروجی نهایی قابل تحویل را همراه منابع، محدودیت‌ها و کارهای انجام‌نشده ارائه بده." },
       );
+      lastPlan = roles.map((role, index) => ({
+        step_order: index + 1, agent_key: role.key, title: role.title, instruction: role.task,
+      }));
       const roleScore = (model: any, roleKey: string) => {
         const identity = (String(model.modelId || "") + " " + String(model.name || "") + " " + String(model.maker || "")).toLowerCase();
         const reasoning = model.supportsReasoning === true;
@@ -828,7 +843,7 @@ Deno.serve(async (request: Request) => {
       const freePoolExhausted = /ALL_AGENT_MODELS_FAILED|ALL_FREE_AGENT_MODELS_COOLING_DOWN|NO_VERIFIED_FREE_AGENT_MODELS|NO_VERIFIED_FREE_MODEL_FOR_AGENT/.test(detail);
       if (freePoolExhausted) {
         try {
-          if (!lastFailedStep || !lastPlan.length) throw new Error("FAILED_STEP_CONTEXT_MISSING");
+          if (!lastPlan.length) throw new Error("FAILED_STEP_CONTEXT_MISSING");
           const allocations: any[] = [];
           for (const role of lastPlan) {
             const estimateMessages = [
