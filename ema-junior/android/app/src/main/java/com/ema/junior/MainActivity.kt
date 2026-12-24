@@ -120,7 +120,7 @@ private fun JuniorApp(auth: AuthRepository) {
     val juniorApi = remember { JuniorApi(auth) }
     val appContext = LocalContext.current.applicationContext
     val familyVault = remember(appContext) { FamilyVault(appContext) }
-    var page by remember { mutableStateOf(if (!auth.hasSession) "intro" else "mentor") }
+    var page by remember { mutableStateOf(if (!auth.hasSession) "login-choice" else "mentor") }
     var courses by remember { mutableStateOf<List<JuniorCourse>>(emptyList()) }
     var missions by remember { mutableStateOf<List<JuniorMission>>(emptyList()) }
     var dataLoading by remember { mutableStateOf(false) }
@@ -223,16 +223,16 @@ private fun JuniorApp(auth: AuthRepository) {
         "familyConsent" -> "familyConsent"
         "profileSetup" -> "profileSetup"
         "login", "signup", "recover" -> "login-choice"
-        else -> "intro"
+        else -> "login-choice"
     }
-    BackHandler(enabled = page != "intro" && page != "mentor") {
+    BackHandler(enabled = page != "login-choice" && page != "mentor") {
         page = backTarget
         notice = ""
     }
 
     Box(Modifier.fillMaxSize()) {
         JuniorBackdrop()
-        if (page in listOf("intro", "login-choice", "login", "signup", "recover")) {
+        if (page in listOf("login-choice", "login", "signup", "recover")) {
             AsyncImage(model = ImageRequest.Builder(LocalContext.current).data("https://lh3.googleusercontent.com/d/1ZnAdXgsmkbTGzBdWH3rwsvKfxUm1b2pJ=w1600").crossfade(true).build(), contentDescription = "تصویر پس‌زمینه ایما جونیور", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             // Keep the supplied artwork behind the actual email/password form too.
             if (page in listOf("login", "signup", "recover")) {
@@ -264,7 +264,7 @@ private fun JuniorApp(auth: AuthRepository) {
             }
         ) { padding ->
             Column(
-                Modifier.fillMaxSize().padding(padding).then(if (page in listOf("maker", "intro", "login-choice")) Modifier else Modifier.verticalScroll(rememberScrollState())).then(if (page in listOf("home", "mentor", "maker", "intro", "login-choice")) Modifier else Modifier.padding(horizontal = 20.dp)).padding(vertical = if (page in listOf("home", "mentor", "maker", "intro", "login-choice")) 4.dp else 18.dp),
+                Modifier.fillMaxSize().padding(padding).then(if (page in listOf("maker", "login-choice")) Modifier else Modifier.verticalScroll(rememberScrollState())).then(if (page in listOf("home", "mentor", "maker", "login-choice")) Modifier else Modifier.padding(horizontal = 20.dp)).padding(vertical = if (page in listOf("home", "mentor", "maker", "login-choice")) 4.dp else 18.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 if (page in listOf("academy", "missions", "community", "rewards", "profile", "skills", "family")) {
@@ -279,13 +279,12 @@ private fun JuniorApp(auth: AuthRepository) {
                     }
                 }
                 when (page) {
-                    "intro" -> JuniorIntroScreen(
+                    "login-choice" -> JuniorLoginChoiceScreen(
                         managerMode = managerMode,
                         onManagerMode = { managerMode = it; auth.setManagerModeEnabled(it) },
-                        onContinue = { page = if (managerMode || familyVault.consentAccepted) "login-choice" else "familyConsent" },
-                        onExistingAccount = { page = "login-choice" }
+                        onLogin = { page = "login" },
+                        onSignup = { page = "signup" }
                     )
-                    "login-choice" -> JuniorLoginChoiceScreen(onLogin = { page = "login" }, onSignup = { page = "signup" })
                     "login", "signup", "recover" -> AuthScreen(
                         page = page, email = email, password = password, busy = busy, notice = notice,
                         managerMode = managerMode, onManagerMode = { managerMode = it; auth.setManagerModeEnabled(it) },
@@ -384,7 +383,7 @@ private fun JuniorApp(auth: AuthRepository) {
                         onDecline = {
                             scope.launch {
                                 auth.signOut()
-                                page = "intro"
+                                page = "login-choice"
                                 notice = "بدون رضایت خانواده، ورود به ایما جونیور انجام نمی‌شود."
                             }
                         }
@@ -635,11 +634,11 @@ fun BrandHeader(compact: Boolean = false) {
     }
 }
 @Composable
-private fun JuniorIntroScreen(
+private fun JuniorLoginChoiceScreen(
     managerMode: Boolean,
     onManagerMode: (Boolean) -> Unit,
-    onContinue: () -> Unit,
-    onExistingAccount: () -> Unit
+    onLogin: () -> Unit,
+    onSignup: () -> Unit
 ) {
     Column(
         Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 18.dp),
@@ -657,18 +656,6 @@ private fun JuniorIntroScreen(
             }
         }
         Spacer(Modifier.height(14.dp))
-        GradientButton("بزن بریم!", onContinue)
-        TextButton(onClick = onExistingAccount) { Text("قبلاً حساب دارم؛ ورود", color = TextSoft) }
-    }
-}
-
-@Composable
-private fun JuniorLoginChoiceScreen(onLogin: () -> Unit, onSignup: () -> Unit) {
-    Column(
-        Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 18.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Spacer(Modifier.weight(1f))
         GradientButton("ورود", onLogin)
         Spacer(Modifier.height(12.dp))
         OutlinedButton(
@@ -737,19 +724,6 @@ private fun AuthScreen(
         }
         Spacer(Modifier.height(8.dp))
         if (page == "login") {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(checked = managerMode, onCheckedChange = onManagerMode, colors = CheckboxDefaults.colors(checkedColor = Cyan))
-                Column(Modifier.weight(1f)) {
-                    Text("من مدیر هستم", color = TextSoft, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                    Text("فقط حساب مدیر ثبت‌شده می‌تواند از مراحل راه‌اندازی عبور کند.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
-                }
-                Icon(Icons.Rounded.AdminPanelSettings, null, tint = if (managerMode) Cyan else Muted)
-            }
-            if (managerMode && email.trim().equals("naeem1366@gmail.com", ignoreCase = true)) {
-                Text("ایمیل مدیر وارد شده؛ پس از ورود، سرور دسترسی مدیر را بررسی می‌کند.", color = Cyan, fontSize = 11.sp, textAlign = TextAlign.Center)
-            } else if (managerMode) {
-                Text("این ایمیل با حساب مدیر ثبت‌شده مطابقت ندارد.", color = Gold, fontSize = 11.sp, textAlign = TextAlign.Center)
-            }
             TextButton(onClick = onResend, enabled = !busy && email.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
                 Text("ارسال دوباره ایمیل تأیید", color = Cyan)
             }
