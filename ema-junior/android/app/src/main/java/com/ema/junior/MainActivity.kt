@@ -154,15 +154,6 @@ private fun JuniorApp(auth: AuthRepository) {
             val accountState = status?.data?.optString("status")
             when {
                 accountState == "profile_setup_required" -> page = "profileSetup"
-                accountState == "family_consent_required" && familyVault.consentAccepted -> {
-                    guardianRequesting = true
-                    val consentResult = juniorApi.acceptFamilyConsent()
-                    guardianRequesting = false
-                    if (consentResult.data != null) {
-                        familyVault.clearPendingFamilyConsent()
-                        page = "mentor"
-                    } else { page = "familyConsent"; safetyMessage = consentResult.error ?: "ثبت تأیید خانواده انجام نشد." }
-                }
                 accountState == "family_consent_required" -> page = "familyConsent"
                 accountState == "active" -> page = "mentor"
                 status?.data == null -> {
@@ -363,15 +354,7 @@ private fun JuniorApp(auth: AuthRepository) {
                                 val result = juniorApi.bootstrapProfile(handle, displayName, birthYear)
                                 profileBusy = false
                                 if (result.data != null) {
-                                    if (familyVault.consentAccepted) {
-                                        guardianRequesting = true
-                                        val consentResult = juniorApi.acceptFamilyConsent()
-                                        guardianRequesting = false
-                                        if (consentResult.data != null) {
-                                            familyVault.clearPendingFamilyConsent()
-                                            page = "mentor"
-                                        } else { page = "familyConsent"; safetyMessage = consentResult.error ?: "ثبت رضایت خانواده انجام نشد." }
-                                    } else page = "familyConsent"
+                                    page = "familyConsent"
                                 } else profileError = when (result.error) {
                                     "age_range_not_supported" -> "سال تولد باید بین ۲۰۱۱ تا ۲۰۱۶ باشد."
                                     "handle_unavailable" -> "این شناسه قبلاً انتخاب شده؛ یکی دیگر امتحان کن."
