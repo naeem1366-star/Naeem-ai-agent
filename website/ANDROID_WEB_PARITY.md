@@ -229,3 +229,14 @@ This audit supersedes the older version-83 baseline above for determining what i
 - Test one real agent task with an authenticated account, inspect its step/event/result records, and reconcile actual wallet debit against the model usage. The agent workflow is bounded to approximately 140 seconds and may fail if no callable paid model is available.
 - Test Telegram status and setup with an administrator account; verify the bot webhook, account linking, message reply and image-confirm flow end to end.
 - Complete OAuth and server-side actions for Gmail, GitHub, Canva and Higgsfield before enabling their connect buttons.
+
+
+### Main web chat workspace update — 2026-12-24
+
+- Added a unified floating composer for the primary web chat. Request categories are Chat, Image, Video, Music and App Builder; the existing secure chat/media request handlers remain the execution layer.
+- Provider filtering is populated from the live model catalogue's `owned_by` metadata, and the model selector only shows models matching the selected provider/category. The internal secure gateway route identifiers remain unchanged; the UI does not expose the Gisoo transport label.
+- Attachment, microphone, text/live mode and send controls now share one composer frame. EMA Plus, Tools and Security shortcuts remain independent controls without stacked card backgrounds.
+- Renamed the agent workspace to **ایما اینتلیجنت / EMA Intelligent** while retaining the existing authenticated `agent-core` task workflow and its explicit cost confirmation.
+- Existing wallet, credit top-up, subscription order and billing code was not changed.
+- Added service-worker cache v65 and deployment/PR syntax checks for the new toolbar assets.
+- Verification required before calling this fully complete: CI syntax checks, Pages deployment, then signed-in real-browser checks of live model catalogue filtering, chat response, inline image generation/editing, App Builder navigation and agent task execution. Wallet/subscription flows should be smoke-tested for regression but were not modified.

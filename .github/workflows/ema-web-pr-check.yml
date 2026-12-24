@@ -17,6 +17,8 @@ jobs:
           node --check website/ema-modules.js
           node --check website/ema-account.js
           node --check website/ema-social.js
+          node --check website/ema-core-spaces.js
+          node --check website/ema-floating-toolbar.js
           node --check website/ema-particle-welcome.js
           node --check website/ema-particle-orb.js
           node --check app/src/main/assets/ema-particle-orb.js
@@ -32,6 +34,7 @@ jobs:
           if (index.includes('id="ema-welcome-enter"')) throw new Error('Homepage intro must not show a manual entry button');
           if (!index.includes('ema-welcome-splash') || !index.includes('ema-welcome-orb')) throw new Error('EMA welcome splash missing');
           if (!index.includes('ema-landing-orb') || !app.includes('ema-chat-orb')) throw new Error('Particle orb placement missing');
+          if (!app.includes('ema-floating-toolbar.css') || !app.includes('ema-floating-toolbar.js')) throw new Error('EMA floating toolbar assets are not wired into the app');
           if (!app.includes('ema-chat-particle-orb.js') || !index.includes('ema-particle-orb.js')) throw new Error('Page-specific particle engines are not loaded');
           const web = fs.readFileSync('website/ema-particle-orb.js', 'utf8');
           const android = fs.readFileSync('app/src/main/assets/ema-particle-orb.js', 'utf8');

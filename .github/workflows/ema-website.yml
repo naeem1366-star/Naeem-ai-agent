@@ -27,6 +27,7 @@ jobs:
           node --check website/ema-account.js
           node --check website/ema-social.js
           node --check website/ema-core-spaces.js
+          node --check website/ema-floating-toolbar.js
           node --check website/ema-particle-welcome.js
           node --check website/ema-particle-orb.js
           node --check website/ema-entry-flow.js
@@ -35,7 +36,7 @@ jobs:
           const fs = require('node:fs');
           const vm = require('node:vm');
           const html = fs.readFileSync('website/app.html', 'utf8');
-          for (const asset of ['ema-modules.js', 'ema-account.js', 'ema-social.js', 'ema-core-spaces.js', 'ema-modules.css', 'ema-account.css', 'ema-social.css', 'ema-core-spaces.css', 'ema-entry-flow.js']) {
+          for (const asset of ['ema-modules.js', 'ema-account.js', 'ema-social.js', 'ema-core-spaces.js', 'ema-modules.css', 'ema-account.css', 'ema-social.css', 'ema-core-spaces.css', 'ema-floating-toolbar.js', 'ema-floating-toolbar.css', 'ema-entry-flow.js']) {
             if (!fs.existsSync('website/' + asset) || !html.includes(asset)) throw new Error('Missing web asset: ' + asset);
           }
           if (!html.includes('id="ema-app-intro"') || !html.includes('id="authGateGoogleBtn"') || !html.includes('id="authGateError"') || !html.includes('id="chatTaskMode"') || !html.includes('id="chatTaskModel"') || !html.includes('signInGoogle')) throw new Error('Missing app entry, visible Google login status, or chat media selectors');
@@ -45,6 +46,7 @@ jobs:
           const entryFlow = fs.readFileSync('website/ema-entry-flow.js', 'utf8');
           if (!entryFlow.includes('ema_home_intro_seen_v3') || !entryFlow.includes("addEventListener('ended'") || entryFlow.includes("location.href='app.html?intro=done'")) throw new Error('Intro must auto-advance to the website and sign-in after the video ends');
           if (html.includes('ورود با ایمیل') || html.includes('id="authEmail"') || html.includes('id="authPassword"')) throw new Error('Web app login must be Google-only');
+          if (!html.includes('ema-floating-toolbar.css') || !html.includes('ema-floating-toolbar.js')) throw new Error('Missing unified EMA floating toolbar assets');
           if (!html.includes('id="view-tool-workspace"')) throw new Error('Missing module workspace view');
           for (const id of ['view-plus', 'view-plugins', 'agentsNav']) if (!html.includes('id="' + id + '"')) throw new Error('Missing core web space: ' + id);
           if (!html.includes('data-view="plus"') || !html.includes('data-view="plugins"')) throw new Error('Missing EMA Plus or connector navigation');
