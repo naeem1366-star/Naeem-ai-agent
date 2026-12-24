@@ -92,14 +92,24 @@ fun JuniorAiMentorScreen(
                         settings.domStorageEnabled = true
                         settings.allowFileAccess = true
                         settings.allowContentAccess = true
-                        settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
-                        webChromeClient = WebChromeClient()
+                        settings.allowFileAccessFromFileURLs = true
+                        settings.allowUniversalAccessFromFileURLs = true
+                        settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+                        webChromeClient = object : WebChromeClient() {
+                            override fun onConsoleMessage(message: android.webkit.ConsoleMessage): Boolean {
+                                android.util.Log.e("ImaJuniorRobot", "JS: ${message.message()} at ${message.sourceId()}:${message.lineNumber()}")
+                                return true
+                            }
+                        }
                         webViewClient = object : WebViewClient() {
                             override fun onPageFinished(view: WebView, url: String) {
                                 view.evaluateJavascript(
-                                    "setTimeout(function(){if(window.naeemRobot){window.naeemRobot.transparent();window.naeemRobot.greet(4);}},1200);",
+                                    "setTimeout(function(){if(window.naeemRobot){window.naeemRobot.transparent();window.naeemRobot.greet(4);}else{document.getElementById('err').style.display='block';}},1200);",
                                     null
                                 )
+                            }
+                            override fun onReceivedError(view: WebView, request: android.webkit.WebResourceRequest, error: android.webkit.WebResourceError) {
+                                android.util.Log.e("ImaJuniorRobot", "WebView load error: ${error.description}")
                             }
                         }
                         loadUrl("file:///android_asset/naeem-robot-v2.html")
