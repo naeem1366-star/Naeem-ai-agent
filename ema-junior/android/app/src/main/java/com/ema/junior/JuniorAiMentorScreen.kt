@@ -194,5 +194,4 @@ fun JuniorAiMentorScreen(
             }
         }
     }
-    }
 }
