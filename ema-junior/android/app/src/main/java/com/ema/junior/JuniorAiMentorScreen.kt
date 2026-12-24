@@ -103,16 +103,29 @@ fun JuniorAiMentorScreen(
         ) {
             AndroidView(
                 factory = { ctx ->
-                    Nick3DView(ctx).apply {
-                        robotView.value = this
-                        setNickState(if (isNickSpeaking) "speaking" else "idle")
+                    android.webkit.WebView(ctx).apply {
+                        setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                        setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null)
+                        settings.javaScriptEnabled = true
+                        settings.domStorageEnabled = true
+                        settings.allowFileAccess = true
+                        settings.allowContentAccess = true
+                        settings.allowFileAccessFromFileURLs = true
+                        settings.allowUniversalAccessFromFileURLs = true
+                        settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+                        webViewClient = android.webkit.WebViewClient()
+                        loadUrl("file:///android_asset/naeem-robot-v2.html")
+                        robotView.value = null
                     }
                 },
                 update = { view ->
-                    // Native OpenGL robot: no CDN, JavaScript module, or WebView network dependency.
-                    view.setNickState(if (isNickSpeaking) "speaking" else "idle")
+                    view.evaluateJavascript(
+                        if (isNickSpeaking) "window.naeemRobot && window.naeemRobot.talk(60)"
+                        else "window.naeemRobot && window.naeemRobot.idle()",
+                        null
+                    )
                 },
-                modifier = Modifier.size(width = 148.dp, height = 184.dp)
+                modifier = Modifier.size(width = 190.dp, height = 220.dp)
             )
             Box(Modifier.weight(1f)) {
                 Surface(
