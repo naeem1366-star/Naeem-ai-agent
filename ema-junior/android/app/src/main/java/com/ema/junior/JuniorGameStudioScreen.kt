@@ -40,7 +40,7 @@ private val StudioBg = Color(0xFF0B0E12)
 private val StudioCard = Color(0xFF1A2026)
 private val StudioText = Color(0xFF20272E)
 private val StudioMuted = Color(0xFFA5B2BC)
-private val StudioCyan = Color(0xFF55DAD2)
+private val StudioCyan = Color(0xFF4A9DFF)
 private val StudioGold = Color(0xFFE8B95D)
 
 @Composable
@@ -177,7 +177,7 @@ fun JuniorGameStudioScreen(api: JuniorApi, onBack: () -> Unit) {
         }
 
         Column(
-            Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF26343D), Color(0xFF29343A)))).padding(16.dp),
+            Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF202E40), Color(0xFF29343A)))).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(11.dp)
         ) {
             Text("۱. بازی‌ای که می‌خواهی بسازی را توضیح بده", color = StudioText, fontWeight = FontWeight.Bold, fontSize = 15.sp)
@@ -208,7 +208,7 @@ fun JuniorGameStudioScreen(api: JuniorApi, onBack: () -> Unit) {
                     FilterChip(
                         selected = genre == item, onClick = { genre = item },
                         label = { Text(item, fontSize = 10.sp) },
-                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Color(0xFF254D4B), selectedLabelColor = StudioText, labelColor = StudioMuted)
+                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Color(0xFF233F63), selectedLabelColor = StudioText, labelColor = StudioMuted)
                     )
                 }
             }
