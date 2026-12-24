@@ -222,6 +222,7 @@ private fun JuniorApp(auth: AuthRepository) {
         "lesson" -> "academy"
         "profile" -> profileReturnPage
         "academy", "nature", "missions", "community", "rewards", "maker", "skills", "home" -> "mentor"
+        "wallet" -> "home"
         "familyConsent" -> "familyConsent"
         "profileSetup" -> "profileSetup"
         "login", "signup", "recover" -> "login-choice"
@@ -511,6 +512,7 @@ private fun JuniorApp(auth: AuthRepository) {
                         onProfile = { profileReturnPage = "community"; page = "profile" }
                     )
                     "rewards" -> JuniorRewardsScreen(wallet = rewardsData, loading = rewardsLoading, error = rewardsError)
+                    "wallet" -> JuniorWalletScreen(api = juniorApi, onBack = { page = "home" })
                     "maker" -> JuniorGameStudioScreen(api = juniorApi, onBack = { page = "mentor" })
                     "skills" -> JuniorSkillsScreen(onBack = { page = "mentor" })
                     "profile" -> ProfileScreen(
