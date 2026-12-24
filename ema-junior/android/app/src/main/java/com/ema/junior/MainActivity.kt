@@ -270,7 +270,11 @@ private fun JuniorApp(auth: AuthRepository) {
                     }
                 }
                 when (page) {
-                    "intro" -> JuniorIntroScreen(onContinue = { page = "login-choice" })
+                    "intro" -> JuniorIntroScreen(
+                        managerMode = managerMode,
+                        onManagerMode = { managerMode = it; auth.setManagerModeEnabled(it) },
+                        onContinue = { page = if (managerMode) "login-choice" else "familyConsent" }
+                    )
                     "login-choice" -> JuniorLoginChoiceScreen(onLogin = { page = "login" }, onSignup = { page = "signup" })
                     "login", "signup", "recover" -> AuthScreen(
                         page = page, email = email, password = password, busy = busy, notice = notice,
@@ -322,8 +326,15 @@ private fun JuniorApp(auth: AuthRepository) {
                             scope.launch {
                                 val result = juniorApi.bootstrapProfile(handle, displayName, birthYear)
                                 profileBusy = false
-                                if (result.data != null) page = "familyConsent"
-                                else profileError = when (result.error) {
+                                if (result.data != null) {
+                                    if (familyVault.consentAccepted) {
+                                        guardianRequesting = true
+                                        val consentResult = juniorApi.acceptFamilyConsent()
+                                        guardianRequesting = false
+                                        if (consentResult.data != null) page = "mentor"
+                                        else { page = "familyConsent"; safetyMessage = consentResult.error ?: "ثبت رضایت خانواده انجام نشد." }
+                                    } else page = "familyConsent"
+                                } else profileError = when (result.error) {
                                     "age_range_not_supported" -> "سال تولد باید بین ۲۰۱۱ تا ۲۰۱۶ باشد."
                                     "handle_unavailable" -> "این شناسه قبلاً انتخاب شده؛ یکی دیگر امتحان کن."
                                     else -> result.error ?: "ساخت پروفایل انجام نشد؛ دوباره تلاش کن."
@@ -336,22 +347,25 @@ private fun JuniorApp(auth: AuthRepository) {
                         busy = guardianRequesting,
                         error = safetyMessage,
                         onAccept = { parentPin ->
-                            guardianRequesting = true
-                            safetyMessage = null
-                            scope.launch {
-                                val result = juniorApi.acceptFamilyConsent()
-                                guardianRequesting = false
-                                if (result.data != null) {
-                                    familyVault.acceptFamilyConsent()
-                                    if (familyVault.setParentPin(parentPin)) {
-                                        page = "mentor"
-                                        notice = "رضایت خانواده ثبت شد؛ خوش آمدید."
-                                    } else {
-                                        safetyMessage = "ذخیره رمز والد روی این دستگاه انجام نشد؛ دوباره تلاش کن."
+                            familyVault.acceptFamilyConsent()
+                            if (familyVault.setParentPin(parentPin)) {
+                                if (auth.hasSession) {
+                                    guardianRequesting = true
+                                    safetyMessage = null
+                                    scope.launch {
+                                        val result = juniorApi.acceptFamilyConsent()
+                                        guardianRequesting = false
+                                        if (result.data != null) {
+                                            page = "mentor"
+                                            notice = "تأیید خانواده ثبت شد؛ خوش آمدید."
+                                        } else safetyMessage = result.error ?: "ثبت تأیید خانواده روی سرور انجام نشد؛ دوباره تلاش کن."
                                     }
                                 } else {
-                                    safetyMessage = result.error ?: "ثبت رضایت خانواده انجام نشد؛ دوباره تلاش کن."
+                                    page = "login-choice"
+                                    notice = "تأیید خانواده ذخیره شد؛ حالا وارد حساب شوید یا حساب تازه بسازید."
                                 }
+                            } else {
+                                safetyMessage = "ذخیره رمز خانواده روی این دستگاه انجام نشد؛ دوباره تلاش کن."
                             }
                         },
                         onDecline = {
@@ -608,12 +622,27 @@ fun BrandHeader(compact: Boolean = false) {
     }
 }
 @Composable
-private fun JuniorIntroScreen(onContinue: () -> Unit) {
+private fun JuniorIntroScreen(
+    managerMode: Boolean,
+    onManagerMode: (Boolean) -> Unit,
+    onContinue: () -> Unit
+) {
     Column(
         Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 18.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Spacer(Modifier.weight(1f))
+        Surface(color = Color(0xCC171D23), shape = RoundedCornerShape(18.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF344A62))) {
+            Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked = managerMode, onCheckedChange = onManagerMode, colors = CheckboxDefaults.colors(checkedColor = Cyan))
+                Column(Modifier.weight(1f)) {
+                    Text("من مدیر هستم", color = TextSoft, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text("فقط ایمیل مدیر ثبت‌شده می‌تواند مراحل خانواده را رد کند.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
+                }
+                Icon(Icons.Rounded.AdminPanelSettings, null, tint = Cyan)
+            }
+        }
+        Spacer(Modifier.height(14.dp))
         GradientButton("بزن بریم!", onContinue)
     }
 }
