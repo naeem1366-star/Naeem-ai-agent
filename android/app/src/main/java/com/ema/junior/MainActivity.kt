@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -35,6 +36,7 @@ import com.ema.junior.data.JuniorLesson
 import com.ema.junior.data.JuniorMission
 import com.ema.junior.data.JuniorNewsItem
 import com.ema.junior.data.JuniorPost
+import com.ema.junior.data.FamilyVault
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 
@@ -95,7 +97,9 @@ private fun SharedBackdrop() {
 
 @Composable
 private fun JuniorApp(auth: AuthRepository) {
-    var page by remember { mutableStateOf(if (auth.hasSession) "home" else "welcome") }
+    val context = LocalContext.current
+    val familyVault = remember { FamilyVault(context) }
+    var page by remember { mutableStateOf(if (auth.hasSession) { if (familyVault.consentAccepted) "home" else "familyConsent" } else "welcome") }
     var profileReturnPage by remember { mutableStateOf("home") }
     var email by remember { mutableStateOf(auth.userEmail) }
     var password by remember { mutableStateOf("") }
@@ -198,7 +202,7 @@ private fun JuniorApp(auth: AuthRepository) {
         "login", "signup", "recover" -> "welcome"
         else -> "welcome"
     }
-    BackHandler(enabled = page !in listOf("welcome")) {
+    BackHandler(enabled = page !in listOf("welcome", "familyConsent")) {
         page = backTarget
         notice = ""
     }
@@ -208,9 +212,12 @@ private fun JuniorApp(auth: AuthRepository) {
         Scaffold(
             containerColor = Color.Transparent,
             snackbarHost = { SnackbarHost(snackbar) },
-            bottomBar = {
+            bottomBar = {}
+
+        ) { padding ->
+            Row(Modifier.fillMaxSize().padding(padding)) {
                 if (page in listOf("home", "community", "news", "maker", "academy", "missions", "rewards", "profile")) {
-                    NavigationBar(containerColor = Color(0xE9151D36), tonalElevation = 0.dp) {
+                    NavigationRail(modifier = Modifier.fillMaxHeight(), containerColor = Color(0xE9151D36)) {
                         val tabs = listOf(
                             Triple("home", "خانه", Icons.Rounded.Home),
                             Triple("community", "جمع", Icons.Rounded.Groups),
@@ -219,20 +226,23 @@ private fun JuniorApp(auth: AuthRepository) {
                             Triple("academy", "یادگیری", Icons.Rounded.School)
                         )
                         tabs.forEach { (key, label, icon) ->
-                            NavigationBarItem(
+                            NavigationRailItem(
                                 selected = page == key,
                                 onClick = { page = key },
-                                icon = { Icon(icon, contentDescription = null) },
-                                label = { Text(label, fontSize = 10.sp, fontWeight = FontWeight.SemiBold) },
-                                colors = NavigationBarItemDefaults.colors(selectedIconColor = Gold, selectedTextColor = Gold, indicatorColor = Color(0x553F5481), unselectedIconColor = Muted, unselectedTextColor = Muted)
+                                icon = { Icon(icon, contentDescription = label) },
+                                label = { Text(label, fontSize = 9.sp) },
+                                alwaysShowLabel = true,
+                                colors = NavigationRailItemDefaults.colors(
+                                    selectedIconColor = Gold, selectedTextColor = Gold,
+                                    indicatorColor = Color(0x553F5481),
+                                    unselectedIconColor = Muted, unselectedTextColor = Muted
+                                )
                             )
                         }
                     }
                 }
-            }
-        ) { padding ->
             Column(
-                Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).then(if (page == "home") Modifier else Modifier.padding(horizontal = 20.dp)).padding(vertical = if (page == "home") 4.dp else 18.dp),
+                Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).then(if (page == "home") Modifier else Modifier.padding(horizontal = 20.dp)).padding(vertical = if (page == "home") 4.dp else 18.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 if (page in listOf("academy", "missions", "community", "rewards", "profile", "news", "maker", "skills", "family")) {
@@ -270,9 +280,31 @@ private fun JuniorApp(auth: AuthRepository) {
                                     }
                                     busy = false
                                     notice = result.message
-                                    if (result.ok && page == "login" && auth.hasSession) page = "home"
+                                    if (result.ok && page == "login" && auth.hasSession) page = if (familyVault.consentAccepted) "home" else "familyConsent"
                                     if (result.ok && page == "signup") page = "login"
                                 }
+                            }
+                        }
+                    )
+                    "familyConsent" -> JuniorFamilyConsentScreen(
+                        vault = familyVault,
+                        busy = busy,
+                        error = notice.takeIf { it.isNotBlank() },
+                        onAccept = { pin ->
+                            familyVault.acceptFamilyConsent()
+                            if (familyVault.setParentPin(pin)) {
+                                notice = ""
+                                page = "home"
+                            } else {
+                                familyVault.clearPendingFamilyConsent()
+                                notice = "ثبت رمز خانواده انجام نشد؛ دوباره تلاش کن."
+                            }
+                        },
+                        onDecline = {
+                            scope.launch {
+                                auth.signOut()
+                                notice = ""
+                                page = "welcome"
                             }
                         }
                     )
@@ -376,6 +408,7 @@ private fun JuniorApp(auth: AuthRepository) {
                 }
                 Spacer(Modifier.height(20.dp))
                 Text("ایما جونیور  •  یاد بگیر، کشف کن، رشد کن", color = Color(0xFFB7C3E2), fontSize = 11.sp, textAlign = TextAlign.Center)
+            }
             }
         }
     }
