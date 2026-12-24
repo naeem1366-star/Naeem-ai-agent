@@ -119,7 +119,7 @@ private fun JuniorApp(auth: AuthRepository) {
     val juniorApi = remember { JuniorApi(auth) }
     val appContext = LocalContext.current.applicationContext
     val familyVault = remember(appContext) { FamilyVault(appContext) }
-    var page by remember { mutableStateOf(if (!auth.hasSession) "intro" else "family") }
+    var page by remember { mutableStateOf(if (!auth.hasSession) "intro" else "home") }
     var courses by remember { mutableStateOf<List<JuniorCourse>>(emptyList()) }
     var missions by remember { mutableStateOf<List<JuniorMission>>(emptyList()) }
     var dataLoading by remember { mutableStateOf(false) }
@@ -144,26 +144,23 @@ private fun JuniorApp(auth: AuthRepository) {
     var safetyPreferences by remember { mutableStateOf(org.json.JSONObject()) }
     var safetyLoading by remember { mutableStateOf(false) }
     var safetyMessage by remember { mutableStateOf<String?>(null) }
-    var serverFamilyConsent by remember { mutableStateOf(false) }
 
     LaunchedEffect(auth.accessToken) {
         if (auth.hasSession) {
             runCatching { juniorApi.accountStatus() }.getOrNull()?.let { status ->
                 when (status.data?.optString("status")) {
-                    "profile_setup_required" -> { serverFamilyConsent = false; page = "profileSetup" }
-                    "family_consent_required" -> { serverFamilyConsent = false; page = "family" }
-                    "active" -> {
-                        serverFamilyConsent = true
-                        page = if (!familyVault.consentAccepted || !familyVault.hasParentPin) "family" else "mentor"
-                    }
+                    "profile_setup_required" -> page = "profileSetup"
+                    // Parent approval and PIN are intentionally not part of Junior onboarding.
+                    "family_consent_required", "active" -> page = "home"
                     else -> {
-                        notice = status.error ?: "اطلاعات حساب دریافت نشد؛ اتصال اینترنت را بررسی کن."
-                        page = "login"
+                        notice = status.error ?: "اطلاعات حساب دریافت نشد؛ صفحه اصلی باز شد."
+                        page = "home"
                     }
                 }
             } ?: run {
-                notice = "دریافت اطلاعات حساب انجام نشد؛ دوباره تلاش کن."
-                page = "login"
+                // A temporary account-status/network failure must not trap a saved session.
+                notice = "اتصال به سرور کامل نشد؛ می‌توانی از صفحه اصلی دوباره تلاش کنی."
+                page = "home"
             }
         }
     }
@@ -229,19 +226,23 @@ private fun JuniorApp(auth: AuthRepository) {
     val backTarget = when (page) {
         "lesson" -> "academy"
         "profile" -> profileReturnPage
-        "academy", "nature", "missions", "community", "rewards", "maker", "skills", "family", "home" -> "mentor"
+        "academy", "nature", "missions", "community", "rewards", "maker", "skills", "home" -> "home"
         "login", "signup", "recover", "profileSetup" -> "login-choice"
         else -> "intro"
     }
-    BackHandler(enabled = page !in listOf("intro", "family")) {
+    BackHandler(enabled = page != "intro") {
         page = backTarget
         notice = ""
     }
 
     Box(Modifier.fillMaxSize()) {
         JuniorBackdrop()
-        if (page == "intro" || page == "login-choice") {
+        if (page in listOf("intro", "login-choice", "login", "signup", "recover")) {
             AsyncImage(model = ImageRequest.Builder(LocalContext.current).data("https://lh3.googleusercontent.com/d/1ZnAdXgsmkbTGzBdWH3rwsvKfxUm1b2pJ=w1600").crossfade(true).build(), contentDescription = "تصویر پس‌زمینه ایما جونیور", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            // Keep the supplied artwork behind the actual email/password form too.
+            if (page in listOf("login", "signup", "recover")) {
+                Box(Modifier.fillMaxSize().background(Color(0x66070B10)))
+            }
         }
         Scaffold(
             containerColor = Color.Transparent,
@@ -324,7 +325,7 @@ private fun JuniorApp(auth: AuthRepository) {
                             scope.launch {
                                 val result = juniorApi.bootstrapProfile(handle, displayName, birthYear)
                                 profileBusy = false
-                                if (result.data != null) page = "family"
+                                if (result.data != null) page = "home"
                                 else profileError = when (result.error) {
                                     "age_range_not_supported" -> "سال تولد باید بین ۲۰۱۱ تا ۲۰۱۶ باشد."
                                     "handle_unavailable" -> "این شناسه قبلاً انتخاب شده؛ یکی دیگر امتحان کن."
@@ -433,20 +434,6 @@ private fun JuniorApp(auth: AuthRepository) {
                     "rewards" -> JuniorRewardsScreen(wallet = rewardsData, loading = rewardsLoading, error = rewardsError)
                     "maker" -> JuniorGameStudioScreen(api = juniorApi, onBack = { page = "mentor" })
                     "skills" -> JuniorSkillsScreen(onBack = { page = "mentor" })
-                    "family" -> FamilyCenterScreen(
-                        vault = familyVault,
-                        onBack = {
-                            if (serverFamilyConsent && familyVault.consentAccepted && familyVault.hasParentPin) page = profileReturnPage
-                            else scope.launch { auth.signOut(); serverFamilyConsent = false; page = "intro" }
-                        },
-                        onFinish = {
-                            scope.launch {
-                                val consentResult = juniorApi.acceptFamilyConsent()
-                                if (consentResult.data != null) { serverFamilyConsent = true; page = "mentor" }
-                                else snackbar.showSnackbar(consentResult.error ?: "ثبت رضایت خانواده انجام نشد؛ دوباره تلاش کن.")
-                            }
-                        }
-                    )
                     "profile" -> ProfileScreen(
                         email = email,
                         preferences = safetyPreferences,
@@ -468,7 +455,6 @@ private fun JuniorApp(auth: AuthRepository) {
                             }
                         },
                         onBack = { page = profileReturnPage },
-                        onFamilyCenter = { profileReturnPage = page; page = "family" },
                         onLogout = {
                             scope.launch {
                                 auth.signOut()
@@ -694,7 +680,7 @@ private fun juniorFieldColors() = OutlinedTextFieldDefaults.colors(
     focusedTextColor = Color.White, unfocusedTextColor = Color.White,
     focusedBorderColor = Cyan, unfocusedBorderColor = Color(0x667B929D),
     focusedLabelColor = Cyan, unfocusedLabelColor = Muted,
-    cursorColor = Cyan, focusedContainerColor = Color(0x3339A9A4),
+    cursorColor = Cyan, focusedContainerColor = Color(0x332B70C9),
     unfocusedContainerColor = Color(0x222B70C9)
 )
 
@@ -756,7 +742,7 @@ private fun LessonScreen(selected: Int, done: Boolean, onSelect: (Int) -> Unit, 
         listOf("خسته", "کنجکاو", "عصبانی").forEachIndexed { index, answer ->
             Row(
                 Modifier.fillMaxWidth().padding(vertical = 5.dp).clip(RoundedCornerShape(14.dp))
-                    .background(if (selected == index) Color(0x6655DAD2) else Color(0x222B70C9))
+                    .background(if (selected == index) Color(0x553B82D0) else Color(0x222B70C9))
                     .clickable(enabled = !done) { onSelect(index) }.padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -820,7 +806,7 @@ private fun CommunityScreen(onProfile: () -> Unit) {
             val active = selectedTab == tab
             Box(
                 Modifier.weight(1f).clip(CircleShape)
-                    .background(if (active) Color(0xFF4A9DFF) else Color(0x5539A9A4))
+                    .background(if (active) Color(0xFF4A9DFF) else Color(0x332B70C9))
                     .clickable { selectedTab = tab }.padding(vertical = 11.dp),
                 contentAlignment = Alignment.Center
             ) {
@@ -987,7 +973,6 @@ private fun ProfileScreen(
     message: String?,
     onPreferenceChange: (String, Boolean) -> Unit,
     onBack: () -> Unit,
-    onFamilyCenter: () -> Unit,
     onLogout: () -> Unit
 ) {
     PageTitle("پروفایل من", "حساب، امنیت و حریم خصوصی", Icons.Rounded.AccountCircle)
@@ -1044,10 +1029,6 @@ private fun ProfileScreen(
         Text("ایما جونیور برای گفت‌وگو و یادگیری ساخته شده؛ هیچ‌وقت عکس خصوصی، رمز، آدرس یا نام مدرسه را به اشتراک نگذار.", color = TextSoft, fontSize = 11.sp, lineHeight = 18.sp)
     }
     Spacer(Modifier.height(16.dp))
-    Button(onClick = onFamilyCenter, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(16.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF237D78), contentColor = Color.White)) {
-        Icon(Icons.Rounded.FamilyRestroom, null); Spacer(Modifier.width(8.dp)); Text("ورود به مرکز خانواده", fontWeight = FontWeight.Bold)
-    }
-    Spacer(Modifier.height(10.dp))
     OutlinedButton(onClick = onLogout, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(16.dp), colors = ButtonDefaults.outlinedButtonColors(contentColor = Gold)) {
         Icon(Icons.Rounded.Logout, null); Spacer(Modifier.width(8.dp)); Text("خروج از حساب")
     }
