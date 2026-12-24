@@ -26,7 +26,7 @@ import androidx.compose.ui.unit.sp
 
 private val DiscoveryCanvas = Color(0xFF0B0E12)
 private val DiscoveryPanel = Color(0xFF1A2026)
-private val DiscoveryText = Color(0xFF20272E)
+private val DiscoveryText = Color(0xFFE7EEF2)
 private val DiscoveryMuted = Color(0xFFA5B2BC)
 private val DiscoveryCyan = Color(0xFFB8C5CC)
 private val DiscoveryGold = Color(0xFFE8B95D)
