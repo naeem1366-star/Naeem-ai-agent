@@ -47,6 +47,28 @@ class AuthRepository(context: Context) {
         "/auth/v1/recover", JSONObject().put("email", email), false
     )
 
+    suspend fun resendSignupConfirmation(email: String): Result = withContext(Dispatchers.IO) {
+        if (!configured) return@withContext Result(false, "اتصال سرور هنوز تنظیم نشده است.")
+        try {
+            val request = Request.Builder()
+                .url(BuildConfig.SUPABASE_URL.trimEnd('/') + "/auth/v1/resend")
+                .addHeader("apikey", BuildConfig.SUPABASE_ANON_KEY)
+                .addHeader("Content-Type", "application/json")
+                .post(JSONObject().put("type", "signup").put("email", email.trim()).toString().toRequestBody(jsonType))
+                .build()
+            client.newCall(request).execute().use { response ->
+                val body = response.body?.string().orEmpty()
+                val data = runCatching { JSONObject(body) }.getOrNull()
+                if (response.isSuccessful) Result(true, "درخواست ارسال دوباره ایمیل تأیید ثبت شد؛ پوشه هرزنامه را هم بررسی کن.")
+                else Result(false, data?.optString("msg")?.takeIf { it.isNotBlank() } ?: "ارسال مجدد ایمیل انجام نشد (" + response.code + ").")
+            }
+        } catch (_: IOException) {
+            Result(false, "ارتباط با سرویس ایمیل برقرار نشد؛ اتصال اینترنت را بررسی کن.")
+        } catch (_: Exception) {
+            Result(false, "ارسال مجدد ایمیل با خطا روبه‌رو شد.")
+        }
+    }
+
     suspend fun signOut(): Result = withContext(Dispatchers.IO) {
         val token = runCatching { prefs?.getString("access_token", null) }.getOrNull()
         if (token != null && configured) {
