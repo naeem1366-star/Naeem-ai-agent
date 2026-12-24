@@ -154,10 +154,9 @@ private fun JuniorApp(auth: AuthRepository) {
             val accountState = status?.data?.optString("status")
             when {
                 accountState == "profile_setup_required" -> page = "profileSetup"
-                // Family face-scan / guardian-consent onboarding was removed from Junior.
-                // Older server responses may still report family_consent_required; do not block
-                // an otherwise active child account or route into the camera flow.
-                accountState == "family_consent_required" -> page = "familyConsent"
+                // Legacy family face-scan / guardian-consent state must never launch
+                // the retired camera/qualification flow. Continue to Junior instead.
+                accountState == "family_consent_required" -> page = "mentor"
                 accountState == "active" -> page = "mentor"
                 accountState == "account_restricted" -> {
                     safetyMessage = "این حساب فعلاً فعال نیست؛ برای بررسی وضعیت با پشتیبانی تماس بگیر."
