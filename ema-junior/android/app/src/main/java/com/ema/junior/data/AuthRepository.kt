@@ -34,6 +34,8 @@ class AuthRepository(context: Context) {
     val hasSession: Boolean get() = runCatching { !prefs?.getString("access_token", null).isNullOrBlank() }.getOrDefault(false)
     val accessToken: String? get() = runCatching { prefs?.getString("access_token", null) }.getOrNull()
     val userEmail: String get() = runCatching { prefs?.getString("user_email", "").orEmpty() }.getOrDefault("")
+    val managerModeEnabled: Boolean get() = runCatching { prefs?.getBoolean("manager_mode_enabled", false) ?: false }.getOrDefault(false)
+    fun setManagerModeEnabled(enabled: Boolean) { runCatching { prefs?.edit()?.putBoolean("manager_mode_enabled", enabled)?.apply() } }
 
     suspend fun signIn(email: String, password: String): Result = requestAuth(
         "/auth/v1/token?grant_type=password", JSONObject().put("email", email).put("password", password), true
