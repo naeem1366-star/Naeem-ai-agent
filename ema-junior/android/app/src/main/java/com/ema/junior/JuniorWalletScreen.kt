@@ -111,7 +111,7 @@ fun JuniorWalletScreen(api: JuniorApi, onBack: () -> Unit) {
 
         Surface(color = Color(0xFF1A2C40), shape = RoundedCornerShape(20.dp)) {
             Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.AccountBalanceWallet, null, tint = Color(0xFFE8B95D), modifier = Modifier.size(34.dp))
+                Icon(Icons.Rounded.Wallet, null, tint = Color(0xFFE8B95D), modifier = Modifier.size(34.dp))
                 Spacer(Modifier.width(13.dp))
                 Column(Modifier.weight(1f)) {
                     Text("موجودی کردیت", color = Color(0xFFA5B2BC), fontSize = 11.sp)
