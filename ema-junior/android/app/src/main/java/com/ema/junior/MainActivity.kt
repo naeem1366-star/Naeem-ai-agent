@@ -222,7 +222,7 @@ private fun JuniorApp(auth: AuthRepository) {
         "lesson" -> "academy"
         "profile" -> profileReturnPage
         "academy", "nature", "missions", "community", "rewards", "maker", "skills", "home", "chat" -> "mentor"
-        "wallet" -> "home"
+        "wallet" -> "mentor"
         "profileSetup" -> "profileSetup"
         "login", "signup", "recover" -> "login-choice"
         else -> "login-choice"
@@ -249,7 +249,7 @@ private fun JuniorApp(auth: AuthRepository) {
             Box(Modifier.fillMaxSize().padding(padding)) {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
             Column(
-                Modifier.fillMaxSize().then(if (page in listOf("maker", "login-choice", "mentor", "chat")) Modifier else Modifier.verticalScroll(rememberScrollState())).then(if (page in listOf("home", "mentor", "chat", "maker", "login-choice")) Modifier.padding(start = 8.dp, end = if (page in listOf("home", "mentor", "chat", "maker", "academy", "missions", "rewards", "community", "profile", "skills", "wallet")) 78.dp else 8.dp) else Modifier.padding(horizontal = 20.dp)).padding(vertical = if (page in listOf("home", "mentor", "chat", "maker", "login-choice")) 4.dp else 18.dp),
+                Modifier.fillMaxSize().then(if (page in listOf("maker", "wallet", "login-choice", "mentor", "chat")) Modifier else Modifier.verticalScroll(rememberScrollState())).then(if (page in listOf("maker", "wallet")) Modifier else if (page in listOf("home", "mentor", "chat", "login-choice")) Modifier.padding(start = 8.dp, end = 78.dp) else Modifier.padding(horizontal = 20.dp)).padding(vertical = if (page in listOf("home", "mentor", "chat", "maker", "wallet", "login-choice")) 4.dp else 18.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 if (page in listOf("academy", "missions", "community", "rewards", "profile", "skills", "family")) {
@@ -533,7 +533,7 @@ private fun JuniorApp(auth: AuthRepository) {
 
             }
             }
-        if (page in listOf("home", "mentor", "chat", "maker", "academy", "missions", "rewards", "profile", "community", "skills", "wallet")) {
+        if (page in listOf("home", "mentor", "chat")) {
             NavigationRail(
                 modifier = Modifier.align(Alignment.CenterStart).fillMaxHeight().padding(vertical = 12.dp).width(72.dp),
                 containerColor = Color(0xE6171D23),
