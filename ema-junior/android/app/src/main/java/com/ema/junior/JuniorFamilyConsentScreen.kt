@@ -109,7 +109,7 @@ fun JuniorFamilyConsentScreen(
                 InfoPanel(Icons.Rounded.SmartToy, "دستیار هوشمند", "پرسش‌ها برای تولید پاسخ به سرویس هوش مصنوعی ارسال می‌شوند. فیلترهای ایمنی فعال‌اند اما هیچ سامانه‌ای بی‌خطا نیست.")
                 InfoPanel(Icons.Rounded.SportsEsports, "بازی‌سازی و اعتبار", "ساخت هر بازی ۷۰ کردیت و هر اصلاح ۳۰ کردیت است؛ هزینه فقط پس از ساخت و ذخیره موفق کسر می‌شود.")
                 InfoPanel(Icons.Rounded.FamilyRestroom, "نقش خانواده", "در مرحله بعد، سرپرست حاضر می‌شود، بررسی زنده دوربین را انجام می‌دهد و رضایت خود را شخصاً ثبت می‌کند.")
-                Spacer(Modifier.weight(1f))
+                Spacer(Modifier.height(6.dp))
                 Button(onClick = { stage = 2 }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2B70C9))) {
                     Text("مطالعه کردم؛ ادامه به تأیید سرپرست")
                 }
