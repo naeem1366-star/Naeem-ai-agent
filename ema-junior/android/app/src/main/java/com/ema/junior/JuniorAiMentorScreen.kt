@@ -19,11 +19,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
-import android.graphics.Color as AndroidColor
-import android.webkit.WebChromeClient
-import android.webkit.WebView
-import android.webkit.WebViewClient
-import androidx.webkit.WebViewAssetLoader
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -87,46 +82,13 @@ fun JuniorAiMentorScreen(
         ) {
             AndroidView(
                 factory = { ctx ->
-                    WebView(ctx).apply {
-                        setBackgroundColor(AndroidColor.TRANSPARENT)
-                        settings.javaScriptEnabled = true
-                        settings.domStorageEnabled = true
-                        settings.allowFileAccess = false
-                        settings.allowContentAccess = false
-                        settings.javaScriptCanOpenWindowsAutomatically = false
-                        webChromeClient = object : WebChromeClient() {
-                            override fun onConsoleMessage(message: android.webkit.ConsoleMessage): Boolean {
-                                android.util.Log.e("ImaJuniorRobot", "JS: ${message.message()} at ${message.sourceId()}:${message.lineNumber()}")
-                                return true
-                            }
-                        }
-                        val assetLoader = WebViewAssetLoader.Builder()
-                            .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(ctx))
-                            .build()
-                        webViewClient = object : WebViewClient() {
-                            override fun shouldInterceptRequest(view: WebView, request: android.webkit.WebResourceRequest): android.webkit.WebResourceResponse? {
-                                return assetLoader.shouldInterceptRequest(request.url)
-                            }
-                            override fun onPageFinished(view: WebView, url: String) {
-                                view.evaluateJavascript(
-                                    "setTimeout(function(){if(window.naeemRobot){window.naeemRobot.transparent();window.naeemRobot.greet(4);}else{document.getElementById('err').style.display='block';}},1200);",
-                                    null
-                                )
-                            }
-                            override fun onReceivedError(view: WebView, request: android.webkit.WebResourceRequest, error: android.webkit.WebResourceError) {
-                                android.util.Log.e("ImaJuniorRobot", "WebView load error: ${error.description}")
-                            }
-                        }
-                        loadUrl("https://appassets.androidplatform.net/assets/naeem-robot-v2.html")
+                    Nick3DView(ctx).apply {
+                        setNickState(if (isNickSpeaking) "speaking" else "idle")
                     }
                 },
                 update = { view ->
-                    val stateCall = when {
-                        busy -> "window.naeemRobot && window.naeemRobot.think();"
-                        answerIsAnimating -> "window.naeemRobot && window.naeemRobot.talk(2);"
-                        else -> "window.naeemRobot && window.naeemRobot.idle();"
-                    }
-                    view.evaluateJavascript(stateCall, null)
+                    // Native OpenGL robot: no CDN, JavaScript module, or WebView network dependency.
+                    view.setNickState(if (isNickSpeaking) "speaking" else "idle")
                 },
                 modifier = Modifier.size(width = 148.dp, height = 184.dp)
             )
