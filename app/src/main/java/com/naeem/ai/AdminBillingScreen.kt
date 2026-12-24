@@ -160,11 +160,11 @@ fun AdminBillingScreen(client: BillingClient, accessToken: String, isEnglish: Bo
                 }
                 "overview" -> {
                     Text(if (isEnglish) "Organization snapshot" else "وضعیت کلی مجموعه", color = Color.White, fontWeight = FontWeight.Bold)
-                    MetricCard(if (isEnglish) "Registered users" else "کل کاربران ثبت‌نام‌شده", NumberFormat.getNumberInstance(Locale.US).format(s.optLong("users_total")), accent, panel)
+                    MetricCard(if (isEnglish) "Registered users" else "کل کاربران ثبت‌نام‌شده", NumberFormat.getNumberInstance(Locale.US).format(s.optLong("users_total")), accent, panel, onClick = { section = "users" })
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                        MetricCard(if (isEnglish) "Managers" else "مدیر", s.optLong("admins_total").toString(), Color(0xFFFFD18A), panel, Modifier.weight(1f))
-                        MetricCard(if (isEnglish) "Special · paid once" else "ویژه · حداقل یک پرداخت", s.optLong("special_users_total").toString(), Color(0xFF9BE7C4), panel, Modifier.weight(1f))
-                        MetricCard(if (isEnglish) "Regular" else "عادی", s.optLong("normal_users_total").toString(), muted, panel, Modifier.weight(1f))
+                        MetricCard(if (isEnglish) "Managers" else "مدیر", s.optLong("admins_total").toString(), Color(0xFFFFD18A), panel, Modifier.weight(1f), onClick = { section = "users" })
+                        MetricCard(if (isEnglish) "Special · paid once" else "ویژه · حداقل یک پرداخت", s.optLong("special_users_total").toString(), Color(0xFF9BE7C4), panel, Modifier.weight(1f), onClick = { section = "users" })
+                        MetricCard(if (isEnglish) "Regular" else "عادی", s.optLong("normal_users_total").toString(), muted, panel, Modifier.weight(1f), onClick = { section = "users" })
                     }
                     Text(if (isEnglish) "Latest registered users" else "آخرین کاربران ثبت‌نام‌شده", color = Color.White, fontWeight = FontWeight.Bold)
                     data.users.take(5).forEach { user ->
@@ -178,13 +178,13 @@ fun AdminBillingScreen(client: BillingClient, accessToken: String, isEnglish: Bo
                         }
                     }
                     TextButton(onClick = { section = "users" }, modifier = Modifier.align(Alignment.End)) { Text(if (isEnglish) "Open complete user directory" else "مشاهده فهرست کامل کاربران", color = accent) }
-                    MetricCard(if (isEnglish) "Total customer EMA credits" else "مجموع کردیت کیف پول مشتریان", NumberFormat.getNumberInstance(Locale.US).format(data.users.sumOf { it.optLong("balance_credits") }), accent, panel)
-                    MetricCard(if (isEnglish) "Confirmed revenue · all time" else "کل پرداخت‌های تأییدشده", money(s.optLong("paid_revenue_total_toman")), Color(0xFF9BE7C4), panel)
-                    MetricCard(if (isEnglish) "Confirmed revenue · this month" else "درآمد تأییدشده این ماه", money(s.optLong("paid_revenue_month_toman")), Color(0xFF9BE7C4), panel)
-                    MetricCard(if (isEnglish) "Active subscriptions" else "اشتراک‌های فعال", NumberFormat.getNumberInstance(Locale.US).format(s.optLong("subscriptions_active")), accent, panel)
-                    MetricCard(if (isEnglish) "Receipts awaiting review" else "رسیدهای در انتظار بررسی", NumberFormat.getNumberInstance(Locale.US).format(s.optLong("receipts_waiting_count")) + " · " + money(s.optLong("receipts_waiting_amount_toman")), Color(0xFFFFD18A), panel)
-                    MetricCard(if (isEnglish) "Orders awaiting payment" else "سفارش‌های پرداخت‌نشده", NumberFormat.getNumberInstance(Locale.US).format(s.optLong("orders_pending_count")) + " · " + money(s.optLong("orders_pending_amount_toman")), muted, panel)
-                    MetricCard(if (isEnglish) "Tracked provider cost · USD" else "هزینه ثبت‌شده سرویس‌ها · دلار", "$" + String.format(Locale.US, "%.4f", s.optDouble("provider_cost_total_usd")), muted, panel)
+                    MetricCard(if (isEnglish) "Total customer EMA credits" else "مجموع کردیت کیف پول مشتریان", NumberFormat.getNumberInstance(Locale.US).format(data.users.sumOf { it.optLong("balance_credits") }), accent, panel, onClick = { section = "users" })
+                    MetricCard(if (isEnglish) "Confirmed revenue · all time" else "کل پرداخت‌های تأییدشده", money(s.optLong("paid_revenue_total_toman")), Color(0xFF9BE7C4), panel, onClick = { section = "payments" })
+                    MetricCard(if (isEnglish) "Confirmed revenue · this month" else "درآمد تأییدشده این ماه", money(s.optLong("paid_revenue_month_toman")), Color(0xFF9BE7C4), panel, onClick = { section = "payments" })
+                    MetricCard(if (isEnglish) "Active subscriptions" else "اشتراک‌های فعال", NumberFormat.getNumberInstance(Locale.US).format(s.optLong("subscriptions_active")), accent, panel, onClick = { section = "subscriptions" })
+                    MetricCard(if (isEnglish) "Receipts awaiting review" else "رسیدهای در انتظار بررسی", NumberFormat.getNumberInstance(Locale.US).format(s.optLong("receipts_waiting_count")) + " · " + money(s.optLong("receipts_waiting_amount_toman")), Color(0xFFFFD18A), panel, onClick = { section = "payments" })
+                    MetricCard(if (isEnglish) "Orders awaiting payment" else "سفارش‌های پرداخت‌نشده", NumberFormat.getNumberInstance(Locale.US).format(s.optLong("orders_pending_count")) + " · " + money(s.optLong("orders_pending_amount_toman")), muted, panel, onClick = { section = "payments" })
+                    MetricCard(if (isEnglish) "Tracked provider cost · USD" else "هزینه ثبت‌شده سرویس‌ها · دلار", "$" + String.format(Locale.US, "%.4f", s.optDouble("provider_cost_total_usd")), muted, panel, onClick = { section = "costs" })
                     Text(if (isEnglish) "Paid-once status stays in the user record; subscription access expires automatically at its end date." else "سابقه پرداخت حتی پس از پایان اشتراک باقی می‌ماند؛ اما دسترسی اشتراک با رسیدن تاریخ پایان خودکار غیرفعال می‌شود.", color = muted, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.End)
                 }
                 "payments" -> {
@@ -609,8 +609,8 @@ fun AdminBillingScreen(client: BillingClient, accessToken: String, isEnglish: Bo
 }
 
 @Composable
-private fun MetricCard(title: String, value: String, accent: Color, panel: Color, modifier: Modifier = Modifier) {
-    Card(modifier = modifier, colors = CardDefaults.cardColors(containerColor = panel), shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, accent.copy(alpha = .28f))) {
+private fun MetricCard(title: String, value: String, accent: Color, panel: Color, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
+    Card(modifier = modifier.then(if (onClick != null) Modifier.clickable { onClick() } else Modifier), colors = CardDefaults.cardColors(containerColor = panel), shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, accent.copy(alpha = .28f))) {
         Column(Modifier.fillMaxWidth().padding(15.dp), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(title, color = Color(0xFFB9C8D9), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.End)
             Text(value, color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.End)
