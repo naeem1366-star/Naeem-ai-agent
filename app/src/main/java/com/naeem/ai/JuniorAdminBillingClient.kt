@@ -53,6 +53,14 @@ class JuniorAdminBillingClient {
         return (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
     }
 
+    suspend fun paymentInstructions(token: String): String =
+        call(token, JSONObject().put("action", "admin_list"))
+            .optJSONObject("settings")?.optString("instructions").orEmpty()
+
+    suspend fun savePaymentInstructions(token: String, instructions: String) {
+        call(token, JSONObject().put("action", "admin_save_settings").put("instructions", instructions))
+    }
+
     suspend fun review(token: String, orderId: String, decision: String, reason: String = ""): JSONObject =
         call(token, JSONObject().put("action", if (decision == "approve") "admin_approve" else "admin_reject")
             .put("order_id", orderId).put("reason", reason))
