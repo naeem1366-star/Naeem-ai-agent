@@ -156,8 +156,10 @@ private fun JuniorApp(auth: AuthRepository) {
                     guardianRequesting = true
                     val consentResult = juniorApi.acceptFamilyConsent()
                     guardianRequesting = false
-                    if (consentResult.data != null) page = "mentor"
-                    else { page = "familyConsent"; safetyMessage = consentResult.error ?: "ثبت تأیید خانواده انجام نشد." }
+                    if (consentResult.data != null) {
+                        familyVault.clearPendingFamilyConsent()
+                        page = "mentor"
+                    } else { page = "familyConsent"; safetyMessage = consentResult.error ?: "ثبت تأیید خانواده انجام نشد." }
                 }
                 accountState == "family_consent_required" -> page = "familyConsent"
                 accountState == "active" -> page = "mentor"
@@ -338,8 +340,10 @@ private fun JuniorApp(auth: AuthRepository) {
                                         guardianRequesting = true
                                         val consentResult = juniorApi.acceptFamilyConsent()
                                         guardianRequesting = false
-                                        if (consentResult.data != null) page = "mentor"
-                                        else { page = "familyConsent"; safetyMessage = consentResult.error ?: "ثبت رضایت خانواده انجام نشد." }
+                                        if (consentResult.data != null) {
+                                            familyVault.clearPendingFamilyConsent()
+                                            page = "mentor"
+                                        } else { page = "familyConsent"; safetyMessage = consentResult.error ?: "ثبت رضایت خانواده انجام نشد." }
                                     } else page = "familyConsent"
                                 } else profileError = when (result.error) {
                                     "age_range_not_supported" -> "سال تولد باید بین ۲۰۱۱ تا ۲۰۱۶ باشد."
@@ -363,6 +367,7 @@ private fun JuniorApp(auth: AuthRepository) {
                                         val result = juniorApi.acceptFamilyConsent()
                                         guardianRequesting = false
                                         if (result.data != null) {
+                                            familyVault.clearPendingFamilyConsent()
                                             page = "mentor"
                                             notice = "تأیید خانواده ثبت شد؛ خوش آمدید."
                                         } else safetyMessage = result.error ?: "ثبت تأیید خانواده روی سرور انجام نشد؛ دوباره تلاش کن."
