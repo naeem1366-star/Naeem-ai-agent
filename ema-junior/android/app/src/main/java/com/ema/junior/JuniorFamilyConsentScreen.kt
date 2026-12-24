@@ -224,6 +224,10 @@ private fun LiveFaceScan(title: String, onComplete: () -> Unit) {
     var instruction by remember { mutableStateOf("صورت را روبه‌رو نگه دار") }
     var completed by remember { mutableStateOf(false) }
     var step by remember { mutableIntStateOf(0) }
+    var activeCameraProvider by remember { mutableStateOf<ProcessCameraProvider?>(null) }
+    DisposableEffect(activeCameraProvider) {
+        onDispose { activeCameraProvider?.unbindAll() }
+    }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { permissionGranted = it }
 
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -244,6 +248,7 @@ private fun LiveFaceScan(title: String, onComplete: () -> Unit) {
                         val cameraProviderFuture = ProcessCameraProvider.getInstance(ctx)
                         cameraProviderFuture.addListener({
                             val provider = cameraProviderFuture.get()
+                            activeCameraProvider = provider
                             val preview = Preview.Builder().build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
                             val analysis = ImageAnalysis.Builder().setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build()
                             val detector = FaceDetection.getClient(FaceDetectorOptions.Builder().setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_FAST).enableTracking().build())
