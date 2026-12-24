@@ -3508,9 +3508,9 @@ fun NaeemApp(
                             horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
                             Surface(
-                                color = Color(0xE0202429),
+                                color = Color.Transparent,
                                 shape = RoundedCornerShape(22.dp),
-                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x334F5B68))
+                                border = androidx.compose.foundation.BorderStroke(0.dp, Color.Transparent)
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                             Box {
@@ -3660,9 +3660,9 @@ fun NaeemApp(
                             }
                             Spacer(Modifier.weight(1f))
                             Surface(
-                                color = Color(0xE0202429),
+                                color = Color.Transparent,
                                 shape = RoundedCornerShape(22.dp),
-                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x334F5B68))
+                                border = androidx.compose.foundation.BorderStroke(0.dp, Color.Transparent)
                             ) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                                 IconButton(
@@ -3678,9 +3678,9 @@ fun NaeemApp(
                                 modifier = Modifier.height(36.dp).widthIn(min = 76.dp).padding(start = 2.dp)
                                     .onGloballyPositioned { toolbarPlusBounds = it.boundsInWindow() },
                                 shape = RoundedCornerShape(10.dp),
-                                color = SupraGlass.GlassStrong,
+                                color = Color.Transparent,
                                 contentColor = SupraGlass.Ice,
-                                border = androidx.compose.foundation.BorderStroke(1.dp, SupraGlass.Ice.copy(alpha = 0.30f))
+                                border = androidx.compose.foundation.BorderStroke(0.dp, Color.Transparent)
                             ) {
                                 Row(
                                     Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
@@ -4740,8 +4740,14 @@ fun NaeemApp(
                                 placeholder = { Text(appText(if (emaPicker.selectedComposerModelType == "image") "توضیح تصویری که می‌خواهی بسازم…" else if (conversationMode) "در حال ضبط پیام صوتی…" else "پیامت رو بنویس…", isEnglish), color = Muted) },
                                 minLines = 1, maxLines = 4, shape = RoundedCornerShape(17.dp),
                                 colors = OutlinedTextFieldDefaults.colors(
-                                    focusedBorderColor = Gold, unfocusedBorderColor = SupraGlass.Edge,
-                                    focusedContainerColor = Color(0x16FFFFFF), unfocusedContainerColor = Color(0x10FFFFFF)
+                                    focusedBorderColor = Color.Transparent,
+                                    unfocusedBorderColor = Color.Transparent,
+                                    disabledBorderColor = Color.Transparent,
+                                    errorBorderColor = Color.Transparent,
+                                    focusedContainerColor = Color.Transparent,
+                                    unfocusedContainerColor = Color.Transparent,
+                                    disabledContainerColor = Color.Transparent,
+                                    errorContainerColor = Color.Transparent
                                 )
                             )
                             IconButton(
