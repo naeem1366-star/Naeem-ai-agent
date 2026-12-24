@@ -1,5 +1,5 @@
 name: EMA Junior Android
-# Build on the latest Junior onboarding and crash-fix changes.
+# Build on the latest Junior onboarding, robot WebView, and auth fixes.
 
 on:
   push:
