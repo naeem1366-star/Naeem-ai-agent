@@ -138,9 +138,9 @@ private fun JuniorApp(auth: AuthRepository) {
     var rewardsData by remember { mutableStateOf<org.json.JSONObject?>(null) }
     var rewardsLoading by remember { mutableStateOf(false) }
     var rewardsError by remember { mutableStateOf<String?>(null) }
-    var mentorMessages by remember { mutableStateOf<List<MentorMessage>>(emptyList()) }
-    var mentorBusy by remember { mutableStateOf(false) }
-    var mentorError by remember { mutableStateOf<String?>(null) }
+    var chatMessages by remember { mutableStateOf<List<MentorMessage>>(emptyList()) }
+    var chatBusy by remember { mutableStateOf(false) }
+    var chatError by remember { mutableStateOf<String?>(null) }
     var profileBusy by remember { mutableStateOf(false) }
     var profileError by remember { mutableStateOf<String?>(null) }
     var safetyPreferences by remember { mutableStateOf(org.json.JSONObject()) }
@@ -218,7 +218,7 @@ private fun JuniorApp(auth: AuthRepository) {
     val backTarget = when (page) {
         "lesson" -> "academy"
         "profile" -> profileReturnPage
-        "academy", "nature", "missions", "community", "rewards", "maker", "skills", "home" -> "mentor"
+        "academy", "nature", "missions", "community", "rewards", "maker", "skills", "home", "chat" -> "mentor"
         "wallet" -> "home"
         "familyConsent" -> "familyConsent"
         "profileSetup" -> "profileSetup"
@@ -244,7 +244,7 @@ private fun JuniorApp(auth: AuthRepository) {
             snackbarHost = { SnackbarHost(snackbar) },
         ) { padding ->
             Column(
-                Modifier.fillMaxSize().padding(padding).then(if (page in listOf("maker", "login-choice", "mentor")) Modifier else Modifier.verticalScroll(rememberScrollState())).then(if (page in listOf("home", "mentor", "maker", "login-choice")) Modifier.padding(start = if (page in listOf("home", "mentor", "maker", "academy", "missions", "rewards", "community", "profile")) 78.dp else 0.dp, end = 8.dp) else Modifier.padding(horizontal = 20.dp)).padding(vertical = if (page in listOf("home", "mentor", "maker", "login-choice")) 4.dp else 18.dp),
+                Modifier.fillMaxSize().padding(padding).then(if (page in listOf("maker", "login-choice", "mentor", "chat")) Modifier else Modifier.verticalScroll(rememberScrollState())).then(if (page in listOf("home", "mentor", "chat", "maker", "login-choice")) Modifier.padding(start = if (page in listOf("home", "mentor", "chat", "maker", "academy", "missions", "rewards", "community", "profile")) 78.dp else 0.dp, end = 8.dp) else Modifier.padding(horizontal = 20.dp)).padding(vertical = if (page in listOf("home", "mentor", "chat", "maker", "login-choice")) 4.dp else 18.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 if (page in listOf("academy", "missions", "community", "rewards", "profile", "skills", "family")) {
@@ -391,41 +391,41 @@ private fun JuniorApp(auth: AuthRepository) {
                         communityLoading = socialLoading,
                         onCommunity = { page = "community" }
                     )
-                    "mentor" -> JuniorAiMentorScreen(
-                        messages = mentorMessages,
-                        busy = mentorBusy,
-                        error = mentorError,
+                    "mentor" -> JuniorAiMentorScreen()
+                    "chat" -> JuniorChatScreen(
+                        messages = chatMessages,
+                        busy = chatBusy,
+                        error = chatError,
                         onSend = { question ->
                             familyVault.recordQuestionLocally(question)
                             val history = org.json.JSONArray()
-                            mentorMessages.takeLast(8).forEach { item ->
+                            chatMessages.takeLast(8).forEach { item ->
                                 history.put(org.json.JSONObject().put("role", item.role).put("content", item.text))
                             }
-                            mentorMessages = mentorMessages + MentorMessage("user", question)
-                            mentorBusy = true
-                            mentorError = null
+                            chatMessages = chatMessages + MentorMessage("user", question)
+                            chatBusy = true
+                            chatError = null
                             scope.launch {
                                 val result = juniorApi.askMentor(question, history)
-                                mentorBusy = false
-                                if (result.data != null) {
-                                    mentorMessages = mentorMessages + MentorMessage("assistant", result.data)
-                                } else mentorError = result.error ?: "پاسخی دریافت نشد؛ دوباره تلاش کن."
+                                chatBusy = false
+                                if (result.data != null) chatMessages = chatMessages + MentorMessage("assistant", result.data)
+                                else chatError = result.error ?: "پاسخی دریافت نشد؛ دوباره تلاش کن."
                             }
                         },
                         onRetry = {
-                            val question = mentorMessages.lastOrNull { it.role == "user" }?.text
-                            if (!question.isNullOrBlank() && !mentorBusy) {
+                            val question = chatMessages.lastOrNull { it.role == "user" }?.text
+                            if (!question.isNullOrBlank() && !chatBusy) {
                                 val history = org.json.JSONArray()
-                                mentorMessages.dropLast(1).takeLast(8).forEach { item ->
+                                chatMessages.dropLast(1).takeLast(8).forEach { item ->
                                     history.put(org.json.JSONObject().put("role", item.role).put("content", item.text))
                                 }
-                                mentorBusy = true
-                                mentorError = null
+                                chatBusy = true
+                                chatError = null
                                 scope.launch {
                                     val result = juniorApi.askMentor(question, history)
-                                    mentorBusy = false
-                                    if (result.data != null) mentorMessages = mentorMessages + MentorMessage("assistant", result.data)
-                                    else mentorError = result.error ?: "پاسخی دریافت نشد؛ دوباره تلاش کن."
+                                    chatBusy = false
+                                    if (result.data != null) chatMessages = chatMessages + MentorMessage("assistant", result.data)
+                                    else chatError = result.error ?: "پاسخی دریافت نشد؛ دوباره تلاش کن."
                                 }
                             }
                         }
@@ -524,7 +524,7 @@ private fun JuniorApp(auth: AuthRepository) {
                 Spacer(Modifier.height(20.dp))
                 Text("یاد بگیر • کشف کن • رشد کن", color = Color(0xFFBFCBD2), fontSize = 11.sp, textAlign = TextAlign.Center)
 
-        if (page in listOf("home", "mentor", "maker", "academy", "missions", "rewards", "profile", "community")) {
+        if (page in listOf("home", "mentor", "chat", "maker", "academy", "missions", "rewards", "profile", "community")) {
             NavigationRail(
                 modifier = Modifier.fillMaxHeight().padding(vertical = 12.dp).width(72.dp),
                 containerColor = Color(0xE6171D23),
@@ -532,7 +532,8 @@ private fun JuniorApp(auth: AuthRepository) {
                 header = { Text("ایما", color = Cyan, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, modifier = Modifier.padding(vertical = 10.dp)) }
             ) {
                 val railItems = listOf(
-                    Triple("mentor", "چت", Icons.Rounded.Forum),
+                    Triple("mentor", "نیک", Icons.Rounded.SmartToy),
+                    Triple("chat", "چت ایما", Icons.Rounded.Forum),
                     Triple("academy", "آموزش", Icons.Rounded.School),
                     Triple("maker", "بازی‌ها", Icons.Rounded.SportsEsports),
                     Triple("skills", "زبان‌ها", Icons.Rounded.Translate),
