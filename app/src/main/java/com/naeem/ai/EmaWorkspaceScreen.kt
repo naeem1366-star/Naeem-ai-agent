@@ -1163,7 +1163,7 @@ fun EmaWorkspaceScreen(
                                 ) {
                                     Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                         Text("پیش‌فاکتور ادامه مأموریت", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                                        Text("برآورد کل مراحل باقی‌مانده: ${quote.estimatedCredits} کردیت", color = WorkspaceGold, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                        Text("برآورد کل تیم در صورت نیاز به مسیر پولی: ${quote.estimatedCredits} کردیت", color = WorkspaceGold, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                         Text("ابتدا مسیرهای رایگان دوباره امتحان می‌شوند؛ فقط مرحله‌ای که رایگان جواب ندهد از مسیر پولی استفاده می‌کند. هزینه واقعی بر اساس مصرف ثبت می‌شود.", color = WorkspaceMuted, fontSize = 10.sp)
                                         Button(
                                             onClick = {
