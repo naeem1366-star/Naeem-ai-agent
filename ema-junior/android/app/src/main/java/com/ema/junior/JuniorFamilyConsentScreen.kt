@@ -74,7 +74,7 @@ fun JuniorFamilyConsentScreen(
             Text("${stage + 1} از 7", color = JuniorBlue, fontSize = 12.sp)
         }
         LinearProgressIndicator(
-            progress = { (stage + 1) / 7f },
+            progress = (stage + 1) / 7f,
             modifier = Modifier.fillMaxWidth().height(5.dp).clip(CircleShape),
             color = JuniorBlue,
             trackColor = Color(0xFF27313B)
