@@ -177,7 +177,7 @@ fun JuniorGameStudioScreen(api: JuniorApi, onBack: () -> Unit) {
         }
 
         Column(
-            Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF202E40), Color(0xFF29343A)))).padding(16.dp),
+            Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF202E40), Color(0xFF26364A)))).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(11.dp)
         ) {
             Text("۱. بازی‌ای که می‌خواهی بسازی را توضیح بده", color = StudioText, fontWeight = FontWeight.Bold, fontSize = 15.sp)
