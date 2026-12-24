@@ -28,7 +28,7 @@ data class MentorMessage(val role: String, val text: String)
 
 private val JuniorNavy = Color(0xFF171D23)
 private val JuniorPanel = Color(0xFF252D35)
-private val JuniorCyan = Color(0xFF55DAD2)
+private val JuniorCyan = Color(0xFF4A9DFF)
 private val JuniorGold = Color(0xFFE8B95D)
 
 @Composable
@@ -108,7 +108,7 @@ fun JuniorAiMentorScreen(
                             if (latestAnswer.isBlank()) "سلام، من نیک هستم، ربات ایما جونیور."
                             else if (busy) "دارم به سؤالت فکر می‌کنم…"
                             else "نیک در حال صحبت",
-                            color = Color(0xFF55DAD2),
+                            color = Color(0xFF4A9DFF),
                             fontSize = 9.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -131,7 +131,7 @@ fun JuniorAiMentorScreen(
                             }
                         }
                         if (busy || answerIsAnimating) {
-                            Text("•••", color = Color(0xFF55DAD2), fontSize = 12.sp)
+                            Text("•••", color = Color(0xFF4A9DFF), fontSize = 12.sp)
                         }
                     }
                 }
@@ -151,7 +151,7 @@ fun JuniorAiMentorScreen(
                     val isUser = message.role == "user"
                     Column(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp))
-                            .background(if (isUser) Color(0xFF2A343D) else Color(0xFF263A3E))
+                            .background(if (isUser) Color(0xFF26364A) else Color(0xFF243B5C))
                             .padding(horizontal = 10.dp, vertical = 7.dp),
                         verticalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
@@ -196,7 +196,7 @@ fun JuniorAiMentorScreen(
                 onClick = { val q = draft.trim(); if (q.isNotEmpty() && !busy) { draft = ""; onSend(q) } },
                 enabled = draft.isNotBlank() && !busy,
                 modifier = Modifier.size(48.dp).clip(CircleShape)
-                    .background(Brush.linearGradient(listOf(Color(0xFF55DAD2), Color(0xFF4CAEA7))))
+                    .background(Brush.linearGradient(listOf(Color(0xFF4A9DFF), Color(0xFF2B70C9))))
             ) {
                 Icon(Icons.Rounded.Send, contentDescription = "ارسال پیام", tint = Color.White)
             }
