@@ -60,6 +60,7 @@ fun JuniorAiMentorScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     val robotView = remember { mutableStateOf<android.webkit.WebView?>(null) }
     val robotLoaded = remember { mutableStateOf(false) }
+    val robotLoadError = remember { mutableStateOf<String?>(null) }
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
@@ -127,6 +128,14 @@ fun JuniorAiMentorScreen(
                             .build()
                         isVerticalScrollBarEnabled = false
                         isHorizontalScrollBarEnabled = false
+                        webChromeClient = object : android.webkit.WebChromeClient() {
+                            override fun onConsoleMessage(message: android.webkit.ConsoleMessage): Boolean {
+                                if (message.messageLevel() == android.webkit.ConsoleMessage.MessageLevel.ERROR) {
+                                    robotLoadError.value = "خطای اجرای ربات: ${message.message().take(180)}"
+                                }
+                                return true
+                            }
+                        }
                         webViewClient = object : android.webkit.WebViewClient() {
                             override fun shouldInterceptRequest(
                                 view: android.webkit.WebView?,
@@ -137,6 +146,20 @@ fun JuniorAiMentorScreen(
                             override fun onPageFinished(view: android.webkit.WebView?, url: String?) {
                                 super.onPageFinished(view, url)
                                 robotLoaded.value = true
+                                view?.postDelayed({
+                                    view.evaluateJavascript("(!!(window.naeemRobot && window.naeemRobot.setState))") { result ->
+                                        if (result != "true") robotLoadError.value = "فایل ربات باز شد، اما موتور سه‌بعدی آن اجرا نشد."
+                                    }
+                                }, 1200)
+                            }
+                            override fun onReceivedError(
+                                view: android.webkit.WebView?,
+                                request: android.webkit.WebResourceRequest?,
+                                error: android.webkit.WebResourceError?
+                            ) {
+                                if (request?.isForMainFrame == true) {
+                                    robotLoadError.value = "بارگذاری ربات ناموفق بود: ${error?.description ?: "خطای ناشناخته"}"
+                                }
                             }
                         }
                         loadUrl("https://appassets.androidplatform.net/assets/naeem-robot-v2.html")
@@ -193,6 +216,10 @@ fun JuniorAiMentorScreen(
                     }
                 }
             }
+        }
+
+        if (!robotLoadError.value.isNullOrBlank()) {
+            Text(robotLoadError.value.orEmpty(), color = Color(0xFFFFB86B), fontSize = 10.sp)
         }
 
         Text("گفت‌وگو با نیک", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
