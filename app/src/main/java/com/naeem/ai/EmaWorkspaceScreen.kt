@@ -472,7 +472,7 @@ fun EmaWorkspaceScreen(
         defaultAgentModelId = chosenManager?.id.orEmpty()
     }
 
-    LaunchedEffect(activeTaskId, accessToken) {
+    LaunchedEffect(activeTaskId, accessToken, taskDetail?.task?.status) {
         if (activeTaskId.isBlank()) return@LaunchedEffect
         var completedDetail: EmaAgentTaskDetail? = null
         var sessionToken = accessToken
