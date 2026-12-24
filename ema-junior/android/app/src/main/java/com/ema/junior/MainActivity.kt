@@ -785,7 +785,7 @@ private fun CommunityScreen(onProfile: () -> Unit) {
     // This is an explicitly labelled visual preview. It is not connected to live social data.
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
-            .background(Brush.linearGradient(listOf(Color(0xFF27343D), Color(0xFF29343B), Color(0xFF203B42))))
+            .background(Brush.linearGradient(listOf(Color(0xFF202E40), Color(0xFF26364A), Color(0xFF1E3555))))
             .padding(17.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
