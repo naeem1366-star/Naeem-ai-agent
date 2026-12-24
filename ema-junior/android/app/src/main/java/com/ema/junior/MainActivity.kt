@@ -157,7 +157,7 @@ private fun JuniorApp(auth: AuthRepository) {
                 // Family face-scan / guardian-consent onboarding was removed from Junior.
                 // Older server responses may still report family_consent_required; do not block
                 // an otherwise active child account or route into the camera flow.
-                accountState == "family_consent_required" -> page = "mentor"
+                accountState == "family_consent_required" -> page = "familyConsent"
                 accountState == "active" -> page = "mentor"
                 accountState == "account_restricted" -> {
                     safetyMessage = "این حساب فعلاً فعال نیست؛ برای بررسی وضعیت با پشتیبانی تماس بگیر."
@@ -243,29 +243,9 @@ private fun JuniorApp(auth: AuthRepository) {
         Scaffold(
             containerColor = Color.Transparent,
             snackbarHost = { SnackbarHost(snackbar) },
-            bottomBar = {
-                if (page in listOf("home", "mentor", "maker", "academy", "missions", "rewards", "profile")) {
-                    NavigationBar(containerColor = Color(0xE6171D23), tonalElevation = 0.dp) {
-                        val tabs = listOf(
-                            Triple("mentor", "چت", Icons.Rounded.Forum),
-                            Triple("maker", "بازی‌ساز", Icons.Rounded.SportsEsports),
-                            Triple("academy", "آموزش", Icons.Rounded.School)
-                        )
-                        tabs.forEach { (key, label, icon) ->
-                            NavigationBarItem(
-                                selected = page == key,
-                                onClick = { page = key },
-                                icon = { Icon(icon, contentDescription = null) },
-                                label = { Text(label, fontSize = 10.sp, fontWeight = FontWeight.SemiBold) },
-                                colors = NavigationBarItemDefaults.colors(selectedIconColor = Gold, selectedTextColor = Gold, indicatorColor = Color(0x553B82D0), unselectedIconColor = Muted, unselectedTextColor = Muted)
-                            )
-                        }
-                    }
-                }
-            }
         ) { padding ->
             Column(
-                Modifier.fillMaxSize().padding(padding).then(if (page in listOf("maker", "login-choice")) Modifier else Modifier.verticalScroll(rememberScrollState())).then(if (page in listOf("home", "mentor", "maker", "login-choice")) Modifier else Modifier.padding(horizontal = 20.dp)).padding(vertical = if (page in listOf("home", "mentor", "maker", "login-choice")) 4.dp else 18.dp),
+                Modifier.fillMaxSize().padding(padding).then(if (page in listOf("maker", "login-choice", "mentor")) Modifier else Modifier.verticalScroll(rememberScrollState())).then(if (page in listOf("home", "mentor", "maker", "login-choice")) Modifier.padding(start = if (page in listOf("home", "mentor", "maker", "academy", "missions", "rewards", "community", "profile")) 78.dp else 0.dp, end = 8.dp) else Modifier.padding(horizontal = 20.dp)).padding(vertical = if (page in listOf("home", "mentor", "maker", "login-choice")) 4.dp else 18.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 if (page in listOf("academy", "missions", "community", "rewards", "profile", "skills", "family")) {
@@ -544,6 +524,38 @@ private fun JuniorApp(auth: AuthRepository) {
                 }
                 Spacer(Modifier.height(20.dp))
                 Text("یاد بگیر • کشف کن • رشد کن", color = Color(0xFFBFCBD2), fontSize = 11.sp, textAlign = TextAlign.Center)
+
+        if (page in listOf("home", "mentor", "maker", "academy", "missions", "rewards", "profile", "community")) {
+            NavigationRail(
+                modifier = Modifier.align(Alignment.CenterStart).fillMaxHeight().padding(vertical = 12.dp).width(72.dp),
+                containerColor = Color(0xE6171D23),
+                contentColor = TextSoft,
+                header = { Text("ایما", color = Cyan, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, modifier = Modifier.padding(vertical = 10.dp)) }
+            ) {
+                val railItems = listOf(
+                    Triple("mentor", "چت", Icons.Rounded.Forum),
+                    Triple("academy", "آموزش", Icons.Rounded.School),
+                    Triple("maker", "بازی‌ها", Icons.Rounded.SportsEsports),
+                    Triple("skills", "زبان‌ها", Icons.Rounded.Translate),
+                    Triple("missions", "ماموریت", Icons.Rounded.Flag),
+                    Triple("community", "دوستان", Icons.Rounded.Groups),
+                    Triple("wallet", "کیف پول", Icons.Rounded.AccountBalanceWallet),
+                    Triple("profile", "تنظیمات", Icons.Rounded.Settings),
+                    Triple("about", "درباره", Icons.Rounded.Info)
+                )
+                railItems.forEach { (key, label, icon) ->
+                    NavigationRailItem(
+                        selected = page == key, onClick = { page = key },
+                        icon = { Icon(icon, contentDescription = label) },
+                        label = { Text(label, fontSize = 9.sp) }, alwaysShowLabel = true,
+                        colors = NavigationRailItemDefaults.colors(
+                            selectedIconColor = Gold, selectedTextColor = Gold, indicatorColor = Color(0x553B82D0),
+                            unselectedIconColor = Muted, unselectedTextColor = Muted
+                        )
+                    )
+                }
+            }
+        }
             }
         }
     }
