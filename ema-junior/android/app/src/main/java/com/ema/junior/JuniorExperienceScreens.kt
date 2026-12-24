@@ -96,6 +96,23 @@ fun JuniorHomeScreen(
                 Icon(Icons.Rounded.AccountCircle, null, tint = Color(0xFF4A9DFF), modifier = Modifier.size(29.dp))
             }
         }
+        Surface(
+            onClick = { onNavigate("wallet") },
+            shape = RoundedCornerShape(15.dp),
+            color = Color(0xFF202E40),
+            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF2B70C9)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(Modifier.padding(horizontal = 13.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.AccountBalanceWallet, null, tint = Color(0xFFE8B95D), modifier = Modifier.size(19.dp))
+                Spacer(Modifier.width(9.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("کیف پول و شارژ کردیت", color = ink, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text("بسته‌های شارژ و پیگیری رسید پرداخت", color = muted, fontSize = 10.sp)
+                }
+                Icon(Icons.Rounded.ChevronLeft, null, tint = Color(0xFF4A9DFF))
+            }
+        }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Surface(onClick = onCommunity, shape = RoundedCornerShape(15.dp), color = Color(0xFF252D35), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF3B4A52)), modifier = Modifier.weight(1f)) {
                 Row(Modifier.padding(horizontal = 11.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
