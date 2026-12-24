@@ -30,6 +30,10 @@ jobs:
           const deploy = fs.readFileSync('.github/workflows/ema-website.yml', 'utf8');
           if (!fs.existsSync('preview60fps.mp4') || !deploy.includes('cp preview60fps.mp4 website/preview60fps.mp4')) throw new Error('Original intro video is not included in the Pages deployment artifact');
           const app = fs.readFileSync('website/app.html', 'utf8');
+          const vm = require('node:vm');
+          const inlineScripts = [...app.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)].filter(([, attrs, body]) => !/\bsrc\s*=/.test(attrs) && body.trim());
+          inlineScripts.forEach(([, , body], index) => new vm.Script(body, { filename: `website/app.html:inline-${index + 1}` }));
+          if (!app.includes('video.controls=true') || !app.includes('audioUrl') || !app.includes('/v1/media/videos/')) throw new Error('Inline media playback is not wired into the main chat');
           if (app.includes('ورود با ایمیل') || app.includes('id="authEmail"') || app.includes('id="authPassword"')) throw new Error('Web app login must be Google-only');
           if (index.includes('id="ema-welcome-enter"')) throw new Error('Homepage intro must not show a manual entry button');
           if (!index.includes('ema-welcome-splash') || !index.includes('ema-welcome-orb')) throw new Error('EMA welcome splash missing');
