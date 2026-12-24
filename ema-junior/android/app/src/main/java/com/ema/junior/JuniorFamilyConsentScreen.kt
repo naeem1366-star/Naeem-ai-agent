@@ -55,8 +55,8 @@ fun JuniorFamilyConsentScreen(
     onDecline: () -> Unit
 ) {
     var stage by remember { mutableIntStateOf(0) }
-    var childDone by remember { mutableStateOf(vault.childFacePresenceScanned) }
-    var guardianDone by remember { mutableStateOf(vault.guardianFacePresenceScanned) }
+    var childDone by remember { mutableStateOf(false) }
+    var guardianDone by remember { mutableStateOf(false) }
     var guardianDeclaration by remember { mutableStateOf(false) }
     var pin by remember { mutableStateOf("") }
     var pinAgain by remember { mutableStateOf("") }
