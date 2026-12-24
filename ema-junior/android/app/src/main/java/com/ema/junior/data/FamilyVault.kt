@@ -59,7 +59,7 @@ class FamilyVault(context: Context) {
     }
 
     fun verifyParentPin(pin: String): Boolean {
-        if (!pin.matches(Regex("\\d{6}"))) return false
+        if (!pin.matches(Regex("\\d{4,6}"))) return false
         val salt = runCatching { Base64.decode(prefs?.getString("pin_salt", null), Base64.NO_WRAP) }.getOrNull() ?: return false
         val expected = runCatching { Base64.decode(prefs?.getString("pin_hash", null), Base64.NO_WRAP) }.getOrNull() ?: return false
         val actual = derive(pin, salt) ?: return false
