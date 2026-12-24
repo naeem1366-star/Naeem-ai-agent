@@ -1081,6 +1081,7 @@ fun NaeemApp(
     var dnaTargetBounds by remember { mutableStateOf(Rect.Zero) }
     var menuTargetBounds by remember { mutableStateOf(Rect.Zero) }
     var showSettings by remember { mutableStateOf(false) }
+    var showAdminConsole by remember { mutableStateOf(false) }
     var showBuildDetails by remember { mutableStateOf(false) }
     var showPcControl by remember { mutableStateOf(false) }
     var showProfileDetails by remember { mutableStateOf(false) }
@@ -1308,6 +1309,11 @@ fun NaeemApp(
     var showWallet by remember { mutableStateOf(false) }
     var showSupport by remember { mutableStateOf(false) }
     val billingClient = remember { BillingClient(BuildConfig.CHAT_GATEWAY_URL) }
+    val isEmaOwner = userEmail.trim().equals("naeem1366@gmail.com", ignoreCase = true)
+    LaunchedEffect(isEmaOwner, chatAccessToken) {
+        // The owner console is the first screen on every authenticated owner entry.
+        showAdminConsole = isEmaOwner && chatAccessToken.isNotBlank()
+    }
     var creditBalance by remember { mutableLongStateOf(0L) }
     var creditBalanceLoaded by remember { mutableStateOf(false) }
     LaunchedEffect(chatAccessToken, showWallet, loginGiftCredits) {
@@ -5668,6 +5674,28 @@ fun NaeemApp(
                 }
             }
         }
+        if (showAdminConsole && isEmaOwner && chatAccessToken.isNotBlank()) {
+            Dialog(
+                onDismissRequest = { showAdminConsole = false },
+                properties = DialogProperties(usePlatformDefaultWidth = false)
+            ) {
+                Surface(
+                    modifier = Modifier.fillMaxSize().safeDrawingPadding(),
+                    shape = RoundedCornerShape(0.dp),
+                    color = SupraGlass.Night
+                ) {
+                    ModuleScreenBackdrop("finance") {
+                        AdminBillingScreen(
+                            client = billingClient,
+                            accessToken = chatAccessToken,
+                            isEnglish = isEnglish,
+                            onClose = { showAdminConsole = false }
+                        )
+                    }
+                }
+            }
+        }
+
         if (showWallet) {
             Dialog(onDismissRequest = { showWallet = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
                 Surface(
