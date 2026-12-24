@@ -565,7 +565,7 @@ fun BrandHeader(compact: Boolean = false) {
     ) {
         Text(
             "ایما",
-            color = Color(0xFF20272E),
+            color = Color(0xFFE7EEF2),
             fontSize = if (compact) 27.sp else 54.sp,
             fontWeight = FontWeight.Black,
             letterSpacing = if (compact) 1.2.sp else 2.4.sp,
