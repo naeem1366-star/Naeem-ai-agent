@@ -249,6 +249,9 @@ class JuniorApi(private val auth: AuthRepository) {
                                 "سهمیه‌ی اصلاح بازی امروز تکمیل شده است ($used از $limit اصلاح). فردا دوباره امتحان کن."
                             }
                         }
+                        "insufficient_credits" -> "کردیت کافی نیست؛ موجودی: ${json?.optLong("balance_credits") ?: 0}، موردنیاز: ${json?.optLong("required_credits") ?: 0}. از کیف پول شارژ کن."
+                        "wallet_check_failed" -> "بررسی موجودی کیف پول انجام نشد؛ دوباره تلاش کن."
+                        "game_charge_failed" -> "ثبت هزینه ساخت بازی انجام نشد؛ هیچ اعتباری نباید کم شده باشد."
                         "invalid_package" -> "بسته‌ی انتخاب‌شده معتبر نیست."
                         "pending_order_exists" -> "یک درخواست پرداخت باز داری؛ اول همان را تکمیل کن."
                         "receipt_too_large" -> "حجم تصویر رسید باید کمتر از ۵ مگابایت باشد."
