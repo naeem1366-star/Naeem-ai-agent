@@ -211,7 +211,9 @@ private fun JuniorApp(auth: AuthRepository) {
         "lesson" -> "academy"
         "profile" -> profileReturnPage
         "academy", "nature", "missions", "community", "rewards", "maker", "skills", "home" -> "mentor"
-        "login", "signup", "recover", "profileSetup", "familyConsent" -> "login-choice"
+        "familyConsent" -> "familyConsent"
+        "profileSetup" -> "profileSetup"
+        "login", "signup", "recover" -> "login-choice"
         else -> "intro"
     }
     BackHandler(enabled = page != "intro" && page != "mentor") {
