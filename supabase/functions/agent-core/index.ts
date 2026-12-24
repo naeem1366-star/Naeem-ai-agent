@@ -833,10 +833,10 @@ Deno.serve(async (request: Request) => {
           for (const role of lastPlan.slice(lastFailedIndex)) {
             const estimateMessages = [
               { role: "system", content: "تو متخصص اجرایی دفتر EMA هستی. خروجی واقعی و ساختارمند ارائه کن." },
-              { role: "user", content: "عنوان پروژه: " + title + "\nهدف: " + goal + "\nنقش: " + role.title + "\nوظیفه: " + role.instruction + "\nخروجی قابل تحویل تولید کن." },
+              { role: "user", content: "عنوان پروژه: " + title + "\nهدف: " + goal + "\nنقش: " + role.title + "\nوظیفه: " + role.instruction + "\nخروجی قابل تحویل تولید کن.\nزمینه احتمالی منابع، گفت‌وگو و خروجی همکاران برای برآورد محافظه‌کارانه: " + "x".repeat(10000) },
             ];
             const estimate = await gatewayFetch("/v1/billing/estimate-paid-chat", {
-              method: "POST", body: JSON.stringify({ feature: "agent_task", messages: estimateMessages, max_tokens: 1200 }),
+              method: "POST", body: JSON.stringify({ feature: "agent_task", messages: estimateMessages, max_tokens: 1600 }),
             });
             const credits = Number(estimate?.estimatedCredits || 0);
             const modelId = String(estimate?.model || "");
