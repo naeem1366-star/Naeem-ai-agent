@@ -116,6 +116,7 @@ fun JuniorFamilyConsentScreen(
                 Icon(Icons.Rounded.VerifiedUser, null, tint = JuniorGreen, modifier = Modifier.size(40.dp))
                 Text("تأیید و فعال‌سازی خانواده", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp)
                 Text("برای فعال شدن حساب، لطفاً مراحل زیر را خود والد یا سرپرست قانونی انجام دهد.", color = JuniorWhite, fontSize = 12.sp, textAlign = TextAlign.Center)
+                Text("شفافیت: دوربین فقط حضور زنده و حرکت سر را بررسی می‌کند؛ سن یا نسبت خانوادگی را تشخیص نمی‌دهد. رضایت نهایی باید شخصاً توسط والد یا سرپرست قانونی ثبت شود.", color = Color(0xFFFFD18A), fontSize = 10.sp, lineHeight = 17.sp, textAlign = TextAlign.Center)
                 LiveFaceScan(
                     title = "بررسی زنده حضور والد یا سرپرست",
                     onComplete = {
