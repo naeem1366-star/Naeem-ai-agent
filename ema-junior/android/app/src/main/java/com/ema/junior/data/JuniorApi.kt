@@ -193,6 +193,9 @@ class JuniorApi(private val auth: AuthRepository) {
     suspend fun completeLesson(lessonId: String, answerIndex: Int): JuniorApiResult<JSONObject> =
         request("junior-lesson-complete", JSONObject().put("lesson_id", lessonId).put("answer_index", answerIndex)) { it }
 
+    suspend fun walletAction(action: String, payload: JSONObject = JSONObject()): JuniorApiResult<JSONObject> =
+        request("junior-admin-billing", JSONObject(payload.toString()).put("action", action)) { it }
+
     suspend fun gameStudio(action: String, payload: JSONObject = JSONObject()): JuniorApiResult<JSONObject> =
         request("junior-game-studio", JSONObject(payload.toString()).put("action", action)) { it }
 
@@ -246,6 +249,12 @@ class JuniorApi(private val auth: AuthRepository) {
                                 "سهمیه‌ی اصلاح بازی امروز تکمیل شده است ($used از $limit اصلاح). فردا دوباره امتحان کن."
                             }
                         }
+                        "invalid_package" -> "بسته‌ی انتخاب‌شده معتبر نیست."
+                        "pending_order_exists" -> "یک درخواست پرداخت باز داری؛ اول همان را تکمیل کن."
+                        "receipt_too_large" -> "حجم تصویر رسید باید کمتر از ۵ مگابایت باشد."
+                        "invalid_receipt_type" -> "فرمت تصویر رسید پشتیبانی نمی‌شود."
+                        "receipt_upload_failed", "receipt_submit_failed" -> "بارگذاری رسید انجام نشد؛ دوباره تلاش کن."
+                        "order_already_reviewed" -> "این سفارش قبلاً بررسی شده است."
                         "invalid_game_request" -> "توضیح بازی خیلی کوتاه است؛ کمی بیشتر توضیح بده."
                         "unsafe_game_request" -> "این ایده برای ساخت بازی در ایما جونیور مناسب نیست."
                         "age_not_supported" -> "این قابلیت برای گروه سنی ۱۰ تا ۱۵ سال طراحی شده است."
