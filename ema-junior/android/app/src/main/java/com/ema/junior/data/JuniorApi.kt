@@ -144,7 +144,7 @@ class JuniorApi(private val auth: AuthRepository) {
 
     suspend fun acceptFamilyConsent(): JuniorApiResult<JSONObject> = request(
         "junior-family-consent",
-        JSONObject().put("accepted", true).put("consent_version", "ema-junior-family-consent-v1")
+        JSONObject().put("accepted", true).put("consent_version", "ema-junior-family-consent-v2-live-scan")
     ) { it }
 
     suspend fun safetyPreferences(): JuniorApiResult<JSONObject> =
