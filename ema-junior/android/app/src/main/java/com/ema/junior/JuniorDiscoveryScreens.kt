@@ -30,7 +30,7 @@ private val DiscoveryText = Color(0xFF20272E)
 private val DiscoveryMuted = Color(0xFFA5B2BC)
 private val DiscoveryCyan = Color(0xFFB8C5CC)
 private val DiscoveryGold = Color(0xFFE8B95D)
-private val DiscoveryViolet = Color(0xFF55DAD2)
+private val DiscoveryViolet = Color(0xFF4A9DFF)
 
 @Composable
 fun JuniorMakerScreen(onBack:()->Unit) {
@@ -62,7 +62,7 @@ fun JuniorMakerScreen(onBack:()->Unit) {
  val project=filtered.getOrNull(selected.coerceIn(0,(filtered.size-1).coerceAtLeast(0)))
  Column(Modifier.fillMaxWidth().padding(bottom=18.dp),verticalArrangement=Arrangement.spacedBy(13.dp)) {
   DiscoveryHeader("استودیو ساخت و خلاقیت","ایده انتخاب کن؛ بساز، امتحان کن و بهترش کن.",onBack)
-  Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(23.dp)).background(Brush.linearGradient(listOf(Color(0xFF26343D),Color(0xFF28343A)))).padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+  Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(23.dp)).background(Brush.linearGradient(listOf(Color(0xFF202E40),Color(0xFF202B3A)))).padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
    Row(verticalAlignment=Alignment.CenterVertically) {
     Icon(Icons.Rounded.AutoAwesome,null,tint=DiscoveryGold,modifier=Modifier.size(28.dp))
     Spacer(Modifier.width(9.dp))
@@ -80,7 +80,7 @@ fun JuniorMakerScreen(onBack:()->Unit) {
      Text("پیش‌نمایش تعاملی بازی",color=DiscoveryCyan,fontWeight=FontWeight.Bold,fontSize=13.sp)
      Text(gamePrompt,color=DiscoveryText,fontSize=12.sp,lineHeight=19.sp)
      Text("امتیاز: $gameScore",color=DiscoveryGold,fontWeight=FontWeight.Black,fontSize=16.sp)
-     Button(onClick={gameScore++},modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFF55DAD2))) {
+     Button(onClick={gameScore++},modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFF4A9DFF))) {
       Icon(Icons.Rounded.Star,null);Spacer(Modifier.width(6.dp));Text("ستاره را بگیر!")
      }
      Text("این یک نمونه‌ی آزمایشی داخل برنامه است؛ تولید خودکار بازی با هوش مصنوعی و ذخیره‌سازی پروژه هنوز به موتور و سرویس ساخت بازی متصل نشده است.",color=DiscoveryMuted,fontSize=10.sp,lineHeight=16.sp)
@@ -98,7 +98,7 @@ fun JuniorMakerScreen(onBack:()->Unit) {
      Text("اگر خواستی از یک بازی‌ساز آماده‌ی دیگر هم استفاده کنی، Aippy را نصب کن.",color=DiscoveryMuted,fontSize=11.sp,lineHeight=18.sp)
     }
    }
-   Button(onClick={context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://play.google.com/store/apps/details?id=com.nadaai.aippy")))},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(14.dp),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFF2A343D),contentColor=DiscoveryText)) {
+   Button(onClick={context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://play.google.com/store/apps/details?id=com.nadaai.aippy")))},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(14.dp),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFF26364A),contentColor=DiscoveryText)) {
     Icon(Icons.Rounded.Shop,null);Spacer(Modifier.width(7.dp));Text("دانلود Aippy از گوگل‌پلی",fontWeight=FontWeight.Bold)
    }
    OutlinedButton(onClick={
@@ -112,7 +112,7 @@ fun JuniorMakerScreen(onBack:()->Unit) {
   }
   Text("برای همه‌ی سلیقه‌ها؛ از ربات و اپ تا طراحی، هنر و داستان.",color=DiscoveryMuted,fontSize=11.sp)
   androidx.compose.foundation.lazy.LazyRow(horizontalArrangement=Arrangement.spacedBy(7.dp)) {
-   items(categories){ c -> FilterChip(selected=category==c,onClick={category=c;selected=0;notes=""},label={Text(c,fontSize=10.sp)},colors=FilterChipDefaults.filterChipColors(selectedContainerColor=Color(0xFF273238),selectedLabelColor=DiscoveryText,labelColor=DiscoveryMuted,containerColor=DiscoveryPanel)) }
+   items(categories){ c -> FilterChip(selected=category==c,onClick={category=c;selected=0;notes=""},label={Text(c,fontSize=10.sp)},colors=FilterChipDefaults.filterChipColors(selectedContainerColor=Color(0xFF243B5C),selectedLabelColor=DiscoveryText,labelColor=DiscoveryMuted,containerColor=DiscoveryPanel)) }
   }
   Text("${filtered.size} پروژه برای انتخاب",color=DiscoveryGold,fontSize=11.sp,fontWeight=FontWeight.Bold)
   filtered.forEachIndexed { i,t ->
