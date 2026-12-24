@@ -103,8 +103,8 @@ class JuniorApi(private val auth: AuthRepository) {
     }
 
 
-    suspend fun accountStatus(): JuniorApiResult<JSONObject> =
-        request("junior-account-status", null) { it }
+    suspend fun accountStatus(managerMode: Boolean = false): JuniorApiResult<JSONObject> =
+        request(if (managerMode) "junior-account-status?manager_mode=true" else "junior-account-status", null) { it }
 
     suspend fun acceptFamilyConsent(): JuniorApiResult<JSONObject> = request(
         "junior-family-consent",
