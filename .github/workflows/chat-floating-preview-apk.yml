@@ -81,7 +81,13 @@ jobs:
           APK_BYTES=$(stat -c%s EMA-Chat-Floating-Preview.apk)
           echo "Preview APK size: ${APK_BYTES} bytes"
           test "$APK_BYTES" -gt 10000000
-          apksigner verify --verbose EMA-Chat-Floating-Preview.apk
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/.android/sdk}}"
+          APKSIGNER="$(find "$SDK_ROOT/build-tools" -type f -name apksigner 2>/dev/null | sort -V | tail -n 1)"
+          if [ -z "$APKSIGNER" ]; then
+            echo "Android apksigner was not found under $SDK_ROOT/build-tools"
+            exit 1
+          fi
+          "$APKSIGNER" verify --verbose EMA-Chat-Floating-Preview.apk
           sha256sum EMA-Chat-Floating-Preview.apk
 
       - name: Upload signed test APK
