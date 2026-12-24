@@ -249,7 +249,7 @@ private fun JuniorApp(auth: AuthRepository) {
             Box(Modifier.fillMaxSize().padding(padding)) {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
             Column(
-                Modifier.fillMaxSize().then(if (page in listOf("maker", "login-choice", "mentor", "chat")) Modifier else Modifier.verticalScroll(rememberScrollState())).then(if (page in listOf("home", "mentor", "chat", "maker", "login-choice")) Modifier.padding(start = 8.dp, end = if (page in listOf("home", "mentor", "chat", "maker", "academy", "missions", "rewards", "community", "profile")) 78.dp else 8.dp) else Modifier.padding(horizontal = 20.dp)).padding(vertical = if (page in listOf("home", "mentor", "chat", "maker", "login-choice")) 4.dp else 18.dp),
+                Modifier.fillMaxSize().then(if (page in listOf("maker", "login-choice", "mentor", "chat")) Modifier else Modifier.verticalScroll(rememberScrollState())).then(if (page in listOf("home", "mentor", "chat", "maker", "login-choice")) Modifier.padding(start = 8.dp, end = if (page in listOf("home", "mentor", "chat", "maker", "academy", "missions", "rewards", "community", "profile", "skills", "wallet")) 78.dp else 8.dp) else Modifier.padding(horizontal = 20.dp)).padding(vertical = if (page in listOf("home", "mentor", "chat", "maker", "login-choice")) 4.dp else 18.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 if (page in listOf("academy", "missions", "community", "rewards", "profile", "skills", "family")) {
@@ -568,7 +568,7 @@ private fun JuniorApp(auth: AuthRepository) {
 
             }
             }
-        if (page in listOf("home", "mentor", "chat", "maker", "academy", "missions", "rewards", "profile", "community")) {
+        if (page in listOf("home", "mentor", "chat", "maker", "academy", "missions", "rewards", "profile", "community", "skills", "wallet")) {
             NavigationRail(
                 modifier = Modifier.align(Alignment.CenterStart).fillMaxHeight().padding(vertical = 12.dp).width(72.dp),
                 containerColor = Color(0xE6171D23),
@@ -577,15 +577,13 @@ private fun JuniorApp(auth: AuthRepository) {
             ) {
                 val railItems = listOf(
                     Triple("mentor", "نیک", Icons.Rounded.SmartToy),
-                    Triple("chat", "چت ایما", Icons.Rounded.Forum),
                     Triple("academy", "آموزش", Icons.Rounded.School),
-                    Triple("maker", "بازی‌ها", Icons.Rounded.SportsEsports),
+                    Triple("maker", "بازی‌ساز", Icons.Rounded.SportsEsports),
                     Triple("skills", "زبان‌ها", Icons.Rounded.Translate),
                     Triple("missions", "ماموریت", Icons.Rounded.Flag),
                     Triple("community", "دوستان", Icons.Rounded.Groups),
                     Triple("wallet", "کیف پول", Icons.Rounded.AccountBalanceWallet),
                     Triple("profile", "تنظیمات", Icons.Rounded.Settings),
-                    Triple("about", "درباره", Icons.Rounded.Info)
                 )
                 railItems.forEach { (key, label, icon) ->
                     NavigationRailItem(
