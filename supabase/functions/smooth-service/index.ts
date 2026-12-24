@@ -3681,16 +3681,6 @@ Deno.serve(async (request: Request) => {
       const fallbackReserveCredits = fallbackPricingReady ? estimateCredits(fallbackInputRate, fallbackOutputRate) : 0;
       // Reserve enough for either provider before the request; fallback is disabled when its price is unknown.
       const reserveCredits = Math.max(primaryReserveCredits, fallbackReserveCredits, 1);
-      if (feature === "agent_task" && agentQuote) {
-        try {
-          await serviceFetch("agent_paid_quote_uses", {
-            method: "POST", headers: { Prefer: "return=minimal" },
-            body: JSON.stringify({ quote_id: agentQuote.id, user_id: userId, agent_key: String(body.agent_key) }),
-          });
-        } catch {
-          return reply({ error: { code: "AGENT_QUOTE_STEP_ALREADY_USED", message: "مجوز این مرحله قبلاً استفاده شده است." } }, 409);
-        }
-      }
       const reservationKey = crypto.randomUUID();
       let reservationId: string | null = null;
       if (walletBalance > 0 && !walletBillingReady) {
@@ -3724,6 +3714,20 @@ Deno.serve(async (request: Request) => {
         }
       } else if (walletBalance < reserveCredits) {
         return reply({ error: { code: "INSUFFICIENT_AI_CREDIT", message: "کردیت کیف پول برای اجرای این درخواست کافی نیست؛ لطفاً کردیت بخرید." } }, 402);
+      }
+
+      if (feature === "agent_task" && agentQuote) {
+        try {
+          await serviceFetch("agent_paid_quote_uses", {
+            method: "POST", headers: { Prefer: "return=minimal" },
+            body: JSON.stringify({ quote_id: agentQuote.id, user_id: userId, agent_key: String(body.agent_key) }),
+          });
+        } catch {
+          if (reservationId) await serviceFetch("rpc/ema_release_credits", {
+            method: "POST", body: JSON.stringify({ p_reservation_id: reservationId, p_reason: "agent_quote_step_already_used" }),
+          }).catch(() => null);
+          return reply({ error: { code: "AGENT_QUOTE_STEP_ALREADY_USED", message: "مجوز این مرحله قبلاً استفاده شده است." } }, 409);
+        }
       }
 
       const candidates = [
