@@ -482,6 +482,9 @@ Deno.serve(async (request: Request) => {
 
   const runTask = async (taskId: string, title: string, goal: string, communicationMode = "sequential") => {
     const deadlineAt = Date.now() + 140000;
+    let lastFailedStep: any = null;
+    let lastPlan: any[] = [];
+    let lastFailedIndex = 0;
     try {
       await updateTask(taskId, { status: "running", started_at: new Date().toISOString(), attempt_count: 1 });
       await event(taskId, "task_started", "مدیر پروژه اجرای واقعی مأموریت را آغاز کرد.", {
@@ -637,6 +640,7 @@ Deno.serve(async (request: Request) => {
         maker: chosen[index].maker, provider: chosen[index].provider, action_key: "llm_" + role.key,
         instruction: role.task,
       }));
+      lastPlan = plan;
       await updateTask(taskId, { plan, status: "running" });
       await event(taskId, "plan_ready", "برنامه تخصصی " + plan.length + " مرحله‌ای با مدل‌های قابل‌فراخوانی آماده شد.", {
         steps: plan.map((item) => ({ agent_key: item.agent_key, title: item.title, model: item.model_label, maker: item.maker, provider: item.provider })),
@@ -739,7 +743,7 @@ Deno.serve(async (request: Request) => {
         if (index > 0) await event(taskId, "agent_handoff", "خروجی به متخصص بعدی تحویل شد.", {
           from: plan[index - 1].agent_key, to: step.agent_key,
         });
-        const response = await invokeWithFallback(model, [
+        const stepMessages = [
           { role: "system", content: "تو یکی از متخصصان اجرایی دفتر EMA هستی. فقط خروجی واقعی و قابل استفاده تولید کن. اگر اطلاعاتی نداری شفاف بگو. هیچ منبع، فایل، آزمایش یا اقدام بیرونی را جعل نکن. زنجیره فکر پنهان را ارائه نکن؛ فقط نتیجه، دلایل کوتاه و محدودیت‌ها را بنویس." },
           { role: "user", content:
             "عنوان پروژه: " + title + "\nهدف اصلی: " + goal + "\nنقش تو: " + step.title +
@@ -752,7 +756,36 @@ Deno.serve(async (request: Request) => {
               completed.slice(-4).map((item, itemIndex) => (itemIndex + 1) + ". " + item.agent_title + "\n" + item.content.slice(0, 650)).join("\n\n").slice(0, 3000) : "") +
             "\nخروجی را فارسی، ساختارمند و قابل تحویل بنویس."
           },
-        ], index === plan.length - 1 ? 2600 : 1800, fallbackPool, deadlineAt, taskId);
+        ];
+        const stepMaxTokens = index === plan.length - 1 ? 2600 : 1800;
+        lastFailedStep = step;
+        lastFailedIndex = index;
+        let response: any;
+        try {
+          response = await invokeWithFallback(model, stepMessages, stepMaxTokens, fallbackPool, deadlineAt, taskId);
+        } catch (freeError) {
+          const approvedQuotes = await db("agent_paid_quotes?select=id,quote_payload&task_id=eq." + encodeURIComponent(taskId) +
+            "&user_id=eq." + encodeURIComponent(userId) + "&status=eq.approved&expires_at=gt." + encodeURIComponent(new Date().toISOString()) +
+            "&order=created_at.desc&limit=1").catch(() => []);
+          const quote = approvedQuotes?.[0];
+          const allowedKeys = Array.isArray(quote?.quote_payload?.agent_keys) ? quote.quote_payload.agent_keys : [];
+          if (!quote?.id || !allowedKeys.includes(step.agent_key)) throw freeError;
+          const paid = await gatewayFetch("/v1/ai/paid/chat/completions", {
+            method: "POST",
+            body: JSON.stringify({ feature: "agent_task", quote_id: quote.id, agent_key: step.agent_key,
+              messages: stepMessages, max_tokens: Math.min(1600, stepMaxTokens) }),
+          });
+          const paidContent = paid?.choices?.[0]?.message?.content;
+          const paidText = typeof paidContent === "string" ? paidContent.trim()
+            : Array.isArray(paidContent) ? paidContent.map((part: any) => String(part?.text || "")).join("\n").trim() : "";
+          if (!paidText) throw new Error("EMPTY_PAID_AGENT_RESPONSE");
+          response = { content: paidText, provider: String(paid?.ema_provider?.name || "NetArz"),
+            maker: String(paid?.ema_provider?.maker || "OpenAI"), modelLabel: String(paid?.ema_provider?.model || "مدل پولی"),
+            model: String(paid?.ema_provider?.model || "paid-agent-model") };
+          await event(taskId, "paid_fallback_used", "برای همین مرحله، پس از شکست مسیرهای رایگان و تأیید پیش‌فاکتور از مدل پولی استفاده شد.", {
+            agent_key: step.agent_key, quote_id: quote.id, wallet_debit: true, paid_only_for_failed_step: true,
+          }).catch(() => null);
+        }
         const output = {
           content: response.content, provider: response.provider, maker: response.maker || model.maker,
           model: response.model, model_label: response.modelLabel || model.name,
@@ -783,6 +816,9 @@ Deno.serve(async (request: Request) => {
         completed_at: new Date().toISOString(),
       };
       await updateTask(taskId, { status: "succeeded", result, completed_at: new Date().toISOString(), error_code: null, error_message: null });
+      await db("agent_paid_quotes?task_id=eq." + encodeURIComponent(taskId) + "&user_id=eq." + encodeURIComponent(userId) + "&status=eq.approved", {
+        method: "PATCH", body: JSON.stringify({ status: "consumed", consumed_at: new Date().toISOString(), updated_at: new Date().toISOString() }),
+      }).catch(() => null);
       await event(taskId, "task_completed", "مأموریت با خروجی نهایی تکمیل شد.", {
         models_used: result.models_used, sources_count: researchSources.length,
         revision_stage: completed.some((item) => item.agent_key === "revision"),
@@ -791,9 +827,48 @@ Deno.serve(async (request: Request) => {
       const detail = error instanceof Error ? error.message : "AGENT_EXECUTION_FAILED";
       const freePoolExhausted = /ALL_AGENT_MODELS_FAILED|ALL_FREE_AGENT_MODELS_COOLING_DOWN|NO_VERIFIED_FREE_AGENT_MODELS|NO_VERIFIED_FREE_MODEL_FOR_AGENT/.test(detail);
       if (freePoolExhausted) {
-        const message = "همه مسیرهای رایگان قابل‌استفاده بررسی شدند، اما برای ادامه پاسخ‌گو نبودند. هیچ کردیتی مصرف نشده است. برای استفاده از مدل پولی باید ابتدا قیمت معتبر و مبلغ دقیق نمایش داده شود و تأیید جداگانه بگیریم؛ این مأموریت فعلاً متوقف مانده است.";
-        await updateTask(taskId, { status: "awaiting_paid_quote", error_code: "FREE_MODELS_EXHAUSTED", error_message: message, completed_at: null }).catch(() => null);
-        await event(taskId, "paid_quote_required", message, { free_first: true, free_fallbacks_exhausted: true, paid_execution_started: false, wallet_debit: false }).catch(() => null);
+        try {
+          if (!lastFailedStep || !lastPlan.length) throw new Error("FAILED_STEP_CONTEXT_MISSING");
+          const allocations: any[] = [];
+          for (const role of lastPlan.slice(lastFailedIndex)) {
+            const estimateMessages = [
+              { role: "system", content: "تو متخصص اجرایی دفتر EMA هستی. خروجی واقعی و ساختارمند ارائه کن." },
+              { role: "user", content: "عنوان پروژه: " + title + "\nهدف: " + goal + "\nنقش: " + role.title + "\nوظیفه: " + role.instruction + "\nخروجی قابل تحویل تولید کن." },
+            ];
+            const estimate = await gatewayFetch("/v1/billing/estimate-paid-chat", {
+              method: "POST", body: JSON.stringify({ feature: "agent_task", messages: estimateMessages, max_tokens: 1200 }),
+            });
+            const credits = Number(estimate?.estimatedCredits || 0);
+            const modelId = String(estimate?.model || "");
+            if (!(credits > 0) || !modelId) throw new Error("AGENT_PAID_PRICE_UNAVAILABLE");
+            allocations.push({ agent_key: role.agent_key, estimated_credits: credits, model: modelId });
+          }
+          const totalCredits = allocations.reduce((sum, item) => sum + Number(item.estimated_credits || 0), 0);
+          if (!(totalCredits > 0) || !Number.isSafeInteger(totalCredits)) throw new Error("AGENT_PAID_QUOTE_INVALID");
+          const nonce = crypto.randomUUID();
+          const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(nonce));
+          const quoteHash = Array.from(new Uint8Array(digest)).map((byte) => byte.toString(16).padStart(2, "0")).join("");
+          const quotePayload = { model: allocations[0]?.model || "", allocations,
+            agent_keys: allocations.map((item) => item.agent_key), communication_mode: communicationMode, free_first: true };
+          const quotes = await db("agent_paid_quotes?select=id,estimated_credits,expires_at,status", {
+            method: "POST", headers: { Prefer: "return=representation" },
+            body: JSON.stringify({ task_id: taskId, user_id: userId, quote_token_hash: quoteHash,
+              quote_payload: quotePayload, estimated_credits: totalCredits,
+              expires_at: new Date(Date.now() + 20 * 60_000).toISOString(), status: "pending" }),
+          });
+          const quote = quotes?.[0];
+          if (!quote?.id) throw new Error("AGENT_PAID_QUOTE_CREATE_FAILED");
+          const message = "مسیرهای رایگان برای ادامه این مأموریت کافی نبودند. برآورد کل مراحل باقی‌مانده " +
+            totalCredits.toLocaleString("en-US") + " کردیت است. تا تأیید تو هیچ کردیتی مصرف نمی‌شود.";
+          await updateTask(taskId, { status: "awaiting_paid_quote", error_code: "FREE_MODELS_EXHAUSTED", error_message: message, completed_at: null });
+          await event(taskId, "paid_quote_required", message, { quote_id: quote.id, estimated_credits: totalCredits,
+            allocations, expires_at: quote.expires_at, free_first: true, paid_execution_started: false, wallet_debit: false });
+        } catch (quoteError) {
+          const quoteMessage = quoteError instanceof Error ? quoteError.message : "AGENT_PAID_PRICE_UNAVAILABLE";
+          const message = "همه مدل‌های رایگان پاسخ‌گو نبودند. قیمت معتبر مدل پولی دریافت نشد؛ بنابراین اجرای پولی مسدود ماند و هیچ کردیتی مصرف نشد.";
+          await updateTask(taskId, { status: "failed", error_code: quoteMessage.slice(0, 100), error_message: message, completed_at: new Date().toISOString() }).catch(() => null);
+          await event(taskId, "paid_quote_unavailable", message, { reason: quoteMessage.slice(0, 120), paid_execution_started: false, wallet_debit: false }).catch(() => null);
+        }
       } else {
         await updateTask(taskId, { status: "failed", error_code: detail.slice(0, 100), error_message: detail.slice(0, 500), completed_at: new Date().toISOString() }).catch(() => null);
         await event(taskId, "task_failed", "اجرای مأموریت متوقف شد؛ جزئیات خطا ثبت شد.", { code: detail.slice(0, 120) }).catch(() => null);
@@ -931,11 +1006,16 @@ Deno.serve(async (request: Request) => {
         const tasks = await db("agent_tasks?select=id,title,goal,status,autonomy_mode,scope,plan,result,error_code,error_message,created_at,updated_at,completed_at&id=eq." + encodeURIComponent(taskId) + "&user_id=eq." + encodeURIComponent(userId) + "&limit=1");
         const task = tasks?.[0];
         if (!task) return reply({ error: { code: "TASK_NOT_FOUND", message: "مأموریت پیدا نشد." } }, 404);
-        const [steps, events] = await Promise.all([
+        const [steps, events, quoteRows] = await Promise.all([
           db("agent_steps?select=id,step_order,agent_key,action_key,title,input,output,status,error_code,started_at,completed_at&task_id=eq." + encodeURIComponent(taskId) + "&user_id=eq." + encodeURIComponent(userId) + "&order=step_order.asc&limit=20"),
           db("agent_events?select=id,event_type,message,metadata,created_at&task_id=eq." + encodeURIComponent(taskId) + "&user_id=eq." + encodeURIComponent(userId) + "&order=created_at.asc&limit=100"),
+          db("agent_paid_quotes?select=id,estimated_credits,expires_at,status,quote_payload&task_id=eq." + encodeURIComponent(taskId) + "&user_id=eq." + encodeURIComponent(userId) + "&status=in.(pending,approved)&order=created_at.desc&limit=1").catch(() => []),
         ]);
-        return reply({ task, steps: steps || [], events: events || [] });
+        const activeQuote = quoteRows?.[0];
+        const paid_quote = activeQuote ? { id: activeQuote.id, estimated_credits: activeQuote.estimated_credits,
+          expires_at: activeQuote.expires_at, status: activeQuote.status,
+          allocations: Array.isArray(activeQuote.quote_payload?.allocations) ? activeQuote.quote_payload.allocations : [] } : null;
+        return reply({ task, steps: steps || [], events: events || [], paid_quote });
       }
       const limit = Math.min(50, Math.max(1, Number(url.searchParams.get("limit")) || 20));
       const rows = await db("agent_tasks?select=id,title,goal,status,autonomy_mode,scope,created_at,updated_at,completed_at&user_id=eq." + encodeURIComponent(userId) + "&order=created_at.desc&limit=" + limit);
@@ -963,6 +1043,35 @@ Deno.serve(async (request: Request) => {
       if (!session?.id) return reply({ error: { code: "DEBATE_CREATE_FAILED" } }, 502);
       EdgeRuntime.waitUntil(runDebate(session.id, prompt, modelA, modelB, rounds));
       return reply({ session, models: { model_a: modelA, model_b: modelB } }, 202);
+    }
+
+    if (request.method === "POST" && route === "/" && url.searchParams.get("action") === "approve_paid_quote") {
+      const body = await request.json().catch(() => null);
+      const taskId = cleanText(url.searchParams.get("task_id") || body?.task_id, 80);
+      const quoteId = cleanText(body?.quote_id, 80);
+      if (!taskId || !quoteId) return reply({ error: { code: "QUOTE_APPROVAL_FIELDS_REQUIRED", message: "پیش‌فاکتور معتبر انتخاب نشده است." } }, 400);
+      const taskRows = await db("agent_tasks?select=id,title,goal,status&id=eq." + encodeURIComponent(taskId) + "&user_id=eq." + encodeURIComponent(userId) + "&limit=1");
+      const task = taskRows?.[0];
+      if (!task || task.status !== "awaiting_paid_quote") return reply({ error: { code: "TASK_NOT_AWAITING_APPROVAL", message: "این مأموریت در انتظار تأیید هزینه نیست." } }, 409);
+      const now = new Date().toISOString();
+      const quoteRows = await db("agent_paid_quotes?select=id,quote_payload,estimated_credits,expires_at,status&id=eq." + encodeURIComponent(quoteId) +
+        "&task_id=eq." + encodeURIComponent(taskId) + "&user_id=eq." + encodeURIComponent(userId) + "&status=eq.pending&expires_at=gt." + encodeURIComponent(now) + "&limit=1");
+      const quote = quoteRows?.[0];
+      if (!quote) return reply({ error: { code: "PAID_QUOTE_EXPIRED_OR_INVALID", message: "پیش‌فاکتور منقضی یا نامعتبر است؛ هیچ هزینه‌ای کسر نشد." } }, 409);
+      const approved = await db("agent_paid_quotes?id=eq." + encodeURIComponent(quoteId) + "&task_id=eq." + encodeURIComponent(taskId) +
+        "&user_id=eq." + encodeURIComponent(userId) + "&status=eq.pending&expires_at=gt." + encodeURIComponent(now) + "&select=id,status", {
+        method: "PATCH", headers: { Prefer: "return=representation" },
+        body: JSON.stringify({ status: "approved", approved_at: now, updated_at: now }),
+      });
+      if (!approved?.length) return reply({ error: { code: "PAID_QUOTE_ALREADY_USED", message: "این پیش‌فاکتور قبلاً تأیید یا منقضی شده است." } }, 409);
+      await db("agent_steps?task_id=eq." + encodeURIComponent(taskId) + "&user_id=eq." + encodeURIComponent(userId), { method: "DELETE" }).catch(() => null);
+      await updateTask(taskId, { status: "queued", error_code: null, error_message: null, completed_at: null });
+      await event(taskId, "paid_quote_approved", "کاربر پیش‌فاکتور مراحل باقی‌مانده را تأیید کرد؛ اجرای رایگان دوباره در اولویت است و فقط مرحله‌های ناموفق مجاز به مسیر پولی هستند.", {
+        quote_id: quoteId, estimated_credits: quote.estimated_credits, wallet_debit: false,
+      });
+      const mode = quote.quote_payload?.communication_mode === "roundtable" ? "roundtable" : "sequential";
+      EdgeRuntime.waitUntil(runTask(taskId, task.title, task.goal, mode));
+      return reply({ ok: true, task_id: taskId, quote_id: quoteId, estimated_credits: quote.estimated_credits, stage: "approved_and_resuming_free_first" }, 202);
     }
 
     if (request.method === "POST" && route === "/" && url.searchParams.get("action") === "finish") {
