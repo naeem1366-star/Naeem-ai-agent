@@ -274,6 +274,17 @@ private fun JuniorApp(auth: AuthRepository) {
                         onEmail = { email = it }, onPassword = { password = it },
                         onBack = { page = "login-choice"; notice = "" },
                         onSwitch = { page = it; notice = "" },
+                        onResend = {
+                            if (email.isBlank()) notice = "ابتدا ایمیلت را وارد کن."
+                            else {
+                                busy = true
+                                scope.launch {
+                                    val resend = auth.resendSignupConfirmation(email)
+                                    busy = false
+                                    notice = resend.message
+                                }
+                            }
+                        },
                         onSubmit = {
                             if (email.isBlank() || (page != "recover" && password.length < 8)) {
                                 notice = "ایمیل را وارد کن؛ رمز عبور باید حداقل ۸ نویسه باشد."
@@ -628,7 +639,7 @@ private fun JuniorLoginChoiceScreen(onLogin: () -> Unit, onSignup: () -> Unit) {
 private fun AuthScreen(
     page: String, email: String, password: String, busy: Boolean, notice: String,
     onEmail: (String) -> Unit, onPassword: (String) -> Unit,
-    onBack: () -> Unit, onSwitch: (String) -> Unit, onSubmit: () -> Unit
+    onBack: () -> Unit, onSwitch: (String) -> Unit, onResend: () -> Unit, onSubmit: () -> Unit
 ) {
     Spacer(Modifier.height(10.dp))
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -676,6 +687,11 @@ private fun AuthScreen(
             Text(notice, color = if (notice.contains("موفق") || notice.contains("ارسال")) Cyan else Gold, textAlign = TextAlign.Center, fontSize = 13.sp)
         }
         Spacer(Modifier.height(8.dp))
+        if (page == "login") {
+            TextButton(onClick = onResend, enabled = !busy && email.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
+                Text("ارسال دوباره ایمیل تأیید", color = Cyan)
+            }
+        }
         TextButton(onClick = { onSwitch(if (page == "login") "recover" else "login") }, modifier = Modifier.fillMaxWidth()) {
             Text(if (page == "login") "رمز عبورم رو فراموش کردم" else "بازگشت به ورود", color = TextSoft)
         }
