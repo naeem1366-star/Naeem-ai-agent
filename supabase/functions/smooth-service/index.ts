@@ -3681,6 +3681,14 @@ Deno.serve(async (request: Request) => {
       const fallbackReserveCredits = fallbackPricingReady ? estimateCredits(fallbackInputRate, fallbackOutputRate) : 0;
       // Reserve enough for either provider before the request; fallback is disabled when its price is unknown.
       const reserveCredits = Math.max(primaryReserveCredits, fallbackReserveCredits, 1);
+      if (feature === "agent_task" && agentQuote) {
+        const allocations = Array.isArray(agentQuote.quote_payload?.allocations) ? agentQuote.quote_payload.allocations : [];
+        const allocation = allocations.find((item: any) => String(item?.agent_key || "") === String(body.agent_key));
+        const approvedLimit = Number(allocation?.estimated_credits || 0);
+        if (!(approvedLimit > 0) || !Number.isSafeInteger(approvedLimit) || reserveCredits > approvedLimit) {
+          return reply({ error: { code: "AGENT_PAID_QUOTE_LIMIT_EXCEEDED", message: "برآورد این مرحله از سقف پیش‌فاکتور تأییدشده بیشتر است؛ برای جلوگیری از هزینه اضافه، اجرای پولی متوقف شد." } }, 409);
+        }
+      }
       const reservationKey = crypto.randomUUID();
       let reservationId: string | null = null;
       if (walletBalance > 0 && !walletBillingReady) {
