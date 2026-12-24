@@ -23,6 +23,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 
 data class MentorMessage(val role: String, val text: String)
 
@@ -51,6 +54,24 @@ fun JuniorAiMentorScreen(
                 animatedAnswer = latestAnswer.substring(0, index + 1)
                 delay(24)
             }
+        }
+    }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val robotView = remember { mutableStateOf<Nick3DView?>(null) }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> robotView.value?.onResume()
+                Lifecycle.Event.ON_PAUSE -> robotView.value?.onPause()
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            robotView.value?.onPause()
+            robotView.value = null
         }
     }
 
@@ -83,6 +104,7 @@ fun JuniorAiMentorScreen(
             AndroidView(
                 factory = { ctx ->
                     Nick3DView(ctx).apply {
+                        robotView.value = this
                         setNickState(if (isNickSpeaking) "speaking" else "idle")
                     }
                 },
