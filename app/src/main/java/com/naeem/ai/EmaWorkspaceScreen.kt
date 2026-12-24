@@ -1150,6 +1150,42 @@ fun EmaWorkspaceScreen(
                                 }
                             }
                             taskDetail?.errorMessage?.takeIf { it.isNotBlank() }?.let { Text(it, color = Color(0xFFB8B8B8), fontSize = 10.sp) }
+                            taskDetail?.paidQuote?.takeIf { it.status == "pending" }?.let { quote ->
+                                Card(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    colors = CardDefaults.cardColors(containerColor = Color(0xFF242424)),
+                                    shape = RoundedCornerShape(14.dp)
+                                ) {
+                                    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Text("پیش‌فاکتور ادامه مأموریت", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                        Text("برآورد کل مراحل باقی‌مانده: ${quote.estimatedCredits} کردیت", color = WorkspaceGold, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                        Text("ابتدا مسیرهای رایگان دوباره امتحان می‌شوند؛ فقط مرحله‌ای که رایگان جواب ندهد از مسیر پولی استفاده می‌کند. هزینه واقعی بر اساس مصرف ثبت می‌شود.", color = WorkspaceMuted, fontSize = 10.sp)
+                                        Button(
+                                            onClick = {
+                                                scope.launch {
+                                                    projectActionBusy = true
+                                                    error = ""
+                                                    runCatching {
+                                                        val token = runCatching { accessTokenProvider().ifBlank { accessToken } }.getOrDefault(accessToken)
+                                                        client.approvePaidQuote(token, activeTaskId, quote.id)
+                                                        taskDetail = client.loadTaskDetail(token, activeTaskId)
+                                                        notice = "پیش‌فاکتور تأیید شد؛ اجرای رایگان در اولویت ادامه پیدا می‌کند."
+                                                    }.onFailure { error = it.message ?: "تأیید پیش‌فاکتور انجام نشد." }
+                                                    projectActionBusy = false
+                                                }
+                                            },
+                                            enabled = !projectActionBusy,
+                                            modifier = Modifier.fillMaxWidth(),
+                                            colors = ButtonDefaults.buttonColors(containerColor = WorkspaceGold, contentColor = Color(0xFF171717))
+                                        ) {
+                                            if (projectActionBusy) CircularProgressIndicator(Modifier.size(15.dp), strokeWidth = 2.dp)
+                                            else Icon(Icons.Default.CheckCircle, null)
+                                            Spacer(Modifier.width(6.dp))
+                                            Text("تأیید هزینه و ادامه مأموریت")
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                     if (activeTaskId.isNotBlank() || team.isNotEmpty()) {
