@@ -59,6 +59,7 @@ fun JuniorAiMentorScreen(
 
     val lifecycleOwner = LocalLifecycleOwner.current
     val robotView = remember { mutableStateOf<android.webkit.WebView?>(null) }
+    val robotLoaded = remember { mutableStateOf(false) }
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
@@ -82,7 +83,17 @@ fun JuniorAiMentorScreen(
     }
 
     val answerIsAnimating = latestAnswer.isNotBlank() && animatedAnswer.length < latestAnswer.length
-    val isNickSpeaking = busy || answerIsAnimating
+    val robotState = when {
+        busy -> "think"
+        answerIsAnimating -> "talk"
+        messages.isEmpty() -> "greet"
+        else -> "idle"
+    }
+    LaunchedEffect(robotState, robotLoaded.value) {
+        if (robotLoaded.value) {
+            robotView.value?.evaluateJavascript("window.naeemRobot && window.naeemRobot.setState('$robotState')", null)
+        }
+    }
     // Keep the complete assistant reply in chat even while the speech bubble animates.
     val visibleMessages = messages.takeLast(30)
 
@@ -114,6 +125,8 @@ fun JuniorAiMentorScreen(
                         val assetLoader = androidx.webkit.WebViewAssetLoader.Builder()
                             .addPathHandler("/assets/", androidx.webkit.WebViewAssetLoader.AssetsPathHandler(ctx))
                             .build()
+                        isVerticalScrollBarEnabled = false
+                        isHorizontalScrollBarEnabled = false
                         webViewClient = object : android.webkit.WebViewClient() {
                             override fun shouldInterceptRequest(
                                 view: android.webkit.WebView?,
@@ -121,17 +134,19 @@ fun JuniorAiMentorScreen(
                             ): android.webkit.WebResourceResponse? {
                                 return request?.url?.let { assetLoader.shouldInterceptRequest(it) }
                             }
+                            override fun onPageFinished(view: android.webkit.WebView?, url: String?) {
+                                super.onPageFinished(view, url)
+                                robotLoaded.value = true
+                            }
                         }
                         loadUrl("https://appassets.androidplatform.net/assets/naeem-robot-v2.html")
                         robotView.value = this
                     }
                 },
                 update = { view ->
-                    view.evaluateJavascript(
-                        if (isNickSpeaking) "window.naeemRobot && window.naeemRobot.talk(60)"
-                        else "window.naeemRobot && window.naeemRobot.idle()",
-                        null
-                    )
+                    if (robotLoaded.value) {
+                        view.evaluateJavascript("window.naeemRobot && window.naeemRobot.setState('$robotState')", null)
+                    }
                 },
                 modifier = Modifier.size(width = 190.dp, height = 220.dp)
             )
