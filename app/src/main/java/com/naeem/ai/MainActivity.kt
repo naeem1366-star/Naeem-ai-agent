@@ -821,7 +821,7 @@ private fun IntroFeatureCard(icon: androidx.compose.ui.graphics.vector.ImageVect
         border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x446F9FC4))) {
         Column(Modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(icon, contentDescription = null, tint = SupraGlass.Ice, modifier = Modifier.size(25.dp))
-            Spacer(Modifier.height(5.dp))
+            Spacer(Modifier.height(3.dp))
             Text(title, color = Color.White, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelLarge,
                 textAlign = TextAlign.Center, maxLines = 1)
             Text(subtitle, color = SupraGlass.Muted, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center, maxLines = 1)
@@ -4969,14 +4969,15 @@ fun NaeemApp(
                             )
                             val bubbleColor = if (msg.fromUser) Color(0xFF111519) else Color(0xFF292E35)
                             Column(
-                                Modifier.fillMaxWidth(0.90f)
-                                    .padding(horizontal = 8.dp, vertical = 3.dp)
+                                Modifier.widthIn(max = 340.dp)
+                                    .wrapContentWidth()
+                                    .padding(horizontal = 5.dp, vertical = 2.dp)
                                     .background(bubbleColor, bubbleShape)
                                     .then(
                                         if (msg.fromUser) Modifier
                                         else Modifier.border(1.dp, Color(0x334D5966), bubbleShape)
                                     )
-                                    .padding(horizontal = 13.dp, vertical = 10.dp)
+                                    .padding(horizontal = 10.dp, vertical = 7.dp)
                             ) {
                                     Text(
                                         if (msg.fromUser) (if (isEnglish) "You" else "شما") else "ایما",
@@ -5043,16 +5044,20 @@ fun NaeemApp(
                                         }
                                     }
                                     if (!msg.fromUser && !msg.provider.isNullOrBlank() && msg.text != "…") {
+                                        val activeModelLabel = msg.provider.substringAfter("·", msg.provider).trim()
+                                            .substringAfterLast("/").trim()
                                         Row(
-                                            modifier = Modifier.padding(top = 5.dp),
+                                            modifier = Modifier.padding(top = 3.dp),
                                             verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                            horizontalArrangement = Arrangement.spacedBy(5.dp)
                                         ) {
-                                            EmaThinkingBrandLogo(msg.provider)
+                                            EmaThinkingBrandLogo(activeModelLabel)
                                             Text(
-                                                msg.provider,
+                                                cleanEmaModelName(activeModelLabel),
                                                 color = SupraGlass.Muted,
-                                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp)
+                                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                                                maxLines = 1,
+                                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                                             )
                                         }
                                     }
@@ -5133,30 +5138,29 @@ fun NaeemApp(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(2.dp)
                                     ) {
-                                        TextButton(
+                                        IconButton(
                                             onClick = {
                                                 val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
                                                 clipboard.setPrimaryClip(android.content.ClipData.newPlainText("EMA", msg.text))
                                                 Toast.makeText(context, "متن پیام کپی شد.", Toast.LENGTH_SHORT).show()
                                             },
-                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                                            modifier = Modifier.size(30.dp)
                                         ) {
-                                            Icon(Icons.Default.ContentCopy, contentDescription = null, tint = Gold, modifier = Modifier.size(16.dp))
-                                            Spacer(Modifier.width(4.dp))
-                                            Text("کپی متن", color = Gold, style = MaterialTheme.typography.labelMedium)
+                                            Icon(Icons.Default.ContentCopy, contentDescription = "کپی", tint = Gold, modifier = Modifier.size(15.dp))
                                         }
                                         if (!msg.fromUser && msg.image == null && msg.images.isEmpty()) {
-                                            TextButton(onClick = { playAnswer(msg.text) }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) {
-                                                Icon(Icons.Default.VolumeUp, contentDescription = null, tint = Gold)
-                                                Spacer(Modifier.width(5.dp))
-                                                Text(appText("پخش کامل", isEnglish), color = Gold)
+                                            IconButton(
+                                                onClick = { playAnswer(msg.text) },
+                                                modifier = Modifier.size(30.dp)
+                                            ) {
+                                                Icon(Icons.Default.VolumeUp, contentDescription = "پخش پاسخ", tint = Gold, modifier = Modifier.size(17.dp))
                                             }
                                             if (speechPlaying) {
-                                                IconButton(onClick = { pauseOrResumeSpeech() }) {
-                                                    Icon(if (speechPaused) Icons.Default.PlayArrow else Icons.Default.Pause, contentDescription = if (speechPaused) "ادامه صدا" else "مکث صدا", tint = Gold)
+                                                IconButton(onClick = { pauseOrResumeSpeech() }, modifier = Modifier.size(28.dp)) {
+                                                    Icon(if (speechPaused) Icons.Default.PlayArrow else Icons.Default.Pause, contentDescription = if (speechPaused) "ادامه صدا" else "مکث صدا", tint = Gold, modifier = Modifier.size(16.dp))
                                                 }
-                                                IconButton(onClick = { stopSpeech() }) {
-                                                    Icon(Icons.Default.Stop, contentDescription = "توقف صدا", tint = Color(0xFFFF8B80))
+                                                IconButton(onClick = { stopSpeech() }, modifier = Modifier.size(28.dp)) {
+                                                    Icon(Icons.Default.Stop, contentDescription = "توقف صدا", tint = Color(0xFFFF8B80), modifier = Modifier.size(16.dp))
                                                 }
                                             }
                                         }
