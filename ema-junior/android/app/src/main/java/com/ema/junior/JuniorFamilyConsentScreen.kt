@@ -22,6 +22,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -64,28 +71,28 @@ fun JuniorFamilyConsentScreen(
     var pinAgain by remember { mutableStateOf("") }
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 10.dp),
+        Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF080D14), Color(0xFF111D29), Color(0xFF090E14)))).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 14.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.AutoAwesome, null, tint = JuniorBlue, modifier = Modifier.size(25.dp))
+            Surface(color = Color(0x2235D49A), shape = RoundedCornerShape(14.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x5535D49A))) { Icon(Icons.Rounded.AutoAwesome, null, tint = JuniorGreen, modifier = Modifier.padding(9.dp).size(25.dp)) }
             Spacer(Modifier.width(8.dp))
-            Text("ایما جونیور | راه‌اندازی امن", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
+            Column { Text("ایما جونیور", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp); Text("احراز هویت خانواده", color = JuniorGreen, fontWeight = FontWeight.SemiBold, fontSize = 11.sp) }
             Spacer(Modifier.weight(1f))
             Text("${stage + 1} از 3", color = JuniorBlue, fontSize = 12.sp)
         }
         LinearProgressIndicator(
             progress = (stage + 1) / 3f,
             modifier = Modifier.fillMaxWidth().height(5.dp).clip(CircleShape),
-            color = JuniorBlue,
+            color = JuniorGreen,
             trackColor = Color(0xFF27313B)
         )
         when (stage) {
             0 -> {
                 Icon(Icons.Rounded.Face, null, tint = JuniorBlue, modifier = Modifier.size(34.dp))
-                Text("اول نوبت توئه، قهرمان!", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 21.sp)
-                Text("دوربین را روشن کن و حرکت‌هایی را که نیک می‌گوید انجام بده. این بررسی فقط برای تشخیص حضور چهره و انجام حرکت‌هاست.", color = JuniorWhite, fontSize = 12.sp, lineHeight = 19.sp, textAlign = TextAlign.Center)
+                Text("اول نوبت توئه، قهرمان!", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 23.sp)
+                Text("صورتت را داخل قاب بگذار و حرکت‌های ساده‌ای را که روی صفحه می‌بینی انجام بده. نیک قدم‌به‌قدم راهنمایی‌ات می‌کند.", color = JuniorWhite, fontSize = 13.sp, lineHeight = 21.sp, textAlign = TextAlign.Center)
                 LiveFaceScan(
                     title = "بررسی زنده چهره کودک",
                     onComplete = {
@@ -100,15 +107,15 @@ fun JuniorFamilyConsentScreen(
             }
             1 -> {
                 Icon(Icons.Rounded.FamilyRestroom, null, tint = JuniorBlue, modifier = Modifier.size(42.dp))
-                Text("اطلاعات ایما جونیور برای خانواده", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp, textAlign = TextAlign.Center)
+                Text("حالا نوبت پدر یا مادرته", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 23.sp, textAlign = TextAlign.Center)
                 Text(
-                    "ایما جونیور محیط یادگیری و خلاقیت برای گروه سنی ۱۰ تا ۱۵ سال است؛ شامل گفت‌وگوی آموزشی با نیک، آموزش زبان و علوم، بازی‌سازی و تعامل اجتماعی کنترل‌شده.",
+                    "آفرین! مرحلهٔ تو انجام شد. حالا گوشی را به پدر، مادر یا سرپرستت بده تا توضیحات را بخواند و مرحلهٔ خودش را کامل کند.",
                     color = JuniorWhite, fontSize = 13.sp, lineHeight = 22.sp, textAlign = TextAlign.Center
                 )
-                InfoPanel(Icons.Rounded.Security, "حریم خصوصی", "بررسی چهره فقط روی همین گوشی انجام می‌شود. عکس یا ویدئو ذخیره یا برای مدیر و سرور ارسال نمی‌شود.")
+                InfoPanel(Icons.Rounded.Security, "حریم خصوصی", "تصاویر این فرایند فقط برای بررسی درخواست احراز هویت استفاده می‌شوند و باید به‌صورت خصوصی و با دسترسی محدود نگهداری شوند.")
                 InfoPanel(Icons.Rounded.SmartToy, "دستیار هوشمند", "پرسش‌ها برای تولید پاسخ به سرویس هوش مصنوعی ارسال می‌شوند. فیلترهای ایمنی فعال‌اند اما هیچ سامانه‌ای بی‌خطا نیست.")
                 InfoPanel(Icons.Rounded.SportsEsports, "بازی‌سازی و اعتبار", "ساخت هر بازی ۷۰ کردیت و هر اصلاح ۳۰ کردیت است؛ هزینه فقط پس از ساخت و ذخیره موفق کسر می‌شود.")
-                InfoPanel(Icons.Rounded.FamilyRestroom, "نقش خانواده", "در مرحله بعد، سرپرست حاضر می‌شود، بررسی زنده دوربین را انجام می‌دهد و رضایت خود را شخصاً ثبت می‌کند.")
+                InfoPanel(Icons.Rounded.FamilyRestroom, "راهنمای والد یا سرپرست", "لطفاً والد یا سرپرست قانونی شخصاً ادامه دهد، توضیحات را کامل بخواند و سپس اسکن چهرهٔ خودش را انجام دهد.")
                 Spacer(Modifier.height(6.dp))
                 Button(onClick = { stage = 2 }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2B70C9))) {
                     Text("مطالعه کردم؛ ادامه به تأیید سرپرست")
@@ -117,8 +124,8 @@ fun JuniorFamilyConsentScreen(
             2 -> {
                 Icon(Icons.Rounded.VerifiedUser, null, tint = JuniorGreen, modifier = Modifier.size(40.dp))
                 Text("تأیید و فعال‌سازی خانواده", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp)
-                Text("برای فعال شدن حساب، لطفاً مراحل زیر را خود والد یا سرپرست قانونی انجام دهد.", color = JuniorWhite, fontSize = 12.sp, textAlign = TextAlign.Center)
-                Text("شفافیت: دوربین فقط حضور زنده و حرکت سر را بررسی می‌کند؛ سن یا نسبت خانوادگی را تشخیص نمی‌دهد. رضایت نهایی باید شخصاً توسط والد یا سرپرست قانونی ثبت شود.", color = Color(0xFFFFD18A), fontSize = 10.sp, lineHeight = 17.sp, textAlign = TextAlign.Center)
+                Text("این مرحله مخصوص والد یا سرپرست قانونی است. لطفاً گوشی را از کودک تحویل بگیرید و شخصاً مراحل را انجام دهید.", color = JuniorWhite, fontSize = 13.sp, lineHeight = 21.sp, textAlign = TextAlign.Center)
+                Text("توجه: اسکن، حضور زنده و حرکت سر را بررسی می‌کند و به‌تنهایی سن یا نسبت خانوادگی را اثبات نمی‌کند. تصمیم نهایی پس از بررسی مدیر ثبت می‌شود.", color = Color(0xFFFFD18A), fontSize = 11.sp, lineHeight = 18.sp, textAlign = TextAlign.Center)
                 LiveFaceScan(
                     title = "بررسی زنده حضور والد یا سرپرست",
                     onComplete = {
@@ -227,7 +234,7 @@ private fun LiveFaceScan(title: String, onComplete: () -> Unit) {
 
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-        Text("تصویر فقط روی همین گوشی بررسی می‌شود؛ عکس یا ویدئو ذخیره یا ارسال نمی‌شود.", color = JuniorWhite.copy(alpha = .8f), fontSize = 10.sp, textAlign = TextAlign.Center)
+        Text("صورت را در قاب نگه دار؛ اسکن سبز، مراحل حرکت را روی تصویر زنده نشان می‌دهد.", color = JuniorWhite.copy(alpha = .85f), fontSize = 11.sp, textAlign = TextAlign.Center)
         if (!permissionGranted) {
             Surface(color = Color(0xFF17212B), shape = RoundedCornerShape(18.dp)) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -237,7 +244,7 @@ private fun LiveFaceScan(title: String, onComplete: () -> Unit) {
                 }
             }
         } else {
-            Box(Modifier.fillMaxWidth().height(260.dp).clip(RoundedCornerShape(22.dp)).border(2.dp, if (faceSeen) JuniorGreen else JuniorRed, RoundedCornerShape(22.dp))) {
+            Box(Modifier.fillMaxWidth().height(290.dp).clip(RoundedCornerShape(26.dp)).border(2.dp, if (faceSeen) JuniorGreen else Color(0xFF385064), RoundedCornerShape(26.dp))) {
                 AndroidView(
                     factory = { ctx ->
                         val previewView = PreviewView(ctx).apply {
@@ -338,7 +345,19 @@ private fun LiveFaceScan(title: String, onComplete: () -> Unit) {
                     },
                     modifier = Modifier.fillMaxSize()
                 )
-                Box(Modifier.align(Alignment.Center).size(174.dp).border(4.dp, if (faceSeen) JuniorGreen else JuniorRed, CircleShape))
+                Box(Modifier.align(Alignment.Center).size(190.dp).border(3.dp, if (faceSeen) JuniorGreen else Color(0xAA8CA3B8), CircleShape))
+                // Animated green scan beam over the live in-app camera preview.
+                val scanTransition = rememberInfiniteTransition(label = "face-scan-beam")
+                val scanY by scanTransition.animateFloat(
+                    initialValue = 12f,
+                    targetValue = 270f,
+                    animationSpec = infiniteRepeatable(animation = tween(2100, easing = LinearEasing), repeatMode = RepeatMode.Restart),
+                    label = "scan-line-y"
+                )
+                Box(
+                    Modifier.align(Alignment.TopCenter).padding(top = scanY.dp).fillMaxWidth(.78f).height(3.dp)
+                        .background(Brush.horizontalGradient(listOf(Color.Transparent, JuniorGreen, Color(0xFFB6FFE3), JuniorGreen, Color.Transparent)))
+                )
                 Surface(Modifier.align(Alignment.BottomCenter).fillMaxWidth(), color = Color(0xCC090C10)) {
                     Text(instruction, Modifier.padding(10.dp), color = Color.White, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, fontSize = 12.sp)
                 }
