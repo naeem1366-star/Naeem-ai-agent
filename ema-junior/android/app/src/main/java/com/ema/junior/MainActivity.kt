@@ -147,20 +147,20 @@ private fun JuniorApp(auth: AuthRepository) {
 
     LaunchedEffect(auth.accessToken) {
         if (auth.hasSession) {
-            runCatching { juniorApi.accountStatus() }.getOrNull()?.let { status ->
-                when (status.data?.optString("status")) {
-                    "profile_setup_required" -> page = "profileSetup"
-                    "family_consent_required" -> page = "familyConsent"
-                    "active" -> page = "mentor"
-                    else -> {
-                        notice = status.error ?: "اطلاعات حساب دریافت نشد؛ صفحه اصلی باز شد."
-                        page = "mentor"
-                    }
+            val status = runCatching { juniorApi.accountStatus() }.getOrNull()
+            val accountState = status?.data?.optString("status")
+            when {
+                accountState == "profile_setup_required" -> page = "profileSetup"
+                accountState == "family_consent_required" -> page = "familyConsent"
+                accountState == "active" -> page = "mentor"
+                status?.data == null -> {
+                    safetyMessage = status?.error ?: "اتصال به سرور کامل نشد؛ برای ادامه دوباره تلاش کن."
+                    page = "familyConsent"
                 }
-            } ?: run {
-                // A temporary account-status/network failure must not trap a saved session.
-                notice = "اتصال به سرور کامل نشد؛ می‌توانی از صفحه اصلی دوباره تلاش کنی."
-                page = "mentor"
+                else -> {
+                    safetyMessage = "وضعیت حساب قابل تأیید نیست؛ لطفاً با پشتیبانی تماس بگیر."
+                    page = "familyConsent"
+                }
             }
         }
     }
