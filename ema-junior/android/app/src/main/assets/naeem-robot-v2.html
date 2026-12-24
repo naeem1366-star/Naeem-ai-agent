@@ -229,8 +229,12 @@ const upright=new THREE.Quaternion();
 let state='greet', until=4, t=0;
 const set=(s,sec)=>{state=s;until=t+sec};
 window.naeemRobot={
-  greet:(sec=3)=>set('greet',sec), think:(sec=60)=>set('think',sec),
-  talk:(sec=3)=>set('talk',sec), idle:()=>set('idle',0),
+  greet:(sec=3)=>set('greet',sec),
+  think:(sec=60)=>set('think',sec),
+  talk:(sec=3)=>set('talk',sec),
+  speaking:(sec=3)=>set('talk',sec),
+  idle:()=>set('idle',0),
+  setState:(next)=>{if(['greet','think','talk','idle'].includes(next))set(next,next==='idle'?0:next==='greet'?3:3600)},
   transparent:()=>{document.body.style.background=document.documentElement.style.background='transparent'}
 };
 const look=new THREE.Vector2();
@@ -255,22 +259,24 @@ renderer.setAnimationLoop(()=>{
   const dt=Math.min(clock.getDelta(),.05); t+=dt;
   if(state!=='idle'&&t>until) state='idle';
   const k=1-Math.pow(.003,dt), greet=state==='greet', think=state==='think', talk=state==='talk';
-  robot.position.y=Math.sin(t*1.6)*.025;
+  robot.position.y=Math.sin(t*(talk?3.2:1.6))*(talk?.045:.025);
+  robot.position.x=lerp(robot.position.x,talk?Math.sin(t*2.7)*.025:think?-.018:0,k);
   robot.rotation.y=lerp(robot.rotation.y,spin,k);
+  robot.rotation.z=lerp(robot.rotation.z,talk?Math.sin(t*3.1)*.018:think?-.012:0,k);
   if(from===null) spin*=Math.pow(.6,dt);
   head.rotation.y=lerp(head.rotation.y,think?.3:look.x*.3,k);
-  head.rotation.x=lerp(head.rotation.x,think?-.14:look.y*.12,k);
-  head.rotation.z=lerp(head.rotation.z,think?.14:greet?-.07:Math.sin(t*.8)*.02,k);
+  head.rotation.x=lerp(head.rotation.x,think?-.14:talk?Math.sin(t*5.2)*.055:look.y*.12,k);
+  head.rotation.z=lerp(head.rotation.z,think?.14:greet?-.07:talk?Math.sin(t*3.7)*.035:Math.sin(t*.8)*.02,k);
   const blink=(t%4)<.12?.15:1;
   eyes.forEach(e=>e.scale.y=blink);
   open.visible=talk; mouth.visible=!talk;
-  open.scale.y=.4+Math.abs(Math.sin(t*13))*.9;
-  // on tap the left forearm lifts, palm forward, and waves
+  open.scale.y=.35+Math.abs(Math.sin(t*(talk?10.5:13)))*.9;
+  // Greeting waves; while speaking, a restrained hand gesture accompanies the mouth.
   const L=arms[0];
-  L.lift=lerp(L.lift||0,greet?1:0,k);
-  // swing the forearm outward and up, so it stays clear of the chest
+  const gesture=greet?1:talk?.24:think?.08:0;
+  L.lift=lerp(L.lift||0,gesture,k);
   const swing=new THREE.Quaternion().setFromUnitVectors(V(.95,-.5,1.3).normalize(),V(-.15,.92,.36).normalize());
-  const sway=new THREE.Quaternion().setFromAxisAngle(V(0,0,1),Math.sin(t*7)*.18*L.lift);
+  const sway=new THREE.Quaternion().setFromAxisAngle(V(0,0,1),Math.sin(t*(talk?5.8:7))*(talk?.11:.18)*L.lift);
   L.fore.quaternion.identity().slerp(swing,L.lift).premultiply(sway);
   upright.copy(L.fore.quaternion).invert().multiply(sway);
   L.h.quaternion.slerpQuaternions(L.rest,upright,L.lift);
