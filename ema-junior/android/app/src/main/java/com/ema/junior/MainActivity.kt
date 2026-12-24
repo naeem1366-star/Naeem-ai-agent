@@ -528,8 +528,10 @@ private fun JuniorApp(auth: AuthRepository) {
                         onCommunity = { page = "community" }
                     )
                 }
-                Spacer(Modifier.height(20.dp))
-                Text("یاد بگیر • کشف کن • رشد کن", color = Color(0xFFBFCBD2), fontSize = 11.sp, textAlign = TextAlign.Center)
+                if (page in listOf("home", "mentor", "chat")) {
+                    Spacer(Modifier.height(20.dp))
+                    Text("یاد بگیر • کشف کن • رشد کن", color = Color(0xFFBFCBD2), fontSize = 11.sp, textAlign = TextAlign.Center)
+                }
 
             }
             }
