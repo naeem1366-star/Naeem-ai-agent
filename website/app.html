@@ -215,7 +215,7 @@ body.tools-collapsed .side{width:0;padding-left:0;padding-right:0;border:0;overf
 /* Full-featured chat media toolbar and cinematic entry */
 .chat-media-toolbar{display:flex;align-items:end;gap:10px;flex-wrap:wrap;padding:10px 0 12px;border-top:1px solid var(--line);margin-top:8px}.chat-media-toolbar .chat-control{min-width:145px;max-width:230px}.chat-task-hint{font-size:10px;color:var(--muted);line-height:1.7;flex:1 1 180px;padding-bottom:8px}.ema-entry-splash{position:fixed;inset:0;z-index:10000;background:#030711;display:grid;place-items:center;overflow:hidden}.ema-entry-splash video{width:100%;height:100%;object-fit:cover;background:#030711}.ema-entry-overlay{position:absolute;inset:auto 0 0;display:flex;flex-direction:column;align-items:center;gap:14px;padding:28px 18px calc(28px + env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(2,5,14,.82));color:#eafaff}.ema-entry-overlay span{font-size:10px;letter-spacing:3px;opacity:.8}.ema-entry-overlay button{min-width:180px}.ema-entry-overlay button[hidden]{display:none}
 @media(max-width:700px){.chat-media-toolbar{gap:7px}.chat-media-toolbar .chat-control{flex:1 1 42%;min-width:0}.chat-task-hint{flex-basis:100%;padding:0}}
-</style><style id="ema-chat-entry-fix">body.authenticated #authBtn{display:none!important}#view-chat.active{display:block!important;visibility:visible!important;opacity:1!important}#view-chat.active .chatbox,#view-chat.active .messages,#view-chat.active .compose{visibility:visible!important;opacity:1!important}#view-chat.active .compose{display:flex!important}</style><link rel="stylesheet" href="ema-modules.css"><link rel="stylesheet" href="ema-account.css"><link rel="stylesheet" href="ema-social.css"><link rel="stylesheet" href="ema-core-spaces.css"></head>
+</style><style id="ema-chat-entry-fix">body.authenticated #authBtn{display:none!important}#view-chat.active{display:block!important;visibility:visible!important;opacity:1!important}#view-chat.active .chatbox,#view-chat.active .messages,#view-chat.active .compose{visibility:visible!important;opacity:1!important}#view-chat.active .compose{display:flex!important}</style><link rel="stylesheet" href="ema-modules.css"><link rel="stylesheet" href="ema-account.css"><link rel="stylesheet" href="ema-social.css"><link rel="stylesheet" href="ema-core-spaces.css"><link rel="stylesheet" href="ema-floating-toolbar.css"></head>
 <body class="chat-active">
 <section class="ema-entry-splash" id="ema-app-intro" aria-label="ویدیوی معرفی ایما"><video id="ema-app-intro-video" autoplay muted playsinline preload="auto"><source src="preview60fps.mp4" type="video/mp4"></video><div class="ema-entry-overlay"><span>EMA · YOUR LIFE · ONE INTELLIGENCE</span></div></section>
 <section class="auth-gate" id="authGate" aria-label="ورود به ایما">
@@ -238,7 +238,7 @@ body.tools-collapsed .side{width:0;padding-left:0;padding-right:0;border:0;overf
 <button class="active" data-view="chat"><span class="ico">✧</span><span class="txt">گفت‌وگو</span></button>
 <button data-view="plus"><span class="ico">✦</span><span class="txt">ایما پلاس</span></button>
 <button data-view="plugins"><span class="ico">⌘</span><span class="txt">پلاگین‌ها</span></button>
-<button data-view="tool-workspace" id="agentsNav"><span class="ico">◉</span><span class="txt">ایجنت‌ها</span></button>
+<button data-view="tool-workspace" id="agentsNav"><span class="ico">◉</span><span class="txt">ایما اینتلیجنت</span></button>
 <button data-view="hub"><span class="ico">▦</span><span class="txt">همه ابزارها</span></button>
 
 <button data-view="finance"><span class="ico">◈</span><span class="txt">دفتر مالی</span></button>
@@ -889,5 +889,6 @@ async function init(){if(/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigat
 init();
 </script>
 <script src="ema-core-spaces.js"></script>
+<script src="ema-floating-toolbar.js"></script>
 
 </body></html>
