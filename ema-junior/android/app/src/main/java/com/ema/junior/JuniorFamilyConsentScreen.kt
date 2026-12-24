@@ -221,17 +221,26 @@ private fun LiveFaceScan(title: String, onComplete: () -> Unit) {
     val lifecycleOwner = LocalLifecycleOwner.current
     var permissionGranted by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) }
     var faceSeen by remember { mutableStateOf(false) }
-    var instruction by remember { mutableStateOf("صورت را روبه‌رو نگه دار") }
+    var instruction by remember { mutableStateOf("صورتت را روبه‌روی دوربین و داخل حلقه قرار بده") }
     var completed by remember { mutableStateOf(false) }
     var step by remember { mutableIntStateOf(0) }
+    var stableFrames by remember { mutableIntStateOf(0) }
     var activeCameraProvider by remember { mutableStateOf<ProcessCameraProvider?>(null) }
     DisposableEffect(activeCameraProvider) {
         onDispose { activeCameraProvider?.unbindAll() }
     }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { permissionGranted = it }
 
+    val stepHints = listOf(
+        "مستقیم به دوربین نگاه کن",
+        "حالا سرت را آرام به سمت راست بچرخان",
+        "حالا سرت را آرام به سمت چپ بچرخان",
+        "دوباره روبه‌رو را نگاه کن"
+    )
+
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        Text("تصویر فقط روی همین گوشی بررسی می‌شود؛ عکس یا ویدئو ذخیره یا ارسال نمی‌شود.", color = JuniorWhite.copy(alpha = .8f), fontSize = 10.sp, textAlign = TextAlign.Center)
         if (!permissionGranted) {
             Surface(color = Color(0xFF17212B), shape = RoundedCornerShape(18.dp)) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -244,45 +253,87 @@ private fun LiveFaceScan(title: String, onComplete: () -> Unit) {
             Box(Modifier.fillMaxWidth().height(260.dp).clip(RoundedCornerShape(22.dp)).border(2.dp, if (faceSeen) JuniorGreen else JuniorRed, RoundedCornerShape(22.dp))) {
                 AndroidView(
                     factory = { ctx ->
-                        val previewView = PreviewView(ctx).apply { layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT); scaleType = PreviewView.ScaleType.FILL_CENTER }
+                        val previewView = PreviewView(ctx).apply {
+                            layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                            scaleType = PreviewView.ScaleType.FILL_CENTER
+                        }
                         val cameraProviderFuture = ProcessCameraProvider.getInstance(ctx)
                         cameraProviderFuture.addListener({
                             val provider = cameraProviderFuture.get()
                             activeCameraProvider = provider
                             val preview = Preview.Builder().build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
                             val analysis = ImageAnalysis.Builder().setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build()
-                            val detector = FaceDetection.getClient(FaceDetectorOptions.Builder().setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_FAST).enableTracking().build())
+                            val detector = FaceDetection.getClient(
+                                FaceDetectorOptions.Builder()
+                                    .setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_FAST)
+                                    .enableTracking()
+                                    .build()
+                            )
                             val executor = Executors.newSingleThreadExecutor()
                             analysis.setAnalyzer(executor) { imageProxy ->
                                 val mediaImage = imageProxy.image
-                                if (mediaImage == null) { imageProxy.close() }
-                                else {
+                                if (mediaImage == null) {
+                                    imageProxy.close()
+                                } else {
                                     val image = InputImage.fromMediaImage(mediaImage, imageProxy.imageInfo.rotationDegrees)
                                     detector.process(image)
-                                        .addOnSuccessListener { faces ->
-                                            val face = faces.firstOrNull()
-                                            val angle = face?.headEulerAngleY ?: 999f
-                                            val matched = when (step) {
-                                                0 -> face != null && abs(angle) < 12f
-                                                1 -> face != null && angle > 15f
-                                                2 -> face != null && angle < -15f
-                                                else -> face != null && abs(angle) < 12f
-                                            }
-                                            faceSeen = matched
-                                            if (matched && !completed) {
-                                                step++
-                                                instruction = when (step) {
-                                                    1 -> "حالا سرت را آرام به سمت راست بچرخان"
-                                                    2 -> "حالا سرت را آرام به سمت چپ بچرخان"
-                                                    3 -> "دوباره روبه‌رو را نگاه کن"
-                                                    else -> "عالی! بررسی حرکت‌ها کامل شد."
+                                        .addOnSuccessListener(ContextCompat.getMainExecutor(ctx)) { faces ->
+                                            if (!completed) {
+                                                val face = faces.firstOrNull()
+                                                if (face == null) {
+                                                    faceSeen = false
+                                                    stableFrames = 0
+                                                    instruction = "صورتت را داخل حلقه قرار بده"
+                                                } else {
+                                                    val widthRatio = face.boundingBox.width().toFloat() / imageProxy.width.coerceAtLeast(1)
+                                                    val centerX = face.boundingBox.centerX().toFloat() / imageProxy.width.coerceAtLeast(1)
+                                                    when {
+                                                        widthRatio < .19f -> {
+                                                            faceSeen = false; stableFrames = 0
+                                                            instruction = "کمی به دوربین نزدیک‌تر بیا"
+                                                        }
+                                                        widthRatio > .52f -> {
+                                                            faceSeen = false; stableFrames = 0
+                                                            instruction = "کمی از دوربین فاصله بگیر"
+                                                        }
+                                                        centerX < .22f || centerX > .78f -> {
+                                                            faceSeen = false; stableFrames = 0
+                                                            instruction = "صورتت را وسط حلقه نگه دار"
+                                                        }
+                                                        else -> {
+                                                            val angle = face.headEulerAngleY
+                                                            val matched = when (step) {
+                                                                0, 3 -> kotlin.math.abs(angle) < 12f
+                                                                1 -> angle > 15f
+                                                                else -> angle < -15f
+                                                            }
+                                                            faceSeen = matched
+                                                            if (matched) {
+                                                                stableFrames++
+                                                                instruction = if (stableFrames < 6) "عالیه؛ همین حالت را یک لحظه نگه دار…" else "مرحله تأیید شد"
+                                                                if (stableFrames >= 6) {
+                                                                    stableFrames = 0
+                                                                    step++
+                                                                    if (step >= 4) {
+                                                                        completed = true
+                                                                        instruction = "عالی! بررسی زنده کامل شد."
+                                                                        faceSeen = true
+                                                                        onComplete()
+                                                                    } else {
+                                                                        instruction = stepHints[step]
+                                                                    }
+                                                                }
+                                                            } else {
+                                                                stableFrames = 0
+                                                                instruction = when (step) {
+                                                                    0, 3 -> "سرت را مستقیم و رو به دوربین نگه دار"
+                                                                    1 -> "سرت را کمی بیشتر به سمت راست بچرخان"
+                                                                    else -> "سرت را کمی بیشتر به سمت چپ بچرخان"
+                                                                }
+                                                            }
+                                                        }
+                                                    }
                                                 }
-                                                if (step >= 4) {
-                                                    completed = true
-                                                    onComplete()
-                                                }
-                                            } else if (face == null) {
-                                                instruction = "صورتت را داخل کادر قرار بده"
                                             }
                                         }
                                         .addOnCompleteListener { imageProxy.close() }
@@ -291,7 +342,9 @@ private fun LiveFaceScan(title: String, onComplete: () -> Unit) {
                             try {
                                 provider.unbindAll()
                                 provider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_FRONT_CAMERA, preview, analysis)
-                            } catch (_: Exception) { }
+                            } catch (_: Exception) {
+                                instruction = "دوربین در دسترس نیست؛ برنامه دوربین دیگری را ببند و دوباره تلاش کن."
+                            }
                         }, ContextCompat.getMainExecutor(ctx))
                         previewView
                     },
@@ -302,10 +355,16 @@ private fun LiveFaceScan(title: String, onComplete: () -> Unit) {
                     Text(instruction, Modifier.padding(10.dp), color = Color.White, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, fontSize = 12.sp)
                 }
             }
+            LinearProgressIndicator(
+                progress = { if (completed) 1f else step / 4f },
+                modifier = Modifier.fillMaxWidth().height(5.dp).clip(CircleShape),
+                color = if (completed) JuniorGreen else JuniorBlue,
+                trackColor = Color(0xFF27313B)
+            )
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(11.dp).clip(CircleShape).background(if (faceSeen) JuniorGreen else JuniorRed))
                 Spacer(Modifier.width(8.dp))
-                Text(if (completed) "تأیید شد" else "مرحله ${(step + 1).coerceAtMost(4)} از 4", color = if (completed) JuniorGreen else JuniorWhite, fontSize = 11.sp)
+                Text(if (completed) "تأیید حرکت‌ها انجام شد" else "مرحله ${(step + 1).coerceAtMost(4)} از ۴ · ${stableFrames}/۶", color = if (completed) JuniorGreen else JuniorWhite, fontSize = 11.sp)
             }
         }
     }
