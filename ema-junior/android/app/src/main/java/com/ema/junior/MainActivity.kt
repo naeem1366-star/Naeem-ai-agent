@@ -282,7 +282,8 @@ private fun JuniorApp(auth: AuthRepository) {
                     "intro" -> JuniorIntroScreen(
                         managerMode = managerMode,
                         onManagerMode = { managerMode = it; auth.setManagerModeEnabled(it) },
-                        onContinue = { page = if (managerMode || familyVault.consentAccepted) "login-choice" else "familyConsent" }
+                        onContinue = { page = if (managerMode || familyVault.consentAccepted) "login-choice" else "familyConsent" },
+                        onExistingAccount = { page = "login-choice" }
                     )
                     "login-choice" -> JuniorLoginChoiceScreen(onLogin = { page = "login" }, onSignup = { page = "signup" })
                     "login", "signup", "recover" -> AuthScreen(
@@ -637,7 +638,8 @@ fun BrandHeader(compact: Boolean = false) {
 private fun JuniorIntroScreen(
     managerMode: Boolean,
     onManagerMode: (Boolean) -> Unit,
-    onContinue: () -> Unit
+    onContinue: () -> Unit,
+    onExistingAccount: () -> Unit
 ) {
     Column(
         Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 18.dp),
@@ -656,6 +658,7 @@ private fun JuniorIntroScreen(
         }
         Spacer(Modifier.height(14.dp))
         GradientButton("بزن بریم!", onContinue)
+        TextButton(onClick = onExistingAccount) { Text("قبلاً حساب دارم؛ ورود", color = TextSoft) }
     }
 }
 
