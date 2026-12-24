@@ -38,7 +38,7 @@ import org.json.JSONObject
 
 private val StudioBg = Color(0xFF0B0E12)
 private val StudioCard = Color(0xFF1A2026)
-private val StudioText = Color(0xFF20272E)
+private val StudioText = Color(0xFFE7EEF2)
 private val StudioMuted = Color(0xFFA5B2BC)
 private val StudioCyan = Color(0xFF4A9DFF)
 private val StudioGold = Color(0xFFE8B95D)
