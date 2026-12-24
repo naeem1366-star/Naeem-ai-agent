@@ -487,6 +487,11 @@ fun EmaWorkspaceScreen(
                     detail.events.lastOrNull { it.type == "agent_started" || it.type == "agent_handoff" || it.type == "agent_message_sent" }
                         ?.let { it.toAgentKey.ifBlank { it.agentKey } }
                 } else null
+                if (detail.task.status == "awaiting_paid_quote") {
+                    selectedTab = "result"
+                    completedDetail = detail
+                    break
+                }
                 if (detail.task.status == "succeeded" || detail.task.status == "completed" || detail.task.status == "failed") {
                     taskSaved = detail.task.status == "succeeded" || detail.task.status == "completed"
                     completedDetail = detail
