@@ -41,6 +41,7 @@ fun JuniorFamilyConsentScreen(
     var scanError by remember { mutableStateOf<String?>(null) }
     var pin by remember { mutableStateOf("") }
     var pinAgain by remember { mutableStateOf("") }
+    var guardianDeclaration by remember { mutableStateOf(false) }
     var scanTarget by remember { mutableStateOf("child") }
 
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { bitmap: Bitmap? ->
@@ -116,9 +117,13 @@ fun JuniorFamilyConsentScreen(
                 OutlinedButton(onClick = { scanTarget = "guardian"; scanning = true; scanError = null; camera.launch(null) }, enabled = childScanned && !scanning, modifier = Modifier.fillMaxWidth()) { Text("اسکن چهره والد/سرپرست") }
             }
         }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(checked = guardianDeclaration, onCheckedChange = { guardianDeclaration = it })
+            Text("من والد یا سرپرست قانونی این کودک هستم و با شرایط بالا موافقم.", color = Color(0xFFE7EEF2), fontSize = 11.sp, lineHeight = 17.sp)
+        }
         OutlinedTextField(
             value = pin, onValueChange = { pin = it.filter(Char::isDigit).take(6) },
-            modifier = Modifier.fillMaxWidth(), label = { Text("رمز محرمانه والد (۶ رقم)") },
+            modifier = Modifier.fillMaxWidth(), label = { Text("رمز محرمانه والد (۴ تا ۶ رقم)") },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
             visualTransformation = PasswordVisualTransformation(), singleLine = true
         )
@@ -133,7 +138,7 @@ fun JuniorFamilyConsentScreen(
         if (!error.isNullOrBlank()) Text(error, color = Color(0xFFFFB4AB), fontSize = 11.sp, textAlign = TextAlign.Center)
         Button(
             onClick = { onAccept(pin) },
-            enabled = childScanned && guardianScanned && pin.length == 6 && pin == pinAgain && !busy && !scanning,
+            enabled = childScanned && guardianScanned && guardianDeclaration && pin.length in 4..6 && pin == pinAgain && !busy && !scanning,
             modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2B70C9))
         ) {
