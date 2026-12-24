@@ -802,7 +802,8 @@ fun EmaWorkspaceScreen(
                 val resultError = taskDetail?.errorMessage.orEmpty()
                 val taskStatus = taskDetail?.task?.status.orEmpty()
                 val isComplete = taskStatus == "succeeded" || taskStatus == "completed" || finalText.isNotBlank()
-                val isFailed = taskStatus == "failed" || resultError.isNotBlank()
+                val isAwaitingPaidQuote = taskStatus == "awaiting_paid_quote"
+                val isFailed = !isAwaitingPaidQuote && (taskStatus == "failed" || resultError.isNotBlank())
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     // Layered command-center header: visual depth without changing task data or status.
                     Box(
@@ -838,7 +839,7 @@ fun EmaWorkspaceScreen(
                                         .border(1.dp, if (isComplete) Color(0x77C2C2C2) else if (isFailed) Color(0x778E8E8E) else Color(0x77B9B9B9), RoundedCornerShape(50))
                                         .padding(horizontal = 10.dp, vertical = 6.dp)
                                 ) {
-                                    Text(if (isComplete) "تکمیل‌شده" else if (isFailed) "نیازمند بررسی" else "در انتظار", color = if (isComplete) WorkspaceGreen else if (isFailed) Color(0xFFC4C4C4) else WorkspaceGold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                    Text(if (isComplete) "تکمیل‌شده" else if (isAwaitingPaidQuote) "نیازمند برآورد هزینه" else if (isFailed) "نیازمند بررسی" else "در انتظار", color = if (isComplete) WorkspaceGreen else if (isFailed) Color(0xFFC4C4C4) else WorkspaceGold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
                             Text(projectTitle.ifBlank { projectType }.ifBlank { "مأموریت هوشمند ایما" }, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
@@ -1082,7 +1083,7 @@ fun EmaWorkspaceScreen(
                                 Spacer(Modifier.weight(1f))
                                 val taskStatus = taskDetail?.task?.status.orEmpty()
                                 Text(
-                                    when { taskStatus == "running" -> "در حال اجرا"; taskStatus == "succeeded" || taskStatus == "completed" -> "تکمیل‌شده"; taskStatus == "failed" -> "دارای خطا"; busy -> "در حال ثبت"; else -> "آماده‌سازی" },
+                                    when { taskStatus == "running" -> "در حال اجرا"; taskStatus == "succeeded" || taskStatus == "completed" -> "تکمیل‌شده"; taskStatus == "awaiting_paid_quote" -> "منتظر برآورد هزینه"; taskStatus == "failed" -> "دارای خطا"; busy -> "در حال ثبت"; else -> "آماده‌سازی" },
                                     color = if (taskStatus == "succeeded" || taskStatus == "completed") WorkspaceGreen else if (taskStatus == "failed") Color(0xFFB8B8B8) else WorkspaceGold,
                                     fontSize = 10.sp
                                 )
@@ -1092,6 +1093,7 @@ fun EmaWorkspaceScreen(
                                     busy -> "در حال ثبت مأموریت در سرور؛ هنوز اجرای مدل شروع نشده است."
                                     taskDetail?.task?.status == "running" -> "تیم در حال اجرای واقعی مراحل مأموریت است."
                                     (taskDetail?.task?.status == "succeeded" || taskDetail?.task?.status == "completed") -> "مأموریت با خروجی نهایی تکمیل شد."
+                                    taskDetail?.task?.status == "awaiting_paid_quote" -> "مسیرهای رایگان پاسخ‌گو نبودند؛ هیچ کردیتی مصرف نشده و مأموریت تا مشخص‌شدن هزینه معتبر متوقف است."
                                     taskDetail?.task?.status == "failed" -> "اجرای مأموریت با خطا متوقف شد."
                                     taskSaved -> "مأموریت تکمیل شده است."
                                     else -> "در انتظار تعریف پروژه…"
