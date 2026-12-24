@@ -45,7 +45,7 @@ import com.ema.junior.data.JuniorPost
 
 private val Night = Color(0xFF0B0E12)
 private val Panel = Color(0xE6171D23)
-private val SoftWhite = Color(0xFF20272E)
+private val SoftWhite = Color(0xFFE7EEF2)
 private val Pale = Color(0xFFA5B2BC)
 private val Aqua = Color(0xFFB8C5CC)
 private val Lilac = Color(0xFF4A9DFF)
