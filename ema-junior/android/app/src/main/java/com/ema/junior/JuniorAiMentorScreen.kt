@@ -109,13 +109,20 @@ fun JuniorAiMentorScreen(
                         setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null)
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
-                        settings.allowFileAccess = true
+                        settings.allowFileAccess = false
                         settings.allowContentAccess = true
-                        settings.allowFileAccessFromFileURLs = true
-                        settings.allowUniversalAccessFromFileURLs = true
-                        settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
-                        webViewClient = android.webkit.WebViewClient()
-                        loadUrl("file:///android_asset/naeem-robot-v2.html")
+                        val assetLoader = androidx.webkit.WebViewAssetLoader.Builder()
+                            .addPathHandler("/assets/", androidx.webkit.WebViewAssetLoader.AssetsPathHandler(ctx))
+                            .build()
+                        webViewClient = object : android.webkit.WebViewClient() {
+                            override fun shouldInterceptRequest(
+                                view: android.webkit.WebView?,
+                                request: android.webkit.WebResourceRequest?
+                            ): android.webkit.WebResourceResponse? {
+                                return request?.url?.let { assetLoader.shouldInterceptRequest(it) }
+                            }
+                        }
+                        loadUrl("https://appassets.androidplatform.net/assets/naeem-robot-v2.html")
                         robotView.value = this
                     }
                 },
