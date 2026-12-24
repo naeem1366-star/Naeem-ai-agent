@@ -58,7 +58,7 @@ fun JuniorAiMentorScreen(
     }
 
     val lifecycleOwner = LocalLifecycleOwner.current
-    val robotView = remember { mutableStateOf<Nick3DView?>(null) }
+    val robotView = remember { mutableStateOf<android.webkit.WebView?>(null) }
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
@@ -71,6 +71,7 @@ fun JuniorAiMentorScreen(
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
             robotView.value?.onPause()
+            robotView.value?.destroy()
             robotView.value = null
         }
     }
@@ -115,7 +116,7 @@ fun JuniorAiMentorScreen(
                         settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
                         webViewClient = android.webkit.WebViewClient()
                         loadUrl("file:///android_asset/naeem-robot-v2.html")
-                        robotView.value = null
+                        robotView.value = this
                     }
                 },
                 update = { view ->
