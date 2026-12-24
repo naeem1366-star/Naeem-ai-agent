@@ -186,7 +186,7 @@ fun JuniorAiMentorScreen(
         }
 
         if (!error.isNullOrBlank()) {
-            Surface(shape = RoundedCornerShape(12.dp), color = Color(0xFF27343A)) {
+            Surface(shape = RoundedCornerShape(12.dp), color = Color(0xFF24364D)) {
                 Row(Modifier.padding(9.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(error, color = Color(0xFFE7EEF2), fontSize = 10.sp, modifier = Modifier.weight(1f))
                     TextButton(onClick = onRetry) {
