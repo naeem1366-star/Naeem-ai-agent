@@ -31,6 +31,12 @@ import java.util.Locale
 fun AdminBillingScreen(client: BillingClient, accessToken: String, isEnglish: Boolean, onClose: () -> Unit) {
     val scope = rememberCoroutineScope()
     val socialClient = remember { EmaSocialClient() }
+    val juniorBillingClient = remember { JuniorAdminBillingClient() }
+    var juniorOrders by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
+    var juniorError by remember { mutableStateOf("") }
+    var juniorWorking by remember { mutableStateOf("") }
+    var juniorRejectId by remember { mutableStateOf("") }
+    var juniorRejectReason by remember { mutableStateOf("") }
     var socialControl by remember { mutableStateOf<EmaSocialControl?>(null) }
     var socialMessage by remember { mutableStateOf("این بخش موقتاً توسط مدیریت غیرفعال شده است.") }
     var dashboard by remember { mutableStateOf<BillingAdminDashboard?>(null) }
@@ -69,6 +75,8 @@ fun AdminBillingScreen(client: BillingClient, accessToken: String, isEnglish: Bo
                     paymentInstructions = settings.instructions
                     creditsPerTomanText = settings.creditsPerToman.toString()
                 }
+                runCatching { juniorOrders = juniorBillingClient.list(accessToken); juniorError = "" }
+                    .onFailure { juniorError = it.message ?: "دریافت پرداخت‌های ایما جونیور ناموفق بود." }
                 socialControl = runCatching { socialClient.adminControl(accessToken) }.getOrNull()
                 socialControl?.maintenanceMessage?.takeIf { it.isNotBlank() }?.let { socialMessage = it }
             }
@@ -100,7 +108,8 @@ fun AdminBillingScreen(client: BillingClient, accessToken: String, isEnglish: Bo
                 "subscriptions" to if (isEnglish) "Subscriptions" else "اشتراک‌ها",
                 "costs" to if (isEnglish) "AI costs" else "هزینه هوش مصنوعی",
                 "audit" to if (isEnglish) "Activity log" else "گزارش فعالیت",
-                "social" to if (isEnglish) "EMA Social" else "شبکه اجتماعی"
+                "social" to if (isEnglish) "EMA Social" else "شبکه اجتماعی",
+                "junior_payments" to if (isEnglish) "Junior payments" else "پرداخت‌های جونیور"
             )
             tabs.forEach { (key, label) ->
                 FilterChip(selected = section == key, onClick = { section = key }, label = { Text(label) })
@@ -157,6 +166,74 @@ fun AdminBillingScreen(client: BillingClient, accessToken: String, isEnglish: Bo
                         modifier = Modifier.fillMaxWidth()
                     ) { Text(if (paymentSaving) "…" else if (isEnglish) "Save payment details" else "ذخیره اطلاعات واریز") }
                     Text(if (isEnglish) "Keep this information current. EMA does not verify the bank transfer automatically; the owner checks the receipt and approves it manually." else "اطلاعات کارت را دقیق وارد کن. ایما واریز را خودکار تشخیص نمی‌دهد؛ شما رسید را با گردش حساب تطبیق می‌دهی و بعد دکمه تأیید را می‌زنی.", color = Color(0xFFFFD18A), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.End)
+                }
+                "junior_payments" -> {
+                    Text(if (isEnglish) "EMA Junior payment requests" else "درخواست‌های پرداخت ایما جونیور", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text(
+                        if (isEnglish) "Fixed packages: 500,000 toman = 500 credits · 1,000,000 toman = 1,000 credits. Credits are added only after approval."
+                        else "بسته‌های ثابت: ۵۰۰ هزار تومان = ۵۰۰ کردیت · یک میلیون تومان = ۱۰۰۰ کردیت. اعتبار فقط پس از تأیید رسید اضافه می‌شود.",
+                        color = muted, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.End
+                    )
+                    if (juniorError.isNotBlank()) Text(juniorError, color = Color(0xFFFFB2A8), style = MaterialTheme.typography.bodySmall)
+                    if (juniorOrders.isEmpty() && juniorError.isBlank()) {
+                        Text(if (isEnglish) "No Junior payment orders yet." else "هنوز درخواست پرداختی برای ایما جونیور ثبت نشده است.", color = muted)
+                    }
+                    juniorOrders.forEach { order ->
+                        val profile = order.optJSONObject("profiles") ?: JSONObject()
+                        val orderId = order.optString("id")
+                        val status = order.optString("status")
+                        val receiptUrl = order.optString("receipt_url")
+                        AdminInfoCard(panel) {
+                            Text(profile.optString("display_name").ifBlank { profile.optString("handle").ifBlank { order.optString("user_id") } }, color = Color.White, fontWeight = FontWeight.Bold)
+                            Text(money(order.optLong("amount_toman")) + " · " + order.optLong("credits") + " کردیت", color = accent, fontWeight = FontWeight.Bold)
+                            Text("وضعیت: " + when(status) { "pending" -> "در انتظار بررسی"; "approved" -> "تأییدشده"; "rejected" -> "ردشده"; else -> status }, color = if(status == "approved") Color(0xFF9BE7C4) else if(status == "rejected") Color(0xFFFF8B80) else Color(0xFFFFD18A))
+                            Text("شناسه: " + orderId, color = muted, style = MaterialTheme.typography.labelSmall)
+                            Text("تاریخ: " + order.optString("created_at").take(19).replace("T", " "), color = muted, style = MaterialTheme.typography.labelSmall)
+                            if (order.optString("rejection_reason").isNotBlank()) Text("دلیل رد: " + order.optString("rejection_reason"), color = Color(0xFFFFB2A8))
+                            if (receiptUrl.isNotBlank()) {
+                                OutlinedButton(
+                                    onClick = {
+                                        previewLoading = true; previewImage = null; previewError = ""; previewOrderId = "junior:" + orderId
+                                        scope.launch {
+                                            runCatching { juniorBillingClient.downloadReceipt(receiptUrl) }
+                                                .onSuccess { previewImage = it }
+                                                .onFailure { previewError = it.message ?: "دریافت رسید ناموفق بود." }
+                                            previewLoading = false
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text("نمایش تصویر رسید") }
+                            } else if (status == "pending") {
+                                Text("هنوز رسیدی بارگذاری نشده است.", color = muted, style = MaterialTheme.typography.bodySmall)
+                            }
+                            if (status == "pending" && receiptUrl.isNotBlank()) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Button(
+                                        enabled = juniorWorking.isEmpty(),
+                                        onClick = {
+                                            scope.launch {
+                                                juniorWorking = orderId
+                                                error = ""
+                                                try {
+                                                    juniorBillingClient.review(accessToken, orderId, "approve")
+                                                    notice = "پرداخت جونیور تأیید شد و کردیت به کیف پول اضافه شد."
+                                                    juniorOrders = juniorBillingClient.list(accessToken)
+                                                } catch (e: Exception) { error = e.message ?: "تأیید پرداخت جونیور ناموفق بود." }
+                                                finally { juniorWorking = "" }
+                                            }
+                                        },
+                                        modifier = Modifier.weight(1f),
+                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E684D))
+                                    ) { Text(if (juniorWorking == orderId) "…" else "تأیید و شارژ") }
+                                    OutlinedButton(
+                                        enabled = juniorWorking.isEmpty(),
+                                        onClick = { juniorRejectId = orderId; juniorRejectReason = "" },
+                                        modifier = Modifier.weight(1f)
+                                    ) { Text("رد رسید") }
+                                }
+                            }
+                        }
+                    }
                 }
                 "overview" -> {
                     Text(if (isEnglish) "Organization snapshot" else "وضعیت کلی مجموعه", color = Color.White, fontWeight = FontWeight.Bold)
@@ -541,6 +618,40 @@ fun AdminBillingScreen(client: BillingClient, accessToken: String, isEnglish: Bo
                     ) { Text(if (isEnglish) "Confirm rejection" else "ثبت رد رسید") }
                 },
                 dismissButton = { TextButton(onClick = { rejectOrderId = "" }) { Text(if (isEnglish) "Cancel" else "انصراف") } }
+            )
+        }
+        if (juniorRejectId.isNotBlank()) {
+            AlertDialog(
+                onDismissRequest = { if (juniorWorking.isEmpty()) juniorRejectId = "" },
+                title = { Text("رد درخواست پرداخت جونیور") },
+                text = {
+                    OutlinedTextField(
+                        value = juniorRejectReason,
+                        onValueChange = { juniorRejectReason = it.take(500) },
+                        modifier = Modifier.fillMaxWidth(),
+                        minLines = 3,
+                        label = { Text("دلیل رد رسید") }
+                    )
+                },
+                confirmButton = {
+                    TextButton(
+                        enabled = juniorWorking.isEmpty() && juniorRejectReason.trim().length >= 5,
+                        onClick = {
+                            val id = juniorRejectId
+                            scope.launch {
+                                juniorWorking = id
+                                try {
+                                    juniorBillingClient.review(accessToken, id, "reject", juniorRejectReason.trim())
+                                    notice = "رسید جونیور رد شد؛ اعتباری اضافه نشد."
+                                    juniorRejectId = ""
+                                    juniorOrders = juniorBillingClient.list(accessToken)
+                                } catch (e: Exception) { error = e.message ?: "رد پرداخت ناموفق بود." }
+                                finally { juniorWorking = "" }
+                            }
+                        }
+                    ) { Text("ثبت رد") }
+                },
+                dismissButton = { TextButton(onClick = { juniorRejectId = "" }) { Text("انصراف") } }
             )
         }
         if (deleteOrderId.isNotBlank()) {
